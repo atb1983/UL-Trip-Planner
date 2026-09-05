@@ -62,8 +62,8 @@
       +   '<div class="tips-full-head">'
       +     '<span class="tf-ic" aria-hidden="true">💡</span>'
       +     '<div>'
-      +       '<div class="tf-title">' + title + '</div>
-      +       '<div class="tf-sub">' + countText + '</div>
+      +       '<div class="tf-title">' + title + '</div>'
+      +       '<div class="tf-sub">' + countText + '</div>'
       +     '</div>'
       +   '</div>'
       +   '<div class="tips-full-list">';

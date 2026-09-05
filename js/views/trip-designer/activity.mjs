@@ -125,7 +125,7 @@ globalThis.tdRenderCustomActivityOpt = function tdRenderCustomActivityOpt(canvas
 };
 
 globalThis.tdApplyCustomActivity = function tdApplyCustomActivity(canvasEl, name, intensity) {
-  var customNameVal = name || 'Custom activity';
+  var customNameVal = name || tdResolveBadgeText('designer.what.customActivity', 'Custom activity');
   var intVal = intensity || 'mod';
   if (typeof tdStateStore !== 'undefined' && tdStateStore.batch) {
     tdStateStore.batch({

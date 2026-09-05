@@ -1957,19 +1957,34 @@ function atBuildWeatherBridge() {
       if (!slot) { slot = { data: null, failedAt: 0, inflight: false }; byOrigin[key] = slot; }
       if (slot.data) return slot.data;
       // Sync cache hit (real payload fetched earlier for these coords).
-      try {
-        if (typeof window !== 'undefined' && window.AppCache &&
-            typeof window.AppCache.peek === 'function') {
-          var cached = window.AppCache.peek('getWeatherForecast', {
-            lat: loc.lat, lon: loc.lon, name: loc.name
-          });
-          if (cached && cached.value && cached.value.days && cached.value.isDemo !== true) {
-            slot.data = cached.value;
-            publishEnvPreviewWeather(loc, slot.data);
-            return slot.data;
+      // Memoize the peek per origin (5s): many surfaces call getWeatherData()
+      // synchronously on mount (hero, score, advisories, conditions,
+      // timeline, widgets), and without a memo each call re-reads + re-parses
+      // the whole localStorage cache and logs a cache line for the same key
+      // ("too many calls" report). An explicit refresh always re-peeks.
+      var peekNow = Date.now();
+      var canPeek = refresh === true || !slot.peekTs || (peekNow - slot.peekTs) >= 5000;
+      if (canPeek) {
+        slot.peekTs = peekNow;
+        try {
+          if (typeof window !== 'undefined' && window.AppCache &&
+              typeof window.AppCache.peek === 'function') {
+            var cached = window.AppCache.peek('getWeatherForecast', {
+              lat: loc.lat, lon: loc.lon, name: loc.name
+            });
+            // AppCache.peek returns { data, ts, ttl }; a `.value` shape was
+            // an earlier contract mismatch that kept this hit branch dead, so
+            // every consumer re-peeked and re-kicked the same origin on every
+            // mount. Serve the cached REAL payload and refresh in the
+            // background (same stale-read rule as the cachedRpc fallback).
+            if (cached && cached.data && cached.data.days && cached.data.isDemo !== true) {
+              slot.data = cached.data;
+              publishEnvPreviewWeather(loc, slot.data);
+              return slot.data;
+            }
           }
-        }
-      } catch (_) { /* best-effort */ }
+        } catch (_) { /* best-effort */ }
+      }
       // Cold origin: kick one async fill (coalesced; failed fills retry
       // after 30s or on an explicit refresh).
       kickFill(key, loc, refresh);
@@ -2624,11 +2639,13 @@ function atHydrateOverview(canvas, draft) {
       // show a neutral ring that says the score is unavailable instead of
       // a red ring around a fabricated 0.
       var neutralColor = 'var(--text-tertiary,#64748b)';
+      var _noFcAria = _atT('at.score.noForecastAria', 'No forecast available — score unavailable');
+      var _noFcTitle = _atT('at.score.noForecastTitle', 'No forecast available — add a weather source to score this trip.');
       if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
         window.HeroRing.sync(scoreRing, 0, {
           color: neutralColor,
-          ariaLabel: 'No forecast available — score unavailable',
-          title: 'No forecast available — add a weather source to score this trip.',
+          ariaLabel: _noFcAria,
+          title: _noFcTitle,
           completeClass: false
         });
       } else {
@@ -2637,8 +2654,8 @@ function atHydrateOverview(canvas, draft) {
           scoreRing.style.setProperty('--color', neutralColor);
         }
         if (typeof scoreRing.setAttribute === 'function') {
-          scoreRing.setAttribute('aria-label', 'No forecast available — score unavailable');
-          scoreRing.setAttribute('title', 'No forecast available — add a weather source to score this trip.');
+          scoreRing.setAttribute('aria-label', _noFcAria);
+          scoreRing.setAttribute('title', _noFcTitle);
         }
       }
     } else {
@@ -2648,21 +2665,22 @@ function atHydrateOverview(canvas, draft) {
       // score goes hazard red (task rule — hazards/important actions use
       // warn/red).
       var ringColor = score >= 80 ? '#14b8a6' : (score >= 60 ? '#f1c40f' : '#ff7675');
+      var _missionAria = _atT('at.score.missionAria', 'Mission score {n} of 100', { n: score });
       if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
         // Canonical ring: fill + number + stroke color from the score. No
         // total (user request: score-only, no '/100') — sync keeps the same
         // num/100 fraction math for the arc and won't re-add the total span.
         window.HeroRing.sync(scoreRing, score, {
           color: ringColor,
-          ariaLabel: 'Mission score ' + score + ' of 100',
-          title: 'Mission score ' + score + ' of 100',
+          ariaLabel: _missionAria,
+          title: _missionAria,
           completeClass: false
         });
       } else {
         // Legacy fallback (sandbox / pre-wire): drive the old conic tile.
         scoreRing.style.setProperty('--pct', score);
         scoreRing.style.setProperty('--color', ringColor);
-        scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
+        scoreRing.setAttribute('aria-label', _missionAria);
       }
     }
   }
@@ -2672,17 +2690,17 @@ function atHydrateOverview(canvas, draft) {
     if (!scoreAvailable) {
       if (scoreNum.style) scoreNum.style.color = 'var(--text-tertiary,#64748b)';
       if (scoreRing && typeof scoreRing.setAttribute === 'function') {
-        scoreRing.setAttribute('title', 'No forecast available — add a weather source to score this trip.');
-        scoreRing.setAttribute('aria-label', 'No forecast available — score unavailable');
+        scoreRing.setAttribute('title', _atT('at.score.noForecastTitle', 'No forecast available — add a weather source to score this trip.'));
+        scoreRing.setAttribute('aria-label', _atT('at.score.noForecastAria', 'No forecast available — score unavailable'));
       }
     } else {
       var evalColor = score >= 80 ? 'var(--accent,#14b8a6)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)');
       scoreNum.style.color = evalColor;
-      var evalText = score >= 80 ? 'Well dialed — Strong readiness. No major concerns.'
-        : (score >= 60 ? 'Some caution needed — Good conditions, but review weather advisories.'
-        : 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.');
+      var evalText = score >= 80 ? _atT('at.score.eval.great', 'Well dialed — Strong readiness. No major concerns.')
+        : (score >= 60 ? _atT('at.score.eval.ok', 'Some caution needed — Good conditions, but review weather advisories.')
+        : _atT('at.score.eval.tough', 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.'));
       scoreRing.setAttribute('title', evalText);
-      scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100 — ' + evalText);
+      scoreRing.setAttribute('aria-label', _atT('at.score.missionAria', 'Mission score {n} of 100', { n: score }) + ' — ' + evalText);
     }
   }
   var wxEl = canvas.querySelector('#at-hero-weather');
@@ -3376,16 +3394,16 @@ function atDeriveWeatherOnlyAdvisories(draft) {
               var hRain = Number(hSlot.rain != null ? hSlot.rain : hSlot.r);
               var hTemp = Number(hSlot.temp != null ? hSlot.temp : hSlot.t);
               if (isFinite(hWind) && hWind >= 40) {
-                addONote({ icon: '🚩', title: 'High winds — gusts to ' + Math.round(hWind) + ' km/h', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+                addONote({ icon: '🚩', title: _atT('at.hazard.windsTitle', 'High winds — gusts to {n} km/h', { n: Math.round(hWind) }), sub: _oNote(hMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
               }
               if (isFinite(hTemp) && hTemp <= 0) {
-                addONote({ icon: '❄️', title: 'Freezing low of ' + Math.round(hTemp) + '°C', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+                addONote({ icon: '❄️', title: _atT('at.hazard.freezingTitle', 'Freezing low of {n}°C', { n: Math.round(hTemp) }), sub: _oNote(hMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
               }
               if (isFinite(hTemp) && hTemp >= 30) {
-                addONote({ icon: '🥵', title: (hTemp >= 36 ? 'Heatwave' : 'Hot day') + ' — up to ' + Math.round(hTemp) + '°C', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+                addONote({ icon: '🥵', title: (hTemp >= 36 ? _atT('at.hazard.heatwaveTitle', 'Heatwave — up to {n}°C', { n: Math.round(hTemp) }) : _atT('at.hazard.hotdayTitle', 'Hot day — up to {n}°C', { n: Math.round(hTemp) })), sub: _oNote(hMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
               }
               if (isFinite(hRain) && hRain >= 60) {
-                addONote({ icon: '🌧️', title: 'Heavy rain — up to ' + Math.round(hRain) + '%', sub: _oNote(hMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+                addONote({ icon: '🌧️', title: _atT('at.hazard.rainTitle', 'Heavy rain — up to {n}%', { n: Math.round(hRain) }), sub: _oNote(hMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
               }
             }
             continue;
@@ -3405,16 +3423,16 @@ function atDeriveWeatherOnlyAdvisories(draft) {
           var oCold = _pick(od.cold, 'temp');
           var oHot = _pick(od.peak, 'temp');
           if (oWind && oWind.val >= 40) {
-            addONote({ icon: '🚩', title: 'High winds — gusts to ' + Math.round(oWind.val) + ' km/h', sub: _oNote(oWind.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+            addONote({ icon: '🚩', title: _atT('at.hazard.windsTitle', 'High winds — gusts to {n} km/h', { n: Math.round(oWind.val) }), sub: _oNote(oWind.whenMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
           }
           if (oCold && oCold.val <= 0) {
-            addONote({ icon: '❄️', title: 'Freezing low of ' + Math.round(oCold.val) + '°C', sub: _oNote(oCold.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+            addONote({ icon: '❄️', title: _atT('at.hazard.freezingTitle', 'Freezing low of {n}°C', { n: Math.round(oCold.val) }), sub: _oNote(oCold.whenMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
           }
           if (oHot && oHot.val >= 30) {
-            addONote({ icon: '🥵', title: (oHot.val >= 36 ? 'Heatwave' : 'Hot day') + ' — up to ' + Math.round(oHot.val) + '°C', sub: _oNote(oHot.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+            addONote({ icon: '🥵', title: (oHot.val >= 36 ? _atT('at.hazard.heatwaveTitle', 'Heatwave — up to {n}°C', { n: Math.round(oHot.val) }) : _atT('at.hazard.hotdayTitle', 'Hot day — up to {n}°C', { n: Math.round(oHot.val) })), sub: _oNote(oHot.whenMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
           }
           if (oRain && oRain.val >= 60) {
-            addONote({ icon: '🌧️', title: 'Heavy rain — up to ' + Math.round(oRain.val) + '%', sub: _oNote(oRain.whenMs) + '. Not during your trip window — informational.', severity: 'med', outsideTrip: true });
+            addONote({ icon: '🌧️', title: _atT('at.hazard.rainTitle', 'Heavy rain — up to {n}%', { n: Math.round(oRain.val) }), sub: _oNote(oRain.whenMs) + _atT('at.hazard.outsideTripSuffix', '. Not during your trip window — informational.'), severity: 'med', outsideTrip: true });
           }
         }
       } catch (_) { /* out-of-window notes are best-effort */ }
@@ -3466,16 +3484,16 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     // title — every consumer (review dialog, hero tooltip, warning titles)
     // then reads the actual gust, never a bare label.
     if (wind >= 40) {
-      out.push({ icon: '🚩', title: 'High winds — gusts to ' + Math.round(wind) + ' km/h', sub: 'Peak wind ' + Math.round(wind) + ' km/h within the trip window. Avoid exposed ridges and secure loose gear.', severity: 'high' });
+      out.push({ icon: '🚩', title: _atT('at.hazard.windsTitle', 'High winds — gusts to {n} km/h', { n: Math.round(wind) }), sub: _atT('at.hazard.windsSub', 'Peak wind {n} km/h within the trip window. Avoid exposed ridges and secure loose gear.', { n: Math.round(wind) }), severity: 'high' });
     }
     if (temp != null && temp <= WX_THRESH.COLD) {
-      out.push({ icon: '❄️', title: 'Cold snap — pack warm layers', sub: 'Temperature ' + Math.round(temp) + '°C is at or below the ' + WX_THRESH.COLD + '°C cold threshold.', severity: 'high' });
+      out.push({ icon: '❄️', title: _atT('at.hazard.coldTitle', 'Cold snap — pack warm layers'), sub: _atT('at.hazard.coldSub', 'Temperature {n}°C is at or below the {t}°C cold threshold.', { n: Math.round(temp), t: WX_THRESH.COLD }), severity: 'high' });
     }
     if (rain >= WX_THRESH.RAIN) {
-      out.push({ icon: '🌧️', title: 'Rain likely — pack the shell', sub: 'Rain probability ' + Math.round(rain) + '% exceeds the ' + WX_THRESH.RAIN + '% threshold.', severity: 'high' });
+      out.push({ icon: '🌧️', title: _atT('at.hazard.rainLikelyTitle', 'Rain likely — pack the shell'), sub: _atT('at.hazard.rainLikelySub', 'Rain probability {n}% exceeds the {t}% threshold.', { n: Math.round(rain), t: WX_THRESH.RAIN }), severity: 'high' });
     }
     if (uvi >= WX_THRESH.UV) {
-      out.push({ icon: '☀️', title: 'High UV at altitude — use SPF 50+', sub: 'UV index ' + uvi + ' is at or above the ' + WX_THRESH.UV + ' exposure threshold.', severity: 'med' });
+      out.push({ icon: '☀️', title: _atT('at.hazard.uvTitle', 'High UV at altitude — use SPF 50+'), sub: _atT('at.hazard.uvSub', 'UV index {n} is at or above the {t} exposure threshold.', { n: uvi, t: WX_THRESH.UV }), severity: 'med' });
     }
     // Heat advisory (user request 2026-09): heat detection lives in the
     // insights-owned seam + the shared forecast engine, but the factual
@@ -3485,9 +3503,9 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     var _warm2 = null;
     try { if (typeof atWarmestWeatherTemp === 'function') _warm2 = atWarmestWeatherTemp(wData, draft); } catch (_) {}
     if (_warm2 != null && _warm2 >= 36) {
-      out.push({ icon: '🥵', title: 'Heatwave — up to ' + Math.round(_warm2) + '°C', sub: 'High risk of heat stress. Pack extra water, avoid midday exertion, seek shade.', severity: 'high' });
+      out.push({ icon: '🥵', title: _atT('at.hazard.heatwaveTitle', 'Heatwave — up to {n}°C', { n: Math.round(_warm2) }), sub: _atT('at.hazard.heatSub', 'High risk of heat stress. Pack extra water, avoid midday exertion, seek shade.'), severity: 'high' });
     } else if (_warm2 != null && _warm2 >= 30) {
-      out.push({ icon: '🥵', title: 'Hot day — up to ' + Math.round(_warm2) + '°C', sub: 'Stay hydrated, use sun protection, plan activity for cooler hours.', severity: 'med' });
+      out.push({ icon: '🥵', title: _atT('at.hazard.hotdayTitle', 'Hot day — up to {n}°C', { n: Math.round(_warm2) }), sub: _atT('at.hazard.hotSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.'), severity: 'med' });
     }
   } catch (_) { /* weather fetch failed — no weather hazards */ }
   return out.concat(oNotes);
@@ -3698,13 +3716,14 @@ function atDeriveAdvisories(draft) {
     out.push({ icon: '🐻', title: 'Bear canister required', sub: 'Group size triggers zone-B canister rules. Bearikade Weekender 700g recommended.', severity: 'high' });
   }
 
+  var _stdTitle = _atT('at.hazard.standardTitle', 'Standard Conditions');
   while (out.length < 3) {
-    out.push({ icon: 'ℹ️', title: 'Standard Conditions', sub: 'No extraordinary advisories at this time.', severity: 'low' });
+    out.push({ icon: 'ℹ️', title: _stdTitle, sub: _atT('at.hazard.standardSub', 'No extraordinary advisories at this time.'), severity: 'low' });
   }
   if (wxAdv && wxAdv.length) {
     var merged = wxAdv.slice();
     for (var oi = 0; oi < out.length; oi++) {
-      if (out[oi].title !== 'Standard Conditions') merged.push(out[oi]);
+      if (out[oi].title !== _stdTitle) merged.push(out[oi]);
     }
     return merged;
   }
@@ -9436,6 +9455,29 @@ function atGetLocale() {
   } catch (_) { return 'en'; }
 }
 
+// Hazard/advisory copy helper (user request: hazards were untranslated).
+// Resolves a flat at.hazard.* key through window.i18nDict ({en, es} object
+// entries — the shell merges the canonical bridge dict into it) and
+// interpolates {n} / {t} placeholders. Falls back to the English string so
+// sandboxes and pre-dict renders behave exactly as before.
+function _atT(key, fallback, vars) {
+  var s = fallback;
+  try {
+    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+      var entry = window.i18nDict[key];
+      s = entry[atGetLocale()] || entry.en || fallback;
+    }
+  } catch (_) { /* fall back to English */ }
+  if (vars) {
+    for (var vk in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+        s = s.split('{' + vk + '}').join(String(vars[vk]));
+      }
+    }
+  }
+  return s;
+}
+
 // ── AT-35: Toast notification system ────────────────────────────────────
 // Canonical implementation lives in src/utils/GlobalCore.html.
 // All callers in this file use window.globalShowToast(title, message, {variant, duration})
@@ -10114,35 +10156,35 @@ function atReviewHazards() {
       }
     }
     if (typeof _scN === 'number' && isFinite(_scN)) {
-      var _scV = _scN >= 80 ? 'Well dialed' : (_scN >= 60 ? 'Some caution needed' : 'Challenging conditions');
+      var _scV = _scN >= 80 ? _atT('widget.score.verdict.great', 'Well dialed') : (_scN >= 60 ? _atT('widget.score.verdict.ok', 'Some caution needed') : _atT('widget.score.verdict.tough', 'Challenging conditions'));
       // This dialog only opens when serious (red) hazards are listed, so the
       // advice must never claim "No major concerns" next to a 39° heatwave
       // (user report: 83/100 “Well dialed — Strong readiness. No major
       // concerns.” while acknowledging a heatwave walk is contradictory).
       // The verdict still reads overall readiness, but the sub points AT the
       // hazards the user is about to acknowledge.
-      var _scS = _scN >= 80 ? 'Strong readiness overall \u2014 but the serious hazards above need your attention before you start.'
-        : (_scN >= 60 ? 'Mostly ready \u2014 but the serious hazards above need your attention before you start.'
-        : 'Consider postponing or adjusting the route.');
+      var _scS = _scN >= 80 ? _atT('at.score.dialog.great', 'Strong readiness overall \u2014 but the serious hazards above need your attention before you start.')
+        : (_scN >= 60 ? _atT('at.score.dialog.ok', 'Mostly ready \u2014 but the serious hazards above need your attention before you start.')
+        : _atT('at.score.dialog.tough', 'Consider postponing or adjusting the route.'));
       // Double <br>s give the score block real breathing room (user
       // request) — the paragraph, the score line and the advice read as
       // three distinct sections instead of one run-on sentence.
-      scoreHtml = '<br><br><b>\uD83C\uDFAF Trip Score ' + _scN + '/100 \u2014 ' + _scV + '</b><br><br>' + _scS;
+      scoreHtml = '<br><br><b>\uD83C\uDFAF ' + _atT('at.score.dialog.tripScore', 'Trip Score {n}/100', { n: _scN }) + ' \u2014 ' + _scV + '</b><br><br>' + _scS;
     }
   } catch (_) { /* score unavailable — the hazards still list */ }
-  var baseMsg = 'These conditions may affect your route. Review and acknowledge them before continuing.';
+  var baseMsg = _atT('at.score.dialog.baseMsg', 'These conditions may affect your route. Review and acknowledge them before continuing.');
   var shown = atShowConfirmDialog({
-    title: 'Review serious hazards',
+    title: _atT('at.score.dialog.title', 'Review serious hazards'),
     message: baseMsg,
     messageHtml: baseMsg + scoreHtml,
     items: items,
-    confirmLabel: 'Acknowledge & Continue',
+    confirmLabel: _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
     type: 'danger',
     onConfirm: finishReview
   });
   if (shown) return;
   if (typeof window.globalShowToast === 'function') {
-    try { window.globalShowToast('Review serious hazards before starting.'); } catch (_) {}
+    try { window.globalShowToast(_atT('at.score.dialog.toast', 'Review serious hazards before starting.')); } catch (_) {}
   }
 }
 

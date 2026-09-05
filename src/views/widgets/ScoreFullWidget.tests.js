@@ -822,6 +822,48 @@ async function runTests() {
     t.assert(detail.indexOf('\n') === -1, 'pitch detail is a single line (dedrow why-line, not a text blob)');
   });
 
+  await tester.group('Spanish: verdict/sub/empty copy render in ES, not English', (t) => {
+    // The score verdict, advice, and empty-state copy must localize through
+    // window.globalT (the same bridge the shell wires at runtime).
+    const esDict = {
+      'widget.score.verdict.great': 'Bien ajustado',
+      'widget.score.verdict.ok': 'Se necesita algo de precaución',
+      'widget.score.verdict.tough': 'Condiciones difíciles',
+      'widget.score.advice.great': 'Fuerte preparación. Sin preocupaciones importantes.',
+      'widget.score.advice.ok': 'Buenas condiciones, pero revisa los avisos meteorológicos.',
+      'widget.score.advice.tough': 'Condiciones difíciles: considera posponer o ajustar la ruta.',
+      'widget.score.empty.noActiveTrip': 'No hay viaje activo',
+      'widget.score.empty.planTrip': 'Planifica un viaje para ver una puntuación de preparación.',
+      'widget.score.ded.model': 'Ajuste del modelo',
+      'at.score.reason.window': 'Ventana de {n} días (peor día)',
+      'at.score.reason.noWxRisk': 'Sin riesgo meteorológico significativo'
+    };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-09-01T06:00', durationDays: 1 }; },
+      atComputeWeatherScore: function() { return 85; },
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; } }
+    });
+    sb.sandbox.window.globalT = function (key) { return esDict[key] || null; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Bien ajustado',
+      'verdict in Spanish (got ' + slot._textByFingerprint['data-bind="at-insp-score-verdict"'] + ')');
+    t.assert((slot._textByFingerprint['data-bind="at-insp-score-sub"'] || '').indexOf('Fuerte preparación. Sin preocupaciones importantes.') !== -1,
+      'advice in Spanish (got ' + slot._textByFingerprint['data-bind="at-insp-score-sub"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] !== 'Well dialed',
+      'English verdict is not leaked');
+
+    // Empty state (no draft) also localizes.
+    const sb2 = buildSandbox({});
+    sb2.sandbox.window.globalT = function (key) { return esDict[key] || null; };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountScoreFull(slot2);
+    t.assert(slot2._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'No hay viaje activo',
+      'empty-state verdict in Spanish (got ' + slot2._textByFingerprint['data-bind="at-insp-score-verdict"'] + ')');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

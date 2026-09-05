@@ -19,7 +19,7 @@ export function getCustomActivityPickerHtml(options) {
   var ids = options.ids || {};
   var nameId = ids.name || 'td-custom-name-input';
   var intensityId = ids.intensity || 'td-custom-intensity-panel';
-  var label = options.title || 'Custom activity intensity';
+  var label = options.title || tdResolveBadgeText('designer.what.customIntensityTitle', 'Custom activity intensity');
   return '' +
     '<div class="td-picker-body td-custom-pack-body">' +
       '<div class="td-custom-pack-card">' +

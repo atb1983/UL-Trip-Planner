@@ -260,6 +260,19 @@ function _pickHeroSubQuote(locale) {
   return '';
 }
 
+// Resolve a flat dashboard.* dialog key through window.i18nDict for the
+// active locale ({en, es} object entries, populated by DashboardView.html +
+// merged bridge keys). Falls back to the English fallback when the dict or
+// locale entry is unavailable.
+function _dialogT(key, fallback) {
+  try {
+    if (typeof window === 'undefined' || !window.i18nDict) return fallback;
+    var entry = window.i18nDict[key];
+    if (entry) return entry[detectLocale()] || entry.en || fallback;
+  } catch (_) { /* fall back to the English default */ }
+  return fallback;
+}
+
 // Resolve the human-readable home location name from localStorage,
 // mirroring the topbar-loc-badge pattern. Falls back to coordinates
 // formatted as "lat, lon" when no name is stored.
@@ -2770,13 +2783,32 @@ function globalMountDashboardView(canvasEl, props) {
       // new trip discards the current one — offer Continue anyway / Cancel.
       if (atActive) {
         try {
+          // Single source of truth: globalConfirmTripCreation (ModalsController)
+          // owns the discard gate + gconfirm-card dialog for EVERY trip-creation
+          // entry point (Plan New Trip, Inspiration CTA, celestial Plan Trip…).
+          // Its confirm path runs the canonical atClearActiveTripState teardown
+          // before onProceed — identical to discardActiveTrip() below. The
+          // inline dialog stays as a defensive fallback for load-order edges
+          // where the gate module hasn't evaluated yet.
+          if (typeof window.globalConfirmTripCreation === 'function') {
+            window.globalConfirmTripCreation(startNewTrip);
+            return;
+          }
+        } catch (_) { /* fall through to inline dialog fallback */ }
+        try {
           if (typeof window.globalShowConfirmDialogV2 === 'function') {
-            var tripName = (atDraft && (atDraft.origin || atDraft.activity)) || 'your active trip';
+            var tripName = (atDraft && (atDraft.origin || atDraft.activity))
+              || _dialogT('dashboard.dialog.newTrip.activeTrip', 'your active trip');
+            var newTripTitle = _dialogT('dashboard.dialog.newTrip.title', 'Start a new trip?');
+            var newTripBody = _dialogT(
+              'dashboard.dialog.newTrip.body',
+              'This will discard {trip}. Your progress, route, and plan for this trip will be lost. Continue anyway?'
+            ).replace('{trip}', tripName);
             window.globalShowConfirmDialogV2(
-              'Start a new trip?',
-              'This will discard ' + tripName + '. Your progress, route, and plan for this trip will be lost. Continue anyway?',
-              'Continue anyway',
-              'Cancel',
+              newTripTitle,
+              newTripBody,
+              _dialogT('dashboard.dialog.newTrip.continue', 'Continue anyway'),
+              _dialogT('dashboard.dialog.newTrip.cancel', 'Cancel'),
               function () { discardActiveTrip(); startNewTrip(); },
               '⚠️',
               '#ef4444',
@@ -3154,6 +3186,7 @@ if (typeof window !== 'undefined') {
   // Expose the mount contract on window so P3/P4 + tests can introspect /
   // override.
   window.globalMountDashboardView = globalMountDashboardView;
+  window.globalGetDesignerDraft = globalGetDesignerDraft;
   window.globalClearDashboardStartHere = globalClearDashboardStartHere;
   window.globalArmDashboardStartHere = globalArmDashboardStartHere;
   window.globalArrangeDashboardWidgets = globalArrangeDashboardWidgets;

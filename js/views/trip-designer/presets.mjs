@@ -168,9 +168,39 @@ globalThis.tdRenderPresetInfoRows = function tdRenderPresetInfoRows(info) {
     for (var k = 0; k < TD_PRESET_INFO_ICONS.length; k++) {
       if (line.indexOf(TD_PRESET_INFO_ICONS[k].label) === 0) { ico = TD_PRESET_INFO_ICONS[k].ico; break; }
     }
+    // Localize the label prefix for display (the data attributes and the
+    // matcher stay in the canonical English format so icon matching and
+    // stored preset info keep working in any locale).
+    line = tdLocalizePresetInfoLine(line);
     html += '<div class="td-preset-popover-row"><span class="td-preset-popover-ico" aria-hidden="true">' + ico + '</span><span class="td-preset-popover-txt">' + _tdPopEsc(line) + '</span></div>';
   }
   return html;
+};
+
+globalThis.tdLocalizePresetInfoLine = function tdLocalizePresetInfoLine(line) {
+  if (typeof line !== 'string') return line;
+  var prefixMap = [
+    { label: 'Trip: ', key: 'designer.preset.info.trip' },
+    { label: 'Destination: (pick on map)', key: 'designer.preset.info.destPick' },
+    { label: 'Destination: ', key: 'designer.preset.info.dest' },
+    { label: 'Activity: ', key: 'designer.preset.info.activity' },
+    { label: 'Duration: ', key: 'designer.preset.info.duration' },
+    { label: 'Distance: ', key: 'designer.preset.info.distance' },
+    { label: 'Crew: ', key: 'designer.preset.info.crew' },
+    { label: 'Pack: ', key: 'designer.preset.info.pack' }
+  ];
+  for (var i = 0; i < prefixMap.length; i++) {
+    var pm = prefixMap[i];
+    if (line.indexOf(pm.label) === 0) {
+      line = tdResolveBadgeText(pm.key, pm.label) + line.slice(pm.label.length);
+      break;
+    }
+  }
+  // Value tokens used by the static chips (Custom / Surprise Me).
+  return line
+    .split('your choice').join(tdResolveBadgeText('designer.preset.info.custom', 'your choice'))
+    .split('smart pick').join(tdResolveBadgeText('designer.preset.info.smartPick', 'smart pick'))
+    .split('Surprise Me').join(tdResolveBadgeText('designer.preset.info.surprise', 'Surprise Me'));
 };
 
 globalThis.tdWirePresetPopovers = function tdWirePresetPopovers(canvasEl) {
@@ -196,7 +226,7 @@ globalThis.tdWirePresetPopovers = function tdWirePresetPopovers(canvasEl) {
     var info = typeof btn.getAttribute === 'function' ? btn.getAttribute('data-preset-info') : '';
     if (!info) return;
     var nameEl = typeof btn.querySelector === 'function' ? btn.querySelector('.pn') : null;
-    if (popTitle) popTitle.textContent = (nameEl && nameEl.textContent) || 'Preset';
+    if (popTitle) popTitle.textContent = (nameEl && nameEl.textContent) || tdResolveBadgeText('designer.preset.info.title', 'Preset');
     if (popBody) popBody.innerHTML = tdRenderPresetInfoRows(info);
     // Position above the chip (or below if near the top edge) in VIEWPORT
     // coordinates (fixed positioning).

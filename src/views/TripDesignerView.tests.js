@@ -1112,6 +1112,62 @@ async function runTests() {
       'locale=es: origin pill aria-label renders Spanish');
   });
 
+  // Group 4-B — Spanish runtime strings that were hardcoded English:
+  // map zoom labels, forecast source, hero ring title, score clean, range/
+  // depart/arrive aria labels, route meta activity labels, and preset
+  // popover rows all localize through the bridge dict (tdResolveBadgeText /
+  // tdI18nFmt / tdLocalizePresetInfoLine) instead of leaking English.
+  await tester.group('locale="es": runtime designer strings localize (map/forecast/score/route/preset)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
+    // Extra ES values for the newly translated runtime strings.
+    sb.sandbox.window.i18nDict['designer.insp.map.locPin'] = { en: '📍 Start point pinned', es: '📍 Punto de inicio fijado' };
+    sb.sandbox.window.i18nDict['designer.insp.map.setOrigin'] = { en: 'Set an origin to pin the map', es: 'Fija un punto de inicio para anclar el mapa' };
+    sb.sandbox.window.i18nDict['designer.insp.forecast.sourceLive'] = { en: 'Live · OpenWeather', es: 'En vivo · OpenWeather' };
+    sb.sandbox.window.i18nDict['designer.insp.forecast.sourceMock'] = { en: 'Mock · Simulator', es: 'Simulado' };
+    sb.sandbox.window.i18nDict['designer.insp.forecast.sourceNone'] = { en: 'No source selected', es: 'Sin fuente' };
+    sb.sandbox.window.i18nDict['designer.hero.aria'] = { en: 'Completion progress', es: 'Progreso de completado' };
+    sb.sandbox.window.i18nDict['designer.hero.progress'] = { en: '{done} of {total} required fields complete', es: '{done} de {total} campos obligatorios completados' };
+    sb.sandbox.window.i18nDict['designer.env.score.clean'] = { en: 'No deductions applied', es: 'Sin deducciones aplicadas' };
+    sb.sandbox.window.i18nDict['designer.env.score.cleanReady'] = { en: '100/100 readiness · No deductions applied', es: '100/100 preparación · Sin deducciones aplicadas' };
+    sb.sandbox.window.i18nDict['designer.env.rangeAria'] = { en: 'Trip range: {start} to {end}', es: 'Rango del viaje: {start} a {end}' };
+    sb.sandbox.window.i18nDict['designer.env.departAria'] = { en: 'Apply recommended start time — {day}', es: 'Aplicar hora de inicio recomendada — {day}' };
+    sb.sandbox.window.i18nDict['designer.env.arriveAria'] = { en: 'Apply recommended return time — {day}', es: 'Aplicar hora de regreso recomendada — {day}' };
+    sb.sandbox.window.i18nDict['designer.what.activity.hike'] = { en: 'Hike', es: 'Caminata' };
+    sb.sandbox.window.i18nDict['designer.what.activity.walk'] = { en: 'Walk', es: 'Caminar' };
+    sb.sandbox.window.i18nDict['designer.what.activity.run'] = { en: 'Run', es: 'Correr' };
+    sb.sandbox.window.i18nDict['designer.what.activity.cycle'] = { en: 'Cycle', es: 'Ciclismo' };
+    sb.sandbox.window.i18nDict['designer.preset.info.trip'] = { en: 'Trip: ', es: 'Viaje: ' };
+    sb.sandbox.window.i18nDict['designer.preset.info.dest'] = { en: 'Destination: ', es: 'Destino: ' };
+    sb.sandbox.window.i18nDict['designer.preset.info.activity'] = { en: 'Activity: ', es: 'Actividad: ' };
+    sb.sandbox.window.i18nDict['designer.preset.info.custom'] = { en: 'your choice', es: 'tu elección' };
+    runDesigner(sb);
+    sb.sandbox.window.__tripDesignerLocale = 'es';
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
+
+    // tdResolveBadgeText reads the bridge dict + __tripDesignerLocale.
+    t.assert(sb.sandbox.tdResolveBadgeText('designer.insp.map.setOrigin', 'EN') === 'Fija un punto de inicio para anclar el mapa',
+      'tdResolveBadgeText resolves ES (got ' + sb.sandbox.tdResolveBadgeText('designer.insp.map.setOrigin', 'EN') + ')');
+    t.assert(sb.sandbox.tdResolveBadgeText('designer.insp.forecast.sourceNone', 'EN') === 'Sin fuente',
+      'forecast sourceNone ES');
+
+    // tdI18nFmt interpolates vars in the localized string.
+    t.assert(sb.sandbox.tdI18nFmt('designer.hero.progress', 'EN {done}', { done: 3, total: 5 }) === '3 de 5 campos obligatorios completados',
+      'hero progress ES with vars (got ' + sb.sandbox.tdI18nFmt('designer.hero.progress', 'EN {done}', { done: 3, total: 5 }) + ')');
+    t.assert(sb.sandbox.tdI18nFmt('designer.env.rangeAria', 'EN', { start: 'Mon 10:00', end: 'Wed 14:00' }) === 'Rango del viaje: Mon 10:00 a Wed 14:00',
+      'range aria ES with vars');
+
+    // Route activity meta localizes through the bridge dict.
+    const hikeMeta = sb.sandbox.tdRouteActivityMeta('hiking');
+    t.assert(hikeMeta.label === 'Caminata', 'route activity label ES (got ' + hikeMeta.label + ')');
+
+    // Preset popover rows localize at the display boundary (data stays
+    // English, rendered text is Spanish).
+    const rows = sb.sandbox.tdRenderPresetInfoRows('Trip: Custom\nActivity: your choice');
+    t.assert(rows.indexOf('Viaje: Custom') !== -1 && rows.indexOf('Actividad: tu elección') !== -1,
+      'preset popover rows render Spanish (got ' + rows.slice(0, 120) + ')');
+  });
+
   // Group 5 — Completion gates CREATE TRIP aria-disabled.
   await tester.group('CREATE TRIP is aria-disabled until all 6 required fields set', async (t) => {
     const i18n = minimalI18nDict();

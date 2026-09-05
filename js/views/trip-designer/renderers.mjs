@@ -368,8 +368,7 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
   set('env-range-end-time', endParts.time);
   range.hidden = false;
   if (typeof range.setAttribute === 'function') {
-    range.setAttribute('aria-label', 'Trip range: ' + startParts.day + ' ' + startParts.time
-      + ' to ' + endParts.day + ' ' + endParts.time);
+    range.setAttribute('aria-label', tdI18nFmt('designer.env.rangeAria', 'Trip range: {start} to {end}', { start: startParts.day + ' ' + startParts.time, end: endParts.day + ' ' + endParts.time }));
   }
 };
 
@@ -710,7 +709,7 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   if (departEl) {
     var departVal = departEl.querySelector('[data-bind="env-best-depart"]');
     if (departVal) departVal.textContent = departLabel;
-    if (departDay) departEl.setAttribute('aria-label', 'Apply recommended start time — ' + departDay);
+    if (departDay) departEl.setAttribute('aria-label', tdI18nFmt('designer.env.departAria', 'Apply recommended start time — {day}', { day: departDay }));
     if (tripLocked) {
       lockEnvPill(departEl);
     } else {
@@ -722,7 +721,7 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   if (arriveEl) {
     var arriveVal = arriveEl.querySelector('[data-bind="env-best-arrive"]');
     if (arriveVal) arriveVal.textContent = arriveLabel;
-    if (arriveDay) arriveEl.setAttribute('aria-label', 'Apply recommended return time — ' + arriveDay);
+    if (arriveDay) arriveEl.setAttribute('aria-label', tdI18nFmt('designer.env.arriveAria', 'Apply recommended return time — {day}', { day: arriveDay }));
     if (tripLocked) {
       lockEnvPill(arriveEl);
     } else {
@@ -874,13 +873,13 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
       dialEl.style.setProperty('--sc-color', 'var(--text-tertiary,#64748b)');
     }
     if (verdictEl) {
-      verdictEl.textContent = 'No forecast available';
+      verdictEl.textContent = tdI18nText('designer.env.score.noForecast', 'No forecast available');
       if (verdictEl.style) verdictEl.style.color = 'var(--text-tertiary,#64748b)';
     }
-    if (subEl) subEl.textContent = 'Add a weather source to score this trip.';
+    if (subEl) subEl.textContent = tdI18nText('designer.env.score.noForecastSub', 'Add a weather source to score this trip.');
     var dedListEmpty = scoreCard.querySelector('#td-env-score-ded-list');
     if (dedListEmpty) {
-      dedListEmpty.innerHTML = '<div class="td-score-clean">No forecast — add a weather source to score this trip.</div>';
+      dedListEmpty.innerHTML = '<div class="td-score-clean">' + tdI18nText('designer.env.score.noForecastSub', 'Add a weather source to score this trip.') + '</div>';
     }
     return;
   }
@@ -929,7 +928,7 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
       }).join('');
       dedList.innerHTML = dedHtml;
     } else {
-      dedList.innerHTML = '<div class="td-score-clean">✓ ' + (score === 100 ? '100/100 readiness · No deductions applied' : 'No deductions applied') + '</div>';
+      dedList.innerHTML = '<div class="td-score-clean">✓ ' + (score === 100 ? tdResolveBadgeText('designer.env.score.cleanReady', '100/100 readiness · No deductions applied') : tdResolveBadgeText('designer.env.score.clean', 'No deductions applied')) + '</div>';
     }
   }
 };

@@ -47,7 +47,15 @@ globalThis.tdRouteWaypointLabel = function tdRouteWaypointLabel(wp) {
 };
 
 globalThis.tdRouteActivityMeta = function tdRouteActivityMeta(act) {
-  return TD_ROUTE_ACTIVITY_META[act] || TD_ROUTE_ACTIVITY_META.hiking;
+  var meta = TD_ROUTE_ACTIVITY_META[act] || TD_ROUTE_ACTIVITY_META.hiking;
+  // The route-meta keys use -ing forms (hiking/walking/running/cycling);
+  // the i18n keys are the base forms (hike/walk/run/cycle). Map them.
+  var keyMap = { hiking: 'hike', walking: 'walk', running: 'run', cycling: 'cycle', bike: 'cycle' };
+  var dictKey = 'designer.what.activity.' + (keyMap[act] || keyMap.hiking);
+  return {
+    ico: meta.ico,
+    label: tdResolveBadgeText(dictKey, meta.label)
+  };
 };
 
 globalThis.tdExtractElevationPoints = function tdExtractElevationPoints(route) {
@@ -83,7 +91,7 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   var meta = tdRouteActivityMeta(route.activity);
   var wps = route.waypoints || [];
   var stops = Math.max(0, wps.length - 2);
-  var name = String(route.name || 'Untitled Route');
+  var name = String(route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route'));
   var dist = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
   var dur = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
   var escId = tdEscapeHtml(String(route.id || ''));
@@ -503,7 +511,7 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   canvasEl._tdRoute = route;
   if (state) {
     state.routeId = route.id;
-    state.routeName = route.name || 'Untitled Route';
+    state.routeName = route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route');
   }
   // Fill the chain from waypoints (origin → stops → end point).
   tdSetField(canvasEl, 'origin', tdRouteWaypointLabel(wps[0]));
@@ -620,13 +628,13 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   //     separator is a sibling ::before, so a hidden stat drops its dot).
   var chip = canvasEl.querySelector('#td-route-applied');
   if (chip) {
-    set(chip, '#td-route-name', route.name || 'Untitled Route');
+    set(chip, '#td-route-name', route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route'));
     set(chip, '#td-route-meta', (distTxt + ' · ' + durTxt));
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
     var stopsEl = chip.querySelector('#td-route-detail-stops');
     if (stopsEl) {
-      stopsEl.textContent = stops > 0 ? (String(stops) + (stops === 1 ? ' stop' : ' stops')) : '';
+      stopsEl.textContent = stops > 0 ? (stops === 1 ? tdI18nFmt('designer.route.stopsOne', '{n} stop', { n: stops }) : tdI18nFmt('designer.route.stopsMany', '{n} stops', { n: stops })) : '';
       stopsEl.hidden = stops <= 0;
     }
     var ascentTxt = ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m';
@@ -946,7 +954,7 @@ globalThis.tdOpenMapLocationPicker = function tdOpenMapLocationPicker(canvasEl, 
   // Guard: MapView must be available (not all envs have it).
   if (!window.MapService || typeof window.MapService.open !== 'function') {
     if (typeof window.prompt === 'function') {
-      var label = field === 'origin' ? 'Start point' : 'End point';
+      var label = field === 'origin' ? tdResolveBadgeText('designer.where.startPoint', 'Start point') : tdResolveBadgeText('designer.where.endPoint', 'End point');
       var val = window.prompt(label + ' location');
       if (val) tdSetField(canvasEl, field, val);
     }

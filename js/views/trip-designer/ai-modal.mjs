@@ -62,7 +62,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
     overlay = window.globalShowSharedModal({
       id: 'smc-surprise-me',
       icon: '🪄',
-      title: 'What kind of trip are you in the mood for?',
+      title: tdResolveBadgeText('designer.ai.title', 'What kind of trip are you in the mood for?'),
       bodyHtml: bodyHtml
     });
     if (!overlay) return;

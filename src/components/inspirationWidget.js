@@ -690,7 +690,9 @@
     const inspSlot = document.getElementById('inspiration-slot');
     // onChoice callers (e.g. dashboard) don't need the legacy slot to exist.
     if (!inspSlot && typeof onChoice !== 'function') return;
-    const _emitChoice = function (c) { try { if (typeof onChoice === 'function') onChoice(c); } catch (_e) {} };
+    const _emitChoice = function (c, reason) {
+      try { if (typeof onChoice === 'function') onChoice(c, reason || null); } catch (_e) {}
+    };
 
     // Re-bind mood bar so persistence + active-class underline the user's current vibe every render.
     if (typeof window.globalBootstrapInspirationMoodBar === 'function') window.globalBootstrapInspirationMoodBar();
@@ -760,6 +762,20 @@
       // otherwise hit this guard, returned without emitting a choice, and
       // made the widget time out to "Could not load inspiration right now."
       const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
+      const getEmptyReason = function () {
+        if (!userCoords || !Number.isFinite(userCoords.lat) || !Number.isFinite(userCoords.lon)) return 'no-location';
+        if (inspSettings.discovery && uniqueDisc.length === 0) return 'discovery-empty';
+        if (inspSettings.favorites && uniqueSaved.length === 0) return 'favorites-empty';
+        if (inspSettings.celestial && astroEvents.length === 0) return 'celestial-empty';
+        if (inspSettings.savedRoutes) {
+          try {
+            const rawRoutes = localStorage.getItem('td_saved_routes');
+            const parsedRoutes = rawRoutes ? JSON.parse(rawRoutes) : [];
+            if (!Array.isArray(parsedRoutes) || parsedRoutes.length === 0) return 'routes-empty';
+          } catch (_e) { return 'routes-empty'; }
+        }
+        return 'sources-empty';
+      };
       if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && !inspSettings.activities && !inspSettings.savedRoutes) {
         if (!hasLastAdventure && !hasRealBasecamp) {
           if (inspSlot) inspSlot.innerHTML = `
@@ -772,6 +788,7 @@
         } else if (!hasLastAdventure) {
           if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
         }
+        _emitChoice(null, getEmptyReason());
         return;
       }
 
@@ -1116,6 +1133,7 @@
         });
         if (filteredPool.length === 0) {
           if (inspSlot) inspSlot.innerHTML = '<div class="insp-loader"><div style="font-size:11px; opacity:0.7; max-width:280px; margin:0 auto; line-height:1.4;">No ' + _cat.label + ' ideas match your current conditions.<br><span style="opacity:0.7;">Try a normal refresh to re-roll the full pool.</span></div></div>';
+          _emitChoice(null, 'category-empty');
           return;
         }
       }
@@ -1169,8 +1187,13 @@
         // hero adapter) regardless of whether the legacy slot rendered.
         _emitChoice(choice);
       } else {
-        // Safety fallback: if no idea was selected (empty pool), show a message
+        // Safety fallback: if no idea was selected (empty pool), show a
+        // source-specific reason to modern callback consumers as well as the
+        // legacy slot. The first matching enabled source is the actionable
+        // explanation; no source means the configuration itself is empty.
+        const emptyReason = getEmptyReason();
         if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">No ideas match your current settings.<br>Try enabling more inspiration sources.</div></div>`;
+        _emitChoice(null, emptyReason);
       }
     }; // End of handleAllData
 
@@ -1322,8 +1345,9 @@
               JSON.parse(localStorage.getItem('insp_cache_astro_v3') || '{}'),
               true
             );
-          } else if (inspSlot) {
-            inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+          } else {
+            if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+            _emitChoice(null, 'rpc-error');
           }
         });
     }

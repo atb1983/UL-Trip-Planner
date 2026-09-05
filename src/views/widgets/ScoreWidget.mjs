@@ -56,7 +56,7 @@
           '<div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b></div>' +
         '</div>' +
         '<div class="ov-scorecard-lead">' +
-          '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">Loading score…</div>' +
+          '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">' + _t('widget.score.loading', 'Loading score…') + '</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
         '</div>' +
       '</div>' +
@@ -64,8 +64,8 @@
         '<!-- Populated by mount -->' +
       '</div>' +
       '<div class="ov-score-base" id="ov-score-base">' +
-        '<span>Base score <b>100</b></span>' +
-        '<span>Deductions <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>' +
+        '<span>' + _t('widget.score.base', 'Base score') + ' <b>100</b></span>' +
+        '<span>' + _t('widget.score.deductions', 'Deductions') + ' <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>' +
       '</div>',
       null,
       { labelledBy: 'score-title' }
@@ -450,11 +450,11 @@
       // honest unavailable state, never a made-up score.
       if (score == null) {
         setBind(slotEl, 'ov-scorecard-num', '--');
-        setBind(slotEl, 'ov-scorecard-advice', draft.origin ? 'No forecast available yet.' : 'No active trip. Plan a trip to see a score.');
-        setBind(slotEl, 'ov-scorecard-sub', draft.origin ? 'Add a weather source to score this trip.' : '--');
+        setBind(slotEl, 'ov-scorecard-advice', draft.origin ? _t('widget.score.empty.noForecast', 'No forecast available yet.') : _t('widget.score.empty.noTrip', 'No active trip. Plan a trip to see a score.'));
+        setBind(slotEl, 'ov-scorecard-sub', draft.origin ? _t('widget.score.empty.addSource', 'Add a weather source to score this trip.') : '--');
         setBind(slotEl, 'ov-score-ded-total', '--');
       var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
-      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">No forecast available</div>';
+      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + _t('widget.score.empty.noForecastShort', 'No forecast available') + '</div>';
       return;
     }
 
@@ -472,12 +472,12 @@
     // Advice + sub — mirrors the FULL panel verdict/sub copy exactly
     // (user request: the full version wins — both surfaces must show the
     // same text: “Well dialed / Strong readiness. No major concerns.”)
-    var advice = score >= 80 ? 'Well dialed'
-      : (score >= 60 ? 'Some caution needed'
-      : '\u26A0\uFE0F Challenging conditions');
-    var adviceSub = score >= 80 ? 'Strong readiness. No major concerns.'
-      : (score >= 60 ? 'Good conditions, but review weather advisories.'
-      : 'Difficult conditions \u2014 consider postponing or adjusting route.');
+    var advice = score >= 80 ? _t('widget.score.verdict.great', 'Well dialed')
+      : (score >= 60 ? _t('widget.score.verdict.ok', 'Some caution needed')
+      : '\u26A0\uFE0F ' + _t('widget.score.verdict.tough', 'Challenging conditions'));
+    var adviceSub = score >= 80 ? _t('widget.score.advice.great', 'Strong readiness. No major concerns.')
+      : (score >= 60 ? _t('widget.score.advice.ok', 'Good conditions, but review weather advisories.')
+      : _t('widget.score.advice.tough', 'Difficult conditions — consider postponing or adjusting route.'));
     setBind(slotEl, 'ov-scorecard-advice', advice);
     setBind(slotEl, 'ov-scorecard-sub', adviceSub);
 
@@ -527,10 +527,10 @@
         // Score came from the route/forecast model (no live weather deductions).
         // Show the effective adjustment so Base 100 / Deductions agree with the score.
         var modelDed = 100 - score;
-        html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">📊</span><span class="sl">Model adjustment</span> <span class="sv">-' + modelDed + '</span><div class="strack"><div class="sfill" style="width:' + Math.min(100, modelDed * 8) + '%;"></div></div></div>';
+        html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">📊</span><span class="sl">' + _t('widget.score.ded.model', 'Model adjustment') + '</span> <span class="sv">-' + modelDed + '</span><div class="strack"><div class="sfill" style="width:' + Math.min(100, modelDed * 8) + '%;"></div></div></div>';
         dedTotalText = '-' + modelDed;
       } else {
-        html += '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">✓ No deductions</div>';
+        html += '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + _t('widget.score.clean', '✓ No deductions') + '</div>';
       }
       bdEl.innerHTML = html;
     }

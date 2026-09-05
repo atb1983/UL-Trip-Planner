@@ -74,11 +74,19 @@
     for (var i = 0; i < els.length; i++) els[i].textContent = value;
   }
 
-  function _t(key, fallback) {
+  function _t(key, fallback, vars) {
+    var s = fallback;
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      try { return window.globalT(key) || fallback || key; } catch (_) {}
+      try { s = window.globalT(key) || fallback || key; } catch (_) {}
     }
-    return fallback || key;
+    if (vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+          s = s.split('{' + vk + '}').join(String(vars[vk]));
+        }
+      }
+    }
+    return s;
   }
 
   // ── Trip-insight valuation (user request) ───────────────────────────
@@ -297,10 +305,10 @@
               var oWind = typeof hs.wind === 'number' ? hs.wind : 0;
               var oRain = typeof hs.rain === 'number' ? hs.rain : 0;
               if (oWind >= 40) {
-                outWinAdvisories.push({ icon: '🚩', title: 'Later today: High gusts to ' + Math.round(oWind) + ' km/h', sub: 'Peak wind expected after your trip window — informational.', outsideTrip: true, severity: 'med' });
+                outWinAdvisories.push({ icon: '🚩', title: _t('widget.insights.adv.laterGusts', 'Later today: High gusts to {n} km/h', { n: Math.round(oWind) }), sub: _t('widget.insights.adv.laterGustsSub', 'Peak wind expected after your trip window — informational.'), outsideTrip: true, severity: 'med' });
               }
               if (oRain >= 60) {
-                outWinAdvisories.push({ icon: '🌧️', title: 'Later today: Heavy rain up to ' + Math.round(oRain) + '%', sub: 'Precipitation peaks after your trip window — informational.', outsideTrip: true, severity: 'med' });
+                outWinAdvisories.push({ icon: '🌧️', title: _t('widget.insights.adv.laterRain', 'Later today: Heavy rain up to {n}%', { n: Math.round(oRain) }), sub: _t('widget.insights.adv.laterRainSub', 'Precipitation peaks after your trip window — informational.'), outsideTrip: true, severity: 'med' });
               }
               continue;
             }
@@ -318,53 +326,53 @@
 
       // Wind advisories
       if (wind >= 40) {
-        advisories.push({ icon: '🚩', title: 'Gale-force winds ' + wind + ' km/h', sub: 'Expect stability issues. Avoid exposed ridges and secure all gear.' });
+        advisories.push({ icon: '🚩', title: _t('widget.insights.adv.gale', 'Gale-force winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.galeSub', 'Expect stability issues. Avoid exposed ridges and secure all gear.') });
       } else if (wind >= 25) {
-        advisories.push({ icon: '🌬️', title: 'Strong winds ' + wind + ' km/h', sub: 'Wind-blocking layers recommended. Secure tent with extra stakes.' });
+        advisories.push({ icon: '🌬️', title: _t('widget.insights.adv.strongWinds', 'Strong winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.strongWindsSub', 'Wind-blocking layers recommended. Secure tent with extra stakes.') });
       } else if (wind >= 15) {
-        advisories.push({ icon: '🍃', title: 'Breezy ' + wind + ' km/h', sub: 'Mild wind. Comfortable for hiking but bring a wind shell.' });
+        advisories.push({ icon: '🍃', title: _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: wind }), sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') });
       }
 
       // Cold temperature advisories
       if (feel != null && feel <= 0) {
-        advisories.push({ icon: '🧊', title: 'Freezing conditions — feels like ' + feel + '°C', sub: 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.' });
+        advisories.push({ icon: '🧊', title: _t('widget.insights.adv.freezing', 'Freezing conditions — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.') });
       } else if (feel != null && feel <= 5) {
-        advisories.push({ icon: '❄️', title: 'Cold temperatures — feels like ' + feel + '°C', sub: 'Pack insulated jacket + warm hat. Temps dropping to ' + (tempMin != null ? tempMin + '°C' : 'low') + ' at night.' });
+        advisories.push({ icon: '❄️', title: _t('widget.insights.adv.cold', 'Cold temperatures — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '°C' : _t('widget.insights.adv.coldLow', 'low') }) });
       } else if (tempMin != null && tempMin <= 2) {
-        advisories.push({ icon: '❄️', title: 'Near-freezing overnight — low of ' + tempMin + '°C', sub: 'Insulated jacket + warm sleep system recommended for camp.' });
+        advisories.push({ icon: '❄️', title: _t('widget.insights.adv.nearFreezing', 'Near-freezing overnight — low of {n}°C', { n: tempMin }), sub: _t('widget.insights.adv.nearFreezingSub', 'Insulated jacket + warm sleep system recommended for camp.') });
       }
 
       // Heat advisories
       if (tempMax != null && tempMax >= 35) {
-        advisories.push({ icon: '🌡️', title: 'Extreme heat ' + tempMax + '°C', sub: 'High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.' });
+        advisories.push({ icon: '🌡️', title: _t('widget.insights.adv.extremeHeat', 'Extreme heat {n}°C', { n: tempMax }), sub: _t('widget.insights.adv.extremeHeatSub', 'High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.') });
       } else if (tempMax != null && tempMax >= 30) {
-        advisories.push({ icon: '☀️', title: 'High temperatures ' + tempMax + '°C', sub: 'Stay hydrated, use sun protection, plan activity for cooler hours.' });
+        advisories.push({ icon: '☀️', title: _t('widget.insights.adv.highTemps', 'High temperatures {n}°C', { n: tempMax }), sub: _t('widget.insights.adv.highTempsSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.') });
       }
 
       // Rain advisories
       if (rain >= 60) {
-        advisories.push({ icon: '🌧️', title: 'High rain probability ' + rain + '%', sub: 'Waterproof layers essential. Expect wet conditions and reduced visibility.' });
+        advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.highRain', 'High rain probability {n}%', { n: rain }), sub: _t('widget.insights.adv.highRainSub', 'Waterproof layers essential. Expect wet conditions and reduced visibility.') });
       } else if (rain >= 30) {
-        advisories.push({ icon: '🌧️', title: 'Moderate rain chance ' + rain + '%', sub: 'Pack waterproof shell. Check for updates before departure.' });
+        advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.moderateRain', 'Moderate rain chance {n}%', { n: rain }), sub: _t('widget.insights.adv.moderateRainSub', 'Pack waterproof shell. Check for updates before departure.') });
       }
 
       // Humidity advisory (when hot + humid)
       if (humidity != null && humidity >= 70 && tempMax != null && tempMax >= 28) {
-        advisories.push({ icon: '💧', title: 'High humidity ' + humidity + '% with heat', sub: 'Sweat evaporation impaired. Heat stroke risk elevated — pace yourself.' });
+        advisories.push({ icon: '💧', title: _t('widget.insights.adv.highHumidity', 'High humidity {n}% with heat', { n: humidity }), sub: _t('widget.insights.adv.highHumiditySub', 'Sweat evaporation impaired. Heat stroke risk elevated — pace yourself.') });
       }
 
       // UV advisory
       if (uvi != null && uvi >= 8) {
-        advisories.push({ icon: '☀️', title: 'Extreme UV index ' + uvi, sub: 'SPF 50+ critical. Wear sun-protective clothing + sunglasses.' });
+        advisories.push({ icon: '☀️', title: _t('widget.insights.adv.extremeUv', 'Extreme UV index {n}', { n: uvi }), sub: _t('widget.insights.adv.extremeUvSub', 'SPF 50+ critical. Wear sun-protective clothing + sunglasses.') });
       } else if (uvi != null && uvi >= 5) {
-        advisories.push({ icon: '🕶️', title: 'Moderate UV index ' + uvi, sub: 'Sunscreen and eye protection recommended.' });
+        advisories.push({ icon: '🕶️', title: _t('widget.insights.adv.moderateUv', 'Moderate UV index {n}', { n: uvi }), sub: _t('widget.insights.adv.moderateUvSub', 'Sunscreen and eye protection recommended.') });
       }
 
       // Variable weather pattern — only when no strong wind or rain advisory fired
       var hasWindAdvisory = wind >= 25;
       var hasRainAdvisory = rain >= 30;
       if (wind > 20 && rain > 0 && !(hasWindAdvisory || hasRainAdvisory)) {
-        advisories.push({ icon: '☁️', title: 'Variable weather window', sub: 'Wind + precipitation risk. Weather may shift — check forecast daily.' });
+        advisories.push({ icon: '☁️', title: _t('widget.insights.adv.variable', 'Variable weather window'), sub: _t('widget.insights.adv.variableSub', 'Wind + precipitation risk. Weather may shift — check forecast daily.') });
       }
     }
 
@@ -372,15 +380,15 @@
     if (lunar && lunar.illumination != null) {
       var illum = lunar.illumination;
       if (illum <= 15) {
-        advisories.push({ icon: '🌑', title: 'Dark skies — ' + illum + '% moonlight', sub: 'New moon window. Excellent for stargazing. Headlamp with fresh batteries required for night hiking.' });
+        advisories.push({ icon: '🌑', title: _t('widget.insights.adv.darkSkies', 'Dark skies — {n}% moonlight', { n: illum }), sub: _t('widget.insights.adv.darkSkiesSub', 'New moon window. Excellent for stargazing. Headlamp with fresh batteries required for night hiking.') });
       } else if (illum >= 80) {
-        advisories.push({ icon: '🌕', title: 'Bright moonlight — ' + illum + '% illumination', sub: 'Good natural visibility for night hiking. Reduced headlamp needed on open trails.' });
+        advisories.push({ icon: '🌕', title: _t('widget.insights.adv.brightMoon', 'Bright moonlight — {n}% illumination', { n: illum }), sub: _t('widget.insights.adv.brightMoonSub', 'Good natural visibility for night hiking. Reduced headlamp needed on open trails.') });
       }
     } else {
       // Fallback: lunar data unavailable — give generic moon advice.
       // Severity 'low' (set below): it is a tip, NOT a warning — it must
       // not surface in the review-hazards dialog or the warning counts.
-      advisories.push({ icon: '🌒', title: 'Check moonlight conditions', sub: 'Headlamp with fresh batteries recommended for any night hiking.' });
+      advisories.push({ icon: '🌒', title: _t('widget.insights.adv.checkMoon', 'Check moonlight conditions'), sub: _t('widget.insights.adv.checkMoonSub', 'Headlamp with fresh batteries recommended for any night hiking.') });
       advisories[advisories.length - 1]._adviceOnly = true;
     }
 
@@ -391,7 +399,7 @@
 
     // Tick season (Mar–Oct, temp > 4°C)
     if (month >= 2 && month <= 9 && (temp == null || temp > 4)) {
-      advisories.push({ icon: '🕷️', title: 'Tick season is active', sub: 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.' });
+      advisories.push({ icon: '🕷️', title: _t('widget.insights.adv.tickSeason', 'Tick season is active'), sub: _t('widget.insights.adv.tickSeasonSub', 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.') });
     }
 
     // Hunting season Spain (Oct–Feb, weekends)
@@ -399,21 +407,21 @@
                   (draft.country || '').toUpperCase() === 'ES';
     if (isSpain && (month >= 9 || month <= 1)) {
       if (day === 0 || day === 6) {
-        advisories.push({ icon: '🏹', title: 'Hunting season — weekend activity', sub: 'Stay on established paths. Wear bright colors. Activity peaks at sunrise/sunset.' });
+        advisories.push({ icon: '🏹', title: _t('widget.insights.adv.huntingWeekend', 'Hunting season — weekend activity'), sub: _t('widget.insights.adv.huntingWeekendSub', 'Stay on established paths. Wear bright colors. Activity peaks at sunrise/sunset.') });
       } else {
-        advisories.push({ icon: '🏹', title: 'Hunting season active', sub: 'Respect "Coto Privado de Caza" signs. Make noise and wear visible clothing.' });
+        advisories.push({ icon: '🏹', title: _t('widget.insights.adv.huntingActive', 'Hunting season active'), sub: _t('widget.insights.adv.huntingActiveSub', 'Respect "Coto Privado de Caza" signs. Make noise and wear visible clothing.') });
       }
     }
 
     // Flood risk (autumn/spring + rain)
     var isFloodMonth = [2, 3, 4, 8, 9, 10].includes(month);
     if (isFloodMonth && rain >= 40) {
-      advisories.push({ icon: '🌊', title: 'Flash flood risk', sub: 'Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.' });
+      advisories.push({ icon: '🌊', title: _t('widget.insights.adv.floodRisk', 'Flash flood risk'), sub: _t('widget.insights.adv.floodRiskSub', 'Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.') });
     }
 
     // ── Fallback: no data at all ────────────────────────────────────
     if (advisories.length === 0) {
-      advisories.push({ icon: '💡', title: 'No active warnings', sub: 'Conditions look clear for your trip window. Check back before departure.' });
+      advisories.push({ icon: '💡', title: _t('widget.insights.adv.noWarnings', 'No active warnings'), sub: _t('widget.insights.adv.noWarningsSub', 'Conditions look clear for your trip window. Check back before departure.') });
     }
 
     if (outWinAdvisories && outWinAdvisories.length) {

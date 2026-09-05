@@ -237,7 +237,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
     // Still update the source pill to show data was previously fetched.
     if (window.__tdLastWeatherData) {
       var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
-      if (fcSource) fcSource.textContent = 'Live · Refreshed';
+      if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
     }
     window.__tdForecastFetched = true;
     return;
@@ -293,7 +293,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
         tdSetRealForecastCells(inspRoot, res);
         // Update source pill to show it's real data.
         var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
-        if (fcSource) fcSource.textContent = 'Live · Refreshed';
+        if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
         // Store for use by the Environment Preview card.
         window.__tdLastWeatherData = res;
         if (res && typeof res === 'object') res._fetchedAt = Date.now();
@@ -426,7 +426,7 @@ globalThis.tdShowResetCancel = function tdShowResetCancel(btn) {
   var cancel = document.createElement('span');
   cancel.className = 'td-reset-cancel';
   cancel.setAttribute('data-td-reset-cancel', '1');
-  cancel.textContent = ' \u00d7 Cancel';
+  cancel.textContent = ' ' + tdResolveBadgeText('designer.action.cancel', '\u00d7 Cancel');
   cancel.addEventListener('click', function (ev) {
     ev.stopPropagation();
     tdClearResetConfirm(btn);

@@ -2018,6 +2018,7 @@ if (typeof window !== 'undefined') {
 
    window._planTripFromEvent = function (btn) {
      if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
+     var doPlan = function () {
      // Close any open sub-panel first (e.g. event detail overlay), then
      // close the inspector slot so the canvas has full viewport space
      // for the Trip Designer view.
@@ -2073,7 +2074,17 @@ if (typeof window !== 'undefined') {
         // event-detail/right-panel overlay reopening over it.
       }, 100);
     }, 50);
-  };
+     };
+     // Single source of truth: the shared create-trip gate
+     // (globalConfirmTripCreation, ModalsController) shows the discard
+     // confirmation when an active trip exists, then runs doPlan() AFTER
+     // the canonical teardown — the new trip starts from a clean slate.
+     if (typeof window.globalConfirmTripCreation === 'function') {
+       window.globalConfirmTripCreation(doPlan);
+     } else {
+       doPlan();
+     }
+   };
 
   // ── P5.1 — Self-register with the inspector slot so the sidebar rail
   // can open this panel via globalRightInspector.mountPanel('celestial').
