@@ -937,6 +937,54 @@ async function runTests() {
       'blend input comes from the atWxService LIVE payload (temp 30), not the stomped mock (temp 5) — got ' + (captured[0] && captured[0].temp));
   });
 
+  // Localization (user request 2026-09): the deduction-row labels,
+  // category subrows and panel chrome must render in the active locale —
+  // the canonical keeps English labels for internal grouping, so the
+  // RENDER layer maps them through i18n keys.
+  await tester.group('Spanish: deduction labels + panel chrome localize', (t) => {
+    const esDict = {
+      'widget.title.tripScore': 'Puntuación del Viaje',
+      'widget.score.cat.weather': 'Clima',
+      'widget.score.cat.gear': 'Equipo',
+      'widget.score.whyTitle': 'Por qué bajó la puntuación',
+      'widget.score.base': 'Puntuación base',
+      'widget.score.deductions': 'Deducciones',
+      'widget.score.ded.wind': 'Impacto del viento',
+      'widget.score.ded.temp': 'Impacto de temperatura',
+      'widget.score.ded.hydration': 'Demanda de hidratación',
+      'widget.score.ded.whyTemp': 'Penalización de temperatura / sensación térmica'
+    };
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 72; },
+      atComputeTripScore: function() {
+        return {
+          score: 72,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 18, pct: 100, why: 'Sustained wind 40 km/h — (wind−25)×1.2 = −18' },
+            { icon: '💧', label: 'Hydration demand', val: 8, pct: 40, why: 'Hydration from heat × effort' }
+          ]
+        };
+      }
+    });
+    sb.sandbox.window.globalT = function (key) { return esDict[key] || null; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._innerHTML.indexOf('Puntuación del Viaje') !== -1, 'panel title localized (got Trip Score? ' + (slot._innerHTML.indexOf('Trip Score') !== -1) + ')');
+    t.assert(slot._innerHTML.indexOf('>Clima<') !== -1, 'Weather category label localized to Clima');
+    t.assert(slot._innerHTML.indexOf('>Equipo<') !== -1, 'Gear category label localized to Equipo');
+    t.assert(slot._innerHTML.indexOf('Por qué bajó la puntuación') !== -1, '“Why the score dropped” subhead localized');
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Impacto del viento') !== -1 && rows.indexOf('Impacto de temperatura') === -1 && rows.indexOf('Wind impact') === -1,
+      'deduction row label localized (Impacto del viento, not Wind impact)');
+    t.assert(rows.indexOf('Demanda de hidratación') !== -1, 'Hydration deduction label localized');
+    t.assert(slot._innerHTML.indexOf('Puntuación base') !== -1 && slot._innerHTML.indexOf('Deducciones') !== -1,
+      'base/deductions footer labels localized');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

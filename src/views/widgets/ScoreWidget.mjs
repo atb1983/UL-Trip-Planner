@@ -126,6 +126,28 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Canonical deduction label → i18n key (user request 2026-09): the
+  // canonical emits English labels that internal grouping matches on; the
+  // RENDER layer localizes. Unknown labels (advisory-derived) fall back to
+  // the label itself, unchanged.
+  var _DED_LABEL_KEYS = {
+    'Wind impact': 'wind',
+    'Rain impact': 'rain',
+    'Temp impact': 'temp',
+    'UV exposure': 'uv',
+    'Pack weight': 'pack',
+    'Route pacing': 'route',
+    'Night safety': 'night',
+    'No headlamp': 'headlamp',
+    'Hydration demand': 'hydration',
+    'Tick season': 'tick',
+    'Hunting season': 'hunting'
+  };
+  function _dedLabel(label) {
+    var k = _DED_LABEL_KEYS[label];
+    return k ? _t('widget.score.ded.' + k, label) : (label || '');
+  }
+
   // ── Breakdown collapse (user request) ────────────────────────────
   // The deductions section (#ov-score-breakdown) can be collapsed to save
   // height via the canonical round header-action switch (same .widget-action-btn
@@ -580,7 +602,7 @@
       if (deductions.length > 0) {
         for (var i = 0; i < deductions.length; i++) {
           var d = deductions[i];
-          html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + d.label + '</span> <span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
+          html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + _escHtml(_dedLabel(d.label)) + '</span> <span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
           rowSum += Number(d.val) || 0;
         }
         // Footer total = the SUM of the real rows (not 100 − score): the

@@ -273,6 +273,40 @@ async function runTests() {
       'blend row explains the 80 → 92 → 82 reconciliation');
   });
 
+  // Localization (user request 2026-09): canonical deduction labels render
+  // through i18n keys in the active locale (the canonical keeps English
+  // labels because internal grouping matches on them).
+  await tester.group('Spanish: deduction row labels localize', (t) => {
+    const esDict = {
+      'widget.score.ded.temp': 'Impacto de temperatura',
+      'widget.score.ded.hydration': 'Demanda de hidratación',
+      'widget.score.ded.tick': 'Temporada de garrapatas'
+    };
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' },
+      atComputeTripScore: function () {
+        return {
+          score: 77,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '🌡', label: 'Temp impact', val: 16, pct: 100 },
+            { icon: '💧', label: 'Hydration demand', val: 8, pct: 40 },
+            { icon: '🕷️', label: 'Tick season', val: 5, pct: 25 },
+          ],
+        };
+      },
+    });
+    sb.sandbox.window.globalT = function (key) { return esDict[key] || null; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'mod' } });
+    const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
+    t.assert(bd.indexOf('Impacto de temperatura') !== -1 && bd.indexOf('Demanda de hidratación') !== -1 && bd.indexOf('Temporada de garrapatas') !== -1,
+      'breakdown rows localize (got: ' + bd.slice(0, 120) + ')');
+    t.assert(bd.indexOf('Temp impact') === -1, 'English labels are not leaked');
+  });
+
   // User report: the Score widget showed 82 while the designer's conditions
   // Trip Score card showed 73 for the same trip. Root cause: the designer's
   // draft auto-save is a no-op, so the persisted draft is stale vs the live

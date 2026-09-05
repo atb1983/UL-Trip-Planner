@@ -1061,6 +1061,24 @@
   color: var(--text-secondary, #94a3b8);
 }
 
+/* Tick-season sub-line inside the Bug Activity env card: separated from
+   the mosquito row with a dashed divider and amber-tinted so a Spanish
+   "🦟 Ninguna" never reads as "no insects at all" during tick season. */
+.pg-env-sub--tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  color: var(--warning, #f59e0b);
+  line-height: 1.4;
+}
+
+.pg-env-sub--tick > span {
+  line-height: 1.3;
+}
+
 /* ── Surface scenario tints for the blueprint base ── */
 #pgTopoBackground .pg-topo-base,
 #pgTopoBackground .pg-topo-band-1,

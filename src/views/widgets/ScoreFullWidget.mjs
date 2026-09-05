@@ -8,7 +8,7 @@
     '<div class="at-insp-panel" data-panel-name="score" id="at-insp-score" role="region" aria-labelledby="at-insp-score-title">' +
       '<div class="at-insp-panel-head">' +
         '<span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDFAF</span>' +
-        '<span class="at-insp-panel-title" id="at-insp-score-title">Trip Score</span>' +
+        '<span class="at-insp-panel-title" id="at-insp-score-title">' + _t('widget.title.tripScore', 'Trip Score') + '</span>' +
         '<span class="at-insp-head-right">' +
           // Trip-window badge (user request): the score covers ONLY the
           // trip's own range — start → start + duration — and the chip
@@ -22,28 +22,28 @@
           '<span class="rv"><b data-bind="at-insp-score-value">--</b><span class="rl">/ 100</span></span>' +
         '</div>' +
         '<div class="at-insp-score-lead">' +
-          '<div class="at-insp-score-verdict" data-bind="at-insp-score-verdict">Loading score\u2026</div>' +
+          '<div class="at-insp-score-verdict" data-bind="at-insp-score-verdict">' + _t('widget.score.loading', 'Loading score\u2026') + '</div>' +
           '<div class="at-insp-score-sub" data-bind="at-insp-score-sub">--</div>' +
         '</div>' +
       '</div>' +
       '<div class="at-insp-score-subs" id="at-insp-score-subs">' +
-        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCE1</span><span class="sl">Weather</span><span class="sv" data-bind="at-insp-score-s1">--</span><div class="strack"><div class="sfill" id="at-insp-score-s1-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCE1</span><span class="sl">' + _t('widget.score.cat.weather', 'Weather') + '</span><span class="sv" data-bind="at-insp-score-s1">--</span><div class="strack"><div class="sfill" id="at-insp-score-s1-fill" style="width:0%;"></div></div></div>' +
         '<div class="at-insp-score-reason" id="at-insp-score-reason-w" data-bind="at-insp-score-reason-w" hidden></div>' +
-        '<div class="at-insp-score-subrow" id="at-insp-score-row-s2"><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">Gear</span><span class="sv" data-bind="at-insp-score-s2">--</span><div class="strack"><div class="sfill" id="at-insp-score-s2-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow" id="at-insp-score-row-s2"><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">' + _t('widget.score.cat.gear', 'Gear') + '</span><span class="sv" data-bind="at-insp-score-s2">--</span><div class="strack"><div class="sfill" id="at-insp-score-s2-fill" style="width:0%;"></div></div></div>' +
         '<div class="at-insp-score-reason" id="at-insp-score-reason-g" data-bind="at-insp-score-reason-g" hidden></div>' +
-        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDDFA\uFE0F</span><span class="sl">Route</span><span class="sv" data-bind="at-insp-score-s3">--</span><div class="strack"><div class="sfill" id="at-insp-score-s3-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDDFA\uFE0F</span><span class="sl">' + _t('widget.score.cat.route', 'Route') + '</span><span class="sv" data-bind="at-insp-score-s3">--</span><div class="strack"><div class="sfill" id="at-insp-score-s3-fill" style="width:0%;"></div></div></div>' +
         '<div class="at-insp-score-reason" id="at-insp-score-reason-r" data-bind="at-insp-score-reason-r" hidden></div>' +
-        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDEE1\uFE0F</span><span class="sl">Safety</span><span class="sv" data-bind="at-insp-score-s4">--</span><div class="strack"><div class="sfill" id="at-insp-score-s4-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDEE1\uFE0F</span><span class="sl">' + _t('widget.score.cat.safety', 'Safety') + '</span><span class="sv" data-bind="at-insp-score-s4">--</span><div class="strack"><div class="sfill" id="at-insp-score-s4-fill" style="width:0%;"></div></div></div>' +
         '<div class="at-insp-score-reason" id="at-insp-score-reason-s" data-bind="at-insp-score-reason-s" hidden></div>' +
-        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCA7</span><span class="sl">Hydration</span><span class="sv" data-bind="at-insp-score-s5">--</span><div class="strack"><div class="sfill" id="at-insp-score-s5-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCA7</span><span class="sl">' + _t('widget.score.cat.hydration', 'Hydration') + '</span><span class="sv" data-bind="at-insp-score-s5">--</span><div class="strack"><div class="sfill" id="at-insp-score-s5-fill" style="width:0%;"></div></div></div>' +
         '<div class="at-insp-score-reason" id="at-insp-score-reason-h" data-bind="at-insp-score-reason-h" hidden></div>' +
-        '<div class="at-insp-score-subrow" id="at-insp-score-s6" hidden><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">Campsite quality</span><span class="sv" data-bind="at-insp-score-s6">--</span><div class="strack"><div class="sfill" id="at-insp-score-s6-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow" id="at-insp-score-s6" hidden><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">' + _t('widget.score.cat.campsite', 'Campsite quality') + '</span><span class="sv" data-bind="at-insp-score-s6">--</span><div class="strack"><div class="sfill" id="at-insp-score-s6-fill" style="width:0%;"></div></div></div>' +
         '<div class="at-insp-score-reason" id="at-insp-score-reason-c" data-bind="at-insp-score-reason-c" hidden></div>' +
       '</div>' +
       // Real deduction rows with per-item reasons (populated at mount;
       // hidden when there are no live-weather deductions).
       '<div class="at-insp-score-deductions" id="at-insp-score-deductions" hidden>' +
-        '<div class="at-insp-score-subhead">\u26A0\uFE0F Why the score dropped</div>' +
+        '<div class="at-insp-score-subhead">\u26A0\uFE0F ' + _t('widget.score.whyTitle', 'Why the score dropped') + '</div>' +
         '<div id="at-insp-score-dedlist"></div>' +
       '</div>' +
       // Pitch blend info (when applicable). User request (2026-08): styled
@@ -53,14 +53,14 @@
       '<div class="at-insp-score-dedrow at-insp-score-pitch" id="at-insp-score-pitch" hidden>' +
         '<div class="at-insp-score-dedhead">' +
           '<span class="si" aria-hidden="true">\uD83C\uDF92</span>' +
-          '<span class="sl">Pitch quality blend (15%)</span>' +
+          '<span class="sl">' + _t('widget.score.pitchBlendRow', 'Pitch quality blend (15%)') + '</span>' +
           '<span class="sv" data-bind="at-insp-score-pitch-total">--</span>' +
         '</div>' +
         '<div class="at-insp-score-dedwhy" id="at-insp-score-pitch-detail"></div>' +
       '</div>' +
       '<div class="at-insp-score-base">' +
-        '<span>Base score <b>100</b></span>' +
-        '<span>Deductions <b class="at-insp-score-dedtotal" data-bind="at-insp-score-dedtotal" style="color:var(--critical,#ef4444);">--</b></span>' +
+        '<span>' + _t('widget.score.base', 'Base score') + ' <b>100</b></span>' +
+        '<span>' + _t('widget.score.deductions', 'Deductions') + ' <b class="at-insp-score-dedtotal" data-bind="at-insp-score-dedtotal" style="color:var(--critical,#ef4444);">--</b></span>' +
       '</div>' +
     '</div>';
 
@@ -161,6 +161,36 @@
       }
     }
     return s;
+  }
+
+  // Canonical deduction label → i18n key (user request 2026-09): the
+  // canonical emits English labels that internal grouping matches on; the
+  // RENDER layer localizes. Unknown labels fall back to the label itself.
+  var _DED_LABEL_KEYS = {
+    'Wind impact': 'wind',
+    'Rain impact': 'rain',
+    'Temp impact': 'temp',
+    'UV exposure': 'uv',
+    'Pack weight': 'pack',
+    'Route pacing': 'route',
+    'Night safety': 'night',
+    'No headlamp': 'headlamp',
+    'Hydration demand': 'hydration',
+    'Tick season': 'tick',
+    'Hunting season': 'hunting'
+  };
+  function _dedLabel(label) {
+    var k = _DED_LABEL_KEYS[label];
+    return k ? _t('widget.score.ded.' + k, label) : (label || '');
+  }
+  function _escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function _dedWhyFallback(label) {
+    if (label === 'Temp impact') return _t('widget.score.ded.whyTemp', 'Temperature / wind-chill penalty');
+    if (label === 'Pack weight') return _t('widget.score.ded.whyPack', 'Pack weight tier penalty');
+    return _t('widget.score.ded.whySee', 'See weather conditions');
   }
 
   function _demoReason(wData) {
@@ -502,11 +532,11 @@
         var dd = realDeds[di];
         // Skip Pack weight deduction if gear plugin is disabled
         if (!gearPluginOn && dd.label === 'Pack weight') continue;
-        var ddWhy = dd.why || ((dd.label === 'Temp impact') ? 'Temperature / wind-chill penalty' : (dd.label === 'Pack weight' ? 'Pack weight tier penalty' : 'See weather conditions'));
+        var ddWhy = dd.why || _dedWhyFallback(dd.label);
         var sevColor = dd.val >= 15 ? '#ef4444' : (dd.val >= 8 ? '#f59e0b' : '#10b981');
         dedRows += '<div class="at-insp-score-dedrow">' +
           '<div class="at-insp-score-dedhead"><span class="si" aria-hidden="true">' + (dd.icon || '\u26A0\uFE0F') + '</span>' +
-            '<span class="sl">' + dd.label + '</span><span class="sv" style="color:' + sevColor + ';">\u2212' + dd.val + '</span></div>' +
+            '<span class="sl">' + _escHtml(_dedLabel(dd.label)) + '</span><span class="sv" style="color:' + sevColor + ';">\u2212' + dd.val + '</span></div>' +
           '<div class="at-insp-score-dedwhy" style="color:var(--text-secondary,#94a3b8);font-size:11px;margin-top:4px;">' + ddWhy + '</div>' +
           '<div class="strack"><div class="sfill" style="width:' + Math.min(100, dd.pct || dd.val * 10) + '%;background:' + sevColor + ';"></div></div>' +
         '</div>';

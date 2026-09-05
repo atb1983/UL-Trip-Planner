@@ -537,6 +537,9 @@ function _pgGetItineraryDays() {
     days.hasLive = false;
     return days;
   }
+  // Expose the trip start date to render helpers — the bug-card
+  // tick-season gate must use the TRIP's own month, not today's.
+  days._tripStartIso = startIso || null;
   days.hasLive = true;
   return days;
 }
@@ -971,6 +974,30 @@ function _pgBugPressure(day, surfaceKey) {
   return { label: _pgT('widget.pitch.bug.high', 'High'), sub: _pgT('widget.pitch.bug.highSub', 'Warm and damp — repellent mandatory at dusk'), color: '#f87171' };
 }
 
+// Tick-season gate for the bug card — mirrors the trip Insights and the
+// canonical season scorer (Mar(2)–Oct(9) by the TRIP start month, active
+// when the camp temp is unknown or > 4°C). Sharing the rule means the card
+// can never claim "no insects" while the trip insight warns that tick
+// season is active (user report: card said Ninguna, insight said ticks).
+function _pgTickSeasonActive(days, day) {
+  var month = -1;
+  var iso = (days && days._tripStartIso) || null;
+  if (iso) { try { month = new Date(iso).getMonth(); } catch (_) { month = -1; } }
+  if (month < 0) { try { month = new Date().getMonth(); } catch (_) { month = -1; } }
+  if (month < 2 || month > 9) return false;
+  var t = (day && typeof day.temp === 'number') ? day.temp : null;
+  return t == null || t > 4;
+}
+
+// HTML sub-line appended under the mosquito row when tick season is on.
+// Reuses the trip insight's own copy so both surfaces always agree.
+function _pgTickLine(days, day) {
+  if (!_pgTickSeasonActive(days, day)) return '';
+  var title = _pgT('widget.insights.adv.tickSeason', 'Tick season is active');
+  var sub = _pgT('widget.insights.adv.tickSeasonSub', 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.');
+  return '<div class="pg-env-sub pg-env-sub--tick"><span aria-hidden="true">🕷️</span> ' + _pgEsc(title + '. ' + sub) + '</div>';
+}
+
 // ── Time presets / camp-hour helpers (real sun) ───────────────────
 function _pgRoundHalf(h) {
   return Math.max(0, Math.min(24, Math.round(h * 2) / 2));
@@ -1071,6 +1098,7 @@ function _pgBuildHtml() {
   cur.advice = analysis.advice;
   cur.factors = analysis.factors;
   var bug = _pgBugPressure(cur, _activeSurface);
+  var tickLineHtml = _pgTickLine(days, cur);
   var aero = _pgAeroStatus(_activeRotation, cur.optimalHeading);
 
   var tentAnchor = _pgTentAnchor();
@@ -1164,7 +1192,7 @@ function _pgBuildHtml() {
       '<div class="pg-env-sub">' + moonSub + '</div></div>' +
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.bugs', 'Bug Activity') + '</div>' +
       '<div id="pgEnvBugs" class="pg-env-val" style="color:' + bug.color + ';"><span>🦟</span> ' + _pgEsc(bug.label) + '</div>' +
-      '<div id="pgEnvBugsSub" class="pg-env-sub">' + _pgEsc(bug.sub) + '</div></div>';
+      '<div id="pgEnvBugsSub" class="pg-env-sub">' + _pgEsc(bug.sub) + '</div>' + tickLineHtml + '</div>';
 
   // Live/sample sync badge — honest label (implementation win over mockup)
   var syncBadge = hasLive

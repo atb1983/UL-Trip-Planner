@@ -2189,6 +2189,51 @@ function atPrimeTripWeather() {
 }
 
 
+// ── Camp-hour weather pick (blend parity with the Pitch surfaces) ─────
+// The Pitch Guide grades the NIGHT at camp — the hourly row nearest to 30
+// minutes after the site's real sunset (19:00 fallback) — not the daytime
+// peak. The trip score's 15% campsite-quality blend must grade the same
+// window: feeding it the aggregated daytime current would double-count a
+// hot afternoon (weather heat ladder + the pitch hot-night rung) and make
+// the blend disagree with the Pitch card (user report 2026-09). These
+// helpers parse the provider payload exactly like the Pitch Guide panel's
+// _pgSunWindow/_pgNearestHourly (sunriseRaw/sunsetRaw epoch seconds or
+// "HH:MM" strings), so both surfaces read the same camp hour.
+function _atMinutesOfDay(date) {
+  try { return date.getHours() * 60 + date.getMinutes(); } catch (_) { return -1; }
+}
+
+// Sunset minute-of-day for a forecast day row; null when no sun data.
+function _atSunsetMin(wd) {
+  try {
+    if (!wd) return null;
+    var set = null;
+    if (typeof wd.sunsetRaw === 'number') set = _atMinutesOfDay(new Date(wd.sunsetRaw * 1000));
+    else if (typeof wd.sunset === 'string') {
+      var p = wd.sunset.split(':').map(Number);
+      if (p.length === 2 && !isNaN(p[0]) && !isNaN(p[1]) && p[0] >= 0 && p[0] < 24) set = p[0] * 60 + p[1];
+    }
+    return (set == null || !isFinite(set)) ? null : set;
+  } catch (_) { return null; }
+}
+
+// Hourly row nearest to a target minute-of-day (round-the-clock distance).
+function _atNearestHourly(hourly, targetMin) {
+  if (!Array.isArray(hourly) || !hourly.length) return null;
+  var best = null;
+  var bestDist = Infinity;
+  for (var i = 0; i < hourly.length; i++) {
+    var hs = hourly[i];
+    if (!hs || typeof hs.dt !== 'number') continue;
+    var slotMin = _atMinutesOfDay(new Date(hs.dt * 1000));
+    if (slotMin < 0) continue;
+    var dist = Math.min(Math.abs(slotMin - targetMin), 1440 - Math.abs(slotMin - targetMin));
+    if (dist < bestDist) { bestDist = dist; best = hs; }
+  }
+  return best;
+}
+
+
 // ── Trip score — ONE canonical algorithm for every surface ──────────────
 // Shared by the hero score ring, the Trip Score widget (ScoreWidget), its
 // full panel (ScoreFullWidget), the journal, and the summary — so every
@@ -2300,12 +2345,45 @@ function atComputeTripScore(draft) {
   var _pitchBlend = null;
   if (hasLive && atIsPluginEnabled('pitch') && typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
     try {
-      var pitchInput = {
-        windSpeed: (wData && wData.current && typeof wData.current.wind === 'number') ? wData.current.wind : 18,
-        rain: (wData && wData.current && typeof wData.current.rain === 'number') ? wData.current.rain : 20,
-        temp: (wData && wData.current && typeof wData.current.temp === 'number') ? Math.round(wData.current.temp) : 15,
-        moonIllum: null
-      };
+      // Camp-hour pitch input (user report 2026-09): the Pitch surfaces
+      // grade the night at camp (sunset + 30', nearest hourly row), so the
+      // blend must too — grading the aggregated daytime peak would
+      // double-count heat and disagree with the Pitch Guide. Score every
+      // windowed day's camp-hour slot with the SAME scorer and feed the
+      // WORST night; fall back to the aggregate current only when no day
+      // carries usable hourly data (payloads without hourly rows).
+      var pitchInput = null;
+      try {
+        var _wDays = (wData && Array.isArray(wData.days)) ? wData.days : [];
+        var _worstNight = null;
+        var _worstNightScore = Infinity;
+        for (var _pi = 0; _pi < _wDays.length; _pi++) {
+          var _dayRow = _wDays[_pi];
+          var _setMin = _atSunsetMin(_dayRow);
+          var _targetMin = (_setMin != null) ? (_setMin + 30) % 1440 : 19 * 60;
+          var _slot = _atNearestHourly(_dayRow && _dayRow.hourly, _targetMin);
+          if (!_slot) continue;
+          var _tN = Number(_slot.temp);
+          var _wN = Number(_slot.wind);
+          var _rN = Number(_slot.rain);
+          if (!isFinite(_tN) || !isFinite(_wN) || !isFinite(_rN)) continue;
+          var _cand = { windSpeed: Math.round(_wN), rain: Math.round(_rN), temp: Math.round(_tN), moonIllum: null };
+          var _cSc = window._computePitchScore(_cand);
+          if (typeof _cSc === 'number' && isFinite(_cSc) && _cSc < _worstNightScore) {
+            _worstNightScore = _cSc;
+            _worstNight = _cand;
+          }
+        }
+        if (_worstNight) pitchInput = _worstNight;
+      } catch (_e) { pitchInput = null; }
+      if (!pitchInput) {
+        pitchInput = {
+          windSpeed: (wData && wData.current && typeof wData.current.wind === 'number') ? wData.current.wind : 18,
+          rain: (wData && wData.current && typeof wData.current.rain === 'number') ? wData.current.rain : 20,
+          temp: (wData && wData.current && typeof wData.current.temp === 'number') ? Math.round(wData.current.temp) : 15,
+          moonIllum: null
+        };
+      }
       // Fetch moon illumination for the pitch score (sleep quality factor).
       // Celestial-plugin gate (user request): moon data is celestial-owned,
       // so it must not flow in when the celestial plugin is disabled.
@@ -7055,6 +7133,27 @@ function atHydrateInsightsCard(canvas, draft) {
 // ── AT-11: Trip Score card ───────────────────────────────────────
 // Ports .ov-score-card from mockup :2024. Uses atComputeWeatherScore()
 // for the total and replicates heuristic penalties for breakdown items.
+// Canonical deduction label → i18n key (user request 2026-09). Mirror of
+// the widget maps: the RENDER layer localizes through _atT; the canonical
+// keeps English labels because internal grouping matches on them.
+var AT_DED_LABEL_KEYS = {
+  'Wind impact': 'wind',
+  'Rain impact': 'rain',
+  'Temp impact': 'temp',
+  'UV exposure': 'uv',
+  'Pack weight': 'pack',
+  'Route pacing': 'route',
+  'Night safety': 'night',
+  'No headlamp': 'headlamp',
+  'Hydration demand': 'hydration',
+  'Tick season': 'tick',
+  'Hunting season': 'hunting'
+};
+function _atDedLabel(label) {
+  var k = AT_DED_LABEL_KEYS[label];
+  return k ? _atT('widget.score.ded.' + k, label) : (label || '');
+}
+
 function atHydrateScoreCard(canvas, draft) {
   if (!canvas) return;
   var card = canvas.querySelector('#ov-score-card');
@@ -7209,7 +7308,7 @@ function atHydrateScoreCard(canvas, draft) {
       var d = deductions[i];
       html += '<div class="ov-score-ded">' +
         '<span class="di" aria-hidden="true">' + d.icon + '</span>' +
-        '<span class="dl">' + d.label + '</span>' +
+        '<span class="dl">' + _atDedLabel(d.label) + '</span>' +
         '<span class="dv">−' + d.val + '</span>' +
         '<div class="dtrack"><div class="dfill" style="width:' + d.pct + '%;"></div></div>' +
       '</div>';

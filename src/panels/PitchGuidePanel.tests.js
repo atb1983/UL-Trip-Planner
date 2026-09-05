@@ -367,4 +367,51 @@ assert.ok(fv.length === 6, 'six factor bars rendered (' + fv.join(',') + ')');
 const fAvg = Math.round(fv.reduce((a, b) => a + b, 0) / fv.length);
 assert.ok(fAvg === 74, 'factor bars average equals the pill (74, got ' + fAvg + ')');
 
+// ── Regression: tick-season sub-line in the Bug Activity env card ──
+// The card must mirror the trip insight gate (Mar–Oct by the TRIP start
+// month, camp temp unknown or > 4°C): a warm August night shows the 🕷️
+// line, but a January trip and a cold (≤4°C) in-season night must not
+// claim ticks. Copy reuses the trip insight's own keys (EN fallback when
+// no locale dict is wired).
+const tickEs = {
+  'widget.insights.adv.tickSeason': 'La temporada de garrapatas está activa',
+  'widget.insights.adv.tickSeasonSub': 'Haz revisiones corporales periódicas. Trata la ropa con permetrina si pasas por matorrales o hierba alta.',
+};
+function runTickSandbox(startDate, temp, dict) {
+  const svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 8, windDeg: 200, temp: temp, rain: 0 },
+        days: [{ current: { wind: 8, windDeg: 200, temp: temp, rain: 0 } }],
+      };
+    },
+  };
+  const sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'Real Origin', startDate: startDate, durationDays: 1 }; },
+      atWxService: function () { return svc; },
+      globalT: function (k) { return (dict && dict[k]) || null; },
+      globalRightInspector: { registerPanel: function () {} },
+    },
+    console: console,
+    document: {},
+    Date: Date,
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+const tickOn = runTickSandbox('2026-08-22T12:00', 18, tickEs);
+assert.ok(tickOn.includes('pg-env-sub--tick'), 'warm August night renders the tick-season sub-line');
+assert.ok(tickOn.includes('La temporada de garrapatas está activa'), 'tick title reuses the trip insight copy (Spanish)');
+assert.ok(tickOn.includes('Haz revisiones corporales periódicas'), 'tick advice localized (Spanish)');
+assert.ok(tickOn.includes('🦟'), 'mosquito label still rendered above the tick line');
+assert.ok(!runTickSandbox('2026-01-15T12:00', 18, tickEs).includes('pg-env-sub--tick'),
+  'January trip never claims tick season');
+assert.ok(!runTickSandbox('2026-08-22T12:00', 2, tickEs).includes('pg-env-sub--tick'),
+  'cold (≤4°C) in-season night suppresses the tick line');
+const tickEn = runTickSandbox('2026-06-10T12:00', 22, null);
+assert.ok(tickEn.includes('pg-env-sub--tick') && tickEn.includes('Tick season is active'),
+  'EN fallback copy when no locale dict is wired');
+
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');
