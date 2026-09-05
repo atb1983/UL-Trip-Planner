@@ -325,11 +325,16 @@ function _jfTripScore(mp) {
   return null;
 }
 
-function _jfTabBarHtml(activeTab, includeJournal) {
+function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   var tabs = [
-    { id: 'briefing', icon: '📋', label: 'Briefing' },
-    { id: 'gear', icon: '🎒', label: 'Gear Packed' }
+    { id: 'briefing', icon: '📋', label: 'Briefing' }
   ];
+  // User request: with the Gear Manager plugin disabled the Gear Packed
+  // tab is omitted from Trip Details entirely (same rule as the Journal
+  // tab below).
+  if (includeGear !== false) {
+    tabs.push({ id: 'gear', icon: '🎒', label: 'Gear Packed' });
+  }
   // User request: with the Journal plugin disabled the Journal tab is
   // omitted from Trip Details entirely.
   if (includeJournal !== false) {
@@ -647,8 +652,18 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       _jrnOn = window.localStorage.getItem('plugin_journal') !== 'false';
     }
   } catch (_) {}
+  // Gear Manager plugin off → no Gear Packed tab in Trip Details.
+  var _gearOn = true;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      _gearOn = !!window.globalIsPluginEnabled('gearManager');
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      _gearOn = window.localStorage.getItem('plugin_gearManager') !== 'false';
+    }
+  } catch (_) {}
   var activeTab = isHistorical ? (props.tab || _jfHistTab || 'briefing') : 'journal';
   if (!_jrnOn && activeTab === 'journal') activeTab = 'briefing';
+  if (!_gearOn && activeTab === 'gear') activeTab = 'briefing';
 
   // Historical trips (HistoryPanel) carry their own
   // days/journal — prefer those over the live-trip journal state so the
@@ -740,7 +755,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // Historical Trip Details tabs: Briefing / Gear Packed / Journal. The
       // journal tab reuses the per-day sections below; briefing/gear tabs
       // render their own content instead.
-      (isHistorical ? _jfTabBarHtml(activeTab, _jrnOn) : '') +
+      (isHistorical ? _jfTabBarHtml(activeTab, _jrnOn, _gearOn) : '') +
       (isHistorical && activeTab !== 'journal'
         ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData))
         : (dayPillsHtml +

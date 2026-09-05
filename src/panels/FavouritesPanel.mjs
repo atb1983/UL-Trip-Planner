@@ -2378,70 +2378,79 @@
           var lat = planBtn.getAttribute('data-lat');
           var lon = planBtn.getAttribute('data-lon');
 
-          // Close the detail subpanel
-          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-          }
-
-          // Close the Favourites full panel (rail-sheet-wrapper fullscreen)
-          var wrapper = document.querySelector('.rail-sheet-wrapper.fullscreen');
-          if (wrapper) wrapper.classList.remove('fullscreen');
-
-          // Fully close the right inspector panel — removes the
-          // inspector-open class from #shell-inspector, collapsing it.
-          // close() is the standard pattern (used by ActiveTripView + CrewPanel).
-          // unmountCurrent() is NOT used because it only clears content but
-          // leaves the rail-sheet chrome visible (empty shell still open).
-          if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-            try { window.globalRightInspector.close(); } catch (_) {}
-          }
-
-          // Check shell mode + trip designer are available
-          if (typeof window === 'undefined' || !window.globalShellMode ||
-              typeof window.globalShellMode.set !== 'function') {
-            if (typeof globalShowToast === 'function') {
-              globalShowToast('Trip Designer is not available right now.', 'warning');
+          var doPlan = function () {
+            // Close the detail subpanel
+            if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+              try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
             }
-            return;
-          }
 
-          window.globalShellMode.set('designing');
+            // Close the Favourites full panel (rail-sheet-wrapper fullscreen)
+            var wrapper = document.querySelector('.rail-sheet-wrapper.fullscreen');
+            if (wrapper) wrapper.classList.remove('fullscreen');
 
-          setTimeout(function () {
-            var canvas = document.getElementById('shell-canvas');
-            if (!canvas) {
+            // Fully close the right inspector panel — removes the
+            // inspector-open class from #shell-inspector, collapsing it.
+            // close() is the standard pattern (used by ActiveTripView + CrewPanel).
+            // unmountCurrent() is NOT used because it only clears content but
+            // leaves the rail-sheet chrome visible (empty shell still open).
+            if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+              try { window.globalRightInspector.close(); } catch (_) {}
+            }
+
+            // Check shell mode + trip designer are available
+            if (typeof window === 'undefined' || !window.globalShellMode ||
+                typeof window.globalShellMode.set !== 'function') {
               if (typeof globalShowToast === 'function') {
-                globalShowToast('Could not open Trip Designer.', 'warning');
+                globalShowToast('Trip Designer is not available right now.', 'warning');
               }
               return;
             }
-            if (typeof window.globalMountTripDesignerView === 'function') {
-              window.globalMountTripDesignerView(canvas);
-            }
 
-            // Pre-populate fields after the designer mounts
+            window.globalShellMode.set('designing');
+
             setTimeout(function () {
-              // Set trip name
-              var nameInput = canvas.querySelector('#td-trip-name');
-              if (nameInput) nameInput.value = name;
-              if (typeof window.tdSetField === 'function') {
-                window.tdSetField(canvas, 'tripName', name);
+              var canvas = document.getElementById('shell-canvas');
+              if (!canvas) {
+                if (typeof globalShowToast === 'function') {
+                  globalShowToast('Could not open Trip Designer.', 'warning');
+                }
+                return;
+              }
+              if (typeof window.globalMountTripDesignerView === 'function') {
+                window.globalMountTripDesignerView(canvas);
               }
 
-              // Pre-populate destination with lat/lon if available
-              if (lat && lon && typeof window.tdSetField === 'function') {
-                window.tdSetField(canvas, 'destination', {
-                  lat: parseFloat(lat),
-                  lon: parseFloat(lon),
-                  name: name
-                });
-              }
+              // Pre-populate fields after the designer mounts
+              setTimeout(function () {
+                // Set trip name
+                var nameInput = canvas.querySelector('#td-trip-name');
+                if (nameInput) nameInput.value = name;
+                if (typeof window.tdSetField === 'function') {
+                  window.tdSetField(canvas, 'tripName', name);
+                }
 
-              if (typeof window.tdRefreshCompletion === 'function') {
-                window.tdRefreshCompletion();
-              }
-            }, 150);
-          }, 100);
+                // Pre-populate destination with lat/lon if available
+                if (lat && lon && typeof window.tdSetField === 'function') {
+                  window.tdSetField(canvas, 'destination', {
+                    lat: parseFloat(lat),
+                    lon: parseFloat(lon),
+                    name: name
+                  });
+                }
+
+                if (typeof window.tdRefreshCompletion === 'function') {
+                  window.tdRefreshCompletion();
+                }
+              }, 150);
+            }, 100);
+          };
+
+          // Shared create-trip gate: confirm discard of an active trip first.
+          if (typeof window.globalConfirmTripCreation === 'function') {
+            window.globalConfirmTripCreation(doPlan);
+          } else {
+            doPlan();
+          }
         });
       }
 

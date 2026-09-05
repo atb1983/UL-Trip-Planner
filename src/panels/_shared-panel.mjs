@@ -1420,31 +1420,39 @@
 
       // Persist the seed as the next mission's params, then unlock the
       // current mission so the designer treats it as a fresh plan.
-      if (typeof window.globalPreferenceManager === 'object' &&
-          window.globalPreferenceManager.set &&
-          window.globalPreferenceManager.KEYS) {
-        window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, seed);
-        window.globalPreferenceManager.clearMissionContext();
-      }
-
-      // Close the inspector overlay(s) and open the designer, mirroring
-      // the empty-state "Plan your first trip" CTA in HistoryPanel.
-      if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-        try { window.globalRightInspector.close(); } catch (_) {}
-      }
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        try { window.globalShellMode.set('designing'); } catch (_) {}
-      }
-      setTimeout(function () {
-        var canvas = document.getElementById('shell-canvas');
-        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
-          try { window.globalMountTripDesignerView(canvas); } catch (_) {}
+      var doPlan = function () {
+        if (typeof window.globalPreferenceManager === 'object' &&
+            window.globalPreferenceManager.set &&
+            window.globalPreferenceManager.KEYS) {
+          window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, seed);
+          window.globalPreferenceManager.clearMissionContext();
         }
-      }, 50);
-      if (typeof window.globalShowToast === 'function') {
-        try {
-          window.globalShowToast(t('panel.history.replanToast', 'Trip details loaded — review and replan.'), 'info', 3200);
-        } catch (_) {}
+
+        // Close the inspector overlay(s) and open the designer, mirroring
+        // the empty-state "Plan your first trip" CTA in HistoryPanel.
+        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+          try { window.globalRightInspector.close(); } catch (_) {}
+        }
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          try { window.globalShellMode.set('designing'); } catch (_) {}
+        }
+        setTimeout(function () {
+          var canvas = document.getElementById('shell-canvas');
+          if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+            try { window.globalMountTripDesignerView(canvas); } catch (_) {}
+          }
+        }, 50);
+        if (typeof window.globalShowToast === 'function') {
+          try {
+            window.globalShowToast(t('panel.history.replanToast', 'Trip details loaded — review and replan.'), 'info', 3200);
+          } catch (_) {}
+        }
+      };
+      // Shared create-trip gate: confirm discard of an active trip first.
+      if (typeof window.globalConfirmTripCreation === 'function') {
+        window.globalConfirmTripCreation(doPlan);
+      } else {
+        doPlan();
       }
     } catch (_) { /* best-effort — never break the detail view */ }
   }

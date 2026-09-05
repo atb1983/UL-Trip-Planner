@@ -730,7 +730,15 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-env-lunar-body" id="td-env-lunar-body">
+    <div class="td-env-lunar-visual">
+      <span class="td-lunar-disc-wrap" data-bind="env-lunar-disc" aria-hidden="true">🌙</span>
+      <span class="td-env-lunar-meta">
+        <span class="td-env-lunar-phase" data-bind="env-lunar-phase-lg">—</span>
+        <span class="td-env-lunar-illum-lg" data-bind="env-lunar-illum-lg">—</span>
+      </span>
+    </div>
     <div class="td-env-lunar-copy" data-bind="env-lunar-copy">—</div>
+    <button type="button" class="td-env-lunar-open" id="td-env-lunar-open" data-i18n="designer.env.lunar.open">Open lunar forecast</button>
   </div>
 </div>
 `;

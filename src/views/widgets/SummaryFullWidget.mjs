@@ -27,6 +27,27 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Locale-aware copy (EN+ES). Resolves the canonical bridge dict by the
+  // active locale with an English fallback, then the caller's fallback.
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var bridged = window.globalT(key);
+        if (bridged) return bridged;
+      }
+      if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        var entry = window.i18nDict[key];
+        var loc = 'en';
+        try {
+          var stored = window.localStorage && window.localStorage.getItem('td_locale');
+          if (stored === 'es') loc = 'es';
+        } catch (_) {}
+        return entry[loc] || entry.en || fallback;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
   function _getDraft() {
     try {
       if (typeof window !== 'undefined' && window.atReadTripDraft) {
@@ -326,10 +347,12 @@
       route: Math.max(0, 100 - Math.round(ded * 0.2)),
       safety: Math.max(0, 100 - Math.round(ded * 0.15)),
       hydration: Math.max(0, 100 - Math.round(ded * 0.1)),
-      verdict: sc >= 80 ? 'Well dialed ✓' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions'),
-      sub: sc >= 80 ? 'Strong readiness. No major concerns.' :
-           (sc >= 60 ? 'Good conditions, but review weather advisories.' :
-            'Difficult conditions — consider adjusting route.'),
+      verdict: sc >= 80 ? _t('widget.tripStats.verdictWell', 'Well dialed ✓')
+        : (sc >= 60 ? _t('widget.tripStats.verdictCaution', 'Some caution needed')
+          : _t('widget.tripStats.verdictChallenging', 'Challenging conditions')),
+      sub: sc >= 80 ? _t('widget.tripStats.verdictWellSub', 'Strong readiness. No major concerns.')
+        : (sc >= 60 ? _t('widget.tripStats.verdictCautionSub', 'Good conditions, but review weather advisories.')
+          : _t('widget.tripStats.verdictChallengingSub', 'Difficult conditions — consider adjusting route.')),
       color: sc >= 80 ? 'var(--success,#10b981)' : (sc >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)')
     };
   }
@@ -338,18 +361,18 @@
     var subs = _computeSubScores(sc);
     if (!subs) {
       return '<div class="sf-card">' +
-        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">🎯</span><span class="sf-head-title">Trip Score</span></div></div>' +
-        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">Load trip data to see your score.</div>' +
+        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">🎯</span><span class="sf-head-title">' + _t('widget.tripStats.scoreTitle', 'Trip Score') + '</span></div></div>' +
+        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">' + _t('widget.tripStats.scoreEmpty', 'Load trip data to see your score.') + '</div>' +
         '</div>';
     }
 
     var subRows = '';
     var subData = [
-      { icon: '🌤️', label: 'Weather', key: 'weather' },
-      { icon: '🎒', label: 'Gear', key: 'gear' },
-      { icon: '🌍', label: 'Route', key: 'route' },
-      { icon: '🛡️', label: 'Safety', key: 'safety' },
-      { icon: '💧', label: 'Hydration', key: 'hydration' }
+      { icon: '🌤️', label: _t('widget.tripStats.subWeather', 'Weather'), key: 'weather' },
+      { icon: '🎒', label: _t('widget.tripStats.subGear', 'Gear'), key: 'gear' },
+      { icon: '🌍', label: _t('widget.tripStats.subRoute', 'Route'), key: 'route' },
+      { icon: '🛡️', label: _t('widget.tripStats.subSafety', 'Safety'), key: 'safety' },
+      { icon: '💧', label: _t('widget.tripStats.subHydration', 'Hydration'), key: 'hydration' }
     ];
     var colorMap = { weather: 'var(--success,#10b981)', gear: 'var(--accent,#06b6d4)', route: 'var(--accent-blue,#3b82f6)', safety: 'var(--success,#10b981)', hydration: 'var(--accent,#06b6d4)' };
     for (var si = 0; si < subData.length; si++) {
@@ -367,10 +390,10 @@
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
             '<span class="sf-head-icon">🎯</span>' +
-            '<span class="sf-head-title">Trip Score</span>' +
+            '<span class="sf-head-title">' + _t('widget.tripStats.scoreTitle', 'Trip Score') + '</span>' +
             '<span class="sf-badge sf-badge-green">' + sc + '/100</span>' +
           '</div>' +
-          '<span class="sf-ic sf-ic-corr" id="sf-detail-btn">View breakdown</span>' +
+          '<span class="sf-ic sf-ic-corr" id="sf-detail-btn">' + _t('widget.tripStats.viewBreakdown', 'View breakdown') + '</span>' +
         '</div>' +
 
         '<div class="sf-ring-wrap">' +
@@ -401,8 +424,8 @@
       // (badge + the real timeline stamps) — never the demo placeholder.
       if (state !== 'complete') {
         return '<div class="sf-card">' +
-          '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">📈</span><span class="sf-head-title">Trip Stats</span></div></div>' +
-          '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">Load trip data to see stats.</div>' +
+          '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">📈</span><span class="sf-head-title">' + _t('widget.tripStats.title', 'Trip Stats') + '</span></div></div>' +
+          '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">' + _t('widget.tripStats.empty', 'Load trip data to see stats.') + '</div>' +
           '</div>';
       }
       draft = {};
@@ -413,10 +436,22 @@
     // durationDays is the canonical draft key (ActiveTripView uses it for
     // hero stats + debrief); duration/tripDays are legacy aliases.
     var duration = draft.duration || draft.tripDays || draft.durationDays || '--';
-    var distStr = typeof dist === 'number' ? dist.toFixed(1) + ' km' : dist;
+    var distStr = typeof dist === 'number' ? dist.toFixed(1) + _t('widget.tripStats.kmUnit', ' km') : dist;
     var ascStr = typeof ascent === 'number' ? '+' + ascent + ' m' : ascent;
-    var durStr = typeof duration === 'number' ? duration + ' days' : duration;
-    var camps = typeof duration === 'number' ? Math.max(0, duration - 1) + ' nights' : '--';
+    // Sub-day trips (e.g. a 2–3h quick loop, durationDays < 1) read better
+    // as hours than as "0.1 days" — matches the quick-trip display used
+    // elsewhere ("Quick Trip · 2h"). Whole-day durations stay in days.
+    var durStr = duration;
+    if (typeof duration === 'number' && !isNaN(duration)) {
+      if (duration > 0 && duration < 1) {
+        var quickH = Math.round(duration * 24);
+        if (quickH < 1) quickH = 1;
+        durStr = quickH + 'h';
+      } else {
+        durStr = duration + _t('widget.tripStats.daysUnit', ' days');
+      }
+    }
+    var camps = typeof duration === 'number' ? Math.max(0, duration - 1) + _t('widget.tripStats.nightsUnit', ' nights') : '--';
 
     // Real avg pace from waypoint check-ins (not estimated)
     var checkins = _getWaypointCheckins();
@@ -463,11 +498,11 @@
     if (state === 'complete') {
       var tripLabel = String(draft.title || draft.name || draft.locationName || draft.origin || '').trim();
       var recapBits = [];
-      if (typeof dist === 'number') recapBits.push(dist.toFixed(1) + ' km');
+      if (typeof dist === 'number') recapBits.push(dist.toFixed(1) + _t('widget.tripStats.kmUnit', ' km'));
       if (typeof duration === 'number') recapBits.push(durStr);
       recapHtml = '<div class="sf-recap">'
         + '<span class="sf-recap-i" aria-hidden="true">🎉</span>'
-        + '<span class="sf-recap-t"><b>' + _esc(tripLabel || 'Your trip') + '</b> is complete'
+        + '<span class="sf-recap-t"><b>' + _esc(tripLabel || _t('widget.tripStats.yourTrip', 'Your trip')) + '</b> ' + _t('widget.tripStats.isComplete', 'is complete')
         + (recapBits.length ? ' — ' + _esc(recapBits.join(' · ')) : '')
         + '.</span>'
         + '</div>';
@@ -488,28 +523,28 @@
       } else {
         elapsedStr = _fmtElapsed(Math.max(0, Math.floor((Date.now() - startedD.getTime()) / 1000)));
       }
-      timelineRows = '<div class="sf-row"><span class="k">🕐 Started</span><span class="v">' + _esc(_fmtStamp(startedD)) + '</span></div>' +
-        (finishedD ? '<div class="sf-row"><span class="k">🏁 Finished</span><span class="v">' + _esc(_fmtStamp(finishedD)) + '</span></div>' : '') +
-        '<div class="sf-row"><span class="k">⏳ Elapsed</span><span class="v">' + _esc(elapsedStr) + '</span></div>';
+      timelineRows = '<div class="sf-row"><span class="k">🕐 ' + _t('widget.tripStats.started', 'Started') + '</span><span class="v">' + _esc(_fmtStamp(startedD)) + '</span></div>' +
+        (finishedD ? '<div class="sf-row"><span class="k">🏁 ' + _t('widget.tripStats.finished', 'Finished') + '</span><span class="v">' + _esc(_fmtStamp(finishedD)) + '</span></div>' : '') +
+        '<div class="sf-row"><span class="k">⏳ ' + _t('widget.tripStats.elapsed', 'Elapsed') + '</span><span class="v">' + _esc(elapsedStr) + '</span></div>';
     }
 
     // Build rows only for available data
     var rows = [];
-    if (typeof ascent === 'number') rows.push('<div class="sf-row"><span class="k">⛰️ Total ascent</span><span class="v">' + _esc(ascStr) + '</span></div>');
-    if (descent !== '--') rows.push('<div class="sf-row"><span class="k">⬇️ Total descent</span><span class="v">' + _esc(descent) + '</span></div>');
-    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">⏱ Duration</span><span class="v">' + _esc(durStr) + '</span></div>');
-    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">🏕️ Camps</span><span class="v">' + _esc(camps) + '</span></div>');
-    if (pace !== '--') rows.push('<div class="sf-row"><span class="k">🔥 Avg pace</span><span class="v">' + _esc(pace) + '</span></div>');
-    if (water !== '--') rows.push('<div class="sf-row"><span class="k">💧 Water consumed</span><span class="v">' + _esc(water) + '</span></div>');
+    if (typeof ascent === 'number') rows.push('<div class="sf-row"><span class="k">⛰️ ' + _t('widget.tripStats.totalAscent', 'Total ascent') + '</span><span class="v">' + _esc(ascStr) + '</span></div>');
+    if (descent !== '--') rows.push('<div class="sf-row"><span class="k">⬇️ ' + _t('widget.tripStats.totalDescent', 'Total descent') + '</span><span class="v">' + _esc(descent) + '</span></div>');
+    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">⏱ ' + _t('widget.tripStats.duration', 'Duration') + '</span><span class="v">' + _esc(durStr) + '</span></div>');
+    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">🏕️ ' + _t('widget.tripStats.camps', 'Camps') + '</span><span class="v">' + _esc(camps) + '</span></div>');
+    if (pace !== '--') rows.push('<div class="sf-row"><span class="k">🔥 ' + _t('widget.tripStats.avgPace', 'Avg pace') + '</span><span class="v">' + _esc(pace) + '</span></div>');
+    if (water !== '--') rows.push('<div class="sf-row"><span class="k">💧 ' + _t('widget.tripStats.waterConsumed', 'Water consumed') + '</span><span class="v">' + _esc(water) + '</span></div>');
 
     return '<div class="sf-card" style="--sf-acc:var(--accent,#06b6d4);">' +
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
             '<span class="sf-head-icon">📈</span>' +
-            '<span class="sf-head-title">Trip Stats</span>' +
+            '<span class="sf-head-title">' + _t('widget.tripStats.title', 'Trip Stats') + '</span>' +
           '</div>' +
           '<span class="sf-badge sf-badge-green">' +
-            (state === 'complete' ? 'Completed' : state === 'active' ? 'In Progress' : 'Planned') +
+            (state === 'complete' ? _t('widget.tripStats.badgeCompleted', 'Completed') : state === 'active' ? _t('widget.tripStats.badgeInProgress', 'In Progress') : _t('widget.tripStats.badgePlanned', 'Planned')) +
           '</span>' +
         '</div>' +
 
@@ -518,7 +553,7 @@
         (typeof dist === 'number' ?
         '<div class="sf-big">' +
           '<div class="sf-big-num">' + dist.toFixed(1) + '</div>' +
-          '<div class="sf-big-label">kilometers covered</div>' +
+          '<div class="sf-big-label">' + _t('widget.tripStats.kmCovered', 'kilometers covered') + '</div>' +
         '</div>' : '') +
 
         rows.join('') +
@@ -531,8 +566,8 @@
   function _buildGearHtml(gearList) {
     if (!gearList || !gearList.length) {
       return '<div class="sf-card">' +
-        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">⚙️</span><span class="sf-head-title">Gear Performance</span><span class="sf-badge">0 items</span></div></div>' +
-        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">No gear items loaded.</div>' +
+        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">⚙️</span><span class="sf-head-title">' + _t('widget.tripStats.gearTitle', 'Gear Performance') + '</span><span class="sf-badge">' + _t('widget.tripStats.itemsCount', '{n} items').replace('{n}', '0') + '</span></div></div>' +
+        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">' + _t('widget.tripStats.gearEmpty', 'No gear items loaded.') + '</div>' +
         '</div>';
     }
 
@@ -558,7 +593,7 @@
     for (var gi = 0; gi < gearList.length; gi++) {
       var g = gearList[gi];
       if (!g) continue;
-      var cat = (g && g.category) || 'Uncategorized';
+      var cat = (g && g.category) || _t('widget.tripStats.uncategorized', 'Uncategorized');
       if (!cats[cat]) cats[cat] = [];
       cats[cat].push(g);
       totalWt += (g.weight != null) ? Number(g.weight) : 0;
@@ -579,9 +614,9 @@
         if (isUnused) unusedItems.push(item.name);
 
         var tagClass = 'sf-tag-amber';
-        var tagText = 'Not packed';
-        if (isPacked && !isUnused) { tagClass = 'sf-tag-green'; tagText = '✓ Used'; }
-        else if (isUnused) { tagClass = 'sf-tag-amber'; tagText = '✗ Unused'; }
+        var tagText = _t('widget.tripStats.notPacked', 'Not packed');
+        if (isPacked && !isUnused) { tagClass = 'sf-tag-green'; tagText = '✓ ' + _t('widget.tripStats.used', 'Used'); }
+        else if (isUnused) { tagClass = 'sf-tag-amber'; tagText = '✗ ' + _t('widget.tripStats.unused', 'Unused'); }
 
         gearRows += '<div class="sf-row">' +
           '<span class="k">' + _getItemIcon(cn) + ' ' + _esc(item.name.substring(0, 22)) + '</span>' +
@@ -603,7 +638,7 @@
           var rUnused = rPacked && usedState[rItem.name] === false;
           if (rPacked && !rUnused) usedCount++;
           if (rUnused) unusedItems.push(rItem.name);
-          var rTag = rUnused ? '<span class="sf-tag sf-tag-amber">✗ Unused</span>' : (rPacked ? '<span class="sf-tag sf-tag-green">✓ Used</span>' : '<span class="sf-tag sf-tag-amber">Not packed</span>');
+          var rTag = rUnused ? '<span class="sf-tag sf-tag-amber">✗ ' + _t('widget.tripStats.unused', 'Unused') + '</span>' : (rPacked ? '<span class="sf-tag sf-tag-green">✓ ' + _t('widget.tripStats.used', 'Used') + '</span>' : '<span class="sf-tag sf-tag-amber">' + _t('widget.tripStats.notPacked', 'Not packed') + '</span>');
           gearRows += '<div class="sf-row"><span class="k">📦 ' + _esc(rItem.name.substring(0, 22)) + '</span><span class="v">' + rTag + '</span></div>';
           shown++;
         }
@@ -613,16 +648,17 @@
     var wtStr = totalWt > 0 ? (totalWt >= 1000 ? (totalWt / 1000).toFixed(1) + ' kg' : totalWt + ' g') : '--';
     var tipHtml = '';
     if (unusedItems.length > 0) {
+      var tipItems = _esc(unusedItems.slice(0, 2).join(' ' + _t('widget.tripStats.and', 'and') + ' '));
       tipHtml = '<div class="sf-tip" style="flex-direction:column; gap:8px;">' +
         '<div style="display:flex; gap:8px; align-items:flex-start;">' +
           '<span class="sf-tip-i">💡</span>' +
-          '<span class="sf-tip-t">' + _esc(unusedItems.slice(0, 2).join(' and ')) +
-          (unusedItems.length > 2 ? ' (and ' + (unusedItems.length - 2) + ' more)' : '') +
-          ' were not used — consider leaving them behind for similar conditions next trip.</span>' +
+          '<span class="sf-tip-t">' + tipItems +
+          (unusedItems.length > 2 ? ' (' + _t('widget.tripStats.and', 'and') + ' ' + (unusedItems.length - 2) + ' ' + _t('widget.tripStats.more', 'more') + ')' : '') +
+          ' ' + _t('widget.tripStats.unusedTip', 'were not used — consider leaving them behind for similar conditions next trip.') + '</span>' +
         '</div>' +
         '<div style="display:flex; justify-content:flex-end; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">' +
           '<button type="button" class="sf-ic sf-ic-corr" id="sf-tag-unused-closet" style="display:inline-flex; align-items:center; gap:5px; font-size:9.5px; padding:4px 10px; cursor:pointer;">' +
-            '🏷️ Update Gear Closet (Tag Low Utilization)' +
+            '🏷️ ' + _t('widget.tripStats.updateCloset', 'Update Gear Closet (Tag Low Utilization)') +
           '</button>' +
         '</div>' +
         '</div>';
@@ -632,14 +668,14 @@
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
             '<span class="sf-head-icon">⚙️</span>' +
-            '<span class="sf-head-title">Gear Performance</span>' +
-            '<span class="sf-badge">' + gearList.length + ' items</span>' +
+            '<span class="sf-head-title">' + _t('widget.tripStats.gearTitle', 'Gear Performance') + '</span>' +
+            '<span class="sf-badge">' + _t('widget.tripStats.itemsCount', '{n} items').replace('{n}', gearList.length) + '</span>' +
           '</div>' +
         '</div>' +
-        '<div class="sf-row"><span class="k">🎒 Total pack weight</span><span class="v">' + wtStr + '</span></div>' +
-        '<div class="sf-row"><span class="k">⚖️ Dead weight</span><span class="v">' + (deadWt > 0 ? (deadWt >= 1000 ? (deadWt / 1000).toFixed(2) + ' kg' : deadWt + ' g') : 'None') + '</span></div>' +
+        '<div class="sf-row"><span class="k">🎒 ' + _t('widget.tripStats.totalPackWeight', 'Total pack weight') + '</span><span class="v">' + wtStr + '</span></div>' +
+        '<div class="sf-row"><span class="k">⚖️ ' + _t('widget.tripStats.deadWeight', 'Dead weight') + '</span><span class="v">' + (deadWt > 0 ? (deadWt >= 1000 ? (deadWt / 1000).toFixed(2) + ' kg' : deadWt + ' g') : _t('widget.tripStats.none', 'None')) + '</span></div>' +
         gearRows +
-        '<div style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px;">Only packed items can be marked as dead weight.</div>' +
+        '<div style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px;">' + _t('widget.tripStats.deadWeightHint', 'Only packed items can be marked as dead weight.') + '</div>' +
         tipHtml +
       '</div>';
   }
@@ -750,12 +786,16 @@
             window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
             window.cachedGearItems = closet;
           }
-          tagBtn.textContent = '✓ ' + (flaggedCount > 0 ? flaggedCount + ' Items Tagged in Closet' : 'Already Tagged in Closet');
+          tagBtn.textContent = '✓ ' + (flaggedCount > 0
+            ? _t('widget.tripStats.taggedCount', '{n} Items Tagged in Closet').replace('{n}', flaggedCount)
+            : _t('widget.tripStats.alreadyTagged', 'Already Tagged in Closet'));
           tagBtn.style.color = '#10b981';
           tagBtn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
           tagBtn.disabled = true;
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('🏷️ Gear Closet Updated', (flaggedCount ? flaggedCount : 'Unused') + ' items tagged with "low-utilization" for future trip planning.');
+            window.globalShowToast(
+              '🏷️ ' + _t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
+              _t('widget.tripStats.closetUpdatedBody', '{n} items tagged with "low-utilization" for future trip planning.').replace('{n}', flaggedCount || 0));
           }
         } catch (_) {}
       });

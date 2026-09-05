@@ -115,6 +115,13 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   if (!L) return '<div class="sheet-condensed"><div class="panel-condensed"><div class="panel-condensed-title">🌙 Lunar Forecast</div><div class="panel-condensed-sub">Lunar data unavailable</div></div></div>';
 
   var now = Date.now();
+  // User request: with a base location set, moonrise/moonset hours shift to
+  // the base location's approximate timezone (LunarUtils longitude option);
+  // the status line also reflects where the data is for. The illumination
+  // phase itself is location-independent.
+  var home = _readHomeLocation();
+  var hasHome = home.lat != null && home.lon != null;
+  var riseSetOpts = hasHome ? { longitude: home.lon } : undefined;
   var frac = L.lunarFrac(now);
   var illum = L.lunarIllum(frac);
   var phase = _lunarPhaseT(L.lunarPhaseName(frac));
@@ -130,8 +137,8 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   var selectedPhase = _lunarPhaseT(L.lunarPhaseName(selectedFrac));
   var selectedGlyph = L.lunarGlyph(selectedFrac);
   var selectedRs = typeof L.lunarRiseSetForDate === 'function'
-    ? L.lunarRiseSetForDate(selectedDate.getTime())
-    : L.lunarRiseSet(selectedFrac);
+    ? L.lunarRiseSetForDate(selectedDate.getTime(), riseSetOpts)
+    : L.lunarRiseSet(selectedFrac, riseSetOpts);
   var selectedDateLabel = selectedDay === 0 ? _lunarT('lunar.today', 'Today') : L.lunarDateLabel(selectedDate);
 
   function heroPhaseCard(showCalendar, planMoonTs, idSuffix) {
@@ -389,8 +396,8 @@ function _openLunarNightDetail(nightIndex) {
   var nextFull = L.lunarNextFullMoon();
   var hint = L.lunarHint(illum);
   var rs = typeof L.lunarRiseSetForDate === 'function'
-    ? L.lunarRiseSetForDate(d.getTime())
-    : L.lunarRiseSet(f);
+    ? L.lunarRiseSetForDate(d.getTime(), riseSetOpts)
+    : L.lunarRiseSet(f, riseSetOpts);
   var sq = L.stargazingLabel(illum);
 
   // Compute yyyy-mm-dd for plan trip button
@@ -448,24 +455,32 @@ function _openLunarNightDetail(nightIndex) {
 
 /** Open trip designer for a specific date (yyyy-mm-dd). */
 function _planTripFromDate(dateStr) {
-  // Close the inspector panel first
-  if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-    try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-  }
-  if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-    try { window.globalRightInspector.close(); } catch (_) {}
-  }
-  if (typeof window.globalShowToast === 'function') {
-    window.globalShowToast('🧭 Setting up trip for ' + dateStr + '…', 'info');
-  }
-  if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-    window.globalShellMode.set('designing');
-    setTimeout(function () {
-      var canvas = document.getElementById('shell-canvas');
-      if (canvas && typeof window.globalMountTripDesignerView === 'function') {
-        window.globalMountTripDesignerView(canvas, { startDateOverride: dateStr });
-      }
-    }, 50);
+  var doPlan = function () {
+    // Close the inspector panel first
+    if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+      try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+    }
+    if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+      try { window.globalRightInspector.close(); } catch (_) {}
+    }
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('🧭 Setting up trip for ' + dateStr + '…', 'info');
+    }
+    if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+      window.globalShellMode.set('designing');
+      setTimeout(function () {
+        var canvas = document.getElementById('shell-canvas');
+        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+          window.globalMountTripDesignerView(canvas, { startDateOverride: dateStr });
+        }
+      }, 50);
+    }
+  };
+  // Shared create-trip gate: confirm discard of an active trip first.
+  if (typeof window.globalConfirmTripCreation === 'function') {
+    window.globalConfirmTripCreation(doPlan);
+  } else {
+    doPlan();
   }
 }
 
@@ -585,7 +600,15 @@ if (typeof window !== 'undefined') {
  */
 function lunarForecastPanelMount(slotEl, props) {
   if (!slotEl) return;
-  slotEl.innerHTML = '<div class="lunar-data-status" role="status" aria-live="polite">' + _lunarT('lunar.offlineStatus', 'Phase data is calculated locally; times use this device timezone.') + '</div>' + _lunarForecastPanelBuildBodyHtml(props);
+  // User request: with a base location set, the status line says the times
+  // are for that location (the phase itself is always location-independent).
+  var home = _readHomeLocation();
+  var hasHome = home.lat != null && home.lon != null;
+  var statusMsg = hasHome
+    ? _lunarT('lunar.offlineStatusLoc', 'Phase data calculated locally; times shown for {name}.')
+        .replace('{name}', home.name || _lunarT('lunar.baseLocation', 'your base location'))
+    : _lunarT('lunar.offlineStatus', 'Phase data is calculated locally; times use this device timezone.');
+  slotEl.innerHTML = '<div class="lunar-data-status" role="status" aria-live="polite">' + statusMsg + '</div>' + _lunarForecastPanelBuildBodyHtml(props);
 
   var L = LU();
   if (!L) return;

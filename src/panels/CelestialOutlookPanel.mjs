@@ -123,6 +123,12 @@ function _setCelGroupMode(mode) {
   _tdsSet('cel_group_mode', mode);
 }
 
+// User request: switching the group-by (or range) re-mounts the panel, which
+// rebuilt the category chips to "All". The active category is remembered here
+// and re-applied by the fresh mount so the user's filter survives the
+// re-render.
+var _celActiveCat = 'all';
+
 /** Map the persisted view mode to the VIEW_CYCLE index (cards=0, grid=1, table=2). */
 function _celViewIdx() {
   var v = _getCelView();
@@ -513,8 +519,55 @@ function _celSunRaHrs(date) {
 }
 
 /**
+ * Best-visibility window for a constellation: the ~3-month span centered on
+ * the month it transits at local midnight (i.e. opposite the Sun). The Sun's
+ * RA advances ≈ (doy−80)/365 × 24h, so the transit-at-midnight day of year
+ * is doy ≈ 80 + ((raHrs − 12) mod 24) × 365/24. Returns { from, to } month
+ * indices (0–11) for the well-placed window.
+ */
+function _celConstBestWindow(raHrs) {
+  try {
+    var doy = 80 + ((((raHrs - 12) % 24) + 24) % 24) * (365 / 24);
+    if (doy > 365) doy -= 365;
+    var d = new Date(2026, 0, 1);
+    d.setDate(Math.round(doy));
+    var peak = d.getMonth();
+    return { from: (peak + 11) % 12, to: (peak + 1) % 12 };
+  } catch (_) { return null; }
+}
+
+/** Locale-aware "DEC–JAN" label for a constellation's best-viewing window. */
+function _celConstBestLabel(ev) {
+  if (!ev || typeof ev.bestFrom !== 'number' || typeof ev.bestTo !== 'number') return '';
+  try {
+    var f = _celMonthShort(new Date(2000, ev.bestFrom, 1));
+    var t = _celMonthShort(new Date(2000, ev.bestTo, 1));
+    return f === t ? f : f + '\u2013' + t;
+  } catch (_) { return ''; }
+}
+
+/**
+ * Date label for any event. Dated events render their calendar date;
+ * constellations render their best-viewing month window (e.g. "Best viewed
+ * NOV–JAN"); everything else falls back to the "UPCOMING" placeholder.
+ */
+function _celEventDateStr(ev, S) {
+  if (!ev) return '';
+  if (ev.date) return _celDateLabel(ev.date);
+  if (ev.type === 'constellation' && typeof ev.bestFrom === 'number') {
+    var lbl = _celConstBestLabel(ev);
+    if (lbl) {
+      var pre = (S && typeof S.t === 'function') ? S.t('panel.celestial.bestViewed', 'Best viewed') : 'Best viewed';
+      return pre + ' ' + lbl;
+    }
+  }
+  return (S && typeof S.t === 'function') ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'UPCOMING';
+}
+
+/**
  * Compute the constellations well placed for viewing tonight from a
- * latitude. Returns an array of { name, circumpolar? }. Never throws.
+ * latitude. Returns an array of { name, circumpolar?, bestFrom?, bestTo? }.
+ * Never throws.
  * @param {number|null} lat - observer latitude in degrees (null → neutral).
  * @param {Date} [date] - reference date (defaults to now) for the season.
  */
@@ -530,10 +583,15 @@ function _celestialVisibleConstellations(lat, date, lon, elevation) {
     if (midTransit < 0) midTransit += 24;
     var result = [];
     var seen = {};
-    var add = function (name, circumpolar, proximity) {
+    var add = function (name, circumpolar, proximity, bestWin) {
       if (!name || seen[name]) return;
       seen[name] = true;
-      result.push({ name: name, circumpolar: !!circumpolar, proximity: proximity == null ? 0 : proximity });
+      var entry = { name: name, circumpolar: !!circumpolar, proximity: proximity == null ? 0 : proximity };
+      if (bestWin && typeof bestWin.from === 'number' && typeof bestWin.to === 'number') {
+        entry.bestFrom = bestWin.from;
+        entry.bestTo = bestWin.to;
+      }
+      result.push(entry);
     };
 
     var dec = (typeof lat === 'number' && !isNaN(lat)) ? lat : 0;
@@ -544,7 +602,7 @@ function _celestialVisibleConstellations(lat, date, lon, elevation) {
       // meridian; 0 = transiting right overhead at local midnight.
       var raw = Math.abs(c.raHrs - midTransit) % 24;
       var angDelta = Math.min(raw, 24 - raw);
-      if (angDelta <= 3.5) add(c.name, false, angDelta);
+      if (angDelta <= 3.5) add(c.name, false, angDelta, _celConstBestWindow(c.raHrs));
     }
 
     // Always-visible circumpolar sets by hemisphere — the standard sky
@@ -747,7 +805,7 @@ function _celTimingLabel(d) {
 
 /** Build canonical 3D Flow Card HTML for a single celestial event. */
 function _buildCelFlowCardHtml(ef, idx, S, isCarousel) {
-  var dateStr = ef.date ? _celDateLabel(ef.date) : (S && typeof S.t === 'function' ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'UPCOMING');
+  var dateStr = _celEventDateStr(ef, S);
   var isToday = _celIsToday(ef.date);
   var accent = _celAccentColor(ef.type);
   var timing = _celTimingLabel(ef.date);
@@ -900,6 +958,8 @@ function _celestialPanelBuildBodyHtml(props) {
       constellation: true,
       circumpolar: !!con.circumpolar,
       proximity: con.proximity,
+      bestFrom: con.bestFrom,
+      bestTo: con.bestTo,
       date: null
     });
   });
@@ -1121,11 +1181,10 @@ function _celestialPanelBuildBodyHtml(props) {
   html += '<div id="cel-view-cards-container" class="cel-view-cards-container">';
   if (events.length > 0) {
     // Cards carousel (featured top events)
-    html += '<div class="cel-flow-track-head">'
-      +   '<span class="cel-flow-track-title">🌌 ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.flowTrack', 'Cards') : '3D Flow Track') + '</span>'
-      +   '<span class="cel-flow-track-sub">' + Math.min(events.length, 6) + ' ' + (events.length === 1 ? S.t('panel.celestial.encounter', 'encounter') : S.t('panel.celestial.encounters', 'encounters')) + '</span>'
-      + '</div>'
-      + '<div class="flow-track-wrap cel-flow-track-wrap" id="cel-flow-track-wrap">'
+    // User request: the "Cards" track header above the featured carousel is
+    // removed — the carousel is self-explanatory below the filter chips and
+    // the grouped grid has its own per-group headers.
+    html += '<div class="flow-track-wrap cel-flow-track-wrap" id="cel-flow-track-wrap">'
       +   '<div class="flow-track cel-flow-track" id="cel-flow-track">';
     for (var cti = 0; cti < Math.min(events.length, 6); cti++) {
       html += _buildCelFlowCardHtml(events[cti], cti, S, true);
@@ -1156,7 +1215,7 @@ function _celestialPanelBuildBodyHtml(props) {
     html += '<div class="cel-group-header">' + (mgrp.icon || '📅') + ' ' + _escCele(mgrp.label) + ' (' + mgrp.items.length + ')</div>';
     for (var mj = 0; mj < mgrp.items.length; mj++) {
       var ef = mgrp.items[mj];
-      var dateStr = ef.date ? _celDateLabel(ef.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
+      var dateStr = _celEventDateStr(ef, S);
       html += '<div class="cel-card cel-item-clickable' + (_celIsToday(ef.date) ? ' cel-is-today' : '') + '" role="button" tabindex="0" data-event-idx="' + (events.indexOf(ef)) + '" data-cat="' + _escCele(ef.type) + '">'
         + '<div>'
         +   '<div class="cel-card-row">'
@@ -1204,7 +1263,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '<td class="cel-td-icon">' + _celIcon(etm.type, etm) + '</td>'
         + '<td class="cel-td-name">' + _escCele(etm.name) + '</td>'
         + '<td class="cel-td-cat">' + _escCele(S.t('panel.celestial.type.' + (etm.type || 'other'), etm.type || 'Other')) + '</td>'
-        + '<td class="cel-td-date">' + (etm.date ? _celDateLabel(etm.date) : S.t('panel.celestial.upcoming', 'UPCOMING')) + '</td>'
+        + '<td class="cel-td-date">' + _celEventDateStr(etm, S) + '</td>'
         + '<td class="cel-td-desc">' + _escCele(_celDescTranslated(S, etm)) + '</td>'
         + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">' + S.t('panel.celestial.inspect', 'Inspect') + '</button></td>'
         + '</tr>';
@@ -1281,6 +1340,7 @@ function _openCelestialEventDetail(eventObj) {
     // ── Body: description + dark-sky + ZHR + peak time ──
     + '<div class="cel-detail-body">'
     +   '<p><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDescription', 'Description:') : 'Description:') + '</strong> ' + _escCele(_celDescTranslated(S, eventObj)) + '</p>'    + (eventObj.type === 'constellation' ? '<p class="cel-detail-fact"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.constellationVisibility', 'Visibility:') : 'Visibility:') + '</strong> ' + (eventObj.circumpolar ? (S && typeof S.t === 'function' ? S.t('panel.celestial.circumpolar', 'Circumpolar from this location.') : 'Circumpolar from this location.') : (S && typeof S.t === 'function' ? S.t('panel.celestial.bestPositioned', 'Best positioned near local midnight.') : 'Best positioned near local midnight.')) + '</p>' : '')
+    + (eventObj.type === 'constellation' && typeof eventObj.bestFrom === 'number' ? '<p class="cel-detail-fact"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.bestViewed', 'Best viewed:') : 'Best viewed:') + '</strong> ' + _escCele(_celConstBestLabel(eventObj)) + '</p>' : '')
     + (eventObj.type === 'planet' ? '<p class="cel-detail-fact"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.altitudeLabel', 'Altitude:') : 'Altitude:') + '</strong> ' + (eventObj.altitude != null ? _escCele(eventObj.altitude + '°') : '—') + '</p>' : '')
     + '<p class="cel-detail-fact cel-detail-fact-sky"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDarkSky', 'Dark-Sky Recommendation:') : 'Dark-Sky Recommendation:') + '</strong> ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDarkSkyBody', 'Best viewed in Bortle 1\u20134 zones away from city light pollution. Peak viewing between midnight and twilight.') : 'Best viewed in Bortle 1\u20134 zones away from city light pollution. Peak viewing between midnight and twilight.') + '</p>'
     +   (peakTime ? '<p class="cel-detail-fact cel-detail-fact-peak"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.peakTime', 'Peak Viewing:') : 'Peak Viewing:') + '</strong> ' + _escCele(peakTime) + '</p>' : '')
@@ -1661,6 +1721,7 @@ function celestialPanelMount(slotEl, props) {
   // Wire category filter chips
   var chips = slotEl.querySelectorAll('.cel-filter-chip');
   function _applyCelFilter(cat) {
+    _celActiveCat = cat || 'all';
     for (var k = 0; k < chips.length; k++) {
       chips[k].classList.toggle('active', chips[k].getAttribute('data-cat') === cat);
     }
@@ -1688,6 +1749,13 @@ function celestialPanelMount(slotEl, props) {
         _applyCelFilter(btn.getAttribute('data-filter') === 'all' ? 'all' : btn.getAttribute('data-filter'));
       });
     })(heroStats[hs]);
+  }
+
+  // User request: group-by / range changes re-mount the panel (fresh chips
+  // start at "All") — re-apply the category filter the user had active so it
+  // survives the re-render. No-op on first mount (_celActiveCat === 'all').
+  if (_celActiveCat && _celActiveCat !== 'all') {
+    _applyCelFilter(_celActiveCat);
   }
 
   // Hero next-event spotlight → open the next event detail

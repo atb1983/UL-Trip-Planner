@@ -476,7 +476,6 @@ function _brBuildOverview(draft, opts) {
 
   var originName = _brFormatLocation(draft ? draft.origin : null, 'Origin');
   var destName = _brFormatLocation(draft ? draft.destination : null, 'Destination');
-  var moonName = '--', moonIllum = '--';
 
   // Parse start date
   var startDate = null;
@@ -496,18 +495,10 @@ function _brBuildOverview(draft, opts) {
     else if (durTxt) durStr = durTxt;
   }
 
-  // Moon phase from start date
-  if (startDate) {
-    var moon = _brMoonPhase(startDate);
-    moonName = moon.phaseName;
-    moonIllum = moon.illumination + '%';
-  }
-
   var routeFrom = originName;
   var routeTo = destName;
 
   var mapOn = _isPluginEnabled('map');
-  var celestialOn = _isPluginEnabled('celestial');
 
   // User request (2026-08): the Quick Risks + standalone Sun cards are
   // REMOVED from the briefing — the reusable Conditions Preview component
@@ -543,25 +534,6 @@ function _brBuildOverview(draft, opts) {
   // _brMountConditionsPreview). The marker is hidden so a pre-bridge render
   // (getContent) never flashes an empty card.
 
-  var lunarCardHtml = celestialOn
-    ? '<div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
-      +   '<div class="br-card-head">'
-      +     '<span class="br-card-title"><span class="br-chip">🌙</span> Lunar &amp; Celestial</span>'
-      +     '<span class="br-card-action">View details →</span>'
-      +   '</div>'
-      +   '<div class="br-lunar-row">'
-      +     '<div class="br-moon-icon" style="background:linear-gradient(135deg,var(--br-moon1, #f5f3ce) 0%,var(--br-moon2, #c9c5a0) 50%,var(--br-moon3, #1a1a1a) 50%)"></div>'
-      +     '<div class="br-lunar-info">'
-      +       '<div class="br-lunar-name">' + moonName + '</div>'
-      +       '<div class="br-lunar-illum">' + moonIllum + ' illumination</div>'
-      +     '</div>'
-      +   '</div>'
-      +   '<div class="br-lunar-tip">'
-      +     '<strong>Best night:</strong> Check lunar calendar for optimal stargazing conditions.'
-      +   '</div>'
-      + '</div>'
-    : '';
-
   return ''
     + '<div id="briefing-overview">'
 
@@ -590,9 +562,6 @@ function _brBuildOverview(draft, opts) {
     // (window.ConditionsPreview bridge replaces this marker in place on
     // mount; hidden so a bridge-less render shows nothing).
     + '<div class="br-card br-card--conditions" data-conditions-preview="1" hidden></div>'
-
-    // 4) Lunar & Celestial
-    + lunarCardHtml
 
     + '</div>';
 }

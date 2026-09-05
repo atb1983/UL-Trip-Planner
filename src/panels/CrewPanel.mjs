@@ -376,23 +376,31 @@
   /** Navigate to trip designer with the crew context. */
   function _planCrewTrip() {
     if (typeof window === 'undefined') return;
-    if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-      try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-    }
-    if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-      try { window.globalRightInspector.close(); } catch (_) {}
-    }
-    if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast(_t('panel.crew.toast.planningTrip', '🧭 Opening trip designer with your crew…'), 'info');
-    }
-    if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-      window.globalShellMode.set('designing');
-      setTimeout(function () {
-        var canvas = document.getElementById('shell-canvas');
-        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
-          window.globalMountTripDesignerView(canvas, {});
-        }
-      }, 50);
+    var doPlan = function () {
+      if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+        try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+      }
+      if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+        try { window.globalRightInspector.close(); } catch (_) {}
+      }
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('panel.crew.toast.planningTrip', '🧭 Opening trip designer with your crew…'), 'info');
+      }
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+        setTimeout(function () {
+          var canvas = document.getElementById('shell-canvas');
+          if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+            window.globalMountTripDesignerView(canvas, {});
+          }
+        }, 50);
+      }
+    };
+    // Shared create-trip gate: confirm discard of an active trip first.
+    if (typeof window.globalConfirmTripCreation === 'function') {
+      window.globalConfirmTripCreation(doPlan);
+    } else {
+      doPlan();
     }
   }
 

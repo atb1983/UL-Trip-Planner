@@ -171,13 +171,62 @@
   .td-env-lunar-val-col .td-env-val { color: var(--td-text-primary, #f8fafc); }
   .td-env-lunar-val-col .td-env-sub { color: var(--td-accent-purple, #a78bfa); }
   .td-env-lunar-body { padding-top: 8px; }
-  .td-env-lunar-copy {
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: rgba(167,139,250,0.08);
-    color: var(--td-text-secondary, #94a3b8);
-    font-size: 10px;
+  /* User request: the lunar card shows a moon with the RIGHT phase — an SVG
+     disc whose terminator matches the actual illumination + waxing state,
+     beside the phase name, plus an affordance to open the full panel. */
+  .td-env-lunar-visual {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 2px 0 8px;
+  }
+  .td-lunar-disc-wrap {
+    width: 58px;
+    height: 58px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .td-lunar-disc {
+    width: 58px;
+    height: 58px;
+    display: block;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(167,139,250,0.35), 0 4px 18px rgba(139,92,246,0.28);
+  }
+  .td-env-lunar-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .td-env-lunar-phase {
+    font-family: 'Sora', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-env-lunar-illum-lg {
+    font-size: 10.5px;
     font-weight: 700;
+    color: var(--td-accent-purple, #a78bfa);
+  }
+  .td-env-lunar-open {
+    margin-top: 8px;
+    width: 100%;
+    background: rgba(167,139,250,0.12);
+    border: 1px solid rgba(167,139,250,0.35);
+    color: var(--td-accent-purple, #a78bfa);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .td-env-lunar-open:hover {
+    background: rgba(167,139,250,0.2);
   }
   .td-canvas-lunar-card.collapsed .td-env-lunar-body { display: none; }
 

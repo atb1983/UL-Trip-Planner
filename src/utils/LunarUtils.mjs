@@ -165,6 +165,20 @@ function lunarRiseSet(frac, options) {
   options = options || {};
   var riseHour = (6 + (frac * 24)) % 24;
   var setHour = (riseHour + 12) % 24;
+  // User request: when a base location is set, show rise/set in the BASE
+  // location's approximate timezone instead of the device's. The phase model
+  // is location-independent; the heuristic hours are the observer's local
+  // wall clock, so we shift them by the difference between the base
+  // meridian (rounded to a whole hour) and the device's timezone meridian.
+  // Best-effort — real location-based rise/set (astro events cache) replaces
+  // this DTO where available.
+  if (typeof options.longitude === 'number' && !isNaN(options.longitude)) {
+    var deviceLon = -(new Date().getTimezoneOffset() / 4);
+    var baseLon = Math.round(options.longitude / 15) * 15;
+    var deltaH = (baseLon - deviceLon) / 15;
+    riseHour += deltaH;
+    setHour += deltaH;
+  }
   return {
     moonrise: _formatLunarTime(riseHour),
     moonset: _formatLunarTime(setHour),
