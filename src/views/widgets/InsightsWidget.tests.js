@@ -690,6 +690,91 @@ async function runTests() {
     t.assert(list.indexOf('🕗 06:00 – 09:00') !== -1, 'best-window label rendered (🕗 06:00 – 09:00)');
   });
 
+  await tester.group('poor pitch conditions advisory: fires on the worst camp-hour night with weather + moon', (t) => {
+    // User request: "the trip insight or trip score should be aware if pitch
+    // conditions are poor". The insight must grade each windowed day's
+    // CAMP-HOUR slot (sunset + 30') with the shared pitch scorer — wind,
+    // rain, temperature AND moon illumination all count — and warn on the
+    // worst night with the driving factors listed.
+    const at = function (h) { return new Date(2026, 7, 20, h, 0, 0).getTime() / 1000; };
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-20T08:00"}' } });
+    sb.sandbox.window.atComputeLunarPhase = function () { return { phaseName: 'Full Moon', illumination: 90 }; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test', startDate: '2026-08-20T08:00' },
+      {
+        current: { wind: 8, temp: 20, rain: 5 },
+        days: [{
+          sunset: '20:00',
+          hourly: [
+            { dt: at(19), slot: { temp: 20, wind: 8, rain: 5 } },
+            { dt: at(20), slot: { temp: 3, wind: 40, rain: 60 } },
+            { dt: at(21), slot: { temp: 2, wind: 42, rain: 62 } }
+          ]
+        }]
+      }
+    );
+    const pitch = adv.find ? adv.find(function (a) { return a.title && a.title.indexOf('Poor pitch conditions') !== -1; }) : null;
+    t.assert(!!pitch, 'poor-pitch advisory derived (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
+    // wind 40 → −30, rain 60 → −20, moon 90 → −12, temp 3 → −8 ⇒ 30/100
+    t.assert(!!pitch && pitch.title.indexOf('30/100') !== -1,
+      'worst-night score 30/100 (got ' + (pitch && pitch.title) + ')');
+    t.assert(!!pitch && pitch.severity === 'high',
+      'score < 45 ⇒ high severity (got ' + (pitch && pitch.severity) + ')');
+    t.assert(!!pitch && pitch.sub.indexOf('wind 40 km/h') !== -1 &&
+             pitch.sub.indexOf('rain 60%') !== -1 &&
+             pitch.sub.indexOf('bright moon 90%') !== -1 &&
+             pitch.sub.indexOf('cold 3°C') !== -1,
+      'sub lists the driving factors incl. moon (got ' + (pitch && pitch.sub) + ')');
+  });
+
+  await tester.group('pitch advisory: hot afternoon peak never dings a cool camp-hour night', (t) => {
+    // Same class of fix as the pitch surfaces: the insight must grade the
+    // camp-hour slot, so a 38° peak with a cool 18° evening produces NO
+    // poor-pitch warning (heat is not double-counted).
+    const at = function (h) { return new Date(2026, 7, 20, h, 0, 0).getTime() / 1000; };
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-20T08:00"}' } });
+    sb.sandbox.window.atComputeLunarPhase = function () { return { phaseName: 'New Moon', illumination: 5 }; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test', startDate: '2026-08-20T08:00' },
+      {
+        current: { wind: 8, temp: 38, rain: 5 },
+        days: [{
+          sunset: '20:00',
+          hourly: [
+            { dt: at(14), slot: { temp: 38, wind: 8, rain: 5 } },
+            { dt: at(20), slot: { temp: 18, wind: 8, rain: 5 } }
+          ]
+        }]
+      }
+    );
+    const pitch = adv.find ? adv.find(function (a) { return a.title && a.title.indexOf('Poor pitch conditions') !== -1; }) : null;
+    t.assert(!pitch,
+      'no poor-pitch advisory when the camp-hour night is cool (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
+  });
+
+  await tester.group('pitch advisory: gated off with the pitch plugin disabled', (t) => {
+    // Same gate as the trip-score blend: pitch plugin off ⇒ neither the
+    // score blend nor the insight warns about campsite quality.
+    const at = function (h) { return new Date(2026, 7, 20, h, 0, 0).getTime() / 1000; };
+    const sb = buildSandbox({ storage: { 'plugin_pitch': 'false', 'td_shell_designer_draft': '{"origin":"Test"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test' },
+      {
+        current: { wind: 8, temp: 20, rain: 5 },
+        days: [{
+          sunset: '20:00',
+          hourly: [{ dt: at(20), slot: { temp: 2, wind: 45, rain: 70 } }]
+        }]
+      }
+    );
+    const pitch = adv.find ? adv.find(function (a) { return a.title && a.title.indexOf('Poor pitch conditions') !== -1; }) : null;
+    t.assert(!pitch,
+      'pitch plugin off ⇒ no poor-pitch advisory (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
