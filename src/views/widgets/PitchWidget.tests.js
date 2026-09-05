@@ -349,6 +349,83 @@ async function runTests() {
     t.assert(calls2.length > 0, 'atComputeLunarPhase called when the celestial plugin is on');
   });
 
+  await tester.group('Spanish locale reaches the card markup', (t) => {
+    const esDict = {
+      'widget.pitch.day': 'Día {n}',
+      'widget.pitch.grade.excellent': 'Excelente',
+      'widget.pitch.windLight': 'Ligero',
+      'widget.pitch.fullGuide': 'Guía completa',
+    };
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Test', startDate: '2026-08-20T08:00', durationDays: 1 }) },
+      weatherService: { getWeatherData: function () {
+        return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 }, days: [{ current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }] };
+      } }
+    });
+    sb.sandbox.window.globalT = function (k) { return esDict[k]; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._innerHTML.indexOf('Día 1') !== -1, 'day chip label localized (Día 1)');
+    t.assert(slot._innerHTML.indexOf('Guía completa') !== -1, 'Full Guide CTA localized');
+    t.assert(slot._innerHTML.indexOf('Ligero') !== -1, 'wind intensity badge localized');
+    t.assert(slot._innerHTML.indexOf('Excelente') !== -1, 'grade badge localized');
+  });
+
+  await tester.group('compact card routes through atWxService (never a stomped legacy seam)', (t) => {
+    let legacyReads = 0;
+    let bridgeReads = 0;
+    const bridge = { getWeatherData: function () { bridgeReads++; return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 }, days: [] }; } };
+    const sb = buildSandbox({
+      // A legacy mock-serving service left on the seam must NOT be read.
+      weatherService: { getWeatherData: function () { legacyReads++; return { current: { wind: 50, windDeg: 90, temp: 1, rain: 0 }, days: [] }; } }
+    });
+    sb.sandbox.window.atWxService = function () { return bridge; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(legacyReads === 0, 'stomped legacy seam on __tdWeatherService never read');
+    t.assert(bridgeReads > 0, 'atWxService bridge serves the card');
+    t.assert(slot._innerHTML.indexOf('Excellent') !== -1, 'live bridge conditions drive the grade (not mock wind 50)');
+  });
+
+  await tester.group('day scrubber applies each day\u2019s own moon (parity with the full panel)', (t) => {
+    const moonSeen = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Test', startDate: '2026-08-20T08:00', durationDays: 2 }) },
+      weatherService: { getWeatherData: function () {
+        return {
+          current: { wind: 8, windDeg: 90, temp: 20, rain: 5 },
+          days: [
+            { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } },
+            { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }
+          ]
+        };
+      } }
+    });
+    sb.sandbox.window.atComputeLunarPhase = function (d) {
+      const iso = (d && d.startDate) || '';
+      moonSeen.push(iso);
+      return iso.indexOf('2026-08-20') !== -1
+        ? { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }
+        : { phaseName: 'New Moon', illumination: 5, fraction: 0 };
+    };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    const scores = [];
+    const re = /pw-day-score\"[^>]*>(\d+)<\/span>/g;
+    let m;
+    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(m[1]);
+    t.assert(moonSeen.length >= 2, 'lunar seam consulted per itinerary day');
+    t.assert(scores.length === 2, 'two day-chip scores found (got ' + JSON.stringify(scores) + ')');
+    t.assert(scores[0] === '88' && scores[1] === '100',
+      'day 1 (98% moon) scores below day 2 (new moon): ' + JSON.stringify(scores));
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }

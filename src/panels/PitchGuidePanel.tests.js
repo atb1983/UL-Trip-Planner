@@ -299,4 +299,45 @@ assert.equal((winHtml.match(/pg-day-card/g) || []).length, 1,
 assert.ok(winHtml.includes('Full Moon 98%'), 'lunar seam populates the moon card/HUD with the real phase');
 assert.ok(winHtml.includes('pg-factor-row'), 'windowed live data still derives factors');
 
+// ── Regression: scenario content + panel copy localize to Spanish ──
+const esDict = {
+  'widget.pitch.day': 'Día {n}',
+  'widget.pitch.tipsCount': '{n} CONSEJOS',
+  'widget.pitch.surf.rocky.label': 'Terreno rocoso',
+  'widget.pitch.surf.rocky.ground': 'Granito / grava · estacas con buen agarre',
+  'widget.pitch.surf.rocky.water': '85 m (arroyo alpino)',
+  'widget.pitch.surf.rocky.tip1': 'Anclajes roca tipo deadman',
+  'widget.pitch.canvasAria': 'Plano del campamento: escenario {surface}. {wind}Rumbo de la tienda: {deg} grados.',
+  'widget.pitch.canvasAriaWind': 'Viento {dir} {speed}, ráfagas {gust}. ',
+};
+const esService = {
+  getWeatherData: function () {
+    return {
+      current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 },
+      days: [{ current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 } }],
+    };
+  },
+};
+const esSandbox = {
+  window: {
+    atReadTripDraft: function () { return { origin: 'Real Origin', startDate: '2026-08-22T12:00', durationDays: 1 }; },
+    atWxService: function () { return esService; },
+    globalT: function (k) { return esDict[k]; },
+    globalRightInspector: { registerPanel: function () {} },
+  },
+  console: console,
+  document: {},
+  Date: Date,
+};
+vm.createContext(esSandbox);
+vm.runInContext(stripEsm(panelSrc), esSandbox);
+const esHtml = esSandbox.window.PitchGuidePanel.getContent();
+assert.ok(esHtml.includes('🪨 Terreno rocoso'), 'surface option label localized (Terreno rocoso)');
+assert.ok(esHtml.includes('Día 1'), 'itinerary day label localized (Día 1)');
+assert.ok(esHtml.includes('85 m (arroyo alpino)'), 'env water value localized');
+assert.ok(esHtml.includes('Granito / grava'), 'staking ground pill localized');
+assert.ok(esHtml.includes('Anclajes roca tipo deadman'), 'scenario tactical tip localized');
+assert.ok(esHtml.includes('CONSEJOS'), 'advice count localized');
+assert.ok(esHtml.includes('Plano del campamento: escenario Terreno rocoso.'), 'blueprint aria summary localized');
+
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

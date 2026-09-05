@@ -143,15 +143,32 @@
       var windDeg = conditions.windDeg;
       var advice = [];
       if (conditions.windSpeed > 25) {
-        advice.push({ ico: '🌬️', type: 'rose', title: 'High wind conditions', desc: 'Use all guylines, stake securely, and orient the shelter away from the wind.' });
+        advice.push({ ico: '🌬️', type: 'rose', title: _t('widget.pitch.full.adv.high.title', 'High wind conditions'), desc: _t('widget.pitch.full.adv.high.desc', 'Use all guylines, stake securely, and orient the shelter away from the wind.') });
       } else if (conditions.windSpeed > 15) {
-        advice.push({ ico: '⛺', type: 'blue', title: 'Moderate wind conditions', desc: 'Face the shelter opening downwind and use the available guylines.' });
+        advice.push({ ico: '⛺', type: 'blue', title: _t('widget.pitch.full.adv.mod.title', 'Moderate wind conditions'), desc: _t('widget.pitch.full.adv.mod.desc', 'Face the shelter opening downwind and use the available guylines.') });
       }
       if (conditions.rain > 30) {
-        advice.push({ ico: '💧', type: 'blue', title: 'Rain protection', desc: 'Avoid low ground and keep the rainfly deployed and sealed.' });
+        advice.push({ ico: '💧', type: 'blue', title: _t('widget.pitch.full.adv.rain.title', 'Rain protection'), desc: _t('widget.pitch.full.adv.rain.desc', 'Avoid low ground and keep the rainfly deployed and sealed.') });
+      }
+      // Per-day lunar phase (celestial-gated) — same day-0 + offset as the
+      // full panel, so the selected day's moon feeds its own score.
+      var dayMoon = null;
+      if (_isCelestialEnabled() && draft && draft.startDate && typeof window !== 'undefined' && typeof window.atComputeLunarPhase === 'function') {
+        try {
+          var mStart = new Date(draft.startDate);
+          if (!isNaN(mStart.getTime())) {
+            var mD = new Date(mStart.getTime() + i * 86400000);
+            var mIso = mD.getFullYear() + '-' + String(mD.getMonth() + 1).padStart(2, '0') + '-' + String(mD.getDate()).padStart(2, '0');
+            dayMoon = window.atComputeLunarPhase({ startDate: mIso + 'T12:00' }) || null;
+          }
+        } catch (_) { dayMoon = null; }
+      }
+      if (dayMoon) {
+        conditions.moonPhase = dayMoon.phaseName || null;
+        conditions.moonIllum = (dayMoon.illumination != null) ? dayMoon.illumination : null;
       }
       days.push({
-        campName: (draft && draft.origin) || ('Day ' + (days.length + 1)),
+        campName: (draft && draft.origin) || _t('widget.pitch.day', 'Day {n}', { n: days.length + 1 }),
         elev: null,
         exposure: null,
         windSpeed: conditions.windSpeed,
@@ -159,8 +176,8 @@
         gust: conditions.gust,
         temp: conditions.temp,
         rain: conditions.rain,
-        moonPhase: null,
-        moonIllum: null,
+        moonPhase: conditions.moonPhase != null ? conditions.moonPhase : null,
+        moonIllum: conditions.moonIllum != null ? conditions.moonIllum : null,
         optimalHeading: windDeg == null ? 0 : (windDeg + 180) % 360,
         advice: advice,
         score: _computePitchScore(conditions)
@@ -280,11 +297,16 @@
     return '#ef4444';
   }
 
+  function _gradeSpec(score) {
+    if (score >= 80) return { key: 'widget.pitch.grade.excellent', fb: 'Excellent' };
+    if (score >= 65) return { key: 'widget.pitch.grade.good', fb: 'Good' };
+    if (score >= 45) return { key: 'widget.pitch.grade.fair', fb: 'Fair' };
+    return { key: 'widget.pitch.grade.poor', fb: 'Poor' };
+  }
+
   function _scoreLabel(score) {
-    if (score >= 80) return 'Excellent';
-    if (score >= 65) return 'Good';
-    if (score >= 45) return 'Fair';
-    return 'Poor';
+    var spec = _gradeSpec(score);
+    return _t(spec.key, spec.fb);
   }
 
   // ─── Demo / API-key strategy (mirrors InsightsFullWidget / ScoreFullWidget) ─
@@ -293,11 +315,20 @@
   // honestly and offer an Add API key CTA that jumps straight to the
   // API-key configuration (right panel). Pitch shares Weather's OpenWeather
   // key (GlobalCore PLUGIN_KEYS).
-  function _t(key, fallback) {
+  function _t(key, fallback, vars) {
+    var s = fallback || key;
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      return window.globalT(key) || fallback || key;
+      var g = window.globalT(key);
+      if (g) s = g;
     }
-    return fallback || key;
+    if (vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+          s = s.split('{' + vk + '}').join(String(vars[vk]));
+        }
+      }
+    }
+    return s;
   }
 
   function _demoReason(wData) {
@@ -355,9 +386,9 @@
     return '' +
       '<div class="pg-drawer-status">' +
         '<div class="pg-drawer-status-txt">' +
-          '<div class="pg-drawer-status-title">🏕️ Pitch Guide Inspector</div>' +
+          '<div class="pg-drawer-status-title">🏕️ ' + _esc(_t('widget.pitch.full.title', 'Pitch Guide Inspector')) + '</div>' +
           '<div class="pg-drawer-status-sub">' + _esc(d.locName) +
-            (d.elev ? ' · Elev ' + _esc(d.elev) : '') +
+            (d.elev ? ' · ' + _esc(_t('widget.pitch.full.elev', 'Elev {e}', { e: d.elev })) : '') +
             (d.exposure ? ' · ' + _esc(d.exposure) : '') +
           '</div>' +
         '</div>' +
@@ -369,7 +400,7 @@
   // Native buttons with aria-pressed (AGENTS.md §5.2): a single-select day
   // switcher, not a tabpanel, so aria-pressed is the honest semantic.
   function _renderDayScrubber(days, activeIdx) {
-    var html = '<div class="pg-drawer-days" role="group" aria-label="Trip days">';
+    var html = '<div class="pg-drawer-days" role="group" aria-label="' + _esc(_t('widget.pitch.daysAria', 'Trip days')) + '">';
     for (var i = 0; i < days.length; i++) {
       var dd = days[i];
       html += '<button type="button" class="pg-drawer-day' + (i === activeIdx ? ' active' : '') + '" data-pg-full-day="' + i + '" aria-pressed="' + (i === activeIdx ? 'true' : 'false') + '">' +
@@ -389,10 +420,10 @@
           '<span class="pg-drawer-windbar-ico">💨</span>' +
           '<div>' +
             '<div class="pg-drawer-windbar-main"><span style="color:' + speedColor + ';">' + d.windSpeed + '</span> km/h <span class="pg-drawer-windbar-dir">' + _esc(d.windDirName) + ' · ' + Math.round(d.windDeg) + '°</span></div>' +
-            '<div class="pg-drawer-windbar-sub">Gusts ' + d.gust + ' km/h · 🌡️ ' + d.temp + '°C</div>' +
+            '<div class="pg-drawer-windbar-sub">' + _esc(_t('widget.pitch.full.gustsTemp', 'Gusts {g} km/h · 🌡️ {t}°C', { g: (d.gust != null ? d.gust : '—'), t: d.temp })) + '</div>' +
           '</div>' +
         '</div>' +
-        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" data-pg-align>⚡ Auto-Align</button>' +
+        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" data-pg-align>⚡ ' + _esc(_t('widget.pitch.autoAlign', 'Auto-Align Wind')) + '</button>' +
       '</div>';
   }
 
@@ -413,7 +444,7 @@
 
     return '' +
       '<div class="pg-canvas-wrap pg-drawer-canvas">' +
-        '<svg class="pg-canvas-svg pg-drawer-svg" viewBox="0 0 400 260" role="img" aria-label="Campsite blueprint — tent orientation simulator">' +
+        '<svg class="pg-canvas-svg pg-drawer-svg" viewBox="0 0 400 260" role="img" aria-label="' + _esc(_t('widget.pitch.full.canvasAria', 'Campsite blueprint — tent orientation simulator')) + '">' +
           '<defs>' +
             '<marker id="' + windMark + '" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">' +
               '<path d="M0,1 L5,3 L0,5" fill="#f87171"/>' +
@@ -432,7 +463,7 @@
           '<g transform="translate(180, 65)">' +
             '<ellipse cx="10" cy="20" rx="35" ry="14" fill="rgba(0,0,0,0.5)"/>' +
             '<path d="M -15 5 Q 15 25 50 12 Q 65 -5 45 -22 Q 10 -25 -15 -8 Z" fill="#475569" stroke="#94a3b8" stroke-width="1.5"/>' +
-            '<text x="18" y="-3" fill="#ffffff" font-size="8" font-weight="900" text-anchor="middle">🪨 GRANITE SHIELD</text>' +
+            '<text x="18" y="-3" fill="#ffffff" font-size="8" font-weight="900" text-anchor="middle">🪨 ' + _esc(_t('widget.pitch.full.windbreak', 'Natural Windbreak')) + '</text>' +
           '</g>' +
 
           // Tree cluster
@@ -444,7 +475,7 @@
 
           // Creek + LNT buffer line
           '<path d="M 0 200 Q 60 190 100 260" fill="none" stroke="rgba(245, 158, 11, 0.4)" stroke-width="1.5" stroke-dasharray="4 3"/>' +
-          '<text x="10" y="245" fill="#38bdf8" font-size="9" font-weight="800">💧 Creek (Safe 85m)</text>' +
+          '<text x="10" y="245" fill="#38bdf8" font-size="9" font-weight="800">' + _esc(_t('widget.pitch.full.creek', '💧 Creek')) + '</text>' +
 
           // Dynamic shelter unit (rotates with the heading)
           '<g class="pg-drawer-tent" data-pg-tent transform="translate(200, 155) rotate(' + rot + ')">' +
@@ -463,7 +494,7 @@
           // Upright door annotation (tracks the rotated door)
           '<g class="pg-drawer-door" data-pg-door transform="translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')">' +
             '<rect x="-35" y="-9" width="70" height="18" rx="3" fill="rgba(14, 116, 144, 0.95)" stroke="#22d3ee" stroke-width="1"/>' +
-            '<text x="0" y="3" fill="#ffffff" font-size="8" font-weight="800" text-anchor="middle">🚪 DOOR (LEE)</text>' +
+            '<text x="0" y="3" fill="#ffffff" font-size="8" font-weight="800" text-anchor="middle">' + _esc(_t('widget.pitch.cv.door', '🚪 SHELTERED DOOR')) + '</text>' +
           '</g>' +
 
           // Compass + live wind arrow
@@ -481,27 +512,31 @@
 
   // ─── Shelter quick-selector ─────────────────────────────────────
   var _SHELTERS = [
-    { key: 'bivy', label: '🛏️ Bivy' },
-    { key: 'tarp', label: '📐 Tarp' },
-    { key: 'normal', label: '⛺ Normal (Lanshan)' },
-    { key: 'big', label: '🏕️ Big Dome' }
+    { key: 'bivy', ico: '🛏️', tkey: 'widget.pitch.full.shelter.bivy', fb: 'Bivy' },
+    { key: 'tarp', ico: '📐', tkey: 'widget.pitch.full.shelter.tarp', fb: 'Tarp' },
+    { key: 'normal', ico: '⛺', tkey: 'widget.pitch.full.shelter.normal', fb: 'Normal (Lanshan)' },
+    { key: 'big', ico: '🏕️', tkey: 'widget.pitch.full.shelter.big', fb: 'Big Dome' }
   ];
 
   function _shelterSummary(key) {
-    return key === 'bivy' ? '• 4× Corner Stakes · 1× Hooped Arch Wire · No trekking poles needed.'
-      : key === 'tarp' ? '• 6× Guyline Stakes · 2× Trekking Poles (125cm front / 85cm rear).'
-      : key === 'big' ? '• 10-12× Heavy-Duty Stakes · 3-4 Crossing Geodesic DAC Aluminum Poles.'
-      : '• 6× Total Stakes: 4 Corners + 1 Windward Apex + 1 Vestibule Peak.';
+    var fallbacks = {
+      bivy: '• 4× Corner Stakes · 1× Hooped Arch Wire · No trekking poles needed.',
+      tarp: '• 6× Guyline Stakes · 2× Trekking Poles (125cm front / 85cm rear).',
+      normal: '• 6× Total Stakes: 4 Corners + 1 Windward Apex + 1 Vestibule Peak.',
+      big: '• 10-12× Heavy-Duty Stakes · 3-4 Crossing Geodesic DAC Aluminum Poles.'
+    };
+    var k = fallbacks[key] ? key : 'normal';
+    return _t('widget.pitch.full.kit.' + k, fallbacks[k]);
   }
 
   function _renderShelterPicker() {
     var html = '<div class="pg-drawer-shelter">' +
-      '<div class="pg-drawer-shelter-label">⛺ Active Shelter Model</div>' +
-      '<div class="pg-drawer-shelter-grid" role="group" aria-label="Shelter model">';
+      '<div class="pg-drawer-shelter-label">⛺ ' + _esc(_t('widget.pitch.full.activeShelter', 'Active Shelter Model')) + '</div>' +
+      '<div class="pg-drawer-shelter-grid" role="group" aria-label="' + _esc(_t('widget.pitch.shelterAria', 'Shelter model')) + '">';
     for (var i = 0; i < _SHELTERS.length; i++) {
       var s = _SHELTERS[i];
       var on = s.key === 'normal';
-      html += '<button type="button" class="pg-drawer-shelter-btn' + (on ? ' active' : '') + '" data-pg-shelter="' + s.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + s.label + '</button>';
+      html += '<button type="button" class="pg-drawer-shelter-btn' + (on ? ' active' : '') + '" data-pg-shelter="' + s.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + s.ico + ' ' + _esc(_t(s.tkey, s.fb)) + '</button>';
     }
     return html + '</div></div>';
   }
@@ -543,8 +578,8 @@
 
       // Manual heading slider (orientation dial)
       '<div class="pg-slider-strip pg-drawer-orient">' +
-        '<span class="pg-slider-label">🔄 Manual Heading:</span>' +
-        '<input type="range" class="pg-drawer-range" data-pg-rotate min="0" max="359" step="1" value="' + rot + '" aria-label="Tent orientation heading">' +
+        '<span class="pg-slider-label">🔄 ' + _esc(_t('widget.pitch.manual', 'Manual Heading:')) + '</span>' +
+        '<input type="range" class="pg-drawer-range" data-pg-rotate min="0" max="359" step="1" value="' + rot + '" aria-label="' + _esc(_t('widget.pitch.angleAria', 'Manual tent heading')) + '">' +
         '<strong class="pg-slider-deg pg-drawer-angle" data-pg-angle>' + rot + '° (' + _windDirName(rot) + ')</strong>' +
       '</div>' +
 
@@ -554,7 +589,7 @@
       // Tactical advice (open)
       '<div class="pg-accordion open">' +
         '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="true">' +
-          '<span class="pg-accordion-title">🎯 Tactical Advice</span>' +
+          '<span class="pg-accordion-title">🎯 ' + _esc(_t('widget.pitch.tactical', 'Tactical Pitch Recommendations')) + '</span>' +
           '<span class="pg-caret">▼</span>' +
         '</button>' +
         '<div class="pg-accordion-body">' + _renderDrawerAdvice(d) + '</div>' +
@@ -563,10 +598,10 @@
       // Staking kit summary (closed)
       '<div class="pg-accordion">' +
         '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="false">' +
-          '<span class="pg-accordion-title">📌 Staking Specifications</span>' +
+          '<span class="pg-accordion-title">📌 ' + _esc(_t('widget.pitch.stakingSpec', 'Staking Specifications')) + '</span>' +
           '<span class="pg-caret">▼</span>' +
         '</button>' +
-        '<div class="pg-accordion-body"><div class="pg-drawer-staking" data-pg-staking>' + _shelterSummary('normal') + '</div></div>' +
+        '<div class="pg-accordion-body"><div class="pg-drawer-staking" data-pg-staking>' + _esc(_shelterSummary('normal')) + '</div></div>' +
       '</div>' +
     '</div>';
   }

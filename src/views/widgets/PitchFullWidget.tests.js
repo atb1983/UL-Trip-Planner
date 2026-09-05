@@ -426,6 +426,63 @@ async function runTests() {
     t.assert(calls2.length > 0, 'atComputeLunarPhase called when the celestial plugin is on');
   });
 
+  await tester.group('Spanish locale reaches the drawer markup', (t) => {
+    const esDict = {
+      'widget.pitch.manual': 'Rumbo manual:',
+      'widget.pitch.full.title': 'Inspector de guía de campamento',
+      'widget.pitch.full.gustsTemp': 'Ráfagas {g} km/h · 🌡️ {t}°C',
+      'widget.pitch.full.shelter.tarp': 'Lona',
+      'widget.pitch.full.canvasAria': 'Plano del campamento: simulador de orientación de tienda',
+      'widget.pitch.stakingSpec': 'Especificaciones de estacas',
+    };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
+    sb.sandbox.window.globalT = function (k) { return esDict[k]; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(body.indexOf('Inspector de guía de campamento') !== -1, 'status title localized');
+    t.assert(body.indexOf('Rumbo manual:') !== -1, 'manual heading label localized');
+    t.assert(body.indexOf('Ráfagas 12 km/h') !== -1, 'wind-bar gust line localized');
+    t.assert(body.indexOf('📐 Lona') !== -1, 'shelter quick-selector option localized');
+    t.assert(body.indexOf('Especificaciones de estacas') !== -1, 'staking accordion head localized');
+    t.assert(body.indexOf('simulador de orientación de tienda') !== -1, 'blueprint aria-label localized');
+  });
+
+  await tester.group('drawer honors each day\u2019s own moon and drops fabricated canvas labels', (t) => {
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
+    sb.sandbox.window.atComputeLunarPhase = function (d) {
+      const iso = (d && d.startDate) || '';
+      return iso.indexOf('2026-08-20') !== -1
+        ? { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }
+        : { phaseName: 'New Moon', illumination: 5, fraction: 0 };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    // Day chips: day 1 at 98% illumination pays the sleep penalty (88),
+    // day 2 is a new moon (100) — the drawer no longer scores every day
+    // against the trip's first-night moon only.
+    const scores = [];
+    const re = /pg-drawer-day-score\"[^>]*>(\d+)<\/span>/g;
+    let m;
+    while ((m = re.exec(body)) !== null) scores.push(m[1]);
+    t.assert(scores.length === 2, 'two drawer day chips found (got ' + JSON.stringify(scores) + ')');
+    t.assert(scores[0] === '88' && scores[1] === '100',
+      'per-day moon drives per-day chip scores: ' + JSON.stringify(scores));
+    t.assert(body.indexOf('GRANITE SHIELD') === -1, 'no fabricated GRANITE SHIELD caption');
+    t.assert(body.indexOf('Safe 85m') === -1, 'no fabricated creek distance caption');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function() { return liveWeather(); } }
