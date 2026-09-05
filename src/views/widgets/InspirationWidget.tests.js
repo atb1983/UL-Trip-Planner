@@ -65,7 +65,13 @@ function buildSlot() {
         };
       }
       if (selector === '#insp-widget-cta' && this._innerHTML.includes('id="insp-widget-cta"')) {
-        return { dataset: {}, addEventListener() {} };
+        const owner = this;
+        return {
+          dataset: {},
+          addEventListener(type, fn) {
+            if (type === 'click') (owner.__ctaListeners = owner.__ctaListeners || []).push(fn);
+          }
+        };
       }
       return null;
     }
@@ -93,10 +99,14 @@ function buildSandbox(options) {
     globalGenerateInspiration(_hasLastAdventure, _force, _category, onChoice) {
       callbacks.push(onChoice);
     },
-    localStorage: { getItem() { return null; } },
+    localStorage: { getItem() { return null; }, setItem() {} },
     navigator: { language: 'en-GB' }
   };
   if (options.noGenerator) delete win.globalGenerateInspiration;
+  if (options.gate) {
+    win.globalConfirmTripCreation = (cb) => { win.__gateCallback = cb; };
+    win.globalShellMode = { set() { win.__designerOpened = true; } };
+  }
   const sandbox = {
     window: win,
     navigator: win.navigator,
@@ -130,8 +140,8 @@ async function runTests() {
       'a dedicated loading shell exists');
     t.assert(/if \(canGenerate\) \{[\s\S]+?slotEl\.innerHTML = _buildLoadingMarkup\(\)/.test(source),
       'loading shell is painted before the canonical generator runs');
-    t.assert(/slotEl\.__inspRequestId !== requestId \|\| !choice/.test(source),
-      'late or empty callbacks are ignored');
+    t.assert(/slotEl\.__inspRequestId !== requestId/.test(source) && /if \(!choice\)/.test(source),
+      'late callbacks are ignored and empty results render an error state');
     t.assert(/function unmountInspirationWidget\(slotEl\)[\s\S]+?__inspRequestId/.test(source),
       'unmount invalidates in-flight requests');
   });
@@ -170,6 +180,51 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('insp-error'), 'unavailable generator shows deterministic error state');
     t.assert(!slot._innerHTML.includes('The Maple Pass Loop'), 'curated fallback is not painted');
     t.assert(!slot._innerHTML.includes('background-image:url'), 'random fallback image is not painted');
+  });
+
+  await tester.group('empty generator result renders a localized source explanation', (t) => {
+    const { sandbox, callbacks } = buildSandbox();
+    sandbox.window.i18nDict = {
+      'dashboard.widget.inspiration.error': { en: 'Could not load inspiration right now.', es: 'No se pudo cargar la inspiración en este momento.' },
+      'dashboard.widget.inspiration.retry': { en: 'Try again', es: 'Reintentar' },
+      'dashboard.widget.inspiration.reason.discovery-empty': { en: 'Discovery is enabled, but no landmarks are saved yet.', es: 'Discovery está activado, pero aún no hay lugares guardados.' },
+      'dashboard.widget.inspiration.reason.unknown': { en: 'Check your connection and try again.', es: 'Comprueba tu conexión e inténtalo de nuevo.' },
+    };
+    sandbox.window.localStorage.getItem = (key) => key === 'td_locale' ? 'es' : null;
+    const slot = buildSlot();
+    sandbox.window.mountInspirationWidget(slot);
+    callbacks[0](null, 'discovery-empty');
+
+    t.assert(slot._innerHTML.includes('No se pudo cargar la inspiración en este momento.'),
+      'empty result uses the localized error heading');
+    t.assert(slot._innerHTML.includes('Discovery está activado, pero aún no hay lugares guardados.'),
+      'empty result explains the enabled source in Spanish');
+    t.assert(slot._innerHTML.includes('Reintentar'), 'retry action is localized');
+    t.assert(!slot._innerHTML.includes('Preparing your next idea'), 'loading state is replaced immediately');
+  });
+
+  await tester.group('loading shell and CTA copy translate with the active locale', (t) => {
+    const { sandbox, callbacks } = buildSandbox();
+    sandbox.window.i18nDict = {
+      'dashboard.widget.inspiration.loading': { en: 'Loading inspiration…', es: 'Cargando inspiración…' },
+      'dashboard.widget.inspiration.loadingLabel': { en: 'Preparing your next idea…', es: 'Preparando tu próxima idea…' },
+      'dashboard.widget.inspiration.planCta': { en: 'Plan This Trip', es: 'Planear este viaje' },
+      'dashboard.widget.inspiration.createCta': { en: '✏️ Create plan', es: '✏️ Crear plan' },
+      'dashboard.widget.inspiration.ctaAria': { en: 'View trip inspiration details', es: 'Ver detalles de inspiración de viaje' },
+    };
+    sandbox.window.localStorage.getItem = (key) => key === 'td_locale' ? 'es' : null;
+    const slot = buildSlot();
+    sandbox.window.mountInspirationWidget(slot);
+
+    t.assert(slot._innerHTML.includes('Cargando inspiración'), 'loading mini title is localized');
+    t.assert(slot._innerHTML.includes('Preparando tu próxima idea'), 'loading label is localized');
+
+    callbacks[0]({
+      badge: 'TEST', text: 'A test idea', emoji: '🏔️', travelLabel: 'Far away', activity: 'Hiking', fromTo: ''
+    });
+    t.assert(slot._innerHTML.includes('Planear este viaje'), 'plan CTA is localized');
+    t.assert(slot._innerHTML.includes('Ver detalles de inspiración de viaje'), 'CTA aria-label is localized');
+    t.assert(!slot._innerHTML.includes('Plan This Trip'), 'English CTA is not leaked');
   });
 
   await tester.group('explicit fallback data does not add a random image', (t) => {
@@ -269,6 +324,29 @@ async function runTests() {
 
     currentCallback({ badge: 'CURRENT IDEA', text: 'fresh result', place: { name: 'Current', lat: 2, lon: 2 } });
     t.assert(slot._innerHTML.includes('fresh result'), 'current result still renders normally');
+  });
+
+  await tester.group('create-plan CTA routes through the shared discard gate', (t) => {
+    const { sandbox, callbacks } = buildSandbox({ gate: true });
+    const slot = buildSlot();
+    sandbox.window.mountInspirationWidget(slot);
+    callbacks[0]({
+      badge: 'FOOD',
+      text: 'Fish tacos',
+      place: { name: 'Baja', lat: 24, lon: -110 },
+      activity: 'hike',
+      duration: '3 days',
+      distance: '12 mi'
+    });
+    const cta = slot.querySelector('#insp-widget-cta');
+    const listeners = slot.__ctaListeners || [];
+    t.assert(listeners.length === 1, 'CTA click handler bound after choice renders');
+    listeners[0]();
+    t.assert(typeof sandbox.window.__gateCallback === 'function',
+      'CTA click routes through globalConfirmTripCreation instead of navigating directly');
+    t.assert(!sandbox.window.__designerOpened, 'designer does NOT open before the gate confirms');
+    sandbox.window.__gateCallback();
+    t.assert(sandbox.window.__designerOpened, 'designer opens after the gate confirms (discard + proceed)');
   });
 
   return tester.report();

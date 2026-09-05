@@ -11,13 +11,7 @@
 
 [DONE] Added Skyline and Lunar Phase widgets to Active Trip's Everything Else section with independent plugin gates.
 
-inspiration widget
- Could not load inspiration right now.
-
-Check your connection and try again 
-we need to explain why. i.e. in the settings there is only discovery landmark selected but you haven´t added one. 
-
-Inspiration config we show inspiration ideas if a plugin is not enabled. i.e. routes if inmap is not enabled, or celestial ideas id the plugin is not enabled
+[DONE] Inspiration empty/error states explain the enabled source that lacks content or the unavailable dependency, with localized actionable copy.
 
 
 [DONE] Near Events categories default to enabled.
@@ -27,7 +21,7 @@ Inspiration config we show inspiration ideas if a plugin is not enabled. i.e. ro
 [DONE] Pitch Guide no longer renders fabricated campsite or weather data when live data is unavailable.
 [DONE] id="slot-celestial-at" is declared and mounted through the Skyline widget when the Sky plugin is enabled.
 
-forecast widget <button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options"><span aria-hidden="true" class="wam-dots">⋯</span></button> justify right
+[DONE] Forecast widget options trigger is right-aligned through the shared widget-action header CSS.
 
 
 "IFIED_ACTIVITIES 127.0.0.1:3000:21:22
@@ -48,37 +42,92 @@ forecast widget <button type="button" class="wam-trigger" aria-haspopup="true" a
 🚀 [CACHE] HIT AppCache getWeatherForecast getWeatherForecast::{"lat":38.984,"lon":-3.9298,"name":"38.9840,-3.9298"} (peek stale=true) caller=InsightsWidget.mjs 127.0.0.1:3000:21:22
 🚀 [CACHE] HIT AppCache getWeatherForecast getWeatherForecast::{"lat":38.984,"lon":-3.9298,"name":"38.9840,-3.9298"} (peek stale=true)" 
 
-too many calls insightwidget
+[DONE] too many calls insightwidget — live weather bridge: sync-cache-hit branch read a non-existent `.value` peek field (AppCache.peek returns { data, ts, ttl }), so every consumer re-peeked + re-kicked the same origin on every mount; fixed the contract read + added a 5s per-origin peek memo for synchronous mount bursts.
+
+[DONE] inspiration widget is not translated (loading shell, CTA, aria-labels, and empty/error states localized).
 
 
-inspiration widget is not translated
+Today's Tips  full panel is not translated 
+
+[DONE] Today's Tips full panel translates its title, count, and contextual tip copy in English and Spanish.
 
 
-Today's Tips
-💡
-Today's Tips
-20 tips for you
+[DONE] Pitch widget full panel includes the owning-plugin credit footer.
+[DONE] Skytime widget full panel includes the owning-plugin credit footer.
+[DONE] Lunar full panel widget includes the owning-plugin credit footer.
+[DONE] Celestial full panel widget includes the owning-plugin credit footer.
+[DONE] Trip History full widget includes the owning-plugin credit footer.
 
-this needs to be translated (today widget full panel
+[DONE] class="widget trip-history-widget" — blue vertical timeline line removed.
 
-
-Pitch widget full panel is missing the <class="sheet-plugin-credit" 
-Skytime fwidge full panel is missing the <class="sheet-plugin-credit" 
-Lunar full pnenl widget is missing the <class="sheet-plugin-credit" 
-celestial full panel widget is missing the <class="sheet-plugin-credit" 
-trip-history- full widget is missing the <class="sheet-plugin-credit" 
-
-
-class="widget trip-history-widget" remove blue vertical line 
-
-Start new trip dialog confirmation is not trnaslated
+[DONE] Start new trip dialog confirmation is translated (title, body, actions, generic trip label).
 trip designer is not translated
 
-Conditions card is not translated
-hazards are not translated
-trip insight or trip score arent fully translated
+[DONE] Conditions card is translated (designer.env.* keys added to the canonical bridge dict; score unavailable / no forecast copy localized).
+
+[DONE] Hazards are translated (Active Trip hazard advisories + out-of-window notes localized via _atT, at.hazard.* EN+ES).
+
+[DONE] Trip insight and trip score are fully translated (InsightsWidget advisory titles/subs widget.insights.adv.* EN+ES with {n} interpolation; ScoreWidget/ScoreFullWidget verdict, advice, empty states, loading/base/deductions, reason rows, and the AT hero score ring + review-hazards dialog localized — at.score.* + widget.score.* EN+ES).
 
 
 
 [DONE] id="slot-celestial-at" no longer remains blank when the Skyline widget is available.
+
+[DONE] Single source of truth for trip creation: globalConfirmTripCreation gate (ModalsController) checks the canonical draft, shows the translated gconfirm-card discard dialog when an active trip exists, and runs atClearActiveTripState teardown before onProceed. Wired into Plan New Trip (DashboardView), Inspiration create-plan CTA, and celestial Plan Trip — each falls back to direct proceed when the gate is unavailable.
+
+
+
+Inspiration widget create plan button if there is an active trip, we need the cofnirmation dialog that inform the user that the current trip would bbe discarted . this happnes with other eelements (i.e. celesital outlook) we need a gate and 1 source of trueth one any e
+element of the app tries to create trip. so we show or not first the confirmation dialog class="gconfirm-card". 
+
+
+- Celestial outlook full panel tasks:  remove. the class="cel-flow-track-head"
+if selecting a different group by. the selected filteres are reset. they should remain
+constelations don´t have a date for best visibility? or range? or month?
+- <div class="sheet-plugin-credit" data-sheet-plugin="celestial">Celestial extensión</div> this should be shown on the condesed version only
+
+
+- Moon phase panel  says: Los datos de fase se calculan localmente; las horas usan la zona horaria de este dispositivo.  . but what about if we have set a base location? should we calculate things based on that?
+
+- Trip score is not taking account the range of the trip (even if its showing it in a label) we are getting "Temp impact−22
+High temperature 38°C — heat severity ladder −22". but that temperature it is much later in the day. same thing happens with the trip insight widget
+
+
+Pitch guide is showing dummy or place holder data
+
+
+Outing is complete — 0.1 days.  if less than 1 day we could show the hours.
+trip stats aren´t translated
+
+<button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" aria-label="Return to Dashboard">
+          🏠 Return to Dashboard →
+        </button> make this button purple
+
+
+Trip detials do not show <button type="button" class="jfd-tab active" role="tab" aria-selected="true" data-jfd-tab="gear">🎒 Gear Packed</button> if gear plugin is disabled
+
+
+
+<div class="sheet-plugin-credit" data-sheet-plugin="history">Historial extensión</div> this is only for the condesed version of the panel
+
+
+remove <div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel('lunar')"><div class="br-card-head"><span class="br-card-title"><span class="br-chip">🌙</span> Lunar &amp; Celestial</span><span class="br-card-action">View details →</span></div><div class="br-lunar-row"><div class="br-moon-icon" style="background:linear-gradient(135deg,var(--br-moon1, #f5f3ce) 0%,var(--br-moon2, #c9c5a0) 50%,var(--br-moon3, #1a1a1a) 50%)"></div><div class="br-lunar-info"><div class="br-lunar-name">Last Quarter</div><div class="br-lunar-illum">46% illumination</div></div></div><div class="br-lunar-tip"><strong>Best night:</strong> Check lunar calendar for optimal stargazing conditions.</div></div>
+
+
+make <div class="td-insp-card td-canvas-lunar-card" id="td-env-lunar-card">
+  <div class="td-insp-head td-env-lunar-toggle" id="td-env-lunar-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-lunar-body">
+    <div class="h">
+      <span class="emoji" data-bind="env-lunar-icon" aria-hidden="true">🌗</span>
+      <span class="title" data-bind="env-lunar-label">Lunar phase</span>
+    </div>
+    <span class="td-env-lunar-val-col">
+      <span class="td-env-val" data-bind="env-lunar-phase">Last Quarter</span>
+      <span class="td-env-sub" data-bind="env-lunar-illum">46%</span>
+    </span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
+  </div>
+  <div class="td-env-lunar-body" id="td-env-lunar-body">
+    <div class="td-env-lunar-copy" data-bind="env-lunar-copy">Moderate moonlight — good night visibility.</div>
+  </div>
+</div> more visual, with a moon with the right phase etc. the user can click on this card and show the full panel of the lunar phase
 

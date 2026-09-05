@@ -1088,6 +1088,58 @@ async function runTests() {
     t.assert(mountedDesigner === true, 'startNewTrip proceeds after fallback discard');
   });
 
+  // Group 7f — The Start-a-new-trip confirmation dialog resolves its copy
+  // through the active locale (user request: dialog was untranslated).
+  await tester.group('Plan New Trip confirm dialog copy localizes with the active locale', (t) => {
+    const i18n = minimalI18nDict();
+    Object.assign(i18n, {
+      'dashboard.dialog.newTrip.title': { en: 'Start a new trip?', es: '¿Empezar un nuevo viaje?' },
+      'dashboard.dialog.newTrip.body': { en: 'This will discard {trip}. Your progress, route, and plan for this trip will be lost. Continue anyway?', es: 'Se descartará {trip}. Se perderán tu progreso, ruta y plan de este viaje. ¿Continuar de todos modos?' },
+      'dashboard.dialog.newTrip.continue': { en: 'Continue anyway', es: 'Continuar de todos modos' },
+      'dashboard.dialog.newTrip.cancel': { en: 'Cancel', es: 'Cancelar' },
+      'dashboard.dialog.newTrip.activeTrip': { en: 'your active trip', es: 'tu viaje activo' },
+    });
+    const sb = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n } });
+    const ls = sb.sandbox.window.localStorage;
+    ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
+    ls.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'active' }));
+    let dialogArgs = null;
+    sb.sandbox.window.globalShowConfirmDialogV2 = function (title, body, confirmLabel, cancelLabel) {
+      dialogArgs = { title: title, body: body, confirmLabel: confirmLabel, cancelLabel: cancelLabel };
+    };
+    sb.sandbox.window.atClearActiveTripState = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    const planCta = sb.canvas.querySelector('#dashboard-btn-plan-new');
+    planCta.dispatchEvent(new sb.sandbox.window.Event('click', { bubbles: true }));
+
+    t.assert(dialogArgs !== null, 'active trip triggers the confirm dialog');
+    t.assert(dialogArgs && dialogArgs.title === '¿Empezar un nuevo viaje?',
+      'dialog title is localized');
+    t.assert(dialogArgs && dialogArgs.body === 'Se descartará Sierra. Se perderán tu progreso, ruta y plan de este viaje. ¿Continuar de todos modos?',
+      'dialog body is localized and interpolates the trip name');
+    t.assert(dialogArgs && dialogArgs.confirmLabel === 'Continuar de todos modos',
+      'confirm action is localized');
+    t.assert(dialogArgs && dialogArgs.cancelLabel === 'Cancelar', 'cancel action is localized');
+
+    // A draft with no origin/activity falls back to the localized generic label.
+    const sb2 = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n } });
+    const ls2 = sb2.sandbox.window.localStorage;
+    ls2.setItem('td_shell_designer_draft', JSON.stringify({ destination: 'Peak' }));
+    ls2.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'active' }));
+    let dialogArgs2 = null;
+    sb2.sandbox.window.globalShowConfirmDialogV2 = function (title, body, confirmLabel, cancelLabel) {
+      dialogArgs2 = { title: title, body: body, confirmLabel: confirmLabel, cancelLabel: cancelLabel };
+    };
+    sb2.sandbox.window.atClearActiveTripState = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    sb2.sandbox.window.globalMountDashboardView(sb2.canvas);
+    const planCta2 = sb2.canvas.querySelector('#dashboard-btn-plan-new');
+    planCta2.dispatchEvent(new sb2.sandbox.window.Event('click', { bubbles: true }));
+    t.assert(dialogArgs2 && dialogArgs2.body.indexOf('Se descartará tu viaje activo.') === 0,
+      'generic trip label falls back to the localized phrase');
+  });
+
   // Group 8 — Unmount clears the canvas.
   await tester.group('globalUnmountDashboardView clears the canvas (slot reclaimable by P3/P4)', (t) => {
     const i18n = minimalI18nDict();

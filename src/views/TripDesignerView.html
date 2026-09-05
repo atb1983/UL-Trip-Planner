@@ -8101,6 +8101,8 @@
     // confirm UX is armed (see handleResetClick in TripDesignerView.mjs).
     'designer.action.reset': { en: '↺ Reset', es: '↺ Reiniciar' },
     'designer.action.reset.confirm': { en: '⚠ Click again to confirm', es: '⚠ Pulsa otra vez para confirmar' },
+    'designer.action.cancel': { en: '× Cancel', es: '× Cancelar' },
+    'designer.ai.title': { en: 'What kind of trip are you in the mood for?', es: '¿Qué tipo de viaje te apetece?' },
     'designer.action.create': { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
     // CTA label + next-step micro-caption (handoff UX doc Task 1): the
     // CREATE TRIP button names the prep workflow so the mode switch to
@@ -8138,6 +8140,11 @@
     // updated with a start date/time before now (user request). Shown when
     // the start chip/range/edit-restore carries a stale start.
     'designer.when.pastStart': { en: '⏰ Pick a start date and time in the future — a trip can\'t start in the past.', es: '⏰ Elige una fecha y hora de inicio futuras — un viaje no puede empezar en el pasado.' },
+    'designer.when.startEnd': { en: 'Start & End', es: 'Inicio y fin' },
+    'designer.when.pickFuture': { en: '📅 Pick a future date', es: '📅 Elige una fecha futura' },
+    'designer.where.invalidCoords': { en: 'Invalid coordinates. Use: lat, lon (e.g. 42.3, -122.8)', es: 'Coordenadas no válidas. Usa: lat, lon (p. ej. 42.3, -122.8)' },
+    'designer.where.startPoint': { en: 'Start point', es: 'Punto de inicio' },
+    'designer.where.endPoint': { en: 'End point', es: 'Punto final' },
     'designer.sticky.toastPin': { en: '📌 Create Trip bar pinned', es: '📌 Barra de Crear viaje fijada' },
     'designer.sticky.toastUnpin': { en: '📌 Create Trip bar unpinned — scrolls with the form', es: '📌 Barra de Crear viaje sin fijar — se desplaza con el formulario' },
     'designer.action.back':   { en: '← Dashboard',    es: '← Panel' },
@@ -8205,6 +8212,13 @@
     // for trips spanning 2+ days, with the range line (start–end date ·
     // coldest low–warmest high · peak wind) composed in the renderer.
     'designer.env.window.variable': { en: 'Variable conditions across the window', es: 'Condiciones variables a lo largo de la ventana' },
+    'designer.env.score.noForecast': { en: 'No forecast available', es: 'No hay pronóstico disponible' },
+    'designer.env.score.noForecastSub': { en: 'Add a weather source to score this trip.', es: 'Añade una fuente meteorológica para puntuar este viaje.' },
+    'designer.env.score.clean': { en: 'No deductions applied', es: 'Sin deducciones aplicadas' },
+    'designer.env.score.cleanReady': { en: '100/100 readiness · No deductions applied', es: '100/100 preparación · Sin deducciones aplicadas' },
+    'designer.env.rangeAria': { en: 'Trip range: {start} to {end}', es: 'Rango del viaje: {start} a {end}' },
+    'designer.env.departAria': { en: 'Apply recommended start time — {day}', es: 'Aplicar hora de inicio recomendada — {day}' },
+    'designer.env.arriveAria': { en: 'Apply recommended return time — {day}', es: 'Aplicar hora de regreso recomendada — {day}' },
     'designer.env.recDepartLabel': { en: 'Recommended start', es: 'Inicio recomendado' },
     'designer.env.recArriveLabel': { en: 'Recommended return', es: 'Regreso recomendado' },
     // Toast feedback when the recommended-start / recommended-return pill is
@@ -8235,6 +8249,22 @@
     // reads "Required" (amber) until the user fills it (A1 of the flow).
     'designer.badge.required': { en: 'Required', es: 'Obligatorio' },
     'designer.badge.pastStart': { en: '⏰ In the past', es: '⏰ En el pasado' },
+    'designer.badge.pastTime': { en: '⏰ Past • ', es: '⏰ Pasado • ' },
+    'designer.preset.info.trip': { en: 'Trip: ', es: 'Viaje: ' },
+    'designer.preset.info.dest': { en: 'Destination: ', es: 'Destino: ' },
+    'designer.preset.info.destPick': { en: 'Destination: (pick on map)', es: 'Destino: (elige en el mapa)' },
+    'designer.preset.info.activity': { en: 'Activity: ', es: 'Actividad: ' },
+    'designer.preset.info.duration': { en: 'Duration: ', es: 'Duración: ' },
+    'designer.preset.info.distance': { en: 'Distance: ', es: 'Distancia: ' },
+    'designer.preset.info.crew': { en: 'Crew: ', es: 'Equipo: ' },
+    'designer.preset.info.pack': { en: 'Pack: ', es: 'Mochila: ' },
+    'designer.preset.info.custom': { en: 'your choice', es: 'tu elección' },
+    'designer.preset.info.surprise': { en: 'Surprise Me', es: 'Sorpréndeme' },
+    'designer.preset.info.smartPick': { en: 'smart pick', es: 'elección inteligente' },
+    'designer.preset.info.title': { en: 'Preset', es: 'Ajuste' },
+    'designer.route.untitled': { en: 'Untitled Route', es: 'Ruta sin título' },
+    'designer.route.stopsOne': { en: '{n} stop', es: '{n} parada' },
+    'designer.route.stopsMany': { en: '{n} stops', es: '{n} paradas' },
     // ── Collapsed-section quick peek ─────────────────────────────
     // Shown in each section header while collapsed so the user can see
     // the selected values without expanding (empty = muted "Not set").
@@ -8310,6 +8340,8 @@
     'designer.where.cacheRetry': { en: 'Retry', es: 'Reintentar' },
     'designer.where.cacheFailed': { en: 'Could not cache the map — check your connection', es: 'No se pudo guardar el mapa — comprueba tu conexión' },
     'designer.what.customDeleteBtn': { en: '🗑️ Delete Activity', es: '🗑️ Eliminar actividad' },
+    'designer.what.customIntensityTitle': { en: 'Custom activity intensity', es: 'Intensidad de la actividad personalizada' },
+    'designer.what.customActivity': { en: 'Custom activity', es: 'Actividad personalizada' },
     'designer.what.customDeleteTitle': { en: 'Delete custom activity?', es: '¿Eliminar la actividad personalizada?' },
     'designer.what.customDeleteMsg': { en: 'Remove "{name}"? Hydration, energy, and gear calculations will fall back to the standard activity profiles.', es: '¿Eliminar "{name}"? Los cálculos de hidratación, energía y equipo volverán a los perfiles de actividad estándar.' },
     'designer.what.customDeleteConfirm': { en: 'Delete activity', es: 'Eliminar actividad' },
@@ -8416,6 +8448,9 @@
     // ── P3.2 Inspector / Live Preview ──────────────────────────
     'designer.insp.map.title': { en: 'Map Preview', es: 'Vista del mapa' },
     'designer.insp.map.locPin': { en: '📍 Start point pinned', es: '📍 Punto de inicio fijado' },
+    'designer.insp.map.setOrigin': { en: 'Set an origin to pin the map', es: 'Fija un punto de inicio para anclar el mapa' },
+    'designer.insp.map.noOrigin': { en: '⏳ No origin', es: '⏳ Sin punto de inicio' },
+    'designer.insp.map.fullscreen': { en: 'Open map fullscreen', es: 'Abrir el mapa a pantalla completa' },
     'designer.insp.summary.title': { en: 'Trip Summary', es: 'Resumen del viaje' },
     'designer.insp.summary.origin': { en: 'Start point', es: 'Punto de inicio' },
     'designer.insp.summary.dest': { en: 'End point', es: 'Punto final' },
@@ -8439,6 +8474,13 @@
     'designer.insp.forecast.sunset': { en: 'Sunset', es: 'Atardecer' },
     'designer.insp.forecast.hint': { en: 'Context preview: based on your start date + duration. Full forecast loads at CREATE TRIP.', es: 'Previsualización: basada en tu fecha de inicio + duración. El pronóstico completo carga al CREAR VIAJE.' },
     'designer.insp.forecast.hintNoSource': { en: 'Select a forecast source to see estimated conditions.', es: 'Selecciona una fuente meteorológica para ver condiciones estimadas.' },
+    'designer.insp.forecast.refreshed': { en: 'Live · Refreshed', es: 'En vivo · Actualizado' },
+    'designer.insp.pastBadge': { en: '⏰ In the past', es: '⏰ En el pasado' },
+    'designer.insp.pastFixTitle': { en: 'Set start to now', es: 'Fijar inicio ahora' },
+    'designer.insp.pastFixBtn': { en: 'Fix', es: 'Arreglar' },
+    'designer.insp.pastPill': { en: 'Start date and time are in the past — pick a future start.', es: 'La fecha y hora de inicio están en el pasado: elige un inicio futuro.' },
+    'designer.hero.aria': { en: 'Completion progress', es: 'Progreso de completado' },
+    'designer.hero.progress': { en: '{done} of {total} required fields complete', es: '{done} de {total} campos obligatorios completados' },
     'designer.insp.weight.title': { en: 'Est. Carry Weight', es: 'Peso estimado' },
     'designer.insp.weight.text': { en: 'Based on your saved gear closet + this trip profile. Final weight locks at CREATE TRIP when we generate the full pack list.', es: 'Basado en tu armario de equipo + este perfil de viaje. El peso final se fija al CREAR VIAJE cuando generamos la lista completa.' },
     'designer.insp.weight.base': { en: 'Base', es: 'Base' },

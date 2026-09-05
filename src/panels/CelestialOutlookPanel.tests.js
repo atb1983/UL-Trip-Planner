@@ -173,7 +173,7 @@ assert.match(panelSrc, /function _cleanupCelestialMount\(slotEl\)[\s\S]+?__celPo
 
 // Planning from an event detail must leave the right inspector closed so the
 // Trip Designer can take over the canvas without the Celestial panel reopening.
-const planTripFn = panelSrc.match(/window\._planTripFromEvent = function \(btn\) \{[\s\S]+?\n  \};/);
+const planTripFn = panelSrc.match(/window\._planTripFromEvent = function \(btn\) \{[\s\S]+?\n {2,3}\};/);
 assert.ok(planTripFn, '_planTripFromEvent handler exists');
 assert.match(planTripFn[0], /closeSubPanel\(\)/,
   'Plan Trip closes the open Celestial detail subpanel');
@@ -183,6 +183,8 @@ assert.ok(!/mountPanel\(['\"]celestial['\"]/.test(planTripFn[0]),
   'Plan Trip does not reopen Celestial over the Trip Designer');
 assert.match(planTripFn[0], /globalShellMode\.set\(['\"]designing['\"]\)/,
   'Plan Trip transitions to Trip Designer mode');
+assert.match(planTripFn[0], /globalConfirmTripCreation\(doPlan\)/,
+  'Plan Trip routes through the shared create-trip discard gate');
 
 assert.match(panelSrc, /slotEl\.__celPopoverCleanup = function \(\)/,
   'document-level popover listeners are removable');

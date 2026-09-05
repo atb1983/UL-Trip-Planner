@@ -80,7 +80,7 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
     if (inspStart) {
       var startRow = (typeof inspStart.closest === 'function') ? inspStart.closest('.td-insp-summary-row') : null;
       if (startRow) startRow.classList.remove('past-start');
-      inspStart.textContent = 'Pending';
+      inspStart.textContent = tdResolveBadgeText('designer.insp.summary.pending', 'Pending');
     }
   }
 };
@@ -94,7 +94,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var start = state.startDate;
   var days = state.durationDays;
   if (!start || typeof days !== 'number' || days < DURATION_MIN) {
-    pillVal.textContent = 'Start & End';
+    pillVal.textContent = tdResolveBadgeText('designer.when.startEnd', 'Start & End');
     if (pill && pill.classList && typeof pill.classList.remove === 'function') {
       pill.classList.remove('td-rng-past');
     }
@@ -189,10 +189,10 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   if (pill && typeof pill.setAttribute === 'function') {
     if (startMs < Date.now()) {
       pill.setAttribute('aria-invalid', 'true');
-      pill.setAttribute('title', 'Start date and time are in the past — pick a future start.');
+      pill.setAttribute('title', tdResolveBadgeText('designer.insp.pastPill', 'Start date and time are in the past — pick a future start.'));
     } else {
       pill.removeAttribute('aria-invalid');
-      if (pill.getAttribute && pill.getAttribute('title') === 'Start date and time are in the past — pick a future start.') {
+      if (pill.getAttribute && pill.getAttribute('title') === tdResolveBadgeText('designer.insp.pastPill', 'Start date and time are in the past — pick a future start.')) {
         pill.removeAttribute('title');
       }
     }
@@ -300,7 +300,7 @@ globalThis.tdMountInlineRangePicker = function tdMountInlineRangePicker(canvasEl
 
   if (typeof window.globalGetTripRangePickerHtml === 'function') {
     host.innerHTML = window.globalGetTripRangePickerHtml({
-      prefix: 'td-inline-range', label: 'Start & End', value: value, sunTimes: sun
+      prefix: 'td-inline-range', label: tdResolveBadgeText('designer.when.startEnd', 'Start & End'), value: value, sunTimes: sun
     });
   }
   if (typeof window.globalInitTripRangePicker === 'function') {

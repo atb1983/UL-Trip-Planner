@@ -222,8 +222,8 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   // designer without HeroRing loaded).
   var ring = canvasEl.querySelector('#td-hero-ring');
   if (ring) {
-    var ringAria = 'Completion progress';
-    var ringTitle = String(complete) + ' of ' + String(total) + ' required fields complete';
+    var ringAria = tdResolveBadgeText('designer.hero.aria', 'Completion progress');
+    var ringTitle = tdI18nFmt('designer.hero.progress', '{done} of {total} required fields complete', { done: complete, total: total });
     if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
       window.HeroRing.sync(ring, complete, {
         total: total,
@@ -1143,12 +1143,12 @@ globalThis.tdRefreshInspector = function tdRefreshInspector(canvasEl) {
     if (mapPill) mapPill.textContent = '📍 ' + state.origin.substring(0, 18);
     if (mapPin) mapPin.style.display = 'flex';
     if (mapCoords) mapCoords.textContent = state.origin;
-    if (mapZoom) mapZoom.textContent = 'Start point pinned';
+    if (mapZoom) mapZoom.textContent = tdResolveBadgeText('designer.insp.map.locPin', 'Start point pinned');
   } else {
-    if (mapPill) mapPill.textContent = '⏳ No origin';
+    if (mapPill) mapPill.textContent = tdResolveBadgeText('designer.insp.map.noOrigin', '⏳ No origin');
     if (mapPin) mapPin.style.display = 'none';
     if (mapCoords) mapCoords.textContent = '—';
-    if (mapZoom) mapZoom.textContent = 'Set an origin to pin the map';
+    if (mapZoom) mapZoom.textContent = tdResolveBadgeText('designer.insp.map.setOrigin', 'Set an origin to pin the map');
   }
   // T.8/T.9: init real Leaflet map when origin has coordinates.
   tdTryInitLeafletMap(inspRoot, state);
@@ -1156,16 +1156,16 @@ globalThis.tdRefreshInspector = function tdRefreshInspector(canvasEl) {
   // ── Forecast Glance ───────────────────────────────────────────────
   var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
   if (state.forecastSource === 'live') {
-    if (fcSource) fcSource.textContent = 'Live · OpenWeather';
+    if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.sourceLive', 'Live · OpenWeather');
     // P5.5: show pseudo-random instantly (no flicker), then replace with
     // real weather from the server RPC when the Promise resolves.
     tdInspSetFakeForecast(inspRoot, state);
     tdFetchRealForecast(inspRoot, state);
   } else if (state.forecastSource === 'mock') {
-    if (fcSource) fcSource.textContent = 'Mock · Simulator';
+    if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.sourceMock', 'Mock · Simulator');
     tdInspSetFakeForecast(inspRoot, state);
   } else {
-    if (fcSource) fcSource.textContent = 'No source selected';
+    if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.sourceNone', 'No source selected');
     tdInspClearForecast(inspRoot);
   }
   // Forecast hint — use i18n if available, else fallback English.
@@ -1204,7 +1204,7 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     var label;
     if (state.activity === 'custom') {
       var cn = (state.customActivityName || '').trim();
-      label = cn || 'Custom activity';
+      label = cn || tdResolveBadgeText('designer.what.customActivity', 'Custom activity');
     } else {
       // Title-case the activity so 'hike' reads as 'Hike' (the underlying
       // state value matches what MissionPlanner accepts — case doesn't
@@ -1336,7 +1336,7 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     var text = field.val;
     // Start date in the past: show '⏰ In the past' + fix button
     if (field.key === 'start' && field.past && field.val) {
-      el.innerHTML = '\u23F0 In the past <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="Set start to now">Fix</button>';
+      el.innerHTML = tdResolveBadgeText('designer.insp.pastBadge', '\u23F0 In the past') + ' <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="' + tdEscapeHtml(tdResolveBadgeText('designer.insp.pastFixTitle', 'Set start to now')) + '">' + tdResolveBadgeText('designer.insp.pastFixBtn', 'Fix') + '</button>';
       continue;
     }
     if (field.optional && !text) text = tdResolveBadgeText('designer.insp.summary.optional', 'Optional');
@@ -1398,5 +1398,5 @@ globalThis.tdMarkPreviewTappable = function tdMarkPreviewTappable(mapContainer, 
   mapContainer.setAttribute('data-tappable', 'true');
   mapContainer.setAttribute('role', 'button');
   mapContainer.setAttribute('tabindex', '0');
-  mapContainer.setAttribute('aria-label', 'Open map fullscreen');
+  mapContainer.setAttribute('aria-label', tdResolveBadgeText('designer.insp.map.fullscreen', 'Open map fullscreen'));
 };

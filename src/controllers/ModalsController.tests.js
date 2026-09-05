@@ -523,3 +523,111 @@ function clickEvent(target) {
   }
   console.log('ModalsController.tests.js: offline identity snapshot contract passed');
 }
+
+// ── Create-trip discard gate (globalConfirmTripCreation) ───────────
+// Single source of truth: ANY surface that replaces the current trip
+// (Inspiration create-plan, Celestial Outlook Plan Trip, dashboard Plan
+// New Trip, …) routes through this gate. No active trip → onProceed
+// immediately; active trip → the gconfirm-card confirmation shows and the
+// trip is discarded ONLY on confirm (canonical teardown via
+// atClearActiveTripState).
+{
+  const gateMatch = controllerSource.match(/function globalConfirmTripCreation[\s\S]*?\n    \}\n(?=    window\.globalConfirmTripCreation)/);
+  assert(!!gateMatch, 'could not extract globalConfirmTripCreation source');
+  const gateExecutable = gateMatch[0] + '\nwindow.globalConfirmTripCreation = globalConfirmTripCreation;';
+
+  function gateHarness(overrides) {
+    overrides = overrides || {};
+    const doc = makeDoc();
+    const rafQueue = [];
+    const win = {
+      globalGetDesignerDraft: overrides.globalGetDesignerDraft || function () { return null; },
+      atReadTripDraft: overrides.atReadTripDraft || function () { return null; },
+      atClearActiveTripState: overrides.atClearActiveTripState || function () {},
+      globalT: overrides.globalT || null,
+      i18nDict: overrides.i18nDict || {},
+      globalShowConfirmDialogV2: overrides.showDialog || function () {},
+    };
+    const sandbox = {
+      window: win,
+      document: doc,
+      requestAnimationFrame: (fn) => { rafQueue.push(fn); },
+      console,
+      tdGetLocale: function () { return (overrides.locale) || 'en'; },
+    };
+    sandbox.ensureGconfirmStyles = () => {};
+    vm.createContext(sandbox);
+    // Run the real dialog first so the gate's show call is the REAL
+    // implementation (gconfirm-card markup + button wiring).
+    vm.runInContext(dialogExecutable, sandbox);
+    vm.runInContext(gateExecutable, sandbox);
+    const flushRaf = () => { const q = rafQueue.slice(); rafQueue.length = 0; q.forEach((fn) => fn()); };
+    return { doc, win, sandbox, flushRaf };
+  }
+
+  // (a) No active trip → onProceed fires immediately, no dialog.
+  {
+    const { doc, win } = gateHarness({});
+    let proceeded = 0;
+    win.globalConfirmTripCreation(function () { proceeded++; });
+    assert(proceeded === 1, 'no active trip: onProceed runs immediately');
+    assert(doc.getElementById('gconfirm-overlay') === null, 'no active trip: no confirmation dialog');
+  }
+
+  // (b) Active trip → dialog shows; Cancel does NOT discard or proceed.
+  {
+    const { doc, win, flushRaf } = gateHarness({
+      globalGetDesignerDraft: function () { return { origin: 'Sierra', activity: 'hike', startDate: '2026-09-20T08:00' }; },
+    });
+    let proceeded = 0;
+    let discarded = 0;
+    win.atClearActiveTripState = function () { discarded++; };
+    win.globalConfirmTripCreation(function () { proceeded++; });
+    assert(doc.getElementById('gconfirm-overlay') !== null, 'active trip: confirmation dialog shows');
+    assert(proceeded === 0, 'active trip: onProceed NOT called before confirm');
+    flushRaf();
+    const cancelBtn = doc.getElementById('gconfirm-cancel-btn');
+    cancelBtn.dispatch('click', clickEvent(cancelBtn));
+    assert(discarded === 0, 'cancel does not discard the trip');
+    assert(proceeded === 0, 'cancel does not proceed');
+  }
+
+  // (c) Active trip + Confirm → canonical teardown THEN onProceed.
+  {
+    const { doc, win, flushRaf } = gateHarness({
+      globalGetDesignerDraft: function () { return { origin: 'Sierra', activity: 'hike', startDate: '2026-09-20T08:00' }; },
+    });
+    const calls = [];
+    win.atClearActiveTripState = function () { calls.push('discard'); };
+    win.globalConfirmTripCreation(function () { calls.push('proceed'); });
+    flushRaf();
+    const confirmBtn = doc.getElementById('gconfirm-confirm-btn');
+    confirmBtn.dispatch('click', clickEvent(confirmBtn));
+    assert(JSON.stringify(calls) === '["discard","proceed"]',
+      'confirm discards (canonical teardown) BEFORE onProceed (got ' + JSON.stringify(calls) + ')');
+  }
+
+  // (d) Active trip: the dialog carries the translated discard copy.
+  {
+    const { doc, win, flushRaf } = gateHarness({
+      globalGetDesignerDraft: function () { return { origin: 'Sierra', activity: 'hike', startDate: '2026-09-20T08:00' }; },
+      i18nDict: {
+        'dashboard.dialog.newTrip.title': { en: 'Start a new trip?', es: '¿Empezar un nuevo viaje?' },
+        'dashboard.dialog.newTrip.continue': { en: 'Continue anyway', es: 'Continuar de todos modos' },
+        'dashboard.dialog.newTrip.cancel': { en: 'Cancel', es: 'Cancelar' },
+      },
+      locale: 'es',
+    });
+    win.globalConfirmTripCreation(function () {});
+    flushRaf();
+    const overlay = doc.getElementById('gconfirm-overlay');
+    const titleEl = overlay.querySelector('#gconfirm-title');
+    const confirmBtn = overlay.querySelector('#gconfirm-confirm-btn');
+    const cancelBtn = overlay.querySelector('#gconfirm-cancel-btn');
+    assert(titleEl && titleEl._label === '¿Empezar un nuevo viaje?',
+      'gate dialog title renders Spanish (got ' + (titleEl && titleEl._label) + ')');
+    assert(confirmBtn._label === 'Continuar de todos modos' && cancelBtn._label === 'Cancelar',
+      'gate dialog action labels render Spanish');
+  }
+  console.log('ModalsController.tests.js: create-trip discard gate (globalConfirmTripCreation) passed');
+}

@@ -39,6 +39,29 @@ function _sheetT(key, fallback) {
   return fallback;
 }
 
+// Inspector routes use human-facing panel ids while WidgetRegistry metadata
+// uses the canonical widget names. Keep this bridge explicit so attribution
+// survives legacy route ids (and does not require duplicate *Full metadata).
+const _PANEL_WIDGET_ALIASES = {
+  'pitch-guide': 'Pitch',
+  skytime: 'Skyline',
+  lunar: 'LunarPhase',
+  celestial: 'Celestial',
+  'trip-history': 'TripHistory'
+};
+
+function _panelWidgetMeta(registry, panelId) {
+  if (!registry || typeof registry.getMeta !== 'function') return null;
+  const names = [panelId];
+  if (_PANEL_WIDGET_ALIASES[panelId]) names.push(_PANEL_WIDGET_ALIASES[panelId]);
+  if (/Full$/.test(panelId)) names.push(panelId.replace(/Full$/, ''));
+  for (let i = 0; i < names.length; i++) {
+    const meta = registry.getMeta(names[i]);
+    if (meta) return meta;
+  }
+  return null;
+}
+
 export class InspectorSlot {
   /**
    * @param {string} [slotId='shell-inspector'] — DOM id of the slot container
@@ -652,15 +675,17 @@ export class InspectorSlot {
     if (old && old.parentNode) old.parentNode.removeChild(old);
     const wr = window.WidgetRegistry;
     if (!wr || typeof wr.getMeta !== 'function') return;
-    const meta = wr.getMeta(panelId) || wr.getMeta(panelId.replace(/Full$/, ''));
+    const meta = _panelWidgetMeta(wr, panelId);
     const pluginId = meta && meta.pluginId ? meta.pluginId : null;
     if (!pluginId) return;
     const labels = window.__WIDGET_PLUGIN_LABELS || {};
-    const label = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
+    const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
+    const label = _sheetT('widget.gallery.plugin.' + pluginId, fallbackLabel);
+    const suffix = _sheetT('shell.sheet.pluginSuffix', 'plugin');
     const credit = document.createElement('div');
     credit.className = 'sheet-plugin-credit';
     credit.setAttribute('data-sheet-plugin', pluginId);
-    credit.textContent = label + ' plugin';
+    credit.textContent = label + ' ' + suffix;
     host.appendChild(credit);
   }
 

@@ -312,6 +312,43 @@ async function runTests() {
       'worst-day freeze (−22°C feels) still surfaces');
   });
 
+  await tester.group('Spanish: advisory titles/subs render in ES through globalT', (t) => {
+    // Advisory copy localizes via window.globalT (the same bridge the shell
+    // wires at runtime). Provide an ES dict so the derived warnings read in
+    // Spanish instead of the English fallback.
+    const esDict = {
+      'widget.insights.adv.gale': 'Vientos huracanados de {n} km/h',
+      'widget.insights.adv.galeSub': 'Espera problemas de estabilidad. Evita crestas expuestas y asegura todo el equipo.',
+      'widget.insights.adv.freezing': 'Condiciones de congelación: sensación de {n}°C',
+      'widget.insights.adv.freezingSub': 'Riesgo de pérdida rápida de energía e hipotermia. Lleva capas aislantes y gorro de abrigo.',
+      'widget.insights.adv.noWarnings': 'Sin avisos activos',
+      'widget.insights.adv.noWarningsSub': 'Las condiciones parecen despejadas para la ventana de tu viaje. Vuelve a comprobarlo antes de salir.'
+    };
+    const sb = buildSandbox({
+      locale: 'es',
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      weatherService: {
+        getWeatherData: function() {
+          return {
+            current: { wind: 50, temp: -3, rain: 0, feel: -6, uvi: 0 },
+            days: [{ start: { wind: 45, temp: -2, rain: 0 }, peak: { wind: 50, temp: -4, rain: 0, feel: -6 }, cold: { wind: 40, temp: -8, rain: 0 } }]
+          };
+        }
+      }
+    });
+    sb.sandbox.window.globalT = function (key) { return esDict[key] || null; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot({});
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('Vientos huracanados de 50 km/h') !== -1,
+      'gale advisory title in Spanish (got: ' + list.slice(0, 120) + ')');
+    t.assert(list.indexOf('Condiciones de congelación: sensación de') !== -1,
+      'freezing advisory title in Spanish');
+    t.assert(list.indexOf('Gale-force winds') === -1,
+      'English advisory title is not leaked');
+  });
+
   await tester.group('card tap opens the full version in the right inspector', (t) => {
     // User request: tapping the Insights & Warnings card opens the FULL
     // version in the modal right panel — the same globalOpenWidgetFullPanel

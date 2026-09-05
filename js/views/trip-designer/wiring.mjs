@@ -497,7 +497,7 @@ globalThis.tdWireCustomPackPanel = function tdWireCustomPackPanel(canvasEl) {
   if (deleteBtn) {
     deleteBtn.addEventListener('click', function () {
       var curState = tdGetState();
-      var label = ((curState && curState.customActivityName) || '').trim() || 'Custom activity';
+      var label = ((curState && curState.customActivityName) || '').trim() || tdResolveBadgeText('designer.what.customActivity', 'Custom activity');
       var doDelete = function () {
         tdDeleteCustomActivity(canvasEl);
         tdCloseCustomPackPanel(canvasEl);

@@ -12370,7 +12370,7 @@ tester.group('live weather bridge: valid key ⇒ real RPC data, never mock (mock
     current: { temp: 36, wind: 4, rain: 0, uvi: 9, condition: 'Clear' },
     days: [{ weekday: 'Tue', actualHigh: 36 }],
   };
-  w.AppCache = { peek: function () { return { value: real }; } };
+  w.AppCache = { peek: function () { return { data: real }; } };
   // Valid key → the sync cache-first read returns the REAL payload (36°),
   // never the mock provider (the pre-bridge seam silently served mock).
   w.WeatherDemoState = { isWeatherDemo: function () { return false; } };
@@ -12457,7 +12457,7 @@ tester.group('Group 44 — live bridge publishes real weather into the env-previ
     current: { temp: 36, wind: 4, rain: 0, uvi: 9, condition: 'Clear', dt: 1780000000 },
     days: [{ weekday: 'Tue', actualHigh: 36, start: { temp: 30 }, peak: { temp: 36 }, cold: { temp: 20 } }],
   };
-  realWin.AppCache = { peek: function () { return { value: realPayload }; } };
+  realWin.AppCache = { peek: function () { return { data: realPayload }; } };
   realWin.WeatherDemoState = { isWeatherDemo: function () { return false; } };
   const realSb = runOrchestratorInSandbox(realWin);
   const w2 = realSb.window;
@@ -12477,7 +12477,7 @@ tester.group('Group 44 — live bridge publishes real weather into the env-previ
     origin: 'My City', originName: 'My City', activity: 'hike',
     startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
   }));
-  demoWin.AppCache = { peek: function () { return { value: realPayload }; } };
+  demoWin.AppCache = { peek: function () { return { data: realPayload }; } };
   demoWin.WeatherDemoState = { isWeatherDemo: function () { return true; } }; // no key
   const demoSb = runOrchestratorInSandbox(demoWin);
   const w3 = demoSb.window;
@@ -12557,6 +12557,64 @@ tester.group('Group 44-B — live bridge: unknown key status (empty __apiKeyStat
   });
 });
 
+tester.group('live weather bridge: sync burst memoizes the AppCache peek ("too many calls") and reads the real peek contract', function () {
+  // Regression (user report: "too many calls insightwidget"): every sync
+  // getWeatherData() consumer (hero, score, advisories, conditions,
+  // timeline, widgets) used to re-peek + re-parse the whole localStorage
+  // cache for the same origin on every mount. The bridge must (a) memoize
+  // the peek per origin (5s) so a mount burst reads the cache once, and
+  // (b) read AppCache.peek's real { data, ts, ttl } shape — a `.value`
+  // contract mismatch kept the sync cache-hit branch dead, so every call
+  // fell through to kickFill.
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  win.WeatherDemoState = { isWeatherDemo: function () { return false; } }; // valid key
+  let peekCount = 0;
+  win.AppCache = { peek: function () { peekCount++; return null; } }; // cold origin
+  const sb = runOrchestratorInSandbox(win);
+  const w = sb.window;
+  // Three synchronous consumers mount in the same tick (no fill lands: the
+  // cachedRpc mock resolves demo, so slot.data stays null on the miss path).
+  w.cachedRpc = function () { return Promise.resolve({ isDemo: true }); };
+  w.__tdWeatherService.getWeatherData('My City', false, 'live');
+  w.__tdWeatherService.getWeatherData('My City', false, 'live');
+  w.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(peekCount === 1,
+    'sync mount burst reads the AppCache once (3 consumers → 1 peek, got ' + peekCount + ')');
+  // An explicit refresh always re-peeks past the memo.
+  w.__tdWeatherService.getWeatherData('My City', true, 'live');
+  tester.assert(peekCount === 2,
+    'explicit refresh re-peeks past the memo (got ' + peekCount + ')');
+
+  // Real peek contract ({ data, ts, ttl }): a cached REAL payload is served
+  // synchronously (the `.value`-shaped mock never exercised this branch).
+  const hitWin = makeDefaultSandboxWindow();
+  hitWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'My City', originName: 'My City', activity: 'hike',
+    startDate: '2026-09-05T08:00', originLat: 40.4, originLon: -3.7,
+  }));
+  const realPayload = {
+    location: 'My City',
+    current: { temp: 36, wind: 4, rain: 0, uvi: 9, condition: 'Clear', dt: 1780000000 },
+    days: [{ weekday: 'Tue', actualHigh: 36 }],
+  };
+  hitWin.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  let hitPeeks = 0;
+  hitWin.AppCache = { peek: function () { hitPeeks++; return { data: realPayload }; } };
+  const hitSb = runOrchestratorInSandbox(hitWin);
+  const hw = hitSb.window;
+  const first = hw.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(first === realPayload && first.current.temp === 36,
+    'peek { data } contract: cached real payload served synchronously (36°), never mock');
+  hw.__tdWeatherService.getWeatherData('My City', false, 'live');
+  hw.__tdWeatherService.getWeatherData('My City', false, 'live');
+  tester.assert(hitPeeks === 1,
+    'cached-hit origin is memoized into the per-origin slot (1 peek for 3 reads, got ' + hitPeeks + ')');
+});
+
 tester.group('Group 45 — heat detection on the AT factual hazard seams (hero chips + weather-only advisories), insights off', function () {
   // Weather-only path (insights plugin disabled) must raise the SAME heat
   // advisories the shared forecast engine + insights seam surface: a 36°+
@@ -12606,6 +12664,52 @@ tester.group('Group 45 — heat detection on the AT factual hazard seams (hero c
     && /_warm != null && _warm >= 36/.test(heroBlock)
     && /_warm >= 30/.test(heroBlock),
     'hero heat chip derives from the trip-window warmest temp (≥36 red / ≥30 yellow)');
+});
+
+tester.group('factual hazards localize with the active locale (user request: hazards untranslated)', function () {
+  function hazardsFor(payload) {
+    const win = makeDefaultSandboxWindow();
+    win.localStorage.setItem('plugin_insights', 'false'); // factual weather-only path
+    win.localStorage.setItem('td_locale', 'es');
+    win.i18nDict = {
+      'at.hazard.windsTitle': { en: 'High winds — gusts to {n} km/h', es: 'Vientos fuertes — ráfagas de {n} km/h' },
+      'at.hazard.coldTitle': { en: 'Cold snap — pack warm layers', es: 'Ola de frío — lleva capas de abrigo' },
+      'at.hazard.coldSub': { en: 'Temperature {n}°C is at or below the {t}°C cold threshold.', es: 'La temperatura de {n}°C está en o por debajo del umbral de frío de {t}°C.' },
+      'at.hazard.heatwaveTitle': { en: 'Heatwave — up to {n}°C', es: 'Ola de calor — hasta {n}°C' },
+      'at.hazard.heatSub': { en: 'High risk of heat stress. Pack extra water, avoid midday exertion, seek shade.', es: 'Alto riesgo de golpe de calor. Lleva agua extra, evita el esfuerzo al mediodía y busca sombra.' },
+      'at.hazard.standardTitle': { en: 'Standard Conditions', es: 'Condiciones estándar' },
+      'at.hazard.standardSub': { en: 'No extraordinary advisories at this time.', es: 'Sin avisos extraordinarios en este momento.' },
+      'at.hazard.outsideTripSuffix': { en: '. Not during your trip window — informational.', es: '. Fuera de la ventana de tu viaje — informativo.' },
+    };
+    win.__tdWeatherService = { getWeatherData: function () { return payload; } };
+    const sb = runOrchestratorInSandbox(win);
+    return sb.window.atDeriveAdvisories({
+      origin: 'Sierra', activity: 'hike', intensity: 'high', crew: 'solo', durationDays: 2,
+    });
+  }
+  // 38° peak + 48 km/h wind + 2° cold low → localized high hazards.
+  const es = hazardsFor({
+    current: { temp: 24, wind: 48, rain: 0, uvi: 2, condition: 'Clear' },
+    days: [
+      { start: { temp: 26, wind: 48 }, peak: { temp: 38, wind: 48 }, cold: { temp: 2 } },
+      { start: { temp: 26 }, peak: { temp: 38 }, cold: { temp: 2 } },
+    ],
+  });
+  const titles = (es || []).map(function (a) { return String(a.title); });
+  const subs = (es || []).map(function (a) { return String(a.sub); });
+  tester.assert(titles.some(function (t) { return t === 'Vientos fuertes — ráfagas de 48 km/h'; }),
+    'wind hazard title is localized (got ' + JSON.stringify(titles) + ')');
+  tester.assert(titles.some(function (t) { return t === 'Ola de frío — lleva capas de abrigo'; }),
+    'cold hazard title is localized');
+  tester.assert(subs.some(function (s) { return s === 'La temperatura de 2°C está en o por debajo del umbral de frío de 2°C.'; }),
+    'cold hazard sub interpolates + localizes (got ' + JSON.stringify(subs) + ')');
+  tester.assert(titles.some(function (t) { return t === 'Ola de calor — hasta 38°C'; }),
+    'heatwave title is localized');
+  tester.assert(subs.some(function (s) { return s === 'Alto riesgo de golpe de calor. Lleva agua extra, evita el esfuerzo al mediodía y busca sombra.'; }),
+    'heatwave sub is localized');
+  // No English leaked in the localized run.
+  tester.assert(titles.every(function (t) { return !/High winds|Cold snap|Heatwave/.test(t); }),
+    'no English hazard titles leak in the es locale');
 });
 
 // ── Gear-pack readiness in the pre-deploy hero (user request 2026-09) ──

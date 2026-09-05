@@ -402,7 +402,7 @@ globalThis.tdRefreshHeroStart = function tdRefreshHeroStart(canvasEl, state) {
     var heroFix = badge.querySelector('#td-hero-fix-past');
     if (heroFix) heroFix.style.display = isPast ? '' : 'none';
     if (isPast) {
-      timeEl.textContent = '\u23F0 Past \u2022 ' + parts.time;
+      timeEl.textContent = tdResolveBadgeText('designer.badge.pastTime', '\u23F0 Past \u2022 ') + parts.time;
     }
     // Departure countdown (user request): 'in 5d' / 'in 3h' / 'in 10m' —
     // hidden once the start passes (the Fix button owns that state).
@@ -666,7 +666,7 @@ globalThis.tdRefreshDateHint = function tdRefreshDateHint(canvasEl, iso) {
   var hint = canvasEl.querySelector('#td-date-hint');
   if (!hint) return;
   if (!iso) {
-    hint.textContent = '📅 Pick a future date';
+    hint.textContent = tdResolveBadgeText('designer.when.pickFuture', '📅 Pick a future date');
     return;
   }
   var d = new Date(iso);

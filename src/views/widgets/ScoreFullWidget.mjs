@@ -137,11 +137,19 @@
     return true;
   }
 
-  function _t(key, fallback) {
+  function _t(key, fallback, vars) {
+    var s = fallback;
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      return window.globalT(key) || fallback || key;
+      try { s = window.globalT(key) || fallback || key; } catch (_) {}
     }
-    return fallback || key;
+    if (vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+          s = s.split('{' + vk + '}').join(String(vars[vk]));
+        }
+      }
+    }
+    return s;
   }
 
   function _demoReason(wData) {
@@ -246,8 +254,8 @@
     if (!draft) {
       setBind(slotEl, 'at-insp-score-value', '--');
       setBind(slotEl, 'at-insp-score-badge', '--');
-      setBind(slotEl, 'at-insp-score-verdict', 'No active trip');
-      setBind(slotEl, 'at-insp-score-sub', 'Plan a trip to see a readiness score.');
+      setBind(slotEl, 'at-insp-score-verdict', _t('widget.score.empty.noActiveTrip', 'No active trip'));
+      setBind(slotEl, 'at-insp-score-sub', _t('widget.score.empty.planTrip', 'Plan a trip to see a readiness score.'));
       setBind(slotEl, 'at-insp-score-dedtotal', '--');
       return;
     }
@@ -262,8 +270,8 @@
       // misleading. Say so honestly instead of showing a fake score.
       setBind(slotEl, 'at-insp-score-value', '--');
       setBind(slotEl, 'at-insp-score-badge', '--');
-      setBind(slotEl, 'at-insp-score-verdict', draft && draft.origin ? 'No forecast available' : 'No data');
-      setBind(slotEl, 'at-insp-score-sub', draft && draft.origin ? 'Add a weather source to score this trip.' : 'Add a location to compute a score.');
+      setBind(slotEl, 'at-insp-score-verdict', draft && draft.origin ? _t('widget.score.empty.noForecastShort', 'No forecast available') : _t('widget.score.empty.noData', 'No data'));
+      setBind(slotEl, 'at-insp-score-sub', draft && draft.origin ? _t('widget.score.empty.addSource', 'Add a weather source to score this trip.') : _t('widget.score.empty.addLocation', 'Add a location to compute a score.'));
       setBind(slotEl, 'at-insp-score-dedtotal', '--');
       return;
     }
@@ -302,8 +310,8 @@
       }
     } catch (_) {}
 
-    var scVerdict = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : '\u26A0\uFE0F Challenging conditions');
-    var scSub = sc >= 80 ? 'Strong readiness. No major concerns.' : (sc >= 60 ? 'Good conditions, but review weather advisories.' : 'Difficult conditions \u2014 consider postponing or adjusting route.');
+    var scVerdict = sc >= 80 ? _t('widget.score.verdict.great', 'Well dialed') : (sc >= 60 ? _t('widget.score.verdict.ok', 'Some caution needed') : '\u26A0\uFE0F ' + _t('widget.score.verdict.tough', 'Challenging conditions'));
+    var scSub = sc >= 80 ? _t('widget.score.advice.great', 'Strong readiness. No major concerns.') : (sc >= 60 ? _t('widget.score.advice.ok', 'Good conditions, but review weather advisories.') : _t('widget.score.advice.tough', 'Difficult conditions — consider postponing or adjusting route.'));
     setBind(slotEl, 'at-insp-score-verdict', scVerdict);
     setBind(slotEl, 'at-insp-score-sub', scSub);
 
@@ -353,8 +361,8 @@
       sc = Math.min(100, sc + gearDedTotal);
       setBind(slotEl, 'at-insp-score-value', sc);
       setBind(slotEl, 'at-insp-score-badge', sc + '/100');
-      var scV2 = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : '\u26A0\uFE0F Challenging conditions');
-      var scS2 = sc >= 80 ? 'Strong readiness. No major concerns.' : (sc >= 60 ? 'Good conditions, but review weather advisories.' : 'Difficult conditions \u2014 consider postponing or adjusting route.');
+      var scV2 = sc >= 80 ? _t('widget.score.verdict.great', 'Well dialed') : (sc >= 60 ? _t('widget.score.verdict.ok', 'Some caution needed') : '\u26A0\uFE0F ' + _t('widget.score.verdict.tough', 'Challenging conditions'));
+      var scS2 = sc >= 80 ? _t('widget.score.advice.great', 'Strong readiness. No major concerns.') : (sc >= 60 ? _t('widget.score.advice.ok', 'Good conditions, but review weather advisories.') : _t('widget.score.advice.tough', 'Difficult conditions — consider postponing or adjusting route.'));
       setBind(slotEl, 'at-insp-score-verdict', scV2);
       setBind(slotEl, 'at-insp-score-sub', scS2);
       if (realDedTotal === 0) {
@@ -548,7 +556,7 @@
           if (s6Val) s6Val.textContent = pitchScore + '/100';
           if (s6Fill && s6Fill.style) s6Fill.style.width = pitchScore + '%';
           _setGradedColor(slotEl, 'at-insp-score-s6', pitchScore);
-          _fillReason(slotEl, 'at-insp-score-reason-c', 'Pitch blend (15% weight): ' + pitchScore + '/100 — wind, rain &amp; temp impact on campsite comfort');
+          _fillReason(slotEl, 'at-insp-score-reason-c', _t('at.score.reason.pitchBlend', 'Pitch blend (15% weight): {n}/100 — wind, rain &amp; temp impact on campsite comfort', { n: pitchScore }));
         } catch (_) {}
       }
     }
@@ -564,7 +572,7 @@
         var subEl = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
         if (subEl) {
           var existing = subEl.textContent || '';
-          subEl.textContent = existing + ' \u2022 No penalty: ' + noPenaltyCats.join(', ');
+          subEl.textContent = existing + ' \u2022 ' + _t('at.score.reason.noPenalty', 'No penalty: {cats}', { cats: noPenaltyCats.join(', ') });
         }
       }
     }
@@ -574,7 +582,7 @@
       try {
         var subRoute = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
         if (subRoute) {
-          subRoute.textContent = (subRoute.textContent || '') + ' \u2022 Add distance & duration to score Route';
+          subRoute.textContent = (subRoute.textContent || '') + ' \u2022 ' + _t('at.score.reason.subNoRoute', 'Add distance & duration to score Route');
         }
       } catch (_) {}
     }
@@ -584,7 +592,7 @@
       try {
         var subSafe = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
         if (subSafe) {
-          subSafe.textContent = (subSafe.textContent || '') + ' \u2022 Add a start time to score Safety';
+          subSafe.textContent = (subSafe.textContent || '') + ' \u2022 ' + _t('at.score.reason.subNoStartTime', 'Add a start time to score Safety');
         }
       } catch (_) {}
     }
@@ -594,7 +602,7 @@
       try {
         var subHyd = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
         if (subHyd) {
-          subHyd.textContent = (subHyd.textContent || '') + ' \u2022 Add live weather to score Hydration';
+          subHyd.textContent = (subHyd.textContent || '') + ' \u2022 ' + _t('at.score.reason.subNoLiveWx', 'Add live weather to score Hydration');
         }
       } catch (_) {}
     }
@@ -623,22 +631,22 @@
       if (wxDeds.length > 0) {
         wxText = wxDeds.map(function (d) { return d.label.replace(' impact', '') + ' −' + d.val; }).join(' · ');
       } else {
-        wxText = hasRealWeather ? 'No significant weather risk' : 'No live weather — intensity estimate';
+        wxText = hasRealWeather ? _t('at.score.reason.noWxRisk', 'No significant weather risk') : _t('at.score.reason.noLiveWx', 'No live weather — intensity estimate');
       }
       if (weatherPct != null) {
-        wxText += (dayCount > 1 ? ' · ' + dayCount + '-day window (worst day)' : '') + ' → ' + weatherPct + '/100';
+        wxText += (dayCount > 1 ? ' · ' + _t('at.score.reason.window', '{n}-day window (worst day)', { n: dayCount }) : '') + ' → ' + weatherPct + '/100';
         _fillReason(slotEl, 'at-insp-score-reason-w', wxText);
       }
       // Gear (row hidden without the Gear Pack plugin).
       if (gearPluginOn) {
         var gText = packDed
           ? (packDed.why || 'Pack weight penalty −' + packDed.val) + ' → ' + gearPct + '/100'
-          : 'No pack-weight penalty (≤4.5 kg/person) → ' + gearPct + '/100';
+          : _t('at.score.reason.noPackPenalty', 'No pack-weight penalty (≤4.5 kg/person)') + ' → ' + gearPct + '/100';
         _fillReason(slotEl, 'at-insp-score-reason-g', gText);
       }
       // Route — the pace math (distance ÷ duration vs activity capacity).
       if (routePct == null) {
-        _fillReason(slotEl, 'at-insp-score-reason-r', 'No distance & duration — score the Route once added');
+        _fillReason(slotEl, 'at-insp-score-reason-r', _t('at.score.reason.noRoute', 'No distance & duration — score the Route once added'));
       } else if (rtDed) {
         _fillReason(slotEl, 'at-insp-score-reason-r', (rtDed.why || 'Route pacing −' + rtDed.val) + ' → ' + routePct + '/100');
       } else {
@@ -646,7 +654,7 @@
         var intensityLabel = draft && draft.intensity ? draft.intensity : 'moderate';
         var _kmPerDay = Number(draft.distance) / Number(draft.durationDays);
         var _kmText = isFinite(_kmPerDay) ? _kmPerDay.toFixed(1) + ' km/day' : '';
-        _fillReason(slotEl, 'at-insp-score-reason-r', (_kmText ? 'Your route averages ' + _kmText + ' — within ' + actLabel.toLowerCase() + ' capacity' : 'Route fits ' + actLabel.toLowerCase() + ' capacity') + ' (' + intensityLabel + ' intensity) → ' + routePct + '/100');
+        _fillReason(slotEl, 'at-insp-score-reason-r', (_kmText ? _t('at.score.reason.routeAvg', 'Your route averages {km} — within {act} capacity', { km: _kmText, act: actLabel.toLowerCase() }) : _t('at.score.reason.routeFits', 'Route fits {act} capacity', { act: actLabel.toLowerCase() })) + ' (' + intensityLabel + ' intensity) → ' + routePct + '/100');
       }
       // Safety — night exposure + headlamp + seasonal hazards.
       if (safetyCanScore === false) {
@@ -654,7 +662,7 @@
       } else if (sfDeds.length > 0) {
         _fillReason(slotEl, 'at-insp-score-reason-s', sfDeds.map(function (d) { return d.label + ' −' + d.val; }).join(' · ') + ' → ' + safetyPct + '/100');
       } else {
-        _fillReason(slotEl, 'at-insp-score-reason-s', 'Daytime start — no night, seasonal or overnight risk → ' + safetyPct + '/100');
+        _fillReason(slotEl, 'at-insp-score-reason-s', _t('at.score.reason.daytimeStart', 'Daytime start — no night, seasonal or overnight risk') + ' → ' + safetyPct + '/100');
       }
       // Hydration — heat × effort and carry-vs-required. Hydration is a
       // HEAT-based score: a freezing day next to a 0/100 Weather row can
@@ -673,14 +681,14 @@
             if (!_wd || typeof _wd !== 'object') continue;
             var _slots = [_wd.start, _wd.peak, _wd.cold];
             for (var _wj = 0; _wj < _slots.length; _wj++) {
-              var _t = Number(_slots[_wj] && _slots[_wj].temp);
-              if (isFinite(_t) && (warmT == null || _t > warmT)) warmT = _t;
+              var _slotTemp = Number(_slots[_wj] && _slots[_wj].temp);
+              if (isFinite(_slotTemp) && (warmT == null || _slotTemp > warmT)) warmT = _slotTemp;
             }
           }
         } catch (_) {}
         if (warmT == null && wData && wData.current && typeof wData.current.temp === 'number') warmT = wData.current.temp;
         _fillReason(slotEl, 'at-insp-score-reason-h',
-          (warmT != null ? 'Warmest day ' + Math.round(warmT) + '°C — no heat stress' : 'Cool conditions — no heat stress') + ' → ' + hydroPct + '/100');
+          (warmT != null ? _t('at.score.reason.warmestDay', 'Warmest day {n}°C — no heat stress', { n: Math.round(warmT) }) : _t('at.score.reason.coolConditions', 'Cool conditions — no heat stress')) + ' → ' + hydroPct + '/100');
       }
     } catch (_) {}
 

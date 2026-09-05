@@ -3036,6 +3036,80 @@
     }
     window.globalShowConfirmDialog = globalShowConfirmDialog;
 
+    /* ── Single source of truth: create-trip discard gate ─────────────
+       ANY surface that would replace the current trip with a new one
+       (Inspiration create-plan CTA, Celestial Outlook Plan Trip, Trip
+       Designer entry points, dashboard Plan New Trip, …) must route
+       through this gate instead of re-implementing the active-trip
+       check + confirmation dialog. It is the ONE place that decides
+       whether the gconfirm-card "discard your active trip" dialog shows:
+         1. No active trip      → onProceed() immediately.
+         2. Active trip present → show the localized confirmation; only on
+            confirm does it discard the trip (canonical teardown) and
+            call onProceed().
+       All copy resolves through window.i18nDict / globalT with the
+       dashboard.dialog.newTrip.* keys (EN+ES), so every caller shows
+       identical, translated text. */
+    function globalConfirmTripCreation(onProceed, opts) {
+      opts = opts || {};
+      var hasActiveTrip = false;
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalGetDesignerDraft === 'function') {
+          hasActiveTrip = !!window.globalGetDesignerDraft();
+        } else if (typeof window !== 'undefined' && typeof window.atReadTripDraft === 'function') {
+          hasActiveTrip = !!window.atReadTripDraft();
+        }
+      } catch (_) { /* best-effort */ }
+      if (!hasActiveTrip) {
+        if (typeof onProceed === 'function') { try { onProceed(); } catch (_) {} }
+        return;
+      }
+      var tripName = '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalGetDesignerDraft === 'function') {
+          var draft = window.globalGetDesignerDraft();
+          tripName = (draft && (draft.origin || draft.activity)) || '';
+        }
+      } catch (_) {}
+      var t = function (key, fallback) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+            var bridged = window.globalT(key);
+            if (bridged) return bridged;
+          }
+          if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+            var entry = window.i18nDict[key];
+            return entry[tdGetLocale()] || entry.en || fallback;
+          }
+        } catch (_) {}
+        return fallback;
+      };
+      var title = t('dashboard.dialog.newTrip.title', 'Start a new trip?');
+      var body = t('dashboard.dialog.newTrip.body', 'This will discard {trip}. Your progress, route, and plan for this trip will be lost. Continue anyway?')
+        .split('{trip}').join(tripName || t('dashboard.dialog.newTrip.activeTrip', 'your active trip'));
+      window.globalShowConfirmDialogV2(
+        title,
+        body,
+        t('dashboard.dialog.newTrip.continue', 'Continue anyway'),
+        t('dashboard.dialog.newTrip.cancel', 'Cancel'),
+        function () {
+          try {
+            // Canonical teardown — clears draft + confirm state + journal
+            // + legacy mission keys so the next trip never resurrects this
+            // one. No dashboard navigation: onProceed owns the transition.
+            if (typeof window !== 'undefined' && typeof window.atClearActiveTripState === 'function') {
+              window.atClearActiveTripState(false);
+            }
+          } catch (_) {}
+          if (typeof onProceed === 'function') { try { onProceed(); } catch (_) {} }
+        },
+        '⚠️',
+        '#ef4444',
+        'danger'
+      );
+    }
+    window.globalConfirmTripCreation = globalConfirmTripCreation;
+
   function globalShowCalendarAuthModal(authUrl, message) {
     // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
     // reopen idempotent. The grant-access link opens the OAuth flow in a

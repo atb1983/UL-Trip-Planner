@@ -493,7 +493,7 @@ globalThis.tdValidateManualLocation = function tdValidateManualLocation(canvasEl
     } else {
       // Invalid coordinate range.
       if (input) { if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('invalid'); } }
-      if (msg) { msg.textContent = 'Invalid coordinates. Use: lat, lon (e.g. 42.3, -122.8)'; msg.hidden = false; }
+      if (msg) { msg.textContent = tdResolveBadgeText('designer.where.invalidCoords', 'Invalid coordinates. Use: lat, lon (e.g. 42.3, -122.8)'); msg.hidden = false; }
       return;
     }
   }
@@ -678,7 +678,7 @@ globalThis._resolveDestCoords = function _resolveDestCoords(state) {
 
 globalThis.tdRequestLocation = function tdRequestLocation(canvasEl, field) {
   if (typeof window === 'undefined') return;
-  var label = field === 'origin' ? 'Start point' : 'End point';
+  var label = field === 'origin' ? tdResolveBadgeText('designer.where.startPoint', 'Start point') : tdResolveBadgeText('designer.where.endPoint', 'End point');
 
   // Try the geolocation path first (same pattern as globalRequestHomeLocation).
   if (typeof navigator !== 'undefined' && navigator.geolocation &&

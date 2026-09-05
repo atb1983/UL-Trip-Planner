@@ -384,22 +384,35 @@
     if (ctaBtn && typeof ctaBtn.addEventListener === 'function' && !ctaBtn.dataset.inspWired) {
       ctaBtn.dataset.inspWired = 'true';
       ctaBtn.addEventListener('click', function () {
-        try {
-          var draft = _buildDraft(data);
-          if (typeof window !== 'undefined' && window.localStorage && Object.keys(draft).length > 0) {
-            window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
-          }
-          // Designer prefill seam (TODO): flag the mount so the Trip
-          // Designer hydrates this draft — INCLUDING activity/distance/
-          // trip name — instead of mounting a fresh blank form. The mount
-          // consumes + clears the flag (same pattern as __tdResumePending).
-          // No finally-backstop needed here (unlike DashboardView's resume
-          // flag): nothing async happens between setting the flag and the
-          // synchronous mode flip that mounts the designer — the mount
-          // clears it on the same tick it reads it.
-          if (typeof window !== 'undefined') { window.__tdInspirationDraft = true; }
-          _navigateToDesigner();
-        } catch (_) {}
+        var proceed = function () {
+          try {
+            var draft = _buildDraft(data);
+            if (typeof window !== 'undefined' && window.localStorage && Object.keys(draft).length > 0) {
+              window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+            }
+            // Designer prefill seam (TODO): flag the mount so the Trip
+            // Designer hydrates this draft — INCLUDING activity/distance/
+            // trip name — instead of mounting a fresh blank form. The mount
+            // consumes + clears the flag (same pattern as __tdResumePending).
+            // No finally-backstop needed here (unlike DashboardView's resume
+            // flag): nothing async happens between setting the flag and the
+            // synchronous mode flip that mounts the designer — the mount
+            // clears it on the same tick it reads it.
+            if (typeof window !== 'undefined') { window.__tdInspirationDraft = true; }
+            _navigateToDesigner();
+          } catch (_) {}
+        };
+        // Single source of truth: the shared create-trip gate
+        // (globalConfirmTripCreation, ModalsController) shows the discard
+        // confirmation when an active trip exists, then runs proceed()
+        // AFTER the canonical teardown — so the new draft is written to a
+        // clean slate. Falls back to proceeding directly when the gate is
+        // unavailable (e.g. pre-gate test sandboxes).
+        if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
+          window.globalConfirmTripCreation(proceed);
+        } else {
+          proceed();
+        }
       });
     }
   }
@@ -425,24 +438,51 @@
         // "inspiration widget mini version only says loading").
         '<div class="widget-mini-preview" aria-hidden="true">' +
           '<span class="insp-mini-emoji" data-bind="insp-mini-emoji">✨</span>' +
-          '<span class="insp-mini-title" data-bind="insp-mini-title">Loading inspiration…</span>' +
+          '<span class="insp-mini-title" data-bind="insp-mini-title">' + _t('dashboard.widget.inspiration.loading', 'Loading inspiration…') + '</span>' +
         '</div>' +
-        '<div class="insp-loading" id="insp-hero-root" role="status" aria-live="polite" aria-label="Loading inspiration">' +
+        '<div class="insp-loading" id="insp-hero-root" role="status" aria-live="polite" aria-label="' + _t('dashboard.widget.inspiration.loading', 'Loading inspiration') + '">' +
           '<span class="insp-loading-ring" aria-hidden="true"></span>' +
-          '<span class="insp-loading-label">Preparing your next idea…</span>' +
+          '<span class="insp-loading-label">' + _t('dashboard.widget.inspiration.loadingLabel', 'Preparing your next idea…') + '</span>' +
         '</div>',
         'featured insp-widget insp-widget--loading',
         { labelledBy: 'insp-widget-title' }
       );
   }
 
+  function _detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var stored = window.localStorage && window.localStorage.getItem('td_locale');
+      if (stored === 'en' || stored === 'es') return stored;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      var lang = String(navigator.language).slice(0, 2).toLowerCase();
+      if (lang === 'en' || lang === 'es') return lang;
+    }
+    return 'en';
+  }
+
+  function _t(key, fallback) {
+    var value = fallback || key;
+    try {
+      var dict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
+      var entry = dict && dict[key];
+      var locale = _detectLocale();
+      if (entry && typeof entry === 'object') value = entry[locale] || entry.en || value;
+    } catch (_) {}
+    return value;
+  }
+
+  function _reasonText(reasonKey) {
+    var key = 'dashboard.widget.inspiration.reason.' + (reasonKey || 'unknown');
+    return _t(key, _t('dashboard.widget.inspiration.reason.unknown', 'Check your connection and try again.'));
+  }
+
   function _buildErrorMarkup() {
     var reasonKey = (typeof window !== 'undefined' && window.__tdInspirationErrorReason) ? window.__tdInspirationErrorReason : 'unknown';
-    var reasonText = reasonKey === 'no-location'
-      ? 'Set a location to unlock nearby peaks, lakes, and camps.'
-      : (reasonKey === 'no-api'
-        ? 'Weather API key is missing. Add one in Preferences to unlock live inspiration.'
-        : 'Check your connection and try again.');
+    var reasonText = _reasonText(reasonKey);
+    var errorText = _t('dashboard.widget.inspiration.error', 'Could not load inspiration right now.');
+    var retryText = _t('dashboard.widget.inspiration.retry', 'Try again');
     // The error state keeps a .widget-mini-preview block so the collapsed
     // mini never shows an empty body after the load timeout — the mini
     // title reuses the existing retry copy (translated by the i18n walker).
@@ -451,12 +491,12 @@
         _headerHtml() +
         '<div class="widget-mini-preview" aria-hidden="true">' +
           '<span class="insp-mini-emoji">✨</span>' +
-          '<span class="insp-mini-title" data-i18n="dashboard.widget.inspiration.retry">Try again</span>' +
+          '<span class="insp-mini-title">' + retryText + '</span>' +
         '</div>' +
         '<div class="insp-error" role="status" aria-live="polite">' +
-          '<p class="insp-error-msg" data-i18n="dashboard.widget.inspiration.error">Could not load inspiration right now.</p>' +
+          '<p class="insp-error-msg">' + errorText + '</p>' +
           '<p class="insp-error-detail">' + reasonText + '</p>' +
-          '<button type="button" class="insp-retry-btn" id="insp-retry-btn" data-i18n="dashboard.widget.inspiration.retry">Try again</button>' +
+          '<button type="button" class="insp-retry-btn" id="insp-retry-btn">' + retryText + '</button>' +
         '</div>',
         'empty insp-widget',
         { labelledBy: 'insp-widget-title' }
@@ -561,6 +601,9 @@
 
     // Single-column layout: title/desc, chips, and CTA stack vertically.
     // The CTA row is a wrapper (.insp-cta-row) for consistent spacing.
+    var planCta = _t('dashboard.widget.inspiration.planCta', 'Plan This Trip');
+    var createCta = _t('dashboard.widget.inspiration.createCta', '✏️ Create plan');
+    var ctaAria = _t('dashboard.widget.inspiration.ctaAria', 'View trip inspiration details');
     hero.innerHTML =
       '<div class="insp-content">' +
         '<span class="insp-tag">' + tag + '</span>' +
@@ -568,8 +611,8 @@
         fromToHtml +
         chipsHtml +
         '<div class="insp-cta-row">' +
-          '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-            (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? '✏️ Create plan' : 'Plan This Trip') + ' <span class="insp-cta-arrow">→</span>' +
+          '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="' + ctaAria + '">' +
+            (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? createCta : planCta) + ' <span class="insp-cta-arrow">→</span>' +
           '</button>' +
         '</div>' +
       '</div>';
@@ -594,6 +637,7 @@
     // mount/refresh must never repaint this slot with stale or random content.
     var requestId = (slotEl.__inspRequestId || 0) + 1;
     slotEl.__inspRequestId = requestId;
+    if (typeof window !== 'undefined') window.__tdInspirationErrorReason = 'unknown';
     if (slotEl.__inspLoadTimeout) {
       clearTimeout(slotEl.__inspLoadTimeout);
       slotEl.__inspLoadTimeout = null;
@@ -615,11 +659,17 @@
         _bindRetry(slotEl, props);
       }, 15000);
 
-      window.globalGenerateInspiration(!!props.hasLastAdventure, true, null, function (choice) {
-        if (slotEl.__inspRequestId !== requestId || !choice) return;
+      window.globalGenerateInspiration(!!props.hasLastAdventure, true, null, function (choice, reason) {
+        if (slotEl.__inspRequestId !== requestId) return;
         if (slotEl.__inspLoadTimeout) {
           clearTimeout(slotEl.__inspLoadTimeout);
           slotEl.__inspLoadTimeout = null;
+        }
+        if (!choice) {
+          if (typeof window !== 'undefined') window.__tdInspirationErrorReason = reason || 'unknown';
+          slotEl.innerHTML = _buildErrorMarkup();
+          _bindRetry(slotEl, props);
+          return;
         }
         _renderChoice(slotEl, choice);
       });
@@ -655,8 +705,8 @@
             '<h2 class="insp-title" data-bind="insp-title">' + data.title + '</h2>' +
             '<p class="insp-sub" data-bind="insp-sub">' + data.sub + '</p>' +
             '<div class="insp-cta-row">' +
-              '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-                'Plan This Trip <span class="insp-cta-arrow">→</span>' +
+              '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="' + _t('dashboard.widget.inspiration.ctaAria', 'View trip inspiration details') + '">' +
+                _t('dashboard.widget.inspiration.planCta', 'Plan This Trip') + ' <span class="insp-cta-arrow">→</span>' +
               '</button>' +
             '</div>' +
           '</div>' +

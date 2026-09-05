@@ -326,9 +326,6 @@
     var countBadge = '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">' + items.length + ' ' + tripsLabel + '</span>';
     html = html.replace('data-bind="trip-history-count"', '').replace('0 trips', items.length + ' ' + tripsLabel);
 
-    // Add timeline connection line
-    html += '<div style="position:absolute;left:10px;top:8px;bottom:8px;width:2px;background:linear-gradient(180deg,rgba(6,182,212,0.4) 0%,rgba(255,255,255,0.06) 100%);z-index:0;" aria-hidden="true"></div>';
-
     // Mini-preview (collapsed state) — trips count + total distance
     var miniCountEl = slotEl.querySelector('[data-bind="thw-mini-count"]');
     if (miniCountEl) miniCountEl.textContent = items.length;

@@ -129,6 +129,27 @@ async function run() {
   }
 
   {
+    // Empty configured sources must reach modern widget consumers immediately
+    // instead of waiting for the dashboard timeout.
+    const h = createHarness({ locations: true, celestial: true, discovery: true });
+    h.values.insp_celestial = 'false';
+    h.values.insp_moon = 'false';
+    h.values.insp_activities = 'false';
+    h.values.insp_favorites = 'false';
+    h.values.insp_discovery = 'false';
+    h.values.insp_savedRoutes = 'false';
+    let emittedChoice;
+    let emittedReason;
+    h.win.globalGenerateInspiration(false, false, null, (choice, reason) => {
+      emittedChoice = choice;
+      emittedReason = reason;
+    });
+    await Promise.resolve();
+    assert.equal(emittedChoice, null, 'empty source configuration emits no fabricated choice');
+    assert.equal(emittedReason, 'sources-empty', 'empty source configuration emits an actionable reason code');
+  }
+
+  {
     // Strategy G (saved routes) must headline the ROUTE name, not just the
     // first waypoint ("Location 1"). Seed a named route + stub Math.random
     // so weighted selection deterministically lands on the saved-route idea.

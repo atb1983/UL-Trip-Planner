@@ -4071,6 +4071,7 @@ async function runTests() {
       querySelector: function () { return null; },
       querySelectorAll: function () { return []; }
     };
+    const localeState = { es: false };
     const sb = buildSandbox({
       document: doc,
       window: {
@@ -4079,13 +4080,30 @@ async function runTests() {
             const metas = {
               ForecastFull: { pluginId: 'weather' },
               Forecast: { pluginId: 'weather' },
+              Pitch: { pluginId: 'pitch' },
+              Skyline: { pluginId: 'sky' },
+              LunarPhase: { pluginId: 'lunar' },
+              Celestial: { pluginId: 'celestial' },
+              TripHistory: { pluginId: 'history' },
               // Trip Score is insights-owned (user request 2026-08).
               Score: { pluginId: 'insights' },
             };
             return metas[name] || undefined;
           },
         },
-        __WIDGET_PLUGIN_LABELS: { weather: 'Weather', insights: 'Trip Insights', system: 'System' },
+        __WIDGET_PLUGIN_LABELS: {
+          weather: 'Weather', insights: 'Trip Insights', system: 'System',
+          pitch: 'Pitch Guide', sky: 'Sky Map', lunar: 'Lunar Forecast',
+          celestial: 'Celestial', history: 'History'
+        },
+        globalT: function (key) {
+          if (!localeState.es) return key;
+          const translated = {
+            'widget.gallery.plugin.pitch': 'Guía de campamento',
+            'shell.sheet.pluginSuffix': 'extensión'
+          };
+          return translated[key] || key;
+        },
       },
     });
     vm.runInContext(combined, sb);
@@ -4132,6 +4150,32 @@ async function runTests() {
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
     t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'insights',
       'base-name meta fallback resolves Score → insights');
+
+    // Legacy route ids must resolve to their canonical widget metadata so
+    // the five affected full-panel surfaces all receive attribution.
+    const routedOwners = [
+      ['pitch-guide', 'pitch', 'Pitch Guide plugin'],
+      ['skytime', 'sky', 'Sky Map plugin'],
+      ['lunar', 'lunar', 'Lunar Forecast plugin'],
+      ['celestial', 'celestial', 'Celestial plugin'],
+      ['trip-history', 'history', 'History plugin']
+    ];
+    routedOwners.forEach(function (entry) {
+      i.registerPanel(entry[0], { mount: function (el) { el.innerHTML = entry[0]; }, unmount: function () {} });
+      t.assert(i.mountPanel(entry[0]) === true, entry[0] + ' route mounts');
+      const routedCredit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+      t.assert(routedCredit && routedCredit.getAttribute('data-sheet-plugin') === entry[1],
+        entry[0] + ' route resolves its canonical plugin owner');
+      t.assert(routedCredit && routedCredit.textContent === entry[2],
+        entry[0] + ' route renders the canonical plugin label');
+    });
+
+    // The credit label and suffix use the shell i18n bridge too.
+    localeState.es = true;
+    i.mountPanel('pitch-guide');
+    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+    t.assert(credit && credit.textContent === 'Guía de campamento extensión',
+      'Spanish shell bridge localizes the pitch credit label and suffix');
 
     // No pluginId (non-Full panel / unknown widget) → no footer.
     const plainPanel = { mount: function (el) { el.innerHTML = 'plain'; }, unmount: function () {} };
