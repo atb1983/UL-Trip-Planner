@@ -1622,10 +1622,74 @@
   line-height: 1.5;
 }
 
-/* ── Reduced motion — kill drawer transitions ── */
-@media (prefers-reduced-motion: reduce) {
-  .pg-drawer-day,
-  .pg-drawer-shelter-btn {
-    transition: none !important;
+/* ── Loading skeleton ── */
+.pg-skeleton{display:flex;flex-direction:column;gap:14px;padding:8px 0}
+.pg-skeleton-header{display:flex;gap:12px;align-items:center}
+.pg-skeleton-badge{width:80px;height:24px;border-radius:6px;background:rgba(255,255,255,0.04);animation:shimmer 1.5s infinite}
+.pg-skeleton-ring{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.04);animation:shimmer 1.5s infinite;flex-shrink:0}
+.pg-skeleton-line{height:12px;border-radius:4px;background:rgba(255,255,255,0.04);animation:shimmer 1.5s infinite}
+.pg-skeleton-line--short{width:50%}
+.pg-skeleton-line--medium{width:70%}
+.pg-skeleton-block{border-radius:8px;background:rgba(255,255,255,0.04);animation:shimmer 1.5s infinite}
+
+@keyframes shimmer{
+  0%{opacity:0.4}
+  50%{opacity:0.8}
+  100%{opacity:0.4}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .pg-skeleton-badge,.pg-skeleton-ring,.pg-skeleton-line,.pg-skeleton-block{animation:none!important}
+}
+
+/* ── Accordion fade-in (mockup parity) ── */
+@keyframes pgFadeIn{
+  from{opacity:0;transform:translateY(-4px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+.pg-accordion-body{animation:pgFadeIn 0.2s ease}
+
+@media(prefers-reduced-motion:reduce){
+  .pg-accordion-body{animation:none!important}
+}
+
+/* ── Full-screen modal entrance (mockup parity) ── */
+@keyframes modalIn{
+  from{opacity:0;transform:scale(0.96)}
+  to{opacity:1;transform:scale(1)}
+}
+
+.pg-full-modal{animation:modalIn 0.25s ease-out}
+
+@media(prefers-reduced-motion:reduce){
+  .pg-full-modal{animation:none!important}
+}
+
+/* ── Smooth tent rotation (mockup parity) ── */
+#pgInteractiveTent,
+[data-pg-tent],
+#pgAnnotDoor,
+[data-pg-door],
+#pgAnnotWindward{
+  transition:transform 0.4s ease-out;
+}
+
+@media(prefers-reduced-motion:reduce){
+  #pgInteractiveTent,
+  [data-pg-tent],
+  #pgAnnotDoor,
+  [data-pg-door],
+  #pgAnnotWindward{
+    transition:none!important;
   }
+}
+
+/* ── Reduced motion — kill drawer transitions ── */
+@media(prefers-reduced-motion:reduce){
+  .pg-drawer-day,
+  .pg-drawer-shelter-btn{
+    transition:none!important;
+  }
+}
 }

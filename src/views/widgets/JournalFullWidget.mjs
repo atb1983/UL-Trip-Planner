@@ -93,7 +93,7 @@ function _calculateDelta(planned, actual) {
   return sign + diff.toFixed(1) + ' kg';
 }
 
-function _evaluateSectionsStatus(dayData) {
+function _evaluateSectionsStatus(dayData, gearOn) {
   dayData = dayData || {};
   var s1 = !!(Number(dayData.rating) > 0 || dayData.mood || dayData.sleep || dayData.energy);
   var s2 = !!(_formatNumber(dayData.distance) != null || _formatNumber(dayData.elevation) != null || _formatNumber(dayData.movingTime) != null);
@@ -102,7 +102,7 @@ function _evaluateSectionsStatus(dayData) {
   var s5 = !!(Array.isArray(dayData.links) && dayData.links.length > 0);
   var s6 = !!(dayData.notes && dayData.notes.trim().length > 0);
   var s7 = !!(dayData.actualCondition || dayData.weatherNotes || _formatNumber(dayData.actualMinTemp) != null || _formatNumber(dayData.actualMaxTemp) != null);
-  var s8 = !!(_formatNumber(dayData.plannedWeight) != null || _formatNumber(dayData.actualWeight) != null || dayData.gearNotes);
+  var s8 = gearOn !== false && !!(_formatNumber(dayData.plannedWeight) != null || _formatNumber(dayData.actualWeight) != null || dayData.gearNotes);
   var s9 = !!(_formatNumber(dayData.waterConsumed) != null || _formatNumber(dayData.electrolytes) != null || dayData.hydrationNotes);
 
   var items = [
@@ -122,24 +122,31 @@ function _evaluateSectionsStatus(dayData) {
 }
 
 function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
-  var tripName = state.tripName || 'Sierra High Route';
-  var ratingVal = Number(dayData.rating) || 5;
-  var distNum = _formatNumber(dayData.distance) || '';
-  var elevNum = _formatNumber(dayData.elevation) || '';
-  var movingNum = _formatNumber(dayData.movingTime) || '';
-  var waterNum = _formatNumber(dayData.waterConsumed) || '';
-  var plannedWt = _formatNumber(dayData.plannedWeight) || '';
-  var actualWt = _formatNumber(dayData.actualWeight) || '';
-  var moodStr = dayData.mood || 'Epic';
-  var sleepStr = dayData.sleep || '8';
-  var energyVal = dayData.energy || '8';
+  var tripName = state.tripName || '';
+  var ratingVal = Number(dayData.rating) || 0;
+  var distNum = _formatNumber(dayData.distance);
+  var elevNum = _formatNumber(dayData.elevation);
+  var movingNum = _formatNumber(dayData.movingTime);
+  var waterNum = _formatNumber(dayData.waterConsumed);
+  var electroNum = _formatNumber(dayData.electrolytes);
+  var plannedWt = _formatNumber(dayData.plannedWeight);
+  var actualWt = _formatNumber(dayData.actualWeight);
+  var moodStr = dayData.mood || '';
+  var sleepStr = dayData.sleep || '';
+  var energyVal = dayData.energy || '';
   var notesStr = dayData.notes || '';
-  var weatherCond = dayData.weatherCondition || dayData.actualCondition || 'Clear';
-  var maxTemp = dayData.actualMaxTemp || '18';
-  var minTemp = dayData.actualMinTemp || '4';
+  var weatherCond = dayData.weatherCondition || dayData.actualCondition || '';
+  var maxTemp = dayData.actualMaxTemp || '';
+  var minTemp = dayData.actualMinTemp || '';
+  var crewMorale = dayData.crewMorale || '';
+  var crewNotes = dayData.crewNotes || '';
+  var gearNotes = dayData.gearNotes || '';
+  var weatherNotes = dayData.weatherNotes || '';
+  var hydrationNotes = dayData.hydrationNotes || '';
+
+  function _numVal(v) { return v != null ? v : ''; }
 
   var html = '<div class="jf-card journal-full-widget jf-summary-view jfs-edit-mode">' +
-    '<!-- Drawer Header -->' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
         '<span class="icon">✏️</span>' +
@@ -152,56 +159,104 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
     '<div class="drawer-content" style="padding:14px;">' +
       '<form id="jfe-form" style="display:flex; flex-direction:column; gap:12px;">' +
         '<div class="jfe-field-group">' +
-          '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Trail Mood & Morale</label>' +
-          '<input type="text" class="jfe-input" name="mood" value="' + _esc(moodStr) + '" placeholder="e.g. Epic, Tired, Energized" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '<label class="jfe-label">Trail Mood & Morale</label>' +
+          '<input type="text" class="jfe-input" name="mood" value="' + _esc(moodStr) + '" placeholder="e.g. Epic, Tired, Energized" />' +
         '</div>' +
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Rating (1-5 ★)</label>' +
-            '<input type="number" class="jfe-input" name="rating" min="1" max="5" step="0.5" value="' + ratingVal + '" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Rating (1-5)</label>' +
+            '<input type="number" class="jfe-input" name="rating" min="0" max="5" step="0.5" value="' + _numVal(ratingVal) + '" />' +
           '</div>' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Sleep (hrs)</label>' +
-            '<input type="text" class="jfe-input" name="sleep" value="' + _esc(sleepStr) + '" placeholder="8" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
-          '</div>' +
-        '</div>' +
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Distance (km)</label>' +
-            '<input type="number" class="jfe-input" name="distance" step="0.1" value="' + distNum + '" placeholder="14.2" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
-          '</div>' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Elevation (m)</label>' +
-            '<input type="number" class="jfe-input" name="elevation" value="' + elevNum + '" placeholder="650" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Sleep (hrs)</label>' +
+            '<input type="number" class="jfe-input" name="sleep" min="0" max="24" step="0.5" value="' + _numVal(_formatNumber(sleepStr)) + '" placeholder="8" />' +
           '</div>' +
         '</div>' +
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Planned Wt (kg)</label>' +
-            '<input type="number" class="jfe-input" name="plannedWeight" step="0.1" value="' + plannedWt + '" placeholder="5.8" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Energy (0-10)</label>' +
+            '<input type="number" class="jfe-input" name="energy" min="0" max="10" step="1" value="' + _numVal(_formatNumber(energyVal)) + '" placeholder="8" />' +
           '</div>' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Actual Pack (kg)</label>' +
-            '<input type="number" class="jfe-input" name="actualWeight" step="0.1" value="' + actualWt + '" placeholder="7.2" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
-          '</div>' +
-        '</div>' +
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Weather Condition</label>' +
-            '<input type="text" class="jfe-input" name="weatherCondition" value="' + _esc(weatherCond) + '" placeholder="Clear, Rain" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
-          '</div>' +
-          '<div>' +
-            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Max / Min (°C)</label>' +
-            '<input type="text" class="jfe-input" name="actualMaxTemp" value="' + _esc(maxTemp) + '" placeholder="18" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Moving Time (hrs)</label>' +
+            '<input type="number" class="jfe-input" name="movingTime" min="0" step="0.1" value="' + _numVal(movingNum) + '" placeholder="5.5" />' +
           '</div>' +
         '</div>' +
-        '<div>' +
-          '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Field Reflections & Notes</label>' +
-          '<textarea class="jfe-input" name="notes" rows="4" style="width:100%; padding:8px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px; resize:vertical;">' + _esc(notesStr) + '</textarea>' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Distance (km)</label>' +
+            '<input type="number" class="jfe-input" name="distance" min="0" step="0.1" value="' + _numVal(distNum) + '" placeholder="14.2" />' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Elevation (m)</label>' +
+            '<input type="number" class="jfe-input" name="elevation" min="0" value="' + _numVal(elevNum) + '" placeholder="650" />' +
+          '</div>' +
         '</div>' +
-        '<div style="display:flex; gap:10px; margin-top:8px;">' +
-          '<button type="submit" class="jf-btn jf-btn-primary" style="flex:1; padding:10px; font-weight:700; background:#10b981; border-color:#10b981; color:#fff;" data-jfe-action="save">💾 Save Changes</button>' +
-          '<button type="button" class="jf-btn jf-btn-secondary" style="flex:1; padding:10px;" data-jfe-action="cancel">Cancel</button>' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Planned Wt (kg)</label>' +
+            '<input type="number" class="jfe-input" name="plannedWeight" min="0" step="0.1" value="' + _numVal(plannedWt) + '" placeholder="5.8" />' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Actual Pack (kg)</label>' +
+            '<input type="number" class="jfe-input" name="actualWeight" min="0" step="0.1" value="' + _numVal(actualWt) + '" placeholder="7.2" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Water (L)</label>' +
+            '<input type="number" class="jfe-input" name="waterConsumed" min="0" step="0.1" value="' + _numVal(waterNum) + '" placeholder="2.5" />' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Electrolytes (tabs)</label>' +
+            '<input type="number" class="jfe-input" name="electrolytes" min="0" step="1" value="' + _numVal(electroNum) + '" placeholder="4" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Weather Condition</label>' +
+            '<input type="text" class="jfe-input" name="weatherCondition" value="' + _esc(weatherCond) + '" placeholder="Clear, Rain" />' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Crew Morale</label>' +
+            '<input type="text" class="jfe-input" name="crewMorale" value="' + _esc(crewMorale) + '" placeholder="Great, Tired" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Max Temp (°C)</label>' +
+            '<input type="number" class="jfe-input" name="actualMaxTemp" step="1" value="' + _numVal(maxTemp) + '" placeholder="18" />' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Min Temp (°C)</label>' +
+            '<input type="number" class="jfe-input" name="actualMinTemp" step="1" value="' + _numVal(minTemp) + '" placeholder="4" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="jfe-field-group">' +
+          '<label class="jfe-label">Field Reflections & Notes</label>' +
+          '<textarea class="jfe-input" name="notes" rows="4" style="resize:vertical;">' + _esc(notesStr) + '</textarea>' +
+        '</div>' +
+        '<div class="jfe-field-group">' +
+          '<label class="jfe-label">Crew Notes</label>' +
+          '<textarea class="jfe-input" name="crewNotes" rows="2" style="resize:vertical;">' + _esc(crewNotes) + '</textarea>' +
+        '</div>' +
+        (props._gearOn !== false ? '<div class="jfe-field-group">' +
+          '<label class="jfe-label">Gear Notes</label>' +
+          '<textarea class="jfe-input" name="gearNotes" rows="2" style="resize:vertical;">' + _esc(gearNotes) + '</textarea>' +
+        '</div>' : '') +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Weather Notes</label>' +
+            '<textarea class="jfe-input" name="weatherNotes" rows="2" style="resize:vertical;">' + _esc(weatherNotes) + '</textarea>' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Hydration Notes</label>' +
+            '<textarea class="jfe-input" name="hydrationNotes" rows="2" style="resize:vertical;">' + _esc(hydrationNotes) + '</textarea>' +
+          '</div>' +
+        '</div>' +
+        '<div class="jfe-actions">' +
+          '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 Save Changes</button>' +
+          '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">Cancel</button>' +
         '</div>' +
       '</form>' +
     '</div>' +
@@ -223,16 +278,34 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
     form.addEventListener('submit', function(e) {
       if (e && e.preventDefault) e.preventDefault();
       var formData = new FormData(form);
+
+      function _num(name, fallback) {
+        var raw = formData.get(name);
+        if (raw === '' || raw === null || raw === undefined) return fallback;
+        var n = parseFloat(raw);
+        return isNaN(n) ? fallback : n;
+      }
+
       dayData.mood = formData.get('mood') || moodStr;
-      dayData.rating = parseFloat(formData.get('rating')) || ratingVal;
-      dayData.sleep = formData.get('sleep') || sleepStr;
-      dayData.distance = parseFloat(formData.get('distance')) || distNum;
-      dayData.elevation = parseFloat(formData.get('elevation')) || elevNum;
-      dayData.plannedWeight = parseFloat(formData.get('plannedWeight')) || plannedWt;
-      dayData.actualWeight = parseFloat(formData.get('actualWeight')) || actualWt;
+      dayData.rating = _num('rating', ratingVal);
+      dayData.sleep = _num('sleep', _formatNumber(sleepStr));
+      dayData.energy = _num('energy', _formatNumber(energyVal));
+      dayData.movingTime = _num('movingTime', movingNum);
+      dayData.distance = _num('distance', distNum);
+      dayData.elevation = _num('elevation', elevNum);
+      dayData.plannedWeight = _num('plannedWeight', plannedWt);
+      dayData.actualWeight = _num('actualWeight', actualWt);
+      dayData.waterConsumed = _num('waterConsumed', waterNum);
+      dayData.electrolytes = _num('electrolytes', electroNum);
       dayData.weatherCondition = formData.get('weatherCondition') || weatherCond;
       dayData.actualCondition = formData.get('weatherCondition') || weatherCond;
-      dayData.actualMaxTemp = formData.get('actualMaxTemp') || maxTemp;
+      dayData.actualMaxTemp = _num('actualMaxTemp', _formatNumber(maxTemp));
+      dayData.actualMinTemp = _num('actualMinTemp', _formatNumber(minTemp));
+      dayData.crewMorale = formData.get('crewMorale') || crewMorale;
+      dayData.crewNotes = formData.get('crewNotes') || '';
+      dayData.gearNotes = formData.get('gearNotes') || '';
+      dayData.weatherNotes = formData.get('weatherNotes') || '';
+      dayData.hydrationNotes = formData.get('hydrationNotes') || '';
       dayData.notes = formData.get('notes') || '';
 
       state.days[activeDayKey] = dayData;
@@ -583,13 +656,18 @@ function _jfDeleteHistoricalTrip(trip) {
 // element, make only the summary card visible, and force light surfaces
 // so the browser's Save-as-PDF output is legible.
 var JF_PRINT_CSS = '@media print {' +
-  'body *{visibility:hidden !important}' +
-  '.journal-full-widget,.journal-full-widget *{visibility:visible !important}' +
-  '.journal-full-widget{position:static !important;inset:auto !important;width:100% !important;max-width:none !important;margin:0 !important;border:none !important;box-shadow:none !important;border-radius:0 !important;background:#ffffff !important;color:#000000 !important;backdrop-filter:none !important}' +
-  '.journal-full-widget .drawer-chrome-head,.journal-full-widget .drawer-actions,.journal-full-widget .jf-actions,.journal-full-widget .jfs-day-pills,.journal-full-widget .drawer-btn{display:none !important}' +
-  '.journal-full-widget .drawer-section-card,.journal-full-widget .jfd-card{background:#ffffff !important;color:#000000 !important;border-color:#cccccc !important;box-shadow:none !important}' +
-  '.journal-full-widget .dsc-lbl{color:#555555 !important}' +
-  '.journal-full-widget .dsc-val,.journal-full-widget .jfd-card-title,.journal-full-widget .jfd-gear-name,.journal-full-widget h4,.journal-full-widget h3{color:#000000 !important}' +
+  'body>*:not(.je-em):not(.journal-full-widget):not(.journal-full-widget *){display:none !important}' +
+  '.at-shell-header,.at-shell-rail,.at-shell-canvas,.at-shell-inspector,.at-side-panel,.insp-subpanel-overlay,.jf-card+.jf-card,.drawer-actions,.jf-actions{display:none !important}' +
+  '.journal-full-widget{position:static !important;inset:auto !important;width:100% !important;max-width:none !important;margin:0 !important;border:none !important;box-shadow:none !important;border-radius:0 !important;background:#ffffff !important;color:#000000 !important;backdrop-filter:none !important;overflow:visible !important;height:auto !important}' +
+  '.journal-full-widget *{background:transparent !important;color:#000000 !important;border-color:#cccccc !important;box-shadow:none !important}' +
+  '.drawer-chrome-head{display:none !important}' +
+  '.drawer-section-card,.jfd-card{background:#ffffff !important;color:#000000 !important;border:1px solid #cccccc !important}' +
+  '.dsc-lbl{color:#555555 !important}' +
+  '.dsc-val,.jfd-card-title,.jfd-gear-name,.drawer-hero-text h4{color:#000000 !important}' +
+  '.drawer-hero-card{background-size:cover !important;background-position:center !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}' +
+  '.drawer-hero-overlay{background:rgba(0,0,0,0.4) !important}' +
+  '.drawer-hero-text{color:#ffffff !important}' +
+  '.jf-btn,.drawer-btn{display:none !important}' +
   '}@media print and (prefers-reduced-motion:reduce){.journal-full-widget *{transition:none !important}}';
 
 function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
@@ -653,14 +731,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     }
   } catch (_) {}
   // Gear Manager plugin off → no Gear Packed tab in Trip Details.
-  var _gearOn = true;
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
-      _gearOn = !!window.globalIsPluginEnabled('gearManager');
-    } else if (typeof window !== 'undefined' && window.localStorage) {
-      _gearOn = window.localStorage.getItem('plugin_gearManager') !== 'false';
-    }
-  } catch (_) {}
+  var _gearOn = props._gearOn !== false;
   var activeTab = isHistorical ? (props.tab || _jfHistTab || 'briefing') : 'journal';
   if (!_jrnOn && activeTab === 'journal') activeTab = 'briefing';
   if (!_gearOn && activeTab === 'gear') activeTab = 'briefing';
@@ -693,14 +764,21 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   }
   dayPillsHtml += '</div>';
 
+  // Helper: only render URLs that look like images (jpg/png/gif/webp/svg)
+  function _isImageUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    return /\.(jpg|jpeg|png|gif|webp|svg|avif)(\?.*)?$/i.test(url) || /unsplash\.com/i.test(url);
+  }
+
   var photosGridHtml = '';
-  if (links.length > 0) {
+  var photoLinks = links.filter(function (lk) { return _isImageUrl(lk.url || lk); });
+  if (photoLinks.length > 0) {
     photosGridHtml += '<div class="drawer-photos-grid">';
-    for (var p = 0; p < Math.min(links.length, 3); p++) {
-      var lk = links[p];
-      var url = lk.url || tripPhoto;
+    for (var p = 0; p < photoLinks.length; p++) {
+      var lk = photoLinks[p];
+      var url = lk.url || lk;
       photosGridHtml += '<div class="drawer-photo-item">' +
-        '<img src="' + _esc(url) + '" alt="Photo" />' +
+        '<img src="' + _esc(url) + '" alt="' + _esc(lk.title || 'Field Photo') + '" loading="lazy" />' +
         '<div class="drawer-photo-caption">' + _esc(lk.title || 'Field Photo') + '</div>' +
         '</div>';
     }
@@ -764,45 +842,45 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '<div class="drawer-section-card vibe">' +
         '<div class="dsc-head">' +
           '<span class="dsc-title vibe">⚡ Morale & Sleep</span>' +
-          '<span class="jsc-vibe-badge">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '9/10') + ' Vibe</span>' +
+          '<span class="jsc-vibe-badge">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + ' Vibe</span>' +
         '</div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔥 Trail Mood</span><span class="dsc-val">' + _esc(dayData.mood || 'Epic / Energized') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🌙 Sleep Quality</span><span class="dsc-val">' + (dayData.sleep ? _esc(dayData.sleep) + ' hrs' : '8.5 hrs (Restful)') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔋 Energy Reserves</span><span class="dsc-val">' + (dayData.energy ? _esc(dayData.energy) + '/10' : 'High') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔥 Trail Mood</span><span class="dsc-val">' + _esc(dayData.mood || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🌙 Sleep Quality</span><span class="dsc-val">' + (dayData.sleep ? _esc(dayData.sleep) + ' hrs' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔋 Energy Reserves</span><span class="dsc-val">' + (dayData.energy ? _esc(dayData.energy) + '/10' : '--') + '</span></div>' +
       '</div>' +
 
       '<!-- Section: Movement & Trail -->' +
       '<div class="drawer-section-card movement">' +
         '<div class="dsc-head">' +
           '<span class="dsc-title movement">📈 Movement & Trail</span>' +
-          '<span style="font-size:10px; color:var(--accent-blue,#38bdf8); font-family:monospace;">' + (movingNum != null ? movingNum + 'h moving' : 'Active') + '</span>' +
+          '<span style="font-size:10px; color:var(--accent-blue,#38bdf8); font-family:monospace;">' + (movingNum != null ? movingNum + 'h moving' : '--') + '</span>' +
         '</div>' +
         '<div class="dsc-row"><span class="dsc-lbl">📏 Day Distance</span><span class="dsc-val">' + (distNum != null ? distNum + ' km' : '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">⛰️ Elevation Gain</span><span class="dsc-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">⏱️ Moving Pace</span><span class="dsc-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '2.8 km/h') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">⏱️ Moving Pace</span><span class="dsc-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span></div>' +
       '</div>' +
 
       (photosGridHtml ? ('<!-- Section: Field Photos --><div class="drawer-section-card photos"><div class="dsc-head"><span class="dsc-title photos">📸 Field Photos</span><span style="font-size:10px; color:var(--text-muted);">' + links.length + ' Captured</span></div>' + photosGridHtml + '</div>') : '') +
 
-      '<!-- Section: Gear Reality Check -->' +
+      (_gearOn ? ('<!-- Section: Gear Reality Check -->' +
       '<div class="drawer-section-card gear">' +
         '<div class="dsc-head">' +
           '<span class="dsc-title gear">🎒 Gear & Pack Delta</span>' +
           '<span style="font-size:10.5px; color:var(--accent-green,#10b981); font-weight:700;">' + (deltaVal ? deltaVal : 'On Plan') + '</span>' +
         '</div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '5.8 kg') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '7.2 kg') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>' +
-      '</div>' +
+      '</div>') : '') +
 
       '<!-- Section: Weather Reality -->' +
       '<div class="drawer-section-card weather">' +
         '<div class="dsc-head">' +
           '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
-          '<span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : 'Clear / 18°C') + '</span>' +
+          '<span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : '--') + '</span>' +
         '</div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || 'Matched Forecast') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' + (dayData.actualMinTemp ? _esc(dayData.actualMinTemp) + '°C' : '4°C') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' + (dayData.actualMinTemp ? _esc(dayData.actualMinTemp) + '°C' : '--') + '</span></div>' +
       '</div>' +
 
       '<!-- Section: Highlights & Moments -->' +
@@ -877,14 +955,41 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   function handleCopy() {
     var text = '🏔️ ' + tripName + ' — ' + activeDayKey + ' Summary\n' +
       '• Distance: ' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '\n' +
-      '• Morale: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Good') + '\n' +
+      '• Morale: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Not set') + '\n' +
       '• Pack Delta: ' + (deltaVal || 'On Plan') + '\n' +
       (notes ? '• Notes: ' + notes : '');
+    function _copySuccess() {
+      if (copyBtn) copyBtn.textContent = '✓ Copied to Clipboard!';
+      if (copyHeaderBtn) copyHeaderBtn.textContent = '✓ Copied!';
+      setTimeout(function() {
+        if (copyBtn) copyBtn.textContent = '📋 Copy Summary';
+        if (copyHeaderBtn) copyHeaderBtn.textContent = '📋 Copy';
+      }, 2000);
+    }
+    function _copyFail() {
+      if (copyBtn) copyBtn.textContent = '✕ Copy failed';
+      if (copyHeaderBtn) copyHeaderBtn.textContent = '✕ Failed';
+      setTimeout(function() {
+        if (copyBtn) copyBtn.textContent = '📋 Copy Summary';
+        if (copyHeaderBtn) copyHeaderBtn.textContent = '📋 Copy';
+      }, 2000);
+    }
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(text).then(function() {
-        if (copyBtn) copyBtn.textContent = '✓ Copied to Clipboard!';
-        setTimeout(function() { if (copyBtn) copyBtn.textContent = '📋 Copy Summary'; }, 2000);
-      });
+      navigator.clipboard.writeText(text).then(_copySuccess, _copyFail);
+    } else if (typeof document !== 'undefined' && document.execCommand) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        ok ? _copySuccess() : _copyFail();
+      } catch (_) { _copyFail(); }
+    } else {
+      _copyFail();
     }
   }
   if (copyBtn && copyBtn.addEventListener) copyBtn.addEventListener('click', handleCopy);
@@ -991,6 +1096,15 @@ function mountJournalFull(slotEl, props) {
     slotEl.innerHTML = '';
     return;
   }
+  // Gear Manager plugin off → hide gear section in companion + summary.
+  var _gearOn = true;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      _gearOn = !!window.globalIsPluginEnabled('gearManager');
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      _gearOn = window.localStorage.getItem('plugin_gearManager') !== 'false';
+    }
+  } catch (_) {}
 
   var state = _readState();
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
@@ -1008,13 +1122,13 @@ function mountJournalFull(slotEl, props) {
 
   // ── Edit Mode ──
   if (props.mode === 'edit') {
-    _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData);
+    _mountJournalFullEdit(slotEl, Object.assign({}, props, { _gearOn: _gearOn }), state, activeDayKey, dayData);
     return;
   }
 
   // ── Summary / Read-Only Mode ──
   if (props.mode === 'summary' || props.readOnly === true || props.summary === true || props.trip || props.tripObj) {
-    _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData);
+    _mountJournalFullSummary(slotEl, Object.assign({}, props, { _gearOn: _gearOn }), state, activeDayKey, dayData);
     return;
   }
 
@@ -1033,7 +1147,7 @@ function mountJournalFull(slotEl, props) {
   var links = Array.isArray(dayData.links) ? dayData.links : [];
   var notes = dayData.notes || '';
 
-  var status = _evaluateSectionsStatus(dayData);
+  var status = _evaluateSectionsStatus(dayData, _gearOn);
   var pct = Math.round((status.completedCount / status.total) * 100);
 
   var html = '<div class="jf-card journal-full-widget">' +
@@ -1081,18 +1195,18 @@ function mountJournalFull(slotEl, props) {
     '<div class="jf-grid">' +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Rating / Mood</div><div class="jf-stat-val accent">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + _esc(dayData.mood || 'Not set') + '</div></div>' +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Distance & Elev</div><div class="jf-stat-val green">' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '</div></div>' +
-      '<div class="jf-stat-card"><div class="jf-stat-lbl">Gear Delta</div><div class="jf-stat-val ' + (deltaVal ? 'amber' : '') + '">' + (deltaVal ? '⚠️ ' + deltaVal : 'On Plan') + '</div></div>' +
+      (_gearOn !== false ? '<div class="jf-stat-card"><div class="jf-stat-lbl">Gear Delta</div><div class="jf-stat-val ' + (deltaVal ? 'amber' : '') + '">' + (deltaVal ? '⚠️ ' + deltaVal : 'On Plan') + '</div></div>' : '') +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Hydration</div><div class="jf-stat-val green">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' (' + electroNum + ' tabs)' : '') + '</div></div>' +
     '</div>' +
 
     '<!-- Recent Moments Feed -->' +
-    '<div class="jf-sec-lbl">Recent Moments (' + moments.length + ')</div>' +
+    '<div class="jf-sec-lbl">Moments (' + moments.length + ')</div>' +
     '<div class="jf-moments-list" id="jf-moments-list-el">';
 
   if (!moments.length) {
     html += '<div class="jf-moment-row" style="color:var(--text-tertiary,#64748b); font-style:italic;">No moments logged for this day yet.</div>';
   } else {
-    for (var mIdx = Math.max(0, moments.length - 3); mIdx < moments.length; mIdx++) {
+    for (var mIdx = 0; mIdx < moments.length; mIdx++) {
       var m = moments[mIdx];
       html += '<div class="jf-moment-row">' +
         '<span>' + _esc(m.icon || '📍') + ' ' + _esc(m.text || '') + '</span>' +
@@ -1161,14 +1275,31 @@ function mountJournalFull(slotEl, props) {
           (moments.length > 0 ? moments.map(function (m) { return '  - ' + (m.icon || '📍') + ' ' + m.text + ' (' + (m.time || '') + ')'; }).join('\n') : '  - None logged') + '\n' +
           (notes ? '• Notes: ' + notes + '\n' : '');
 
-        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(text).then(function () {
-            copyBtn.textContent = '✓ Summary Copied!';
-            setTimeout(function () { copyBtn.textContent = '📋 Copy Day Log Summary'; }, 1800);
-          });
-        } else {
+        function _ok() {
           copyBtn.textContent = '✓ Summary Copied!';
           setTimeout(function () { copyBtn.textContent = '📋 Copy Day Log Summary'; }, 1800);
+        }
+        function _fail() {
+          copyBtn.textContent = '✕ Copy failed';
+          setTimeout(function () { copyBtn.textContent = '📋 Copy Day Log Summary'; }, 1800);
+        }
+
+        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(_ok, _fail);
+        } else if (typeof document !== 'undefined' && document.execCommand) {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            ok ? _ok() : _fail();
+          } catch (_) { _fail(); }
+        } else {
+          _fail();
         }
       });
     }

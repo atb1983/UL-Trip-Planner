@@ -1124,7 +1124,7 @@ function mountJournalWidget(slotEl, props) {
   function _notifyCompanionUpdate() {
     if (typeof window !== 'undefined') {
       if (!_cachedInspectorSlot || !_cachedInspectorSlot.isConnected) {
-        _cachedInspectorSlot = document.querySelector('#at-canvas-inspector-journal, #slot-journal-side, #slot-journal-inspector');
+        _cachedInspectorSlot = document.querySelector('#at-insp-journal, #at-canvas-inspector-journal, #slot-journal-side, #slot-journal-inspector');
       }
       if (_cachedInspectorSlot && typeof window.mountJournalFull === 'function') {
         window.mountJournalFull(_cachedInspectorSlot);

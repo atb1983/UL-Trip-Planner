@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Active Trip Hero — Brief Step Carries Gate State</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@700;800&family=JetBrains+Mono:wght@700&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',system-ui,sans-serif; background:#080e1c; color:#f8fafc; min-height:100vh; padding:24px; }
+
+  .page-title { font-family:'Sora',sans-serif; font-size:18px; font-weight:800; color:#fff; margin-bottom:6px; }
+  .page-sub { font-size:12px; color:#64748b; margin-bottom:28px; line-height:1.6; }
+  .scenario { margin-bottom:48px; }
+  .scenario-label { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:#06b6d4; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+  .scenario-label::after { content:''; flex:1; height:1px; background:rgba(6,182,212,0.2); }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     REAL APP CSS
+     ═══════════════════════════════════════════════════════════════════ */
+
+  .at-hero { background:linear-gradient(135deg,rgba(6,182,212,0.06) 0%,transparent 60%),var(--glass-strong,rgba(7,10,19,0.75)); border:1px solid rgba(99,102,241,0.22); border-radius:var(--radius-xl,20px); padding:16px 18px 14px; box-shadow:0 24px 60px rgba(0,0,0,0.45),inset 0 1px 1px rgba(255,255,255,0.05); position:relative; overflow:hidden; }
+  .at-hero::before { content:''; position:absolute; inset:0 0 auto 0; height:4px; background:linear-gradient(90deg,var(--shell-chroma,#06b6d4) 0%,var(--palette-blue,#3b82f6) 50%,var(--palette-purple,#a78bfa) 100%); opacity:0.95; border-radius:var(--radius-xl,20px) var(--radius-xl,20px) 0 0; }
+
+  .ha-top-grid { display:grid; grid-template-columns:46px minmax(0,1fr) auto auto; grid-template-rows:auto auto; align-items:center; column-gap:10px; row-gap:6px; }
+
+  .hero-icon { width:46px; height:46px; border-radius:12px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(16,185,129,0.14)); border:1.5px solid rgba(6,182,212,0.5); box-shadow:0 0 16px rgba(6,182,212,0.35); }
+  .ha-icon { grid-column:1; grid-row:1/3; align-self:center; }
+  .ha-icon .ha-icon-img { width:34px; height:34px; object-fit:contain; }
+
+  .ha-row1 { display:flex; align-items:center; gap:10px; grid-column:2; grid-row:1; min-width:0; }
+  .ha-title-stack { display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .ha-title-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; }
+  .ha-title { font-family:'Sora',sans-serif; font-weight:850; font-size:20px; letter-spacing:0.2px; text-transform:uppercase; margin:0; background:linear-gradient(135deg,#f8fafc,#cbd5e1); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 auto; min-width:0; }
+  .at-hero-start { display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:10px; background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.08)); border:1px solid rgba(16,185,129,0.3); box-shadow:inset 0 0 14px rgba(16,185,129,0.12); white-space:nowrap; flex-shrink:0; }
+  .at-hero-start-ico { font-size:13px; line-height:1; }
+  .at-hero-start-day { font-family:'Sora',sans-serif; font-weight:800; font-size:11.5px; color:#f8fafc; }
+  .at-hero-start-sep { color:rgba(255,255,255,0.28); font-size:10px; }
+  .at-hero-start-time { font-family:'Sora',sans-serif; font-weight:800; font-size:10.5px; color:#6ee7b7; }
+
+  /* Chips hidden by default, reveal on hero hover (proposal) */
+  .ha-row2 { grid-column:2; grid-row:2; display:flex; flex-wrap:wrap; gap:5px; min-width:0; opacity:0; max-height:0; overflow:hidden; margin-top:0; transition:opacity 0.25s ease, max-height 0.3s ease, margin-top 0.25s ease; }
+  .at-hero:hover .ha-row2,
+  .at-hero:focus-within .ha-row2 { opacity:1; max-height:50px; margin-top:6px; }
+  /* Always visible on touch devices (no hover) */
+  @media (hover: none) { .ha-row2 { opacity:1; max-height:50px; margin-top:6px; } }
+  /* Subtle hint when chips are collapsed */
+  .ha-chips-hint { grid-column:2; grid-row:2; display:none; align-items:center; gap:4px; font-size:9px; color:var(--text-muted); letter-spacing:0.3px; cursor:default; min-width:0; }
+  .ha-chips-hint .hint-dot { width:3px; height:3px; border-radius:50%; background:rgba(255,255,255,0.2); }
+  .at-hero:not(:hover):not(:focus-within) .ha-chips-hint { display:flex; }
+  .at-hero:hover .ha-chips-hint,
+  .at-hero:focus-within .ha-chips-hint { display:none; }
+  @media (hover: none) { .ha-chips-hint { display:none !important; } }
+  .trip-chip { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); box-shadow:inset 0 1px 0 rgba(255,255,255,0.04); font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; }
+  .trip-chip .trip-chip-ico { font-size:12px; }
+  .trip-chip.highlight { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.4); color:#6ee7b7; }
+
+  .ha-telemetry-capsule { grid-column:3; grid-row:1/3; display:flex; flex-wrap:wrap; gap:10px; padding:6px 12px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,0.2); position:relative; transition:all 0.2s; }
+  .ha-telemetry-capsule:hover { background:rgba(255,255,255,0.07); border-color:rgba(255,255,255,0.16); transform:translateY(-1px); }
+  .ha-telemetry-capsule .ha-wx { display:flex; align-items:center; gap:6px; border-radius:10px; cursor:pointer; transition:all 0.15s; background:transparent; }
+  .ha-telemetry-capsule .ha-wx:hover { background:rgba(6,182,212,0.08); }
+  .ha-telemetry-capsule .wx-ico { font-size:16px; line-height:1; }
+  .ha-telemetry-capsule .wx-main { display:flex; align-items:center; gap:4px; }
+  .ha-telemetry-capsule .wx-temp { font-size:12px; font-weight:700; color:var(--text-primary); white-space:nowrap; }
+  .ha-telemetry-capsule .wx-temp .lo { font-weight:400; color:var(--text-secondary); font-size:10px; }
+  .ha-telemetry-capsule .wx-desc { display:none; }
+  .ha-telemetry-capsule .wx-warn { display:inline-flex; gap:3px; margin-left:2px; flex-wrap:wrap; }
+  .ha-telemetry-capsule .ha-telemetry-sep { width:1px; height:16px; background:rgba(255,255,255,0.14); align-self:center; }
+  .ha-telemetry-capsule .ha-timer-stack { display:flex; flex-direction:row; align-items:baseline; gap:6px; }
+  .ha-telemetry-capsule .ha-timer-sub { font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary,#64748b); }
+  .ha-telemetry-capsule .ha-timer { font-family:'Sora',sans-serif; font-size:12px; color:var(--text-primary); line-height:1; }
+
+  .ha-row1-end { display:flex; align-items:center; gap:10px; grid-column:4; grid-row:1/3; }
+  .hr-ring { --hr-size:62px; position:relative; width:var(--hr-size); height:var(--hr-size); flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  .hr-svg { position:absolute; inset:0; width:100%; height:100%; }
+  .hr-svg circle:first-child { stroke:rgba(255,255,255,0.14); }
+  .hr-fill { transition:stroke-dashoffset 0.5s cubic-bezier(0.4,0,0.2,1); filter:drop-shadow(0 0 4px color-mix(in srgb,var(--hr-color,var(--accent,#06b6d4)) 45%,transparent)); }
+  .hr-complete .hr-fill { stroke:var(--hr-color,var(--success,#10b981)); filter:drop-shadow(0 0 8px color-mix(in srgb,var(--success,#10b981) 55%,transparent)); }
+  .hr-num { position:relative; z-index:1; font-family:'Sora',sans-serif; font-weight:850; font-size:calc(var(--hr-size) * 0.34); color:var(--text-primary,#f8fafc); line-height:1; text-shadow:0 2px 8px rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; }
+  .hr-num::before { content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:calc(var(--hr-size) * 0.61); height:calc(var(--hr-size) * 0.61); border-radius:50%; background:rgba(0,0,0,0.55); backdrop-filter:blur(6px); z-index:-1; box-shadow:0 0 24px rgba(0,0,0,0.3); }
+  .hr-label { position:absolute; bottom:2px; left:50%; transform:translateX(-50%); font-family:'Inter',system-ui,sans-serif; font-size:9px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); white-space:nowrap; padding:2px 8px; border-radius:999px; background:rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.12); backdrop-filter:blur(4px); box-shadow:0 1px 4px rgba(0,0,0,0.4); }
+  .hr-complete .hr-label { color:var(--success,#10b981); border-color:color-mix(in srgb,var(--success,#10b981) 35%,transparent); background:rgba(6,24,15,0.6); }
+
+  .at-trip-more { position:relative; }
+  .at-trip-more-btn { margin:0; width:34px; height:34px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-secondary); border-radius:9px; font-size:16px; line-height:1; cursor:pointer; transition:all 0.15s; display:inline-flex; align-items:center; justify-content:center; }
+  .at-trip-more-btn:hover { color:var(--text-primary); border-color:rgba(255,255,255,0.2); background:rgba(255,255,255,0.08); }
+
+  /* ── Roadmap ── */
+  .ha-roadmap { display:flex; align-items:center; margin-top:10px; gap:8px; background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:6px; position:relative; }
+  .ha-road-track { flex:0 1 clamp(22px,9vw,72px); height:4px; align-self:center; position:relative; z-index:0; overflow:hidden; border-radius:99px; background:repeating-linear-gradient(90deg,rgba(255,255,255,0.16) 0 8px,transparent 8px 13px); }
+  .ha-road-track-fill { display:block; width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--success,#10b981),var(--accent,#06b6d4)); box-shadow:0 0 8px color-mix(in srgb,var(--accent,#06b6d4) 45%,transparent); transition:width 0.35s; }
+  .ha-road-track.lit .ha-road-track-fill { width:100%; }
+
+  .ha-step { position:relative; flex:1 1 0; width:auto; margin:0; color:inherit; font:inherit; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:8px 10px 7px; border-radius:12px; background:transparent; border:1px solid transparent; cursor:pointer; min-width:0; transition:all 0.18s; user-select:none; }
+  .ha-step:hover { background:rgba(255,255,255,0.05); border-color:rgba(255,255,255,0.1); }
+  .ha-node { position:relative; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.06); border:2px solid rgba(255,255,255,0.18); color:var(--text-secondary,#94a3b8); flex-shrink:0; transition:all 0.25s; }
+  .ha-node .ha-si { font-size:15px; line-height:1; filter:saturate(0.7); }
+  .ha-index { position:absolute; right:-4px; bottom:-4px; min-width:15px; height:15px; padding:0 3px; display:flex; align-items:center; justify-content:center; border-radius:99px; background:#0d1424; border:1px solid rgba(255,255,255,0.28); color:var(--text-muted); font-family:'JetBrains Mono','Sora',monospace; font-size:8px; font-weight:800; line-height:1; }
+  .ha-step-col { display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0; }
+  .ha-sl { font-family:'Sora',sans-serif; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .ha-ss { font-size:9px; font-weight:700; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+
+  /* Active step — base */
+  .ha-step.active .ha-node { background:linear-gradient(135deg,rgba(6,182,212,0.30),rgba(16,185,129,0.12)); border-color:var(--accent,#06b6d4); color:var(--accent,#06b6d4); box-shadow:0 0 14px rgba(6,182,212,0.35); }
+  .ha-step.active .ha-node .ha-si { filter:saturate(1.2) drop-shadow(0 0 5px color-mix(in srgb,var(--accent,#06b6d4) 45%,transparent)); }
+  .ha-step.active .ha-index { background:var(--accent,#06b6d4); color:#fff; border-color:var(--accent,#06b6d4); }
+  .ha-step.active .ha-sl { color:var(--accent,#06b6d4); }
+  .ha-step.active .ha-ss { color:#7dd3fc; }
+  /* "You are here" accent bar */
+  .ha-step.active::after { content:''; position:absolute; left:12px; right:12px; bottom:-1px; height:3px; border-radius:3px; background:var(--accent,#06b6d4); box-shadow:0 0 8px color-mix(in srgb,var(--accent,#06b6d4) 60%,transparent); }
+
+  /* Active + warn-amber (gear packing / MED hazards) */
+  .ha-step.active.warn-amber { background:linear-gradient(180deg,color-mix(in srgb,#f59e0b 26%,transparent) 0%,color-mix(in srgb,#f59e0b 8%,transparent) 100%); border-color:color-mix(in srgb,#f59e0b 66%,transparent); box-shadow:0 0 18px color-mix(in srgb,#f59e0b 30%,transparent); }
+  .ha-step.active.warn-amber .ha-sl { color:#fbbf24; text-shadow:0 0 10px rgba(245,158,11,0.45); }
+  .ha-step.active.warn-amber .ha-si { filter:drop-shadow(0 0 6px rgba(245,158,11,0.8)); }
+  .ha-step.active.warn-amber .ha-index { color:#fbbf24; border-color:color-mix(in srgb,#f59e0b 65%,transparent); box-shadow:0 0 6px rgba(245,158,11,0.35); }
+  .ha-step.active.warn-amber .ha-node { background:linear-gradient(135deg,rgba(245,158,11,0.34),rgba(245,158,11,0.12)); border-color:#f59e0b; color:#fbbf24; box-shadow:0 0 14px rgba(245,158,11,0.40); }
+  .ha-step.active.warn-amber .ha-ss { color:#fbbf24; text-shadow:0 0 10px rgba(245,158,11,0.40); }
+  .ha-step.active.warn-amber::after { background:#f59e0b; box-shadow:0 0 8px rgba(245,158,11,0.60); }
+
+  /* Active + warn-red (serious hazards) */
+  .ha-step.active.warn-red { background:linear-gradient(180deg,color-mix(in srgb,#ef4444 26%,transparent) 0%,color-mix(in srgb,#ef4444 8%,transparent) 100%); border-color:color-mix(in srgb,#ef4444 66%,transparent); box-shadow:0 0 18px color-mix(in srgb,#ef4444 30%,transparent); }
+  .ha-step.active.warn-red .ha-sl { color:#f87171; text-shadow:0 0 10px rgba(239,68,68,0.45); }
+  .ha-step.active.warn-red .ha-si { filter:drop-shadow(0 0 6px rgba(239,68,68,0.8)); }
+  .ha-step.active.warn-red .ha-index { color:#f87171; border-color:color-mix(in srgb,#ef4444 65%,transparent); box-shadow:0 0 6px rgba(239,68,68,0.35); }
+  .ha-step.active.warn-red .ha-node { background:linear-gradient(135deg,rgba(239,68,68,0.34),rgba(239,68,68,0.12)); border-color:#ef4444; color:#f87171; box-shadow:0 0 14px rgba(239,68,68,0.40); }
+  .ha-step.active.warn-red .ha-ss { color:#f87171; text-shadow:0 0 10px rgba(239,68,68,0.40); }
+  .ha-step.active.warn-red::after { background:#ef4444; box-shadow:0 0 8px rgba(239,68,68,0.60); }
+
+  /* Done step */
+  .ha-step.done .ha-node { background:linear-gradient(135deg,rgba(16,185,129,0.38),rgba(6,182,212,0.20)); border-color:var(--success,#10b981); color:#34d399; box-shadow:0 0 14px rgba(16,185,129,0.35); }
+  .ha-step.done .ha-node .ha-si,
+  .ha-step.done .ha-node .ha-index { display:none; }
+  .ha-step.done .ha-node::before { content:'✓'; font-size:17px; font-weight:900; color:#34d399; }
+  .ha-step.done .ha-sl { color:var(--success,#10b981); }
+  .ha-step.done .ha-ss { color:#6ee7b7; }
+
+  /* Locked step */
+  .ha-step.locked .ha-node { opacity:0.55; }
+  .ha-step.locked .ha-sl { color:var(--text-tertiary); }
+  .ha-step.locked .ha-ss { color:var(--text-tertiary); }
+
+  /* ── Hero Footer ── */
+  .hero-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.12); }
+  .hf-hint { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; font-weight:600; color:var(--text-secondary,#94a3b8); }
+  .hf-hint .hint-ico { font-size:13px; line-height:1; flex-shrink:0; }
+  .hf-hint .hint-txt { min-width:0; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hint-warn-btn { width:auto; margin:0; display:inline-flex; align-items:center; gap:5px; padding:5px 12px; border-radius:8px; border:1px solid rgba(239,68,68,0.4); background:rgba(239,68,68,0.14); color:#fca5a5; font-size:10.5px; font-weight:800; letter-spacing:0.3px; text-transform:uppercase; white-space:nowrap; flex-shrink:0; cursor:pointer; transition:all 0.18s; font-family:inherit; }
+  .hint-warn-btn:hover { background:rgba(239,68,68,0.24); border-color:#ef4444; transform:translateY(-1px); }
+  .hint-warn-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }
+  .hint-warn-btn.warn-amber { border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.14); color:#fcd34d; }
+  .hint-warn-btn.warn-amber:hover { background:rgba(245,158,11,0.24); border-color:#f59e0b; transform:translateY(-1px); }
+  .hint-warn-btn.warn-amber:focus-visible { outline:2px solid var(--warning,#f59e0b); outline-offset:2px; }
+
+  .ha-tool-cluster { display:inline-flex; align-items:center; gap:4px; margin-left:auto; }
+  .ha-tool-chip { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px 5px; padding:4px 8px; min-height:34px; max-width:150px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-secondary,#94a3b8); font-size:10px; line-height:1.15; cursor:pointer; transition:all 0.15s; font-family:inherit; margin:0; width:auto; }
+  .ha-tool-chip:hover { color:var(--text-primary,#f8fafc); border-color:rgba(6,182,212,0.42); background:rgba(6,182,212,0.10); }
+  .ha-tool-chip .trip-chip-ico { font-size:12px; }
+  .ha-tool-chip .trip-chip-ico img.ha-tool-ico-img { width:14px; height:14px; object-fit:contain; }
+  .ha-tool-name { font-weight:800; }
+  .ha-tool-status { font-size:8.5px; color:inherit; font-weight:700; grid-column:1/-1; }
+  .hf-tool-sep { display:block; width:1px; min-height:34px; background:rgba(255,255,255,0.14); flex-shrink:0; }
+  .hf-btn-group { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+
+  .btn-step-action { display:inline-flex; align-items:center; gap:8px; padding:11px 22px; border-radius:11px; font-family:Sora,sans-serif; font-size:12px; font-weight:850; cursor:pointer; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); border:1px solid transparent; text-transform:uppercase; letter-spacing:0.5px; white-space:nowrap; margin:0; width:auto; }
+  .btn-step-action.amber { background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; box-shadow:0 4px 14px rgba(245,158,11,0.35); }
+  .btn-step-action.amber:hover { transform:translateY(-2px); filter:brightness(1.1); box-shadow:0 6px 20px rgba(245,158,11,0.5); }
+  .btn-step-action.emerald { background:linear-gradient(135deg,#059669,#10b981); color:#fff; box-shadow:0 4px 14px rgba(16,185,129,0.35); }
+  .btn-step-action.emerald:hover { transform:translateY(-2px); filter:brightness(1.1); box-shadow:0 6px 20px rgba(16,185,129,0.5); }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     PROPOSAL: Summary pills (actionable context, NOT a gate strip)
+     ═══════════════════════════════════════════════════════════════════ */
+  .hf-hazard-summary { display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:8px; background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.15); margin-top:6px; }
+  .hf-hazard-chip { display:inline-flex; align-items:center; gap:3px; font-size:9.5px; font-weight:700; padding:2px 6px; border-radius:4px; }
+  .hf-hazard-chip.sev-high { background:rgba(239,68,68,0.15); color:#ef4444; }
+  .hf-hazard-chip.sev-med { background:rgba(245,158,11,0.15); color:#f59e0b; }
+  .hf-gear-summary { display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:8px; background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.15); margin-top:6px; }
+  .hf-gear-bar { width:60px; height:4px; border-radius:99px; background:rgba(255,255,255,0.08); overflow:hidden; flex-shrink:0; }
+  .hf-gear-bar-fill { height:100%; border-radius:99px; background:var(--accent,#06b6d4); transition:width 0.3s; }
+  .hf-gear-text { font-size:10px; font-weight:700; color:var(--text-secondary); }
+  .hf-gear-text strong { color:var(--text-primary); }
+</style>
+</head>
+<body>
+
+<div class="page-title">Active Trip Hero — Brief Step Carries Gate State</div>
+<div class="page-sub">
+  No gate strip. The Brief node's label + tint morphs by state. Summary pills stay as actionable context in the footer.
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SCENARIO 1: Hazards pending (warn-red Brief step) -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="scenario">
+  <div class="scenario-label">Scenario 1 — Weather ✓, Hazards Pending → Brief is warn-red</div>
+
+  <div class="at-hero">
+    <div class="ha-top-grid">
+      <div class="hero-icon ha-icon" aria-hidden="true">
+        <img class="ha-icon-img" src="src/assets/svg/plugins/briefing.svg" alt="" draggable="false">
+      </div>
+      <div class="ha-row1">
+        <div class="ha-title-stack">
+          <div class="ha-title-row">
+            <h2 class="ha-title">Carrauntoohil via Heavenly Gates</h2>
+            <div class="at-hero-start">
+              <span class="at-hero-start-ico" aria-hidden="true">🚀</span>
+              <span class="at-hero-start-day">Sat 5 Sep</span>
+              <span class="at-hero-start-sep" aria-hidden="true">·</span>
+              <span class="at-hero-start-time">06:30</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Chips hint (visible when chips collapsed) -->
+      <div class="ha-chips-hint" aria-hidden="true">
+        <span class="hint-dot"></span>
+        <span class="hint-dot"></span>
+        <span class="hint-dot"></span>
+        <span>Hiking · Solo · 12.4 km</span>
+      </div>
+      <!-- Chips (hidden by default, reveal on hover) -->
+      <div class="ha-row2">
+        <span class="trip-chip"><span class="trip-chip-ico">📍</span> Co. Kerry</span>
+        <span class="trip-chip highlight"><span class="trip-chip-ico">🏔️</span> Hiking</span>
+        <span class="trip-chip"><span class="trip-chip-ico">📏</span> 12.4 km</span>
+        <span class="trip-chip"><span class="trip-chip-ico">👤</span> Solo</span>
+        <span class="trip-chip"><span class="trip-chip-ico">⏱</span> 8 h 30 min</span>
+        <span class="trip-chip"><span class="trip-chip-ico">⛰️</span> 925 m</span>
+        <span class="trip-chip"><span class="trip-chip-ico">🎒</span> 4.2 kg</span>
+      </div>
+      <div class="ha-telemetry-capsule">
+        <div class="ha-wx" role="button" tabindex="0">
+          <div class="wx-ico" aria-hidden="true">⛅</div>
+          <div class="wx-main">
+            <div class="wx-temp">14°C <span class="lo">/ 8°C</span></div>
+            <div class="wx-warn">
+              <span style="padding:0 4px;font-size:9px;font-weight:800;border-radius:4px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;">1 HIGH</span>
+            </div>
+          </div>
+        </div>
+        <div class="ha-telemetry-sep" aria-hidden="true"></div>
+        <span class="ha-timer-stack">
+          <span class="ha-timer-sub">Starts in</span>
+          <span class="ha-timer">14:22:05</span>
+        </span>
+      </div>
+      <div class="ha-row1-end">
+        <div class="hr-ring" style="--hr-size:62px;--hr-color:#f59e0b;">
+          <svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />
+            <circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.327" stroke-dashoffset="168.389" class="hr-fill" transform="rotate(-90 50 50)" />
+          </svg>
+          <div class="hr-num">33</div>
+          <div class="hr-label">Ready</div>
+        </div>
+        <div class="at-trip-more"><button type="button" class="at-trip-more-btn" aria-label="Trip options">⋯</button></div>
+      </div>
+    </div>
+
+    <!-- Brief = warn-red (serious hazards need ack) -->
+    <div class="ha-roadmap" role="group" aria-label="Trip roadmap">
+      <button type="button" class="ha-step active warn-red" data-rm-step="weather">
+        <span class="ha-node"><span class="ha-si">🌤️</span><span class="ha-index">01</span></span>
+        <span class="ha-step-col">
+          <span class="ha-sl">Brief</span>
+          <span class="ha-ss">Review hazards</span>
+        </span>
+      </button>
+      <span class="ha-road-track lit" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+      <button type="button" class="ha-step" data-rm-step="ontrail">
+        <span class="ha-node"><span class="ha-si">🥾</span><span class="ha-index">02</span></span>
+        <span class="ha-step-col"><span class="ha-sl">On Trail</span><span class="ha-ss">Locked</span></span>
+      </button>
+      <span class="ha-road-track" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+      <button type="button" class="ha-step locked" data-rm-step="summary">
+        <span class="ha-node"><span class="ha-si">🏁</span><span class="ha-index">03</span></span>
+        <span class="ha-step-col"><span class="ha-sl">Wrap</span><span class="ha-ss">Locked</span></span>
+      </button>
+    </div>
+
+    <div class="hero-footer">
+      <div style="display:flex;flex-direction:column;gap:0;min-width:0;flex:1;">
+        <div class="hf-hint">
+          <span class="hint-ico">👉</span>
+          <span class="hint-txt">Weather confirmed. <strong style="color:#fca5a5;">2 hazards</strong> need acknowledgement before starting.</span>
+          <button class="hint-warn-btn"><span aria-hidden="true">🚩</span> <span>Review Warnings</span></button>
+          <button class="hint-warn-btn warn-amber"><span aria-hidden="true">🎒</span> <span>Review gear pack</span></button>
+        </div>
+        <div class="hf-hazard-summary">
+          <span class="hf-hazard-chip sev-high">🚩 1 HIGH</span>
+          <span class="hf-hazard-chip sev-med">⚠️ 1 MED</span>
+        </div>
+      </div>
+      <div class="ha-tool-cluster">
+        <button type="button" class="ha-tool-chip" title="Open Gear Pack">
+          <span class="trip-chip-ico" aria-hidden="true">🎒</span>
+          <span class="ha-tool-name">Gear</span>
+          <span class="ha-tool-status">7/14</span>
+        </button>
+        <button type="button" class="ha-tool-chip" title="Open Journal">
+          <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="src/assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
+          <span class="ha-tool-name">Journal</span>
+          <span class="ha-tool-status">No notes</span>
+        </button>
+      </div>
+      <span class="hf-tool-sep" aria-hidden="true"></span>
+      <div class="hf-btn-group">
+        <button type="button" class="btn-step-action amber" disabled>
+          <span aria-hidden="true">🚀</span> <span>START TRIP</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SCENARIO 2: All clear → Brief is done -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="scenario">
+  <div class="scenario-label">Scenario 2 — All Gates Pass → Brief Done, CTA Enabled</div>
+
+  <div class="at-hero">
+    <div class="ha-top-grid">
+      <div class="hero-icon ha-icon" aria-hidden="true">
+        <img class="ha-icon-img" src="src/assets/svg/plugins/briefing.svg" alt="" draggable="false">
+      </div>
+      <div class="ha-row1">
+        <div class="ha-title-stack">
+          <div class="ha-title-row">
+            <h2 class="ha-title">Carrauntoohil via Heavenly Gates</h2>
+            <div class="at-hero-start">
+              <span class="at-hero-start-ico" aria-hidden="true">🚀</span>
+              <span class="at-hero-start-day">Sat 5 Sep</span>
+              <span class="at-hero-start-sep" aria-hidden="true">·</span>
+              <span class="at-hero-start-time">06:30</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ha-chips-hint" aria-hidden="true">
+        <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
+        <span>Hiking · Solo · 12.4 km</span>
+      </div>
+      <div class="ha-row2">
+        <span class="trip-chip"><span class="trip-chip-ico">📍</span> Co. Kerry</span>
+        <span class="trip-chip highlight"><span class="trip-chip-ico">🏔️</span> Hiking</span>
+        <span class="trip-chip"><span class="trip-chip-ico">📏</span> 12.4 km</span>
+        <span class="trip-chip"><span class="trip-chip-ico">👤</span> Solo</span>
+        <span class="trip-chip"><span class="trip-chip-ico">⏱</span> 8 h 30 min</span>
+        <span class="trip-chip"><span class="trip-chip-ico">⛰️</span> 925 m</span>
+        <span class="trip-chip"><span class="trip-chip-ico">🎒</span> 4.2 kg</span>
+      </div>
+      <div class="ha-telemetry-capsule">
+        <div class="ha-wx" role="button" tabindex="0">
+          <div class="wx-ico" aria-hidden="true">⛅</div>
+          <div class="wx-main"><div class="wx-temp">14°C <span class="lo">/ 8°C</span></div></div>
+        </div>
+        <div class="ha-telemetry-sep" aria-hidden="true"></div>
+        <span class="ha-timer-stack">
+          <span class="ha-timer-sub">Starts in</span>
+          <span class="ha-timer">14:22:05</span>
+        </span>
+      </div>
+      <div class="ha-row1-end">
+        <div class="hr-ring hr-complete" style="--hr-size:62px;--hr-color:#10b981;">
+          <svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />
+            <circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.327" stroke-dashoffset="0" class="hr-fill" transform="rotate(-90 50 50)" />
+          </svg>
+          <div class="hr-num">100</div>
+          <div class="hr-label">Ready</div>
+        </div>
+        <div class="at-trip-more"><button type="button" class="at-trip-more-btn" aria-label="Trip options">⋯</button></div>
+      </div>
+    </div>
+
+    <!-- Brief = done (all 3 gates passed) -->
+    <div class="ha-roadmap" role="group" aria-label="Trip roadmap">
+      <button type="button" class="ha-step done" data-rm-step="weather">
+        <span class="ha-node"><span class="ha-si">🌤️</span><span class="ha-index">01</span></span>
+        <span class="ha-step-col"><span class="ha-sl">Brief</span><span class="ha-ss">Confirmed</span></span>
+      </button>
+      <span class="ha-road-track lit" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+      <button type="button" class="ha-step active" data-rm-step="ontrail">
+        <span class="ha-node"><span class="ha-si">🥾</span><span class="ha-index">02</span></span>
+        <span class="ha-step-col"><span class="ha-sl">On Trail</span><span class="ha-ss">Ready to start</span></span>
+      </button>
+      <span class="ha-road-track" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+      <button type="button" class="ha-step locked" data-rm-step="summary">
+        <span class="ha-node"><span class="ha-si">🏁</span><span class="ha-index">03</span></span>
+        <span class="ha-step-col"><span class="ha-sl">Wrap</span><span class="ha-ss">Locked</span></span>
+      </button>
+    </div>
+
+    <div class="hero-footer">
+      <div style="display:flex;flex-direction:column;gap:0;min-width:0;flex:1;">
+        <div class="hf-hint">
+          <span class="hint-ico">✅</span>
+          <span class="hint-txt">All checks passed. Ready to start your trip.</span>
+        </div>
+      </div>
+      <div class="ha-tool-cluster">
+        <button type="button" class="ha-tool-chip" title="Open Gear Pack">
+          <span class="trip-chip-ico" aria-hidden="true">🎒</span>
+          <span class="ha-tool-name">Gear</span>
+          <span class="ha-tool-status" style="color:#34d399;">14/14 ✓</span>
+        </button>
+        <button type="button" class="ha-tool-chip" title="Open Journal">
+          <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="src/assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
+          <span class="ha-tool-name">Journal</span>
+          <span class="ha-tool-status">No notes</span>
+        </button>
+      </div>
+      <span class="hf-tool-sep" aria-hidden="true"></span>
+      <div class="hf-btn-group">
+        <button type="button" class="btn-step-action emerald">
+          <span aria-hidden="true">🚀</span> <span>START TRIP (DEPART ON TRAIL)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SCENARIO 3: Gear packing (warn-amber Brief step) -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="scenario">
+  <div class="scenario-label">Scenario 3 — Gear Packing → Brief is warn-amber</div>
+
+  <div class="at-hero">
+    <div class="ha-top-grid">
+      <div class="hero-icon ha-icon" aria-hidden="true">
+        <img class="ha-icon-img" src="src/assets/svg/plugins/briefing.svg" alt="" draggable="false">
+      </div>
+      <div class="ha-row1">
+        <div class="ha-title-stack">
+          <div class="ha-title-row">
+            <h2 class="ha-title">Carrauntoohil via Heavenly Gates</h2>
+            <div class="at-hero-start">
+              <span class="at-hero-start-ico" aria-hidden="true">🚀</span>
+              <span class="at-hero-start-day">Sat 5 Sep</span>
+              <span class="at-hero-start-sep" aria-hidden="true">·</span>
+              <span class="at-hero-start-time">06:30</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ha-chips-hint" aria-hidden="true">
+        <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
+        <span>Hiking · Solo · 12.4 km</span>
+      </div>
+      <div class="ha-row2">
+        <span class="trip-chip"><span class="trip-chip-ico">📍</span> Co. Kerry</span>
+        <span class="trip-chip highlight"><span class="trip-chip-ico">🏔️</span> Hiking</span>
+        <span class="trip-chip"><span class="trip-chip-ico">📏</span> 12.4 km</span>
+        <span class="trip-chip"><span class="trip-chip-ico">👤</span> Solo</span>
+        <span class="trip-chip"><span class="trip-chip-ico">⏱</span> 8 h 30 min</span>
+        <span class="trip-chip"><span class="trip-chip-ico">⛰️</span> 925 m</span>
+        <span class="trip-chip"><span class="trip-chip-ico">🎒</span> 1.8 kg</span>
+      </div>
+      <div class="ha-telemetry-capsule">
+        <div class="ha-wx" role="button" tabindex="0">
+          <div class="wx-ico" aria-hidden="true">☀️</div>
+          <div class="wx-main"><div class="wx-temp">16°C <span class="lo">/ 9°C</span></div></div>
+        </div>
+        <div class="ha-telemetry-sep" aria-hidden="true"></div>
+        <span class="ha-timer-stack">
+          <span class="ha-timer-sub">Starts in</span>
+          <span class="ha-timer">14:22:05</span>
+        </span>
+      </div>
+      <div class="ha-row1-end">
+        <div class="hr-ring" style="--hr-size:62px;--hr-color:#06b6d4;">
+          <svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />
+            <circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.327" stroke-dashoffset="108.071" class="hr-fill" transform="rotate(-90 50 50)" />
+          </svg>
+          <div class="hr-num">57</div>
+          <div class="hr-label">Ready</div>
+        </div>
+        <div class="at-trip-more"><button type="button" class="at-trip-more-btn" aria-label="Trip options">⋯</button></div>
+      </div>
+    </div>
+
+    <!-- Brief = warn-amber (gear packing in progress) -->
+    <div class="ha-roadmap" role="group" aria-label="Trip roadmap">
+      <button type="button" class="ha-step active warn-amber" data-rm-step="weather">
+        <span class="ha-node"><span class="ha-si">🌤️</span><span class="ha-index">01</span></span>
+        <span class="ha-step-col">
+          <span class="ha-sl">Brief</span>
+          <span class="ha-ss">Pack gear</span>
+        </span>
+      </button>
+      <span class="ha-road-track" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+      <button type="button" class="ha-step" data-rm-step="ontrail">
+        <span class="ha-node"><span class="ha-si">🥾</span><span class="ha-index">02</span></span>
+        <span class="ha-step-col"><span class="ha-sl">On Trail</span><span class="ha-ss">Locked</span></span>
+      </button>
+      <span class="ha-road-track" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+      <button type="button" class="ha-step locked" data-rm-step="summary">
+        <span class="ha-node"><span class="ha-si">🏁</span><span class="ha-index">03</span></span>
+        <span class="ha-step-col"><span class="ha-sl">Wrap</span><span class="ha-ss">Locked</span></span>
+      </button>
+    </div>
+
+    <div class="hero-footer">
+      <div style="display:flex;flex-direction:column;gap:0;min-width:0;flex:1;">
+        <div class="hf-hint">
+          <span class="hint-ico">👉</span>
+          <span class="hint-txt">Weather confirmed. No hazards. Pack your gear to continue.</span>
+          <button class="hint-warn-btn warn-amber"><span aria-hidden="true">🎒</span> <span>Open Gear Pack</span></button>
+        </div>
+        <div class="hf-gear-summary">
+          <div class="hf-gear-bar"><div class="hf-gear-bar-fill" style="width:21%;"></div></div>
+          <span class="hf-gear-text"><strong>3</strong> of 14 items · 1.8 kg</span>
+        </div>
+      </div>
+      <div class="ha-tool-cluster">
+        <button type="button" class="ha-tool-chip" title="Open Gear Pack">
+          <span class="trip-chip-ico" aria-hidden="true">🎒</span>
+          <span class="ha-tool-name">Gear</span>
+          <span class="ha-tool-status">3/14</span>
+        </button>
+        <button type="button" class="ha-tool-chip" title="Open Journal">
+          <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="src/assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
+          <span class="ha-tool-name">Journal</span>
+          <span class="ha-tool-status">No notes</span>
+        </button>
+      </div>
+      <span class="hf-tool-sep" aria-hidden="true"></span>
+      <div class="hf-btn-group">
+        <button type="button" class="btn-step-action amber" disabled>
+          <span aria-hidden="true">🚀</span> <span>START TRIP</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

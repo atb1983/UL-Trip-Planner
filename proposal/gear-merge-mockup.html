@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gear Surface Merge — Mockup</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',system-ui,sans-serif; background:#080e1c; color:#f8fafc; min-height:100vh; padding:24px; }
+
+  .page-title { font-family:'Sora',sans-serif; font-size:18px; font-weight:800; color:#fff; margin-bottom:6px; }
+  .page-sub { font-size:12px; color:#64748b; margin-bottom:28px; line-height:1.6; }
+  .page-sub code { background:rgba(255,255,255,0.06); padding:1px 5px; border-radius:4px; font-size:11px; color:#94a3b8; }
+
+  .scenario { margin-bottom:40px; }
+  .scenario-label { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:#06b6d4; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+  .scenario-label::after { content:''; flex:1; height:1px; background:rgba(6,182,212,0.2); }
+
+  .layout { display:grid; grid-template-columns:1fr 420px; gap:16px; max-width:1100px; }
+  @media(max-width:900px){ .layout{grid-template-columns:1fr;} }
+
+  /* ─── Canvas Widget ─── */
+  .canvas-widget { background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; }
+  .cw-header { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .cw-icon { font-size:16px; }
+  .cw-title { font-family:'Sora',sans-serif; font-size:13px; font-weight:800; color:#fff; }
+  .cw-meta { font-size:10px; color:#64748b; margin-left:auto; }
+
+  /* ─── ATF Gear Tab (companion) ─── */
+  .companion-tab { background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; }
+  .ct-section { margin-bottom:14px; }
+  .ct-section:last-child { margin-bottom:0; }
+  .ct-label { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#64748b; margin-bottom:8px; }
+
+  /* Weight metrics */
+  .weight-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .weight-box { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:10px 12px; text-align:center; }
+  .weight-box .val { font-family:'Sora',sans-serif; font-size:16px; font-weight:850; line-height:1.1; }
+  .weight-box .lbl { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:#64748b; margin-top:3px; }
+  .weight-box.total .val { color:#06b6d4; }
+  .weight-box.base .val { color:#10b981; }
+  .weight-box.worn .val { color:#f59e0b; }
+  .weight-box.consumed .val { color:#a855f7; }
+
+  /* Pack progress */
+  .pack-progress { background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; }
+  .pack-progress-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .pack-progress-label { font-size:11px; font-weight:700; color:#fff; }
+  .pack-progress-pct { font-size:11px; font-weight:800; color:#10b981; }
+  .progress-track { height:5px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,#10b981,#06b6d4); border-radius:99px; }
+
+  /* Category breakdown */
+  .cat-list { display:flex; flex-direction:column; gap:4px; }
+  .cat-row { display:flex; align-items:center; gap:8px; font-size:11px; padding:6px 8px; background:rgba(255,255,255,0.03); border-radius:6px; }
+  .cat-icon { font-size:12px; flex-shrink:0; }
+  .cat-name { flex:1; color:#e2e8f0; font-weight:600; }
+  .cat-weight { color:#94a3b8; font-variant-numeric:tabular-nums; font-weight:700; }
+  .cat-bar { width:48px; height:4px; background:rgba(255,255,255,0.06); border-radius:99px; overflow:hidden; flex-shrink:0; }
+  .cat-bar-fill { height:100%; border-radius:99px; }
+
+  /* Open Gear Pack CTA */
+  .open-gear-cta { width:100%; padding:10px; border-radius:10px; border:1px dashed rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); color:#22d3ee; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-transform:uppercase; letter-spacing:0.3px; transition:all 0.15s; }
+  .open-gear-cta:hover { background:rgba(6,182,212,0.14); border-color:rgba(6,182,212,0.5); }
+
+  /* ─── Inspector Panel ─── */
+  .inspector { background:rgba(15,23,42,0.85); border:1px solid rgba(255,255,255,0.1); border-radius:14px; padding:0; overflow:hidden; }
+  .inspector-head { padding:14px 16px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; gap:8px; }
+  .inspector-head .ih-icon { font-size:14px; }
+  .inspector-head .ih-title { font-family:'Sora',sans-serif; font-size:12px; font-weight:800; color:#fff; }
+  .inspector-head .ih-badge { font-size:9px; font-weight:800; background:rgba(16,185,129,0.15); color:#6ee7b7; padding:2px 8px; border-radius:99px; margin-left:auto; }
+  .inspector-body { padding:14px 16px; }
+
+  /* Strategy pills */
+  .strategy-row { display:flex; gap:6px; margin-bottom:12px; }
+  .strat-pill { flex:1; padding:8px 6px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.03); text-align:center; cursor:pointer; transition:all 0.15s; }
+  .strat-pill.active { border-color:rgba(16,185,129,0.5); background:rgba(16,185,129,0.1); }
+  .strat-pill .sp-label { font-size:10px; font-weight:800; color:#e2e8f0; }
+  .strat-pill .sp-sub { font-size:8px; color:#64748b; margin-top:2px; }
+
+  /* Item row */
+  .item-row { display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(255,255,255,0.03); border-radius:8px; margin-bottom:4px; }
+  .item-check { width:16px; height:16px; border-radius:4px; border:1.5px solid rgba(255,255,255,0.2); flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .item-check.checked { background:#10b981; border-color:#10b981; }
+  .item-check.checked::after { content:'✓'; font-size:10px; color:#fff; font-weight:800; }
+  .item-info { flex:1; min-width:0; }
+  .item-name { font-size:11px; font-weight:700; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item-cat { font-size:9px; color:#64748b; }
+  .item-weight { font-size:10px; font-weight:800; color:#94a3b8; font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .item-worn { font-size:8px; font-weight:800; color:#f59e0b; background:rgba(245,158,11,0.12); padding:1px 6px; border-radius:99px; flex-shrink:0; }
+
+  /* Divider */
+  .divider { height:1px; background:rgba(255,255,255,0.06); margin:12px 0; }
+
+  /* Annotate */
+  .note { background:rgba(6,182,212,0.08); border:1px solid rgba(6,182,212,0.2); border-radius:10px; padding:12px 14px; margin-top:16px; }
+  .note-title { font-size:11px; font-weight:800; color:#22d3ee; margin-bottom:4px; display:flex; align-items:center; gap:6px; }
+  .note-text { font-size:11px; color:#94a3b8; line-height:1.6; }
+  .note-text strong { color:#e2e8f0; }
+
+  .arrow { display:flex; align-items:center; justify-content:center; font-size:20px; color:#64748b; padding:8px 0; }
+</style>
+</head>
+<body>
+
+<div class="page-title">Gear Surface Merge — Interaction Mockup</div>
+<div class="page-sub">
+  Merging 3 gear surfaces into 2 clear roles:<br>
+  <code>Canvas Widget</code> = full editor (strategy, pack toggles, swap drawer)<br>
+  <code>ATF Gear Tab</code> = lightweight companion (weight summary + pack progress + "Open" CTA)<br>
+  <code>Inspector</code> = opens on-demand only (when user clicks "Open Gear Pack" from either surface)
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SCENARIO 1: Pre-deploy -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="scenario">
+  <div class="scenario-label">Scenario 1 — Pre-Deploy (Briefing Step)</div>
+
+  <div class="layout">
+    <!-- Left: Canvas Widget (full editor) -->
+    <div class="canvas-widget">
+      <div class="cw-header">
+        <span class="cw-icon">🎒</span>
+        <span class="cw-title">Gear Pack</span>
+        <span class="cw-meta">14 items · 4.2 kg</span>
+      </div>
+
+      <!-- Strategy pills -->
+      <div class="strategy-row">
+        <div class="strat-pill active">
+          <div class="sp-label">Manual</div>
+          <div class="sp-sub">Your picks</div>
+        </div>
+        <div class="strat-pill">
+          <div class="sp-label">Recommended</div>
+          <div class="sp-sub">AI suggested</div>
+        </div>
+        <div class="strat-pill">
+          <div class="sp-label">Ultralight</div>
+          <div class="sp-sub">Minimum</div>
+        </div>
+      </div>
+
+      <!-- Item list -->
+      <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px;">Shelter & Sleep</div>
+      <div class="item-row">
+        <div class="item-check checked"></div>
+        <div class="item-info"><div class="item-name">Lanshan 1 Pro</div><div class="item-cat">Shelter</div></div>
+        <div class="item-weight">740g</div>
+      </div>
+      <div class="item-row">
+        <div class="item-check checked"></div>
+        <div class="item-info"><div class="item-name">Nemo Tensor Insulated</div><div class="item-cat">Pad</div></div>
+        <div class="item-weight">480g</div>
+      </div>
+      <div class="item-row">
+        <div class="item-check"></div>
+        <div class="item-info"><div class="item-name">Western Mountaineering Sycamore</div><div class="item-cat">Quilt</div></div>
+        <div class="item-weight">510g</div>
+      </div>
+
+      <div class="divider"></div>
+      <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px;">Cooking</div>
+      <div class="item-row">
+        <div class="item-check checked"></div>
+        <div class="item-info"><div class="item-name">Soto Windmaster + Fuel</div><div class="item-cat">Stove</div></div>
+        <div class="item-weight">230g</div>
+      </div>
+      <div class="item-row">
+        <div class="item-check checked"></div>
+        <div class="item-info"><div class="item-name">Toaks 750ml Pot</div><div class="item-cat">Cookware</div></div>
+        <div class="item-weight">103g</div>
+      </div>
+
+      <div style="font-size:10px; color:#64748b; margin-top:8px; text-align:center;">+ 9 more items</div>
+    </div>
+
+    <!-- Right: ATF Gear Tab (companion) -->
+    <div>
+      <div class="companion-tab">
+        <div class="ct-section">
+          <div class="ct-label">⚖️ Weight Breakdown</div>
+          <div class="weight-grid">
+            <div class="weight-box total"><div class="val">4.2 kg</div><div class="lbl">Total Pack</div></div>
+            <div class="weight-box base"><div class="val">3.1 kg</div><div class="lbl">Base Weight</div></div>
+            <div class="weight-box worn"><div class="val">0.8 kg</div><div class="lbl">Worn</div></div>
+            <div class="weight-box consumed"><div class="val">0.3 kg</div><div class="lbl">Consumables</div></div>
+          </div>
+        </div>
+
+        <div class="ct-section">
+          <div class="ct-label">📦 Pack Verification</div>
+          <div class="pack-progress">
+            <div class="pack-progress-row">
+              <span class="pack-progress-label">Items packed</span>
+              <span class="pack-progress-pct">71% (10/14)</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:71%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ct-section">
+          <div class="ct-label">📊 By Category</div>
+          <div class="cat-list">
+            <div class="cat-row">
+              <span class="cat-icon">⛺</span>
+              <span class="cat-name">Shelter</span>
+              <span class="cat-weight">740g</span>
+              <div class="cat-bar"><div class="cat-bar-fill" style="width:100%; background:#06b6d4;"></div></div>
+            </div>
+            <div class="cat-row">
+              <span class="cat-icon">🛏️</span>
+              <span class="cat-name">Sleep</span>
+              <span class="cat-weight">990g</span>
+              <div class="cat-bar"><div class="cat-bar-fill" style="width:85%; background:#10b981;"></div></div>
+            </div>
+            <div class="cat-row">
+              <span class="cat-icon">🍳</span>
+              <span class="cat-name">Cooking</span>
+              <span class="cat-weight">333g</span>
+              <div class="cat-bar"><div class="cat-bar-fill" style="width:30%; background:#f59e0b;"></div></div>
+            </div>
+            <div class="cat-row">
+              <span class="cat-icon">👕</span>
+              <span class="cat-name">Clothing</span>
+              <span class="cat-weight">820g</span>
+              <div class="cat-bar"><div class="cat-bar-fill" style="width:70%; background:#a855f7;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <button class="open-gear-cta">🎒 Open Gear Pack →</button>
+      </div>
+
+      <div class="note">
+        <div class="note-title">💡 What changed</div>
+        <div class="note-text">
+          <strong>Before:</strong> ATF gear tab had inline pack toggles, Pack All / Reset buttons, and category groups — duplicating the canvas widget.<br><br>
+          <strong>After:</strong> ATF gear tab is a <strong>read-only companion</strong> showing weight breakdown + pack progress. No inline editing. "Open Gear Pack" opens the full editor in the inspector.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SCENARIO 2: Active (On Trail) -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="scenario">
+  <div class="scenario-label">Scenario 2 — Active (On Trail)</div>
+
+  <div class="layout">
+    <!-- Left: Canvas Widget -->
+    <div class="canvas-widget">
+      <div class="cw-header">
+        <span class="cw-icon">🎒</span>
+        <span class="cw-title">Gear Pack</span>
+        <span class="cw-meta">4.2 kg total · 10/14 packed</span>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <div style="flex:1; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:8px; padding:10px; text-align:center;">
+          <div style="font-size:18px; font-weight:850; color:#10b981; font-family:'Sora',sans-serif;">71%</div>
+          <div style="font-size:9px; color:#6ee7b7; font-weight:700;">PACKED</div>
+        </div>
+        <div style="flex:1; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.25); border-radius:8px; padding:10px; text-align:center;">
+          <div style="font-size:18px; font-weight:850; color:#f59e0b; font-family:'Sora',sans-serif;">0.6 kg</div>
+          <div style="font-size:9px; color:#fbbf24; font-weight:700;">DEAD WEIGHT</div>
+        </div>
+      </div>
+
+      <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px;">Unpacked Items</div>
+      <div class="item-row">
+        <div class="item-check"></div>
+        <div class="item-info"><div class="item-name">Western Mountaineering Sycamore</div><div class="item-cat">Quilt · needed tonight</div></div>
+        <div class="item-weight">510g</div>
+      </div>
+      <div class="item-row">
+        <div class="item-check"></div>
+        <div class="item-info"><div class="item-name">Water Bladder 2L</div><div class="item-cat">Consumable</div></div>
+        <div class="item-weight">35g</div>
+      </div>
+      <div class="item-row">
+        <div class="item-check"></div>
+        <div class="item-info"><div class="item-name">Headlamp spare batteries</div><div class="item-cat">Electronics</div></div>
+        <div class="item-weight">48g</div>
+      </div>
+      <div class="item-row">
+        <div class="item-check"></div>
+        <div class="item-info"><div class="item-name">Rain cover for pack</div><div class="item-cat">Accessory</div></div>
+        <div class="item-weight">28g</div>
+      </div>
+
+      <div class="divider"></div>
+      <div style="font-size:10px; color:#64748b; text-align:center;">Worn: Boots (420g) · Clothes (380g) · Watch (50g)</div>
+    </div>
+
+    <!-- Right: ATF Gear Tab (companion - active state) -->
+    <div>
+      <div class="companion-tab">
+        <div class="ct-section">
+          <div class="ct-label">⚖️ Dead Weight Audit</div>
+          <div class="weight-grid">
+            <div class="weight-box total"><div class="val">4.2 kg</div><div class="lbl">Total Pack</div></div>
+            <div class="weight-box base"><div class="val">0.6 kg</div><div class="lbl">Dead Weight</div></div>
+          </div>
+          <div style="margin-top:8px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.2); border-radius:8px; padding:8px 10px;">
+            <div style="font-size:10px; font-weight:700; color:#fbbf24;">⚠️ 4 items not packed</div>
+            <div style="font-size:9.5px; color:#94a3b8; margin-top:2px;">Quilt, water bladder, spare batteries, rain cover</div>
+          </div>
+        </div>
+
+        <div class="ct-section">
+          <div class="ct-label">📦 Pack Progress</div>
+          <div class="pack-progress">
+            <div class="pack-progress-row">
+              <span class="pack-progress-label">Items packed</span>
+              <span class="pack-progress-pct">71% (10/14)</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:71%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <button class="open-gear-cta">🎒 Open Gear Pack →</button>
+      </div>
+
+      <div class="note">
+        <div class="note-title">💡 Active state</div>
+        <div class="note-text">
+          The companion shows a <strong>dead weight audit</strong> — which items are still unpacked and should be addressed. No inline toggles. "Open Gear Pack" opens the full editor to mark items as worn/carried/consumed.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SCENARIO 3: On-click flow (CTA → Inspector) -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="scenario">
+  <div class="scenario-label">Scenario 3 — Click "Open Gear Pack" → Inspector Opens</div>
+
+  <div class="layout">
+    <!-- Left: stays the same (canvas widget + companion) -->
+    <div class="canvas-widget" style="opacity:0.5;">
+      <div class="cw-header">
+        <span class="cw-icon">🎒</span>
+        <span class="cw-title">Gear Pack</span>
+        <span class="cw-meta" style="color:#06b6d4;">Inspector open ↓</span>
+      </div>
+      <div style="text-align:center; padding:20px; color:#64748b; font-size:11px;">
+        Canvas widget stays visible but inactive.<br>
+        Inspector panel takes focus on the right.
+      </div>
+    </div>
+
+    <!-- Right: Inspector opens with full editor -->
+    <div class="inspector">
+      <div class="inspector-head">
+        <span class="ih-icon">🎒</span>
+        <span class="ih-title">Gear Pack Editor</span>
+        <span class="ih-badge">4.2 kg · 71%</span>
+      </div>
+      <div class="inspector-body">
+        <!-- Strategy -->
+        <div style="font-size:9px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px;">Strategy</div>
+        <div class="strategy-row">
+          <div class="strat-pill active">
+            <div class="sp-label">Manual</div>
+            <div class="sp-sub">Your picks</div>
+          </div>
+          <div class="strat-pill">
+            <div class="sp-label">Recommended</div>
+            <div class="sp-sub">AI suggested</div>
+          </div>
+          <div class="strat-pill">
+            <div class="sp-label">Ultralight</div>
+            <div class="sp-sub">Minimum</div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Items with full edit controls -->
+        <div style="font-size:9px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px;">Shelter & Sleep</div>
+        <div class="item-row">
+          <div class="item-check checked"></div>
+          <div class="item-info"><div class="item-name">Lanshan 1 Pro</div><div class="item-cat">Shelter</div></div>
+          <div class="item-weight">740g</div>
+        </div>
+        <div class="item-row">
+          <div class="item-check checked"></div>
+          <div class="item-info"><div class="item-name">Nemo Tensor Insulated</div><div class="item-cat">Pad</div></div>
+          <div class="item-weight">480g</div>
+        </div>
+        <div class="item-row" style="border:1px solid rgba(245,158,11,0.3); background:rgba(245,158,11,0.05);">
+          <div class="item-check"></div>
+          <div class="item-info"><div class="item-name">Western Mountaineering Sycamore</div><div class="item-cat">Quilt</div></div>
+          <div class="item-weight">510g</div>
+          <div class="item-worn">unpacked</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Swap / optimizer controls -->
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <div style="flex:1; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.03); text-align:center; font-size:10px; font-weight:700; color:#94a3b8; cursor:pointer;">
+            🔄 Swap Drawer
+          </div>
+          <div style="flex:1; padding:8px; border-radius:8px; border:1px solid rgba(16,185,129,0.3); background:rgba(16,185,129,0.06); text-align:center; font-size:10px; font-weight:700; color:#6ee7b7; cursor:pointer;">
+            ⚡ Optimize
+          </div>
+          <div style="flex:1; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.03); text-align:center; font-size:10px; font-weight:700; color:#94a3b8; cursor:pointer;">
+            ➕ Add Item
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- Summary -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="note" style="max-width:1100px; margin-top:32px;">
+  <div class="note-title">📋 Surface Summary</div>
+  <div class="note-text">
+    <table style="width:100%; border-collapse:collapse; font-size:11px;">
+      <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+        <td style="padding:6px 0; color:#64748b; width:120px;">Surface</td>
+        <td style="padding:6px 0; color:#64748b;">Before</td>
+        <td style="padding:6px 0; color:#64748b;">After</td>
+      </tr>
+      <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+        <td style="padding:6px 0; color:#e2e8f0; font-weight:700;">Canvas Widget</td>
+        <td style="padding:6px 0; color:#94a3b8;">Full editor (strategy, pack toggles, swap)</td>
+        <td style="padding:6px 0; color:#94a3b8;">Full editor (unchanged)</td>
+      </tr>
+      <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+        <td style="padding:6px 0; color:#e2e8f0; font-weight:700;">ATF Gear Tab</td>
+        <td style="padding:6px 0; color:#94a3b8;">Duplicate editor + Pack All/Reset + inline toggles</td>
+        <td style="padding:6px 0; color:#94a3b8;">Read-only companion: weight summary + progress + CTA</td>
+      </tr>
+      <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+        <td style="padding:6px 0; color:#e2e8f0; font-weight:700;">Inspector</td>
+        <td style="padding:6px 0; color:#94a3b8;">Opens at mount time (always visible)</td>
+        <td style="padding:6px 0; color:#94a3b8;">Opens on-demand only (CTA click)</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0; color:#e2e8f0; font-weight:700;">Briefing "Gear" cell</td>
+        <td style="padding:6px 0; color:#94a3b8;">Packed count (redundant)</td>
+        <td style="padding:6px 0; color:#94a3b8;">Keep (it's part of the Go/No-Go radar)</td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+</body>
+</html>

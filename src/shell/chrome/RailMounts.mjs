@@ -440,7 +440,31 @@ function _deployedPluginEnabled(pluginId) {
 }
 function _isDeployedTabVisible(tabId) {
   var pluginId = _deployedTabPluginId(tabId);
-  return pluginId ? _deployedPluginEnabled(pluginId) : true;
+  if (pluginId && !_deployedPluginEnabled(pluginId)) return false;
+  // Pitch Guide is overnight-only: hide the rail tab on day trips so the
+  // surface is never reachable when there is no campsite to plan.
+  if (tabId === 'pitch' && pluginId && _deployedPluginEnabled(pluginId)) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.atReadTripDraft === 'function') {
+        var draft = window.atReadTripDraft();
+        if (draft && !_railIsOvernightTrip(draft)) return false;
+      }
+    } catch (_) {}
+  }
+  return true;
+}
+
+// Overnight detection (mirrors GearPackCore + TripOpportunityEngine).
+// A day trip has none of these signals: durationDays <= 1, no explicit
+// overnight/duration flags, no nights count, and durationHours < 18.
+function _railIsOvernightTrip(draft) {
+  if (!draft) return false;
+  if (draft.isOvernight || draft.stayOvernight || draft.overnight) return true;
+  if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+  if (typeof draft.nights === 'number' && draft.nights > 0) return true;
+  if (typeof draft.durationDays === 'number' && draft.durationDays > 1) return true;
+  if (typeof draft.durationHours === 'number' && draft.durationHours >= 18) return true;
+  return false;
 }
 // The deployed middle tab list, filtered by plugin availability. Used by
 // every render/wiring path so the rail never shows a button for a plugin
