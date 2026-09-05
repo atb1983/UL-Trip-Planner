@@ -426,6 +426,67 @@ async function runTests() {
       'day 1 (98% moon) scores below day 2 (new moon): ' + JSON.stringify(scores));
   });
 
+  await tester.group('camp-hour parity: grades the sunset+30\' slot, not the hot daytime peak', (t) => {
+    // User reports (heat double-counted, surfaces disagreeing): the compact
+    // card must grade the NIGHT you pitch — the hourly row nearest sunset +
+    // 30' — never the 38° afternoon peak. The full modal and the trip-score
+    // blend already use this rule; the compact card must agree with them.
+    const at = function (h, m) { return new Date(2026, 7, 20, h, m || 0).getTime() / 1000; };
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () {
+        return {
+          current: { wind: 8, windDeg: 90, temp: 38, rain: 5 },
+          days: [{
+            dt: at(0, 0),
+            current: { wind: 8, windDeg: 90, temp: 38, rain: 5 },
+            peak: { temp: 38, wind: 8, windDeg: 90, rain: 5 },
+            sunset: '20:00',
+            hourly: [
+              { dt: at(19), slot: { temp: 37, wind: 8, windDeg: 90, rain: 5 } },
+              { dt: at(20), slot: { temp: 18, wind: 8, windDeg: 90, rain: 5 } },
+              { dt: at(21), slot: { temp: 17, wind: 8, windDeg: 90, rain: 5 } }
+            ]
+          }]
+        };
+      } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    const re = /pw-day-score\"[^>]*>(\d+)<\/span>/g;
+    let m; const scores = [];
+    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(m[1]);
+    t.assert(scores.length === 1, 'one day-chip score found (got ' + JSON.stringify(scores) + ')');
+    t.assert(scores[0] === '100',
+      'cool 20:00 camp slot (18°) scores 100 — no heat ding from the 38° peak (got ' + JSON.stringify(scores) + ')');
+  });
+
+  await tester.group('no hourly coverage: daily summary fallback keeps the heat rung', (t) => {
+    // Payloads without hourly rows keep the legacy behavior — the peak temp
+    // is graded (heat rung applies). Mirrors the blend's fallback.
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () {
+        return {
+          current: { wind: 8, windDeg: 90, temp: 38, rain: 5 },
+          days: [{
+            current: { wind: 8, windDeg: 90, temp: 38, rain: 5 },
+            peak: { temp: 38, wind: 8, windDeg: 90, rain: 5 }
+          }]
+        };
+      } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    const re = /pw-day-score\"[^>]*>(\d+)<\/span>/g;
+    let m; const scores = [];
+    while ((m = re.exec(slot._innerHTML)) !== null) scores.push(m[1]);
+    t.assert(scores[0] === '78',
+      'no hourly rows: 38° peak still heat-dings to 78 (got ' + JSON.stringify(scores) + ')');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }

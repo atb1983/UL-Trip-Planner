@@ -178,8 +178,66 @@
     return { draft: draft, weather: wx };
   }
 
+  // Minute-of-day (0-1439) of a forecast row timestamp.
+  function _pwMinutesOfDay(date) {
+    return date.getHours() * 60 + date.getMinutes();
+  }
+
+  // Sunset of a forecast day in minutes-of-day (sunsetRaw epoch seconds or
+  // "HH:MM" string). Null when the day has no sun data.
+  function _pwSunsetMin(day) {
+    try {
+      if (!day) return null;
+      var set = null;
+      if (typeof day.sunsetRaw === 'number') set = _pwMinutesOfDay(new Date(day.sunsetRaw * 1000));
+      else if (typeof day.sunset === 'string') {
+        var p = day.sunset.split(':').map(Number);
+        if (p.length === 2 && !isNaN(p[0]) && !isNaN(p[1]) && p[0] >= 0 && p[0] < 24) set = p[0] * 60 + p[1];
+      }
+      return (set == null || !isFinite(set)) ? null : set;
+    } catch (_) { return null; }
+  }
+
+  // Hourly row nearest to a target minute-of-day (round-the-clock distance).
+  function _pwNearestHourly(hourly, targetMin) {
+    if (!Array.isArray(hourly) || !hourly.length) return null;
+    var best = null;
+    var bestDist = Infinity;
+    for (var i = 0; i < hourly.length; i++) {
+      var hs = hourly[i];
+      if (!hs || typeof hs.dt !== 'number') continue;
+      var slotMin = _pwMinutesOfDay(new Date(hs.dt * 1000));
+      var dist = Math.min(Math.abs(slotMin - targetMin), 1440 - Math.abs(slotMin - targetMin));
+      if (dist < bestDist) { bestDist = dist; best = hs; }
+    }
+    return best;
+  }
+
+  // Camp-hour preference (parity with the full modal + trip-score blend):
+  // grade the night you pitch — the hourly row nearest sunset + 30' (19:00
+  // fallback) — never the hot daytime peak, so a 35° afternoon does not
+  // ding a cool 21:00 campout (user reports: heat double-counted, surfaces
+  // disagreeing). Falls back to the daily summary when the payload has no
+  // usable hourly coverage (legacy behavior preserved).
   function _pitchConditionsFromDay(day) {
     if (!day || typeof day !== 'object') return null;
+    if (Array.isArray(day.hourly) && day.hourly.length) {
+      var setMin = _pwSunsetMin(day);
+      var target = (setMin != null) ? (setMin + 30) % 1440 : 19 * 60;
+      var slotRow = _pwNearestHourly(day.hourly, target);
+      var slot = slotRow && (slotRow.slot || slotRow);
+      if (slot) {
+        var c = {};
+        if (typeof slot.wind === 'number') c.wind = slot.wind;
+        if (typeof slot.windDeg === 'number') c.windDeg = slot.windDeg;
+        else if (typeof slot.windDirection === 'number') c.windDirection = slot.windDirection;
+        if (typeof slot.temp === 'number') c.temp = slot.temp;
+        if (typeof slot.rain === 'number') c.rain = slot.rain;
+        if (typeof slot.gust === 'number') c.gust = slot.gust;
+        var cc = _pitchConditionsFromCurrent(c);
+        if (cc) return cc;
+      }
+    }
     return _pitchConditionsFromCurrent(day.current || day.peak || day.start);
   }
 

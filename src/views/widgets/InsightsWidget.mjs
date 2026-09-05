@@ -179,6 +179,20 @@
     return true;
   }
 
+  function isPitchPluginEnabled() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('pitch');
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_pitch');
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
   function fetchWeatherData(draft) {
     try {
       // Weather-plugin gate (user request): the widget must not surface
@@ -240,6 +254,109 @@
     if (typeof raw === 'number') return Math.round(raw);
     var n = parseFloat(String(raw));
     return isNaN(n) ? null : Math.round(n);
+  }
+
+  // ── Pitch-conditions scoring (shared campsite scorer) ─────────────
+  // The trip insight is made aware of poor pitch conditions through the
+  // SAME weather + moon math the pitch surfaces grade (_computePitchScore:
+  // wind/rain/moon/cold/heat). Prefer the shared bridge when the Pitch
+  // surfaces are loaded; a local copy keeps the standalone/sandbox path
+  // honest. The insight scans each windowed day's CAMP-HOUR slot (sunset +
+  // 30', nearest hourly row — the exact rule the full modal and the trip
+  // score blend use) and feeds the WORST night, so a hot afternoon never
+  // dings the campsite estimate. Payloads without hourly rows fall back to
+  // the aggregated worst-day values (same as the blend's fallback).
+  function _pwSunsetMin(day) {
+    try {
+      if (!day) return null;
+      var set = null;
+      if (typeof day.sunsetRaw === 'number') set = _pwMinutesOfDay(new Date(day.sunsetRaw * 1000));
+      else if (typeof day.sunset === 'string') {
+        var p = day.sunset.split(':').map(Number);
+        if (p.length === 2 && !isNaN(p[0]) && !isNaN(p[1]) && p[0] >= 0 && p[0] < 24) set = p[0] * 60 + p[1];
+      }
+      return (set == null || !isFinite(set)) ? null : set;
+    } catch (_) { return null; }
+  }
+
+  function _pwMinutesOfDay(date) {
+    return date.getHours() * 60 + date.getMinutes();
+  }
+
+  function _pwNearestHourly(hourly, targetMin) {
+    if (!Array.isArray(hourly) || !hourly.length) return null;
+    var best = null;
+    var bestDist = Infinity;
+    for (var i = 0; i < hourly.length; i++) {
+      var hs = hourly[i];
+      if (!hs || typeof hs.dt !== 'number') continue;
+      var slotMin = _pwMinutesOfDay(new Date(hs.dt * 1000));
+      var dist = Math.min(Math.abs(slotMin - targetMin), 1440 - Math.abs(slotMin - targetMin));
+      if (dist < bestDist) { bestDist = dist; best = hs; }
+    }
+    return best;
+  }
+
+  // Returns { score, wind, rain, temp } of the WORST camp-hour night across
+  // the windowed forecast days, or null when nothing can be scored.
+  function _pitchWorstNight(wData, illum, aggWind, aggRain, aggTemp) {
+    var days = (wData && Array.isArray(wData.days)) ? wData.days : [];
+    var worst = null;
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      if (!d || !Array.isArray(d.hourly) || !d.hourly.length) continue;
+      var setMin = _pwSunsetMin(d);
+      var target = (setMin != null) ? (setMin + 30) % 1440 : 19 * 60;
+      var row = _pwNearestHourly(d.hourly, target);
+      var slot = row && (row.slot || row);
+      if (!slot) continue;
+      var t = Number(slot.temp);
+      var w = Number(slot.wind);
+      var r = Number(slot.rain);
+      if (!isFinite(t) || !isFinite(w) || !isFinite(r)) continue;
+      var sc = _pitchScoreFor(w, r, t, illum);
+      if (worst == null || sc < worst.score) worst = { score: sc, wind: w, rain: r, temp: t };
+    }
+    // No day carried usable hourly rows — fall back to the aggregated
+    // worst-day values (parity with the trip-score blend's fallback).
+    if (worst == null && aggTemp != null) {
+      worst = { score: _pitchScoreFor(aggWind, aggRain, aggTemp, illum), wind: aggWind, rain: aggRain, temp: aggTemp };
+    }
+    return worst;
+  }
+
+  function _pitchScoreFor(wind, rain, temp, illum) {
+    if (typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
+      try {
+        var viaBridge = window._computePitchScore({ windSpeed: Math.round(wind), rain: Math.round(rain), temp: Math.round(temp), moonIllum: illum });
+        if (typeof viaBridge === 'number' && isFinite(viaBridge)) return viaBridge;
+      } catch (_) { /* local copy below */ }
+    }
+    var score = 100;
+    if (wind > 25) score -= Math.min(30, (wind - 25) * 2);
+    else if (wind > 15) score -= 8;
+    if (rain > 50) score -= 20;
+    else if (rain > 30) score -= 10;
+    else if (rain > 15) score -= 4;
+    if (illum != null && illum > 85) score -= 12;
+    else if (illum != null && illum > 65) score -= 5;
+    if (temp < 0) score -= 15;
+    else if (temp < 5) score -= 8;
+    if (temp > 36) score -= 22;
+    else if (temp > 32) score -= 14;
+    else if (temp > 28) score -= 7;
+    return Math.max(15, Math.min(100, Math.round(score)));
+  }
+
+  // Localized list of the penalty factors that fired (for the advisory sub).
+  function _pitchDrivers(wind, rain, temp, illum) {
+    var parts = [];
+    if (wind > 15) parts.push(_t('widget.insights.adv.pitchWind', 'wind {n} km/h', { n: Math.round(wind) }));
+    if (rain > 15) parts.push(_t('widget.insights.adv.pitchRain', 'rain {n}%', { n: Math.round(rain) }));
+    if (illum != null && illum > 65) parts.push(_t('widget.insights.adv.pitchMoon', 'bright moon {n}%', { n: Math.round(illum) }));
+    if (temp != null && temp < 5) parts.push(_t('widget.insights.adv.pitchCold', 'cold {n}°C', { n: Math.round(temp) }));
+    else if (temp != null && temp > 28) parts.push(_t('widget.insights.adv.pitchHeat', 'heat {n}°C', { n: Math.round(temp) }));
+    return parts;
   }
 
   // Canonical severity classifier — shared by the compact card, the full
@@ -422,6 +539,30 @@
       advisories[advisories.length - 1]._adviceOnly = true;
     }
 
+    // ── Pitch conditions (shared campsite scorer) ───────────────────
+    // The trip score already blends campsite quality (15%) when the Pitch
+    // surfaces are loaded; this advisory makes the trip insight aware of
+    // the same signal — a poor worst-night pitch estimate (< 55/100)
+    // surfaces as a warning with the driving factors. Grades each windowed
+    // day's CAMP-HOUR slot (sunset + 30', the exact rule the full modal
+    // and score blend use) with the shared scorer — weather AND moon phase
+    // included — and reports the WORST night. Gated on the pitch plugin
+    // exactly like the score blend, so score and insight agree: pitch
+    // plugin off ⇒ neither penalizes nor warns.
+    if (hasLive && isPitchPluginEnabled()) {
+      var _pitchIllum = (lunar && lunar.illumination != null) ? lunar.illumination : null;
+      var _night = _pitchWorstNight(wData, _pitchIllum, wind, rain, temp);
+      if (_night && _night.score < 55) {
+        var _pitchParts = _pitchDrivers(_night.wind, _night.rain, _night.temp, _pitchIllum);
+        advisories.push({
+          icon: '⛺',
+          title: _t('widget.insights.adv.pitchPoor', 'Poor pitch conditions — {n}/100', { n: _night.score }),
+          sub: _t('widget.insights.adv.pitchPoorSub', 'Campsite estimate for the worst night: {drivers}. Check the Pitch Guide for storm-pitch and staking setup.', { drivers: _pitchParts.join(' · ') }),
+          severity: _night.score < 45 ? 'high' : 'med'
+        });
+      }
+    }
+
     // ── Seasonal / regional advisories (date-based, real) ───────────
     var now = new Date();
     var month = now.getMonth(); // 0–11
@@ -503,8 +644,12 @@
     // risks card, review dialog, or hero warning counts (user report:
     // "Golden hour light window" flagged as a MED risk).
     for (var si = 0; si < advisories.length; si++) {
+      // An explicitly-set severity (e.g. the poor-pitch advisory grades
+      // high/med by score) is honored; everything else classifies from its
+      // icon. Advice-only items and opportunities/tactical shifts are
+      // forced to 'low' so a benefit never reads as a yellow warning.
       advisories[si].severity = (advisories[si]._adviceOnly || advisories[si].isOpportunity || advisories[si].isTacticalShift)
-        ? 'low' : advisorySeverity(advisories[si].icon);
+        ? 'low' : (advisories[si].severity || advisorySeverity(advisories[si].icon));
       try { delete advisories[si]._adviceOnly; } catch (_) { advisories[si]._adviceOnly = null; }
     }
 

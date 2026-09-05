@@ -572,6 +572,62 @@ async function runTests() {
     t.assert(body.indexOf('Safe 85m') === -1, 'no fabricated creek distance caption');
   });
 
+  await tester.group('drawer grades the camp-hour slot (sunset+30\'), not the hot daytime peak', (t) => {
+    // Parity with the full modal + trip-score blend: the drawer's day chips
+    // must grade the night you pitch (nearest hourly row to sunset + 30')
+    // so a 38° afternoon never heat-dings a cool evening campout.
+    const at = function (h, m) { return new Date(2026, 7, 20, h, m || 0).getTime() / 1000; };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() {
+        return {
+          current: { wind: 8, windDeg: 90, gust: 12, temp: 38, rain: 5 },
+          days: [{
+            dt: at(0, 0),
+            current: { wind: 8, windDeg: 90, gust: 12, temp: 38, rain: 5 },
+            peak: { wind: 8, windDeg: 90, temp: 38, rain: 5 },
+            sunset: '20:00',
+            hourly: [
+              { dt: at(19), slot: { temp: 37, wind: 8, windDeg: 90, rain: 5 } },
+              { dt: at(20), slot: { temp: 18, wind: 8, windDeg: 90, rain: 5 } },
+              { dt: at(21), slot: { temp: 17, wind: 8, windDeg: 90, rain: 5 } }
+            ]
+          }]
+        };
+      } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    const scores = [];
+    const re = /pg-drawer-day-score\"[^>]*>(\d+)<\/span>/g;
+    let m;
+    while ((m = re.exec(body)) !== null) scores.push(m[1]);
+    t.assert(scores.length === 1, 'one drawer day chip found (got ' + JSON.stringify(scores) + ')');
+    t.assert(scores[0] === '100',
+      'cool 20:00 camp slot (18°) scores 100 — no heat ding from the 38° peak (got ' + JSON.stringify(scores) + ')');
+  });
+
+  await tester.group('shelter quick-selector: persisted state + staking accordion auto-opens', (t) => {
+    // User report: "the shelter grid doesn't seem to work". The click now
+    // (a) persists the selection so re-renders (day scrubber, rotation)
+    // keep it instead of resetting to Normal, and (b) auto-opens the
+    // staking accordion so picking a shelter has a visible effect (the
+    // kit summary was previously hidden in a collapsed section).
+    t.assert(/var _activeShelter = 'normal';/.test(mjsSrc),
+      'module shelter state declared with Normal default');
+    t.assert(/var on = s\.key === _activeShelter;/.test(mjsSrc),
+      'shelter picker keys the active class on _activeShelter (persisted)');
+    t.assert(/_activeShelter = btn\.getAttribute\('data-pg-shelter'\)/.test(mjsSrc),
+      'click handler writes _activeShelter from the clicked button');
+    t.assert(/accordion\.classList\.add\('open'\);/.test(mjsSrc),
+      'click auto-opens the staking accordion so the change is visible');
+    t.assert(/head\.setAttribute\('aria-expanded', 'true'\);/.test(mjsSrc),
+      'auto-open keeps aria-expanded in sync');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function() { return liveWeather(); } }

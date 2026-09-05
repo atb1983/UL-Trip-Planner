@@ -344,6 +344,39 @@ async function runTests() {
       'no weather-derived advisory when the weather plugin is off');
   });
 
+  await tester.group('standalone fallback: poor-pitch advisory mirrors the compact widget', (t) => {
+    // Without the InsightsWidget seam loaded, the full panel's local
+    // fallback must still surface the poor-pitch advisory (same gate,
+    // same camp-hour worst-night math, same i18n keys).
+    const at = function (h) { return new Date(2026, 7, 20, h, 0, 0).getTime() / 1000; };
+    const draft = { origin: 'Yosemite', startDate: '2026-08-20T08:00' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      weatherService: {
+        getWeatherData: function() {
+          return {
+            current: { wind: 8, temp: 20, rain: 5 },
+            days: [{
+              sunset: '20:00',
+              hourly: [{ dt: at(20), slot: { temp: 2, wind: 45, rain: 70 } }]
+            }]
+          };
+        }
+      }
+    });
+    sb.sandbox.window.atComputeLunarPhase = function () { return { phaseName: 'New Moon', illumination: 5 }; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
+    const listHtml = slot._textByFingerprint['#at-insp-insights-list'] || '';
+    t.assert(listHtml.indexOf('Poor pitch conditions') !== -1,
+      'fallback renders the poor-pitch advisory');
+    t.assert(/Poor pitch conditions.*\/100/.test(listHtml),
+      'advisory carries the score');
+    t.assert(listHtml.indexOf('wind 45 km/h') !== -1 && listHtml.indexOf('rain 70%') !== -1,
+      'advisory lists the driving factors');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
