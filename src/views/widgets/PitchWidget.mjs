@@ -124,6 +124,19 @@
     return true;
   }
 
+  // Overnight gate: Pitch Guide is overnight-only. A day trip has none of
+  // the standard overnight signals (explicit flag, durationDays > 1,
+  // durationHours >= 18, nights > 0).
+  function _pwIsOvernightTrip(draft) {
+    if (!draft) return false;
+    if (draft.isOvernight || draft.stayOvernight || draft.overnight) return true;
+    if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+    if (typeof draft.nights === 'number' && draft.nights > 0) return true;
+    if (typeof draft.durationDays === 'number' && draft.durationDays > 1) return true;
+    if (typeof draft.durationHours === 'number' && draft.durationHours >= 18) return true;
+    return false;
+  }
+
   // ── Multiday itinerary (weather-backed only) ──────────────────────
   var _pwActiveDay = 0;
 
@@ -607,19 +620,19 @@
     props = props || {};
     if (!slotEl) return;
 
+    // Pitch Guide is overnight-only: refuse to render on day trips.
+    var pwDraft = (typeof window !== 'undefined' && window.atReadTripDraft) ? window.atReadTripDraft() : null;
+    if (pwDraft && !_pwIsOvernightTrip(pwDraft)) {
+      slotEl.innerHTML = '';
+      return;
+    }
+
     var data = props.pitchData || _fetchPitchData(_pwActiveDay);
     var hasLiveData = data.hasWeather === true;
     var score = hasLiveData ? _computePitchScore(data) : null;
     var scoreColor = hasLiveData ? _scoreColor(score) : '#fbbf24';
     var scoreLabel = hasLiveData ? _scoreLabel(score) : _t('widget.pitch.demo.label', 'Demo data');
 
-    // Demo / API-key strategy: the score shown is only real when live
-    // weather backed it. When the provider key is missing or no live data
-    // came back, flip the badge to an honest amber "Demo data" label
-    // (user request: 'Limited data' reads as demo data — both demo states
-    // now share the same copy); the header badge becomes the setup entry
-    // point. Explicit `=== false` so a host-injected pitchData set that
-    // predates the hasWeather flag is never mislabeled as demo data.
     var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
     var badgeTxt = scoreLabel;
     var badgeBg = scoreColor + '20';
@@ -636,8 +649,6 @@
       }
     }
 
-    // Build header with live score badge (Demo data when the
-    // weather API isn't available — mirrors Insights/Score widgets).
     var metaHtml = '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;' + (demoReason === 'api-key' ? 'cursor:pointer;' : '') + '"' + badgeCtaAttrs + '>' + badgeTxt + '</span>';
     var headerHtml = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {
       titleId: 'pitch-widget-title',
@@ -674,8 +685,6 @@
       return;
     }
 
-    // Mini preview (collapsed state) — same honest badge so the collapsed
-    // card never claims a real quality grade without live weather.
     var miniPreviewHtml = '<div class="widget-mini-preview" style="gap:10px;">' +
       '<span style="font-size:20px;" aria-hidden="true">🏕️</span>' +
       '<span data-bind="pw-mini-score" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
@@ -683,8 +692,6 @@
       '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(data.windDirName) + '</span>' +
     '</div>';
 
-    // Main content (mockup card order: day scrubber → hero → mini
-    // campsite visual → quick actions)
     var days = _fetchPitchDays(data.weather, data.draft);
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay) +
@@ -697,12 +704,6 @@
       '</div>' +
       _renderMiniCampsite(data) +
       '<div class="pw-actions">' +
-        // Auto-Align + Drawer View were removed from the compact card (user
-        // requests): the mini campsite visual already renders the optimal
-        // heading statically (Auto-Align was a no-op re-mount), and tapping
-        // the card anywhere already opens the drawer subpanel (the Drawer
-        // button duplicated that). Full Guide stays — it opens the full
-        // Campsite Simulator inspector (PitchGuidePanel).
         '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">🏕️</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>' +
       '</div>';
 
@@ -713,8 +714,6 @@
         { labelledBy: 'pitch-widget-title' }
       );
 
-    // Canonical HeroRing seam: hydrate the ring with the actual score + color
-    // when the shared HeroRing component is loaded (index-shell include order).
     var ringEl = slotEl.querySelector('#pw-score');
     if (ringEl && typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
       window.HeroRing.sync(ringEl, score, {
@@ -725,10 +724,6 @@
       });
     }
 
-    // Click on the widget card opens the full Pitch Guide in a right-side
-    // subpanel overlay (does not replace the inspector beneath it).
-    // Generic pattern: any widget can call openWidgetSubPanel with its
-    // own mount/unmount functions.
     function openDrawer() {
       if (typeof window === 'undefined') return;
       if (typeof window.openWidgetSubPanel === 'function') {
@@ -753,7 +748,6 @@
       }
     }
 
-    // Day scrubber — selecting a day re-mounts with that day's conditions.
     var pwDayBtns = slotEl.querySelectorAll('[data-pw-day]');
     for (var pdi = 0; pdi < pwDayBtns.length; pdi++) {
       (function (btn) {
@@ -761,13 +755,13 @@
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
           _pwActiveDay = parseInt(btn.getAttribute('data-pw-day'), 10) || 0;
           mountPitchWidget(slotEl, props);
+          if (typeof btn.scrollIntoView === 'function') {
+            btn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
         });
       })(pwDayBtns[pdi]);
     }
 
-    // Full Guide — opens the full Campsite Simulator inspector panel
-    // (PitchGuidePanel, registered as 'pitch-guide' in index-shell.html).
-    // Falls back to the drawer subpanel when the panel isn't registered.
     function openFullGuide() {
       if (typeof window === 'undefined') return;
       if (typeof window.globalShowPanel === 'function') {
@@ -784,11 +778,6 @@
       });
     }
 
-    // (The Drawer View button was removed — the card click handler above
-    // already opens the same subpanel, so the button was redundant.)
-
-    // Keyboard-accessible setup CTA (repo a11y baseline — a clickable
-    // element must be operable by keyboard): opens the API-key config.
     if (demoReason === 'api-key') {
       var ctaEl = slotEl.querySelector('[data-bind="pw-demo-cta"]');
       if (ctaEl && typeof ctaEl.addEventListener === 'function') {

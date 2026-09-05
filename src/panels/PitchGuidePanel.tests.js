@@ -82,7 +82,7 @@ assert.match(cssSrc, /\.pg-overflow-item \{[\s\S]{0,400}margin: 0;/, 'overflow i
 const sandbox = {
   window: {
     atReadTripDraft: function () {
-      return { origin: 'Mount Whitney High Camp', startDate: '2026-08-22' };
+      return { origin: 'Mount Whitney High Camp', startDate: '2026-08-22', durationDays: 2 };
     },
     __tdWeatherService: {
       getWeatherData: function () {

@@ -115,7 +115,7 @@ function buildSandbox(opts) {
   opts = opts || {};
   const win = {
     console: console,
-    atReadTripDraft: opts.atReadTripDraft || function() { return null; },
+    atReadTripDraft: opts.atReadTripDraft || function() { return { origin: 'Test Camp', durationDays: 2 }; },
     atWxService: opts.atWxService,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
@@ -147,7 +147,7 @@ async function runTests() {
 
   await tester.group('mount renders the mockup drawer into the template body', (t) => {
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -162,7 +162,7 @@ async function runTests() {
 
   await tester.group('drawer interactive controls are emitted', (t) => {
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -192,7 +192,7 @@ async function runTests() {
       },
     };
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       // A legacy mock-serving service left on the raw seam — must NOT be read.
       weatherService: { getWeatherData: function () { legacyReads++; return null; } },
       atWxService: function () { return bridge; },
@@ -216,7 +216,7 @@ async function runTests() {
     // — the established .pg-full-modal, same as the AT sidebar tab).
     const build = function (opts) {
       const sb = buildSandbox(Object.assign({
-        atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+        atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
         weatherService: { getWeatherData: function() { return liveWeather(); } }
       }, opts || {}));
       sb.sandbox.window.pitchGuideOpenFullPanel = function () {};
@@ -236,7 +236,7 @@ async function runTests() {
 
     // (b) No-data state → CTA still present so the drawer can escalate.
     const empty = build({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: undefined
     });
     t.assert(empty.body.indexOf('data-pg-open-full') !== -1,
@@ -245,7 +245,7 @@ async function runTests() {
     // (c) Click on the CTA routes to the full-screen modal opener.
     const opened = [];
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     sb.sandbox.window.pitchGuideOpenFullPanel = function () { opened.push('open'); };
@@ -295,7 +295,7 @@ async function runTests() {
       return out;
     };
 
-    // (a) 1-day trip → one itinerary day (D1 only).
+    // (a) 1-day trip → pitch guide is hidden (overnight-only).
     const sb = buildSandbox({
       atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 1 }; },
       weatherService: { getWeatherData: function() {
@@ -308,9 +308,8 @@ async function runTests() {
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
-    t.assert(body.indexOf('data-pg-full-day="0"') !== -1, 'day 1 chip emitted');
-    t.assert(body.indexOf('data-pg-full-day="1"') === -1,
-      '1-day trip emits no Day 2 chip (got: ' + (body.match(/data-pg-full-day="/g) || []).length + ' chips)');
+    t.assert(body.indexOf('data-pg-full-day="0"') === -1,
+      '1-day trip hides the pitch guide (got: ' + (body.match(/data-pg-full-day="/g) || []).length + ' chips)');
 
     // (b) 2-day trip → two itinerary days.
     const sb2 = buildSandbox({
@@ -331,7 +330,7 @@ async function runTests() {
 
   await tester.group('mount fallback path fills the bare slot', (t) => {
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -342,7 +341,7 @@ async function runTests() {
 
   await tester.group('demo/API-key strategy: missing weather key inserts Add API key banner', (t) => {
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -361,7 +360,7 @@ async function runTests() {
   });
 
   await tester.group('demo/API-key strategy: no live data → banner without CTA', (t) => {
-    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
@@ -381,7 +380,7 @@ async function runTests() {
 
   await tester.group('demo/API-key strategy: live weather keeps no banner', (t) => {
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -398,7 +397,7 @@ async function runTests() {
     // call atComputeLunarPhase, even though it is on window.
     const calls = [];
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     sb.sandbox.window.localStorage = {
@@ -415,7 +414,7 @@ async function runTests() {
     // Plugin on → the moon factor is fetched for the sleep-quality score.
     const calls2 = [];
     const sb2 = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     sb2.sandbox.window.atComputeLunarPhase = function () { calls2.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
@@ -436,7 +435,7 @@ async function runTests() {
       'widget.pitch.stakingSpec': 'Especificaciones de estacas',
     };
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     sb.sandbox.window.globalT = function (k) { return esDict[k]; };
@@ -466,7 +465,7 @@ async function runTests() {
       days: [{ current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 } }]
     };
     const sbCalm = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return calm; } }
     });
     vm.runInContext(stripEsm(mjsSrc), sbCalm.sandbox);
@@ -484,7 +483,7 @@ async function runTests() {
       days: [{ current: { wind: 30, windDeg: 90, gust: 48, temp: 2, rain: 0 } }]
     };
     const sbWind = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return windy; } }
     });
     vm.runInContext(stripEsm(mjsSrc), sbWind.sandbox);
@@ -499,7 +498,7 @@ async function runTests() {
 
   await tester.group('Auto-Align button sits beside the orient slider strip', (t) => {
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -524,7 +523,7 @@ async function runTests() {
       'widget.pitch.adv.calm.desc': 'Condiciones estables: un montaje estándar con toda la altura es suficiente.',
     };
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 2 }; },
       weatherService: { getWeatherData: function() {
         return { current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 },
                  days: [{ current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 } }] };
@@ -544,7 +543,7 @@ async function runTests() {
 
   await tester.group('drawer honors each day\u2019s own moon and drops fabricated canvas labels', (t) => {
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 2 }; },
       weatherService: { getWeatherData: function() { return liveWeather(); } }
     });
     sb.sandbox.window.atComputeLunarPhase = function (d) {
@@ -578,7 +577,7 @@ async function runTests() {
     // so a 38° afternoon never heat-dings a cool evening campout.
     const at = function (h, m) { return new Date(2026, 7, 20, h, m || 0).getTime() / 1000; };
     const sb = buildSandbox({
-      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
       weatherService: { getWeatherData: function() {
         return {
           current: { wind: 8, windDeg: 90, gust: 12, temp: 38, rain: 5 },

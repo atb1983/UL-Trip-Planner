@@ -672,6 +672,17 @@ function atIsPluginEnabled(id) {
   return true;
 }
 
+// Overnight detection (mirrors GearPackCore + TripOpportunityEngine).
+function _atIsOvernightTrip(draft) {
+  if (!draft) return false;
+  if (draft.isOvernight || draft.stayOvernight || draft.overnight) return true;
+  if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+  if (typeof draft.nights === 'number' && draft.nights > 0) return true;
+  if (typeof draft.durationDays === 'number' && draft.durationDays > 1) return true;
+  if (typeof draft.durationHours === 'number' && draft.durationHours >= 18) return true;
+  return false;
+}
+
 // ── AT-2: Hero banner (Option A — compact, ~132px) ──────────────────
 // Three compact rows: identity+weather+score (Row 1), info pills (Row 2),
 // flat roadmap chips icon+label+badge (Row 3). No card body, no CTA buttons.
@@ -4543,7 +4554,18 @@ function atSlotPluginHidden(slotId, vis) {
   // gates the slot in every arrange/layout/filter path (catalogue + registry
   // meta pluginId 'pitch'). Disabling weather only degrades the widget to
   // sample data — it does not hide the slot.
-  if (slotId === 'slot-pitch-at') return !atIsPluginEnabled('pitch');
+  if (slotId === 'slot-pitch-at') {
+    if (!atIsPluginEnabled('pitch')) return true;
+    // Pitch Guide is overnight-only: hide the widget slot on day trips
+    // (the rail tab is also hidden in RailMounts.mjs).
+    try {
+      if (typeof window !== 'undefined' && typeof window.atReadTripDraft === 'function') {
+        var draft = window.atReadTripDraft();
+        if (draft && !_atIsOvernightTrip(draft)) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
   // Trip Score is insights-owned (user request 2026-08): the score derives
   // from the same advisories as Trip Insights & Warnings, so the `insights`
   // plugin toggle is the single gate (catalogue + registry meta pluginId

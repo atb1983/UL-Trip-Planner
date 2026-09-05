@@ -72,6 +72,18 @@ function _pgT(key, fallback, vars) {
   return s;
 }
 
+// Overnight gate: Pitch Guide is overnight-only. A day trip has none of
+// the standard overnight signals (mirrors GearPackCore + RailMounts).
+function _pgIsOvernightTrip(draft) {
+  if (!draft) return false;
+  if (draft.isOvernight || draft.stayOvernight || draft.overnight) return true;
+  if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+  if (typeof draft.nights === 'number' && draft.nights > 0) return true;
+  if (typeof draft.durationDays === 'number' && draft.durationDays > 1) return true;
+  if (typeof draft.durationHours === 'number' && draft.durationHours >= 18) return true;
+  return false;
+}
+
 // ── Canonical pitch scorer ────────────────────────────────────────
 // Mirrors the widget/full scorers. When the shared window bridge is
 // loaded (PitchWidget exposes `window._computePitchScore`), prefer it so
@@ -1602,19 +1614,19 @@ function _pgSetTentRotation(slotEl, deg) {
   var anchor = _pgTentAnchor();
 
   var tent = slotEl.querySelector('#pgInteractiveTent');
-  if (tent) tent.setAttribute('transform', 'translate(' + anchor.x + ', ' + anchor.y + ') rotate(' + _activeRotation + ')');
+  if (tent) tent.style.transform = 'translate(' + anchor.x + ', ' + anchor.y + ') rotate(' + _activeRotation + ')';
 
   var radDoor = (_activeRotation - 90) * Math.PI / 180;
   var doorX = anchor.x + Math.cos(radDoor) * 85;
   var doorY = anchor.y + Math.sin(radDoor) * 85;
   var doorAnnot = slotEl.querySelector('#pgAnnotDoor');
-  if (doorAnnot) doorAnnot.setAttribute('transform', 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')');
+  if (doorAnnot) doorAnnot.style.transform = 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')';
 
   var radWind = (_activeRotation + 90) * Math.PI / 180;
   var windX = anchor.x + Math.cos(radWind) * 85;
   var windY = anchor.y + Math.sin(radWind) * 85;
   var windAnnot = slotEl.querySelector('#pgAnnotWindward');
-  if (windAnnot) windAnnot.setAttribute('transform', 'translate(' + windX.toFixed(1) + ', ' + windY.toFixed(1) + ')');
+  if (windAnnot) windAnnot.style.transform = 'translate(' + windX.toFixed(1) + ', ' + windY.toFixed(1) + ')';
 
   var slider = slotEl.querySelector('#pgAngleSlider');
   if (slider) slider.value = _activeRotation;
@@ -1637,14 +1649,22 @@ function _pgSetTentRotation(slotEl, deg) {
 // ── Mount / unmount ───────────────────────────────────────────────
 function pitchGuidePanelMount(slotEl, props) {
   if (!slotEl) return;
-  var days = _pgGetItineraryDays();
-  if (!days.hasLive || !days.length) {
-    slotEl.innerHTML = _pgBuildHtml();
+
+  // Pitch Guide is overnight-only: refuse to render on day trips.
+  var pgDraft = (typeof window !== 'undefined' && window.atReadTripDraft) ? window.atReadTripDraft() : null;
+  if (pgDraft && !_pgIsOvernightTrip(pgDraft)) {
+    slotEl.innerHTML = '';
     return;
   }
-  // First-open defaults derive from the trip's data, not hardcoded values:
-  // rotation = the active day's optimal heading, time = the site's camp
-  // hour (sunset + 30 min). User input afterwards is always preserved.
+
+  var days = _pgGetItineraryDays();
+  if (!days.hasLive || !days.length) {
+    slotEl.innerHTML = '<div class="pg-panel-wrap pg-no-data" role="status" aria-live="polite">' +
+      '<div class="pg-empty-title">' + _pgEsc(_pgT('widget.pitch.noData.title', 'Live pitch conditions unavailable')) + '</div>' +
+      '<div class="pg-empty-body">' + _pgEsc(_pgT('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.')) + '</div>' +
+    '</div>';
+    return;
+  }
   if (_activeDayIndex >= days.length) _activeDayIndex = 0;
   if (!_pgRotationInitialized) {
     _activeRotation = days[_activeDayIndex].optimalHeading;
@@ -1663,15 +1683,15 @@ function pitchGuidePanelMount(slotEl, props) {
       dayTabs[idx].addEventListener('click', function () {
         _activeDayIndex = idx;
         _activeRotation = days[idx].optimalHeading;
-        // Until the user picks a time themselves, each day opens at that
-        // day's own camp hour (its real sunset + 30 min).
         if (!_pgTimeUserTouched) _activeTimeOfDay = _pgCampHour(days[idx]);
         pitchGuidePanelMount(slotEl, props);
+        var activeCard = slotEl.querySelector('[data-pg-day="' + idx + '"]');
+        if (activeCard && typeof activeCard.scrollIntoView === 'function') {
+          activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       });
     })(i);
   }
-
-  // Shelter picker
   var shelterSelect = slotEl.querySelector('#pgShelterSelect');
   if (shelterSelect) {
     shelterSelect.addEventListener('change', function (e) {

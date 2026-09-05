@@ -325,7 +325,7 @@ function _injectActiveTripStyles() {
     // read as the same chrome family (user request: match the briefing).
     '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:8px; }' +
     '.atf-title .emoji { font-size:16px; line-height:1; }' +
-    '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; }' +
+    '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; min-height:26px; box-sizing:border-box; }' +
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
     
@@ -1200,6 +1200,41 @@ function mountActiveTripFull(slotEl, props) {
   // card never shows planner data for a surface the plugin doesn't provide
   // (user request).
   var hydrationOn = _pluginEnabled('hydration');
+  // Journal quick-log tab: read the shared journal state for completion + moments.
+  var _jState = null;
+  var _jDayData = {};
+  var _jMoments = [];
+  var _jCompleted = 0;
+  var _jTotal = 9;
+  if (journalOn && typeof window !== 'undefined') {
+    try {
+      if (window.JournalService && typeof window.JournalService.readJournalState === 'function') {
+        _jState = window.JournalService.readJournalState();
+      } else if (window.localStorage) {
+        var _raw = window.localStorage.getItem('td_active_trip_journal');
+        if (_raw) _jState = JSON.parse(_raw);
+      }
+    } catch (_) {}
+    if (_jState && _jState.days) {
+      var _jDayKey = _jState.activeDay || 'D0';
+      _jDayData = (_jState.days && _jState.days[_jDayKey]) || {};
+      _jMoments = Array.isArray(_jDayData.moments) ? _jDayData.moments : [];
+      // Evaluate section completion (mirrors JournalFullWidget._evaluateSectionsStatus)
+      var _jFmt = function (v) { if (v === '' || v == null) return null; var n = parseFloat(String(v).replace(/[^0-9.-]/g, '').trim()); return isNaN(n) ? null : n; };
+      var _js = [
+        !!(_jDayData.rating > 0 || _jDayData.mood || _jDayData.sleep || _jDayData.energy),
+        !!(_jFmt(_jDayData.distance) != null || _jFmt(_jDayData.elevation) != null || _jFmt(_jDayData.movingTime) != null),
+        !!(_jMoments.length > 0),
+        !!(_jDayData.crewMorale || _jDayData.crewNotes),
+        !!(_jDayData.notes && _jDayData.notes.trim().length > 0),
+        !!(_jDayData.actualCondition || _jDayData.weatherNotes || _jFmt(_jDayData.actualMinTemp) != null || _jFmt(_jDayData.actualMaxTemp) != null),
+        !!(_jFmt(_jDayData.plannedWeight) != null || _jFmt(_jDayData.actualWeight) != null || _jDayData.gearNotes),
+        !!(_jFmt(_jDayData.waterConsumed) != null || _jFmt(_jDayData.electrolytes) != null || _jDayData.hydrationNotes)
+      ];
+      _jCompleted = _js.filter(Boolean).length;
+      _jTotal = _js.length;
+    }
+  }
   var cs = _getConfirm();
   var wData = _getWeather();
   var route = _getRoute();
@@ -1271,6 +1306,56 @@ function mountActiveTripFull(slotEl, props) {
   var routeBadge = routeDist != null
     ? '📍 ' + routeDist.toFixed(1) + ' km' + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
     : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
+
+  // ── Active-leg companion: check-in progress + next waypoint ────────
+  var _routeKey = (draft && draft.routeId) ? String(draft.routeId) : 'default';
+  var _wpCheckins = [];
+  if (typeof window !== 'undefined' && window.WaypointCheckins && window.localStorage) {
+    try { _wpCheckins = window.WaypointCheckins.loadCheckins(window.localStorage, _routeKey); } catch (_) {}
+  }
+  var _checkedIds = {};
+  for (var _ci = 0; _ci < _wpCheckins.length; _ci++) {
+    if (_wpCheckins[_ci] && _wpCheckins[_ci].wpId) _checkedIds[_wpCheckins[_ci].wpId] = true;
+  }
+  var _checkedCount = Object.keys(_checkedIds).length;
+  var _totalWps = routeWps.length;
+  var _progressPct = _totalWps > 0 ? Math.round((_checkedCount / _totalWps) * 100) : 0;
+  // Find current (first unchecked) waypoint index
+  var _currentWpIdx = -1;
+  for (var _wi = 0; _wi < _totalWps; _wi++) {
+    var _wpId = (_routeKey ? _routeKey + '-' : '') + _wi;
+    if (!_checkedIds[_wpId] && !_checkedIds['wp-' + _wi]) {
+      _currentWpIdx = _wi;
+      break;
+    }
+  }
+  if (_currentWpIdx === -1 && _totalWps > 0) _currentWpIdx = _totalWps - 1;
+  // Leg distance (cumulative from route dist or haversine)
+  var _legDistances = [];
+  if (routeDist != null && _totalWps > 1) {
+    // Distribute total distance proportionally by haversine segments
+    var _segDists = [0];
+    var _totalHav = 0;
+    for (var _si = 1; _si < _totalWps; _si++) {
+      var _sa = routeWps[_si - 1], _sb = routeWps[_si];
+      var _sd = 0;
+      if (_sa && _sb && _sa.lat != null && _sa.lon != null && _sb.lat != null && _sb.lon != null) {
+        var _dLat = (_sb.lat - _sa.lat) * Math.PI / 180;
+        var _dLon = (_sb.lon - _sa.lon) * Math.PI / 180;
+        var _a = Math.sin(_dLat / 2) * Math.sin(_dLat / 2) + Math.cos(_sa.lat * Math.PI / 180) * Math.cos(_sb.lat * Math.PI / 180) * Math.sin(_dLon / 2) * Math.sin(_dLon / 2);
+        _sd = 6371 * 2 * Math.atan2(Math.sqrt(_a), Math.sqrt(1 - _a));
+      }
+      _segDists.push(_sd);
+      _totalHav += _sd;
+    }
+    var _cum = 0;
+    for (var _di = 0; _di < _totalWps; _di++) {
+      if (_di > 0) _cum += _segDists[_di];
+      _legDistances.push(_totalHav > 0 ? (_cum / _totalHav) * routeDist : (_di > 0 ? routeDist / _totalWps * _di : 0));
+    }
+  } else {
+    for (var _ei = 0; _ei < _totalWps; _ei++) _legDistances.push(null);
+  }
 
   // ── Trip-status summary (user request) ─────────────────────────────
   // Pre-deploy: countdown to startDate + itinerary meta chips. Active:
@@ -1576,6 +1661,7 @@ function mountActiveTripFull(slotEl, props) {
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">📋 Briefing</button>' +
         (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">' + (state === 'active' ? '⚖️ Dead Weight' : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : '🎒 Gear Pack')) + '</button>' : '') +
         (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' : '') +
+        (journalOn ? '<button type="button" class="atf-tab" data-atf-tab="quicklog">📓 Quick Log</button>' : '') +
       '</div>' +
 
       // Body Panes
@@ -1695,19 +1781,166 @@ function mountActiveTripFull(slotEl, props) {
             ))) +
         '</div>' +
 
-        // TAB 3: ROUTE & WAYPOINTS (real route waypoints)
+        // TAB 3: ROUTE ACTIVE LEG COMPANION (progress + next waypoint + check-in)
         '<div class="atf-tab-pane" id="atf-pane-route">' +
-          '<div class="atf-map-wrap">' +
-            (routeMapSvgHtml || routeMapFallbackHtml) +
-            '<div class="atf-map-badge">' + _esc(routeBadge) + '</div>' +
-          '</div>' +
+          (state === 'active' ? (
+            // ── Active state: progress + next waypoint + check-in ────
+            // Route progress bar
+            '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
+              '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                '<span style="font-size:11px; font-weight:700; color:#fff;">Route Progress</span>' +
+                '<span style="font-size:10px; font-weight:800; color:' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + ';">' + _checkedCount + '/' + _totalWps + ' waypoints</span>' +
+              '</div>' +
+              '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
+                '<div style="height:100%; width:' + _progressPct + '%; background:linear-gradient(90deg,#06b6d4,' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + '); border-radius:99px; transition:width 0.3s ease;"></div>' +
+              '</div>' +
+              (routeDist != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + routeDist.toFixed(1) + ' km total' + (_legDistances[_currentWpIdx] != null ? ' · ' + (routeDist - _legDistances[_currentWpIdx]).toFixed(1) + ' km done' : '') + '</div>' : '') +
+            '</div>' +
 
-          '<div style="font-size:11.5px; font-weight:700; color:#fff; margin-bottom:2px;">📍 Route Waypoints</div>' +
-          routeWpsHtml +
+            // Next waypoint card
+            (_currentWpIdx >= 0 && _currentWpIdx < _totalWps ? (function () {
+              var _nwp = routeWps[_currentWpIdx];
+              var _nwpDist = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
+                ? _legDistances[_currentWpIdx] - _legDistances[_currentWpIdx - 1]
+                : null;
+              var _nwpCumDist = _legDistances[_currentWpIdx];
+              var _prevElev = _currentWpIdx > 0 && routeWps[_currentWpIdx - 1] && routeWps[_currentWpIdx - 1].elev != null ? routeWps[_currentWpIdx - 1].elev : null;
+              var _nwpElevDiff = (_nwp.elev != null && _prevElev != null) ? Math.round(_nwp.elev - _prevElev) : null;
+              var _isLast = _currentWpIdx === _totalWps - 1;
+              var _typeLabel = _currentWpIdx === 0 ? 'Start' : (_isLast ? 'Destination' : 'Stop');
+              var _typeIco = _currentWpIdx === 0 ? '🅰️' : (_isLast ? '🏁' : '📍');
+              return '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
+                '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
+                  '<span style="font-size:13px;">' + _typeIco + '</span>' +
+                  '<div>' +
+                    '<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7;">Next: ' + _esc(_typeLabel) + '</div>' +
+                    '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nwp.name) + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div style="display:flex; gap:12px; flex-wrap:wrap;">' +
+                  (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _nwpDist.toFixed(1) + '</span> km to go</div>' : '') +
+                  (_nwpCumDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _nwpCumDist.toFixed(1) + '</span> km total</div>' : '') +
+                  (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _nwpElevDiff + '</span> m elev</div>' : '') +
+                  (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + Math.round(_nwp.elev) + '</span> m elev</div>' : '') +
+                '</div>' +
+              '</div>';
+            })() : '') +
+
+            // Check-in button
+            (_currentWpIdx >= 0 && _currentWpIdx < _totalWps ?
+              '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
+                'style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
+                '✅ Check In: ' + _esc(routeWps[_currentWpIdx].name) +
+              '</button>' : '') +
+
+            // Waypoint timeline
+            '<div style="margin-top:10px; display:flex; flex-direction:column; gap:0;">' +
+              (function () {
+                var _tml = '';
+                for (var _ti = 0; _ti < _totalWps; _ti++) {
+                  var _tw = routeWps[_ti];
+                  var _isFirst = _ti === 0;
+                  var _isLastT = _ti === _totalWps - 1;
+                  var _isCurrent = _ti === _currentWpIdx;
+                  var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti];
+                  var _dotColor = _isDone ? '#10b981' : (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.15)');
+                  var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
+                  var _ico = _isFirst ? '🅰️' : (_isLastT ? '🏁' : '📍');
+                  var _dist = _legDistances[_ti] != null && _legDistances[_ti - 1] != null
+                    ? (_legDistances[_ti] - _legDistances[_ti - 1]).toFixed(1) + ' km'
+                    : (_legDistances[_ti] != null && _ti === 0 ? '0 km' : '');
+                  _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
+                    '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
+                      '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
+                      (_ti < _totalWps - 1 ? '<div style="width:2px; flex:1; background:' + _lineColor + '; margin:2px 0;"></div>' : '') +
+                    '</div>' +
+                    '<div style="padding-bottom:8px; min-width:0;">' +
+                      '<div style="display:flex; align-items:center; gap:5px;">' +
+                        '<span style="font-size:10px;">' + _ico + '</span>' +
+                        '<span style="font-size:10.5px; font-weight:' + (_isCurrent ? '800' : '600') + '; color:' + (_isCurrent ? '#fff' : (_isDone ? '#10b981' : '#94a3b8')) + ';">' + _esc(_tw.name) + '</span>' +
+                        (_isDone ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
+                      '</div>' +
+                      '<div style="font-size:9px; color:#64748b; margin-top:1px;">' +
+                        _dist +
+                        (_tw.elev != null ? ' · ' + Math.round(_tw.elev) + ' m' : '') +
+                      '</div>' +
+                    '</div>' +
+                  '</div>';
+                }
+                return _tml;
+              })() +
+            '</div>'
+
+          ) : (
+            // ── Pre-deploy / Complete: full route itinerary ──────────
+            '<div style="display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px;">' +
+              '<span style="font-size:15px;">🗺️</span>' +
+              '<div>' +
+                '<div style="font-size:11px; font-weight:700; color:#fff;">' + _esc(routeBadge) + '</div>' +
+                '<div style="font-size:9.5px; color:#94a3b8; margin-top:1px;">' +
+                  (state === 'complete' ? 'Trip complete' : 'Full route itinerary') +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            routeWpsHtml
+          )) +
         '</div>' +
 
         // (TAB 4 removed — conditions, hazards + notes live in the briefing
         // pane above; weather detail stays in the forecast surfaces.)
+
+        // TAB 5: QUICK LOG — mini journal moments + completion
+        (journalOn ? '<div class="atf-tab-pane" id="atf-pane-quicklog">' +
+          // Completion ring
+          '<div style="display:flex; align-items:center; gap:14px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
+            '<div style="position:relative; width:52px; height:52px; flex-shrink:0;">' +
+              '<svg viewBox="0 0 36 36" style="width:100%; height:100%; transform:rotate(-90deg);">' +
+                '<circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5"/>' +
+                '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + (_jCompleted === _jTotal ? '#10b981' : '#06b6d4') + '" stroke-width="2.5" stroke-dasharray="' + (_jCompleted / _jTotal * 100) + ' 100" stroke-linecap="round"/>' +
+              '</svg>' +
+              '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;">' + _jCompleted + '/' + _jTotal + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div style="font-size:11px; font-weight:700; color:#fff;">Day Readiness</div>' +
+              '<div style="font-size:10px; color:#94a3b8; margin-top:2px;">' +
+                (_jCompleted === _jTotal ? 'All sections logged ✓' : (_jCompleted > 0 ? (_jTotal - _jCompleted) + ' sections remaining' : 'Start logging your day')) +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          // Moments list
+          '<div style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.5px; margin-top:4px;">Moments (' + _jMoments.length + ')</div>' +
+          '<div id="atf-ql-moments" style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">' +
+            (_jMoments.length === 0
+              ? '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No moments yet. Add one below.</div>'
+              : (function () {
+                  var h = '';
+                  var start = Math.max(0, _jMoments.length - 5);
+                  for (var qi = start; qi < _jMoments.length; qi++) {
+                    var qm = _jMoments[qi];
+                    h += '<div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px;">' +
+                      '<span style="flex-shrink:0;">' + _esc(qm.icon || '📍') + '</span>' +
+                      '<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + _esc(qm.text || '') + '</span>' +
+                      '<span style="flex-shrink:0; font-size:9px; color:var(--text-tertiary,#64748b); font-family:monospace;">' + _esc(qm.time || '') + '</span>' +
+                    '</div>';
+                  }
+                  return h;
+                })()) +
+          '</div>' +
+
+          // Add moment input
+          '<div style="display:flex; gap:6px; margin-top:4px;">' +
+            '<input type="text" id="atf-ql-input" placeholder="Log a moment..." ' +
+              'style="flex:1; min-width:0; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit;" />' +
+            '<button type="button" id="atf-ql-add" ' +
+              'style="flex-shrink:0; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer;">+ Add</button>' +
+          '</div>' +
+
+          // Open full journal CTA
+          '<button type="button" id="atf-ql-open-journal" ' +
+            'style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
+            '📓 Open Full Journal →</button>' +
+        '</div>' : '') +
 
       '</div>' +
 
@@ -1802,6 +2035,108 @@ function mountActiveTripFull(slotEl, props) {
       var t = slotEl.querySelector('[data-atf-tab="route"]');
       if (t) t.click();
     });
+  }
+
+  // ── Route tab: check-in button ─────────────────────────────────────
+  if (tabRouteOn) {
+    var checkinBtn = slotEl.querySelector('#atf-route-checkin');
+    if (checkinBtn && checkinBtn.addEventListener) {
+      checkinBtn.addEventListener('click', function () {
+        var wpIdx = parseInt(checkinBtn.getAttribute('data-atf-wp-idx'), 10);
+        if (isNaN(wpIdx) || wpIdx < 0 || wpIdx >= routeWps.length) return;
+        var wpId = (_routeKey ? _routeKey + '-' : '') + wpIdx;
+        var now = Date.now();
+        var wp = routeWps[wpIdx];
+        var rec = { wpId: wpId, routeKey: _routeKey, timestamp: now };
+        if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+          rec.lat = wp.lat;
+          rec.lon = wp.lon;
+        }
+        try {
+          if (typeof window !== 'undefined' && window.WaypointCheckins && window.localStorage) {
+            var existing = window.WaypointCheckins.loadCheckins(window.localStorage, _routeKey);
+            var updated = window.WaypointCheckins.recordCheckin(existing, rec);
+            window.WaypointCheckins.saveCheckins(updated, window.localStorage);
+          }
+        } catch (_) {}
+        // Toast
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            window.globalShowToast('✅ Checked in: ' + (wp ? wp.name : 'Waypoint ' + (wpIdx + 1)), 'success');
+          }
+        } catch (_) {}
+        // Re-mount to reflect updated progress
+        if (typeof mountActiveTripFull === 'function') {
+          mountActiveTripFull(slotEl, props);
+        }
+      });
+    }
+  }
+
+  // ── Quick Log tab: add moment + open full journal ───────────────────
+  if (journalOn) {
+    var qlInput = slotEl.querySelector('#atf-ql-input');
+    var qlAddBtn = slotEl.querySelector('#atf-ql-add');
+    var qlOpenBtn = slotEl.querySelector('#atf-ql-open-journal');
+
+    function _qlAddMoment() {
+      if (!qlInput) return;
+      var text = (qlInput.value || '').trim();
+      if (!text) return;
+      // Read fresh state to avoid stale closures
+      var freshState = null;
+      try {
+        if (window.JournalService && typeof window.JournalService.readJournalState === 'function') {
+          freshState = window.JournalService.readJournalState();
+        } else if (window.localStorage) {
+          var raw = window.localStorage.getItem('td_active_trip_journal');
+          if (raw) freshState = JSON.parse(raw);
+        }
+      } catch (_) {}
+      if (!freshState || !freshState.days) return;
+      var dayKey = freshState.activeDay || 'D0';
+      if (!freshState.days[dayKey]) freshState.days[dayKey] = {};
+      var dd = freshState.days[dayKey];
+      if (!Array.isArray(dd.moments)) dd.moments = [];
+      var now = new Date();
+      var timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      dd.moments.push({ id: 'ql-' + Date.now(), time: timeStr, icon: '📍', text: text });
+      // Persist
+      try {
+        if (window.JournalService && typeof window.JournalService.saveJournalState === 'function') {
+          window.JournalService.saveJournalState(freshState);
+        } else if (window.localStorage) {
+          freshState.version = freshState.version || 1;
+          window.localStorage.setItem('td_active_trip_journal', JSON.stringify(freshState));
+        }
+      } catch (_) {}
+      // Dispatch event so the companion updates
+      try { window.dispatchEvent(new CustomEvent('journal:saved', { detail: { day: dayKey, data: dd } })); } catch (_) {}
+      qlInput.value = '';
+      // Re-mount the widget to reflect the new moment in the list
+      if (typeof mountActiveTripFull === 'function') {
+        mountActiveTripFull(slotEl, props);
+      }
+    }
+
+    if (qlAddBtn && qlAddBtn.addEventListener) {
+      qlAddBtn.addEventListener('click', _qlAddMoment);
+    }
+    if (qlInput && qlInput.addEventListener) {
+      qlInput.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Enter') { e.preventDefault(); _qlAddMoment(); }
+      });
+    }
+    if (qlOpenBtn && qlOpenBtn.addEventListener) {
+      qlOpenBtn.addEventListener('click', function () {
+        // Switch to journal rail tab / open the journal panel
+        if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openPanel === 'function') {
+          try { window.globalRightInspector.openPanel('journal'); } catch (_) {}
+        } else if (typeof window !== 'undefined' && typeof window.atRoutePanelToSideInspector === 'function') {
+          try { window.atRoutePanelToSideInspector('journal'); } catch (_) {}
+        }
+      });
+    }
   }
 
   // Go/No-Go Pillar Tooltips (real values — no fabricated telemetry)

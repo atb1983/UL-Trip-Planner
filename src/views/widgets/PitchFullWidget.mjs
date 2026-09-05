@@ -52,6 +52,18 @@
     return true;
   }
 
+  // Overnight gate: Pitch Guide is overnight-only. A day trip has none of
+  // the standard overnight signals.
+  function _pfIsOvernightTrip(draft) {
+    if (!draft) return false;
+    if (draft.isOvernight || draft.stayOvernight || draft.overnight) return true;
+    if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+    if (typeof draft.nights === 'number' && draft.nights > 0) return true;
+    if (typeof draft.durationDays === 'number' && draft.durationDays > 1) return true;
+    if (typeof draft.durationHours === 'number' && draft.durationHours >= 18) return true;
+    return false;
+  }
+
   // ─── Wind direction helpers ─────────────────────────────────────
   var WIND_DIR_NAMES = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
     'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -607,16 +619,7 @@
 
           // Dynamic shelter unit (rotates with the heading)
           '<g class="pg-drawer-tent" data-pg-tent transform="translate(200, 155) rotate(' + rot + ')">' +
-            '<polygon points="-20,-28 8,-28 12,28 -20,28" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>' +
-            '<rect x="-16" y="-24" width="16" height="48" rx="2" fill="rgba(6, 182, 212, 0.3)"/>' +
-            '<polygon points="-26,-34 0,-46 26,-34 32,0 26,34 -26,34 -32,0" fill="rgba(6, 182, 212, 0.3)" stroke="#06b6d4" stroke-width="1.5"/>' +
-            '<line x1="0" y1="-4" x2="-26" y2="-34" stroke="#22d3ee" stroke-width="1"/>' +
-            '<line x1="0" y1="-4" x2="0" y2="-46" stroke="#22d3ee" stroke-width="1.5"/>' +
-            '<line x1="0" y1="-4" x2="26" y2="-34" stroke="#22d3ee" stroke-width="1"/>' +
-            '<line x1="0" y1="-4" x2="26" y2="34" stroke="#22d3ee" stroke-width="1.5"/>' +
-            '<line x1="0" y1="-4" x2="-26" y2="34" stroke="#22d3ee" stroke-width="1.5"/>' +
-            '<circle cx="0" cy="-4" r="3.5" fill="#0891b2" stroke="#ffffff" stroke-width="1"/>' +
-            '<line x1="0" y1="-46" x2="0" y2="-60" stroke="#22d3ee" stroke-width="2" marker-end="url(#' + doorMark + ')"/>' +
+            _shelterSvgInner(_activeShelter, doorMark) +
           '</g>' +
 
           // Upright door annotation (tracks the rotated door)
@@ -646,6 +649,57 @@
     { key: 'big', ico: '🏕️', tkey: 'widget.pitch.full.shelter.big', fb: 'Big Dome' }
   ];
 
+  // ─── Shelter-specific tent SVG (top-down view) ──────────────────
+  // Each shelter type renders a distinct footprint so the canvas
+  // provides immediate visual feedback when the picker is used.
+  function _shelterSvgInner(key, doorMark) {
+    if (key === 'bivy') {
+      // Bivy sack — small, narrow rectangular profile
+      return '<polygon points="-8,-18 8,-18 10,18 -10,18" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>' +
+        '<rect x="-6" y="-14" width="12" height="28" rx="2" fill="rgba(168, 162, 212, 0.3)"/>' +
+        '<line x1="0" y1="-4" x2="0" y2="-18" stroke="#a78bfa" stroke-width="1.5"/>' +
+        '<circle cx="0" cy="-4" r="2.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1"/>' +
+        '<line x1="0" y1="-18" x2="0" y2="-30" stroke="#a78bfa" stroke-width="2" marker-end="url(#' + doorMark + ')"/>';
+    }
+    if (key === 'tarp') {
+      // Tarp — wide A-frame, two trekking-pole peaks
+      return '<polygon points="-30,-18 0,-28 30,-18 24,22 -24,22" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>' +
+        '<polygon points="-28,-16 0,-26 28,-16 22,20 -22,20" fill="rgba(251, 191, 36, 0.2)" stroke="#fbbf24" stroke-width="1.5"/>' +
+        '<line x1="-18" y1="-8" x2="-18" y2="-22" stroke="#fbbf24" stroke-width="1.5"/>' +
+        '<line x1="18" y1="-8" x2="18" y2="-22" stroke="#fbbf24" stroke-width="1.5"/>' +
+        '<circle cx="-18" cy="-8" r="2" fill="#f59e0b" stroke="#ffffff" stroke-width="1"/>' +
+        '<circle cx="18" cy="-8" r="2" fill="#f59e0b" stroke="#ffffff" stroke-width="1"/>' +
+        '<line x1="0" y1="-4" x2="0" y2="-28" stroke="#fbbf24" stroke-width="1"/>' +
+        '<line x1="0" y1="-28" x2="0" y2="-42" stroke="#fbbf24" stroke-width="2" marker-end="url(#' + doorMark + ')"/>';
+    }
+    if (key === 'big') {
+      // Big geodesic dome — larger, more struts, DAC poles
+      return '<polygon points="-28,-36 12,-36 16,36 -28,36" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>' +
+        '<rect x="-22" y="-32" width="22" height="64" rx="2" fill="rgba(6, 182, 212, 0.3)"/>' +
+        '<polygon points="-34,-42 0,-56 34,-42 40,0 34,42 -34,42 -40,0" fill="rgba(6, 182, 212, 0.25)" stroke="#06b6d4" stroke-width="1.5"/>' +
+        '<line x1="0" y1="-4" x2="-34" y2="-42" stroke="#22d3ee" stroke-width="1"/>' +
+        '<line x1="0" y1="-4" x2="0" y2="-56" stroke="#22d3ee" stroke-width="1.5"/>' +
+        '<line x1="0" y1="-4" x2="34" y2="-42" stroke="#22d3ee" stroke-width="1"/>' +
+        '<line x1="0" y1="-4" x2="34" y2="42" stroke="#22d3ee" stroke-width="1.5"/>' +
+        '<line x1="0" y1="-4" x2="-34" y2="42" stroke="#22d3ee" stroke-width="1.5"/>' +
+        '<line x1="-34" y1="-42" x2="34" y2="42" stroke="#22d3ee" stroke-width="0.7" stroke-dasharray="3 2"/>' +
+        '<line x1="34" y1="-42" x2="-34" y2="42" stroke="#22d3ee" stroke-width="0.7" stroke-dasharray="3 2"/>' +
+        '<circle cx="0" cy="-4" r="4" fill="#0891b2" stroke="#ffffff" stroke-width="1"/>' +
+        '<line x1="0" y1="-56" x2="0" y2="-70" stroke="#22d3ee" stroke-width="2" marker-end="url(#' + doorMark + ')"/>';
+    }
+    // Normal (Lanshan) — default geodesic dome
+    return '<polygon points="-20,-28 8,-28 12,28 -20,28" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>' +
+      '<rect x="-16" y="-24" width="16" height="48" rx="2" fill="rgba(6, 182, 212, 0.3)"/>' +
+      '<polygon points="-26,-34 0,-46 26,-34 32,0 26,34 -26,34 -32,0" fill="rgba(6, 182, 212, 0.3)" stroke="#06b6d4" stroke-width="1.5"/>' +
+      '<line x1="0" y1="-4" x2="-26" y2="-34" stroke="#22d3ee" stroke-width="1"/>' +
+      '<line x1="0" y1="-4" x2="0" y2="-46" stroke="#22d3ee" stroke-width="1.5"/>' +
+      '<line x1="0" y1="-4" x2="26" y2="-34" stroke="#22d3ee" stroke-width="1"/>' +
+      '<line x1="0" y1="-4" x2="26" y2="34" stroke="#22d3ee" stroke-width="1.5"/>' +
+      '<line x1="0" y1="-4" x2="-26" y2="34" stroke="#22d3ee" stroke-width="1.5"/>' +
+      '<circle cx="0" cy="-4" r="3.5" fill="#0891b2" stroke="#ffffff" stroke-width="1"/>' +
+      '<line x1="0" y1="-46" x2="0" y2="-60" stroke="#22d3ee" stroke-width="2" marker-end="url(#' + doorMark + ')"/>';
+  }
+
   function _shelterSummary(key) {
     var fallbacks = {
       bivy: '• 4× Corner Stakes · 1× Hooped Arch Wire · No trekking poles needed.',
@@ -655,6 +709,27 @@
     };
     var k = fallbacks[key] ? key : 'normal';
     return _t('widget.pitch.full.kit.' + k, fallbacks[k]);
+  }
+
+  // ── Live canvas shelter swap ────────────────────────────────────
+  // When the shelter picker changes, replace just the inner SVG of the
+  // tent group so the canvas immediately reflects the new shelter type
+  // without a full re-render (preserving rotation + door position).
+  function _updateCanvasShelter(body) {
+    if (!body || typeof body.querySelector !== 'function') return;
+    var tent = body.querySelector('[data-pg-tent]');
+    if (!tent) return;
+    var doorMark = tent.closest('svg') ? (tent.closest('svg').querySelector('[marker-end]') || {}).getAttribute && '' : '';
+    // Extract the door marker ID from the existing SVG so the new SVG
+    // fragment references the correct defs marker.
+    var doorLine = body.querySelector('[data-pg-tent] ~ [data-pg-door]');
+    var markerId = '';
+    var allLines = tent.querySelectorAll('line[marker-end]');
+    for (var k = 0; k < allLines.length; k++) {
+      var m = allLines[k].getAttribute('marker-end');
+      if (m) { markerId = m.replace(/^url\(#/, '').replace(/\)$/, ''); break; }
+    }
+    tent.innerHTML = _shelterSvgInner(_activeShelter, markerId);
   }
 
   function _renderShelterPicker() {
@@ -737,6 +812,23 @@
     '</div>';
   }
 
+  // ─── Skeleton renderer (loading state) ──────────────────────────
+  function _renderSkeleton(body) {
+    if (!body) return;
+    body.innerHTML = '<div class="pg-skeleton" role="status" aria-live="polite" aria-label="' + _esc(_t('widget.pitch.loading', 'Loading pitch conditions…')) + '">' +
+      '<div class="pg-skeleton-header">' +
+        '<div class="pg-skeleton-ring"></div>' +
+        '<div style="flex:1;display:flex;flex-direction:column;gap:8px">' +
+          '<div class="pg-skeleton-line pg-skeleton-line--short"></div>' +
+          '<div class="pg-skeleton-line"></div>' +
+          '<div class="pg-skeleton-line pg-skeleton-line--medium"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pg-skeleton-block" style="height:180px"></div>' +
+      '<div class="pg-skeleton-block" style="height:100px"></div>' +
+    '</div>' + _renderFullGuideCta();
+  }
+
   // ─── Rotation — rotate tent, track door annotation, sync readouts ─
   function _setDrawerRotation(body, deg) {
     if (!body || typeof body.querySelector !== 'function') return;
@@ -747,12 +839,12 @@
     var door = body.querySelector('[data-pg-door]');
     if (range) range.value = rot;
     if (angle) angle.textContent = rot + '° (' + _windDirName(rot) + ')';
-    if (tent) tent.setAttribute('transform', 'translate(200, 155) rotate(' + rot + ')');
+    if (tent) tent.style.transform = 'translate(200, 155) rotate(' + rot + ')';
     if (door) {
       var radDoor = (rot - 90) * Math.PI / 180;
       var doorX = 200 + Math.cos(radDoor) * 55;
       var doorY = 155 + Math.sin(radDoor) * 55;
-      door.setAttribute('transform', 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')');
+      door.style.transform = 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')';
     }
   }
 
@@ -765,6 +857,9 @@
         btn.addEventListener('click', function () {
           _activeFullDay = parseInt(btn.getAttribute('data-pg-full-day'), 10) || 0;
           _renderInto(body);
+          if (typeof btn.scrollIntoView === 'function') {
+            btn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
         });
       })(dayBtns[i]);
     }
@@ -808,9 +903,10 @@
             if (shelters[j].classList) shelters[j].classList.toggle('active', on);
             shelters[j].setAttribute('aria-pressed', on ? 'true' : 'false');
           }
+          _updateCanvasShelter(body);
           var staking = body.querySelector('[data-pg-staking]');
           if (staking) staking.innerHTML = _esc(_shelterSummary(_activeShelter));
-          var accordion = staking ? staking.parentNode : null;
+          var accordion = staking ? staking.closest('.pg-accordion') : null;
           if (accordion && accordion.classList) {
             accordion.classList.add('open');
             var head = accordion.querySelector('[data-pg-collapse]');
@@ -900,8 +996,16 @@
   // ─── Mount ──────────────────────────────────────────────────────
   function mountPitchFull(slotEl) {
     if (!slotEl) return;
+    var pfDraft = (typeof window !== 'undefined' && window.atReadTripDraft) ? window.atReadTripDraft() : null;
+    if (pfDraft && !_pfIsOvernightTrip(pfDraft)) {
+      if (typeof slotEl === 'object' && slotEl && typeof slotEl.innerHTML === 'string') slotEl.innerHTML = '';
+      return;
+    }
     var body = typeof slotEl.querySelector === 'function' ? slotEl.querySelector('#at-insp-pitch-body') : null;
     if (!body) body = slotEl;
+    if (typeof body === 'object' && body && typeof body.innerHTML === 'string') {
+      body.innerHTML = _renderSkeleton();
+    }
     _renderInto(body);
   }
 
@@ -915,6 +1019,14 @@
   // replacing the inspector content beneath it.
   function mountPitchSubPanel(bodyEl, props) {
     if (!bodyEl) return;
+    var pfDraft2 = (typeof window !== 'undefined' && window.atReadTripDraft) ? window.atReadTripDraft() : null;
+    if (pfDraft2 && !_pfIsOvernightTrip(pfDraft2)) {
+      if (typeof bodyEl === 'object' && bodyEl && typeof bodyEl.innerHTML === 'string') bodyEl.innerHTML = '';
+      return;
+    }
+    if (typeof bodyEl === 'object' && bodyEl && typeof bodyEl.innerHTML === 'string') {
+      bodyEl.innerHTML = _renderSkeleton();
+    }
     _renderInto(bodyEl);
   }
 
