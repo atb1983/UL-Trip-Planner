@@ -156,6 +156,83 @@ async function runTests() {
     t.assert(slot.innerHTML === '', 'cleared after unmount');
   });
 
+  // User request: the journal editor mounted as the full-panel (Edit Journal
+  // modal main canvas) must NOT duplicate the surface chrome — the modal has
+  // its own title bar + footer, so the generic widget header (.w-h), the
+  // Progressive TOC sidebar, and the Finish Trip strip are all omitted.
+  await tester.group('mountJournalWidget: fullPanel mode drops the generic header, TOC sidebar and Finish Trip strip', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit', fullPanel: true });
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('jw-full-panel') !== -1, 'renders the chrome-less jw-full-panel wrapper');
+    t.assert(html.indexOf('jw-layout-full-panel') !== -1, 'layout carries the single-column full-panel class');
+    t.assert(html.indexOf('class="w-h"') === -1, 'omits the generic widget header (.w-h)');
+    t.assert(html.indexOf('jw-toc-sidebar-el') === -1, 'omits the Progressive TOC sidebar');
+    t.assert(html.indexOf('jw-toc-collapse-btn') === -1, 'omits the TOC collapse toggle');
+    t.assert(html.indexOf('jw-finish-mission-btn') === -1 && html.indexOf('Ready to wrap up') === -1,
+      'omits the Finish Trip strip');
+    t.assert(html.indexOf('trip-name-input') !== -1, 'still renders the editable trip title input');
+    t.assert(html.indexOf('ql-chips-wrap') !== -1, 'still renders the 1-tap quick log chips');
+    t.assert(html.indexOf('trip-photo-random-btn') !== -1, 'renders the 🎲 random cover photo button');
+  });
+
+  // User request: 1-Tap Quick Log chips must be relevant to the trip's own
+  // properties (activity, overnight camping, hydration plan, forecast). No
+  // trip context → the full default pool; a known short dry cycling trip →
+  // no Summit/Camp/Rain/Spring chips, but the cycling climb chip appears.
+  await tester.group('mountJournalWidget: quick-log chips derive from the trip draft + forecast', (t) => {
+    // 1. No draft anywhere → default pool stays available.
+    const sb0 = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb0);
+    const slot0 = buildMockSlot();
+    sb0.window.mountJournalWidget(slot0, { mode: 'edit', fullPanel: true });
+    const html0 = slot0._innerHTML;
+    t.assert(html0.indexOf('⚡ Good Vibe') !== -1 && html0.indexOf('⛺ Camp Pitched') !== -1 &&
+      html0.indexOf('🌧️ Rain Started') !== -1,
+      'no trip context: default quick-log pool renders');
+
+    // 2. Short, dry, non-camping cycling trip → only relevant chips.
+    const sb1 = buildSandbox({ 'td_shell_designer_draft': JSON.stringify({ activity: 'cycling', durationDays: 0.2 }) });
+    vm.runInContext(stripEsm(mjsSrc), sb1);
+    const slot1 = buildMockSlot();
+    sb1.window.mountJournalWidget(slot1, { mode: 'edit', fullPanel: true });
+    const html1 = slot1._innerHTML;
+    t.assert(html1.indexOf('🚵 Long Climb Done') !== -1, 'cycling trip offers the climb chip');
+    t.assert(html1.indexOf('🏔️ Summit Reached') === -1, 'no summit chip for a cycling trip');
+    t.assert(html1.indexOf('⛺ Camp Pitched') === -1, 'no camp chip for a short non-camping trip');
+    t.assert(html1.indexOf('🌧️ Rain Started') === -1, 'no rain chip for a dry forecast');
+
+    // 3. Rainy multi-day backpacking trip with a hydration plan → wet/overnight/plan chips.
+    const sb2 = buildSandbox({
+      'td_shell_designer_draft': JSON.stringify({ activity: 'backpacking', durationDays: 2, hydrationTarget: 4 }),
+      'td_active_trip_journal': JSON.stringify({ version: 1, tripName: '', tripDesc: '', tripPhotoUrl: '', activeDay: 'D0', days: { D0: { predictedCondition: 'Rain' } } }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2);
+    const slot2 = buildMockSlot();
+    sb2.window.mountJournalWidget(slot2, { mode: 'edit', fullPanel: true });
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('🏔️ Summit Reached') !== -1, 'backpacking trip offers the summit chip');
+    t.assert(html2.indexOf('⛺ Camp Pitched') !== -1, 'overnight trip offers the camp chip');
+    t.assert(html2.indexOf('💧 Cold Spring Refill') !== -1, 'hydration-plan trip offers the spring chip');
+    t.assert(html2.indexOf('🌧️ Rain Started') !== -1, 'rain-forecast trip offers the rain chip');
+  });
+
+  // User request: clicking a quick-log chip must log a moment. The chips are
+  // wired by CONTAINER delegation (bound first) so a chip tap always adds a
+  // moment even if a later unrelated binding fails.
+  await tester.group('JournalWidget.mjs: quick-log chips are bound via container delegation', (t) => {
+    t.assert(/quickChipsWrap\.addEventListener\('click'/.test(mjsSrc),
+      'chip clicks delegate on the #ql-chips-wrap container');
+    t.assert(/closest\('\.ql-chip'\)/.test(mjsSrc),
+      'delegation resolves the tapped .ql-chip');
+    t.assert(!/querySelectorAll\('#ql-chips-wrap \.ql-chip'\)\.forEach/.test(mjsSrc),
+      'no stale per-chip direct binding remains (would double-log)');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

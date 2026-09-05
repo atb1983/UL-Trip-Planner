@@ -2447,3 +2447,76 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 }
 
 
+
+/* ── Full-panel (Edit Journal modal main) surface ──────────────────────
+   The modal owns its own title bar + footer, so the editor renders WITHOUT
+   the generic .w-h header, Progressive TOC sidebar, and Finish Trip strip.
+   The layout drops to a single column (no TOC gutter) so the canvas fills
+   the modal width. */
+.jw-layout.jw-layout-full-panel {
+  grid-template-columns: 1fr !important;
+}
+
+.widget.journal-widget.jw-full-panel {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* 🎲 Random cover-photo button (user request): compact square control that
+   matches the photo row height (30px) and the accent hue. */
+.jw-trip-photo-row .jw-photo-random-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1)) !important;
+  border-radius: 7px !important;
+  background: rgba(6, 182, 212, 0.12) !important;
+  color: #a5f3fc !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease !important;
+}
+
+.jw-trip-photo-row .jw-photo-random-btn:hover,
+.jw-trip-photo-row .jw-photo-random-btn:focus-visible {
+  background: rgba(6, 182, 212, 0.22) !important;
+  border-color: rgba(6, 182, 212, 0.55) !important;
+  outline: none !important;
+}
+
+.jw-trip-photo-row .jw-photo-random-btn:active {
+  transform: scale(0.92) !important;
+}
+
+/* ── Section hue legibility (user report) ─────────────────────────────
+   Vibe (chroma 1, cyan #06b6d4) and Activity (chroma 2, sky #38bdf8) read
+   as the SAME blue at the old 7% wash. Saturate the washes and pull
+   Activity's accent to a clearly distinct blue (#3b82f6) so the two
+   consecutive sections are distinguishable at a glance; tint their section
+   headings with the matching light tone as well. */
+.jcard.tint-1-cyan {
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.16) 0%, rgba(15, 23, 42, 0.78) 55%) !important;
+}
+
+.jcard.tint-2-blue {
+  border-left-color: #3b82f6 !important;
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.16) 0%, rgba(15, 23, 42, 0.78) 55%) !important;
+}
+
+.jcard.tint-1-cyan .jcard-head h3 {
+  color: #67e8f9 !important;
+}
+
+.jcard.tint-2-blue .jcard-head h3 {
+  color: #60a5fa !important;
+}
