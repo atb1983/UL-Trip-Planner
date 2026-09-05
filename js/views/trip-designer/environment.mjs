@@ -488,6 +488,12 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
     if (!a) return;
     var sev = a.severity;
     if (sev !== 'high' && sev !== 'med') return;
+    // Positive advisories (insights opportunities / tactical shifts) are
+    // NOT risks — the Risks card must never flag a benefit (user report:
+    // "Golden hour light window" rendered as a MED risk chip). The
+    // canonical derive already tags them 'low', but a legacy seam may not,
+    // so exclude by kind as well as by severity.
+    if (a.isOpportunity === true || a.isTacticalShift === true) return;
     var t = String(a.title || a.label || '').trim();
     if (!t || seen[t]) return;
     seen[t] = true;
@@ -518,7 +524,17 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
         var adv2 = window.InsightsWidgetAdvisories.derive(state, wData);
         if (Array.isArray(adv2)) {
           for (var j = 0; j < adv2.length; j++) {
-            seamRows.push({ title: adv2[j].title, icon: adv2[j].icon, severity: adv2[j].severity || 'med' });
+            // Carry the opportunity/tactical-shift kind through so the
+            // risk filter below can exclude positive advisories (a mapped
+            // row that dropped these flags would surface a golden-hour
+            // benefit as a MED risk).
+            seamRows.push({
+              title: adv2[j].title,
+              icon: adv2[j].icon,
+              severity: adv2[j].severity || 'med',
+              isOpportunity: adv2[j].isOpportunity,
+              isTacticalShift: adv2[j].isTacticalShift
+            });
           }
         }
       }

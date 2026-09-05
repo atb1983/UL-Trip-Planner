@@ -282,6 +282,15 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
       buffer: String(buffer),
       temp: String(Math.round(temp))
     };
+  } else if (highEffort && temp !== null && temp >= 5 && temp <= 12) {
+    reasonKey = 'designer.when.rec.primeRunning';
+    reasonVars = {
+      time: tdClock(sun.sunrise + buffer),
+      sunrise: tdClock(sun.sunrise),
+      buffer: String(buffer),
+      temp: (typeof tdFormatTemp === 'function') ? tdFormatTemp(temp) : (String(Math.round(temp)) + '°C'),
+      activity: activityLabel
+    };
   }
 
   return {

@@ -290,6 +290,18 @@
   <!-- Trip opportunity engine (TripOpportunityEngine.mjs) — evaluated by
        InsightsWidget, TripDialerWidget, and TripDesignerView. -->
   <script type="module" src="/js/services/TripOpportunityEngine.mjs"></script>
+  <!-- WeatherHazards (WeatherHazards.mjs) — the canonical trip-window
+       grading rules (tripWindowFromDraft / filterHourlySlotsInWindow /
+       applyTripWindowRule). Loads as its own module instance and attaches
+       window.WeatherHazards (sanctioned bridge, window-namespace baseline).
+       Previously NOT loaded in the shell, so every consumer guarded on
+       window.WeatherHazards and silently degraded: atAggregateWeather
+       counted ALL of a day's slots (a morning quick trip absorbed the
+       afternoon peak), so the Conditions trip score never changed with the
+       trip range (quick 2-3h → 1 day), and the out-of-window red→yellow
+       hazard downgrade was dead. Must boot before ActiveTripView scores
+       and the Insights/Timeline widgets grade hazards. -->
+  <script type="module" src="/js/services/WeatherHazards.mjs"></script>
   <script type="module" src="/js/elevation-profile.mjs"></script>
   <script type="module" src="/js/pace-engine.mjs"></script>
   <script type="module" src="/js/units.mjs"></script>

@@ -782,20 +782,45 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       }
     });
   }
-  // User request: the lunar card opens the full Lunar Forecast panel — the
-  // dedicated affordance in the card body (the disc + phase meta are
-  // decorative; the button is the accessible target).
+  // User request: the button opens the FULL lunar phase panel DIRECTLY —
+  // the LunarPhaseFull inspector widget (phase, illumination, rise/set,
+  // visibility, night-hike advisories) — not the rail 'lunar' forecast
+  // panel. Mirrors the weather card's Full-widget route (ForecastFull via
+  // the WidgetRegistry bridge); falls back to the rail panel when the full
+  // widget isn't loaded. The disc + phase meta are decorative; the button
+  // is the accessible target.
   var lunarOpenEl = q('#td-env-lunar-open');
   if (lunarOpenEl && !lunarOpenEl._wired) {
     lunarOpenEl._wired = true;
     lunarOpenEl.addEventListener('click', function (e) {
       e.stopPropagation();
       try {
-        if (typeof window.globalShowPanel === 'function') {
+        var _insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+        if (_insp && typeof _insp.mountPanel === 'function' &&
+            typeof _insp.getPanel === 'function' && typeof _insp.registerPanel === 'function') {
+          // Bridge the WidgetRegistry Full variant into the inspector on
+          // first use (same adapter globalOpenWidgetFullPanel builds).
+          if (!_insp.getPanel('LunarPhaseFull')) {
+            var _wr = (typeof window !== 'undefined') ? window.WidgetRegistry : null;
+            var _fw = (_wr && typeof _wr.get === 'function') ? _wr.get('LunarPhaseFull') : null;
+            if (_fw && typeof _fw.mount === 'function') {
+              _insp.registerPanel('LunarPhaseFull', {
+                mount: function (slotEl, props) { _fw.mount(slotEl, props || {}); },
+                unmount: (typeof _fw.unmount === 'function')
+                  ? function (slotEl) { try { _fw.unmount(slotEl); } catch (_) {} } : undefined
+              });
+            }
+          }
+          if (_insp.getPanel('LunarPhaseFull')) {
+            _insp.mountPanel('LunarPhaseFull', { designingContext: true });
+            return;
+          }
+        }
+        // Fallback: rail lunar forecast panel (previous behavior).
+        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
           window.globalShowPanel('lunar');
-        } else if (typeof window.globalRightInspector !== 'undefined' &&
-            window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('lunar');
+        } else if (_insp && typeof _insp.mountPanel === 'function') {
+          _insp.mountPanel('lunar');
         }
       } catch (_) { /* best-effort — the card stays usable */ }
     });
@@ -933,6 +958,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     return '#f87171';
   };
   var na = tdI18nText('designer.env.rain.na', 'n/a');
+  // Compact compass label for the wind tile (user report: the "· 100°"
+  // suffix was ellipsized away in the narrow 3-column tile layout — the
+  // direction is important info and must survive). A 16-point compass
+  // letter (100° → 'E') is ~40% shorter than "· 100°" and reads better;
+  // the exact degrees stay available on hover via the tile title.
+  var WIND_DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  var tdWindDirName = function (deg) {
+    if (deg == null || !isFinite(Number(deg))) return '';
+    var index = Math.round((((Number(deg) % 360) + 360) % 360) / 22.5) % 16;
+    return WIND_DIRS[index];
+  };
   // Multi-day window aggregate — computed BEFORE the tiles so every tile
   // can switch to a range for 2+ day trips (user request: "if multi day
   // every value should be a range"). The raw payload is passed only when it
@@ -1014,11 +1050,22 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var windVal = (winAgg && winAgg.windHi != null) ? winAgg.windHi : dispWind;
     var humVal = (winAgg && winAgg.humHi != null) ? winAgg.humHi : dispHum;
     var rainVal = (winAgg && winAgg.rainHi != null) ? winAgg.rainHi : rainProb;
+    // Direction renders as the compact compass point so it survives the
+    // narrow tile; the exact degrees ride on the tile title (hover).
+    var _windDirLbl = (wxAll.windDeg !== null) ? ' · ' + tdWindDirName(wxAll.windDeg) : '';
     setText('env-wind', winAgg && winAgg.windLo != null && winAgg.windHi != null
-      ? winAgg.windLo + '–' + winAgg.windHi + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
+      ? winAgg.windLo + '–' + winAgg.windHi + ' km/h' + _windDirLbl
       : (dispWind !== null
-        ? Math.round(dispWind) + ' km/h' + (wxAll.windDeg !== null ? ' · ' + wxAll.windDeg + '°' : '')
+        ? Math.round(dispWind) + ' km/h' + _windDirLbl
         : '\u2014'));
+    var windTileEl = q('[data-bind="env-wind"]');
+    if (windTileEl && typeof windTileEl.setAttribute === 'function') {
+      windTileEl.setAttribute('title',
+        (winAgg && winAgg.windLo != null && winAgg.windHi != null
+          ? winAgg.windLo + '–' + winAgg.windHi
+          : (dispWind !== null ? Math.round(dispWind) : ''))
+        + ' km/h' + (wxAll.windDeg !== null ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
+    }
     setText('env-humidity', winAgg && winAgg.humLo != null && winAgg.humHi != null
       ? winAgg.humLo + '–' + winAgg.humHi + '%'
       : (dispHum !== null ? Math.round(dispHum) + '%' : '\u2014'));

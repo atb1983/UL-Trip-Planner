@@ -411,24 +411,85 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   var tempStr = '';
   var hasForLoc = tdEnvHasForecastFor(state, wx);
   if (hasForLoc && typeof wx.temp === 'number') {
-    // The range must be the payload's REAL daily low–high when the forecast
-    // days are present (user report: the bar invented "31°–44°C" from the
-    // current temp +5/−8 while today's real max was 40°). The merged
-    // getWeatherForecast days carry actualLow/actualHigh (now sourced from
-    // OWM main.temp_min/temp_max for the current day), so they never drift
-    // from the forecast day cards.
-    var day = (wx && Array.isArray(wx.days) && wx.days[0] && typeof wx.days[0] === 'object') ? wx.days[0] : null;
-    var dayLo = (day && typeof day.actualLow === 'number') ? day.actualLow : null;
-    var dayHi = (day && typeof day.actualHigh === 'number') ? day.actualHigh : null;
+    // The range must be the payload's REAL min–max across the WHOLE TRIP
+    // RANGE — not the first forecast day, and not the daily low–high either
+    // (user report: a Sep 5 11:08 → 19:22 trip read "24°–24°C" from a day
+    // summary while the window really runs 28° → 34°; the daily low
+    // includes pre-trip hours and the day fields can carry degenerate
+    // values). Preferred source: the HOURLY slots inside the trip window
+    // (WeatherHazards windowing — the same [start, start+duration) real
+    // hours the score + risks use). Without in-window hourly, fall back to
+    // actualLow/actualHigh across the TRIP's days only (never post-trip
+    // days), then the legacy anchor so the bar never reads blank.
+    var daysArr = (wx && Array.isArray(wx.days)) ? wx.days : [];
+    var _whF = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+    var _tWinF = (state && state.startDate && _whF && typeof _whF.tripWindowFromDraft === 'function')
+      ? _whF.tripWindowFromDraft(state) : null;
     var lo = null, hi = null;
-    if (dayLo != null && dayHi != null) {
-      lo = Math.round(dayLo);
-      hi = Math.round(dayHi);
-    } else {
+    // 1) In-window hourly slots → true min/max for the trip's real hours.
+    if (_tWinF) {
+      for (var hi1 = 0; hi1 < daysArr.length; hi1++) {
+        var d1 = daysArr[hi1];
+        if (!d1 || typeof d1 !== 'object' || !Array.isArray(d1.hourly) || !d1.hourly.length) continue;
+        var dKey1 = (typeof d1.dt === 'number' && _whF && typeof _whF.dateKeyOfDate === 'function')
+          ? _whF.dateKeyOfDate(new Date(d1.dt * 1000)) : _tWinF.startKey;
+        var inSlots1 = (_whF && typeof _whF.filterHourlySlotsInWindow === 'function')
+          ? _whF.filterHourlySlotsInWindow(d1.hourly, _tWinF, dKey1) : [];
+        for (var si1 = 0; si1 < inSlots1.length; si1++) {
+          var s1 = (inSlots1[si1] && inSlots1[si1].slot && typeof inSlots1[si1].slot === 'object')
+            ? inSlots1[si1].slot : inSlots1[si1];
+          var t1 = Number(s1 && s1.temp);
+          if (!isFinite(t1)) continue;
+          if (lo == null || t1 < lo) lo = t1;
+          if (hi == null || t1 > hi) hi = t1;
+        }
+      }
+    }
+    // 2) No in-window hourly → daily low/high across the TRIP's days only
+    //    (calendar-window filter for dt-carrying payloads; count-based
+    //    first-N for legacy/dt-less shapes whose list starts at the trip's
+    //    first day — same day-count math as the day strip).
+    if (lo == null) {
+      var winDays = [];
+      if (state && state.startDate) {
+        var winStart = new Date(state.startDate);
+        if (!isNaN(winStart.getTime())) {
+          winStart.setHours(0, 0, 0, 0);
+          var wholeDays = Math.max(1, Math.ceil(typeof state.durationDays === 'number' ? state.durationDays : 1));
+          var hasDt = false;
+          var inWin = [];
+          for (var di2 = 0; di2 < daysArr.length; di2++) {
+            var dd2 = daysArr[di2];
+            if (!dd2 || typeof dd2 !== 'object') continue;
+            if (typeof dd2.dt === 'number') {
+              hasDt = true;
+              var ms2 = dd2.dt * 1000;
+              if (ms2 >= winStart.getTime() && ms2 < winStart.getTime() + wholeDays * 86400000) inWin.push(dd2);
+            }
+          }
+          // Zero in-window days on a dt-carrying payload (trip beyond the
+          // forecast horizon) → NO trip-day data: fall through to the
+          // anchor rather than reading a post-trip day (user report:
+          // "24°–24°" came from a day outside the trip).
+          if (!hasDt && daysArr.length) winDays = daysArr.slice(0, wholeDays);
+          else winDays = inWin;
+        }
+      }
+      for (var wi2 = 0; wi2 < winDays.length; wi2++) {
+        var wd2 = winDays[wi2];
+        if (!wd2 || typeof wd2 !== 'object') continue;
+        if (typeof wd2.actualLow === 'number') lo = (lo == null) ? wd2.actualLow : Math.min(lo, wd2.actualLow);
+        if (typeof wd2.actualHigh === 'number') hi = (hi == null) ? wd2.actualHigh : Math.max(hi, wd2.actualHigh);
+      }
+    }
+    if (lo == null || hi == null) {
       // No per-day data (demo/seasonal payload) — keep the legacy anchor
       // so the bar never reads blank.
       hi = Math.round(wx.temp + 5);
       lo = Math.round(wx.temp - 8);
+    } else {
+      lo = Math.round(lo);
+      hi = Math.round(hi);
     }
     tempStr = lo + '°–' + hi + '°C';
   }

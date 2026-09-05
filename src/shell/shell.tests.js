@@ -4897,6 +4897,25 @@ async function runTests() {
       'version-mismatch purge branch is gated behind !isDevHost');
   });
 
+  // ─── WeatherHazards bridge must actually load in the shell ────────────
+  // src/services/WeatherHazards.mjs attaches window.WeatherHazards (the
+  // canonical trip-window grading rules) on module eval. The module was
+  // never loaded anywhere in production, so every consumer guarded on
+  // window.WeatherHazards and silently degraded: atAggregateWeather
+  // treated every day slot as in-window (a morning quick trip absorbed the
+  // afternoon peak → the Conditions trip score never changed between a
+  // quick 2-3h trip and a 1-day trip), and the out-of-window red→yellow
+  // hazard downgrade was dead code. Pin the module load so it cannot
+  // regress to an unloaded bridge again.
+  await tester.group('index-shell loads WeatherHazards so trip-window grading is live (quick trip ≠ day trip score)', (t) => {
+    const shellSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    t.assert(shellSrc.includes('<script type="module" src="/js/services/WeatherHazards.mjs"></script>'),
+      'index-shell.html loads WeatherHazards.mjs as a module script (installs window.WeatherHazards)');
+    t.assert(shellSrc.indexOf('/js/services/WeatherHazards.mjs')
+        < shellSrc.indexOf('include(\'src/views/TripDesignerView.html\')'),
+      'WeatherHazards loads before the designer view (Conditions score) mounts');
+  });
+
   return tester.report();
 }
 

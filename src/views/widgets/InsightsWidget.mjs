@@ -17,6 +17,12 @@
 
   'use strict';
 
+  var _getOppEngine = function() {
+    if (typeof window !== 'undefined' && window.TripOpportunityEngine) return window.TripOpportunityEngine;
+    if (typeof globalThis !== 'undefined' && globalThis.TripOpportunityEngine) return globalThis.TripOpportunityEngine;
+    return null;
+  };
+
   var TEMPLATE =
     window.BaseWidget.container(
       window.BaseWidget.header('🛡️', 'Trip Insights & Warnings', null, {
@@ -95,17 +101,18 @@
   // label — derived from the severity profile of the derived advisories
   // (the same high/med/low counts the summary row shows).
   function tripInsightValuation(advisories) {
-    var high = 0, med = 0;
+    var high = 0, med = 0, opportunities = 0;
     advisories = advisories || [];
     for (var i = 0; i < advisories.length; i++) {
+      if (advisories[i].isOpportunity) opportunities++;
       var sev = advisories[i].severity || advisorySeverity(advisories[i].icon);
       if (sev === 'high') high++;
       else if (sev === 'med') med++;
     }
     if (high >= 2) return 'avoid';
     if (high === 1 || med >= 3) return 'careful';
-    if (med === 2) return 'ok';
-    if (med === 1) return 'good';
+    if (med === 2) return opportunities >= 1 ? 'good' : 'ok';
+    if (med === 1) return opportunities >= 1 ? 'excellent' : 'good';
     return 'excellent';
   }
 
@@ -441,6 +448,33 @@
       advisories.push({ icon: '🌊', title: _t('widget.insights.adv.floodRisk', 'Flash flood risk'), sub: _t('widget.insights.adv.floodRiskSub', 'Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.') });
     }
 
+    // ── Proactive Opportunities & Tactical Shifts (TripOpportunityEngine) ───
+    try {
+      var oppEngine = _getOppEngine();
+      if (oppEngine && typeof oppEngine.evaluateOpportunities === 'function') {
+        var opps = oppEngine.evaluateOpportunities(draft, wData, {
+          lunar: lunar,
+          isCelestialEnabled: isCelestialPluginEnabled()
+        });
+        if (Array.isArray(opps) && opps.length > 0) {
+          for (var oi = 0; oi < opps.length; oi++) {
+            var opp = opps[oi];
+            advisories.push({
+              icon: opp.icon,
+              title: opp.title,
+              sub: opp.sub,
+              badge: opp.badge,
+              severity: opp.severity || 'low',
+              isOpportunity: opp.type === 'opportunity',
+              isTacticalShift: opp.type === 'tactical_shift',
+              opportunityTag: opp.tag,
+              windowLabel: opp.windowLabel || null
+            });
+          }
+        }
+      }
+    } catch (_) {}
+
     // ── Fallback: no data at all ────────────────────────────────────
     if (advisories.length === 0) {
       advisories.push({ icon: '💡', title: _t('widget.insights.adv.noWarnings', 'No active warnings'), sub: _t('widget.insights.adv.noWarningsSub', 'Conditions look clear for your trip window. Check back before departure.') });
@@ -461,9 +495,15 @@
     // dialog and hero warning counts can classify them without re-guessing
     // from icons (single source of truth). Advice-only items (e.g. the
     // generic "Check moonlight conditions" tip) are forced to 'low' so they
-    // never read as a yellow warning.
+    // never read as a yellow warning. Opportunities and tactical shifts
+    // (TripOpportunityEngine) are POSITIVE/advisory — never hazards — so
+    // they are forced to 'low' too: the icon classifier (e.g. 🌅 golden
+    // hour → med) must never turn a benefit into a yellow warning in the
+    // risks card, review dialog, or hero warning counts (user report:
+    // "Golden hour light window" flagged as a MED risk).
     for (var si = 0; si < advisories.length; si++) {
-      advisories[si].severity = advisories[si]._adviceOnly ? 'low' : advisorySeverity(advisories[si].icon);
+      advisories[si].severity = (advisories[si]._adviceOnly || advisories[si].isOpportunity || advisories[si].isTacticalShift)
+        ? 'low' : advisorySeverity(advisories[si].icon);
       try { delete advisories[si]._adviceOnly; } catch (_) { advisories[si]._adviceOnly = null; }
     }
 
@@ -622,12 +662,18 @@
       for (var j = 0; j < maxItems; j++) {
         var a = advisories[j];
         var sev = a.severity || advisorySeverity(a.icon);
-        var cls = sev === 'high' ? 'critical' : (sev === 'low' ? 'advisory-low' : 'advisory');
-        var iconColor = sev === 'high' ? '#ef4444' : (sev === 'low' ? '#10b981' : '#f59e0b');
+        var isOpp = a.isOpportunity;
+        var cls = isOpp ? 'opportunity' : (sev === 'high' ? 'critical' : (sev === 'low' ? 'advisory-low' : 'advisory'));
+        var iconColor = isOpp ? '#10b981' : (sev === 'high' ? '#ef4444' : (sev === 'low' ? '#10b981' : '#f59e0b'));
+        var badgeHtml = a.badge ? '<span class="ov-opp-badge' + (a.isTacticalShift ? ' tactical' : '') + '">' + a.badge + '</span> ' : '';
+        // Best-window label (TripOpportunityEngine window scan): "🕗 08:30 – 11:00"
+        // shown next to the badge so the card names WHEN to go, not just that
+        // conditions are good. Generated from slot timestamps — never user input.
+        if (a.windowLabel) badgeHtml += '<span class="ov-opp-window">\uD83D\uDD57 ' + a.windowLabel + '</span> ';
         html += '<div class="ov-advice-item ' + cls + '">' +
           '<div class="ai" aria-hidden="true" style="color:' + iconColor + ';">' + (a.icon || '⚠️') + '</div>' +
           '<div>' +
-            '<div class="at">' + (a.title || '') + '</div>' +
+            '<div class="at">' + badgeHtml + (a.title || '') + '</div>' +
             '<div class="as">' + (a.sub || '') + '</div>' +
           '</div>' +
         '</div>';

@@ -171,6 +171,16 @@
   .td-env-lunar-val-col .td-env-val { color: var(--td-text-primary, #f8fafc); }
   .td-env-lunar-val-col .td-env-sub { color: var(--td-accent-purple, #a78bfa); }
   .td-env-lunar-body { padding-top: 8px; }
+  /* User request: the lunar narrative line ("Moderate moonlight — good
+     night visibility.") was unstyled body text — readable, comfortable
+     copy at a real body size instead of the inherited tiny secondary text. */
+  .td-env-lunar-copy {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--td-text-secondary, #94a3b8);
+    padding: 0 2px 2px;
+  }
   /* User request: the lunar card shows a moon with the RIGHT phase — an SVG
      disc whose terminator matches the actual illumination + waxing state,
      beside the phase name, plus an affordance to open the full panel. */
@@ -1090,10 +1100,15 @@
     font-size: 12.5px;
     font-weight: 800;
     color: var(--td-text-primary, #f8fafc);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    /* User report: the wind value ("6 km/h · 100°") was ellipsized away in
+       the narrow 3-column tiles — important info must never be cut. Values
+       wrap to a second line instead of truncating; long unbroken tokens
+       (e.g. a 3-digit range "8–25 km/h") break only when they exceed the
+       line. The tile body already carries min-width:0 so the wrap works. */
+    white-space: normal;
+    overflow-wrap: anywhere;
     max-width: 100%;
+    line-height: 1.25;
   }
   .td-env-wx-tile:hover {
     border-color: rgba(255, 255, 255, 0.18);
@@ -4907,6 +4922,45 @@
   .td-activity-opt .al.mod  { color: #fbbf24; }
   .td-activity-opt .al.high { color: #f87171; }
 
+  /* ── Opportunity Preview Banner (.td-opportunity-preview) ──────── */
+  .td-opportunity-preview {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 8%, transparent) 0%, rgba(0, 0, 0, 0.25) 100%);
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
+    border-left: 3px solid var(--td-success, #10b981);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--td-text-primary, #f8fafc);
+  }
+
+  .td-opportunity-preview.tactical {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-warning, #f59e0b) 8%, transparent) 0%, rgba(0, 0, 0, 0.25) 100%);
+    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 25%, transparent);
+    border-left-color: var(--td-warning, #f59e0b);
+  }
+
+  .td-opp-badge {
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
+    color: #34d399;
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
+    white-space: nowrap;
+  }
+
+  .td-opportunity-preview.tactical .td-opp-badge {
+    background: color-mix(in srgb, var(--td-warning, #f59e0b) 15%, transparent);
+    color: #fbbf24;
+    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 35%, transparent);
+  }
 
   .al.low {
     color: #34d399;
@@ -8480,6 +8534,10 @@
     'designer.when.rec.durShort': { en: 'Limited daylight ({hours}h) — keep it to a quick outing.', es: 'Luz diurna limitada ({hours}h) — limítalo a una salida corta.' },
     'designer.when.rec.durRun': { en: 'Run intensity — keep it to a {label}.', es: 'Intensidad de carrera — limítalo a {label}.' },
     'designer.when.rec.durCycle': { en: 'Cycling — a {label} fits the ride.', es: 'Ciclismo — {label} encaja con el recorrido.' },
+    'designer.when.rec.primeRunning': { en: '{activity} effort — morning start ({time}) offers crisp {temp} air for peak aerobic efficiency.', es: 'Esfuerzo de {activity} — salida matinal ({time}) con aire fresco a {temp} para máxima eficiencia aeróbica.' },
+    // Opportunity-preview copy is owned by the TripOpportunityEngine (i18n
+    // keys widget.insights.opp.* in js/i18n-dict.mjs) — the banner renders
+    // the engine's localized badge/title/sub directly, no local dict needed.
 
     // ── Section 4: Conditions ────────────────────────────────────
     'designer.cond.title': { en: 'Conditions', es: 'Condiciones' },

@@ -211,9 +211,11 @@ async function runTests() {
     t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
   });
 
-  await tester.group('user request: LIVE Data badge removed (full panel)', (t) => {
-    // User request: remove the LIVE Data badge — the full panel must not
-    // write any data-quality badge text, with or without live weather.
+  await tester.group('valuation badge: panel head carries the 5-level trip valuation (no data-quality text)', (t) => {
+    // User request: the old "LIVE Data" badge stays gone, but the panel
+    // head now shows the same 5-level valuation as the compact card
+    // (excellent / good / ok / careful / avoid) derived from the advisory
+    // severity profile.
     const draft = { origin: 'Yosemite', lat: 37.8, lon: -119.5 };
     const sb = buildSandbox({
       weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; } }
@@ -221,10 +223,64 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
-    t.assert(slot._textByFingerprint['#at-insp-insights-badge'] === undefined || slot._textByFingerprint['#at-insp-insights-badge'] === '',
-      'no badge text written with live weather (element removed)');
+    const badgeText = slot._textByFingerprint['#at-insp-insights-badge'] || '';
+    t.assert(['Excellent', 'Good', 'OK', 'Careful', 'Avoid'].indexOf(badgeText) !== -1,
+      'badge reads a 5-level valuation word (got "' + badgeText + '")');
+    t.assert(badgeText !== 'Live data' && badgeText !== 'Demo data',
+      'data-quality labels are gone from the badge (got "' + badgeText + '")');
     t.assert(slot._innerHTML.indexOf('Live data') === -1 && slot._innerHTML.indexOf('Demo data') === -1,
       'no data-quality badge text remains in the panel');
+  });
+
+  await tester.group('parity: full panel shows the SAME advisories as the compact widget (extended)', (t) => {
+    // User request: the right-panel version must not drift from the card.
+    // Load the canonical seam (TripOpportunityEngine + InsightsWidget),
+    // then mount the full panel and verify the same opportunity — badge,
+    // title, and best-window chip — renders in the extended list.
+    const widgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'InsightsWidget.mjs'), 'utf8');
+    const oppSrc = fs.readFileSync(path.join(__dirname, '../../services/TripOpportunityEngine.mjs'), 'utf8');
+    const dayBase = new Date(2026, 7, 20, 0, 0, 0).getTime(); // local midnight (TZ-agnostic)
+    const draft = { origin: 'Yosemite', activity: 'run', startDate: '2026-08-20T06:00:00', durationDays: 0.5 };
+    const sb = buildSandbox({
+      weatherService: {
+        getWeatherData: function() {
+          return {
+            current: { temp: 8, feel: 8, wind: 10, rain: 0 },
+            days: [{
+              dt: Math.floor(dayBase / 1000),
+              hourly: [
+                { dt: (dayBase + 6 * 3600000) / 1000, slot: { temp: 6, wind: 5, rain: 0 } },
+                { dt: (dayBase + 7 * 3600000) / 1000, slot: { temp: 8, wind: 6, rain: 0 } },
+                { dt: (dayBase + 8 * 3600000) / 1000, slot: { temp: 10, wind: 6, rain: 0 } },
+                { dt: (dayBase + 9 * 3600000) / 1000, slot: { temp: 12, wind: 8, rain: 0 } },
+                { dt: (dayBase + 10 * 3600000) / 1000, slot: { temp: 27, wind: 5, rain: 0 } },
+                { dt: (dayBase + 11 * 3600000) / 1000, slot: { temp: 28, wind: 5, rain: 0 } }
+              ]
+            }]
+          };
+        }
+      }
+    });
+    // InsightsWidget's TEMPLATE builds through BaseWidget chrome at load.
+    sb.sandbox.window.BaseWidget = {
+      header: function(icon, title, badge, o) {
+        return '<div class="w-head">' + (icon || '') + '<span>' + title + '</span>' +
+          (o && o.metaHtml ? o.metaHtml : '') + '</div>';
+      },
+      container: function(inner, cls) { return '<div class="widget ' + (cls || '') + '">' + inner + '</div>'; },
+    };
+    vm.runInContext(stripEsm(oppSrc), sb.sandbox);
+    vm.runInContext(stripEsm(widgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
+    const list = slot._textByFingerprint['#at-insp-insights-list'] || '';
+    t.assert(list.indexOf('Peak aerobic performance window') !== -1,
+      'same prime opportunity title as the compact card');
+    t.assert(list.indexOf('Prime Conditions') !== -1, 'same opportunity badge as the compact card');
+    t.assert(list.indexOf('🕗 06:00 – 09:00') !== -1, 'best-window chip rendered (🕗 06:00 – 09:00)');
+    t.assert(list.indexOf('Prime Conditions') < list.indexOf('Peak aerobic'),
+      'badge chip renders before the title, like the compact card');
   });
 
   await tester.group('demo string feel ("-8°C") still fires cold advisories', (t) => {
