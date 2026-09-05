@@ -298,7 +298,32 @@
     var locale = props.locale || detectLocale();
     slotEl.innerHTML = TEMPLATE;
 
-    var draft = props.draft || readTripDraft() || {};
+    // Prefer the LIVE designer trip over the persisted draft (user report:
+    // the widget showed 82 while the designer's conditions Trip Score card
+    // showed 73 for the same trip — the designer's draft auto-save is a
+    // no-op, so the saved draft can be stale vs the trip being edited).
+    // Same COMPLETENESS GATE as BriefingPanel._deriveState: the live state
+    // only wins when it is complete (origin AND startDate); otherwise fall
+    // through to the draft. When it wins, normalize the draft EXACTLY like
+    // the env score card does (same origin-label + canonical intensity
+    // seams) so both surfaces show the same atComputeTripScore number.
+    var draft = props.draft || null;
+    if (!draft && typeof window !== 'undefined' && typeof window.tdGetState === 'function') {
+      try {
+        var live = window.tdGetState();
+        if (live && live.origin && live.startDate) {
+          draft = {
+            origin: (typeof window.tdEnvSelectedLocLabel === 'function') ? window.tdEnvSelectedLocLabel(live) : (live.origin || ''),
+            startDate: live.startDate,
+            durationDays: live.durationDays || 1,
+            intensity: (typeof window.tdIntensityFor === 'function') ? window.tdIntensityFor(live) : (live.intensity || 'mod'),
+            activity: live.activity || 'hike',
+            forecastSource: live.forecastSource || 'live'
+          };
+        }
+      } catch (_) { draft = null; }
+    }
+    if (!draft) draft = readTripDraft() || {};
 
     // ── Compute score (must be BEFORE setBind calls below) ────
     // CANONICAL: one shared algorithm (window.atComputeTripScore, owned by

@@ -57,7 +57,7 @@ assert.match(cssSrc, /\.time-slider::-webkit-slider-thumb/, 'slider thumb styled
 assert.match(cssSrc, /\.pg-day-card:focus-visible/, 'day-card focus ring (native button)');
 assert.match(cssSrc, /\.pg-accordion-head:focus-visible/, 'accordion head focus ring');
 assert.match(cssSrc, /\.pg-overflow-item:focus-visible/, 'overflow item focus ring');
-assert.match(cssSrc, /\.pg-time-preset:focus-visible/, 'time preset focus ring');
+assert.match(cssSrc, /\.pg-time-overflow \.pg-tool-btn/, 'collapsed time menu trigger styled (Layers-like)');
 assert.match(cssSrc, /\.pg-picker select:focus-visible/, 'picker select focus ring');
 assert.match(cssSrc, /\.pg-hud-label/, 'HUD label typography class');
 assert.match(cssSrc, /\.pg-aero-badge/, 'aero badge class (no inline styles)');
@@ -74,7 +74,8 @@ assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-day-card,/, 'red
 assert.match(cssSrc, /\.pg-picker select \{[\s\S]{0,400}margin: 0;[\s\S]{0,400}padding: 0;[\s\S]{0,400}width: auto;[\s\S]{0,400}height: auto;[\s\S]{0,400}line-height: normal;/, 'picker select neutralizes the 48px/full-width/padding leak');
 assert.match(cssSrc, /appearance: none;/, 'picker select strips native arrow so it sits in the pill');
 assert.match(cssSrc, /\.time-slider,\s*\.orient-range \{[\s\S]{0,400}padding: 0;[\s\S]{0,400}border: none;[\s\S]{0,400}width: auto;/, 'sliders neutralize the padding/border/width leak (stay 6px)');
-assert.match(cssSrc, /\.pg-time-preset \{[\s\S]{0,400}margin: 0;/, 'time presets neutralize the button margin-top leak');
+assert.match(cssSrc, /\.pg-time-overflow \.pg-tool-btn \{[\s\S]{0,300}margin: 0;/, 'time menu trigger neutralizes the button margin-top leak');
+assert.match(cssSrc, /\.pg-sim-container \.pg-slider-strip \{[\s\S]{0,200}padding: 6px 10px;/, 'modal heading strip compacted for a single row');
 assert.match(cssSrc, /\.pg-overflow-item \{[\s\S]{0,400}margin: 0;/, 'overflow items neutralize the button margin-top leak');
 
 // 3. Execution checks with sandbox
@@ -123,6 +124,11 @@ assert.ok(html.includes('Exposed Dirt'), 'HTML includes Exposed Dirt surface opt
 assert.ok(html.includes('pgTimeSlider'), 'HTML includes time-of-day slider');
 assert.ok(html.includes('pgLayersDropdown'), 'HTML includes Layers overflow menu');
 assert.ok(html.includes('pgPresetDropdown'), 'HTML includes Presets overflow menu');
+assert.ok(html.includes('pgBtnTimeOverflow'), 'time presets collapse behind an overflow trigger');
+assert.ok(html.includes('pgTimeDropdown'), 'HTML includes the time-of-day overflow menu');
+assert.ok(!html.includes('class="pg-time-preset"'), 'time preset chips replaced by the overflow menu');
+assert.ok(html.includes('🪨 Rocky Terrain'), 'surface options carry icons (e.g. rocky)');
+assert.ok(html.includes('⛺ Normal Tent'), 'shelter options carry icons (e.g. tent)');
 assert.ok(html.includes('pgStakingHud'), 'HTML includes staking HUD');
 assert.ok(html.includes('pg-env-grid'), 'HTML includes env grid');
 
@@ -134,6 +140,15 @@ assert.ok(html.includes('<button type="button" class="pg-day-card'), 'day cards 
 assert.ok(html.includes('aria-pressed="true"'), 'day card carries aria-pressed state');
 assert.ok(html.includes('class="pg-accordion-head"'), 'accordion head is a native button');
 assert.ok(html.includes('aria-controls="pgAccTactical"'), 'accordion head has aria-controls');
+// Advice count moved out of the body into the head, right of the title
+// (user request): Tactical head → title → count chip → caret, before body.
+const accOpen = html.indexOf('id="pgAccTactical"');
+const headStart = html.indexOf('id="pgHeadTactical"', accOpen);
+const titleIdx = html.indexOf('pg-accordion-title', headStart);
+const countIdx = html.indexOf('pgAdviceCount', titleIdx);
+const bodyIdx = html.indexOf('pg-accordion-body', headStart);
+assert.ok(titleIdx !== -1 && countIdx > titleIdx && countIdx < bodyIdx,
+  'advice count sits in the accordion head, right of the title');
 assert.ok(html.includes('ul-cta ul-cta--sm pg-tool-btn'), 'Layers/Presets use canonical .ul-cta');
 assert.ok(html.includes('ul-cta ul-cta--primary ul-cta--sm'), 'Auto-Align uses canonical primary .ul-cta');
 
@@ -175,5 +190,113 @@ assert.equal(sandbox.window.pitchGuideOpenFullPanel(null, {}), false,
 assert.equal(typeof sandbox.window.pitchGuideCloseFullPanel, 'function',
   'pitchGuideCloseFullPanel is a function (safe no-op without a DOM)');
 sandbox.window.pitchGuideCloseFullPanel(); // must not throw
+
+// ── Regression: full panel must read the AT live bridge + the REAL trip
+// origin (user report: panel showed dummy data while the Forecast widget
+// showed live). The panel must (a) route through window.atWxService() so a
+// legacy mock service left on the raw seam is reclaimed, and (b) fall back
+// to the raw designer draft origin when the strict atReadTripDraft gate
+// fails (designer auto-save is a no-op) instead of the unresolvable
+// 'Current Location'.
+let legacySeamReads = 0;
+const bridgeCalls = [];
+const bridgeService = {
+  getWeatherData: function (origin, refresh, mode) {
+    bridgeCalls.push({ origin: origin, mode: mode });
+    return {
+      current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 },
+      days: [
+        { current: { wind: 24, windDeg: 270, gust: 30, temp: 4, rain: 0 } },
+        { current: { wind: 36, windDeg: 340, gust: 48, temp: 1, rain: 10 } },
+      ],
+    };
+  },
+};
+const regSandbox = {
+  window: {
+    atReadTripDraft: function () { return null; }, // strict gate fails
+    atWxService: function () { return bridgeService; },
+    // A legacy mock-serving service left on the raw seam — must NOT be read.
+    __tdWeatherService: {
+      getWeatherData: function () { legacySeamReads++; return null; },
+    },
+    WeatherInteractor: undefined,
+    localStorage: {
+      getItem: function (k) {
+        return k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Real Origin', startDate: '2026-08-22' })
+          : null;
+      },
+    },
+    globalRightInspector: { registerPanel: function () {} },
+  },
+  console: console,
+  document: {},
+  Date: Date,
+};
+vm.createContext(regSandbox);
+vm.runInContext(stripEsm(panelSrc), regSandbox);
+const regHtml = regSandbox.window.PitchGuidePanel.getContent();
+assert.ok(bridgeCalls.length === 1 && bridgeCalls[0].origin === 'Real Origin',
+  'panel routes through atWxService() with the REAL draft origin (got ' + JSON.stringify(bridgeCalls) + ')');
+assert.ok(legacySeamReads === 0,
+  'stomped legacy seam on window.__tdWeatherService is never read (atWxService reclaims)');
+assert.ok(regHtml.includes('pg-day-card'), 'live bridge data renders itinerary cards');
+assert.ok(regHtml.includes('Real Origin'), 'day rows carry the real camp origin');
+
+// Derived analysis & honesty cleanup (audit): factors + tactical advice are
+// always estimated from the live conditions (never empty/canned), the two
+// honesty notes render, and the blueprint no longer asserts fabricated
+// elevation or moon data.
+assert.ok(regHtml.includes('pg-factor-row'), 'live panel derives the 6 quality factors');
+assert.ok(regHtml.includes('pg-factors-note'), 'factors section carries the estimates note');
+assert.ok(regHtml.includes('pg-sim-note'), 'scenario-honesty note rendered');
+assert.ok(regHtml.includes('role="img"') && regHtml.includes('aria-label="Campsite blueprint'),
+  'blueprint svg exposes an accessible summary');
+assert.ok(!regHtml.includes('2,420m') && !regHtml.includes('2,430m') && !regHtml.includes('2,410m'),
+  'blueprint no longer prints fabricated elevations');
+assert.ok(!regHtml.includes('SE (135°)'), 'no fabricated moon azimuth in the celestial HUD');
+assert.ok(regHtml.includes('pg-advice-item'), 'derived tactical advice renders in live mode');
+
+// ── Regression: itinerary respects the TRIP WINDOW + lunar seam (parity
+// with the compact Pitch widget/drawer). A 1-day trip must render exactly
+// one itinerary day even when the provider returns a longer horizon, and
+// the AT lunar seam must populate the moon card/HUD with the real phase.
+let winCalls = 0;
+const winService = {
+  getWeatherData: function () {
+    return {
+      current: { dt: 1780000000, wind: 10, temp: 5, rain: 0 },
+      days: [
+        { dt: 1780000000, current: { wind: 30, windDeg: 340, gust: 46, temp: 2, rain: 10 }, hourly: [] },
+        { dt: 1780086400, current: { wind: 12, windDeg: 200, gust: 16, temp: 8, rain: 0 } },
+      ],
+    };
+  },
+};
+const winSandbox = {
+  window: {
+    atReadTripDraft: function () { return { origin: 'Camp Site', startDate: '2026-08-22T12:00', durationDays: 1 }; },
+    atWxService: function () { return winService; },
+    atTripWindowDays: function (days, draft) {
+      winCalls++;
+      return (draft && draft.durationDays === 1) ? [days[0]] : days; // simulate a 1-day window
+    },
+    atComputeLunarPhase: function () { return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; },
+    localStorage: { getItem: function () { return null; } },
+    globalRightInspector: { registerPanel: function () {} },
+  },
+  console: console,
+  document: {},
+  Date: Date,
+};
+vm.createContext(winSandbox);
+vm.runInContext(stripEsm(panelSrc), winSandbox);
+const winHtml = winSandbox.window.PitchGuidePanel.getContent();
+assert.ok(winCalls > 0, 'itinerary scopes the forecast through atTripWindowDays');
+assert.equal((winHtml.match(/pg-day-card/g) || []).length, 1,
+  '1-day trip renders exactly one itinerary day');
+assert.ok(winHtml.includes('Full Moon 98%'), 'lunar seam populates the moon card/HUD with the real phase');
+assert.ok(winHtml.includes('pg-factor-row'), 'windowed live data still derives factors');
 
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

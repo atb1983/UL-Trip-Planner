@@ -1,0 +1,40 @@
+- <div class="pg-slider-strip"><span class="pg-slider-label">Rumbo manual: <strong id="pgSliderDegText" class="pg-slider-deg">52°</strong></span><input type="range" id="pgAngleSlider" class="orient-range" min="0" max="359" value="96" aria-label="Rumbo manual de la tienda"><button type="button" class="ul-cta ul-cta--primary ul-cta--sm pg-tool-btn" id="pgBtnAutoAlign"><span aria-hidden="true">⚡</span> Alinear con el viento (96° E)</button><div class="pg-overflow"><button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnPresetOverflow" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⚙️</span> Ajustes ▾</button><div class="pg-overflow-dropdown" id="pgPresetDropdown"><button type="button" class="pg-overflow-item" id="pgAimSunrise"><span>🌅</span> Apunta la puerta al amanecer</button><button type="button" class="pg-overflow-item" id="pgAimSunset"><span>🌇</span> Apunta la puerta al atardecer</button><div class="pg-overflow-sep"></div><button type="button" class="pg-overflow-item" data-pg-preset="storm"><span>⛈️</span> Montaje para tormenta (perfil bajo)</button><button type="button" class="pg-overflow-item" data-pg-preset="vent"><span>🌬️</span> Pasillo de alta ventilación</button><button type="button" class="pg-overflow-item" data-pg-preset="scenic"><span>🏔️</span> Vista panorámica al valle</button><button type="button" class="pg-overflow-item" data-pg-preset="perpendicular"><span>⚠️</span> Comprobación de viento cruzado</button></div></div></div>
+show this horizontally . 
+
+
+- <span class="pg-day-score" style="background:rgba(16,185,129,0.12);color:#10b981;">100/100</span> but then we show Aerodinámica del viento
+79%
+Amortiguación natural
+42%
+Seguridad de anclaje al suelo
+74%
+Drenaje y seguridad ante inundaciones
+82%
+Gestión de condensación
+94%
+Distancia LNT y peligros
+92
+
+and in the trip score we show "Pitch quality blend (15%)67/100
+Weather safety 63/100 (85% weight) · Campsite quality 92/100 (15% weight)"
+
+
+- this is dummy data  Proximidad al agua
+💧 85m (Alpine Creek)
+Exceeds 60m LNT regulation
+
+
+- Luna nocturna
+🌙 Last Quarter 46%
+Buena luz de campamento · Máscara de dormir
+
+
+- this shows <div class="pg-env-card"><div class="pg-env-label">Actividad de insectos</div><div id="pgEnvBugs" class="pg-env-val" style="color:#10b981;"><span>🦟</span> Ninguna</div><div id="pgEnvBugsSub" class="pg-env-sub">Frío o ventoso: poca presión de mosquitos</div></div> but we also show La temporada de garrapatas está activa
+Haz revisiones corporales periódicas. Trata la ropa con permetrina si pasas por matorrales o hierba alta. in the trip insight
+
+<span class="pg-ground-pill" id="pgStakingGroundType">Granite / Gravel · Hard stake hold</span> this shows offset the view 
+
+
+
+Pitch guide full panel. persist selected options (shelter, scenario etc)
+

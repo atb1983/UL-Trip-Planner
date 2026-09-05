@@ -116,6 +116,7 @@ function buildSandbox(opts) {
   const win = {
     console: console,
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
+    atWxService: opts.atWxService,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
   };
@@ -174,6 +175,39 @@ async function runTests() {
     t.assert(body.indexOf('data-pg-shelter="normal"') !== -1, 'shelter quick-selector emitted');
     t.assert(body.indexOf('data-pg-collapse') !== -1, 'tactical advice + staking collapsibles emitted');
     t.assert(body.indexOf('data-pg-full-day="0"') !== -1, 'day scrubber chips emitted');
+  });
+
+  // User report: "Pitch guide full panel still shows dummy data" — the
+  // drawer reads the raw seam; a legacy mock-serving service left on
+  // window.__tdWeatherService must be reclaimed via atWxService (the
+  // canonical AT weather accessor) so the drawer shows the real server
+  // forecast instead of silent mock data.
+  await tester.group('drawer routes through atWxService (never a stomped legacy seam)', (t) => {
+    let legacyReads = 0;
+    const bridgeCalls = [];
+    const bridge = {
+      getWeatherData: function (origin, refresh, mode) {
+        bridgeCalls.push({ origin: origin, mode: mode });
+        return liveWeather();
+      },
+    };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      // A legacy mock-serving service left on the raw seam — must NOT be read.
+      weatherService: { getWeatherData: function () { legacyReads++; return null; } },
+      atWxService: function () { return bridge; },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(bridgeCalls.length === 1 && bridgeCalls[0].origin === 'Yosemite',
+      'weather fetch routes through atWxService with the real draft origin');
+    t.assert(legacyReads === 0,
+      'stomped legacy seam on window.__tdWeatherService is never read');
+    t.assert(body.indexOf('pg-drawer-svg') !== -1 && body.indexOf('Pitch Guide Inspector') !== -1,
+      'drawer renders with live bridge data');
   });
 
   await tester.group('compact drawer footer: Open full pitch guide CTA', (t) => {
