@@ -167,11 +167,26 @@
     return _pitchConditionsFromCurrent(day.current || day.peak || day.start);
   }
 
-  function _fetchPitchDays(weather) {
+  // Trip-window scoping (user report: "Pitch widget shows multiple days
+  // but the trip is only a 1 day trip"): the day scrubber must only offer
+  // forecast days that fall INSIDE the trip's own range. Uses the SAME
+  // canonical calendar-day window the Trip Score + advisories use —
+  // atTripWindowDays (duration = max(1, round(durationDays)), aligned to
+  // local midnight of the start date), so a 1-day trip shows exactly one
+  // day and a sub-day trip shows its single calendar day. When the
+  // canonical seam isn't loaded (standalone sandboxes) or the draft has no
+  // usable start date, every forecast day is kept — legacy behavior.
+  function _fetchPitchDays(weather, draft) {
     var days = [];
     if (!weather || !Array.isArray(weather.days)) return days;
-    for (var i = 0; i < weather.days.length; i++) {
-      var conditions = _pitchConditionsFromDay(weather.days[i]);
+    var windowed = weather.days;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTripWindowDays === 'function') {
+        windowed = window.atTripWindowDays(weather.days, draft || null) || weather.days;
+      }
+    } catch (_) { windowed = weather.days; }
+    for (var i = 0; i < windowed.length; i++) {
+      var conditions = _pitchConditionsFromDay(windowed[i]);
       if (!conditions) continue;
       conditions.score = _computePitchScore(conditions);
       days.push(conditions);
@@ -225,8 +240,9 @@
     }
 
     // Day scrubber parity: use only forecast days that contain real pitch
-    // conditions. If the selected day is unavailable, retain current data.
-    var days = _fetchPitchDays(wx);
+    // conditions AND fall inside the trip window (1-day trip → one day).
+    // If the selected day is unavailable, retain current data.
+    var days = _fetchPitchDays(wx, draft);
     var day = days[dayIndex];
     if (day) {
       result.windSpeed = day.windSpeed;
@@ -550,7 +566,7 @@
 
     // Main content (mockup card order: day scrubber → hero → mini
     // campsite visual → quick actions)
-    var days = _fetchPitchDays(data.weather);
+    var days = _fetchPitchDays(data.weather, data.draft);
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay) +
       '<div class="pw-hero">' +
@@ -562,7 +578,11 @@
       '</div>' +
       _renderMiniCampsite(data) +
       '<div class="pw-actions">' +
-        '<button type="button" class="pw-btn" id="pwBtnAutoAlign"><span aria-hidden="true">⚡</span> Auto-Align</button>' +
+        // Auto-Align was removed from the compact card (user request): the
+        // mini campsite visual already renders the optimal heading statically
+        // and the button was a no-op (just re-mounted the widget). The Full
+        // Guide inspector (PitchGuidePanel) is where interactive alignment
+        // lives.
         '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">🏕️</span> Full Guide</button>' +
         '<button type="button" class="pw-btn pw-btn-drawer" id="pwBtnDrawer"><span aria-hidden="true">📱</span> Drawer View</button>' +
       '</div>';
@@ -624,15 +644,6 @@
           mountPitchWidget(slotEl, props);
         });
       })(pwDayBtns[pdi]);
-    }
-
-    // Auto-Align — snap the preview to the optimal heading.
-    var pwAutoBtn = slotEl.querySelector('#pwBtnAutoAlign');
-    if (pwAutoBtn) {
-      pwAutoBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        mountPitchWidget(slotEl, props);
-      });
     }
 
     // Full Guide — opens the full Campsite Simulator inspector panel

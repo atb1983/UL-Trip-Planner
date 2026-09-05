@@ -310,7 +310,12 @@ globalThis.tdEnvGradeValue = function tdEnvGradeValue(el, value, type) {
 // weather hazard the 5-day forecast does not show (user request), so the
 // wind/rain/heat/freeze lines reuse the SAME thresholds + text as the
 // forecast surfaces instead of the advisory engine's softer tiers (e.g.
-// "Breezy ≥ 15 km/h" never appears on a forecast card).
+// "Breezy ≥ 15 km/h" never appears on a forecast card). Wind/rain are
+// effort-blind; heat/cold are re-graded per trip via
+// activityAdjustedThresholds (user decision 2026-09) — the card may be
+// STRICTER than the 5-day forecast for an intense activity (a 34° hike is
+// severe, a 30° run is severe) while the generic forecast card stays at
+// the 36° baseline.
 var TD_WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSevere: 45, freezeSevere: -3, heatHigh: 30, heatSevere: 36 };
 
 // Advisory icons the Insights/AT engines use for WEATHER-derived rows.
@@ -348,6 +353,14 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
     if (isNaN(start.getTime())) return null;
     var dur = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
     var dayCount = Math.max(1, Math.ceil(dur));
+    // Activity-aware heat/cold grading (user decision 2026-09): intense
+    // effort drops the heat-SEVERE line (hike 34° / run 30°) and raises
+    // the cold line. Wind/rain stay on the shared baselines. Falls back
+    // to the baselines when WeatherHazards (or an intensity) is absent.
+    var _whAdj = (typeof window !== 'undefined' && window.WeatherHazards
+      && typeof window.WeatherHazards.activityAdjustedThresholds === 'function')
+      ? window.WeatherHazards.activityAdjustedThresholds(tdIntensityFor(state))
+      : { heatMed: 30, heatSevere: 36, coldMed: 0, coldSevere: -3 };
     // Quick Trip (< 1 day): hazards only count inside the actual clock
     // window [start, start + duration]. Whole-day trips read the whole day
     // (same as the forecast day cards).
@@ -422,11 +435,11 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
         'Heavy rain up to <b>' + rainPeak + '%</b> around ' + rainH, rainPeak >= TD_WT_HAZ.rainSevere);
       if (windPeak >= TD_WT_HAZ.windHigh) append('💨',
         'High gusts to <b>' + windPeak + ' km/h</b> around ' + windH, windPeak >= TD_WT_HAZ.windSevere);
-      if (cold !== null && cold <= TD_WT_HAZ.freeze) append('🥶',
-        'Freezing low of <b>' + Math.round(cold) + '°C</b> near ' + coldH, cold <= TD_WT_HAZ.freezeSevere);
-      if (hot !== null && hot >= TD_WT_HAZ.heatHigh) append('🥵',
-        (hot >= TD_WT_HAZ.heatSevere ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hot) + '°C</b> around ' + hotH,
-        hot >= TD_WT_HAZ.heatSevere);
+      if (cold !== null && cold <= _whAdj.coldMed) append('🥶',
+        'Freezing low of <b>' + Math.round(cold) + '°C</b> near ' + coldH, cold <= _whAdj.coldSevere);
+      if (hot !== null && hot >= _whAdj.heatMed) append('🥵',
+        (hot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hot) + '°C</b> around ' + hotH,
+        hot >= _whAdj.heatSevere);
 
       // Out-of-window hazards for sub-day trips: append as secondary informational rows
       // (severity: 'med') so late storms or extreme temperatures are visible if delayed.
@@ -455,11 +468,11 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
         if (oWindPeak >= TD_WT_HAZ.windHigh && oWindPeak > windPeak) {
           append('💨', 'Later today (' + oWindH + '): Gusts to <b>' + oWindPeak + ' km/h</b> (after trip)', false);
         }
-        if (oCold !== null && oCold <= TD_WT_HAZ.freeze && (cold === null || oCold < cold)) {
+        if (oCold !== null && oCold <= _whAdj.coldMed && (cold === null || oCold < cold)) {
           append('🥶', 'Later today (' + oColdH + '): Freezing low of <b>' + Math.round(oCold) + '°C</b> (after trip)', false);
         }
-        if (oHot !== null && oHot >= TD_WT_HAZ.heatHigh && (hot === null || oHot > hot)) {
-          append('🥵', 'Later today (' + oHotH + '): ' + (oHot >= TD_WT_HAZ.heatSevere ? 'Heatwave' : 'Hot') + ' up to <b>' + Math.round(oHot) + '°C</b> (after trip)', false);
+        if (oHot !== null && oHot >= _whAdj.heatMed && (hot === null || oHot > hot)) {
+          append('🥵', 'Later today (' + oHotH + '): ' + (oHot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot') + ' up to <b>' + Math.round(oHot) + '°C</b> (after trip)', false);
         }
       }
     }

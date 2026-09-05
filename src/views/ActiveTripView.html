@@ -2184,6 +2184,34 @@
     gap: 7px;
   }
 
+  /* Long advisory lists scroll (user request): the span-1 Insights card
+     renders every advisory — when there are more than a handful the list
+     becomes a compact scroll region (about 5 items visible, rest reachable
+     by scrolling). Keyboard-focusable via tabindex set at mount. */
+  .ov-advice-list--scroll {
+    max-height: 216px;
+    overflow-y: auto;
+    padding-right: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+    overscroll-behavior: contain;
+  }
+  .ov-advice-list--scroll:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .ov-advice-list--scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .ov-advice-list--scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .ov-advice-list--scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+  }
+
   .ov-advice-item {
     display: flex;
     align-items: flex-start;

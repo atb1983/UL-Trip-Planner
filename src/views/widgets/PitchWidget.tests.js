@@ -232,6 +232,94 @@ async function runTests() {
       'calm live conditions render the Excellent grade');
   });
 
+  await tester.group('day scrubber is scoped to the trip window (1-day trip shows 1 day)', (t) => {
+    // User report: "Pitch widget shows multiple days but the trip is only a
+    // 1 day trip." The day scrubber must only offer forecast days inside
+    // the trip's range, using the SAME canonical calendar-day window the
+    // Trip Score uses (atTripWindowDays: duration = max(1,
+    // round(durationDays)), aligned to local midnight of the start date).
+    // Local-midnight day dt so the window math is TZ-agnostic.
+    const dayBase = function (dayOffset) {
+      return new Date(2026, 7, 20 + dayOffset, 0, 0, 0).getTime() / 1000;
+    };
+    const mkDay = function (offset, wind) {
+      return {
+        dt: dayBase(offset),
+        start: { temp: 20, wind: wind || 8, windDeg: 90, rain: 5 },
+        peak: { temp: 24, wind: (wind || 8) + 2, windDeg: 100, rain: 5 },
+      };
+    };
+    // Canonical window seam (mirrors ActiveTripView.atTripWindowDays):
+    // calendar-day window [local midnight of start, +duration days).
+    const mkWindowDays = function (days, draft) {
+      if (!Array.isArray(days) || !days.length) return days;
+      draft = draft || {};
+      var start = new Date(draft.startDate);
+      if (isNaN(start.getTime())) return days;
+      var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+      var dayStart = new Date(start.getTime());
+      dayStart.setHours(0, 0, 0, 0);
+      var startMs = dayStart.getTime();
+      var endMs = startMs + duration * 86400000;
+      var out = [];
+      for (var i = 0; i < days.length; i++) {
+        var d = days[i];
+        if (!d || typeof d.dt !== 'number') return days;
+        var ms = d.dt * 1000;
+        if (ms >= startMs && ms < endMs) out.push(d);
+      }
+      return out;
+    };
+
+    // (a) 1-day trip → exactly one scrubber day (Day 1 only).
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Test', startDate: '2026-08-20T08:00', durationDays: 1 }) },
+      weatherService: { getWeatherData: function () {
+        return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 }, days: [mkDay(0), mkDay(1), mkDay(2)] };
+      } }
+    });
+    sb.sandbox.window.atTripWindowDays = mkWindowDays;
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    const dayButtons = (slot._innerHTML.match(/data-pw-day="/g) || []).length;
+    t.assert(dayButtons === 1,
+      '1-day trip renders exactly 1 scrubber day (got ' + dayButtons + ')');
+    t.assert(slot._innerHTML.indexOf('data-pw-day="1"') === -1,
+      'no Day 2 button for a 1-day trip');
+
+    // (b) 2-day trip → two scrubber days.
+    const sb2 = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Test', startDate: '2026-08-20T08:00', durationDays: 2 }) },
+      weatherService: { getWeatherData: function () {
+        return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 }, days: [mkDay(0), mkDay(1), mkDay(2)] };
+      } }
+    });
+    sb2.sandbox.window.atTripWindowDays = mkWindowDays;
+    vm.runInContext(stripEsm(baseWidgetSrc), sb2.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountPitchWidget(slot2);
+    const dayButtons2 = (slot2._innerHTML.match(/data-pw-day="/g) || []).length;
+    t.assert(dayButtons2 === 2,
+      '2-day trip renders 2 scrubber days (got ' + dayButtons2 + ')');
+
+    // (c) No start date (or seam missing) → legacy all-days behavior.
+    const sb3 = buildSandbox({
+      weatherService: { getWeatherData: function () {
+        return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 }, days: [mkDay(0), mkDay(1), mkDay(2)] };
+      } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb3.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    sb3.sandbox.window.mountPitchWidget(slot3);
+    const dayButtons3 = (slot3._innerHTML.match(/data-pw-day="/g) || []).length;
+    t.assert(dayButtons3 === 3,
+      'no start date: all forecast days render (legacy, got ' + dayButtons3 + ')');
+  });
+
   await tester.group('celestial plugin OFF: moon data not fetched for the pitch card', (t) => {
     // User request (extended gate): moon illumination is celestial-owned —
     // with the celestial plugin disabled the pitch card must not call

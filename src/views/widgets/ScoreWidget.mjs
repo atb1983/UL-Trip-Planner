@@ -380,12 +380,20 @@
             // atComputeTripScore (window.atHeatPenalty for heat — a 39° day
             // used to cost a flat −8 and still read “Well dialed”; the
             // ladder bites at the red-heatwave level — and
-            // window.atColdPenalty for feels-like cold).
-            if (feel <= 2 || temp >= 35) {
+            // window.atColdPenalty for feels-like cold). Effort-aware like
+            // the canonical (user decision 2026-09): the same 34° is severe
+            // on a hike, manageable on a walk.
+            var _swInten = (draft && (draft.intensity === 'low' || draft.intensity === 'mod' || draft.intensity === 'high'))
+              ? draft.intensity
+              : ((draft && (draft.activity === 'run' || draft.activity === 'cycle')) ? 'high'
+                : (draft && draft.activity === 'walk') ? 'low' : 'mod');
+            var _swHeatGate = Math.min(30, 36 - (_swInten === 'high' ? 6 : (_swInten === 'mod' ? 2 : 0)) - 1);
+            var _swColdGate = 2 + Math.round((_swInten === 'high' ? 4 : (_swInten === 'mod' ? 2 : 0)) / 2);
+            if (feel <= _swColdGate || temp >= _swHeatGate) {
               var tempPen;
-              if (temp >= 35 && typeof window !== 'undefined' && typeof window.atHeatPenalty === 'function') tempPen = window.atHeatPenalty(temp);
-              else if (temp >= 35) tempPen = temp >= 42 ? 32 : (temp >= 40 ? 28 : (temp >= 38 ? 22 : (temp >= 36 ? 16 : 10)));
-              else if (typeof window !== 'undefined' && typeof window.atColdPenalty === 'function') tempPen = window.atColdPenalty(feel);
+              if (temp >= _swHeatGate && typeof window !== 'undefined' && typeof window.atHeatPenalty === 'function') tempPen = window.atHeatPenalty(temp, _swInten);
+              else if (temp >= _swHeatGate) tempPen = temp >= 42 ? 32 : (temp >= 40 ? 28 : (temp >= 38 ? 22 : (temp >= 36 ? 16 : (temp >= 30 ? 6 : 0))));
+              else if (typeof window !== 'undefined' && typeof window.atColdPenalty === 'function') tempPen = window.atColdPenalty(feel, _swInten);
               else tempPen = feel <= 0 ? 12 : 8;
               if (tempPen > 0) {
                 deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10) });

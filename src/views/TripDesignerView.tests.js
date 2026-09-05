@@ -4074,6 +4074,77 @@ async function runTests() {
     t.assert(st.durationDays === 1, 'state.durationDays = 1 after Day Trip click');
   });
 
+  // User request: the ☀️ TODAY chip means "1-2 hours from now", NOT "today
+  // at 08:00". Previously 08:00 clamped to now+5min once it passed, so
+  // TODAY silently produced the same start as ⚡ SOON and its drifting
+  // value could never be exact-matched back — the chip appeared dead. Now
+  // TODAY = now + 90 minutes, and a chip tap records its segment as
+  // intent (startSource) so the chip stays pressed even after the stored
+  // value stops matching a freshly computed TODAY.
+  await tester.group('When → TODAY chip = now + 90 min, intent keeps it pressed', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+    const st = sb.sandbox.window.__tripDesignerState;
+    const todayChip = () => sb.canvas.querySelector('[data-start-segment="today"]');
+    const startChips = () => sb.canvas.querySelectorAll('.td-when-chip[data-start-segment]');
+    const pressedCount = (list) => list.filter((n) => n.getAttribute('aria-pressed') === 'true').length;
+
+    // (a) TODAY resolves to now+90min — inside the user's 1-2h window and
+    //     strictly later than SOON's now+5min.
+    const todayIso = sb.sandbox.tdStartISOForSegment('today');
+    const deltaMin = (Date.parse(todayIso) - Date.now()) / 60000;
+    t.assert(deltaMin >= 60 && deltaMin <= 121,
+      'TODAY start is ~1-2h from now (got ' + Math.round(deltaMin) + ' min)');
+    t.assert(Date.parse(todayIso) > Date.parse(sb.sandbox.tdStartISOForSegment('now')),
+      'TODAY starts later than SOON (now+5min)');
+
+    // (b) Tapping TODAY applies the 90-min start, records segment intent,
+    //     and presses exactly the TODAY chip.
+    click(todayChip());
+    t.assert(st.startSource === 'today',
+      'TODAY tap records segment intent (got startSource=' + st.startSource + ')');
+    t.assert(Math.abs(Date.parse(st.startDate) - Date.parse(todayIso)) < 60000,
+      'TODAY tap applies the now+90min start (got ' + st.startDate + ')');
+    t.assert(todayChip().getAttribute('aria-pressed') === 'true',
+      'TODAY chip pressed right after the tap');
+    t.assert(pressedCount(startChips()) === 1,
+      'exactly one start chip pressed after TODAY (got ' + pressedCount(startChips()) + ')');
+
+    // (c) Time drift: once the stored start no longer equals a freshly
+    //     computed TODAY (minutes later, or a restored/custom value), the
+    //     intent keeps the TODAY chip pressed instead of dropping the
+    //     group to zero selection.
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.parse(st.startDate) - 3 * 60 * 1000));
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    t.assert(st.startDate !== sb.sandbox.tdStartISOForSegment('today'),
+      'drifted start no longer exact-matches a fresh TODAY value');
+    t.assert(todayChip().getAttribute('aria-pressed') === 'true',
+      'drift: TODAY chip still pressed via intent');
+    t.assert(pressedCount(startChips()) === 1,
+      'drift: exactly one start chip pressed (got ' + pressedCount(startChips()) + ')');
+
+    // (d) A concrete non-intent start (e.g. a restored custom value) still
+    //     leaves no chip pressed — intent alone is not sticky without a
+    //     TODAY tap.
+    st.startSource = '';
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 3 * 60 * 60 * 1000));
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    t.assert(pressedCount(startChips()) === 0,
+      'custom future start without intent → no start chip pressed (got ' + pressedCount(startChips()) + ')');
+
+    // (e) TODAY intent is plausibility-gated: a startDate that can't be a
+    //     TODAY pick (e.g. a restored draft 5 days out) must not light the
+    //     TODAY chip just because the flag lingered.
+    st.startSource = 'today';
+    st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000));
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    t.assert(pressedCount(startChips()) === 0,
+      'implausible TODAY intent (5 days out) → no start chip pressed (got ' + pressedCount(startChips()) + ')');
+  });
+
   // Group 15b — 🛡️ Recommended chips: the When section offers a safest
   // departure time (sunrise-aware, weather-aware) and a safest duration
   // (fits before sunset), each with a why-tooltip on hover/focus. Tapping
@@ -4982,11 +5053,13 @@ async function runTests() {
   });
 
   // Group 15b3a2 — "Open lunar forecast" opens the FULL lunar phase panel
-  // directly (user request): the LunarPhaseFull inspector widget via the
-  // WidgetRegistry bridge (same route the weather card uses for
-  // ForecastFull), NOT the rail 'lunar' forecast panel. Falls back to the
-  // rail panel only when the full widget is unavailable.
-  await tester.group('Conditions Preview: lunar card opens the full LunarPhaseFull panel', (t) => {
+  // in a FULL MODAL view (user report 2026-09: not the right inspector
+  // panel — the modal gives the phase hero + 7-night calendar room). The
+  // LunarPhaseFull widget mounts into the modal body via the WidgetRegistry
+  // bridge (or window.mountLunarPhaseFull); Escape + close button dismiss;
+  // focus restores to the trigger. Falls back to the rail panel only when
+  // the modal path is unavailable (no real DOM / no widget).
+  await tester.group('Conditions Preview: lunar card opens the full LunarPhaseFull MODAL', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
@@ -4995,8 +5068,8 @@ async function runTests() {
     st.startDate = '2026-08-07T12:00';
     st.durationDays = 1;
 
-    // (a) Full widget present → the click mounts LunarPhaseFull in the
-    //     right inspector (bridged from WidgetRegistry on first use).
+    // (a) Full widget present + a real document.body → the click opens the
+    //     full-screen modal and mounts LunarPhaseFull into its body.
     const mounted = [];
     sb.sandbox.window.WidgetRegistry = {
       get: function (name) {
@@ -5004,20 +5077,59 @@ async function runTests() {
           ? { mount: function () { mounted.push('LunarPhaseFull.mount'); } } : null;
       },
     };
-    const inspMock = {
-      _panels: {},
-      getPanel: function (id) { return this._panels[id] || null; },
-      registerPanel: function (id, p) { this._panels[id] = p; },
-      mountPanel: function (id, props) {
-        mounted.push(id);
-        const p = this._panels[id];
-        if (p && typeof p.mount === 'function') { try { p.mount({}, props); } catch (_) {} }
+    const bodyAppends = [];
+    const bodyChildren = [];
+    const doc = sb.sandbox.document;
+    // Minimal body/overlay mock: appendChild records the modal, and the
+    // modal's querySelector returns the body + close-button slots.
+    const bodyMock = {
+      appendChild: function (node) {
+        bodyAppends.push(node);
+        bodyChildren.push(node);
+        if (node) node.parentNode = bodyMock;
+        return node;
+      },
+      removeChild: function (node) {
+        const i = bodyChildren.indexOf(node);
+        if (i !== -1) bodyChildren.splice(i, 1);
+        if (node) node.parentNode = null;
+        return node;
       },
     };
-    sb.sandbox.window.globalRightInspector = inspMock;
+    doc.body = bodyMock;
+    const origCreate = doc.createElement.bind(doc);
+    doc.createElement = function (tag) {
+      const node = origCreate(tag);
+      if (String(tag).toLowerCase() === 'div') {
+        node._innerHTML = '';
+        node._querySel = {};
+        node.setAttribute = function (name, value) { this._attrs[name] = String(value); };
+        node.querySelector = function (sel) {
+          if (sel === '[data-td-lunar-body]') return node._querySel.body || null;
+          if (sel === '[data-td-lunar-close]') return node._querySel.close || null;
+          return null;
+        };
+        node._querySel.body = origCreate('div');
+        node._querySel.close = (function () {
+          const b = origCreate('button');
+          b._clickHandlers = {};
+          b.addEventListener = function (type, fn) {
+            if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+            this._clickHandlers[type].push(fn);
+          };
+          return b;
+        })();
+      }
+      return node;
+    };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const openBtn = sb.canvas.querySelector('#td-env-lunar-open');
     t.assert(openBtn, 'lunar card renders the Open lunar forecast button');
+    // The modal captures document.activeElement as its focus-restore
+    // trigger at OPEN time — so it must be the button before the click.
+    let focused = '';
+    openBtn.focus = function () { focused = 'openBtn'; };
+    doc.activeElement = openBtn;
     // The mock nodes record listeners (no dispatchEvent) — fire the click
     // handlers directly with a stub event (stopPropagation is called).
     const fireClick = function (el) {
@@ -5027,12 +5139,26 @@ async function runTests() {
       }
     };
     fireClick(openBtn);
-    t.assert(mounted.indexOf('LunarPhaseFull') !== -1,
-      'click mounts LunarPhaseFull in the right inspector (got ' + mounted.join(',') + ')');
+    t.assert(bodyAppends.length === 1 && bodyChildren.length === 1,
+      'click appends ONE full-modal overlay to document.body (got ' + bodyAppends.length + ' appends)');
+    const modal = bodyAppends[0];
+    t.assert(modal && modal.className === 'td-lunar-modal' && modal._attrs['role'] === 'dialog'
+      && modal._attrs['aria-modal'] === 'true',
+      'modal overlay is the td-lunar-modal dialog with aria-modal=true');
     t.assert(mounted.indexOf('LunarPhaseFull.mount') !== -1,
-      'the bridged widget mount() is invoked');
+      'the bridged LunarPhaseFull widget mounts into the modal body');
+    // Escape closes the modal + restores focus to the trigger.
+    const escHandler = ((doc._handlers && doc._handlers.keydown) || []).slice(-1)[0];
+    t.assert(typeof escHandler === 'function',
+      'Escape key handler is registered on the document while the modal is open');
+    if (escHandler) escHandler({ key: 'Escape', stopPropagation: function () {} });
+    t.assert(bodyChildren.length === 0,
+      'Escape removes the modal overlay from the document body');
+    t.assert(focused === 'openBtn',
+      'Escape restores focus to the Open lunar forecast trigger');
 
-    // (b) Full widget unavailable → falls back to the rail lunar panel.
+    // (b) No real DOM (sandbox default: no document.body) → the modal path
+    //     is unavailable and the click falls back to the rail lunar panel.
     const sbB = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sbB);
     sbB.sandbox.window.globalMountTripDesignerView(sbB.canvas);
@@ -5058,7 +5184,35 @@ async function runTests() {
     };
     fireClickB(openBtnB);
     t.assert(mountedB.indexOf('show:lunar') !== -1 && mountedB.indexOf('LunarPhaseFull') === -1,
-      'no full widget → falls back to the rail lunar panel (got ' + mountedB.join(',') + ')');
+      'no modal DOM → falls back to the rail lunar panel (got ' + mountedB.join(',') + ')');
+
+    // (c) Widget unavailable even with a DOM → no dead modal: the modal
+    //     path reports failure and the rail fallback wins.
+    const sbC = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbC);
+    sbC.sandbox.window.globalMountTripDesignerView(sbC.canvas);
+    const stC = sbC.sandbox.window.__tripDesignerState;
+    stC.startDate = '2026-08-07T12:00';
+    stC.durationDays = 1;
+    sbC.sandbox.window.WidgetRegistry = { get: function () { return null; } };
+    sbC.sandbox.window.mountLunarPhaseFull = undefined;
+    sbC.sandbox.document.body = {
+      appendChild: function (node) { bodyAppends.push('C:' + (node && node.className)); return node; },
+      removeChild: function (node) { return node; },
+    };
+    const mountedC = [];
+    sbC.sandbox.window.globalShowPanel = function (id) { mountedC.push('show:' + id); };
+    sbC.sandbox.tdRefreshEnvironmentPreview(sbC.canvas, stC);
+    const openBtnC = sbC.canvas.querySelector('#td-env-lunar-open');
+    const fireClickC = function (el) {
+      const handlers = (el && el._clickHandlers && el._clickHandlers.click) || [];
+      for (let h = 0; h < handlers.length; h++) {
+        try { handlers[h]({ stopPropagation: function () {} }); } catch (_) {}
+      }
+    };
+    fireClickC(openBtnC);
+    t.assert(mountedC.indexOf('show:lunar') !== -1,
+      'widget unavailable → modal reports failure and the rail panel opens (got ' + mountedC.join(',') + ')');
   });
 
   // Group 15b3b — Quick Risks WEATHER rows use the canonical forecast
@@ -5162,6 +5316,109 @@ async function runTests() {
       'no payload days: advisory seam rows still drive the card (legacy fallback)');
   });
 
+  // Group 15b3b2 — Quick Risks + Trip Score REACT to the trip range, and
+  // heat severity is activity-aware (user request): a "Hot day up to 34°C
+  // around 17:00" reads as the MED "(after trip)" note while the range
+  // ends before 17:00; once the range extends past it (e.g. to 20:00) the
+  // SAME spike falls inside the window → SEVERE for a hike (mod effort:
+  // severe line 34°) and the Trip Score drops. A walker (low effort: 36°)
+  // keeps it MED. Re-derives from the CURRENT range on every refresh.
+  await tester.group('Conditions Preview: risks + score react to the range (activity-aware heat)', (t) => {
+    const i18n = minimalI18nDict();
+    // Load the canonical WeatherHazards module (the app shell does this
+    // app-wide) so activityAdjustedThresholds resolves in the sandbox.
+    const whSrc = fs.readFileSync(path.join(__dirname, '../services/WeatherHazards.mjs'), 'utf8');
+    const build = (activity) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+      vm.runInContext(stripEsm(whSrc), sb.sandbox);
+      runDesigner(sb);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+      const st = sb.sandbox.window.__tripDesignerState;
+      st.origin = 'Mock City';
+      st.activity = activity;
+      st.intensity = ''; // derived from the activity (walk low / hike mod)
+      // Empty advisory seam → weather rows derive from the payload only.
+      sb.sandbox.window.InsightsWidgetAdvisories = { derive: function () { return []; } };
+      return { sb, st };
+    };
+    const mkWx = () => {
+      const dayBase = new Date(2026, 7, 7, 0, 0, 0).getTime();
+      const dt = (h) => Math.floor((dayBase + h * 3600000) / 1000);
+      return {
+        temp: 30, wind: 9, _fetchedAt: Date.now(),
+        days: [{
+          dt: dt(0),
+          actualLow: 18, actualHigh: 35,
+          hourly: [
+            { dt: dt(11), time: '11:00', slot: { temp: 22 } },
+            { dt: dt(14), time: '14:00', slot: { temp: 30 } },
+            { dt: dt(17), time: '17:00', slot: { temp: 34 } },
+            { dt: dt(19), time: '19:00', slot: { temp: 33 } },
+          ],
+        }],
+      };
+    };
+    const riskHtml = (sb) => sb.canvas._innerHTML || '';
+    const scoreNum = (sb) => {
+      const el = sb.canvas.querySelector('#td-env-score-num');
+      return el ? el.textContent : '';
+    };
+
+    // (a) Hike (mod → severe 34°), range 11:00–16:00: the 17:00 34° spike
+    //     is AFTER the trip → MED "(after trip)" note; the in-window rows
+    //     top out at 30° (14:00) which is below the hike-severe line → no
+    //     SEVERE heat row.
+    const a = build('hike');
+    a.st.startDate = '2026-08-07T11:00';
+    a.st.durationDays = 0.21; // ~5h → ends 16:00
+    a.sb.sandbox.window.__tdForecastOrigin = undefined;
+    a.sb.sandbox.window.__tdLastWeatherData = mkWx();
+    a.sb.sandbox.tdRefreshEnvironmentPreview(a.sb.canvas, a.st);
+    const htmlA = riskHtml(a.sb);
+    const scoreA = scoreNum(a.sb);
+    t.assert(htmlA.indexOf('(after trip)') !== -1 && htmlA.indexOf('Hot') !== -1,
+      'short range: 17:00 heat renders as the MED after-trip note (got ' + htmlA + ')');
+    t.assert((htmlA.match(/data-sev="high"/g) || []).length === 0,
+      'short range: no SEVERE heat row in-window (30° < hike 34° severe line)');
+
+    // (b) SAME hike, range extended to 20:00 (fresh sandbox — the mock DOM
+    //     can't re-render nested-div lists in place): the 17:00 34° spike is
+    //     now IN the window and ≥ the hike-severe 34° line → SEVERE
+    //     "Heatwave" row; the after-trip note is gone; the score re-derives
+    //     (direction of the canonical score drop is pinned in
+    //     ActiveTripView Group 17-E — 34° mod now deducts −16).
+    const b = build('hike');
+    b.st.startDate = '2026-08-07T11:00';
+    b.st.durationDays = 0.375; // 9h → ends 20:00
+    b.sb.sandbox.window.__tdForecastOrigin = undefined;
+    b.sb.sandbox.window.__tdLastWeatherData = mkWx();
+    b.sb.sandbox.tdRefreshEnvironmentPreview(b.sb.canvas, b.st);
+    const htmlB = riskHtml(b.sb);
+    const scoreB = scoreNum(b.sb);
+    t.assert(htmlB.indexOf('Heatwave up to 34°C around 17:00') !== -1,
+      'extended range: the 34° heat is now an in-window SEVERE row (got ' + htmlB + ')');
+    t.assert(htmlB.indexOf('data-sev="high"') !== -1,
+      'extended range: a SEVERE (high) heat row renders');
+    t.assert(htmlB.indexOf('(after trip)') === -1,
+      'extended range: the after-trip note is gone');
+    t.assert(Number(scoreB) !== Number(scoreA),
+      'extended range: Trip Score re-derives when the heat falls inside the trip (score ' + scoreA + ' → ' + scoreB + ')');
+
+    // (c) Same payload + extended range, but a WALK (low → severe 36°):
+    //     the same 34° spike is NOT severe for a walker — stays MED.
+    const c = build('walk');
+    c.st.startDate = '2026-08-07T11:00';
+    c.st.durationDays = 0.375;
+    c.sb.sandbox.window.__tdForecastOrigin = undefined;
+    c.sb.sandbox.window.__tdLastWeatherData = mkWx();
+    c.sb.sandbox.tdRefreshEnvironmentPreview(c.sb.canvas, c.st);
+    const htmlC2 = riskHtml(c.sb);
+    t.assert(htmlC2.indexOf('Hot day up to 34°C around 17:00') !== -1,
+      'walk + 34°: the spike stays MED "Hot day" (low effort severe line is 36°, got ' + htmlC2 + ')');
+    t.assert(htmlC2.indexOf('Heatwave up to 34°C') === -1,
+      'walk + 34°: never a SEVERE Heatwave');
+  });
+
   // Group 15b3c — Freshness bar temp range is the payload's REAL daily
   // low–high (user report: "31°–44°C" — the 44° is made up; today's real
   // max is 40°). The old temp+5/−8 anchor around the current temp is only
@@ -5178,6 +5435,13 @@ async function runTests() {
       const el = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
       return el ? el.textContent : '';
     };
+    // The graded temp range lives in its own [data-bind="env-fresh-temps"]
+    // span (user request: accent the min/max so they never ellipsize) — the
+    // mock DOM doesn't aggregate innerHTML into textContent, so assert on
+    // the patched canvas HTML. Numbers render as “>31°</span>” / “40°C</span>”
+    // inside td-env-fresh-min / td-env-fresh-max spans.
+    const tempsHtml = () => sb.canvas._innerHTML || '';
+    const tempsPieces = () => (tempsHtml().match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ');
 
     // (a) Real per-day data present → the range reads the real low–high
     //     (31°–40°C here), never the fabricated +5/−8 (31°–44°C).
@@ -5187,16 +5451,18 @@ async function runTests() {
       days: [{ actualLow: 31, actualHigh: 40 }],
     };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(freshText().indexOf('31°–40°C') !== -1,
-      'freshness bar shows the real daily range 31°–40°C (got "' + freshText() + '")');
-    t.assert(freshText().indexOf('44°C') === -1,
-      'fabricated +5 max (44°C) is gone (got "' + freshText() + '")');
+    t.assert(tempsHtml().indexOf('>31°</span>') !== -1 && tempsHtml().indexOf('40°C</span>') !== -1,
+      'freshness temps show the real daily range 31°–40°C (got "' + tempsPieces() + '")');
+    t.assert(tempsHtml().indexOf('44°C</span>') === -1,
+      'fabricated +5 max (44°C) is gone (got "' + tempsPieces() + '")');
+    t.assert(tempsHtml().indexOf('td-env-fresh-max hot') !== -1,
+      'max temp carries the hot accent grade (color-graded, got "' + tempsPieces() + '")');
 
     // (b) No per-day data → legacy heuristic anchor stays (never blank).
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 60000 };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(freshText().indexOf('13°–26°C') !== -1,
-      'no day data: heuristic range still fills the bar (got "' + freshText() + '")');
+    t.assert(tempsHtml().indexOf('>13°</span>') !== -1 && tempsHtml().indexOf('26°C</span>') !== -1,
+      'no day data: heuristic range still fills the temps (got "' + tempsPieces() + '")');
 
     // (c) Multi-day trip (user report: the bar showed ONLY day 0's low–high
     //     "26°–27°C" — the min and max across the trip's forecast days were
@@ -5215,10 +5481,10 @@ async function runTests() {
       ],
     };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(freshText().indexOf('24°–31°C') !== -1,
-      'multi-day: bar aggregates the coldest low–warmest high across the trip days (got "' + freshText() + '")');
-    t.assert(freshText().indexOf('10°') === -1 && freshText().indexOf('15°') === -1,
-      'multi-day: forecast days AFTER the trip end never narrow/widen the range (got "' + freshText() + '")');
+    t.assert(tempsHtml().indexOf('>24°</span>') !== -1 && tempsHtml().indexOf('31°C</span>') !== -1,
+      'multi-day: temps aggregate the coldest low–warmest high across the trip days (got "' + tempsPieces() + '")');
+    t.assert(tempsHtml().indexOf('>10°</span>') === -1 && tempsHtml().indexOf('15°C</span>') === -1,
+      'multi-day: forecast days AFTER the trip end never narrow/widen the range (got "' + tempsPieces() + '")');
 
     // (d) Multi-day with the legacy dt-less day shape (list starts at the
     //     trip's first day): first-N count-based window matches (banner
@@ -5232,8 +5498,8 @@ async function runTests() {
       ],
     };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(freshText().indexOf('4°–18°C') !== -1,
-      'multi-day dt-less payload: first-N days aggregate the window range (got "' + freshText() + '")');
+    t.assert(tempsHtml().indexOf('>4°</span>') !== -1 && tempsHtml().indexOf('18°C</span>') !== -1,
+      'multi-day dt-less payload: first-N days aggregate the window range (got "' + tempsPieces() + '")');
 
     // (e) Back to a single-day trip → the range is just that day (day 0).
     st.durationDays = 1;
@@ -5245,8 +5511,8 @@ async function runTests() {
       ],
     };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(freshText().indexOf('26°–27°C') !== -1,
-      'single-day: bar keeps that day\'s own range (got "' + freshText() + '")');
+    t.assert(tempsHtml().indexOf('>26°</span>') !== -1 && tempsHtml().indexOf('27°C</span>') !== -1,
+      'single-day: temps keep that day\'s own range (got "' + tempsPieces() + '")');
 
     // (f) Single-day trip with in-window hourly (user report: the bar read
     //     "24°–24°C" from a degenerate day summary while the trip window
@@ -5268,6 +5534,7 @@ async function runTests() {
       const el = sbF.canvas.querySelector('[data-bind="env-fresh-text"]');
       return el ? el.textContent : '';
     };
+    const tempsHtmlF = () => sbF.canvas._innerHTML || '';
     sbF.sandbox.window.__tdForecastOrigin = undefined;
     const dayBaseF = new Date(2026, 7, 7, 0, 0, 0).getTime();
     sbF.sandbox.window.__tdLastWeatherData = {
@@ -5286,10 +5553,10 @@ async function runTests() {
       }],
     };
     sbF.sandbox.tdRefreshEnvironmentPreview(sbF.canvas, stF);
-    t.assert(freshTextF().indexOf('28°–34°C') !== -1,
-      'single-day + hourly: bar reads the WINDOWED min–max 28°–34°C, not the degenerate 24°–24° (got "' + freshTextF() + '")');
-    t.assert(freshTextF().indexOf('24°') === -1,
-      'degenerate day summary no longer drives the bar (got "' + freshTextF() + '")');
+    t.assert(tempsHtmlF().indexOf('>28°</span>') !== -1 && tempsHtmlF().indexOf('34°C</span>') !== -1,
+      'single-day + hourly: temps read the WINDOWED min–max 28°–34°C, not the degenerate 24°–24° (got "' + (tempsHtmlF().match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ') + '")');
+    t.assert(tempsHtmlF().indexOf('24°</span>') === -1,
+      'degenerate day summary no longer drives the temps (got "' + (tempsHtmlF().match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ') + '")');
   });
 
   // Group 15b4 — Weather grid tiles: the Conditions Preview shows the FULL
@@ -5549,6 +5816,75 @@ async function runTests() {
       'other-city payload renders honest dash (got ' + txt('env-temp-now') + ')');
   });
 
+  // Group 15b4e2 — Canonical-keys-only home resolution (user report
+  // 2026-09): the Forecast widget resolves home from
+  // user_location_coords / user_location_name and shows live data, while
+  // the designer env card read "No forecast for this location yet · Hit
+  // Refresh to fetch conditions for My Location" because tdResolveHomeLocation
+  // only fell back to the legacy td_home_location key — which
+  // SetLocationPanel removes when it writes the canonical pair. When
+  // globalLocationStore is absent (include-pipeline load-order race) the
+  // designer must still resolve "My Location" to real coords so its fetch
+  // RPC hits the provider with coordinates, not a bare label.
+  await tester.group('Conditions Preview: canonical user_location_coords home resolves without the store or legacy key', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // NO globalLocationStore (not yet loaded) and NO legacy key — only the
+    // canonical pair the widget + SetLocationPanel write.
+    sb.sandbox.window.globalLocationStore = undefined;
+    sb.sandbox.window.localStorage.setItem('user_location_coords',
+      JSON.stringify({ lat: 38.9838, lon: -3.9305 }));
+    sb.sandbox.window.localStorage.setItem('user_location_name', 'Ciudad Real, ES');
+    st.origin = 'My Location';
+    st.originName = 'My Location';
+    st.startDate = '2026-08-07T12:00';
+    const txt = (bind) => {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? el.textContent : null;
+    };
+    const home = sb.sandbox.tdResolveHomeLocation();
+    t.assert(home && typeof home.lat === 'number' && home.lat === 38.9838 && home.lon === -3.9305,
+      'home resolves from user_location_coords without the store or legacy key (got ' + JSON.stringify(home) + ')');
+    const resolved = sb.sandbox.tdResolveForecastLocation(st);
+    t.assert(resolved && typeof resolved === 'object' && typeof resolved.lat === 'number'
+      && resolved.lat === 38.9838 && resolved.lon === -3.9305,
+      'forecast location resolves "My Location" to the canonical home coords (got ' + JSON.stringify(resolved) + ')');
+    // A real payload booked under those exact coords must cover — the
+    // no-forecast strip stays hidden and the temp renders.
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'test-key' }));
+    sb.sandbox.window.__tdForecastOrigin = '38.9838,-3.9305';
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 29, wind: 10, humidity: 40, rain: 0, condition: 'Clear',
+      location: 'Ciudad Real, ES', isDemo: false, _fetchedAt: Date.now(),
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+    t.assert(envEmpty && envEmpty.hidden === true,
+      'no-forecast strip stays hidden when home resolves from canonical keys');
+    t.assert(txt('env-temp-now') === '29°C',
+      'canonical-keys payload renders on the card (got ' + txt('env-temp-now') + ')');
+    // The designer fetch (tdFetchRealForecast) sends the RESOLVED coords
+    // object to the RPC — never the bare "My Location" label.
+    const rpcCalls = [];
+    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ ok: true }); } };
+    sb.sandbox.window.cachedRpc = function (method) {
+      rpcCalls.push(Array.prototype.slice.call(arguments));
+      return Promise.resolve({ temp: 29, wind: 10 });
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdForecastFetchTime = 0;
+    const inspStub = { querySelector: function () { return null; } };
+    return Promise.resolve(sb.sandbox.tdFetchRealForecast(inspStub, st)).then(function () {
+      const call = rpcCalls[0];
+      t.assert(call && call[0] === 'getCurrentWeather', 'designer fetch fires getCurrentWeather');
+      t.assert(call && typeof call[1] === 'object' && call[1].lat === 38.9838 && call[1].lon === -3.9305,
+        'designer fetch sends resolved home coords, not the bare label (got ' + JSON.stringify(call && call[1]) + ')');
+    });
+  });
+
   // Group 15b4b — Compact tile grid + location tag + waypoint strip +
   // multi-day window aggregate (user requirement): the Conditions Preview
   // keeps the tile grid but shows ONLY wind/rain/humidity; the header names
@@ -5713,10 +6049,15 @@ async function runTests() {
     t.assert(fresh && fresh.hidden === false, 'cached: freshness banner visible');
     t.assert(fresh.className.indexOf('cached') !== -1,
       'cached: banner carries .td-env-fresh.cached (green) — got "' + fresh.className + '"');
+    // The graded temp range lives in its own span now (user request:
+    // accent the min/max) — assert it from the patched canvas HTML.
+    const cachedHtml = sb.canvas._innerHTML || '';
     t.assert(freshText && freshText.textContent.indexOf('Cached') === 0
       && freshText.textContent.indexOf('Mock City') !== -1
-      && freshText.textContent.indexOf('13°–26°C') !== -1,
-      'cached: text reads "Cached · Mock City · … · 13°–26°C" (got "' + (freshText && freshText.textContent) + '")');
+      && freshText.textContent.indexOf('Updated just now') !== -1,
+      'cached: text reads "Cached · Mock City · …" (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(cachedHtml.indexOf('>13°</span>') !== -1 && cachedHtml.indexOf('26°C</span>') !== -1,
+      'cached: graded temps span carries the heuristic range 13°–26°C (got "' + (cachedHtml.match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ') + '")');
     t.assert(staleBadge && staleBadge.hidden !== false,
       'cached: header Stale chip hidden');
 
@@ -6568,6 +6909,50 @@ async function runTests() {
     t.assert(sb.sandbox.window.__tdLastWeatherData !== null
       && sb.sandbox.window.__tdLastWeatherData.temp === 21,
       'fetch path: __tdLastWeatherData pre-filled synchronously (temp 21) before RPC resolves');
+  });
+
+  // Group 20-E — tdSetWeatherService('live') must preserve the AT live
+  // weather bridge (user report: Pitch widget showed dummy data while the
+  // Forecast widget showed live data). Post-API-key-migration the browser
+  // holds no key, so a legacy WeatherService(OpenWeatherMapProvider) seam
+  // installed here silently serves MOCK data to every widget reading
+  // window.__tdWeatherService (Pitch / Insights / Score / TripDialer /
+  // GearPack / HydrationTracker all read the raw seam). When the AT
+  // bridge (window.atWxService) is available, 'live' routes through it —
+  // real server data — instead of stomping it with a keyless legacy
+  // service; the legacy install remains only for standalone sandboxes
+  // where the AT module never loaded.
+  await tester.group('tdSetWeatherService(live): preserves the AT live weather bridge', (t) => {
+    const i18n = minimalI18nDict();
+    // (a) AT bridge present: 'live' keeps it (real data, never mock).
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    const bridge = { __atLiveBridge: true, getWeatherData: function () { return { current: { temp: 36 } }; } };
+    sb.sandbox.window.atWxService = function () { return bridge; };
+    sb.sandbox.window.__tdWeatherService = bridge;
+    // Keyless legacy classes exist — the pre-fix code would have installed
+    // new WeatherService(new OpenWeatherMapProvider()) over the bridge.
+    sb.sandbox.window.WeatherService = function (provider) { this._provider = provider; };
+    sb.sandbox.window.OpenWeatherMapProvider = function () {};
+    sb.sandbox.tdSetWeatherService('live');
+    t.assert(sb.sandbox.window.__tdWeatherService === bridge,
+      "'live' keeps the AT live bridge (real server data), never stomps it with a keyless legacy service");
+    t.assert(sb.sandbox.window.__tdWeatherService.__atLiveBridge === true,
+      "seam is the real-data bridge after tdSetWeatherService('live')");
+
+    // (b) No AT module loaded: legacy install unchanged (sandbox fallback).
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb2);
+    const installed = [];
+    sb2.sandbox.window.WeatherService = function (provider) { this._provider = provider; installed.push(provider); };
+    sb2.sandbox.window.OpenWeatherMapProvider = function () {};
+    sb2.sandbox.tdSetWeatherService('live');
+    t.assert(installed.length === 1,
+      'no AT bridge: legacy WeatherService(OpenWeatherMapProvider) installed as before');
+    t.assert(sb2.sandbox.window.__tdWeatherService
+      && sb2.sandbox.window.__tdWeatherService._provider
+      && sb2.sandbox.window.__tdWeatherService._provider instanceof sb2.sandbox.window.OpenWeatherMapProvider,
+      'legacy seam wraps the OpenWeatherMapProvider instance');
   });
 
   // Group 20-D — Conditions Preview demo weather: with no API key (demo
@@ -9382,6 +9767,15 @@ async function runTests() {
       'score badge shows numeric X/100 readiness');
     t.assert(numEl && /^\d+$/.test(numEl.textContent || ''),
       'score dial shows numeric score value');
+    // The number carries the SAME grade color as the dial ring + verdict
+    // (user report 2026-09: the number stayed default white while the ring
+    // turned amber/red — the grade must read at a glance).
+    const numColor = numEl && (numEl.style ? numEl.style.color : (numEl._style ? numEl._style.color : null));
+    const dialStyle = dialEl && (dialEl.style || dialEl._style || {});
+    const dialColor = dialStyle['--sc-color']
+      || (typeof dialStyle.getPropertyValue === 'function' ? dialStyle.getPropertyValue('--sc-color') : null);
+    t.assert(numColor && numColor === dialColor,
+      'score number color matches the dial grade color (got ' + numColor + ' vs ' + dialColor + ')');
     t.assert(verdictEl && verdictEl.textContent.length > 0,
       'score verdict is displayed');
     t.assert(dialEl && dialEl.style && (dialEl.style['--sc-pct'] !== undefined || dialEl.style.getPropertyValue),

@@ -408,7 +408,11 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
       when = tdI18nText('designer.env.fresh.updatedH', 'Updated ' + hrs + 'h ago').replace('{n}', String(hrs));
     }
   }
-  var tempStr = '';
+  // Color-graded trip-window temp range, rendered into its own
+  // [data-bind="env-fresh-temps"] span (user request): the min is cool
+  // blue, the max grades warm→red, and the pair lives OUTSIDE the
+  // ellipsizing fresh-text span so it never gets truncated away.
+  var tempHtml = '';
   var hasForLoc = tdEnvHasForecastFor(state, wx);
   if (hasForLoc && typeof wx.temp === 'number') {
     // The range must be the payload's REAL min–max across the WHOLE TRIP
@@ -491,7 +495,22 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
       lo = Math.round(lo);
       hi = Math.round(hi);
     }
-    tempStr = lo + '°–' + hi + '°C';
+    // Same canonical temp grading the Forecast widget uses
+    // (freezing/cold/mild/warm/hot) so the status row agrees with the
+    // forecast cards; local fallback when that seam isn't loaded.
+    var gradeTemp = function (t) {
+      var g = null;
+      if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
+        try { g = window.forecastTempGrade(t); } catch (_) { g = null; }
+      }
+      if (!g) {
+        g = t <= 0 ? 'freezing' : (t <= 10 ? 'cold' : (t <= 20 ? 'mild' : (t <= 30 ? 'warm' : 'hot')));
+      }
+      return g;
+    };
+    tempHtml = '<span class="td-env-fresh-temp td-env-fresh-min ' + gradeTemp(lo) + '">' + lo + '°</span>'
+      + '<span class="td-env-fresh-sep" aria-hidden="true">–</span>'
+      + '<span class="td-env-fresh-temp td-env-fresh-max ' + gradeTemp(hi) + '">' + hi + '°C</span>';
   }
   var isDemoPayload = !!(wx && (wx.isDemo || wx.demo));
   var label = '';
@@ -534,10 +553,24 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     // carries ONLY the location — never the duplicated "No forecast yet"
     // label, nor the other location's fetch age (user request: don't
     // repeat the same information). Dot + ↻ stay in the row; the empty
-    // block owns the messaging.
+    // block owns the messaging. The temp range no longer rides in this
+    // text — it lives in the graded [data-bind="env-fresh-temps"] span.
     textEl.textContent = noForecastEmptyOwns
       ? (loc || '\u2014')
-      : [label, loc, when, tempStr].filter(Boolean).join(' · ');
+      : [label, loc, when].filter(Boolean).join(' · ');
+  }
+  // Fill the graded temp range span (safe numbers only — innerHTML is
+  // fine here; label/loc/when stay on textContent above).
+  var tempsEl = (typeof card.querySelector === 'function')
+    ? card.querySelector('[data-bind="env-fresh-temps"]') : null;
+  if (tempsEl) {
+    if (tempHtml) {
+      tempsEl.innerHTML = '<span class="td-env-fresh-sep-dot" aria-hidden="true">·</span>' + tempHtml;
+      tempsEl.hidden = false;
+    } else {
+      tempsEl.hidden = true;
+      tempsEl.innerHTML = '';
+    }
   }
 };
 
@@ -880,7 +913,9 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
     origin: (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : (state.origin || ''),
     startDate: state.startDate,
     durationDays: state.durationDays || 1,
-    intensity: state.intensity || 'mod',
+    // Canonical effort derivation (custom-aware) so the activity-adjusted
+    // heat/cold ladders grade this trip right (user decision 2026-09).
+    intensity: (typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : (state.intensity || 'mod'),
     activity: state.activity || 'hike',
     forecastSource: state.forecastSource || 'live'
   };
@@ -950,6 +985,10 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   if (numEl) numEl.textContent = String(score);
 
   var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
+  // Grade the center number with the same color as the dial ring + verdict
+  // (user report 2026-09: the number stayed default white while the ring
+  // turned amber/red — the grade must read at a glance).
+  if (numEl) numEl.style.color = dialColor;
   if (dialEl && dialEl.style && typeof dialEl.style.setProperty === 'function') {
     dialEl.style.setProperty('--sc-pct', score);
     dialEl.style.setProperty('--sc-color', dialColor);

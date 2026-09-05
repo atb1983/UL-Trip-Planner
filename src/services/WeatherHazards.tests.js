@@ -52,6 +52,34 @@ async function run() {
   assert.equal(bridge.HAZARD_THRESHOLDS.rainHeavy, 60, 'rain heavy 60');
   assert.equal(bridge.HAZARD_THRESHOLDS.freeze, 0, 'freeze 0');
 
+  // ── Activity-aware severity (user decision 2026-09) ───────────────────
+  // Intense effort drops the heat-SEVERE line (body heat) and raises the
+  // cold-SEVERE line (sweat + wind chill): 36° low / 34° mod / 30° high;
+  // −3° low / −1° mod / +1° high. MED lines move a half-step.
+  const base = bridge.activityAdjustedThresholds(undefined);
+  assert.equal(base.heatSevere, 36, 'no intensity → heat severe 36 baseline');
+  assert.equal(base.coldSevere, -3, 'no intensity → cold severe −3 baseline');
+  assert.equal(base.heatMed, 30, 'heat MED line stays 30 for everyone');
+  assert.equal(base.coldMed, 0, 'cold MED line stays 0 at baseline');
+  const low = bridge.activityAdjustedThresholds('low');
+  assert.equal(low.heatSevere, 36, 'low effort → heat severe 36');
+  assert.equal(low.coldSevere, -3, 'low effort → cold severe −3');
+  const mod = bridge.activityAdjustedThresholds('mod');
+  assert.equal(mod.heatSevere, 34, 'mod effort → heat severe 34 (a 34° hike is severe)');
+  assert.equal(mod.coldSevere, -1, 'mod effort → cold severe −1');
+  assert.equal(mod.coldMed, 1, 'mod effort → cold MED 1');
+  const high = bridge.activityAdjustedThresholds('high');
+  assert.equal(high.heatSevere, 30, 'high effort → heat severe 30 (a 30° run is severe)');
+  assert.equal(high.coldSevere, 1, 'high effort → cold severe +1');
+  assert.equal(high.coldMed, 2, 'high effort → cold MED 2');
+  assert.equal(bridge.effortHeatDrop('high'), 6, 'effortHeatDrop high = 6');
+  assert.equal(bridge.effortHeatDrop('mod'), 2, 'effortHeatDrop mod = 2');
+  assert.equal(bridge.effortHeatDrop('low'), 0, 'effortHeatDrop low = 0');
+  assert.equal(bridge.effortHeatDrop('bogus'), 0, 'unknown intensity drops nothing');
+  assert.equal(bridge.effortColdRise('high'), 4, 'effortColdRise high = 4');
+  assert.equal(bridge.effortColdRise('mod'), 2, 'effortColdRise mod = 2');
+  assert.equal(bridge.effortColdRise('low'), 0, 'effortColdRise low = 0');
+
   // ── Window math: real hours, incl. sub-day quick trips ────────────────
   const startMs = at(3, 6, 11); // day+3 at 06:11
   const draft = { startDate: iso(startMs), durationDays: 0.1 };

@@ -2,8 +2,9 @@
  * InsightsWidget.mjs — active trip Insights & Warnings overview card.
  * ============================================================================
  *
- * Shows advisory count (HIGH/MED), a list of up to 5 advisories, and
- * a "Full report" button. Reads draft + derives advisories internally.
+ * Shows advisory count (HIGH/MED), the full advisory list (a scroll
+ * region when the list is long), and a "Full report" button. Reads
+ * draft + derives advisories internally.
  *
  * Mount contract:
  *   window.mountInsightsWidget(slotEl, props) → fills slot.innerHTML
@@ -654,11 +655,14 @@
     setBind(slotEl, 'ov-insight-low', lowCount + ' LOW');
     setBind(slotEl, 'ov-insight-sub', advisories.length + ' advisories found for your trip window');
 
-    // Populate advice list
+    // Populate advice list. All advisories render (no silent cap); when
+    // the list grows long the container becomes a scroll region (max-height
+    // + overflow-y: auto) so the card stays compact and every advisory
+    // stays reachable (user request: scrollview for long hazard lists).
     var list = slotEl.querySelector('#ov-advice-list');
     if (list && typeof list.innerHTML !== 'undefined') {
       var html = '';
-      var maxItems = Math.min(advisories.length, 5);
+      var maxItems = advisories.length;
       for (var j = 0; j < maxItems; j++) {
         var a = advisories[j];
         var sev = a.severity || advisorySeverity(a.icon);
@@ -679,6 +683,19 @@
         '</div>';
       }
       list.innerHTML = html;
+      // Long list → scroll container (user request). A max-height scroll
+      // region keeps the span-1 card compact while keeping every advisory
+      // reachable; it gets region semantics + a focusable tabindex so
+      // keyboard users can scroll it (AGENTS.md §5.2).
+      if (advisories.length > 5) {
+        try {
+          list.className = (list.className ? list.className + ' ' : '') + 'ov-advice-list--scroll';
+          list.setAttribute('role', 'region');
+          list.setAttribute('tabindex', '0');
+          list.setAttribute('aria-label', _t('widget.insights.scrollAria',
+            'Scrollable list of {n} advisories', { n: advisories.length }));
+        } catch (_) { /* best-effort — the class alone already scrolls */ }
+      }
     }
 
     // Review CTA: shown only when high-severity advisories exist. Routes

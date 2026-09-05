@@ -105,6 +105,7 @@ function buildMockSlot(opts) {
       if (self._nodesByFp[fp]) return self._nodesByFp[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
+        _attrs: {},
         hidden: !!initHidden,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
@@ -113,8 +114,8 @@ function buildMockSlot(opts) {
         style: {},
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
-        getAttribute() { return null; },
-        setAttribute() {},
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(node._attrs, k) ? node._attrs[k] : null; },
+        setAttribute(k, v) { node._attrs[k] = String(v); },
       };
       self._nodesByFp[fp] = node;
       return node;
@@ -462,6 +463,56 @@ async function runTests() {
     sb2.sandbox.window.mountInsightsWidget(slot2);
     t.assert(slot2.__insightsReviewHandler === null || typeof slot2.__insightsReviewHandler === 'undefined',
       'no review handler wired when no high-severity advisories exist');
+  });
+
+  await tester.group('long advisory list renders every item inside a scroll region', (t) => {
+    // User request: when the hazard list has too many items the card must
+    // not truncate — every advisory renders inside a scrollable region
+    // (max-height + overflow-y) with keyboard-accessible region semantics.
+    // Weather payload engineered to derive 7 advisories (> 5 threshold).
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
+      weatherService: {
+        getWeatherData: function () {
+          return {
+            current: { wind: 55, temp: 36, rain: 80, humidity: 85, uvi: 9, feel: 36 },
+            days: [{ start: { wind: 50, temp: 34, rain: 70 }, peak: { wind: 55, temp: 36, rain: 80, uvi: 9 }, cold: { wind: 40, temp: 20, rain: 60 } }]
+          };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    // Every derived advisory renders — no silent 5-item cap.
+    t.assert(list.indexOf('Gale-force winds') !== -1, 'gale advisory renders');
+    t.assert(list.indexOf('Extreme heat') !== -1, 'extreme heat advisory renders');
+    t.assert(list.indexOf('High rain probability') !== -1, 'high rain advisory renders');
+    t.assert(list.indexOf('High humidity') !== -1, 'high humidity advisory renders');
+    t.assert(list.indexOf('Extreme UV index') !== -1, 'extreme UV advisory renders');
+    // Scroll region applied on the list node.
+    const listNode = slot.querySelector('#ov-advice-list');
+    t.assert(!!listNode && String(listNode.className || '').indexOf('ov-advice-list--scroll') !== -1,
+      'list carries the scroll class when there are more than 5 advisories (got: ' + (listNode && listNode.className) + ')');
+    t.assert(!!listNode && listNode.getAttribute('role') === 'region',
+      'scroll list has role=region');
+    t.assert(!!listNode && listNode.getAttribute('tabindex') === '0',
+      'scroll list is keyboard-focusable (tabindex=0)');
+  });
+
+  await tester.group('short advisory list stays a plain list (no scroll region)', (t) => {
+    // Few advisories → no scroll class/region semantics; the card renders
+    // the plain list exactly as before.
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const listNode = slot.querySelector('#ov-advice-list');
+    t.assert(!!listNode && String(listNode.className || '').indexOf('ov-advice-list--scroll') === -1,
+      'short list does NOT carry the scroll class');
+    t.assert(!!listNode && listNode.getAttribute('role') !== 'region',
+      'short list has no region role');
   });
 
   await tester.group('weather plugin OFF: no weather-derived advisories surface', (t) => {

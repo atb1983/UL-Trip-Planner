@@ -16,6 +16,17 @@
  * deduction, no red stepper step. In-window hazards keep their native
  * severity (red stays red).
  *
+ * ACTIVITY RULE (user decision 2026-09): the heat/cold SEVERE lines move
+ * with the trip's effort intensity — the same temperature is not equally
+ * dangerous to a walker and a runner. Heat: intense effort produces body
+ * heat, so the severe line DROPS (36° low / 34° mod / 30° high — e.g. a
+ * hike at 34°C is severe, a run at 30°C is severe). Cold: intense effort
+ * in the cold means sweat + wind chill (cycling/running), so the severe
+ * line RISES (−3° low / −1° mod / +1° high). The MED "Hot day" / freeze
+ * lines move a half-step in the same directions. Consumers without a trip
+ * context (forecast cards, timeline) use the unadjusted baselines via
+ * activityAdjustedThresholds(undefined).
+ *
  * WINDOW DEFINITION (user decision 2026-09): the trip window is REAL
  * hours — [startMs, startMs + durationDays·86400000). A quick trip that
  * starts 06:11 with durationDays 0.1 ends 08:35 the SAME day; a hazard at
@@ -63,6 +74,43 @@ export const HAZARD_THRESHOLDS = Object.freeze({
   heatHigh: 30,
   heatSevere: 36,
 });
+
+// ── Activity-aware severity (user decision 2026-09) ─────────────────────
+// Effort scales how dangerous a temperature is: intense exercise produces
+// body heat (heat risk starts LOWER) but sweats + wind-chills in the cold
+// (cold risk starts HIGHER). See the ACTIVITY RULE in the header.
+
+export const EFFORT_HEAT_DROP = Object.freeze({ low: 0, mod: 2, high: 6 });
+export const EFFORT_COLD_RISE = Object.freeze({ low: 0, mod: 2, high: 4 });
+
+/** How many degrees the heat-SEVERE line drops for an effort level. */
+export function effortHeatDrop(intensity) {
+  return EFFORT_HEAT_DROP[intensity] || 0;
+}
+
+/** How many degrees the cold-SEVERE line rises for an effort level. */
+export function effortColdRise(intensity) {
+  return EFFORT_COLD_RISE[intensity] || 0;
+}
+
+/**
+ * Activity-adjusted heat/cold thresholds for a trip's effort intensity
+ * ('low' | 'mod' | 'high'; anything else, incl. no context, returns the
+ * baselines). Wind/rain thresholds are effort-blind and stay on
+ * HAZARD_THRESHOLDS. MED lines move a half-step with effort; SEVERE lines
+ * move the full drop/rise.
+ */
+export function activityAdjustedThresholds(intensity) {
+  const drop = effortHeatDrop(intensity);
+  const rise = effortColdRise(intensity);
+  return {
+    heatMed: HAZARD_THRESHOLDS.heatHigh,                      // 30 — flat
+    heatSevere: HAZARD_THRESHOLDS.heatSevere - drop,          // 36 / 34 / 30
+    coldMed: HAZARD_THRESHOLDS.freeze + Math.round(rise / 2), // 0 / 1 / 2
+    coldSevere: HAZARD_THRESHOLDS.freezeSevere + rise,        // -3 / -1 / +1
+    intensity: intensity || '',
+  };
+}
 
 // ── Trip window (real hours) ────────────────────────────────────────────
 
@@ -372,6 +420,11 @@ export function aggregateSubDayWeather(slots) {
 if (typeof window !== 'undefined') {
   window.WeatherHazards = {
     HAZARD_THRESHOLDS,
+    EFFORT_HEAT_DROP,
+    EFFORT_COLD_RISE,
+    effortHeatDrop,
+    effortColdRise,
+    activityAdjustedThresholds,
     tripWindowFromDraft,
     dateKeyOfDate,
     resolveHazardWhen,
