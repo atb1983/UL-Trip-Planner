@@ -2585,6 +2585,28 @@
     background: linear-gradient(90deg, #f59e0b, #ff7675);
   }
 
+  /* Campsite-quality blend row (user report): the canonical ring blends a
+     15% campsite component that has no deduction row, so its row is
+     visually separated with a dashed divider and the value reads in the
+     accent (a boost, not a penalty); its note spans the label + value
+     columns on a second grid row. */
+  .ov-score-subrow.ov-score-blend {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  }
+
+  .ov-score-subrow.ov-score-blend .sv {
+    color: var(--accent, #06b6d4);
+  }
+
+  .ov-score-subrow.ov-score-blend .ov-score-blend-note {
+    grid-column: 2 / 4;
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: var(--text-tertiary);
+  }
+
   .ov-score-ded {
     display: grid;
     grid-template-columns: 18px 1fr auto;

@@ -237,6 +237,42 @@ async function runTests() {
       'live canonical score is not branded as demo data');
   });
 
+  // User report (2026-09): the widget dial read 82 while its own breakdown
+  // rows summed to 20 and the footer claimed −18 — the canonical had
+  // blended a 15% campsite-quality component into the ring (80→82) that
+  // had no deduction row, so "Base − Deductions" silently disagreed with
+  // the dial AND its own row list. Fix: the footer must equal the row sum,
+  // and the breakdown must explain the blend with a Campsite-quality row.
+  await tester.group('pitch blend row reconciles the ring with the row list', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' },
+      atComputeTripScore: function () {
+        return {
+          score: 82,
+          hasLiveWeather: true,
+          pitchBlend: { weather: 80, pitch: 92, weight: 0.15 },
+          deductions: [
+            { icon: '🌡', label: 'Temp impact', val: 10, pct: 100 },
+            { icon: '💧', label: 'Hydration demand', val: 5, pct: 25 },
+            { icon: '🕷️', label: 'Tick season', val: 5, pct: 25 },
+          ],
+        };
+      },
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '82',
+      'dial shows the blended canonical score (82)');
+    t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '-20',
+      'footer total equals the ROW SUM (−20), not 100 − score (−18)');
+    const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
+    t.assert(bd.indexOf('Campsite blend (15%)') !== -1, 'breakdown shows the campsite blend row');
+    t.assert(bd.indexOf('92/100') !== -1 && bd.indexOf('Weather safety 80/100') !== -1,
+      'blend row explains the 80 → 92 → 82 reconciliation');
+  });
+
   // User report: the Score widget showed 82 while the designer's conditions
   // Trip Score card showed 73 for the same trip. Root cause: the designer's
   // draft auto-save is a no-op, so the persisted draft is stale vs the live

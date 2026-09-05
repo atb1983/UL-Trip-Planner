@@ -106,11 +106,24 @@
   // score is a preview and deep-links straight to the API-key
   // configuration (Preferences → API Keys). Without any live data it
   // reads "Demo data".
-  function _t(key, fallback) {
+  function _t(key, fallback, vars) {
+    var s = fallback;
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      try { return window.globalT(key) || fallback || key; } catch (_) {}
+      try { s = window.globalT(key) || fallback || key; } catch (_) {}
+    } else if (fallback == null) s = key;
+    if (vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+          s = String(s).split('{' + vk + '}').join(String(vars[vk]));
+        }
+      }
     }
-    return fallback || key;
+    return s;
+  }
+
+  function _escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   // ── Breakdown collapse (user request) ────────────────────────────
@@ -336,6 +349,7 @@
     var hasRealWeather = false;
     var score = null;
     var wData = null;
+    var pitchBlend = null;
 
     try {
       if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
@@ -343,8 +357,12 @@
         if (info && typeof info.score === 'number' && !isNaN(info.score)) {
           score = info.score;
           deductions = info.deductions || [];
-          totalDed = 100 - score;
           hasRealWeather = !!info.hasLiveWeather;
+          // The canonical blends campsite quality (15%) into the score but
+          // does NOT emit it as a deduction row. Carry its inputs so the
+          // footer can use the real row sum and the breakdown can explain
+          // the difference between Base − rows and the ring.
+          pitchBlend = (info.pitchBlend && typeof info.pitchBlend.pitch === 'number') ? info.pitchBlend : null;
         }
       }
     } catch (_) {}
@@ -352,7 +370,16 @@
     // Fallback: live weather data → compute deductions (same algorithm).
     if (score == null) {
       try {
-        var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+        // Route through the canonical AT weather accessor when loaded (same
+        // reclaim as the Pitch surfaces): it installs/claims the live bridge
+        // and never silently serves a mock payload left on the legacy seam.
+        var ws = null;
+        if (typeof window !== 'undefined' && typeof window.atWxService === 'function') {
+          try { ws = window.atWxService(); } catch (_) { ws = null; }
+        }
+        if (!ws && typeof window !== 'undefined') {
+          ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
+        }
         if (ws && typeof ws.getWeatherData === 'function') {
           var origin = draft.origin || '';
           if (!origin && typeof window.localStorage !== 'undefined') {
@@ -472,7 +499,6 @@
         deductions = keptDeds;
         if (typeof score === 'number') {
           score = Math.min(100, score + gearHidden);
-          totalDed = Math.max(0, 100 - score);
         }
       }
     }
@@ -550,12 +576,27 @@
     var dedTotalText = '0';
     if (bdEl && typeof bdEl.innerHTML !== 'undefined') {
       var html = '';
+      var rowSum = 0;
       if (deductions.length > 0) {
         for (var i = 0; i < deductions.length; i++) {
           var d = deductions[i];
           html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + d.label + '</span> <span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
+          rowSum += Number(d.val) || 0;
         }
-        dedTotalText = '-' + totalDed;
+        // Footer total = the SUM of the real rows (not 100 − score): the
+        // canonical may blend a campsite-quality component into the ring
+        // that has no deduction row, which would otherwise make the footer
+        // silently disagree with its own list (mirrors ScoreFullWidget).
+        dedTotalText = '-' + rowSum;
+        if (pitchBlend) {
+          var _blendDetail = _t('widget.score.blendDetail', 'Weather safety {w}/100 (85% weight) \u00B7 Campsite quality {c}/100 (15% weight)', { w: pitchBlend.weather, c: pitchBlend.pitch });
+          html += '<div class="ov-score-subrow ov-score-blend">' +
+            '<span class="si" aria-hidden="true">\u26FA</span>' +
+            '<span class="sl">' + _t('widget.score.blend.title', 'Campsite blend (15%)') + '</span>' +
+            '<span class="sv">' + pitchBlend.pitch + '/100</span>' +
+            '<div class="ov-score-blend-note">' + _escHtml(_blendDetail) + '</div>' +
+          '</div>';
+        }
       } else if (score != null && score < 100) {
         // Score came from the route/forecast model (no live weather deductions).
         // Show the effective adjustment so Base 100 / Deductions agree with the score.
