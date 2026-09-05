@@ -151,6 +151,9 @@ function buildSandbox(opts) {
     atAggregateWeather: opts.atAggregateWeather,
     atComputeTripScore: opts.atComputeTripScore,
     atTripRangeLabel: opts.atTripRangeLabel,
+    tdGetState: opts.tdGetState,
+    tdEnvSelectedLocLabel: opts.tdEnvSelectedLocLabel,
+    tdIntensityFor: opts.tdIntensityFor,
     DemoDataDialog: opts.demoDataDialog,
     globalShowSharedModal: opts.globalShowSharedModal,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal,
@@ -232,6 +235,70 @@ async function runTests() {
       'breakdown renders the canonical deduction rows');
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'Demo data',
       'live canonical score is not branded as demo data');
+  });
+
+  // User report: the Score widget showed 82 while the designer's conditions
+  // Trip Score card showed 73 for the same trip. Root cause: the designer's
+  // draft auto-save is a no-op, so the persisted draft is stale vs the live
+  // trip being edited. The widget must prefer the LIVE designer state
+  // (window.tdGetState, completeness-gated like BriefingPanel._deriveState)
+  // and normalize it exactly like the env score card so both surfaces agree.
+  await tester.group('mount prefers the live designer trip over the stale persisted draft', (t) => {
+    const received = [];
+    const sb = buildSandbox({
+      storage: {
+        // Stale saved trip: cooler 33° window (would score ~82).
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Old City', startDate: '2026-09-05T16:17', durationDays: 0.1, activity: 'hike', intensity: 'mod' }),
+      },
+      // Live trip the user is editing: hot 35° window (scores 73).
+      tdGetState: function () {
+        return { origin: 'My Location', startDate: '2026-09-05T13:54', durationDays: 1, activity: 'hike', intensity: 'mod' };
+      },
+      tdEnvSelectedLocLabel: function (state) { return state.origin; },
+      tdIntensityFor: function (state) { return state.intensity || 'mod'; },
+      atComputeTripScore: function (draft) {
+        received.push(draft);
+        return {
+          score: 73,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '🌡', label: 'Temp impact', val: 16, pct: 100 },
+            { icon: '💧', label: 'Hydration demand', val: 8, pct: 40 },
+            { icon: '🕷️', label: 'Tick season', val: 5, pct: 25 },
+          ],
+        };
+      },
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(received.length === 1, 'canonical score called with the live draft');
+    t.assert(received[0] && received[0].origin === 'My Location' && received[0].startDate === '2026-09-05T13:54',
+      'live trip (not the stale persisted draft) drives the score');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '73',
+      'widget shows the same score as the conditions card (73)');
+    const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
+    t.assert(bd.indexOf('Temp impact') !== -1 && bd.indexOf('Hydration demand') !== -1 && bd.indexOf('Tick season') !== -1,
+      'breakdown rows mirror the conditions card deductions');
+  });
+
+  // Incomplete live scratch state (e.g. origin picked, startDate cleared by
+  // Reset) must NEVER shadow the saved trip — the BriefingPanel completeness
+  // gate, applied to the widget so it cannot show a fabricated score.
+  await tester.group('incomplete live designer state falls back to the persisted draft', (t) => {
+    const received = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Persisted City', startDate: '2026-09-01T08:00', durationDays: 2, intensity: 'low' }) },
+      tdGetState: function () { return { origin: 'Scratch City' }; }, // no startDate
+      atComputeTripScore: function (draft) { received.push(draft); return { score: 90, hasLiveWeather: true, deductions: [] }; },
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(received.length === 1 && received[0] && received[0].origin === 'Persisted City' && received[0].intensity === 'low',
+      'incomplete live state falls through to the persisted draft');
   });
 
   await tester.group('mount computes score from draft', (t) => {

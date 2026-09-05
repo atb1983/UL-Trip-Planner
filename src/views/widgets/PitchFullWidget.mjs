@@ -94,7 +94,21 @@
       } catch (_) {}
     }
     var wx = null;
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    // Route through the canonical AT weather accessor when loaded (same as
+    // the compact widget + full panel): it installs/re-claims the live
+    // bridge (real server forecast with a valid key; honest unavailable
+    // otherwise) and never silently serves mock through a legacy keyless
+    // service left on the seam. Legacy chain only as the standalone-sandbox
+    // fallback when the AT module isn't loaded.
+    var ws = null;
+    if (typeof window !== 'undefined') {
+      try {
+        if (typeof window.atWxService === 'function') ws = window.atWxService();
+      } catch (_) { /* fall through to the legacy chain */ }
+    }
+    if (!ws && typeof window !== 'undefined') {
+      ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
+    }
     if (ws && typeof ws.getWeatherData === 'function') {
       try { wx = ws.getWeatherData((draft && draft.origin) || 'Current Location', false, 'live'); } catch (_) {}
     }

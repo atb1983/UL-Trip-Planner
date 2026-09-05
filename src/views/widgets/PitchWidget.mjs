@@ -72,8 +72,6 @@
     + '.pw-btn-full{flex:1.4}'
     + '.pw-btn:hover{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.5)}'
     + '.pw-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.pw-btn-drawer{border-color:rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc)}'
-    + '.pw-btn-drawer:hover{border-color:rgba(255,255,255,0.25);background:rgba(255,255,255,0.06)}'
     + '@media (prefers-reduced-motion:reduce){.pw-ring-fg,.pw-day,.pw-btn,.pw-open-btn,.pw-mini-box{transition:none!important}}';
 
   // ─── Wind direction helpers ─────────────────────────────────────
@@ -92,11 +90,16 @@
     return '#ef4444';
   }
 
+  function _gradeSpec(score) {
+    if (score >= 80) return { key: 'widget.pitch.grade.excellent', fb: 'Excellent' };
+    if (score >= 65) return { key: 'widget.pitch.grade.good', fb: 'Good' };
+    if (score >= 45) return { key: 'widget.pitch.grade.fair', fb: 'Fair' };
+    return { key: 'widget.pitch.grade.poor', fb: 'Poor' };
+  }
+
   function _scoreLabel(score) {
-    if (score >= 80) return 'Excellent';
-    if (score >= 65) return 'Good';
-    if (score >= 45) return 'Fair';
-    return 'Poor';
+    var spec = _gradeSpec(score);
+    return _t(spec.key, spec.fb);
   }
 
   function _esc(s) {
@@ -155,7 +158,20 @@
       } catch (_) {}
     }
     var wx = null;
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    // Route through the canonical AT weather accessor when loaded (same as
+    // the drawer + full panel): it installs/re-claims the live bridge (real
+    // server forecast with a valid key; honest unavailable otherwise) and
+    // never silently serves mock through a legacy keyless service left on
+    // the seam. Legacy chain only as the standalone-sandbox fallback.
+    var ws = null;
+    if (typeof window !== 'undefined') {
+      try {
+        if (typeof window.atWxService === 'function') ws = window.atWxService();
+      } catch (_) { /* fall through to the legacy chain */ }
+    }
+    if (!ws && typeof window !== 'undefined') {
+      ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
+    }
     if (ws && typeof ws.getWeatherData === 'function') {
       try { wx = ws.getWeatherData((draft && draft.origin) || 'Current Location', false, 'live'); } catch (_) {}
     }
@@ -188,6 +204,12 @@
     for (var i = 0; i < windowed.length; i++) {
       var conditions = _pitchConditionsFromDay(windowed[i]);
       if (!conditions) continue;
+      // Per-day moon (celestial-gated) so day chips + the selected day's
+      // score share the SAME lunar input (parity with the full panel).
+      if (_isCelestialEnabled()) {
+        var moon = _moonAt(draft, i);
+        if (moon && moon.illumination != null) conditions.moonIllum = moon.illumination;
+      }
       conditions.score = _computePitchScore(conditions);
       days.push(conditions);
     }
@@ -261,11 +283,11 @@
   // Native buttons with aria-pressed (AGENTS.md §5.2): a single-select
   // day switcher, not a tabpanel — aria-pressed is the honest semantic.
   function _renderDayScrubber(days, activeIdx) {
-    var html = '<div class="pw-days" role="group" aria-label="Trip days">';
+    var html = '<div class="pw-days" role="group" aria-label="' + _esc(_t('widget.pitch.daysAria', 'Trip days')) + '">';
     for (var i = 0; i < days.length; i++) {
       var dd = days[i];
       html += '<button type="button" class="pw-day' + (i === activeIdx ? ' active' : '') + '" data-pw-day="' + i + '" aria-pressed="' + (i === activeIdx ? 'true' : 'false') + '">' +
-        '<span class="pw-day-name">Day ' + (i + 1) + '</span>' +
+        '<span class="pw-day-name">' + _esc(_t('widget.pitch.day', 'Day {n}', { n: i + 1 })) + '</span>' +
         '<span class="pw-day-score" style="color:' + _scoreColor(dd.score) + ';">' + dd.score + '</span>' +
       '</button>';
     }
@@ -274,12 +296,15 @@
 
   function _renderMiniCampsite(d) {
     var optimal = Math.round(((d.windDeg + 180) % 360 + 360) % 360);
-    var tip = 'Tail pegged into ' + _esc(d.windDirName) + ' wind. Door sheltered facing ' + _esc(_windDirName(optimal)) + ' (' + optimal + '°).';
-    if (d.windSpeed > 25) tip = '⚠️ High wind! Aero-aligned door at ' + _esc(_windDirName(optimal)) + ' (' + optimal + '°) — storm-guy the windward side.';
+    var optName = _windDirName(optimal);
+    var tipVars = { dir: d.windDirName || '—', opt: optName, deg: optimal };
+    var tip = d.windSpeed > 25
+      ? _t('widget.pitch.tip.highWind', '⚠️ High wind! Aero-aligned door at {opt} ({deg}°) — storm-guy the windward side.', tipVars)
+      : _t('widget.pitch.tip.tail', 'Tail pegged into {dir} wind. Door sheltered facing {opt} ({deg}°).', tipVars);
     return '' +
       '<div class="pw-mini-box">' +
         '<div class="pw-mini-svg">' +
-          '<svg width="44" height="44" viewBox="0 0 60 60" role="img" aria-label="Campsite preview with tent orientation">' +
+          '<svg width="44" height="44" viewBox="0 0 60 60" role="img" aria-label="' + _esc(_t('widget.pitch.previewAria', 'Campsite preview with tent orientation')) + '">' +
             '<defs><marker id="pw-m-wind" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,1 L5,3 L0,5" fill="#f87171"/></marker></defs>' +
             '<circle cx="16" cy="18" r="8" fill="rgba(16,185,129,0.25)" stroke="#10b981" stroke-width="1"/>' +
             '<text x="16" y="21" font-size="10" text-anchor="middle">🌲</text>' +
@@ -291,8 +316,8 @@
           '</svg>' +
         '</div>' +
         '<div class="pw-mini-desc">' +
-          '<div class="pw-mini-title"><span>⛺ Pitch Aerodynamics</span></div>' +
-          '<div class="pw-mini-text">' + tip + '</div>' +
+          '<div class="pw-mini-title"><span>⛺ ' + _esc(_t('widget.pitch.aeroTitle', 'Pitch Aerodynamics')) + '</span></div>' +
+          '<div class="pw-mini-text">' + _esc(tip) + '</div>' +
         '</div>' +
       '</div>';
   }
@@ -311,22 +336,27 @@
     return Math.max(15, Math.min(100, Math.round(score)));
   }
 
+  function _scoreAria(score) {
+    return _t('widget.pitch.scoreAria', 'Pitch quality score {n} of 100', { n: score });
+  }
+
   function _renderScoreRing(score, demoReason) {
     var color = _scoreColor(score);
+    var aria = _scoreAria(score);
     if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.html === 'function') {
       return '<div class="pw-score-ring">' + window.HeroRing.html({
         idPrefix: 'pw-score',
         value: 0,
         total: null,
-        ariaLabel: 'Pitch quality score ' + score + ' out of 100',
-        title: 'Pitch quality score ' + score + ' out of 100'
+        ariaLabel: aria,
+        title: aria
       }) + '</div>';
     }
-    var label = demoReason ? 'Preview' : _scoreLabel(score);
+    var label = demoReason ? _t('widget.pitch.preview', 'Preview') : _scoreLabel(score);
     var circum = 2 * Math.PI * 24;
     var offset = circum * (1 - score / 100);
     return '<div class="pw-score-ring">' +
-      '<svg viewBox="0 0 72 72" role="img" aria-label="Pitch quality score ' + score + ' out of 100">' +
+      '<svg viewBox="0 0 72 72" role="img" aria-label="' + _esc(aria) + '">' +
         '<circle class="pw-ring-bg" cx="36" cy="36" r="24"/>' +
         '<circle class="pw-ring-fg" cx="36" cy="36" r="24" stroke="' + color + '" ' +
           'stroke-dasharray="' + circum + '" stroke-dashoffset="' + offset + '" ' +
@@ -341,7 +371,9 @@
 
   function _renderWindBadge(windSpeed, windDeg, windDirName) {
     var windColor = windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981';
-    var windIntensity = windSpeed > 25 ? 'High' : windSpeed > 15 ? 'Moderate' : 'Light';
+    var windIntensity = windSpeed > 25
+      ? _t('widget.pitch.windHigh', 'High')
+      : windSpeed > 15 ? _t('widget.pitch.windModerate', 'Moderate') : _t('widget.pitch.windLight', 'Light');
 
     return '' +
       '<div class="pw-wind-row">' +
@@ -370,15 +402,15 @@
   function _renderTopTip(d) {
     var tip = {};
     if (d.windSpeed > 25) {
-      tip = { icon: '🌬️', title: 'Secure camp', desc: 'High wind — use all guylines, stake at 45°, pitch low.' };
+      tip = { icon: '🌬️', title: _t('widget.pitch.tip.secure.title', 'Secure camp'), desc: _t('widget.pitch.tip.secure.desc', 'High wind — use all guylines, stake at 45°, pitch low.') };
     } else if (d.windSpeed > 15) {
-      tip = { icon: '⛺', title: 'Face opening away', desc: 'Orient tent opening ' + _esc(_windDirName((d.windDeg + 180) % 360)) + ' (downwind).' };
+      tip = { icon: '⛺', title: _t('widget.pitch.tip.face.title', 'Face opening away'), desc: _t('widget.pitch.tip.face.desc', 'Orient tent opening {dir} (downwind).', { dir: _windDirName((d.windDeg + 180) % 360) }) };
     } else if (d.rain > 30) {
-      tip = { icon: '💧', title: 'Rain protection', desc: 'Avoid low ground. Keep rainfly deployed and sealed.' };
+      tip = { icon: '💧', title: _t('widget.pitch.tip.rain.title', 'Rain protection'), desc: _t('widget.pitch.tip.rain.desc', 'Avoid low ground. Keep rainfly deployed and sealed.') };
     } else if (d.moonIllum != null && d.moonIllum > 80) {
-      tip = { icon: '🌕', title: 'Bright moon', desc: 'Pack eye mask for sleep. Great for night visibility.' };
+      tip = { icon: '🌕', title: _t('widget.pitch.tip.moon.title', 'Bright moon'), desc: _t('widget.pitch.tip.moon.desc', 'Pack eye mask for sleep. Great for night visibility.') };
     } else {
-      tip = { icon: '✨', title: 'Clear skies', desc: 'Excellent stargazing — pitch with unobstructed sky view.' };
+      tip = { icon: '✨', title: _t('widget.pitch.tip.clear.title', 'Clear skies'), desc: _t('widget.pitch.tip.clear.desc', 'Excellent stargazing — pitch with unobstructed sky view.') };
     }
 
     return '' +
@@ -404,16 +436,40 @@
     return 'en';
   }
 
-  function _t(key, fallback) {
+  function _t(key, fallback, vars) {
+    var s = fallback || key;
     try {
       if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-        return window.globalT(key) || fallback || key;
-      }
-      if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
-        return window.i18nDict[key][detectLocale()] || window.i18nDict[key].en || fallback || key;
+        var g = window.globalT(key);
+        if (g) s = g;
+      } else if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        s = window.i18nDict[key][detectLocale()] || window.i18nDict[key].en || fallback || key;
       }
     } catch (_) {}
-    return fallback || key;
+    if (vars) {
+      for (var vk in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+          s = s.split('{' + vk + '}').join(String(vars[vk]));
+        }
+      }
+    }
+    return s;
+  }
+
+  // Per-day lunar phase (celestial-gated) — mirrors the full panel's
+  // day-0 + offset so each scrubber day carries ITS night's moon, keeping
+  // the day-chip score and the ring consistent. Returns null without a
+  // usable start date or when the lunar seam isn't loaded.
+  function _moonAt(draft, dayOffset) {
+    if (!draft || !draft.startDate || typeof window === 'undefined' || typeof window.atComputeLunarPhase !== 'function') return null;
+    try {
+      var start = new Date(draft.startDate);
+      if (isNaN(start.getTime())) return null;
+      var d = new Date(start.getTime() + dayOffset * 86400000);
+      var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      var moon = window.atComputeLunarPhase({ startDate: iso + 'T12:00' });
+      return moon || null;
+    } catch (_) { return null; }
   }
 
   // ── Demo / API-key strategy (mirrors InsightsWidget / ScoreWidget) ──
@@ -492,7 +548,7 @@
     var hasLiveData = data.hasWeather === true;
     var score = hasLiveData ? _computePitchScore(data) : null;
     var scoreColor = hasLiveData ? _scoreColor(score) : '#fbbf24';
-    var scoreLabel = hasLiveData ? _scoreLabel(score) : 'Demo data';
+    var scoreLabel = hasLiveData ? _scoreLabel(score) : _t('widget.pitch.demo.label', 'Demo data');
 
     // Demo / API-key strategy: the score shown is only real when live
     // weather backed it. When the provider key is missing or no live data
@@ -508,12 +564,12 @@
     var badgeBorder = scoreColor + '40';
     var badgeCtaAttrs = '';
     if (demoReason) {
-      badgeTxt = 'Demo data';
+      badgeTxt = _t('widget.pitch.demo.label', 'Demo data');
       badgeBg = 'rgba(245,158,11,0.15)';
       badgeColor = '#fbbf24';
       badgeBorder = 'rgba(245,158,11,0.45)';
       if (demoReason === 'api-key') {
-        badgeCtaAttrs = ' role="button" tabindex="0" aria-label="Demo data — add API key"';
+        badgeCtaAttrs = ' role="button" tabindex="0" aria-label="' + _esc(_t('widget.pitch.demo.ctaAria', 'Demo data — add API key')) + '"';
       }
     }
 
@@ -578,13 +634,13 @@
       '</div>' +
       _renderMiniCampsite(data) +
       '<div class="pw-actions">' +
-        // Auto-Align was removed from the compact card (user request): the
-        // mini campsite visual already renders the optimal heading statically
-        // and the button was a no-op (just re-mounted the widget). The Full
-        // Guide inspector (PitchGuidePanel) is where interactive alignment
-        // lives.
-        '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">🏕️</span> Full Guide</button>' +
-        '<button type="button" class="pw-btn pw-btn-drawer" id="pwBtnDrawer"><span aria-hidden="true">📱</span> Drawer View</button>' +
+        // Auto-Align + Drawer View were removed from the compact card (user
+        // requests): the mini campsite visual already renders the optimal
+        // heading statically (Auto-Align was a no-op re-mount), and tapping
+        // the card anywhere already opens the drawer subpanel (the Drawer
+        // button duplicated that). Full Guide stays — it opens the full
+        // Campsite Simulator inspector (PitchGuidePanel).
+        '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">🏕️</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>' +
       '</div>';
 
     slotEl.innerHTML = '<style>' + PITCH_CSS + '</style>' +
@@ -601,8 +657,8 @@
       window.HeroRing.sync(ringEl, score, {
         total: null,
         color: scoreColor,
-        ariaLabel: 'Pitch quality score ' + score + ' out of 100',
-        title: 'Pitch quality score ' + score + ' out of 100'
+        ariaLabel: _scoreAria(score),
+        title: _scoreAria(score)
       });
     }
 
@@ -614,7 +670,7 @@
       if (typeof window === 'undefined') return;
       if (typeof window.openWidgetSubPanel === 'function') {
         window.openWidgetSubPanel('pitch', {
-          title: 'Pitch Guide',
+          title: _t('widget.title.pitchGuide', 'Pitch Guide'),
           icon: '🏕️',
           mount: window.mountPitchSubPanel,
           unmount: window.unmountPitchSubPanel
@@ -665,14 +721,8 @@
       });
     }
 
-    // Drawer View — explicit shortcut to the full inspector subpanel.
-    var pwDrawerBtn = slotEl.querySelector('#pwBtnDrawer');
-    if (pwDrawerBtn) {
-      pwDrawerBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        openDrawer();
-      });
-    }
+    // (The Drawer View button was removed — the card click handler above
+    // already opens the same subpanel, so the button was redundant.)
 
     // Keyboard-accessible setup CTA (repo a11y baseline — a clickable
     // element must be operable by keyboard): opens the API-key config.
