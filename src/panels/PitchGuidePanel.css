@@ -172,6 +172,53 @@
   flex-wrap: wrap;
 }
 
+/* Night forecast block in each timeline day card — labeled pill chips
+   (what each value is + when it applies + moon + next-morning dawn). */
+.pg-night {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.pg-night-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.pg-night-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--accent, #06b6d4);
+  white-space: nowrap;
+}
+
+.pg-night-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 9px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.pg-night-chip--moon {
+  color: #e2e8f0;
+  background: rgba(147, 197, 253, 0.08);
+  border-color: rgba(147, 197, 253, 0.22);
+}
+
 /* ── Simulator Container ── */
 .pg-sim-container {
   background: #0b1324;
@@ -652,6 +699,21 @@
   cursor: pointer;
 }
 
+/* The ground-type pill must never push the caret off-canvas: it shrinks
+   inside the HUD and ellipsizes instead of offsetting the layout. */
+.pg-hud-br .pg-staking-head .pg-ground-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pg-hud-br .pg-staking-head .pg-caret {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .pg-ground-pill {
   font-family: var(--font-mono, monospace);
   font-size: 10px;
@@ -707,16 +769,34 @@
 }
 
 /* Compact one-row heading strip (modal) — the Auto-Align / Presets
-   buttons wrapped off the slider's line in narrower viewports; tighten
-   gap/padding/slider min-width so label + slider + actions share a row.
-   Scoped to the simulator container — the drawer keeps its own spacing. */
+   buttons wrapped off the slider's line in narrower viewports. Keep the
+   whole strip on ONE horizontal row: no wrap, label fixed, slider can
+   shrink, buttons never collapse. Scoped to the simulator container —
+   the drawer keeps its own spacing. */
 .pg-sim-container .pg-slider-strip {
+  flex-wrap: nowrap;
   gap: 6px;
   padding: 6px 10px;
 }
 
+.pg-sim-container .pg-slider-strip .pg-slider-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .pg-sim-container .pg-slider-strip .orient-range {
-  min-width: 72px;
+  flex: 0 1 150px;
+  min-width: 56px;
+  max-width: 220px;
+}
+
+.pg-sim-container .pg-slider-strip .pg-tool-btn,
+.pg-sim-container .pg-slider-strip .pg-overflow {
+  flex-shrink: 0;
+}
+
+.pg-sim-container .pg-slider-strip .pg-tool-btn {
+  white-space: nowrap;
 }
 
 /* ── Accordions ── */

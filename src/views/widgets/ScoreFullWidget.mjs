@@ -532,7 +532,7 @@
       } catch (_) {}
       if (pitchScore != null) {
         var weatherScore = Math.round((sc - pitchScore * 0.15) / 0.85);
-        var pitchDetail = 'Weather safety ' + weatherScore + '/100 (85% weight) \u00B7 Campsite quality ' + pitchScore + '/100 (15% weight)';
+        var pitchDetail = _t('widget.score.blendDetail', 'Weather safety {w}/100 (85% weight) \u00B7 Campsite quality {c}/100 (15% weight)', { w: weatherScore, c: pitchScore });
         try {
           var pitchEl = slotEl.querySelector('#at-insp-score-pitch-detail');
           var pitchWrap = slotEl.querySelector('#at-insp-score-pitch');

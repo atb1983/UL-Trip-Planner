@@ -87,6 +87,11 @@ function _pgLocalPitchScore(d) {
   else if (d.moonIllum != null && d.moonIllum > 65) score -= 5;
   if (d.temp < 0) score -= 15;
   else if (d.temp < 5) score -= 8;
+  // Hot-night penalty (sleep quality): a warm night in a tent is never a
+  // perfect pitch — >28°C already costs comfort, >36°C is oppressive.
+  if (d.temp > 36) score -= 22;
+  else if (d.temp > 32) score -= 14;
+  else if (d.temp > 28) score -= 7;
   return Math.max(15, Math.min(100, Math.round(score)));
 }
 
@@ -111,8 +116,8 @@ var SURFACE_SCENARIOS = {
     env: {
       terrain: 'Alpine Ridge (Granite / Gravel)',
       terrainSub: 'Hard stake hold · Rocky gravel',
-      water: '85m (Alpine Creek)',
-      waterSub: 'Exceeds 60m LNT regulation',
+      water: 'Near seasonal creek',
+      waterSub: 'LNT guideline: keep 60m+ from water sources',
       bugs: 'Low (2°C + Wind)',
       bugsSub: 'No mosquito pressure overnight',
       bugsColor: '#10b981'
@@ -132,8 +137,8 @@ var SURFACE_SCENARIOS = {
     env: {
       terrain: 'Lake Meadow (Soft Loam)',
       terrainSub: 'Easy stake hold · Drainable crown',
-      water: '65m (Buffer Cleared)',
-      waterSub: 'Pitched on the meadow crown',
+      water: 'Dry meadow crown',
+      waterSub: 'No water at the site — lake lies below the meadow',
       bugs: 'Moderate (Repellent at dusk)',
       bugsSub: 'Damp grass attracts mosquitoes',
       bugsColor: '#f59e0b'
@@ -153,8 +158,8 @@ var SURFACE_SCENARIOS = {
     env: {
       terrain: 'Riverbank Gravel',
       terrainSub: 'Soft gravel · Wide-stake grip',
-      water: '35m (Alpine Creek)',
-      waterSub: '⚠ Within 60m LNT — camp above the flood line',
+      water: 'Riverbank site — pitch high',
+      waterSub: 'LNT: keep 60m+ from water; gravel bars flood fast',
       bugs: 'High at dusk (Repellent mandatory)',
       bugsSub: 'Standing water pools breed mosquitoes',
       bugsColor: '#f87171'
@@ -174,8 +179,8 @@ var SURFACE_SCENARIOS = {
     env: {
       terrain: 'Shale Slope (Fractured)',
       terrainSub: 'Slick flakes · 30-40° stake angle',
-      water: 'No reliable water (2h carry)',
-      waterSub: 'Carry 3L+ for camp',
+      water: 'No water at the site',
+      waterSub: 'Dry camp — carry 3L+ per person',
       bugs: 'None (Exposed, windy)',
       bugsSub: 'Wind keeps insects away',
       bugsColor: '#10b981'
@@ -195,8 +200,8 @@ var SURFACE_SCENARIOS = {
     env: {
       terrain: 'Exposed Dirt Bench',
       terrainSub: 'Loose topsoil · Poor stake hold',
-      water: '2km (Pack in 4L+)',
-      waterSub: 'Dry camp — plan the water carry',
+      water: 'No water at the site',
+      waterSub: 'Dry camp — plan the water carry (4L+ recommended)',
       bugs: 'Low',
       bugsSub: 'Dry ground, minimal breeding',
       bugsColor: '#10b981'
@@ -319,9 +324,29 @@ function _pgMoonEmoji(illum, phaseName) {
   return '🌙';
 }
 
+// Lunar phase names arrive from the provider seam as English data — map
+// them to flat i18n keys so the Spanish UI never shows "Last Quarter".
+var _PG_MOON_PHASE_MAP = {
+  'new moon': { k: 'widget.pitch.moon.new', fb: 'New Moon' },
+  'waxing crescent': { k: 'widget.pitch.moon.waxc', fb: 'Waxing Crescent' },
+  'first quarter': { k: 'widget.pitch.moon.first', fb: 'First Quarter' },
+  'waxing gibbous': { k: 'widget.pitch.moon.waxg', fb: 'Waxing Gibbous' },
+  'full moon': { k: 'widget.pitch.moon.full', fb: 'Full Moon' },
+  'waning gibbous': { k: 'widget.pitch.moon.wang', fb: 'Waning Gibbous' },
+  'last quarter': { k: 'widget.pitch.moon.last', fb: 'Last Quarter' },
+  'waning crescent': { k: 'widget.pitch.moon.wanc', fb: 'Waning Crescent' }
+};
+
+function _pgPhaseTxt(phaseName) {
+  if (!phaseName) return phaseName;
+  var spec = _PG_MOON_PHASE_MAP[String(phaseName).trim().toLowerCase()];
+  if (!spec) return phaseName;
+  return _pgT(spec.k, spec.fb);
+}
+
 function _pgMoonLabel(moon) {
   if (!moon || !moon.phaseName) return null;
-  return moon.phaseName + ' ' + (moon.illumination != null ? moon.illumination + '%' : '');
+  return _pgPhaseTxt(moon.phaseName) + ' ' + (moon.illumination != null ? moon.illumination + '%' : '');
 }
 
 // ── Itinerary: LIVE forecast × trip window ─────────────────────────
@@ -416,6 +441,12 @@ function _pgGetItineraryDays() {
       moon: null,
       moonIllum: null,
       moonEmoji: '🌙',
+      campMin: null,
+      amMin: null,
+      amWind: null,
+      amWindDir: null,
+      amTemp: null,
+      amRain: null,
       advice: null,
       factors: null
     };
@@ -444,6 +475,9 @@ function _pgGetItineraryDays() {
           day.windDir = _pgWindDirName(slotDeg);
           day.optimalHeading = (slotDeg + 180) % 360;
         }
+        // When a camp-hour slot was found, the values above ARE that
+        // time's forecast — keep the clock so the card can say so.
+        day.campMin = campTarget;
       }
     }
 
@@ -469,14 +503,32 @@ function _pgGetItineraryDays() {
       } catch (_) {}
     }
 
-    // Per-day scores derive from the canonical scorer so the panel never
-    // disagrees with the conditions it displays (gap #18).
-    day.score = _pgComputePitchScore({
-      windSpeed: day.windSpeed,
-      rain: day.rain,
-      temp: day.temp,
-      moonIllum: day.moonIllum
-    });
+    // Next-morning outlook: the weather around the NEXT day's sunrise (the
+    // campers wake to it). Uses that day's own hourly row nearest to its
+    // real sunrise; omitted when the horizon ends or data is missing.
+    var nextW = horizon[i + 1];
+    if (nextW) {
+      try {
+        var nxSun = _pgSunWindow(nextW);
+        if (nxSun && Array.isArray(nextW.hourly) && nextW.hourly.length) {
+          var amRow = _pgNearestHourly(nextW.hourly, nxSun.riseMin);
+          var amSlot = (amRow && amRow.slot) ? amRow.slot : amRow;
+          if (amSlot) {
+            day.amMin = nxSun.riseMin;
+            if (typeof amSlot.wind === 'number') day.amWind = Math.round(amSlot.wind);
+            if (typeof amSlot.temp === 'number') day.amTemp = Math.round(amSlot.temp);
+            if (typeof amSlot.rain === 'number') day.amRain = Math.round(amSlot.rain);
+            var amDeg = amSlot && (typeof amSlot.windDeg === 'number' ? amSlot.windDeg : (typeof amSlot.windDirection === 'number' ? amSlot.windDirection : null));
+            if (amDeg != null) day.amWindDir = _pgWindDirName(amDeg);
+          }
+        }
+      } catch (_) { /* morning outlook optional */ }
+    }
+
+    // Per-day pill = rounded average of this day's six quality metrics
+    // (same model the active factors breakdown uses), so the itinerary
+    // score and the factor bars always tell one story.
+    day.score = _pgFactorMetrics(day, _activeSurface).avg;
 
     days.push(day);
   }
@@ -503,6 +555,49 @@ var _pgTimeUserTouched = false; // user dragged the slider / chose a preset
 var _showWindlines = true;
 var _showCelestial = true;
 var _showHazards = true;
+
+// ── Persisted user selections ──────────────────────────────────────
+// Shelter + surface scenario + layer toggles survive panel close/reload
+// (user request: "persist selected options (shelter, scenario, etc)").
+// Day/time/rotation intentionally re-seed from the trip on open.
+var _PG_PREFS_KEY = 'td_pitch_guide_prefs';
+
+function _pgReadPrefs() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage && typeof window.localStorage.getItem === 'function') {
+      var raw = window.localStorage.getItem(_PG_PREFS_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    }
+  } catch (_) { /* corrupt prefs → defaults */ }
+  return {};
+}
+
+function _pgWritePrefs() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage && typeof window.localStorage.setItem === 'function') {
+      window.localStorage.setItem(_PG_PREFS_KEY, JSON.stringify({
+        surface: _activeSurface,
+        shelter: _activeShelter,
+        layers: { wind: _showWindlines, sun: _showCelestial, hazards: _showHazards }
+      }));
+    }
+  } catch (_) { /* storage full/blocked — non-fatal */ }
+}
+
+// Restore persisted selections once at module load (validated against the
+// scenario/kits keys so a stale pref never produces an unknown surface).
+(function () {
+  try {
+    var p = _pgReadPrefs();
+    if (p.surface && SURFACE_SCENARIOS[p.surface]) _activeSurface = p.surface;
+    if (p.shelter && SHELTER_KITS[p.shelter]) _activeShelter = p.shelter;
+    if (p.layers && typeof p.layers === 'object') {
+      if (typeof p.layers.wind === 'boolean') _showWindlines = p.layers.wind;
+      if (typeof p.layers.sun === 'boolean') _showCelestial = p.layers.sun;
+      if (typeof p.layers.hazards === 'boolean') _showHazards = p.layers.hazards;
+    }
+  } catch (_) { /* keep defaults */ }
+})();
 
 function _pgTentAnchor() {
   var s = SURFACE_SCENARIOS[_activeSurface] || SURFACE_SCENARIOS.rocky;
@@ -768,13 +863,14 @@ function _pgRenderSvg(cur, tentAnchor) {
 // Honest estimates: every numeric metric below is computed from the day's
 // forecast values and the surface scenario the user picked — nothing is
 // canned per-day flavor. The factors section is labeled as an estimate.
-function _pgDerivedAnalysis(day, surfaceKey) {
+// The itinerary pill (day.score) is the rounded average of these six
+// metrics, so the panel's score and its factor breakdown always agree.
+function _pgFactorMetrics(day, surfaceKey) {
   var site = PG_SITE[surfaceKey] || PG_SITE.rocky;
   var w = (day && typeof day.windSpeed === 'number') ? day.windSpeed : 0;
   var g = (day && typeof day.gust === 'number') ? day.gust : null;
   var t = (day && typeof day.temp === 'number') ? day.temp : 10;
   var r = (day && typeof day.rain === 'number') ? day.rain : 0;
-  var m = (day && typeof day.moonIllum === 'number') ? day.moonIllum : null;
   var gDelta = (g != null && g > w) ? (g - w) : 0;
 
   // 1. Wind aerodynamics — live wind + gusts, reduced by scenario lee.
@@ -805,6 +901,21 @@ function _pgDerivedAnalysis(day, surfaceKey) {
 
   // 6. LNT & hazard clearance — scenario buffers.
   var lntScore = _pgClamp(Math.round(site.lnt), 15, 99);
+
+  var factors = { wind: windScore, shelter: shelterScore, ground: groundScore, drainage: drainageScore, condensation: condScore, lnt: lntScore };
+  var sum = 0;
+  for (var fk in factors) sum += factors[fk];
+  return { factors: factors, avg: Math.round(sum / 6) };
+}
+
+function _pgDerivedAnalysis(day, surfaceKey) {
+  var w = (day && typeof day.windSpeed === 'number') ? day.windSpeed : 0;
+  var g = (day && typeof day.gust === 'number') ? day.gust : null;
+  var t = (day && typeof day.temp === 'number') ? day.temp : 10;
+  var r = (day && typeof day.rain === 'number') ? day.rain : 0;
+  var m = (day && typeof day.moonIllum === 'number') ? day.moonIllum : null;
+  var gDelta = (g != null && g > w) ? (g - w) : 0;
+  var fm = _pgFactorMetrics(day, surfaceKey);
 
   // ── Derived tactical advice (risk-ordered, honest conditions copy) ──
   var advice = [];
@@ -837,7 +948,7 @@ function _pgDerivedAnalysis(day, surfaceKey) {
   advice = advice.slice(0, 4).map(function (a) { return a.item; });
 
   return {
-    factors: { wind: windScore, shelter: shelterScore, ground: groundScore, drainage: drainageScore, condensation: condScore, lnt: lntScore },
+    factors: fm.factors,
     advice: advice
   };
 }
@@ -889,12 +1000,58 @@ function _pgPresetSpecs(day) {
 // ── Itinerary HUD helpers ─────────────────────────────────────────
 function _pgSunRangeLabel(day) {
   if (!day || day.sunriseMin == null || day.sunsetMin == null) return null;
-  function fmt(min) {
-    var h = Math.floor(min / 60);
-    var mm = Math.round(min % 60);
-    return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  return _pgClock(day.sunriseMin) + ' – ' + _pgClock(day.sunsetMin);
+}
+
+// Minute-of-day → "HH:MM" clock string (— when unknown).
+function _pgClock(min) {
+  if (min == null) return '—';
+  var h = Math.floor(min / 60);
+  var mm = Math.round(min % 60);
+  if (mm === 60) { h += 1; mm = 0; }
+  return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+}
+
+// Night forecast block for a timeline day card — labeled pills that say
+// WHAT each value is (wind / gusts / temp / rain), WHEN it applies (the
+// camp hour, i.e. sunset + 30 min), plus the night's moon illumination
+// and the next-morning (sunrise) outlook.
+function _pgNightHtml(d) {
+  var windW = _pgEsc(_pgT('widget.pitch.night.wind', 'Wind'));
+  var gustW = _pgEsc(_pgT('widget.pitch.night.gusts', 'Gusts'));
+  var tempW = _pgEsc(_pgT('widget.pitch.night.temp', 'Temp'));
+  var rainW = _pgEsc(_pgT('widget.pitch.night.rain', 'Rain'));
+  var campTag = (d.campMin != null)
+    ? _pgT('widget.pitch.night.campAt', 'Camp {t}', { t: _pgClock(d.campMin) })
+    : _pgT('widget.pitch.night.daySum', 'Day summary');
+
+  var row = '<div class="pg-night">' +
+    '<div class="pg-night-row">' +
+      '<span class="pg-night-tag">🏕️ ' + _pgEsc(campTag) + '</span>' +
+      '<span class="pg-night-chip">💨 ' + windW + ' ' + d.windSpeed + ' km/h' + (d.windDir ? ' ' + _pgEsc(d.windDir) : '') + '</span>' +
+      (d.gust != null ? '<span class="pg-night-chip">🌬️ ' + gustW + ' ' + d.gust + ' km/h</span>' : '') +
+      '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.temp + '°C</span>' +
+      '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + d.rain + '%</span>' +
+    '</div>';
+
+  if (d.moon) {
+    row += '<div class="pg-night-row">' +
+      '<span class="pg-night-chip pg-night-chip--moon">' + (d.moonEmoji || '🌙') + ' ' +
+        _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) +
+      '</span>' +
+    '</div>';
   }
-  return fmt(day.sunriseMin) + ' – ' + fmt(day.sunsetMin);
+
+  if (d.amWind != null && d.amTemp != null) {
+    row += '<div class="pg-night-row">' +
+      '<span class="pg-night-tag">🌅 ' + _pgEsc(_pgT('widget.pitch.night.morning', 'Dawn {t}', { t: _pgClock(d.amMin) })) + '</span>' +
+      '<span class="pg-night-chip">💨 ' + windW + ' ' + d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : '') + '</span>' +
+      '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.amTemp + '°C</span>' +
+      '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + (d.amRain != null ? d.amRain : 0) + '%</span>' +
+    '</div>';
+  }
+
+  return row + '</div>';
 }
 
 function _pgBuildHtml() {
@@ -931,12 +1088,7 @@ function _pgBuildHtml() {
           '<span class="pg-day-score" style="background:rgba(16,185,129,0.12);color:' + _pgScoreColor(d.score) + ';">' + d.score + '/100</span>' +
         '</div>' +
         '<div class="pg-day-title">' + _pgEsc(d.campName) + '</div>' +
-        (d.elev ? '<div class="pg-day-meta"><span>' + _pgEsc(d.elev) + '</span></div>' : '') +
-        '<div class="pg-day-meta">' +
-          '<span>💨 ' + d.windSpeed + ' km/h ' + _pgEsc(d.windDir) + '</span>' +
-          '<span>🌡️ ' + d.temp + '°C</span>' +
-          '<span>💨 ' + (d.gust != null ? d.gust + 'k' : '—') + '</span>' +
-        '</div>' +
+        _pgNightHtml(d) +
       '</button>';
   }
 
@@ -1428,6 +1580,7 @@ function pitchGuidePanelMount(slotEl, props) {
   if (shelterSelect) {
     shelterSelect.addEventListener('change', function (e) {
       _activeShelter = e.target.value;
+      _pgWritePrefs();
       pitchGuidePanelMount(slotEl, props);
     });
   }
@@ -1438,6 +1591,7 @@ function pitchGuidePanelMount(slotEl, props) {
     surfaceSelect.addEventListener('change', function (e) {
       _activeSurface = e.target.value;
       _activeRotation = days[_activeDayIndex].optimalHeading;
+      _pgWritePrefs();
       pitchGuidePanelMount(slotEl, props);
     });
   }
@@ -1451,6 +1605,7 @@ function pitchGuidePanelMount(slotEl, props) {
       if (flagName === 'wind') _showWindlines = !_showWindlines;
       else if (flagName === 'sun') _showCelestial = !_showCelestial;
       else _showHazards = !_showHazards;
+      _pgWritePrefs();
       pitchGuidePanelMount(slotEl, props);
     });
   }
