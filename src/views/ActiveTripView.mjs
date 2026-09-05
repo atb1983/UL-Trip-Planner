@@ -2297,6 +2297,7 @@ function atComputeTripScore(draft) {
   // affect tent pitch quality also influence the overall readiness score.
   // Only applies when both the pitch function and live weather exist;
   // the intensity-heuristic fallback path stays weather-only.
+  var _pitchBlend = null;
   if (hasLive && atIsPluginEnabled('pitch') && typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
     try {
       var pitchInput = {
@@ -2313,8 +2314,15 @@ function atComputeTripScore(draft) {
       }
       var pitchScore = window._computePitchScore(pitchInput);
       // Blend: 85% weather safety, 15% campsite quality.
+      // Report the pre-blend weather + pitch inputs so breakdown surfaces
+      // can reconcile the ring with the row list — the campsite component
+      // is a weighted replacement, not a deduction row, so without it
+      // "Base − Deductions" silently disagrees with the ring (user report:
+      // the designer card showed 73/100 while rows summed to 71).
+      var _preBlendScore = weatherScore;
       weatherScore = Math.round(weatherScore * 0.85 + pitchScore * 0.15);
       weatherScore = Math.max(0, Math.min(100, weatherScore));
+      _pitchBlend = { weather: Math.round(_preBlendScore), pitch: pitchScore, weight: 0.15 };
     } catch (_) {}
   }
 
@@ -2486,7 +2494,8 @@ function atComputeTripScore(draft) {
     return {
       score: weatherScore,
       deductions: deductions,
-      hasLiveWeather: true
+      hasLiveWeather: true,
+      pitchBlend: _pitchBlend
     };
   }
 

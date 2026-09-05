@@ -77,7 +77,18 @@
   // configuration (right panel).
   function fetchWeatherData(draft) {
     try {
-      var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+      // Route through the canonical AT weather accessor when loaded (same
+      // reclaim as the Pitch surfaces + ScoreWidget): it installs/claims
+      // the live bridge and never silently serves a mock payload left on
+      // the legacy seam. The legacy chain remains only as the standalone
+      // fallback (sandboxes without the AT bridge).
+      var ws = null;
+      if (typeof window !== 'undefined' && typeof window.atWxService === 'function') {
+        try { ws = window.atWxService(); } catch (_) { ws = null; }
+      }
+      if (!ws && typeof window !== 'undefined') {
+        ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
+      }
       if (ws && typeof ws.getWeatherData === 'function') {
         var origin = (draft && draft.origin) || '';
         if (!origin && typeof window.localStorage !== 'undefined') {
@@ -514,24 +525,34 @@
     // Campsite quality is pitch-owned: with the Pitch Guide plugin disabled
     // the blend section AND the Campsite subrow stay hidden entirely.
     if (pitchPluginOn && hasRealWeather && canonicalInfo && typeof canonicalInfo.score === 'number') {
-      // Try to get pitch score from the blend
+      // Blend inputs: the canonical reports the EXACT weather + pitch it
+      // blended (same payload, same _computePitchScore call) — reuse them
+      // so this panel can never disagree with the ring by re-deriving
+      // from a separate fetch. Recompute only as an older-bundle fallback
+      // (no canonical pitchBlend field yet).
       var pitchScore = null;
-      try {
-        if (typeof window !== 'undefined' && typeof window._computePitchScore === 'function' && wData && wData.current) {
-          var pitchInput = {
-            windSpeed: typeof wData.current.wind === 'number' ? wData.current.wind : 18,
-            rain: typeof wData.current.rain === 'number' ? wData.current.rain : 20,
-            temp: typeof wData.current.temp === 'number' ? Math.round(wData.current.temp) : 15,
-            moonIllum: null
-          };
-          if (atIsPluginEnabled('celestial') && typeof window.atComputeLunarPhase === 'function') {
-            try { var moon = window.atComputeLunarPhase(draft); if (moon) pitchInput.moonIllum = moon.illumination; } catch (_) {}
+      var weatherScore = null;
+      if (canonicalInfo.pitchBlend && typeof canonicalInfo.pitchBlend.pitch === 'number') {
+        pitchScore = canonicalInfo.pitchBlend.pitch;
+        weatherScore = canonicalInfo.pitchBlend.weather;
+      } else {
+        try {
+          if (typeof window !== 'undefined' && typeof window._computePitchScore === 'function' && wData && wData.current) {
+            var pitchInput = {
+              windSpeed: typeof wData.current.wind === 'number' ? wData.current.wind : 18,
+              rain: typeof wData.current.rain === 'number' ? wData.current.rain : 20,
+              temp: typeof wData.current.temp === 'number' ? Math.round(wData.current.temp) : 15,
+              moonIllum: null
+            };
+            if (atIsPluginEnabled('celestial') && typeof window.atComputeLunarPhase === 'function') {
+              try { var moon = window.atComputeLunarPhase(draft); if (moon) pitchInput.moonIllum = moon.illumination; } catch (_) {}
+            }
+            pitchScore = window._computePitchScore(pitchInput);
           }
-          pitchScore = window._computePitchScore(pitchInput);
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
       if (pitchScore != null) {
-        var weatherScore = Math.round((sc - pitchScore * 0.15) / 0.85);
+        if (typeof weatherScore !== 'number') weatherScore = Math.round((sc - pitchScore * 0.15) / 0.85);
         var pitchDetail = _t('widget.score.blendDetail', 'Weather safety {w}/100 (85% weight) \u00B7 Campsite quality {c}/100 (15% weight)', { w: weatherScore, c: pitchScore });
         try {
           var pitchEl = slotEl.querySelector('#at-insp-score-pitch-detail');

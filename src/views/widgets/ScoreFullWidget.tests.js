@@ -105,6 +105,7 @@ function buildSandbox(opts) {
     atComputeTripScore: opts.atComputeTripScore || function() { return { score: 75, deductions: [] }; },
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
+    atWxService: opts.atWxService,
     _computePitchScore: opts.computePitchScore,
     atComputeRoutePenalty: opts.atComputeRoutePenalty,
     atComputeSafetyPenalty: opts.atComputeSafetyPenalty,
@@ -862,6 +863,78 @@ async function runTests() {
     sb2.sandbox.window.mountScoreFull(slot2);
     t.assert(slot2._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'No hay viaje activo',
       'empty-state verdict in Spanish (got ' + slot2._textByFingerprint['data-bind="at-insp-score-verdict"'] + ')');
+  });
+
+  // User report (2026-09): the full panel re-derived the campsite blend
+  // from its OWN weather fetch + _computePitchScore call, so its blend
+  // numbers could disagree with the ring (which the canonical computed
+  // from a different payload). The canonical now reports the exact blend
+  // inputs (pitchBlend) — the panel must reuse them and not re-fetch.
+  await tester.group('canonical pitchBlend drives the blend section (no second fetch)', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 82; },
+      atComputeTripScore: function() {
+        return {
+          score: 82,
+          hasLiveWeather: true,
+          pitchBlend: { weather: 80, pitch: 92, weight: 0.15 },
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 8, pct: 40, why: 'Sustained wind 32 km/h — (wind−25)×1.2 = −8' }
+          ]
+        };
+      },
+      atIsPluginEnabled: function() { return true; }
+      // Deliberately NO weatherService and NO _computePitchScore: with the
+      // canonical pitchBlend present the panel must not need its own fetch.
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '82',
+      'ring shows the canonical blended score (82)');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u22128',
+      'footer total equals the real row sum (−8)');
+    const detail = slot._textByFingerprint['#at-insp-score-pitch-detail'] || '';
+    t.assert(detail.indexOf('Weather safety 80/100') !== -1 && detail.indexOf('Campsite quality 92/100') !== -1,
+      'blend detail uses the CANONICAL numbers (80 weather · 92 campsite), no re-derivation (got: ' + detail + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-pitch-total"'] === '82/100',
+      'pitch blend row total matches the ring');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s6"'] === '92/100',
+      'Campsite quality subrow shows the canonical pitch (92/100)');
+  });
+
+  // Data-consistency class fix: the full panel's weather fetch must route
+  // through the canonical AT accessor (window.atWxService) like every other
+  // AT surface — a stomped legacy mock left on __tdWeatherService must not
+  // feed the fallback blend re-derivation.
+  await tester.group('weather fetch reclaims atWxService (never reads a stomped legacy mock)', (t) => {
+    const captured = [];
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 80; },
+      atComputeTripScore: function() {
+        // Older-bundle shape: no pitchBlend field → the panel falls back to
+        // re-deriving from its own fetch (must be the LIVE bridge).
+        return { score: 80, hasLiveWeather: true, deductions: [] };
+      },
+      atIsPluginEnabled: function() { return true; },
+      // Stomped mock on the legacy seam (would report temp 5°C).
+      weatherService: { getWeatherData: function() { return { current: { temp: 5, wind: 40, rain: 90 } }; } },
+      // The live bridge the canonical accessor returns (temp 30°C).
+      atWxService: function() {
+        return { getWeatherData: function() { return { current: { temp: 30, wind: 10, rain: 0 } }; } };
+      },
+      computePitchScore: function(d) { captured.push(d); return 90; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(captured.length === 1, 'pitch re-derivation ran exactly once');
+    t.assert(captured[0] && captured[0].temp === 30,
+      'blend input comes from the atWxService LIVE payload (temp 30), not the stomped mock (temp 5) — got ' + (captured[0] && captured[0].temp));
   });
 
   await tester.group('unmount clears the slot', (t) => {
