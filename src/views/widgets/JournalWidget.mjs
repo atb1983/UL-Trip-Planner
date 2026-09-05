@@ -269,6 +269,72 @@ function _esc(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// ── Trip context for prefill + 1-Tap chips (user request) ──────────────
+// The journal reads the SAME canonical trip draft the designer writes
+// (td_shell_designer_draft — JournalService.hydrateJournalFromTrip relies
+// on it too), so the editor's trip banner can prefill and the quick-log
+// chips can reflect what the trip actually involves (activity, overnight
+// camping, hydration plan, forecast rain). Never throws: absence of the
+// draft simply yields null and the editor renders its defaults.
+function _readJournalTripDraft() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem('td_shell_designer_draft');
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : null;
+  } catch (_) { return null; }
+}
+
+// Curated outdoor cover-photo pool for the 🎲 random button (stable Unsplash
+// URLs — same remote-image convention the default journal cover uses).
+var JOURNAL_COVER_POOL = [
+  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80'
+];
+
+// Builds the 1-Tap Quick Log chips for the ACTIVE trip (user request): the
+// chips shown must be relevant to the trip's own properties instead of a
+// fixed five. Rules stay conservative — each chip only appears when the trip
+// plausibly involves it (activity, overnight duration, hydration plan,
+// forecast rain). With NO trip context the full default pool renders so the
+// field log still offers quick entries out of the box.
+function _journalQuickChips(draft, dayData) {
+  draft = draft || {};
+  dayData = dayData || {};
+  var act = String(draft.activity || '').toLowerCase();
+  var dur = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) ? draft.durationDays : null;
+  var cond = String(dayData.predictedCondition || dayData.actualCondition || '').toLowerCase();
+  var unknown = !act && dur === null && !draft.hydrationTarget && !draft.waterSources && !draft.electrolytes;
+  var wet = /rain|drizzle|shower|snow|storm|sleet|thunder/i.test(cond);
+  var isSummit = /hike|trek|trail|backpack|walk|mountaineer|summit|climb|scrambl/i.test(act);
+  var isCycle = /cycl|bike|mtb|gravel|spin/i.test(act);
+  var isWater = /paddle|kayak|canoe|raft|packraft|swim|row/i.test(act);
+  var overnight = /camp|bivouac|bivy|overnight|shelter/i.test(act) || (dur !== null && dur >= 1 && isSummit);
+  var hasHydrationPlan = !!(draft.hydrationTarget || draft.waterSources || draft.electrolytes ||
+    dayData.electrolytes || dayData.hydrationNotes || dayData.waterConsumed);
+
+  var chips = [
+    { icon: '⚡', label: 'Good Vibe', text: 'Felt strong & energized' }
+  ];
+  if (unknown || isSummit) chips.push({ icon: '🏔️', label: 'Summit Reached', text: 'Pass summit reached' });
+  if (unknown || overnight) chips.push({ icon: '⛺', label: 'Camp Pitched', text: 'Camp pitched & secured' });
+  if (unknown || hasHydrationPlan || isWater || wet) chips.push({ icon: '💧', label: 'Cold Spring Refill', text: 'Clean cold spring refilled' });
+  if (unknown || wet || isWater) chips.push({ icon: '🌧️', label: 'Rain Started', text: 'Rain started — pack covers on' });
+  if (isCycle && !unknown) chips.push({ icon: '🚵', label: 'Long Climb Done', text: 'Grinded a long climb' });
+  return chips;
+}
+
 function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayData) {
   var tripName = state.tripName || (dict.widgetTitle || 'Trail Journal');
   var ratingVal = Number(dayData.rating) || 5;
@@ -565,18 +631,25 @@ function mountJournalWidget(slotEl, props) {
   var title = dayData.title || (activeDayKey + ' — Daily Log');
   var ratingVal = Number(dayData.rating) || 0;
 
-  var headerHtml = (typeof window !== 'undefined' && window.BaseWidget && typeof window.BaseWidget.header === 'function')
-    ? window.BaseWidget.header('📓', dict.widgetTitle, null, { titleId: 'jw-title', i18nKey: 'widget.title.journal' })
-    : ('<div class="w-h">' +
-        '<div class="w-h-left">' +
-          '<span class="w-emoji" aria-hidden="true">📓</span>' +
-          '<h2 class="w-title" id="jw-title">' + _esc(dict.widgetTitle) + '</h2>' +
-          '<span class="w-meta">' + _esc(dict.activeFieldLog) + '</span>' +
-        '</div>' +
-        '<div class="w-controls">' +
-          '<button type="button" class="w-ctrl-btn" title="Widget Options" aria-label="Widget Options">⋯</button>' +
-        '</div>' +
-      '</div>');
+  // fullPanel = the chrome-less viewport surface (the Edit Journal modal's
+  // main canvas — set by journalOpenEditModal). The modal owns its own title
+  // bar, so the generic widget header (.w-h "Trip Journal … ⋯") is omitted
+  // there (user request) instead of stacking a second header.
+  var fullPanel = props.fullPanel === true;
+  var headerHtml = fullPanel
+    ? ''
+    : ((typeof window !== 'undefined' && window.BaseWidget && typeof window.BaseWidget.header === 'function')
+      ? window.BaseWidget.header('📓', dict.widgetTitle, null, { titleId: 'jw-title', i18nKey: 'widget.title.journal' })
+      : ('<div class="w-h">' +
+          '<div class="w-h-left">' +
+            '<span class="w-emoji" aria-hidden="true">📓</span>' +
+            '<h2 class="w-title" id="jw-title">' + _esc(dict.widgetTitle) + '</h2>' +
+            '<span class="w-meta">' + _esc(dict.activeFieldLog) + '</span>' +
+          '</div>' +
+          '<div class="w-controls">' +
+            '<button type="button" class="w-ctrl-btn" title="Widget Options" aria-label="Widget Options">⋯</button>' +
+          '</div>' +
+        '</div>'));
 
   var coverHtml = state.tripPhotoUrl && (state.tripPhotoUrl.indexOf('http://') === 0 || state.tripPhotoUrl.indexOf('https://') === 0 || state.tripPhotoUrl.indexOf('data:image/') === 0)
     ? '<img src="' + _esc(state.tripPhotoUrl) + '" alt="Cover" />'
@@ -602,6 +675,54 @@ function mountJournalWidget(slotEl, props) {
   var electroNum = _formatNumber(dayData.electrolytes);
 
   var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
+
+  // Progressive TOC sidebar — omitted on the full-panel surface (user
+  // request): the modal owns its chrome and the sections stack in one
+  // column (the Trip Journal Companion already provides quick-jump pills).
+  var tocNavHtml = fullPanel
+    ? ''
+    : ('<!-- Chromatic Mini-TOC Sidebar (Collapsible) -->' +
+      '<nav class="jw-toc-sidebar" id="jw-toc-sidebar-el" aria-label="Journal sections">' +
+        '<div class="jw-toc-head">' +
+          '<span>' + _esc(dict.progressiveToc) + '</span>' +
+          '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="Toggle TOC Sidebar" title="Collapse / Expand TOC">▾</button>' +
+        '</div>' +
+        '<a href="#sec-1" class="jw-toc-link active ' + (ratingVal > 0 ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-1); background:var(--td-chroma-1)"></span><span>' + _esc(dict.sec1Toc) + '</span></a>' +
+        '<a href="#sec-2" class="jw-toc-link ' + (distanceNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-2); background:var(--td-chroma-2)"></span><span>' + _esc(dict.sec2Toc) + '</span></a>' +
+        '<a href="#sec-3" class="jw-toc-link ' + (moments.length > 0 ? 'done' : '') + '" id="toc-moments"><span class="dot" style="color:var(--td-chroma-3); background:var(--td-chroma-3)"></span><span>' + _esc(dict.sec3Toc) + '</span></a>' +
+        '<a href="#sec-4" class="jw-toc-link ' + (dayData.crewMorale ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-4); background:var(--td-chroma-4)"></span><span>' + _esc(dict.sec4Toc) + '</span></a>' +
+        '<a href="#sec-5" class="jw-toc-link ' + (links.length > 0 ? 'done' : '') + '" id="toc-links"><span class="dot" style="color:var(--td-chroma-5); background:var(--td-chroma-5)"></span><span>' + _esc(dict.sec5Toc) + '</span></a>' +
+        '<a href="#sec-6" class="jw-toc-link ' + (dayData.notes ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-6); background:var(--td-chroma-6)"></span><span>' + _esc(dict.sec6Toc) + '</span></a>' +
+        '<a href="#sec-7" class="jw-toc-link ' + (dayData.actualCondition ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-7); background:var(--td-chroma-7)"></span><span>' + _esc(dict.sec7Toc) + '</span></a>' +
+        '<a href="#sec-8" class="jw-toc-link ' + (deltaVal ? 'warn' : '') + '"><span class="dot" style="color:var(--td-chroma-8); background:var(--td-chroma-8)"></span><span>' + _esc(dict.sec8Toc) + '</span></a>' +
+        '<a href="#sec-9" class="jw-toc-link ' + (waterNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-9); background:var(--td-chroma-9)"></span><span>' + _esc(dict.sec9Toc) + '</span></a>' +
+      '</nav>');
+
+  // 1-Tap chips derived from the trip's properties (activity / overnight /
+  // hydration plan / forecast) — full pool when no trip context exists.
+  var quickChips = _journalQuickChips(_readJournalTripDraft(), dayData);
+  var quickChipsHtml = '';
+  for (var qc = 0; qc < quickChips.length; qc++) {
+    quickChipsHtml += '<button type="button" class="ql-chip" data-quick-icon="' + _esc(quickChips[qc].icon) + '" data-quick-text="' + _esc(quickChips[qc].text) + '">' +
+      _esc(quickChips[qc].icon + ' ' + quickChips[qc].label) + '</button>';
+  }
+
+  // Finish Trip strip — omitted on the full-panel surface (user request):
+  // the modal has its own footer and completing the trip lives with the
+  // Active Trip hero CTA + Wrap hub, not inside the journal editor.
+  var finishStripHtml = fullPanel
+    ? ''
+    : ('<!-- ── Finish Trip Action Banner (Active Trip Step 4) ── -->' +
+      '<div class="jw-finish-trip-strip" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.08) 100%); border:1px solid rgba(16, 185, 129, 0.35); border-radius:10px; margin-top:12px;">' +
+        '<div>' +
+          '<strong style="font-size:12px; color:#fff; display:block;">🏁 Ready to wrap up?</strong>' +
+          '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">Finalize logbook entries &amp; view complete trip debrief.</span>' +
+        '</div>' +
+        '<button type="button" class="jw-finish-btn" id="jw-finish-mission-btn" style="padding:8px 14px; border-radius:8px; font-weight:800; font-size:11.5px; color:#fff; background:linear-gradient(135deg,#10b981,#059669); border:1px solid #34d399; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">' +
+          '<span>🏁</span>' +
+          '<span>Finish Trip</span>' +
+        '</button>' +
+      '</div>');
 
   var bodyHtml = '<div class="jw-panel">' +
     '<!-- 1. Mini State View -->' +
@@ -630,29 +751,15 @@ function mountJournalWidget(slotEl, props) {
         '<div class="jw-trip-photo-row">' +
           '<label for="trip-photo-url-input" class="jw-photo-label">' + _esc(dict.coverPhotoLabel) + '</label>' +
           '<input type="text" class="jw-trip-photo-input" id="trip-photo-url-input" value="' + _esc(state.tripPhotoUrl || '') + '" placeholder="Paste image URL (https://images.unsplash.com/...)" />' +
+          '<button type="button" class="jw-photo-random-btn" id="trip-photo-random-btn" title="Random cover photo" aria-label="Random cover photo">🎲</button>' +
         '</div>' +
       '</div>' +
     '</div>' +
 
-    '<!-- 3. 2-Column Layout (TOC Sidebar + Canvas) -->' +
-    '<div class="jw-layout" id="jw-main-layout">' +
+    '<!-- 3. Journal Layout (' + (fullPanel ? 'Full Panel Single Column' : 'TOC Sidebar + Canvas') + ') -->' +
+    '<div class="jw-layout' + (fullPanel ? ' jw-layout-full-panel' : '') + '" id="jw-main-layout">' +
 
-      '<!-- Chromatic Mini-TOC Sidebar (Collapsible) -->' +
-      '<nav class="jw-toc-sidebar" id="jw-toc-sidebar-el" aria-label="Journal sections">' +
-        '<div class="jw-toc-head">' +
-          '<span>' + _esc(dict.progressiveToc) + '</span>' +
-          '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="Toggle TOC Sidebar" title="Collapse / Expand TOC">▾</button>' +
-        '</div>' +
-        '<a href="#sec-1" class="jw-toc-link active ' + (ratingVal > 0 ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-1); background:var(--td-chroma-1)"></span><span>' + _esc(dict.sec1Toc) + '</span></a>' +
-        '<a href="#sec-2" class="jw-toc-link ' + (distanceNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-2); background:var(--td-chroma-2)"></span><span>' + _esc(dict.sec2Toc) + '</span></a>' +
-        '<a href="#sec-3" class="jw-toc-link ' + (moments.length > 0 ? 'done' : '') + '" id="toc-moments"><span class="dot" style="color:var(--td-chroma-3); background:var(--td-chroma-3)"></span><span>' + _esc(dict.sec3Toc) + '</span></a>' +
-        '<a href="#sec-4" class="jw-toc-link ' + (dayData.crewMorale ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-4); background:var(--td-chroma-4)"></span><span>' + _esc(dict.sec4Toc) + '</span></a>' +
-        '<a href="#sec-5" class="jw-toc-link ' + (links.length > 0 ? 'done' : '') + '" id="toc-links"><span class="dot" style="color:var(--td-chroma-5); background:var(--td-chroma-5)"></span><span>' + _esc(dict.sec5Toc) + '</span></a>' +
-        '<a href="#sec-6" class="jw-toc-link ' + (dayData.notes ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-6); background:var(--td-chroma-6)"></span><span>' + _esc(dict.sec6Toc) + '</span></a>' +
-        '<a href="#sec-7" class="jw-toc-link ' + (dayData.actualCondition ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-7); background:var(--td-chroma-7)"></span><span>' + _esc(dict.sec7Toc) + '</span></a>' +
-        '<a href="#sec-8" class="jw-toc-link ' + (deltaVal ? 'warn' : '') + '"><span class="dot" style="color:var(--td-chroma-8); background:var(--td-chroma-8)"></span><span>' + _esc(dict.sec8Toc) + '</span></a>' +
-        '<a href="#sec-9" class="jw-toc-link ' + (waterNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-9); background:var(--td-chroma-9)"></span><span>' + _esc(dict.sec9Toc) + '</span></a>' +
-      '</nav>' +
+      tocNavHtml +
 
       '<!-- Canvas Main Column -->' +
       '<div class="jw-canvas">' +
@@ -675,13 +782,7 @@ function mountJournalWidget(slotEl, props) {
         '<!-- One-Tap Quick Log Bar -->' +
         '<div class="quick-log-bar">' +
           '<span class="ql-lbl">' + _esc(dict.oneTapLog) + '</span>' +
-          '<div class="ql-chips" id="ql-chips-wrap">' +
-            '<button type="button" class="ql-chip" data-quick-icon="⚡" data-quick-text="Felt strong & energized">⚡ Good Vibe</button>' +
-            '<button type="button" class="ql-chip" data-quick-icon="🏔️" data-quick-text="Pass summit reached">🏔️ Summit Reached</button>' +
-            '<button type="button" class="ql-chip" data-quick-icon="💧" data-quick-text="Clean cold spring refilled">💧 Cold Spring Refill</button>' +
-            '<button type="button" class="ql-chip" data-quick-icon="⛺" data-quick-text="Camp pitched & secured">⛺ Camp Pitched</button>' +
-            '<button type="button" class="ql-chip" data-quick-icon="🌧️" data-quick-text="Rain started — pack covers on">🌧️ Rain Started</button>' +
-          '</div>' +
+          '<div class="ql-chips" id="ql-chips-wrap">' + quickChipsHtml + '</div>' +
         '</div>' +
 
         '<!-- ── 1. Cyan: Rating, Mood & Sleep ── -->' +
@@ -970,29 +1071,54 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
 
-        '<!-- ── Finish Trip Action Banner (Active Trip Step 4) ── -->' +
-        '<div class="jw-finish-trip-strip" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.08) 100%); border:1px solid rgba(16, 185, 129, 0.35); border-radius:10px; margin-top:12px;">' +
-          '<div>' +
-            '<strong style="font-size:12px; color:#fff; display:block;">🏁 Ready to wrap up?</strong>' +
-            '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">Finalize logbook entries &amp; view complete trip debrief.</span>' +
-          '</div>' +
-          '<button type="button" class="jw-finish-btn" id="jw-finish-mission-btn" style="padding:8px 14px; border-radius:8px; font-weight:800; font-size:11.5px; color:#fff; background:linear-gradient(135deg,#10b981,#059669); border:1px solid #34d399; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">' +
-            '<span>🏁</span>' +
-            '<span>Finish Trip</span>' +
-          '</button>' +
-        '</div>' +
+        finishStripHtml +
 
       '</div>' +
     '</div>' +
   '</div>';
 
-  if (typeof window !== 'undefined' && window.BaseWidget && typeof window.BaseWidget.container === 'function') {
+  if (fullPanel) {
+    // Full-panel (modal main): no generic widget header — the surface owns
+    // its own title bar, so the wrapper skips headerHtml and the jw-title
+    // anchor. aria-label carries the accessible name instead.
+    slotEl.innerHTML = '<div class="widget journal-widget jw-full-panel" data-widget-state="expanded" role="region" aria-label="' + _esc(dict.widgetTitle) + '">' + bodyHtml + '</div>';
+  } else if (typeof window !== 'undefined' && window.BaseWidget && typeof window.BaseWidget.container === 'function') {
     slotEl.innerHTML = window.BaseWidget.container(headerHtml + bodyHtml, 'journal-widget', { labelledBy: 'jw-title' });
   } else {
     slotEl.innerHTML = '<div class="widget journal-widget" data-widget-state="expanded" role="region" aria-labelledby="jw-title">' + headerHtml + bodyHtml + '</div>';
   }
 
   // ── WIRING & TARGETED DOM UPDATES ──────────────────────────────────
+
+  // 1-Tap Quick Log chips are bound by CONTAINER delegation (user report:
+  // clicking a chip did nothing) and are wired FIRST so a later wiring
+  // failure can never leave the chips dead. Each click adds the chip's
+  // moment to the active day.
+  var quickChipsWrap = slotEl.querySelector('#ql-chips-wrap');
+  if (quickChipsWrap) {
+    quickChipsWrap.addEventListener('click', function (e) {
+      var chip = (e && e.target && e.target.closest) ? e.target.closest('.ql-chip') : null;
+      if (!chip) return;
+      var icon = chip.getAttribute('data-quick-icon') || '📍';
+      var text = chip.getAttribute('data-quick-text') || chip.textContent.trim();
+      _addMoment(icon, text);
+    });
+  }
+
+  // 🎲 Random cover photo (user request): one tap swaps the cover for a
+  // random curated outdoor photo so the journal never needs a pasted URL.
+  var randomPhotoBtn = slotEl.querySelector('#trip-photo-random-btn');
+  if (randomPhotoBtn) {
+    randomPhotoBtn.addEventListener('click', function () {
+      var pick = JOURNAL_COVER_POOL[Math.floor(Math.random() * JOURNAL_COVER_POOL.length)];
+      state.tripPhotoUrl = pick;
+      _saveState(state);
+      var input = slotEl.querySelector('#trip-photo-url-input');
+      if (input) input.value = pick;
+      _updateCoverPreview(pick);
+      _notifyCompanionUpdate();
+    });
+  }
 
   var _cachedInspectorSlot = null;
   function _notifyCompanionUpdate() {
@@ -1357,14 +1483,7 @@ function mountJournalWidget(slotEl, props) {
     _notifyCompanionUpdate();
   }
 
-  // 1-Tap Quick Log Chips
-  slotEl.querySelectorAll('#ql-chips-wrap .ql-chip').forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      var icon = chip.getAttribute('data-quick-icon') || '📍';
-      var text = chip.getAttribute('data-quick-text') || chip.textContent.trim();
-      _addMoment(icon, text);
-    });
-  });
+
 
   // Custom Moment Add
   var customMomInput = slotEl.querySelector('#custom-moment-input');

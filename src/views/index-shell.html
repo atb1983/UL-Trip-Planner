@@ -275,6 +275,21 @@
        gear_item_edit) silently no-op'd and offline gear mutations were dropped.
        Must boot before GearClosetPanel / GearOptimizerPanel subscribe handlers. -->
   <script type="module" src="/js/services/OfflineQueueService.mjs"></script>
+  <!-- Trip journal state (JournalService.mjs) — the documented
+       window.JournalService bridge (sanctioned, window-namespace-repo-baseline).
+       Loads as its own module instance and attaches window.JournalService on
+       eval. The Journal widgets (JournalWidget/JournalFullWidget) call
+       window.JournalService.readJournalState, which hydrates a pristine
+       journal from the trip draft (td_shell_designer_draft: trip name,
+       description, per-duration-day entries, planned pack weight, hydration
+       plan, forecast). Previously NOT loaded in the shell, so the widgets
+       fell back to their plain storage reader and the journal opened with
+       EMPTY trip fields even with a designed trip active. Must boot before
+       the Journal widgets mount (modal + side companions read it). -->
+  <script type="module" src="/js/services/JournalService.mjs"></script>
+  <!-- Trip opportunity engine (TripOpportunityEngine.mjs) — evaluated by
+       InsightsWidget, TripDialerWidget, and TripDesignerView. -->
+  <script type="module" src="/js/services/TripOpportunityEngine.mjs"></script>
   <script type="module" src="/js/elevation-profile.mjs"></script>
   <script type="module" src="/js/pace-engine.mjs"></script>
   <script type="module" src="/js/units.mjs"></script>

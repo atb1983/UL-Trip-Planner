@@ -11351,6 +11351,61 @@ tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is
     'full pack: chip status reads the plain packed count (got: ' + cap3.gearStatus + ')');
 });
 
+// ─── Group 41-E: hero Journal chip subtitle (user request) ─────────────
+// The sc-journal chip now carries a live status line under the name
+// (data-bind at-hero-journal-status), mirroring the Gear chip: the entry
+// count once notes are logged, else the same "No trail notes yet" nudge
+// its aria-label carries.
+tester.group('Group 41-E — hero Journal chip: live subtitle under the name', function () {
+  function makeJournalCanvas(capture) {
+    function inertBtn() {
+      return {
+        style: { display: '' },
+        classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+        setAttribute: function () {},
+        getAttribute: function () { return null; },
+      };
+    }
+    return {
+      querySelector: function (sel) {
+        if (sel === '#sc-gear') return inertBtn();
+        if (sel === '#sc-journal') {
+          return {
+            style: { display: '' },
+            classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+            setAttribute: function (k, v) { if (k === 'aria-label') capture.journalAria = v; },
+            getAttribute: function () { return null; },
+          };
+        }
+        if (sel === '#at-hero-tools') return { style: { display: '' } };
+        if (sel === '.hf-tool-sep') return { style: { display: '' } };
+        if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) {} };
+        if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) { capture.journalStatus = v; } };
+        return null;
+      },
+    };
+  }
+
+  // 1. No notes logged → the subtitle nudges (same copy as the aria-label).
+  const cap1 = {};
+  const sb1 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb1.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
+  sb1.window.atHydrateHeroTools(makeJournalCanvas(cap1));
+  tester.assert(cap1.journalStatus === 'No trail notes yet',
+    'no notes: subtitle reads No trail notes yet (got: ' + cap1.journalStatus + ')');
+
+  // 2. Two quick notes → the subtitle shows the live entry count.
+  const cap2 = {};
+  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb2.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
+  sb2.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+  sb2.window.atHydrateHeroTools(makeJournalCanvas(cap2));
+  tester.assert(cap2.journalStatus === '2 entries',
+    'notes logged: subtitle reads the entry count (got: ' + cap2.journalStatus + ')');
+  tester.assert(String(cap2.journalAria || '').indexOf('2 entries') !== -1,
+    'aria-label still carries the full count detail');
+});
+
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
 // finish → history → details) ───────────────────────────────────────────
 // End-to-end trip-data integrity (user request): every value written during

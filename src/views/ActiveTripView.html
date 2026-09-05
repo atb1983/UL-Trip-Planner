@@ -5467,10 +5467,12 @@
     color: #7dd3fc;
     box-shadow: 0 0 12px rgba(6,182,212,0.16);
   }
-  /* Journal hero tool (user request): compact purple pill — just the word
-     Journal, no icon/status line, purple background so the tool reads at a
-     glance and stays distinct from the neutral/amber Gear chip. The purple
-     rule outranks the warn/ready/open state colors below (id specificity). */
+  /* Journal hero tool (user request): compact purple pill with a live
+     status subtitle under the name ("No trail notes yet" / "3 entries" —
+     data-bind at-hero-journal-status), purple background so the tool reads
+     at a glance and stays distinct from the neutral/amber Gear chip. The
+     purple rule outranks the warn/ready/open state colors below (id
+     specificity); status text inherits the purple for the same read. */
   .ha-tool-chip#sc-journal {
     background: rgba(139, 92, 246, 0.18);
     border-color: rgba(139, 92, 246, 0.55);

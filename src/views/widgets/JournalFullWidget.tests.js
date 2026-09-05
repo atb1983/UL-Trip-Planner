@@ -96,8 +96,12 @@ async function runTests() {
     t.assert(/window\.mountJournalFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountJournalFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('JournalFull'/.test(mjsSrc), 'WidgetRegistry.register called');
+    // The shared confirm dialog (globalShowConfirmDialogV2) remains the
+    // canonical destructive-confirm fallback for the historical Delete Trip
+    // action (the companion no longer offers Finish Trip — user request — so
+    // no Complete Trip confirm exists in this module anymore).
     t.assert(mjsSrc.indexOf("else if (typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
-      mjsSrc.indexOf('title: \'Complete Trip\'') !== -1, 'the Complete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
+      mjsSrc.indexOf('title: \'Delete Trip\'') !== -1, 'the Delete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
   });
 
   await tester.group('journal plugin disabled → companion renders nothing', (t) => {

@@ -1095,6 +1095,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="trip-chip ha-tool-chip" id="sc-journal" aria-controls="at-side-journal-panel" aria-expanded="false" title="Open Journal">
         <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
         <span class="ha-tool-name">Journal</span>
+        <span class="ha-tool-status" data-bind="at-hero-journal-status">No trail notes yet</span>
       </button>
     </div>
     <span class="hf-tool-sep" aria-hidden="true"></span>
@@ -8649,7 +8650,10 @@ function atHydrateHeroTools(canvas) {
   var gearText = canvas.querySelector('[data-bind="at-hero-gear-status"]');
   var journalText = canvas.querySelector('[data-bind="at-hero-journal-status"]');
   if (gearText) gearText.textContent = gearState.text;
-  if (journalText) journalText.textContent = journalCount ? journalCount + (journalCount === 1 ? ' entry' : ' entries') : 'No trail notes';
+  // Journal chip subtitle (user request): the chip now carries a live status
+  // line under the name, mirroring the Gear chip — entry count once notes are
+  // logged, else the same nudge its aria-label carries.
+  if (journalText) journalText.textContent = journalCount ? journalCount + (journalCount === 1 ? ' entry' : ' entries') : 'No trail notes yet';
   if (gear && gear.classList) {
     gear.classList.toggle('tool-warn', gearState.missing > 0);
     gear.classList.toggle('tool-ready', gearState.missing === 0 && gearState.packed > 0);

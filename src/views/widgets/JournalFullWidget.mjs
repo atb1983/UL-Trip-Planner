@@ -1108,10 +1108,13 @@ function mountJournalFull(slotEl, props) {
       '<div class="jf-notes-wrap">"' + _esc(notes.length > 100 ? notes.substring(0, 100) + '…' : notes) + '"</div>';
   }
 
+  // User request: the companion no longer offers Finish Trip — completing
+  // the trip lives with the Active Trip hero CTA and the Wrap hub, so the
+  // journal surfaces stay focused on logging (Copy stays as the share
+  // affordance).
   html += '<!-- Companion Actions -->' +
     '<div class="jf-actions">' +
       '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy Day Log Summary</button>' +
-      '<button type="button" class="jf-btn jf-btn-finish" data-jf-action="finish-mission" style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:1px solid #34d399; font-weight:800; margin-top:4px;">🏁 Finish Trip</button>' +
     '</div>' +
     '</div>';
 
@@ -1166,51 +1169,6 @@ function mountJournalFull(slotEl, props) {
         } else {
           copyBtn.textContent = '✓ Summary Copied!';
           setTimeout(function () { copyBtn.textContent = '📋 Copy Day Log Summary'; }, 1800);
-        }
-      });
-    }
-
-    // Finish Trip / Complete Mission Action
-    var finishBtn = slotEl.querySelector('[data-jf-action="finish-mission"]');
-    if (finishBtn && finishBtn.addEventListener) {
-      finishBtn.addEventListener('click', function () {
-        var _doFinish = function () {
-          if (typeof window.globalFinishMission === 'function') {
-            try { window.globalFinishMission(); } catch (_) {}
-          }
-          if (typeof window.globalHandleDebriefStep === 'function') {
-            try { window.globalHandleDebriefStep(); } catch (_) {}
-          }
-          if (typeof window.globalShowPanel === 'function') {
-            try { window.globalShowPanel('summary'); } catch (_) {}
-          }
-          if (typeof window.atApplyStepWidgetLayout === 'function') {
-            try {
-              var canvas = document.getElementById('at-canvas');
-              if (canvas) window.atApplyStepWidgetLayout(canvas, 'summary');
-            } catch (_) {}
-          }
-        };
-
-        if (typeof window.globalShowDeleteConfirmModal === 'function') {
-          window.globalShowDeleteConfirmModal({
-            title: 'Complete Trip',
-            message: 'Mark this trip as complete and view full summary debrief?',
-            confirmLabel: 'Complete',
-            onConfirm: _doFinish
-          });
-        } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
-          // Modern fallback: the canonical dialog (ModalsController) is always
-          // available — don't skip the confirmation when the legacy modal isn't.
-          window.globalShowConfirmDialogV2({
-            title: 'Complete Trip',
-            message: 'Mark this trip as complete and view full summary debrief?',
-            confirmLabel: 'Complete',
-            cancelLabel: 'Cancel',
-            onConfirm: _doFinish
-          });
-        } else {
-          _doFinish();
         }
       });
     }
@@ -1335,7 +1293,11 @@ function _openJournalEditModal(slotEl, props, opener) {
       // Journal Companion, mirroring the Gear Pack edit modal's checklist
       // + companions split. The passed props stay untouched for the close
       // re-mount (the pre-modal state), exactly like the Gear Pack modal.
-      window.mountJournalWidget(mainEl, Object.assign({}, props || {}, { mode: 'edit' }));
+      // fullPanel:true tells the editor this is the chrome-less viewport
+      // modal surface — its generic widget header (.w-h), Progressive TOC
+      // sidebar, and Finish Trip strip are redundant here (the modal has
+      // its own title bar + Done footer) and are omitted (user request).
+      window.mountJournalWidget(mainEl, Object.assign({}, props || {}, { mode: 'edit', fullPanel: true }));
     } catch (_) {}
   }
   _refreshJeModalCompanion(ov, activeDay);
