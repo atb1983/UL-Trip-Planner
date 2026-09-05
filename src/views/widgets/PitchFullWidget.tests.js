@@ -8,6 +8,7 @@
  *   4. Demo/API-key strategy: no live data → banner without CTA.
  *   5. Demo/API-key strategy: live weather → no banner.
  *   6. Unmount clears slot.
+ *   7. Compact-drawer footer: Open full pitch guide CTA (live + no-data + modal wiring).
  *
  * Run:    node src/views/widgets/PitchFullWidget.tests.js
  */
@@ -50,8 +51,9 @@ function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    _nodesByFingerprint: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._nodesByFingerprint = {}; },
     querySelector(selector) {
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
@@ -65,6 +67,12 @@ function buildMockSlot() {
         if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
         return this._mkNode('#' + id);
       }
+      const attrOnly = /^\[([a-z-]+)\]$/i.exec(selector);
+      if (attrOnly) {
+        const attr = attrOnly[1];
+        if (this._innerHTML.indexOf(attr) === -1) return null;
+        return this._mkNode('[' + attr + ']');
+      }
       return null;
     },
     querySelectorAll(selector) {
@@ -73,6 +81,9 @@ function buildMockSlot() {
     },
     _mkNode(fp) {
       const self = this;
+      // Cache nodes per fingerprint so listeners bound during render are
+      // observable on the same node a later querySelector returns.
+      if (self._nodesByFingerprint[fp]) return self._nodesByFingerprint[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
@@ -80,7 +91,6 @@ function buildMockSlot() {
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
         get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
-        addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
         // Records demo-banner insertions so tests can assert the CTA
         // (mirrors InsightsFullWidget.tests.js buildDemoSlot).
@@ -89,6 +99,12 @@ function buildMockSlot() {
         },
         parentNode: {},
       };
+      // Record event listeners so tests can assert click wiring.
+      node._listeners = {};
+      node.addEventListener = function (evt, fn) { node._listeners[evt] = fn; };
+      node.setAttribute = function () {};
+      node.getAttribute = function () { return null; };
+      self._nodesByFingerprint[fp] = node;
       return node;
     },
   };
@@ -158,6 +174,125 @@ async function runTests() {
     t.assert(body.indexOf('data-pg-shelter="normal"') !== -1, 'shelter quick-selector emitted');
     t.assert(body.indexOf('data-pg-collapse') !== -1, 'tactical advice + staking collapsibles emitted');
     t.assert(body.indexOf('data-pg-full-day="0"') !== -1, 'day scrubber chips emitted');
+  });
+
+  await tester.group('compact drawer footer: Open full pitch guide CTA', (t) => {
+    // User request: the subpanel body needs a footer CTA that escalates to
+    // the full-screen Campsite Simulator modal (window.pitchGuideOpenFullPanel
+    // — the established .pg-full-modal, same as the AT sidebar tab).
+    const build = function (opts) {
+      const sb = buildSandbox(Object.assign({
+        atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+        weatherService: { getWeatherData: function() { return liveWeather(); } }
+      }, opts || {}));
+      sb.sandbox.window.pitchGuideOpenFullPanel = function () {};
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+      sb.sandbox.window.mountPitchFull(slot);
+      return { sb, slot, body: slot._textByFingerprint['#at-insp-pitch-body'] || '' };
+    };
+
+    // (a) Live state → CTA rendered at the bottom of the drawer.
+    const live = build({});
+    t.assert(live.body.indexOf('data-pg-open-full') !== -1,
+      'CTA emitted in live state');
+    t.assert(live.body.indexOf('Open full pitch guide') !== -1,
+      'CTA label emitted (EN fallback)');
+
+    // (b) No-data state → CTA still present so the drawer can escalate.
+    const empty = build({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: undefined
+    });
+    t.assert(empty.body.indexOf('data-pg-open-full') !== -1,
+      'CTA emitted in no-data state');
+
+    // (c) Click on the CTA routes to the full-screen modal opener.
+    const opened = [];
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
+    sb.sandbox.window.pitchGuideOpenFullPanel = function () { opened.push('open'); };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot(); // bare slot → body is the slot itself
+    sb.sandbox.window.mountPitchFull(slot);
+    const cta = slot.querySelector('[data-pg-open-full]');
+    t.assert(!!cta, 'CTA node queryable from the bare-slot body');
+    if (cta && cta._listeners && typeof cta._listeners.click === 'function') {
+      cta._listeners.click({ stopPropagation: function () {} });
+    }
+    t.assert(opened.length === 1, 'CTA click calls window.pitchGuideOpenFullPanel once (got ' + opened.length + ')');
+  });
+
+  await tester.group('day scrubber is scoped to the trip window (1-day trip shows 1 day)', (t) => {
+    // User report (same as the widget card): a 1-day trip must show one
+    // itinerary day, not the whole forecast. Uses the canonical
+    // atTripWindowDays seam (calendar-day window, duration = max(1,
+    // round(durationDays))).
+    const dayBase = function (dayOffset) {
+      return new Date(2026, 7, 20 + dayOffset, 0, 0, 0).getTime() / 1000;
+    };
+    const mkDay = function (offset) {
+      return {
+        dt: dayBase(offset),
+        current: { wind: 8, windDeg: 90, gust: 12, temp: 20, rain: 5 },
+        peak: { wind: 10, windDeg: 100, temp: 24, rain: 5 },
+      };
+    };
+    const mkWindowDays = function (days, draft) {
+      if (!Array.isArray(days) || !days.length) return days;
+      draft = draft || {};
+      var start = new Date(draft.startDate);
+      if (isNaN(start.getTime())) return days;
+      var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+      var dayStart = new Date(start.getTime());
+      dayStart.setHours(0, 0, 0, 0);
+      var startMs = dayStart.getTime();
+      var endMs = startMs + duration * 86400000;
+      var out = [];
+      for (var i = 0; i < days.length; i++) {
+        var d = days[i];
+        if (!d || typeof d.dt !== 'number') return days;
+        var ms = d.dt * 1000;
+        if (ms >= startMs && ms < endMs) out.push(d);
+      }
+      return out;
+    };
+
+    // (a) 1-day trip → one itinerary day (D1 only).
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 1 }; },
+      weatherService: { getWeatherData: function() {
+        return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 }, days: [mkDay(0), mkDay(1), mkDay(2)] };
+      } }
+    });
+    sb.sandbox.window.atTripWindowDays = mkWindowDays;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(body.indexOf('data-pg-full-day="0"') !== -1, 'day 1 chip emitted');
+    t.assert(body.indexOf('data-pg-full-day="1"') === -1,
+      '1-day trip emits no Day 2 chip (got: ' + (body.match(/data-pg-full-day="/g) || []).length + ' chips)');
+
+    // (b) 2-day trip → two itinerary days.
+    const sb2 = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 2 }; },
+      weatherService: { getWeatherData: function() {
+        return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 }, days: [mkDay(0), mkDay(1), mkDay(2)] };
+      } }
+    });
+    sb2.sandbox.window.atTripWindowDays = mkWindowDays;
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    slot2.innerHTML = sb2.sandbox.window.PitchFullTemplate;
+    sb2.sandbox.window.mountPitchFull(slot2);
+    const body2 = slot2._textByFingerprint['#at-insp-pitch-body'] || '';
+    const chips2 = (body2.match(/data-pg-full-day="/g) || []).length;
+    t.assert(chips2 === 2, '2-day trip emits 2 itinerary days (got ' + chips2 + ')');
   });
 
   await tester.group('mount fallback path fills the bare slot', (t) => {

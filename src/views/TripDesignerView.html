@@ -240,6 +240,82 @@
   }
   .td-canvas-lunar-card.collapsed .td-env-lunar-body { display: none; }
 
+  /* Full-modal lunar forecast (user report 2026-09): the "Open lunar
+     forecast" button opens the LunarPhaseFull widget in a full-screen
+     modal — not the right inspector panel. PitchGuide-style fixed overlay,
+     dark glass chrome, scrollable body (phase hero + 7-night calendar). */
+  .td-lunar-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    display: flex;
+    flex-direction: column;
+    /* Brand washes are token color-mixes (the designer's established
+       convention — never hardcoded rgba brand colors) so the modal
+       re-tints with the selected theme. */
+    background: radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 12%, transparent), transparent 55%),
+      radial-gradient(circle at 88% 88%, color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent), transparent 60%),
+      rgba(7, 10, 19, 0.96);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: var(--text-primary, #f8fafc);
+  }
+  .td-lunar-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(14, 21, 38, 0.9);
+    flex-shrink: 0;
+  }
+  .td-lunar-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-display, 'Sora', sans-serif);
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+  }
+  .td-lunar-modal-ico {
+    font-size: 18px;
+  }
+  .td-lunar-modal-close {
+    margin: 0;
+    width: auto;
+    flex: 0 0 auto;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary, #f8fafc);
+    font-size: 16px;
+    line-height: 1;
+    border-radius: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .td-lunar-modal-close:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+  .td-lunar-modal-close:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-lunar-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 22px 28px;
+  }
+  .td-lunar-modal-body .at-insp-panel {
+    border: none;
+    background: transparent;
+    padding: 0;
+  }
+
   /* Hover: the whole header is the collapse toggle — brighten + lift the
      value cluster (mode-agnostic so both the day cyan and the night
      amber readouts glow their own color) on top of the chevron tint. */
@@ -555,6 +631,36 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Color-graded trip-window temp range (user request): the min reads
+     cool blue, the max grades warm→red — same vocabulary as the Forecast
+     widget's fc-grade-* classes (freezing/cold/mild/warm/hot), so the
+     status row agrees with the forecast cards. Lives outside the
+     ellipsizing fresh-text span so it never truncates. */
+  .td-env-fresh-temps {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .td-env-fresh-temps[hidden] {
+    display: none;
+  }
+  .td-env-fresh-sep-dot {
+    margin-right: 2px;
+    color: inherit;
+    opacity: 0.6;
+  }
+  .td-env-fresh-temp {
+    font-weight: 800;
+    letter-spacing: 0.2px;
+  }
+  .td-env-fresh-sep {
+    opacity: 0.6;
+  }
+  .td-env-fresh-min.freezing { color: #93c5fd; }
+  .td-env-fresh-min.cold { color: #7dd3fc; }
+  .td-env-fresh-max.warm { color: #fbbf24; }
+  .td-env-fresh-max.hot { color: #f87171; }
   .td-env-loc-row-inner {
     display: flex;
     align-items: center;

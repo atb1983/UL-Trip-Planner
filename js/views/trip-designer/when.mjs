@@ -203,14 +203,15 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
   if (!canvasEl) return;
   var state = tdGetState();
 
-  // Start group: a fresh plan (no startDate) highlights NOW; an exact
-  // preset match (TODAY/TOMORROW/+2 carry canonical 08:00 times) wins;
-  // a start pinned "right about now" (within ±45 min — e.g. the NOW
-  // chip's now+5min value, or a draft that started moments ago) keeps
-  // NOW highlighted. Any other concrete date/time — e.g. from the
-  // Start/End range pill — leaves NO chip pressed (the range pill + the
-  // When summary bar convey the precise value). The ⚙️ CUSTOM chip is
-  // gone; the range pill replaced it.
+  // Start group: a fresh plan (no startDate) highlights NOW; a chip the
+  // user explicitly tapped stays pressed (☀️ TODAY records segment intent
+  // — its value is now+90min and drifts every minute, so an ISO match
+  // can't keep it pressed; 🛡️ Recommended keeps its own flag); a start
+  // pinned "right about now" (within ±45 min — e.g. a draft that started
+  // moments ago) keeps NOW highlighted. Any other concrete date/time —
+  // e.g. from the Start/End range pill — leaves NO chip pressed (the
+  // range pill + the When summary bar convey the precise value). The ⚙️
+  // CUSTOM chip is gone; the range pill replaced it.
   var startSegment = '';
   if (!state.startDate) {
     startSegment = 'now';
@@ -220,19 +221,33 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
     // daylight the recommended departure equals the NOW value (now+5min),
     // so a value match alone cannot distinguish intent.
     startSegment = 'recommended';
-  } else {
+  } else if (state.startSource === 'today') {
+    // ☀️ TODAY intent: the user explicitly tapped TODAY (start = now+90min
+    // at tap time). The value only drifts DOWN as time passes, so a
+    // plausibility window — [now-2h, now+3h] — keeps the chip pressed
+    // through the trip while never mislabeling an unrelated start (e.g. a
+    // restored draft whose date no longer resembles a TODAY pick).
+    var todayMs = new Date(state.startDate).getTime();
+    if (!isNaN(todayMs) && todayMs >= Date.now() - 2 * 60 * 60 * 1000
+        && todayMs <= Date.now() + 3 * 60 * 60 * 1000) {
+      startSegment = 'today';
+    }
+  }
+  // Value-based derivation: runs whenever intent didn't decide (no intent
+  // flag, or an implausible TODAY) so the group never drifts to zero
+  // selection for fresh/NOW plans.
+  if (!startSegment) {
     // 1) "Right about now" first: a fresh plan / NOW click stores
-    //    now+5min, and TODAY's canonical 08:00 clamps to the same value
-    //    once 08:00 has passed — exact-matching today first would
-    //    mislabel a NOW start as TODAY after 08:00.
+    //    now+5min — exact-matching a later preset first would mislabel a
+    //    NOW start as a date-pinned one.
     var storedMs = new Date(state.startDate).getTime();
     if (!isNaN(storedMs) && Math.abs(Date.now() - storedMs) <= 45 * 60 * 1000) {
       startSegment = 'now';
     }
-    // 2) Exact preset match for date-pinned starts (TODAY/TOMORROW/+2
-    //    carry canonical 08:00 times).
+    // 2) Exact preset match for date-pinned starts (TOMORROW/+2 carry
+    //    stable canonical times).
     if (!startSegment) {
-      var segChips = ['today', 'tomorrow', '+2'];
+      var segChips = ['tomorrow', '+2'];
       for (var s = 0; s < segChips.length; s++) {
         if (state.startDate === tdStartISOForSegment(segChips[s])) {
           startSegment = segChips[s];

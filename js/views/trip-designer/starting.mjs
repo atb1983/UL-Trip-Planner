@@ -73,6 +73,17 @@ globalThis.tdResolveHomeMatch = function tdResolveHomeMatch(state) {
   var home = tdResolveHomeLocation();
   if (!home) return null;
 
+  // Home-label match (user report 2026-09): a name-only origin set to the
+  // literal "My Location" label (home chip / auto-detect paths that only
+  // know the label, not coords) must resolve to home coords so the env
+  // fetch RPC gets real coordinates. Geocoding the bare label fails, so
+  // the Conditions card read "No forecast for this location yet" while
+  // the Forecast widget (which reads user_location_coords) showed live
+  // data for the same place. A literal "My Location" start point always
+  // means the user's own home — never a geocodable place.
+  var oRaw = String(state.origin || '').trim().toLowerCase();
+  if (oRaw === 'my location') return home;
+
   // Name match — exact, case-insensitive.
   var hName = String(home.name || '').trim().toLowerCase();
   var oName = String(state.originName || '').trim().toLowerCase();
@@ -133,7 +144,11 @@ globalThis.tdStartISOForSegment = function tdStartISOForSegment(segment) {
     case 'now':
       return tdFormatDateToISO(_clampPast(minDate));
     case 'today':
-      return tdFormatDateToISO(_clampPast(new Date(y, m, d, 8, 0, 0)));
+      // TODAY = a trip you're leaving within the next couple of hours:
+      // now + 90 minutes (user request: "TODAY ≈ 1-2 hours from now", vs
+      // SOON's now+5min). NOT "today at 08:00" — once 08:00 passed that
+      // clamped to the same value as SOON, so the chip did nothing.
+      return tdFormatDateToISO(_clampPast(new Date(now.getTime() + 90 * 60 * 1000)));
     case 'tomorrow':
       return tdFormatDateToISO(_clampPast(new Date(y, m, d + 1, 8, 0, 0)));
     case '+2':
@@ -159,9 +174,16 @@ globalThis.tdSetStartSegment = function tdSetStartSegment(canvasEl, segment) {
   // the range picker popover if it is open.
   tdCloseInlineRangePicker(canvasEl);
   // Intent flag: 🛡️ Recommended stays pressed even when its departure ISO
-  // collides with the NOW value (daytime: both ≈ now+5min). Any explicit
-  // chip / range-pill / preset pick clears it.
-  state.startSource = (segment === 'recommended') ? 'recommended' : '';
+  // collides with the NOW value (daytime: both ≈ now+5min). ☀️ TODAY also
+  // records intent: its value is now+90min and drifts every minute, so an
+  // ISO exact-match can never keep it pressed — the chip must re-derive
+  // from the explicit choice (see tdSyncWhenChips). The other quick chips
+  // stay value-derived: NOW is covered by the ±45min window and
+  // TOMORROW/+2 carry stable canonical times. Any other concrete pick
+  // (range pill, preset, AI) clears intent.
+  state.startSource = (segment === 'recommended' || segment === 'today')
+    ? segment
+    : '';
   // 🛡️ Recommended — safest departure (sunrise-aware, weather-aware).
   state.startDate = (segment === 'recommended')
     ? tdRecommendedStartInfo(state).iso

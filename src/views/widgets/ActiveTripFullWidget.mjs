@@ -477,8 +477,12 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell { background:rgba(8, 14, 28, 0.5); border:1px solid rgba(255, 255, 255, 0.07); border-radius:8px; padding:7px 4px; text-align:center; min-width:0; }' +
     '.atf-cond-cell .lbl { font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary, #64748b); }' +
     '.atf-cond-cell .val { font-family:var(--font-mono, monospace); font-size:11.5px; font-weight:800; color:#e2e8f0; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }' +
+    // Same grade palette as the designer env card (forecastTempGrade):
+    // freezing/cold → cool blues, warm → amber, hot → red, mild → neutral.
     '.atf-cond-cell .val.hot { color:#f87171; }' +
+    '.atf-cond-cell .val.warm { color:#fbbf24; }' +
     '.atf-cond-cell .val.cold { color:#7dd3fc; }' +
+    '.atf-cond-cell .val.freezing { color:#93c5fd; }' +
     '.atf-cond-note { margin-top:8px; padding:7px 10px; border-radius:8px; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #94a3b8); background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.22); }' +
 
     // Live Conditions enrichment (user request 2026-09): a sun strip
@@ -1010,6 +1014,24 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
     var rainVal = recap ? (dayWR.rain != null ? _atfCondNum(dayWR.rain) : null) : rain;
     var dayMs = (startDay && typeof startDay.dt === 'number') ? startDay.dt * 1000 : Date.now();
 
+    // Same canonical temp grading the Forecast widget + designer env card
+    // use (freezing/cold/mild/warm/hot via window.forecastTempGrade), so a
+    // 35°C day never reads "cold": each cell is graded by its own
+    // temperature, not by position. 'mild' maps to no class (neutral).
+    var atfTempGrade = function (t) {
+      if (typeof t !== 'number' || !isFinite(t)) return '';
+      var g = null;
+      if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
+        try { g = window.forecastTempGrade(t); } catch (_) { g = null; }
+      }
+      if (!g) {
+        g = t <= 0 ? 'freezing' : (t <= 10 ? 'cold' : (t <= 20 ? 'mild' : (t <= 30 ? 'warm' : 'hot')));
+      }
+      return g === 'mild' ? '' : g;
+    };
+    var hiGrade = atfTempGrade(hi);
+    var loGrade = atfTempGrade(lo);
+
     var titleKey, titleFb;
     if (live) { titleKey = 'widget.activeTrip.conditions.liveTitle'; titleFb = 'Live Conditions'; }
     else if (recap) { titleKey = 'widget.activeTrip.conditions.recapTitle'; titleFb = 'Trip-Day Conditions'; }
@@ -1036,8 +1058,8 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
         + '<div class="val' + (cls ? ' ' + cls : '') + '">' + (val != null ? val + unit : '—') + '</div></div>';
     };
     html += '<div class="atf-cond-grid">'
-      + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', 'hot')
-      + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', 'cold')
+      + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', hiGrade)
+      + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', loGrade)
       + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h')
       + cell(rainVal, 'widget.activeTrip.conditions.rain', 'Rain', '%')
     + '</div>';

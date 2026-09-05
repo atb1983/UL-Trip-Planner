@@ -85,6 +85,24 @@ globalThis.tdBuildSunTimes = function tdBuildSunTimes(isoDate) {
 
 globalThis.tdSetWeatherService = function tdSetWeatherService(source) {
   if (typeof window === 'undefined') return;
+  // 'live' must never stomp the AT live-weather bridge (user report: Pitch
+  // widget showed dummy data while the Forecast widget showed live data).
+  // Post-API-key-migration the browser holds no key, so a legacy
+  // WeatherService(OpenWeatherMapProvider) installed here silently serves
+  // MOCK data to every widget reading window.__tdWeatherService. The AT
+  // bridge (installed via atWxService) serves the REAL server forecast and
+  // only falls back to demo/mock when there is genuinely no key; it also
+  // never stomps a custom test/preview stub. Fall back to the legacy
+  // install only when the AT module isn't loaded (standalone sandboxes).
+  if (source === 'live' && typeof window.atWxService === 'function') {
+    try {
+      var bridged = window.atWxService();
+      if (bridged) {
+        window.__tdWeatherService = bridged;
+        return;
+      }
+    } catch (_) { /* fall through to legacy install */ }
+  }
   var Provider = null;
   if (source === 'live') {
     Provider = window.OpenWeatherMapProvider;

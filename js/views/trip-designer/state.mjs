@@ -513,6 +513,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <div class="td-env-status-row">
         <span class="td-env-fresh-dot" aria-hidden="true"></span>
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
+        <!-- Color-graded trip-window temp range (user request): the
+             min/max are accented (cool blue min / warm-to-red max) in
+             their own span so the status line never ellipsizes them away.
+             Filled by tdEnvRenderFreshness (innerHTML of safe numbers). -->
+        <span class="td-env-fresh-temps" data-bind="env-fresh-temps" hidden></span>
         <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
       </div>
       <!-- Empty-state guidance (moved INTO the freshness bar — user

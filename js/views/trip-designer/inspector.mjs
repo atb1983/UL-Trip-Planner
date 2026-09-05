@@ -783,40 +783,24 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     });
   }
   // User request: the button opens the FULL lunar phase panel DIRECTLY —
-  // the LunarPhaseFull inspector widget (phase, illumination, rise/set,
-  // visibility, night-hike advisories) — not the rail 'lunar' forecast
-  // panel. Mirrors the weather card's Full-widget route (ForecastFull via
-  // the WidgetRegistry bridge); falls back to the rail panel when the full
-  // widget isn't loaded. The disc + phase meta are decorative; the button
-  // is the accessible target.
+  // the LunarPhaseFull widget (phase, illumination, rise/set, visibility,
+  // night-hike advisories) — in a FULL MODAL view (user report 2026-09:
+  // not the right inspector panel — the modal gives the forecast the room
+  // it needs). PitchGuide-style fixed overlay: role=dialog, aria-modal,
+  // header title + close, scrollable body that mounts the widget, Escape
+  // to close, focus restore to the trigger. Falls back to the rail panel
+  // when the full widget isn't loaded. The disc + phase meta are
+  // decorative; the button is the accessible target.
   var lunarOpenEl = q('#td-env-lunar-open');
   if (lunarOpenEl && !lunarOpenEl._wired) {
     lunarOpenEl._wired = true;
     lunarOpenEl.addEventListener('click', function (e) {
       e.stopPropagation();
       try {
+        if (tdOpenLunarFullModal()) return;
+        // Fallback: rail lunar forecast panel (previous behavior) when the
+        // modal path is unavailable (no real DOM / widget not loaded).
         var _insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-        if (_insp && typeof _insp.mountPanel === 'function' &&
-            typeof _insp.getPanel === 'function' && typeof _insp.registerPanel === 'function') {
-          // Bridge the WidgetRegistry Full variant into the inspector on
-          // first use (same adapter globalOpenWidgetFullPanel builds).
-          if (!_insp.getPanel('LunarPhaseFull')) {
-            var _wr = (typeof window !== 'undefined') ? window.WidgetRegistry : null;
-            var _fw = (_wr && typeof _wr.get === 'function') ? _wr.get('LunarPhaseFull') : null;
-            if (_fw && typeof _fw.mount === 'function') {
-              _insp.registerPanel('LunarPhaseFull', {
-                mount: function (slotEl, props) { _fw.mount(slotEl, props || {}); },
-                unmount: (typeof _fw.unmount === 'function')
-                  ? function (slotEl) { try { _fw.unmount(slotEl); } catch (_) {} } : undefined
-              });
-            }
-          }
-          if (_insp.getPanel('LunarPhaseFull')) {
-            _insp.mountPanel('LunarPhaseFull', { designingContext: true });
-            return;
-          }
-        }
-        // Fallback: rail lunar forecast panel (previous behavior).
         if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
           window.globalShowPanel('lunar');
         } else if (_insp && typeof _insp.mountPanel === 'function') {
@@ -1478,4 +1462,98 @@ globalThis.tdMarkPreviewTappable = function tdMarkPreviewTappable(mapContainer, 
   mapContainer.setAttribute('role', 'button');
   mapContainer.setAttribute('tabindex', '0');
   mapContainer.setAttribute('aria-label', tdResolveBadgeText('designer.insp.map.fullscreen', 'Open map fullscreen'));
+};
+
+// ── Full-modal lunar forecast (user report 2026-09) ─────────────────────
+// The "Open lunar forecast" button opens the LunarPhaseFull widget in a
+// FULL MODAL view — not the right inspector panel (the modal gives the
+// phase hero + 7-night calendar the room they need). PitchGuide-style
+// fixed overlay: role=dialog + aria-modal, header title + close button,
+// scrollable body mounting the widget, Escape to close, focus restore to
+// the trigger. Reused by the designer env card and the briefing
+// ConditionsPreview (same tdRefreshEnvironmentPreview wiring).
+var _tdLunarModalEl = null;
+var _tdLunarModalTrigger = null;
+
+function _tdLunarModalKeyHandler(e) {
+  if (e && e.key === 'Escape') {
+    if (e.stopPropagation) e.stopPropagation();
+    tdCloseLunarFullModal();
+  }
+}
+
+function _tdMountLunarFullWidget(bodyEl, props) {
+  try {
+    var _wr = (typeof window !== 'undefined') ? window.WidgetRegistry : null;
+    var _fw = (_wr && typeof _wr.get === 'function') ? _wr.get('LunarPhaseFull') : null;
+    if (_fw && typeof _fw.mount === 'function') {
+      _fw.mount(bodyEl, props || {});
+      return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.mountLunarPhaseFull === 'function') {
+      window.mountLunarPhaseFull(bodyEl, props || {});
+      return true;
+    }
+  } catch (_) { /* best-effort */ }
+  return false;
+}
+
+globalThis.tdCloseLunarFullModal = function tdCloseLunarFullModal() {
+  if (!_tdLunarModalEl) return false;
+  try {
+    if (_tdLunarModalEl.parentNode && typeof _tdLunarModalEl.parentNode.removeChild === 'function') {
+      _tdLunarModalEl.parentNode.removeChild(_tdLunarModalEl);
+    }
+  } catch (_) {}
+  _tdLunarModalEl = null;
+  try {
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('keydown', _tdLunarModalKeyHandler);
+    }
+  } catch (_) {}
+  // Focus restore to the trigger button.
+  if (_tdLunarModalTrigger && typeof _tdLunarModalTrigger.focus === 'function') {
+    try { _tdLunarModalTrigger.focus(); } catch (_) {}
+  }
+  _tdLunarModalTrigger = null;
+  return true;
+};
+
+globalThis.tdOpenLunarFullModal = function tdOpenLunarFullModal() {
+  if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return false;
+  if (_tdLunarModalEl) return true; // already open — never stack a second
+  var title = tdResolveBadgeText('designer.env.lunar.open', 'Open lunar forecast');
+  var closeAria = tdResolveBadgeText('designer.env.lunar.closeAria', 'Close lunar forecast');
+  var ov = document.createElement('div');
+  ov.className = 'td-lunar-modal';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.setAttribute('aria-label', title);
+  ov.innerHTML =
+    '<div class="td-lunar-modal-head">' +
+      '<div class="td-lunar-modal-title"><span class="td-lunar-modal-ico" aria-hidden="true">\uD83C\uDF19</span> ' + tdEscapeHtml(title) + '</div>' +
+      '<button type="button" class="td-lunar-modal-close" data-td-lunar-close aria-label="' + tdEscapeHtml(closeAria) + '">\u2715</button>' +
+    '</div>' +
+    '<div class="td-lunar-modal-body" data-td-lunar-body></div>';
+  try { document.body.appendChild(ov); } catch (_) { return false; }
+  _tdLunarModalEl = ov;
+  _tdLunarModalTrigger = (typeof document.activeElement !== 'undefined' && document.activeElement) ? document.activeElement : null;
+  var bodyEl = ov.querySelector ? ov.querySelector('[data-td-lunar-body]') : null;
+  if (!_tdMountLunarFullWidget(bodyEl, { designingContext: true })) {
+    // Widget unavailable — no dead modal: close immediately and report
+    // failure so the caller falls back to the rail panel.
+    tdCloseLunarFullModal();
+    return false;
+  }
+  var closeBtn = ov.querySelector ? ov.querySelector('[data-td-lunar-close]') : null;
+  if (closeBtn && typeof closeBtn.addEventListener === 'function') {
+    closeBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      tdCloseLunarFullModal();
+    });
+  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', _tdLunarModalKeyHandler);
+  }
+  return true;
 };

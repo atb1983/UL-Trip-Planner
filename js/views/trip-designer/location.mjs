@@ -90,15 +90,38 @@ globalThis.tdResolveHomeLocation = function tdResolveHomeLocation() {
     }
   } catch (_) { /* best-effort */ }
   if (!home && typeof window !== 'undefined' && window.localStorage) {
+    // Canonical pair FIRST (user report 2026-09): the Forecast widget
+    // resolves home from user_location_coords / user_location_name and
+    // shows live data, while the designer env card read "No forecast for
+    // this location yet" because this resolver only knew the legacy
+    // td_home_location key — which SetLocationPanel explicitly removes
+    // when it writes the canonical pair. If the store isn't loaded yet
+    // (include-pipeline load-order race) the designer must still resolve
+    // "My Location" to real coords, or its fetch RPC geocodes the bare
+    // label and fails. Same precedence as GlobalLocationStore: canonical
+    // keys, then legacy td_home_location.
     try {
-      var raw = window.localStorage.getItem('td_home_location');
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.lat === 'number') {
-          home = { lat: parsed.lat, lon: parsed.lon || parsed.lng, name: parsed.city || parsed.name || '' };
+      var coordRaw = window.localStorage.getItem('user_location_coords');
+      if (coordRaw) {
+        var coordParsed = JSON.parse(coordRaw);
+        if (coordParsed && typeof coordParsed.lat === 'number' &&
+            (typeof coordParsed.lon === 'number' || typeof coordParsed.lng === 'number')) {
+          var coordName = window.localStorage.getItem('user_location_name') || '';
+          home = { lat: coordParsed.lat, lon: coordParsed.lon || coordParsed.lng, name: coordName };
         }
       }
     } catch (_) { /* swallow */ }
+    if (!home) {
+      try {
+        var raw = window.localStorage.getItem('td_home_location');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.lat === 'number') {
+            home = { lat: parsed.lat, lon: parsed.lon || parsed.lng, name: parsed.city || parsed.name || '' };
+          }
+        }
+      } catch (_) { /* swallow */ }
+    }
   }
   return (home && typeof home.lat === 'number' && typeof home.lon === 'number') ? home : null;
 };

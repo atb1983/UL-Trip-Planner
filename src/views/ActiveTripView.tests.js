@@ -2826,49 +2826,80 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
 tester.group('Group 17-C — string feels-like ("-8°C") feeds the cold penalty', function () {
   // Providers format feels-like as a string ("-8°C") in demo/live payloads.
   // The score must parse it so the wind-chill penalty fires (was falling
-  // back to raw temp and missing the cold penalty entirely).
+  // back to raw temp and missing the cold penalty entirely). Pinned at LOW
+  // effort (the historical 36°/−3° baseline ladder — user decision 2026-09
+  // made mod effort steeper: −1° severe line).
   const wxWin = makeDefaultSandboxWindow();
   wxWin.__tdWeatherService = {
     getWeatherData: function () { return { current: { temp: -3, feel: '-8°C', wind: 24, rain: 0, uvi: 0 } }; },
   };
   const sandbox = runOrchestratorInSandbox(wxWin);
-  const info = sandbox.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
-  // feels-like -8 → severity ladder gives −16 (cold) → 84. Wind 24 < 30 →
-  // no wind penalty. A flat −10 would have left the "hypothermia risk" day
-  // at 90 — the scaled ladder is what makes the score agree with the hero
-  // and the Insights warnings.
-  tester.assertEq(info.score, 84, 'feels-like -8°C → cold ladder −16 → score 84 (got ' + info.score + ')');
+  const info = sandbox.window.atComputeTripScore({ intensity: 'low', forecastSource: 'live' });
+  // feels-like -8 → severity ladder gives −16 (cold); the low-effort bonus
+  // (+5) lands the score at 89. Wind 24 < 30 → no wind penalty. A flat −10
+  // would have left the "hypothermia risk" day at 90 — the scaled ladder is
+  // what makes the score agree with the hero and the Insights warnings.
+  tester.assertEq(info.score, 89, 'low effort, feels-like -8°C → cold −16, low bonus +5 → score 89 (got ' + info.score + ')');
   tester.assert(info.hasLiveWeather === true, 'demo payload still counts as live weather');
   const tempDed = info.deductions.filter(function (d) { return d.label === 'Temp impact'; });
   tester.assert(tempDed.length === 1 && tempDed[0].val === 16,
     'Temp impact deduction is −16 for feels-like −8°C (got ' + (tempDed[0] && tempDed[0].val) + ')');
+  // Mod effort (hike): the severe line rises to −1°, so the SAME −8°C
+  // feels-like deducts more (−20).
+  const sandboxMod = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sandboxMod.window.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: -3, feel: '-8°C', wind: 24, rain: 0, uvi: 0 } }; },
+  };
+  const infoMod = sandboxMod.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  tester.assertEq(infoMod.score, 80, 'mod effort, feels-like -8°C → cold ladder −20 → score 80 (got ' + infoMod.score + ')');
 });
 
 tester.group('Group 17-D — cold penalty ladder scales with feels-like severity', function () {
+  // Pinned at LOW effort (the historical −3° baseline ladder).
   function scoreFor(feel) {
     const win = makeDefaultSandboxWindow();
     win.__tdWeatherService = {
       getWeatherData: function () { return { current: { temp: 5, feel: feel, wind: 5, rain: 0, uvi: 0 } }; },
     };
     const sb = runOrchestratorInSandbox(win);
-    return sb.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' }).score;
+    return sb.window.atComputeTripScore({ intensity: 'low', forecastSource: 'live' }).score;
   }
-  tester.assertEq(scoreFor('2°C'), 92, 'feels-like 2°C → mildest cold tier −8 → 92');
-  tester.assertEq(scoreFor('5°C'), 100, 'feels-like 5°C → no cold penalty → 100');
-  tester.assertEq(scoreFor('-3°C'), 88, 'feels-like -3°C → cold −12 → 88');
-  tester.assertEq(scoreFor('-8°C'), 84, 'feels-like -8°C → severe cold −16 → 84');
-  tester.assertEq(scoreFor('-15°C'), 80, 'feels-like -15°C → extreme cold −20 → 80');
+  // (low effort carries the −5 bonus, so each score is penalty−5.)
+  tester.assertEq(scoreFor('2°C'), 97, 'feels-like 2°C → mildest cold tier −8, low bonus +5 → 97');
+  tester.assertEq(scoreFor('5°C'), 100, 'feels-like 5°C → no cold penalty → 100 (clamped)');
+  tester.assertEq(scoreFor('-3°C'), 93, 'feels-like -3°C → cold −12, low bonus +5 → 93');
+  tester.assertEq(scoreFor('-8°C'), 89, 'feels-like -8°C → severe cold −16, low bonus +5 → 89');
+  tester.assertEq(scoreFor('-15°C'), 85, 'feels-like -15°C → extreme cold −20, low bonus +5 → 85');
+
+  // Effort-aware cold (user decision 2026-09): the severe line RISES with
+  // effort (sweat + wind chill) — −3° low / −1° mod / +1° high — so the
+  // same feels-like temps deduct more for a hike than a walk.
+  function scoreForInt(feel, intensity) {
+    const win = makeDefaultSandboxWindow();
+    win.__tdWeatherService = {
+      getWeatherData: function () { return { current: { temp: 5, feel: feel, wind: 5, rain: 0, uvi: 0 } }; },
+    };
+    const sb = runOrchestratorInSandbox(win);
+    return sb.window.atComputeTripScore({ intensity: intensity, forecastSource: 'live' }).score;
+  }
+  // (high effort carries the +10 penalty on top of the weather deductions.)
+  tester.assertEq(scoreForInt('2°C', 'mod'), 88, 'mod 2°C → cold −12 (severe line −1°) → 88');
+  tester.assertEq(scoreForInt('-8°C', 'mod'), 80, 'mod -8°C → cold −20 → 80');
+  tester.assertEq(scoreForInt('-8°C', 'high'), 70, 'high -8°C → cold −20 + effort +10 → 70');
+  tester.assertEq(scoreForInt('3°C', 'high'), 78, 'high 3°C → cold −12 (severe line +1°, gate 4°) + effort +10 → 78');
+  tester.assertEq(scoreForInt('6°C', 'high'), 90, 'high 6°C → no cold penalty, effort +10 → 90');
 });
 
-tester.group('Group 17-E — heat penalty ladder scales with the temperature (39° heatwave bites)', function () {
+tester.group('Group 17-E — heat penalty ladder scales with temperature + effort intensity', function () {
   // User report 2026-09: the score charged a flat −8 for any ≥35° day, so a
   // serious 39° heatwave scored 83/100 (“Well dialed”) while the review
   // dialog asked the user to acknowledge the red hazard. The heat penalty
-  // now runs the atHeatPenalty ladder (entry 35°, −10 … extreme 42°+, −32)
-  // aligned with the canonical forecast vocabulary (WT_HAZ heatSevere 36° =
-  // red Heatwave). NOTE: a ≥35° day ALSO stacks the Hydration demand row
-  // (≥35° → −8), so totals below are heat + hydration together.
-  function resultFor(temp) {
+  // now runs the atHeatPenalty ladder aligned with the canonical forecast
+  // vocabulary. User decision 2026-09: the ladder is ACTIVITY-AWARE — mod
+  // effort (hike) starts at 33° (severe line 34°), low at 35° (36°), high
+  // at 29° (30°). NOTE: hot days ALSO stack the Hydration demand row, so
+  // totals below are heat + hydration together.
+  function resultFor(temp, intensity) {
     const win = makeDefaultSandboxWindow();
     win.__tdWeatherService = {
       getWeatherData: function () {
@@ -2876,44 +2907,72 @@ tester.group('Group 17-E — heat penalty ladder scales with the temperature (39
       },
     };
     const sb = runOrchestratorInSandbox(win);
-    return sb.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+    return sb.window.atComputeTripScore({ intensity: intensity || 'mod', forecastSource: 'live' });
   }
   function heatVal(r) {
     const d = r.deductions.filter(function (x) { return x.label === 'Temp impact'; });
     return d.length ? d[0].val : 0;
   }
-  // 34° is below the ≥35 heat entry tier → no Temp impact row (the
-  // 28°+ hydration tier still adds its −5 demand row).
-  let r = resultFor(34);
-  tester.assertEq(heatVal(r), 0, '34°C → no heat penalty (entry tier starts at 35°C)');
-  tester.assertEq(r.score, 95, '34°C → only the 28°+ hydration tier −5 → 95');
-  // 35°C is the very-hot entry tier → −10 (was the old flat −8).
+  // MOD effort (the user's example — a hike): the severe line is 34°, so
+  // 34°C now bites with the first ladder rungs (−16), on top of the 28°+
+  // hydration tier (−5). And a 32°C hike is a MED "Hot day" (flat 30°
+  // line — user report 2026-09: the Weather pillar read 100/100 "No
+  // significant weather risk" at 32° on a hike while the env card graded
+  // it hot; the −6 MED rung fixes that).
+  let r = resultFor(32);
+  tester.assertEq(heatVal(r), 6, '32°C mod → MED hot rung −6 (flat 30° line, not 100/100)');
+  tester.assertEq(r.score, 89, '32°C mod → −6 MED heat + −5 hydration → 89');
+  r = resultFor(33);
+  tester.assertEq(heatVal(r), 10, '33°C mod → heat −10 (entry tier base−1)');
+  tester.assertEq(r.score, 85, '33°C mod → −10 heat + −5 hydration → 85');
+  r = resultFor(34);
+  tester.assertEq(heatVal(r), 16, '34°C mod → heat −16 (severe line is 34° for moderate effort)');
+  tester.assertEq(r.score, 79, '34°C mod → −16 heat + −5 hydration → 79');
+  // 36°C is the canonical red-Heatwave line for LOW effort → −16; for mod
+  // it is already two rungs up (−22).
   r = resultFor(35);
-  tester.assertEq(heatVal(r), 10, '35°C → heat ladder −10 (old flat was −8)');
-  tester.assertEq(r.score, 82, '35°C → −10 heat + −8 hydration → 82');
-  // 36°C is the canonical red-Heatwave line (WT_HAZ heatSevere) → −16.
+  tester.assertEq(heatVal(r), 16, '35°C mod → heat −16');
+  tester.assertEq(r.score, 76, '35°C mod → −16 heat + −8 hydration → 76');
   r = resultFor(36);
-  tester.assertEq(heatVal(r), 16, '36°C (red heatwave line) → heat −16');
-  tester.assertEq(r.score, 76, '36°C → −16 heat + −8 hydration → 76');
-  // 39°C — the user\'s reported case — lands below the 80 “Well dialed”
-  // line even before any other hazard row.
+  tester.assertEq(heatVal(r), 22, '36°C mod → heat −22');
+  tester.assertEq(r.score, 70, '36°C mod → −22 heat + −8 hydration → 70');
+  // 39°C — the user\'s reported case — lands well below the 80 “Well dialed”
+  // line.
   r = resultFor(39);
-  tester.assertEq(heatVal(r), 22, '39°C heatwave → Temp impact −22 (got ' + heatVal(r) + ')');
-  tester.assertEq(r.score, 70, '39°C → −22 heat + −8 hydration → 70 (Some caution, not Well dialed)');
+  tester.assertEq(heatVal(r), 28, '39°C mod → Temp impact −28 (got ' + heatVal(r) + ')');
+  tester.assertEq(r.score, 64, '39°C mod → −28 heat + −8 hydration → 64');
   // Extreme heat keeps scaling.
   r = resultFor(40);
-  tester.assertEq(heatVal(r), 28, '40°C → heat −28');
-  tester.assertEq(r.score, 64, '40°C → −28 heat + −8 hydration → 64');
+  tester.assertEq(heatVal(r), 32, '40°C mod → heat −32');
+  tester.assertEq(r.score, 60, '40°C mod → −32 heat + −8 hydration → 60');
   r = resultFor(43);
-  tester.assertEq(heatVal(r), 32, '43°C → extreme heat −32');
-  tester.assertEq(r.score, 60, '43°C → −32 heat + −8 hydration → 60');
+  tester.assertEq(heatVal(r), 32, '43°C mod → extreme heat −32');
+  tester.assertEq(r.score, 60, '43°C mod → −32 heat + −8 hydration → 60');
+
+  // Effort contrast: the SAME 34°C is severe on a hike (mod → −16) and
+  // already deep-red for a run (high → severe line 30°: 34° ≥ 30 → −16,
+  // plus ×1.25 hydration). A walk (low, severe line 36°) still lands in
+  // the flat MED "Hot day" band (30°+ — user report 2026-09: the score
+  // read 100/100 "No significant weather risk" at 32° on a hike while the
+  // env card graded it hot; the MED rung −6 opens at the flat 30° line
+  // for EVERY effort).
+  const rLow = resultFor(34, 'low');
+  tester.assertEq(heatVal(rLow), 6, '34°C low → MED hot rung −6 (flat 30° line; severe line 36°)');
+  tester.assertEq(rLow.score, 94, '34°C low → −6 MED heat + −5 hydration + −5 low-intensity bonus → 94');
+  const rLow36 = resultFor(36, 'low');
+  tester.assertEq(heatVal(rLow36), 16, '36°C low → heat −16 (the classic red-Heatwave line)');
+  const rHigh30 = resultFor(30, 'high');
+  tester.assertEq(heatVal(rHigh30), 16, '30°C high → heat −16 (severe line is 30° for high effort)');
+  tester.assertEq(rHigh30.score, 68, '30°C high → −16 heat + effort +10 + −6 (5×1.25) hydration → 68');
   // The ladder is exposed on window for the mirrors (ScoreWidget fallback +
-  // hero breakdown) — they must never drift back to the flat −8.
+  // hero breakdown) — they must never drift back to the flat −8. Default
+  // (no intensity) stays the low baseline; effort shifts the ladder.
   const win = makeDefaultSandboxWindow();
   const sb2 = runOrchestratorInSandbox(win);
   tester.assert(typeof sb2.window.atHeatPenalty === 'function'
-    && sb2.window.atHeatPenalty(39) === 22 && sb2.window.atHeatPenalty(34) === 0,
-    'atHeatPenalty exposed on window for the widget/hero mirrors');
+    && sb2.window.atHeatPenalty(39) === 22 && sb2.window.atHeatPenalty(34) === 6
+    && sb2.window.atHeatPenalty(34, 'mod') === 16 && sb2.window.atHeatPenalty(30, 'high') === 16,
+    'atHeatPenalty exposed on window for the widget/hero mirrors (activity-aware ladders + flat MED rung)');
 });
 
 tester.group('Group 17-B — overview sections use the canonical hide/show toggle', function () {

@@ -239,6 +239,61 @@ async function runTests() {
       'route surfaces show the real empty state');
   });
 
+  // User request: the conditions card's Máx/Mín cells must be color-graded
+  // by ACTUAL temperature (same forecastTempGrade scale as the Forecast
+  // widget + designer env card) — a 35°C day must never render its min as
+  // blue "cold". blind max=hot/min=cold position-based grading is gone.
+  await tester.group('conditions card grades Máx/Mín by actual temperature (forecastTempGrade scale)', (t) => {
+    function condHtmlFor(wData) {
+      const sb = buildSandbox();
+      sb.sandbox.window.__tdWeatherService = { getWeatherData: function () { return wData; } };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return slot._innerHTML;
+    }
+    const base = {
+      current: { temp: 35, condition: 'Clouds', rain: 0, wind: 14, feel: 35 },
+      days: [{ dt: Math.floor(Date.now() / 1000), actualHigh: 37, actualLow: 35 }],
+    };
+
+    // Hot day (35° min): BOTH cells must grade hot — the min must NOT read
+    // cold. (This is the exact 37/35° scenario the user reported.)
+    let html = condHtmlFor(base);
+    t.assert(html.indexOf('val hot">37°C') !== -1,
+      'hot day: Máx (37°) carries the hot class');
+    t.assert(html.indexOf('val hot">35°C') !== -1,
+      'hot day: Mín (35°) ALSO carries the hot class');
+    t.assert(html.indexOf('val cold"') === -1,
+      'hot day: no cell grades cold (35° is not cold)');
+
+    // Mild day (18°/12°): both cells neutral — no grade class at all.
+    html = condHtmlFor({ current: base.current, days: [{ dt: base.days[0].dt, actualHigh: 18, actualLow: 12 }] });
+    t.assert(html.indexOf('val">18°C') !== -1 && html.indexOf('val">12°C') !== -1,
+      'mild day: both cells carry no grade class (neutral)');
+
+    // Cold day (6°/-1°): hi cold, lo freezing.
+    html = condHtmlFor({ current: base.current, days: [{ dt: base.days[0].dt, actualHigh: 6, actualLow: -1 }] });
+    t.assert(html.indexOf('val cold">6°C') !== -1 && html.indexOf('val freezing">-1°C') !== -1,
+      'cold day: hi cold + lo freezing');
+
+    // Warm day (27°/15°): hi warm, lo mild (neutral).
+    html = condHtmlFor({ current: base.current, days: [{ dt: base.days[0].dt, actualHigh: 27, actualLow: 15 }] });
+    t.assert(html.indexOf('val warm">27°C') !== -1 && html.indexOf('val">15°C') !== -1,
+      'warm day: hi warm + lo neutral');
+
+    // The canonical window.forecastTempGrade seam is respected when loaded.
+    const sb = buildSandbox();
+    sb.sandbox.window.forecastTempGrade = function () { return 'cold'; };
+    sb.sandbox.window.__tdWeatherService = { getWeatherData: function () { return base; } };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const seamHtml = slot._innerHTML;
+    t.assert(seamHtml.indexOf('val cold">37°C') !== -1 && seamHtml.indexOf('val cold">35°C') !== -1,
+      'window.forecastTempGrade seam drives the grade when present');
+  });
+
   // User request: the widget shows real trip-summary info — pre-deploy it
   // reads as a countdown + itinerary meta (destination, activity, duration,
   // distance, packed %); once LIVE it shows elapsed time, next waypoint,

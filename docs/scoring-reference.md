@@ -1,7 +1,7 @@
 # Trip Score & Pitch Score — Scoring Reference
 
-**Status:** Current contracts (2026-08-22)  
-**Source of truth:** `src/views/ActiveTripView.mjs` (trip score), `src/views/widgets/PitchWidget.mjs` + `PitchFullWidget.mjs` (pitch score)
+**Status:** Current contracts (2026-09-05)  
+**Source of truth:** `src/views/ActiveTripView.mjs` (trip score), `src/views/widgets/PitchWidget.mjs` + `PitchFullWidget.mjs` (pitch score), `src/services/WeatherHazards.mjs` (canonical hazard thresholds)
 
 ---
 
@@ -40,13 +40,47 @@ var WX_THRESH = { WIND: 30, RAIN: 30, COLD: 2, UV: 8 };
 |---|---|---|---|
 | 💨 Wind | ≥ 30 km/h | `Math.round((wind - 25) * 1.2)` | Scales with severity |
 | 🌧️ Rain | ≥ 30% | `Math.round(rain / 5)` | Linear from percentage |
-| 🌡 Cold | feels-like ≤ 2°C | 10 (if ≤ 0°C) or 8 (if 2–0°C) | Tiered |
-| 🌡 Heat | temp ≥ 35°C | 8 | Flat |
+| 🌡 Cold | feels-like ≤ activity gate (2° low / 3° mod / 4° high) | 8–20 | Tiered ladder (1.2a) |
+| 🌡 Heat | temp ≥ activity gate (35° low / 33° mod / 29° high) | 10–32 | Tiered ladder (1.2a) |
 | ☀️ UV | ≥ 8 | 5 | Flat |
 | ⚡ Intensity: high | — | +10 | Extra deduction |
 | ⚡ Intensity: low | — | −5 | Bonus (easier conditions) |
 
 **weatherScore** = `clamp(0, 100, 100 − totalDeductions)`
+
+### 1.2a Activity-aware heat/cold ladders (user decision 2026-09)
+
+The heat/cold deductions move with the trip's effort intensity — the same
+temperature is not equally dangerous to a walker and a runner. Effort scale
+(`_atHeatDrop` / `_atColdRise` in ActiveTripView.mjs; mirrors
+`WeatherHazards.EFFORT_HEAT_DROP` / `EFFORT_COLD_RISE`):
+
+| Effort | Heat drop | Heat severe line | Cold rise | Cold severe line |
+|---|---|---|---|---|
+| low (walk) | 0° | 36°C | 0° | −3°C |
+| mod (hike) | 2° | 34°C | 2° | −1°C |
+| high (run/cycle) | 6° | 30°C | 4° | +1°C |
+
+- **Heat** (intense effort produces body heat): deduction base = `36 − drop`,
+  ladder rungs `≥ base−1 → 10, ≥ base → 16, ≥ base+2 → 22, ≥ base+4 → 28,
+  ≥ base+6 → 32`. The deduction gate is `≥ min(30, base−1)` — capped at
+  the flat MED "Hot day" line (30° low / 30° mod / 29° high). A lowest
+  MED rung (`≥ 30 → −6`) opens at the flat 30° line for EVERY effort, so
+  a hot day is never a perfect score — user report 2026-09: the score
+  read 100/100 "No significant weather risk" at 32° on a hike while the
+  env card graded it hot. Example: a 34°C hike is severe (−16); a 34°C
+  walk is a MED hot day (−6); 32°C on a hike is MED (−6), not 100/100.
+  No intensity ⇒ low baseline (the historical 35°-start ladder, plus the
+  same flat MED rung).
+- **Cold** (sweat + wind chill while moving in the cold): deduction base =
+  `−3 + rise`, ladder rungs `≤ base+5 → 8, ≤ base+3 → 12, ≤ base−2 → 16,
+  ≤ base−7 → 20`. The deduction gate is `≤ 2 + round(rise/2)` (2° low /
+  3° mod / 4° high). No intensity ⇒ low baseline.
+- These lines match `WeatherHazards.activityAdjustedThresholds`, so the
+  Trip Score, hero stepper, Insights & Warnings, briefing risks, and Trip
+  Designer env card grade the same temperature identically for the same
+  trip. Forecast cards / timeline (no trip context) keep the unadjusted
+  36° / −3° baselines.
 
 ### 1.3 Stage 2 — Pitch score blend
 
@@ -226,3 +260,12 @@ var WX_THRESH = {
 ```
 
 All three weather-related consumers (`atComputeTripScore`, `atHydrateScoreCard`, `atHydrateHeroWeather`) use these constants. `atDeriveAdvisories` is intentionally separate (narrative: season/crew/intensity).
+
+### 5.1 Activity-aware effort scale
+
+Canonical in `WeatherHazards.mjs`; `ActiveTripView.mjs` keeps deterministic copies so the score never depends on bridge load order:
+
+```js
+EFFORT_HEAT_DROP = { low: 0, mod: 2, high: 6 }  // heat severe line: 36 − drop
+EFFORT_COLD_RISE = { low: 0, mod: 2, high: 4 }  // cold severe line: −3 + rise
+```

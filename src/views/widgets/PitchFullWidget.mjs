@@ -106,11 +106,25 @@
     return _pitchConditionsFromCurrent(day.current || day.peak || day.start);
   }
 
+  // Trip-window scoping (user report: "Pitch widget shows multiple days
+  // but the trip is only a 1 day trip"): the itinerary/day scrubber must
+  // only offer forecast days inside the trip's own range. Uses the SAME
+  // canonical calendar-day window the Trip Score + advisories use —
+  // atTripWindowDays (duration = max(1, round(durationDays)), aligned to
+  // local midnight of the start date), so a 1-day trip shows one day.
+  // No usable start date / seam unavailable → keep every forecast day.
   function _fetchItineraryDays(weather, draft) {
     var days = [];
     if (!weather || !Array.isArray(weather.days)) return days;
-    for (var i = 0; i < weather.days.length; i++) {
-      var conditions = _pitchConditionsFromDay(weather.days[i]);
+    var windowed = weather.days;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTripWindowDays === 'function') {
+        windowed = window.atTripWindowDays(weather.days, draft || null) || weather.days;
+      }
+    } catch (_) { windowed = weather.days; }
+    for (var i = 0; i < windowed.length; i++) {
+      var rawDay = windowed[i];
+      var conditions = _pitchConditionsFromDay(rawDay);
       if (!conditions) continue;
       var windDeg = conditions.windDeg;
       var advice = [];
@@ -123,7 +137,7 @@
         advice.push({ ico: '💧', type: 'blue', title: 'Rain protection', desc: 'Avoid low ground and keep the rainfly deployed and sealed.' });
       }
       days.push({
-        campName: (draft && draft.origin) || ('Day ' + (i + 1)),
+        campName: (draft && draft.origin) || ('Day ' + (days.length + 1)),
         elev: null,
         exposure: null,
         windSpeed: conditions.windSpeed,
@@ -627,9 +641,38 @@
     }
   }
 
+  // ── Full-guide CTA (user request) ───────────────────────────────
+  // The compact drawer footer offers an explicit "Open full pitch guide"
+  // button that mounts the FULL Campsite Simulator in the established
+  // full-screen modal (window.pitchGuideOpenFullPanel — the same modal the
+  // AT sidebar Pitch Guide tab opens). Native button, 44px target
+  // (AGENTS.md §5.2), wired in both the live and no-data states.
+  function _renderFullGuideCta() {
+    return '<div class="pg-open-full-cta-row">' +
+      '<button type="button" class="pg-open-full-cta" data-pg-open-full>' +
+        '<span aria-hidden="true">⛺</span> ' + _esc(_t('widget.pitch.openFullCta', 'Open full pitch guide')) +
+      '</button>' +
+    '</div>';
+  }
+
+  function _bindFullGuideCta(body) {
+    if (!body || typeof body.querySelector !== 'function') return;
+    var cta = body.querySelector('[data-pg-open-full]');
+    if (cta && typeof cta.addEventListener === 'function') {
+      cta.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof window !== 'undefined' && typeof window.pitchGuideOpenFullPanel === 'function') {
+          try { window.pitchGuideOpenFullPanel(body, {}); } catch (_) { /* best-effort */ }
+        }
+      });
+    }
+  }
+
   // ─── Shared render entry ────────────────────────────────────────
   // Fills the body with the drawer HTML, wires the controls, and renders
-  // an honest no-data state when live weather is unavailable.
+  // an honest no-data state when live weather is unavailable. The
+  // full-guide CTA footer is always present so the compact drawer can
+  // escalate to the full-screen simulator.
   function _renderInto(body, data) {
     if (!body) return;
     var d = data || _fetchPitchData(_activeFullDay);
@@ -645,7 +688,8 @@
         '<div class="pg-empty-title">' + _esc(emptyTitle) + '</div>' +
         '<div class="pg-empty-body">' + _esc(emptyBody) + '</div>' +
         emptyCta +
-      '</div>';
+      '</div>' +
+      _renderFullGuideCta();
       var emptyBtn = typeof body.querySelector === 'function' ? body.querySelector('[data-wf-demo-action]') : null;
       if (emptyBtn && typeof emptyBtn.addEventListener === 'function') {
         emptyBtn.addEventListener('click', function (ev) {
@@ -653,11 +697,13 @@
           _openApiKeys();
         });
       }
+      _bindFullGuideCta(body);
       return;
     }
 
-    body.innerHTML = _buildPanelHtml(d, demoReason);
+    body.innerHTML = _buildPanelHtml(d, demoReason) + _renderFullGuideCta();
     _bindDrawer(body, d);
+    _bindFullGuideCta(body);
   }
 
   // ─── Mount ──────────────────────────────────────────────────────

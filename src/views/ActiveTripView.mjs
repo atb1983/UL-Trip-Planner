@@ -519,11 +519,16 @@ function atAggregateWeather(wData, draft) {
       if (!isFinite(maxUvi)) maxUvi = 0;
       // Same penalty math as atComputeTripScore's weather block (keep in
       // sync with WX_THRESH): wind (wind−25)×1.2, rain rain/5, cold/heat
-      // ladder, flat UV 5.
+      // ladder (activity-aware — user decision 2026-09), flat UV 5.
+      var _agInten = _atIntensityOf(draft);
+      var _agHeatGate = Math.min(30, 36 - _atHeatDrop(_agInten) - 1);
+      var _agColdGate = 2 + Math.round(_atColdRise(_agInten) / 2);
       var pen = 0;
       if (maxWind >= WX_THRESH.WIND) pen += Math.round((maxWind - 25) * 1.2);
       if (maxRain >= WX_THRESH.RAIN) pen += Math.round(maxRain / 5);
-      if (minFeel <= WX_THRESH.COLD || maxTemp >= 35) pen += (maxTemp >= 35 ? atHeatPenalty(maxTemp) : atColdPenalty(minFeel));
+      if (minFeel <= _agColdGate || maxTemp >= _agHeatGate) {
+        pen += (maxTemp >= _agHeatGate ? atHeatPenalty(maxTemp, _agInten) : atColdPenalty(minFeel, _agInten));
+      }
       if (maxUvi >= WX_THRESH.UV) pen += 5;
       if (pen > bestTotal) { bestTotal = pen; best = { index: di, current: { temp: maxTemp, feel: minFeel, wind: maxWind, rain: maxRain, uvi: maxUvi } }; }
     }
@@ -1648,16 +1653,45 @@ function atDeriveTemp(intensity) {
   return 15; // mod or unset
 }
 
+// Effort-intensity derivation for the score (user decision 2026-09): the
+// canonical heat/cold ladders grade by how hard the trip is. The draft's
+// own intensity wins; otherwise the activity's built-in effort applies
+// (walk low, hike mod, run/cycle high, custom → mod unless it says
+// otherwise). Same mapping as ACTIVITY_INTENSITY in the trip designer.
+function _atIntensityOf(draft) {
+  var inten = draft && draft.intensity;
+  if (inten === 'low' || inten === 'mod' || inten === 'high') return inten;
+  var act = String((draft && draft.activity) || '');
+  if (act === 'run' || act === 'cycle') return 'high';
+  if (act === 'walk') return 'low';
+  return 'mod';
+}
+
+// Effort scale shared by the heat/cold ladders and their gates (mirrors
+// WeatherHazards.EFFORT_HEAT_DROP / EFFORT_COLD_RISE — deterministic
+// copies so the score never depends on bridge load order).
+function _atHeatDrop(intensity) {
+  return intensity === 'high' ? 6 : (intensity === 'mod' ? 2 : 0);
+}
+function _atColdRise(intensity) {
+  return intensity === 'high' ? 4 : (intensity === 'mod' ? 2 : 0);
+}
+
 // Shared cold-penalty ladder — the temp deduction scales with the
 // feels-like severity instead of a flat −10, so a −8°C hypothermia-risk
 // day scores meaningfully worse than a barely-freezing one. Used by every
 // copy of the score math (canonical, hero-card breakdown, widget fallback).
-function atColdPenalty(feel) {
+// Intensity-aware (user decision 2026-09): intense effort raises the
+// severe line (sweat + wind chill — cycling/running — start hypothermia
+// risk at warmer temps): base −3° low / −1° mod / +1° high. No intensity
+// ⇒ low baseline (the historical ladder, unchanged).
+function atColdPenalty(feel, intensity) {
   if (feel == null || isNaN(feel)) return 0;
-  if (feel <= -10) return 20;
-  if (feel <= -5) return 16;
-  if (feel <= 0) return 12;
-  if (feel <= 2) return 8;
+  var base = -3 + _atColdRise(intensity);
+  if (feel <= base - 7) return 20;
+  if (feel <= base - 2) return 16;
+  if (feel <= base + 3) return 12;
+  if (feel <= base + 5) return 8;
   return 0;
 }
 
@@ -1670,13 +1704,26 @@ function atColdPenalty(feel) {
 // “Heatwave”): the deduction starts at 35° and scales to −32 on an extreme
 // day, so a 39° heatwave lands a pure-weather score in the 60–70s (below
 // the 80 “Well dialed” line) before the Hydration row stacks on top.
-function atHeatPenalty(temp) {
+function atHeatPenalty(temp, intensity) {
   if (temp == null || isNaN(temp)) return 0;
-  if (temp >= 42) return 32;
-  if (temp >= 40) return 28;
-  if (temp >= 38) return 22;
-  if (temp >= 36) return 16;
-  if (temp >= 35) return 10;
+  // Intensity-aware (user decision 2026-09): intense effort produces body
+  // heat, so the SEVERE line drops — base 36° low / 34° mod / 30° high
+  // (a hike at 34° is severe, a run at 30° is severe). No intensity ⇒ low
+  // baseline (the historical ladder, unchanged). Ladder steps stay the
+  // same distance from the base (base−1 → 10 … base+6 → 32).
+  // MED band (user report 2026-09): the MED "Hot day" line is a FLAT 30°
+  // for every effort (the env card grades 32° on a hike as hot while the
+  // score read 100/100 "No significant weather risk" because the ladder
+  // only started at base−1). The lowest rung now opens at the flat MED
+  // line — 30–(base−2)° costs a small −6 — so a hot day is never a
+  // perfect score; the effort-shifted severe rungs above stay unchanged.
+  var base = 36 - _atHeatDrop(intensity);
+  if (temp >= base + 6) return 32;
+  if (temp >= base + 4) return 28;
+  if (temp >= base + 2) return 22;
+  if (temp >= base) return 16;
+  if (temp >= base - 1) return 10;
+  if (temp >= 30) return 6;
   return 0;
 }
 
@@ -2158,7 +2205,10 @@ function atPrimeTripWeather() {
 function atComputeTripScore(draft) {
   if (!draft) draft = {};
   var origin = draft.origin || '';
-  var intensity = draft.intensity || 'mod';
+  // Effort-intensity drives the activity-aware heat/cold ladders (user
+  // decision 2026-09): the same 34° is severe on a hike, manageable on a
+  // walk. Derives from the draft's intensity or its activity.
+  var intensity = _atIntensityOf(draft);
   var fcSource = draft.forecastSource || 'live';
 
   // Fetch live weather ONCE — same payload + mode the widget uses.
@@ -2208,13 +2258,22 @@ function atComputeTripScore(draft) {
       deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5), why: 'Rain probability ' + rain + '% exceeds the ' + WX_THRESH.RAIN + '% threshold — rain/5 = −' + rainPen });
       totalDed += rainPen;
     }
-    if (feel <= WX_THRESH.COLD || temp >= 35) {
+    // Activity-aware heat/cold gates (user decision 2026-09): the ladders
+    // start at the effort-adjusted severe line — heat gate base−1 but
+    // NEVER below the flat MED line (min 30) so a MED "Hot day" (30°+)
+    // enters the branch and the −6 MED rung applies (35 low / 33 mod / 29
+    // high previously; now 30 low / 30 mod / 29 high — user report
+    // 2026-09: 32° on a hike scored 100/100). Cold gate stays 2 + rise/2
+    // (2/3/4).
+    var _heatGate = Math.min(30, 36 - _atHeatDrop(intensity) - 1);
+    var _coldGate = 2 + Math.round(_atColdRise(intensity) / 2);
+    if (feel <= _coldGate || temp >= _heatGate) {
       // Severity-scaled BOTH ways: cold keeps the feels-like ladder, and
       // heat gets its own atHeatPenalty ladder (a 39° heatwave is a red
       // serious hazard — a flat −8 left it at “Well dialed”, user report).
-      var tempPen = temp >= 35 ? atHeatPenalty(temp) : atColdPenalty(feel);
+      var tempPen = temp >= _heatGate ? atHeatPenalty(temp, intensity) : atColdPenalty(feel, intensity);
       if (tempPen > 0) {
-        var _tempWhy = temp >= 35
+        var _tempWhy = temp >= _heatGate
           ? 'High temperature ' + temp + '°C — heat severity ladder −' + tempPen
           : 'Feels like ' + feel + '°C (wind-chill adjusted) — severity ladder gives −' + tempPen;
         deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10), why: _tempWhy });
@@ -6954,11 +7013,15 @@ function atHydrateInsightsCard(canvas, draft) {
   // Update sub text.
   atSetBind(canvas, 'ov-insight-sub',
     advisories.length + ' advisories found for your trip window');
-  // Populate advice list (up to 5 items).
+  // Populate advice list. All advisories render (no silent cap); when the
+  // list grows long it becomes a scroll region (max-height + overflow-y),
+  // mirroring the dashboard Insights widget (user request: scrollview for
+  // long hazard lists). Region semantics + tabindex keep it keyboard
+  // scrollable (AGENTS.md §5.2).
   var list = canvas.querySelector('#ov-advice-list');
   if (!list || typeof list.innerHTML === 'undefined') return;
   var html = '';
-  var maxItems = Math.min(advisories.length, 5);
+  var maxItems = advisories.length;
   for (var j = 0; j < maxItems; j++) {
     var a = advisories[j];
     var cls = /🚩|⚠️|❄️|🐻/.test(a.icon) ? 'critical' : 'advisory';
@@ -6971,6 +7034,13 @@ function atHydrateInsightsCard(canvas, draft) {
     '</div>';
   }
   list.innerHTML = html;
+  if (advisories.length > 5) {
+    try {
+      list.className = (list.className ? list.className + ' ' : '') + 'ov-advice-list--scroll';
+      list.setAttribute('role', 'region');
+      list.setAttribute('tabindex', '0');
+    } catch (_) { /* best-effort — the class alone already scrolls */ }
+  }
 }
 
 // ── AT-11: Trip Score card ───────────────────────────────────────
@@ -7036,10 +7106,15 @@ function atHydrateScoreCard(canvas, draft) {
           deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
           totalDed += rainPen;
         }
-        if (feel <= WX_THRESH.COLD || temp >= 35) {
-          // Severity-scaled — mirrors the canonical atComputeTripScore
-          // (heat uses the atHeatPenalty ladder, cold the feels-like one).
-          var tempPen = temp >= 35 ? atHeatPenalty(temp) : atColdPenalty(feel);
+        // Activity-aware heat/cold gates — mirrors the canonical
+        // atComputeTripScore (heat uses the atHeatPenalty ladder, cold the
+        // feels-like one; both grade by the trip's effort intensity — user
+        // decision 2026-09).
+        var _scInten = _atIntensityOf(draft);
+        var _scHeatGate = Math.min(30, 36 - _atHeatDrop(_scInten) - 1);
+        var _scColdGate = 2 + Math.round(_atColdRise(_scInten) / 2);
+        if (feel <= _scColdGate || temp >= _scHeatGate) {
+          var tempPen = temp >= _scHeatGate ? atHeatPenalty(temp, _scInten) : atColdPenalty(feel, _scInten);
           if (tempPen > 0) {
             deductions.push({ icon: '🌡️', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10) });
             totalDed += tempPen;
