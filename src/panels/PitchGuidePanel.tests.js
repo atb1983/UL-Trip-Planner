@@ -414,4 +414,84 @@ const tickEn = runTickSandbox('2026-06-10T12:00', 22, null);
 assert.ok(tickEn.includes('pg-env-sub--tick') && tickEn.includes('Tick season is active'),
   'EN fallback copy when no locale dict is wired');
 
+// ── Regression: overnight-low chip in the timeline night block ──
+// The day card's night block must surface the coldest forecast hour from
+// that day's sunset through the NEXT day's sunrise (the night you sleep in
+// the tent), taken from real hourly rows — never fabricated. Sandbox feeds
+// two windowed days with hourly rows; day-0 evening cools 12→8°C and
+// day-1 pre-dawn drops to 2°C at 05:00, so the chip must read 2°C · 05:00.
+function runLowSandbox(dict) {
+  const base = new Date(2026, 7, 22, 0, 0, 0).getTime() / 1000;
+  const h = (day, hour) => base + day * 86400 + hour * 3600;
+  const svc = {
+    getWeatherData: function () {
+      return {
+        current: { wind: 8, windDeg: 200, temp: 14, rain: 0 },
+        days: [
+          {
+            current: { wind: 8, windDeg: 200, temp: 12, rain: 0 },
+            sunrise: '06:00',
+            sunset: '20:00',
+            hourly: [
+              { dt: h(0, 20), temp: 12 },
+              { dt: h(0, 21), temp: 11 },
+              { dt: h(0, 22), temp: 10 },
+              { dt: h(0, 23), temp: 8 }
+            ]
+          },
+          {
+            current: { wind: 6, windDeg: 200, temp: 4, rain: 0 },
+            sunrise: '06:00',
+            sunset: '20:30',
+            hourly: [
+              { dt: h(1, 0), temp: 6 },
+              { dt: h(1, 1), temp: 5 },
+              { dt: h(1, 2), temp: 4 },
+              { dt: h(1, 3), temp: 3 },
+              { dt: h(1, 4), temp: 2.2 },
+              { dt: h(1, 5), temp: 2 },
+              { dt: h(1, 6), temp: 3 }
+            ]
+          }
+        ]
+      };
+    }
+  };
+  const sb = {
+    window: {
+      atReadTripDraft: function () { return { origin: 'Real Origin', startDate: '2026-08-22T12:00', durationDays: 2 }; },
+      atWxService: function () { return svc; },
+      globalT: function (k) { return (dict && dict[k]) || null; },
+      globalRightInspector: { registerPanel: function () {} },
+    },
+    console: console,
+    document: {},
+    Date: Date,
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return sb.window.PitchGuidePanel.getContent();
+}
+const lowEs = {
+  'widget.pitch.night.lowTag': 'Mínimo nocturno',
+  'widget.pitch.day': 'Día {n}',
+  'widget.pitch.night.campAt': 'Acampada {t}',
+  'widget.pitch.night.morning': 'Amanecer {t}',
+  'widget.pitch.night.wind': 'Viento',
+  'widget.pitch.night.gusts': 'Ráfagas',
+  'widget.pitch.night.temp': 'Temp',
+  'widget.pitch.night.rain': 'Lluvia',
+  'widget.pitch.night.daySum': 'Resumen del día',
+  'widget.pitch.night.moonLabel': 'Luna · {m}',
+};
+const lowEsHtml = runLowSandbox(lowEs);
+assert.ok(lowEsHtml.includes('pg-night-chip--low'), 'overnight-low chip rendered when hourly rows cover the window');
+assert.ok(lowEsHtml.includes('Mínimo nocturno'), 'overnight-low tag localized (Mínimo nocturno)');
+assert.ok(lowEsHtml.includes('2°C · 05:00'), 'chip shows the coldest pre-dawn hour of the real forecast (2°C at 05:00, got ' +
+  (lowEsHtml.match(/pg-night-chip--low[^>]*>([^<]*)/) || ['', '?'])[1] + ')');
+assert.ok(!lowEsHtml.includes('8°C · 23:00'), 'chip does not show the evening-cool low over the full night window');
+const lowEnHtml = runLowSandbox(null);
+assert.ok(lowEnHtml.includes('Overnight low') && lowEnHtml.includes('2°C · 05:00'),
+  'EN fallback for the overnight-low chip');
+
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

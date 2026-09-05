@@ -442,6 +442,8 @@ function _pgGetItineraryDays() {
       moonIllum: null,
       moonEmoji: '🌙',
       campMin: null,
+      lowTemp: null,
+      lowAtMin: null,
       amMin: null,
       amWind: null,
       amWindDir: null,
@@ -523,6 +525,15 @@ function _pgGetItineraryDays() {
           }
         }
       } catch (_) { /* morning outlook optional */ }
+    }
+
+    // Overnight low: the coldest forecast hour from this day's sunset
+    // through the NEXT day's sunrise (the night you sleep in the tent).
+    // Honest null when the payload has no hourly coverage for the window.
+    var low = _pgOvernightLow(horizon, i, day);
+    if (low) {
+      day.lowTemp = low.temp;
+      day.lowAtMin = low.atMin;
     }
 
     // Per-day pill = rounded average of this day's six quality metrics
@@ -1039,10 +1050,60 @@ function _pgClock(min) {
   return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 }
 
+// Overnight low for an itinerary day: the coldest forecast hour from this
+// day's sunset through the NEXT day's sunrise (the night you sleep in the
+// tent). Scans the two neighboring days' hourly rows — evening rows of
+// the current day plus pre-dawn rows of the next day up to its real
+// sunrise — mirroring how the dawn outlook is picked. Returns null when
+// the payload has no usable hourly coverage for the window (honest — no
+// fabricated low).
+function _pgOvernightLow(horizon, i, day) {
+  var wd = horizon[i];
+  var nextW = horizon[i + 1];
+  if (!wd || !Array.isArray(wd.hourly) || !wd.hourly.length) return null;
+  if (day == null || day.sunsetMin == null) return null;
+  var nextSun = nextW ? _pgSunWindow(nextW) : null;
+  if (!nextSun || nextSun.riseMin == null) return null;
+
+  var bestTemp = null;
+  var bestMin = null;
+  function considerRow(row) {
+    if (!row || typeof row.dt !== 'number') return;
+    var slot = (row.slot) ? row.slot : row;
+    if (!slot || typeof slot.temp !== 'number') return;
+    var minute = _pgMinutesOfDay(new Date(row.dt * 1000));
+    if (bestTemp == null || slot.temp < bestTemp) {
+      bestTemp = slot.temp;
+      bestMin = minute;
+    }
+  }
+
+  // This day's evening rows from sunset to midnight.
+  for (var a = 0; a < wd.hourly.length; a++) {
+    var hs = wd.hourly[a];
+    if (hs && typeof hs.dt === 'number' &&
+        _pgMinutesOfDay(new Date(hs.dt * 1000)) >= day.sunsetMin) {
+      considerRow(hs);
+    }
+  }
+  // The next day's pre-dawn rows up to its sunrise.
+  if (nextW && Array.isArray(nextW.hourly)) {
+    for (var b = 0; b < nextW.hourly.length; b++) {
+      var hs2 = nextW.hourly[b];
+      if (hs2 && typeof hs2.dt === 'number' &&
+          _pgMinutesOfDay(new Date(hs2.dt * 1000)) <= nextSun.riseMin) {
+        considerRow(hs2);
+      }
+    }
+  }
+  if (bestTemp == null) return null;
+  return { temp: Math.round(bestTemp), atMin: bestMin };
+}
+
 // Night forecast block for a timeline day card — labeled pills that say
 // WHAT each value is (wind / gusts / temp / rain), WHEN it applies (the
-// camp hour, i.e. sunset + 30 min), plus the night's moon illumination
-// and the next-morning (sunrise) outlook.
+// camp hour, i.e. sunset + 30 min), plus the night's moon illumination,
+// the overnight low, and the next-morning (sunrise) outlook.
 function _pgNightHtml(d) {
   var windW = _pgEsc(_pgT('widget.pitch.night.wind', 'Wind'));
   var gustW = _pgEsc(_pgT('widget.pitch.night.gusts', 'Gusts'));
@@ -1060,6 +1121,13 @@ function _pgNightHtml(d) {
       '<span class="pg-night-chip">🌡️ ' + tempW + ' ' + d.temp + '°C</span>' +
       '<span class="pg-night-chip">🌧️ ' + rainW + ' ' + d.rain + '%</span>' +
     '</div>';
+
+  if (d.lowTemp != null && d.lowAtMin != null) {
+    row += '<div class="pg-night-row">' +
+      '<span class="pg-night-tag">❄️ ' + _pgEsc(_pgT('widget.pitch.night.lowTag', 'Overnight low')) + '</span>' +
+      '<span class="pg-night-chip pg-night-chip--low">' + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>' +
+    '</div>';
+  }
 
   if (d.moon) {
     row += '<div class="pg-night-row">' +

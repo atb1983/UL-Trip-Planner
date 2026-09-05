@@ -8,9 +8,9 @@
  *   - weather & wind bar with ⚡ Auto-Align
  *   - compact campsite blueprint canvas (top-down tent that rotates,
  *     door annotation that tracks the heading, compass with wind arrow)
- *   - manual heading slider (orientation dial)
+ *   - manual heading slider (orientation dial) with ⚡ Auto-Align beside it
  *   - generic shelter quick-selector (Bivy / Tarp / Normal / Big)
- *   - tactical advice + staking-kit collapsibles
+ *   - tactical advice (derived, full-panel parity) + staking-kit collapsibles
  *
  * Mount contract:
  *   window.mountPitchFull(slotEl) -> fills slot.innerHTML with the drawer
@@ -141,15 +141,6 @@
       var conditions = _pitchConditionsFromDay(rawDay);
       if (!conditions) continue;
       var windDeg = conditions.windDeg;
-      var advice = [];
-      if (conditions.windSpeed > 25) {
-        advice.push({ ico: '🌬️', type: 'rose', title: _t('widget.pitch.full.adv.high.title', 'High wind conditions'), desc: _t('widget.pitch.full.adv.high.desc', 'Use all guylines, stake securely, and orient the shelter away from the wind.') });
-      } else if (conditions.windSpeed > 15) {
-        advice.push({ ico: '⛺', type: 'blue', title: _t('widget.pitch.full.adv.mod.title', 'Moderate wind conditions'), desc: _t('widget.pitch.full.adv.mod.desc', 'Face the shelter opening downwind and use the available guylines.') });
-      }
-      if (conditions.rain > 30) {
-        advice.push({ ico: '💧', type: 'blue', title: _t('widget.pitch.full.adv.rain.title', 'Rain protection'), desc: _t('widget.pitch.full.adv.rain.desc', 'Avoid low ground and keep the rainfly deployed and sealed.') });
-      }
       // Per-day lunar phase (celestial-gated) — same day-0 + offset as the
       // full panel, so the selected day's moon feeds its own score.
       var dayMoon = null;
@@ -167,6 +158,11 @@
         conditions.moonPhase = dayMoon.phaseName || null;
         conditions.moonIllum = (dayMoon.illumination != null) ? dayMoon.illumination : null;
       }
+      // Derived tactical advice mirrors the full panel's _pgDerivedAnalysis
+      // (same thresholds + copy keys), so the drawer accordion can never be
+      // empty: calm conditions yield the settled-night fallback, and risky
+      // nights list wind/gust/freeze/rain/moon in severity order.
+      var advice = _drawerDerivedAdvice(conditions);
       days.push({
         campName: (draft && draft.origin) || _t('widget.pitch.day', 'Day {n}', { n: days.length + 1 }),
         elev: null,
@@ -264,6 +260,13 @@
       result.advice = day.advice;
     }
 
+    // Never an empty tactical accordion: when no itinerary day matched (or
+    // the payload had no usable day rows), derive advice from the active
+    // conditions exactly as the full panel does (calm fallback included).
+    if (result.advice == null || !result.advice.length) {
+      result.advice = _drawerDerivedAdvice(result);
+    }
+
     return result;
   }
 
@@ -294,6 +297,63 @@
     else if (d.temp > 28) score -= 7;
 
     return Math.max(15, Math.min(100, Math.round(score)));
+  }
+
+  // ─── Derived tactical advice (full-panel parity) ─────────────────
+  // Mirrors the full Pitch Guide's _pgDerivedAnalysis advice rules so the
+  // drawer's tactical accordion shows the SAME derived items the modal
+  // shows for the same conditions — and is never empty (calm conditions
+  // yield the settled-night fallback). Localized through the same
+  // widget.pitch.adv.* keys both surfaces share.
+  function _drawerDerivedAdvice(d) {
+    var wind = (d && typeof d.windSpeed === 'number') ? d.windSpeed : 0;
+    var gust = (d && typeof d.gust === 'number') ? d.gust : null;
+    var temp = (d && typeof d.temp === 'number') ? d.temp : 10;
+    var rain = (d && typeof d.rain === 'number') ? d.rain : 0;
+    var moon = (d && typeof d.moonIllum === 'number') ? d.moonIllum : null;
+    var gustDelta = (gust != null && gust > wind) ? (gust - wind) : 0;
+
+    var advice = [];
+    function push(sev, item) { advice.push({ sev: sev, item: item }); }
+    function advItem(ico, type, key, titleFb, descFb) {
+      return {
+        ico: ico,
+        type: type,
+        title: _t('widget.pitch.adv.' + key + '.title', titleFb),
+        desc: _t('widget.pitch.adv.' + key + '.desc', descFb)
+      };
+    }
+
+    if (wind >= 25) {
+      push(3, advItem('🌬️', 'rose', 'windHigh', 'High wind', 'Use the storm pitch — lowest taper into the wind, fly flush, all guylines tensioned.'));
+    } else if (wind >= 15) {
+      push(2, advItem('💨', 'amber', 'windMod', 'Breezy evening', 'Orient the taper into the wind and lock the windward vestibule.'));
+    }
+    if (gustDelta >= 15) {
+      push(2, advItem('⚡', 'amber', 'gust', 'Gust risk', 'Gusts run well above the steady wind — weight guylines and drop pole height.'));
+    }
+    if (temp <= 0) {
+      push(3, advItem('🧊', 'rose', 'freeze', 'Freezing night', 'Below-zero campout — keep the apex vent open but seal the bathtub floor against drafts.'));
+    } else if (temp <= 4 && wind >= 15) {
+      push(2, advItem('🥶', 'amber', 'chill', 'Cold wind-chill', 'Cold plus wind — pitch in the lee of the chosen surface and face the door away from the breeze.'));
+    }
+    if (rain >= 40) {
+      push(2, advItem('🌧️', 'amber', 'rain', 'Rain soak', 'Heavy rain forecast — bathtub floor staked taut, vestibule sealed, drip line clear.'));
+    } else if (rain >= 15 && temp < 10) {
+      push(1, advItem('💧', 'blue', 'damp', 'Cold and damp', 'Cool with showers — keep the vestibule flaps cracked for airflow.'));
+    }
+    if (moon != null && moon >= 85) {
+      push(1, advItem('🌕', 'blue', 'moon', 'Bright moon', 'Nearly full moon overnight — pack a sleep mask.'));
+    }
+    // Settled-night fallback. The full modal always has content (it appends
+    // surface tips), so the drawer needs its own guarantee: a night with no
+    // wind/rain/cold trigger and wind below the breezy rung (15 km/h) is
+    // "settled" — claim calm, never leave the accordion body empty.
+    if (!advice.length && wind < 15 && rain < 15) {
+      push(0, advItem('✨', 'green', 'calm', 'Calm night', 'Settled conditions — a standard pitch with full headroom is fine.'));
+    }
+    advice.sort(function (a, b) { return b.sev - a.sev; });
+    return advice.slice(0, 4).map(function (a) { return a.item; });
   }
 
   function _scoreColor(score) {
@@ -416,7 +476,9 @@
     return html + '</div>';
   }
 
-  // ─── Weather & wind bar with Auto-Align ─────────────────────────
+  // ─── Weather & wind bar (the ⚡ Auto-Align control lives beside the
+  // orientation slider strip below — user request: placed to the right of
+  // .pg-slider-strip.pg-drawer-orient, next to the heading it aligns).
   function _renderWindBar(d) {
     var speedColor = d.windSpeed > 25 ? 'var(--critical, #ef4444)' : d.windSpeed > 15 ? 'var(--warning, #f59e0b)' : 'var(--success, #10b981)';
     return '' +
@@ -428,7 +490,6 @@
             '<div class="pg-drawer-windbar-sub">' + _esc(_t('widget.pitch.full.gustsTemp', 'Gusts {g} km/h · 🌡️ {t}°C', { g: (d.gust != null ? d.gust : '—'), t: d.temp })) + '</div>' +
           '</div>' +
         '</div>' +
-        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" data-pg-align>⚡ ' + _esc(_t('widget.pitch.autoAlign', 'Auto-Align Wind')) + '</button>' +
       '</div>';
   }
 
@@ -546,9 +607,9 @@
     return html + '</div></div>';
   }
 
-  // ─── Tactical advice (mockup drawer shows up to 2 items) ────────
+  // ─── Tactical advice (full-panel parity: derived day advice) ────
   function _renderDrawerAdvice(d) {
-    var list = (d.advice || []).slice(0, 2);
+    var list = (d.advice || []).slice(0, 4);
     var html = '';
     for (var i = 0; i < list.length; i++) {
       var a = list[i];
@@ -581,11 +642,14 @@
       // Compact campsite blueprint canvas
       _renderDrawerCanvas(d) +
 
-      // Manual heading slider (orientation dial)
+      // Manual heading slider (orientation dial) + Auto-Align on the same
+      // row (user request) — the button rotates the tent to the wind's
+      // optimal heading right where the heading is controlled.
       '<div class="pg-slider-strip pg-drawer-orient">' +
         '<span class="pg-slider-label">🔄 ' + _esc(_t('widget.pitch.manual', 'Manual Heading:')) + '</span>' +
         '<input type="range" class="pg-drawer-range" data-pg-rotate min="0" max="359" step="1" value="' + rot + '" aria-label="' + _esc(_t('widget.pitch.angleAria', 'Manual tent heading')) + '">' +
         '<strong class="pg-slider-deg pg-drawer-angle" data-pg-angle>' + rot + '° (' + _windDirName(rot) + ')</strong>' +
+        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn pg-drawer-align" data-pg-align>⚡ ' + _esc(_t('widget.pitch.autoAlign', 'Auto-Align Wind')) + '</button>' +
       '</div>' +
 
       // Generic shelter quick-selector

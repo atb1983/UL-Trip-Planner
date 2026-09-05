@@ -453,6 +453,95 @@ async function runTests() {
     t.assert(body.indexOf('simulador de orientación de tienda') !== -1, 'blueprint aria-label localized');
   });
 
+  await tester.group('tactical-advice accordion is populated (full-panel derived advice parity)', (t) => {
+    // User report: the drawer's 🎯 tactical accordion showed only its header
+    // on calm nights — the old 3-canned wind/rain list produced nothing.
+    // Now the drawer derives the SAME advice the full modal shows (same
+    // thresholds + widget.pitch.adv.* keys) with a settled-night fallback,
+    // so the accordion body is never empty on live weather.
+
+    // (a) Calm live day → accordion shows the settled-night fallback.
+    const calm = {
+      current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 },
+      days: [{ current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 } }]
+    };
+    const sbCalm = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      weatherService: { getWeatherData: function() { return calm; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbCalm.sandbox);
+    const slotCalm = buildMockSlot();
+    slotCalm.innerHTML = sbCalm.sandbox.window.PitchFullTemplate;
+    sbCalm.sandbox.window.mountPitchFull(slotCalm);
+    const calmBody = slotCalm._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(calmBody.indexOf('pg-advice-item') !== -1, 'calm night renders advice items (not an empty body)');
+    t.assert(calmBody.indexOf('Calm night') !== -1, 'calm fallback uses the modal\u2019s calm copy');
+    t.assert(calmBody.indexOf('Settled conditions') !== -1, 'calm description present (EN fallback)');
+
+    // (b) High-wind day → the modal's windHigh advice (severity first).
+    const windy = {
+      current: { wind: 30, windDeg: 90, gust: 48, temp: 2, rain: 0 },
+      days: [{ current: { wind: 30, windDeg: 90, gust: 48, temp: 2, rain: 0 } }]
+    };
+    const sbWind = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      weatherService: { getWeatherData: function() { return windy; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbWind.sandbox);
+    const slotWind = buildMockSlot();
+    slotWind.innerHTML = sbWind.sandbox.window.PitchFullTemplate;
+    sbWind.sandbox.window.mountPitchFull(slotWind);
+    const windBody = slotWind._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(windBody.indexOf('High wind') !== -1, 'windHigh advice surfaces on a gusty night');
+    t.assert(windBody.indexOf('Gust risk') !== -1, 'gustDelta advice surfaces (48 vs 30 km/h)');
+    t.assert(windBody.indexOf('Cold wind-chill') !== -1, 'chill advice surfaces at 2°C + wind (same rule as the full modal)');
+  });
+
+  await tester.group('Auto-Align button sits beside the orient slider strip', (t) => {
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() { return liveWeather(); } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    const orient = body.indexOf('pg-drawer-orient');
+    const align = body.indexOf('data-pg-align');
+    const windbarAlign = body.indexOf('pg-drawer-windbar');
+    t.assert(orient !== -1 && align !== -1, 'orient strip and align button both emitted');
+    t.assert(align > orient, 'Auto-Align emitted inside the orient slider strip (to its right)');
+    t.assert(windbarAlign !== -1 && align > windbarAlign,
+      'Auto-Align no longer sits inside the weather wind bar');
+    t.assert(body.indexOf('pg-drawer-align') !== -1, 'align button carries the drawer-align class');
+  });
+
+  await tester.group('Spanish locale: derived advice + align label reach the drawer', (t) => {
+    const esDict = {
+      'widget.pitch.autoAlign': 'Alinear con el viento',
+      'widget.pitch.adv.calm.title': 'Noche tranquila',
+      'widget.pitch.adv.calm.desc': 'Condiciones estables: un montaje estándar con toda la altura es suficiente.',
+    };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },
+      weatherService: { getWeatherData: function() {
+        return { current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 },
+                 days: [{ current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 } }] };
+      } }
+    });
+    sb.sandbox.window.globalT = function (k) { return esDict[k]; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(body.indexOf('Alinear con el viento') !== -1, 'Auto-Align label localized in the orient strip');
+    t.assert(body.indexOf('Noche tranquila') !== -1, 'derived calm advice localized (Noche tranquila)');
+    t.assert(body.indexOf('Condiciones estables') !== -1, 'derived calm description localized');
+    t.assert(body.indexOf('Calm night') === -1, 'English calm copy does not leak when ES dict wired');
+  });
+
   await tester.group('drawer honors each day\u2019s own moon and drops fabricated canvas labels', (t) => {
     const sb = buildSandbox({
       atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00' }; },

@@ -219,6 +219,13 @@
   border-color: rgba(147, 197, 253, 0.22);
 }
 
+/* Overnight low chip — cold/frost tint distinct from the camp-hour chips. */
+.pg-night-chip--low {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.08);
+  border-color: rgba(56, 189, 248, 0.22);
+}
+
 /* ── Simulator Container ── */
 .pg-sim-container {
   background: #0b1324;
@@ -277,6 +284,11 @@
 .pg-tool-btn {
   min-height: 36px;
   white-space: nowrap;
+  /* width:auto — defeat the legacy unscoped `button { width: 100% }` reset
+     from _buttons.css so the strip buttons (Auto-Align / Layers / Presets)
+     hug their labels instead of stretching across the flex row. */
+  width: auto;
+  flex: 0 0 auto;
 }
 
 .pg-sim-controls .pg-tool-btn {
@@ -1484,11 +1496,27 @@
 /* ── Rotation dial strip ── */
 .pg-drawer-orient {
   margin-top: 0;
+  /* One row: label + slider + angle + ⚡ Auto-Align (the button lives here
+     so the action sits right beside the heading it controls). The slider
+     is the shrinkable member; the button never wraps off the line. */
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.pg-drawer-orient .pg-slider-label,
+.pg-drawer-orient .pg-drawer-angle,
+.pg-drawer-orient .pg-drawer-align {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pg-drawer-orient .pg-drawer-align {
+  margin: 0;
 }
 
 .pg-drawer-range {
   flex: 1;
-  min-width: 100px;
+  min-width: 70px;
   margin: 0;
   padding: 0;
   width: auto;
