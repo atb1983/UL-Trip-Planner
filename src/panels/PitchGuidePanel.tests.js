@@ -305,10 +305,20 @@ const esDict = {
   'widget.pitch.tipsCount': '{n} CONSEJOS',
   'widget.pitch.surf.rocky.label': 'Terreno rocoso',
   'widget.pitch.surf.rocky.ground': 'Granito / grava · estacas con buen agarre',
-  'widget.pitch.surf.rocky.water': '85 m (arroyo alpino)',
+  'widget.pitch.surf.rocky.water': 'Arroyo estacional cerca',
+  'widget.pitch.surf.rocky.waterSub': 'Guía LNT: acampa a 60 m+ de las fuentes de agua',
   'widget.pitch.surf.rocky.tip1': 'Anclajes roca tipo deadman',
   'widget.pitch.canvasAria': 'Plano del campamento: escenario {surface}. {wind}Rumbo de la tienda: {deg} grados.',
   'widget.pitch.canvasAriaWind': 'Viento {dir} {speed}, ráfagas {gust}. ',
+  'widget.pitch.moon.last': 'Cuarto menguante',
+  'widget.pitch.night.wind': 'Viento',
+  'widget.pitch.night.gusts': 'Ráfagas',
+  'widget.pitch.night.temp': 'Temp',
+  'widget.pitch.night.rain': 'Lluvia',
+  'widget.pitch.night.daySum': 'Resumen del día',
+  'widget.pitch.night.campAt': 'Acampada {t}',
+  'widget.pitch.night.morning': 'Amanecer {t}',
+  'widget.pitch.night.moonLabel': 'Luna · {m}',
 };
 const esService = {
   getWeatherData: function () {
@@ -322,6 +332,7 @@ const esSandbox = {
   window: {
     atReadTripDraft: function () { return { origin: 'Real Origin', startDate: '2026-08-22T12:00', durationDays: 1 }; },
     atWxService: function () { return esService; },
+    atComputeLunarPhase: function () { return { phaseName: 'Last Quarter', illumination: 46 }; },
     globalT: function (k) { return esDict[k]; },
     globalRightInspector: { registerPanel: function () {} },
   },
@@ -334,10 +345,26 @@ vm.runInContext(stripEsm(panelSrc), esSandbox);
 const esHtml = esSandbox.window.PitchGuidePanel.getContent();
 assert.ok(esHtml.includes('🪨 Terreno rocoso'), 'surface option label localized (Terreno rocoso)');
 assert.ok(esHtml.includes('Día 1'), 'itinerary day label localized (Día 1)');
-assert.ok(esHtml.includes('85 m (arroyo alpino)'), 'env water value localized');
+assert.ok(esHtml.includes('Arroyo estacional cerca'), 'env water value localized');
+assert.ok(esHtml.includes('Guía LNT: acampa a 60 m+'), 'env water sub is LNT guidance, not a measured claim');
 assert.ok(esHtml.includes('Granito / grava'), 'staking ground pill localized');
 assert.ok(esHtml.includes('Anclajes roca tipo deadman'), 'scenario tactical tip localized');
 assert.ok(esHtml.includes('CONSEJOS'), 'advice count localized');
 assert.ok(esHtml.includes('Plano del campamento: escenario Terreno rocoso.'), 'blueprint aria summary localized');
+assert.ok(esHtml.includes('Cuarto menguante 46%') && !esHtml.includes('Last Quarter'),
+  'moon phase name localized (Cuarto menguante, not Last Quarter)');
+assert.ok(esHtml.includes('Resumen del día') && esHtml.includes('pg-night-chip'),
+  'day card shows the night block with a labeled time tag');
+assert.ok(esHtml.includes('Viento') && esHtml.includes('Lluvia') && esHtml.includes('Temp'),
+  'night chips spell out what the icons mean (Wind/Temp/Rain localized)');
+assert.ok(esHtml.includes('74/100'), 'itinerary pill aggregates the six quality metrics (74/100, got ' +
+  (esHtml.match(/pg-day-score[^>]*>([\d]+)\/100/) || ['', '?'])[1] + ')');
+const fv = [];
+let fm;
+const fmRe = /pg-factor-val">(\d+)%</g;
+while ((fm = fmRe.exec(esHtml)) !== null) fv.push(Number(fm[1]));
+assert.ok(fv.length === 6, 'six factor bars rendered (' + fv.join(',') + ')');
+const fAvg = Math.round(fv.reduce((a, b) => a + b, 0) / fv.length);
+assert.ok(fAvg === 74, 'factor bars average equals the pill (74, got ' + fAvg + ')');
 
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

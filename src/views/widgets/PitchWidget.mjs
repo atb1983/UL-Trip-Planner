@@ -333,6 +333,11 @@
     else if (d.moonIllum != null && d.moonIllum > 65) score -= 5;
     if (d.temp < 0) score -= 15;
     else if (d.temp < 5) score -= 8;
+    // Hot-night penalty (sleep quality): a warm night in a tent is never a
+    // perfect pitch — >28°C already costs comfort, >36°C is oppressive.
+    if (d.temp > 36) score -= 22;
+    else if (d.temp > 32) score -= 14;
+    else if (d.temp > 28) score -= 7;
     return Math.max(15, Math.min(100, Math.round(score)));
   }
 
