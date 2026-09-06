@@ -171,7 +171,25 @@
     + '.ne-loading::before{content:"";width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 12px rgba(6,182,212,0.75);animation:ne-loading-pulse 1.2s ease-in-out infinite}'
     + '@keyframes ne-loading-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}'
     + '@media (max-width:420px){.ne-hero{padding:14px 14px 16px;min-height:104px}.ne-medal{width:48px;height:48px;font-size:23px}.ne-hero-name{font-size:14px}.ne-next{padding:8px 10px}.ne-next-tile{width:34px;height:34px}}'
-    + '@media (prefers-reduced-motion:reduce){.ne-hero .ne-hero-scene,.ne-hero .ne-hero-scene::before,.ne-hero .ne-hero-scene::after,.ne-hero-stars,.ne-mini-visual,.ne-next-tile,.ne-loading::before{animation:none!important;transform:none!important}.ne-hero,.ne-next,.ne-mini,.ne-medal,.ne-next-tile,.ne-mini-visual{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.ne-hero .ne-hero-scene,.ne-hero .ne-hero-scene::before,.ne-hero .ne-hero-scene::after,.ne-hero-stars,.ne-mini-visual,.ne-next-tile,.ne-loading::before{animation:none!important;transform:none!important}.ne-hero,.ne-next,.ne-mini,.ne-medal,.ne-next-tile,.ne-mini-visual{transition:none!important}}'
+    // ── Observation targets section ──
+    + '.ne-obs-section{display:block;margin-top:8px}'
+    + '.ne-obs-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}'
+    + '.ne-obs-controls{display:flex;align-items:center;gap:6px}'
+    + '.ne-toggle{display:flex;gap:2px}'
+    + '.ne-toggle-btn{font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer}'
+    + '.ne-toggle-btn.active{background:rgba(255,255,255,0.08);color:var(--text-secondary,#94a3b8)}'
+    + '.ne-obs-preset{font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer}'
+    + '.ne-obs-preset.active{background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8)}'
+    + '.ne-obs-row{position:relative;display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px}'
+    + '.ne-obs-trigger{position:relative;flex:0 0 auto;font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer}'
+    + '.ne-obs-trigger:hover{background:rgba(255,255,255,0.06);color:var(--text-primary,#f8fafc)}'
+    + '.ne-obs-popover{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;min-width:160px;padding:6px;background:rgba(15,23,42,0.98);border:1px solid rgba(255,255,255,0.12);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.4)}'
+    + '.ne-obs-trigger.open .ne-obs-popover{display:block}'
+    + '.ne-obs-popover a,.ne-obs-popover button{display:flex;align-items:center;gap:6px;width:100%;padding:5px 7px;border-radius:5px;color:var(--text-secondary,#94a3b8);font-size:8px;font-weight:800;text-decoration:none;background:transparent;border:none;cursor:pointer;text-align:left}'
+    + '.ne-obs-popover a:hover,.ne-obs-popover button:hover{background:rgba(255,255,255,0.06);color:var(--text-primary,#f8fafc)}'
+    + '.ne-obs-popover a strong,.ne-obs-popover button strong{color:var(--accent,#06b6d4);font-weight:800}'
+    + '.ne-obs-popover .ne-obs-divider{height:1px;background:rgba(255,255,255,0.06);margin:3px 5px}';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🔭', 'Near Events', null, {
@@ -213,10 +231,16 @@
       '<div class="ne-obs-section" data-bind="ne-obs-section" style="display:none;">' +
         '<div class="ne-obs-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
           '<span style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);">Observation targets</span>' +
-          '<span class="ne-obs-presets" style="display:flex;gap:4px;">' +
-            '<button class="ne-obs-preset active" data-preset="naked-eye" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);cursor:pointer;">Naked eye</button>' +
-            '<button class="ne-obs-preset" data-preset="binoculars" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;">Binoculars</button>' +
-            '<button class="ne-obs-preset" data-preset="telescope" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;">Telescope</button>' +
+          '<span class="ne-obs-controls" style="display:flex;align-items:center;gap:6px;">' +
+            '<span class="ne-toggle" style="display:flex;gap:2px;">' +
+              '<button class="ne-toggle-btn active" data-mode="now" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.08);color:var(--text-secondary,#94a3b8);cursor:pointer;">Now</button>' +
+              '<button class="ne-toggle-btn" data-mode="tonight" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;">Tonight</button>' +
+            '</span>' +
+            '<span class="ne-obs-presets" style="display:flex;gap:2px;">' +
+              '<button class="ne-obs-preset active" data-preset="naked-eye" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);cursor:pointer;">Naked eye</button>' +
+              '<button class="ne-obs-preset" data-preset="binoculars" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;">Binoculars</button>' +
+              '<button class="ne-obs-preset" data-preset="telescope" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;">Telescope</button>' +
+            '</span>' +
           '</span>' +
         '</div>' +
         '<div class="ne-obs-list" data-bind="ne-obs-list" role="list" style="display:flex;flex-direction:column;gap:6px;">' +
@@ -388,7 +412,7 @@
     return CATEGORY_PRIORITY[type] != null ? CATEGORY_PRIORITY[type] : 99;
   }
 
-  function _renderObservationTargets(slotEl, fetchLoc, preset) {
+  function _renderObservationTargets(slotEl, fetchLoc, preset, mode) {
     if (!slotEl) return;
     var obsSectionEl = slotEl.querySelector('[data-bind="ne-obs-section"]');
     var obsListEl = slotEl.querySelector('[data-bind="ne-obs-list"]');
@@ -400,6 +424,24 @@
           typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
         enriched = window.AstroEventsService.getEnrichedSkyData(fetchLoc);
       }
+
+      var utcTimestamp = Math.floor(Date.now() / 1000);
+      if (mode === 'tonight') {
+        try {
+          if (typeof window !== 'undefined' && window.ObservationMath &&
+              typeof window.ObservationMath.getNextDarkWindow === 'function') {
+            var darkWindow = window.ObservationMath.getNextDarkWindow(fetchLoc.lat, fetchLoc.lon, Math.floor(Date.now() / 1000));
+            if (darkWindow && darkWindow.start && darkWindow.end) {
+              utcTimestamp = Math.floor((darkWindow.start + darkWindow.end) / 2);
+            } else {
+              var tonightMidnight = new Date();
+              tonightMidnight.setHours(0, 0, 0, 0);
+              utcTimestamp = Math.floor(tonightMidnight.getTime() / 1000) + 12 * 3600;
+            }
+          }
+        } catch (_) {}
+      }
+
       var recs = [];
       if (typeof window !== 'undefined' && window.ObservationMath &&
           typeof window.ObservationMath.buildObservationRecommendations === 'function') {
@@ -408,6 +450,7 @@
           lon: fetchLoc.lon,
           preset: preset || 'naked-eye',
           enriched: enriched,
+          utcTimestamp: utcTimestamp,
           limit: 5
         });
       }
@@ -442,6 +485,14 @@
                 '</div>' +
                 '<span style="font-size:7px;font-weight:800;color:var(--text-secondary,#94a3b8);">' + score + '%</span>' +
               '</div>' +
+            '</div>' +
+            '<button class="ne-obs-trigger" type="button" data-target="' + _esc(ob.displayName || ob.name) + '" data-lat="' + _esc(String(fetchLoc.lat)) + '" data-lon="' + _esc(String(fetchLoc.lon)) + '">Open ▾</button>' +
+            '<div class="ne-obs-popover">' +
+              '<a href="https://theskylive.com/planetarium?lat=' + _esc(String(fetchLoc.lat)) + '&lng=' + _esc(String(fetchLoc.lon)) + '&date=' + _esc(new Date().toISOString().slice(0,10)) + '" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>' +
+              '<a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>' +
+              '<div class="ne-obs-divider"></div>' +
+              '<button type="button">📅 <strong>Add to Calendar</strong></button>' +
+              '<button type="button">🔔 <strong>Set Reminder</strong></button>' +
             '</div>' +
           '</div>';
         }
@@ -987,68 +1038,8 @@
       }
 
       // Observation targets (catalog-based recommendations).
-      var obsSectionEl = slotEl.querySelector('[data-bind="ne-obs-section"]');
-      var obsListEl = slotEl.querySelector('[data-bind="ne-obs-list"]');
-      if (obsSectionEl && obsListEl) {
-        try {
-          var enrichedForObs = null;
-          if (typeof window !== 'undefined' && window.AstroEventsService &&
-              typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
-            enrichedForObs = window.AstroEventsService.getEnrichedSkyData(fetchLoc);
-          }
-          var obsRecs = [];
-          if (typeof window !== 'undefined' && window.ObservationMath &&
-              typeof window.ObservationMath.buildObservationRecommendations === 'function') {
-            obsRecs = window.ObservationMath.buildObservationRecommendations({
-              lat: fetchLoc.lat,
-              lon: fetchLoc.lon,
-              preset: 'naked-eye',
-              enriched: enrichedForObs,
-              limit: 5
-            });
-          }
-          if (obsRecs.length > 0) {
-            obsSectionEl.style.display = 'block';
-            var obsHtml = '';
-            for (var oi = 0; oi < obsRecs.length; oi++) {
-              var ob = obsRecs[oi];
-              var vis = ob.visibilityScore || {};
-              var band = vis.band || 'moderate';
-              var score = vis.score != null ? vis.score : 0;
-              var typeLabel = ob.type === 'planet' ? 'Planet' : (ob.type === 'galaxy' ? 'Galaxy' : (ob.type === 'nebula' ? 'Nebula' : (ob.type === 'star' ? 'Star' : ob.type)));
-              var metaParts = [];
-              if (ob._alt != null) metaParts.push('Alt ' + Math.round(ob._alt) + '°');
-              if (ob._az != null) metaParts.push('Az ' + Math.round(ob._az) + '°');
-              if (ob.magnitude != null) metaParts.push(ob.magnitude + ' mag');
-              if (ob._airmass != null && ob._airmass < 99) metaParts.push('Airmass ' + ob._airmass.toFixed(1));
-              metaParts.push(typeLabel + (ob.constellation ? ' · ' + ob.constellation : ''));
-              obsHtml += '<div class="ne-obs-row" style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px;">' +
-                '<span style="font-size:14px;flex:0 0 auto;">' + (ob.emoji || '✨') + '</span>' +
-                '<div style="flex:1;min-width:0;">' +
-                  '<div style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(ob.displayName || ob.name) + '</div>' +
-                  '<div style="font-size:8px;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(metaParts.join(' · ')) + '</div>' +
-                  '<div style="display:inline-flex;align-items:center;gap:3px;margin-top:2px;">' +
-                    '<span style="font-size:7px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
-                    '<div style="width:28px;height:2px;background:rgba(255,255,255,0.08);border-radius:1px;overflow:hidden;">' +
-                      '<div style="width:' + score + '%;height:100%;border-radius:1px;background:' +
-                        (band === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)' :
-                         band === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)' :
-                         band === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' :
-                         'linear-gradient(90deg,#ef4444,#f87171)') + '"></div>' +
-                    '</div>' +
-                    '<span style="font-size:7px;font-weight:800;color:var(--text-secondary,#94a3b8);">' + score + '%</span>' +
-                  '</div>' +
-                '</div>' +
-              '</div>';
-            }
-            obsListEl.innerHTML = obsHtml;
-          } else {
-            obsSectionEl.style.display = 'none';
-          }
-        } catch (_) {
-          if (obsSectionEl) obsSectionEl.style.display = 'none';
-        }
-      }
+      _renderObservationTargets(slotEl, fetchLoc, 'naked-eye', 'now');
+
       // Hero medal parallax: subtle tilt toward the cursor inside the widget.
       slotEl.__neListeners = slotEl.__neListeners || [];
       var heroEl = slotEl.querySelector('.ne-hero');
@@ -1071,6 +1062,26 @@
         slotEl.__neListeners.push({ el: heroEl, type: 'mousemove', fn: moveHandler });
         slotEl.__neListeners.push({ el: heroEl, type: 'mouseleave', fn: leaveHandler });
       }
+      // Observation mode toggle (Now / Tonight).
+      var modeButtons = slotEl.querySelectorAll('.ne-toggle-btn');
+      var currentMode = 'now';
+      for (var mi = 0; mi < modeButtons.length; mi++) {
+        (function (btn) {
+          var mode = btn.getAttribute('data-mode') || 'now';
+          var clickHandler = function () {
+            if (mode === currentMode) return;
+            currentMode = mode;
+            for (var mj = 0; mj < modeButtons.length; mj++) {
+              modeButtons[mj].classList.toggle('active', modeButtons[mj] === btn);
+              modeButtons[mj].style.background = modeButtons[mj] === btn ? 'rgba(255,255,255,0.08)' : 'transparent';
+              modeButtons[mj].style.color = modeButtons[mj] === btn ? 'var(--text-secondary,#94a3b8)' : 'var(--text-tertiary,#64748b)';
+            }
+            _renderObservationTargets(slotEl, fetchLoc, currentPreset, currentMode);
+          };
+          btn.addEventListener('click', clickHandler);
+          slotEl.__neListeners.push({ el: btn, type: 'click', fn: clickHandler });
+        })(modeButtons[mi]);
+      }
       // Observation preset buttons (naked-eye / binoculars / telescope).
       var presetButtons = slotEl.querySelectorAll('.ne-obs-preset');
       var currentPreset = 'naked-eye';
@@ -1085,11 +1096,45 @@
               presetButtons[pj].style.background = presetButtons[pj] === btn ? 'rgba(255,255,255,0.08)' : 'transparent';
               presetButtons[pj].style.color = presetButtons[pj] === btn ? 'var(--text-secondary,#94a3b8)' : 'var(--text-tertiary,#64748b)';
             }
-            _renderObservationTargets(slotEl, fetchLoc, currentPreset);
+            _renderObservationTargets(slotEl, fetchLoc, currentPreset, currentMode);
           };
           btn.addEventListener('click', clickHandler);
           slotEl.__neListeners.push({ el: btn, type: 'click', fn: clickHandler });
         })(presetButtons[pi]);
+      }
+
+      // Observation target popover toggle.
+      var obsTriggers = slotEl.querySelectorAll('.ne-obs-trigger');
+      for (var ti = 0; ti < obsTriggers.length; ti++) {
+        (function (trigger) {
+          var clickHandler = function (e) {
+            e.stopPropagation();
+            var popover = trigger.querySelector('.ne-obs-popover');
+            if (!popover) return;
+            var isOpen = trigger.classList.contains('open');
+            if (isOpen) {
+              trigger.classList.remove('open');
+            } else {
+              for (var t2 = 0; t2 < obsTriggers.length; t2++) {
+                obsTriggers[t2].classList.remove('open');
+              }
+              trigger.classList.add('open');
+            }
+          };
+          trigger.addEventListener('click', clickHandler);
+          slotEl.__neListeners.push({ el: trigger, type: 'click', fn: clickHandler });
+        })(obsTriggers[ti]);
+      }
+
+      // Close observation popovers when clicking outside the widget.
+      var outsideHandler = function () {
+        for (var t3 = 0; t3 < obsTriggers.length; t3++) {
+          obsTriggers[t3].classList.remove('open');
+        }
+      };
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('click', outsideHandler);
+        slotEl.__neListeners.push({ el: document, type: 'click', fn: outsideHandler });
       }
 
       // A full render pass completed — record location + locale so a
