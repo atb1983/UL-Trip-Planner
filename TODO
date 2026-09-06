@@ -1,41 +1,12 @@
 
 Active trip -> Sidebar make it collapsable
 
-this is not using our uniform temp color grading <div class="td-env-status-row">
-        <span class="td-env-fresh-dot" aria-hidden="true"></span>
-        <span class="td-env-fresh-text" data-bind="env-fresh-text">Cached · My Location · Updated just now</span>
-        <!-- Color-graded trip-window temp range (user request): the
-             min/max are accented (cool blue min / warm-to-red max) in
-             their own span so the status line never ellipsizes them away.
-             Filled by tdEnvRenderFreshness (innerHTML of safe numbers). -->
-        <span class="td-env-fresh-temps" data-bind="env-fresh-temps"><span class="td-env-fresh-sep-dot" aria-hidden="true">·</span><span class="td-env-fresh-temp td-env-fresh-min warm">24°</span><span class="td-env-fresh-sep" aria-hidden="true">–</span><span class="td-env-fresh-temp td-env-fresh-max warm">24°C</span></span>
-        <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
-      </div>
-
-
-this needs a confirmation dialog of the change and a toast afterwards . <div class="td-env-actions" id="td-env-actions">
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
-        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
-          <span class="td-env-pill-val" data-bind="env-best-depart">07:13</span>
-        </span>
-      </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time">
-        <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
-        <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended return</span>
-          <span class="td-env-pill-val" data-bind="env-best-arrive">09:37</span>
-        </span>
-      </button>
-    </div>
 
 
     - Make the header of the widgets (nromal once) that toggle the collapsable/expandable
 
 
-    - Inspiration config if a plugin is not enabled (i.e. in map. we need to disable teh insipration ideas for that uses that plugin i.e. 🗺️ Routes
-Revisit routes you drew and saved from the Map panel.)
+  
 
 
-
+                            qw2
