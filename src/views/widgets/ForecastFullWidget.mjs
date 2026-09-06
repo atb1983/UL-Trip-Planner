@@ -292,16 +292,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
   }
 
+  // Temperature grade: delegates to the canonical ForecastWidget._tempGradeClass
+  // (exposed as window.forecastTempGrade). No inline fallback — the canonical
+  // is loaded before this widget at runtime.
   function _tempGrade(t) {
     if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
       return window.forecastTempGrade(t);
     }
-    if (typeof t !== 'number' || !isFinite(t)) return 'mild';
-    if (t <= 0) return 'freezing';
-    if (t <= 10) return 'cold';
-    if (t <= 20) return 'mild';
-    if (t <= 30) return 'warm';
-    return 'hot';
+    return 'mild';
   }
 
   function getHomeLocation() {

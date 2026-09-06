@@ -37,33 +37,16 @@
  */
 function _resolveHomeCoords() {
   var out = { lat: null, lon: null, name: '' };
-  if (typeof window === 'undefined' || !window.localStorage) return out;
   try {
-    var coordRaw = window.localStorage.getItem('user_location_coords');
-    if (coordRaw) {
-      var coord = JSON.parse(coordRaw);
-      if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
-        out.lat = coord.lat;
-        out.lon = coord.lon;
-      }
+    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    if (loc) {
+      out.lat = loc.lat;
+      out.lon = loc.lon;
+      out.name = loc.name || '';
     }
-    var nameRaw = window.localStorage.getItem('user_location_name');
-    if (nameRaw) out.name = String(nameRaw);
-    if (out.lat !== null && out.name) return out;
-  } catch (_) { /* fall through to legacy */ }
-  if (out.lat === null) {
-    try {
-      var locRaw = window.localStorage.getItem('td_home_location');
-      if (locRaw) {
-        var loc = JSON.parse(locRaw);
-        if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
-          out.lat = loc.lat;
-          out.lon = loc.lon;
-          if (!out.name) out.name = loc.city || loc.name || '';
-        }
-      }
-    } catch (_) { /* swallow */ }
-  }
+  } catch (_) {}
   return out;
 }
 
@@ -110,8 +93,10 @@ function _computeSunTimes(lat, lon, optDate) {
   try {
     var d = (optDate instanceof Date && !isNaN(optDate)) ? optDate : new Date();
     var rad = Math.PI / 180;
-    var start = new Date(d.getFullYear(), 0, 0);
-    var dayOfYear = Math.floor((d - start) / 86400000);
+    var dayOfYear = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.dayOfYear === 'function')
+      ? window.TripTimeAdvisor.dayOfYear(d)
+      : Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
     // Solar declination
     var decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
     var latRad = lat * rad;
@@ -373,21 +358,38 @@ function _clockPrefIs24h() {
   } catch (_) { return true; }
 }
 
-// Format a sunrise/sunset time ('7:51 AM') for the weather pill. 24h mode
-// matches the footer clock (zero-padded '07:51'); 12h mode keeps the
-// compact '7:51' the pill has always shown (no AM/PM to stay narrow).
+// Format a sunrise/sunset time ('7:51 AM') for the weather pill. Routes
+// through TripTimeAdvisor.TimeFormat so it follows the footer clock's
+// 12h/24h preference.
 function _formatSunDisplay(raw) {
-  var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(raw || '').trim());
-  if (!m) return String(raw || '');
-  var h = parseInt(m[1], 10);
-  var mm = m[2];
-  var ampm = m[3] ? m[3].toUpperCase() : '';
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+        typeof window.TripTimeAdvisor.TimeFormat.formatHours === 'function') {
+      var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(raw || '').trim());
+      if (m) {
+        var h = parseInt(m[1], 10);
+        var mins = parseInt(m[2], 10);
+        if (m[3]) {
+          if (m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
+          if (m[3].toUpperCase() === 'AM' && h === 12) h = 0;
+        }
+        return window.TripTimeAdvisor.TimeFormat.formatHM(h, mins);
+      }
+      return String(raw || '');
+    }
+  } catch (_) { /* fallback to legacy inline logic */ }
+  var m2 = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(raw || '').trim());
+  if (!m2) return String(raw || '');
+  var h2 = parseInt(m2[1], 10);
+  var mm = m2[2];
+  var ampm = m2[3] ? m2[3].toUpperCase() : '';
   if (_clockPrefIs24h()) {
-    if (ampm === 'PM' && h !== 12) h += 12;
-    if (ampm === 'AM' && h === 12) h = 0;
-    return String(h).padStart(2, '0') + ':' + mm;
+    if (ampm === 'PM' && h2 !== 12) h2 += 12;
+    if (ampm === 'AM' && h2 === 12) h2 = 0;
+    return String(h2).padStart(2, '0') + ':' + mm;
   }
-  return h + ':' + mm;
+  return h2 + ':' + mm;
 }
 
 // Fill the pill's sunrise/sunset readouts (icon + time + tooltip). Runs on
@@ -692,25 +694,11 @@ if (typeof window !== 'undefined') {
   };
 
   const _resolveHomeCoordsName = function () {
-    if (typeof window === 'undefined' || !window.localStorage) return '';
     try {
-      var coordRaw = window.localStorage.getItem('user_location_coords');
-      if (coordRaw) {
-        var coord = JSON.parse(coordRaw);
-        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
-          var nameRaw = window.localStorage.getItem('user_location_name');
-          if (nameRaw) return String(nameRaw);
-        }
-      }
-    } catch (_) {}
-    try {
-      var locRaw = window.localStorage.getItem('td_home_location');
-      if (locRaw) {
-        var loc = JSON.parse(locRaw);
-        if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
-          return loc.city || loc.name || '';
-        }
-      }
+      var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+        ? window.globalLocationStore.getHomeLocationFlat()
+        : null;
+      if (loc && loc.name) return String(loc.name);
     } catch (_) {}
     return '';
   };
@@ -718,16 +706,12 @@ if (typeof window !== 'undefined') {
   // Best-effort location hint for the no-location banner: the reverse-geocoded
   // name if available, otherwise a formatted "lat, lon" from cached coords.
   const _resolveLocationHint = function () {
-    var name = _resolveHomeCoordsName();
-    if (name) return { text: name, geocoded: true };
     try {
-      var coordRaw = window.localStorage.getItem('user_location_coords');
-      if (coordRaw) {
-        var coord = JSON.parse(coordRaw);
-        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
-          return { text: coord.lat.toFixed(4) + ', ' + coord.lon.toFixed(4), geocoded: false };
-        }
-      }
+      var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+        ? window.globalLocationStore.getHomeLocationFlat()
+        : null;
+      if (loc && loc.name) return { text: loc.name, geocoded: true };
+      if (loc && typeof loc.lat === 'number') return { text: loc.lat.toFixed(4) + ', ' + (loc.lon || 0).toFixed(4), geocoded: false };
     } catch (_) {}
     return null;
   };
@@ -2244,6 +2228,11 @@ function globalMountFooter(container) {
     try {
       const pill = container ? container.querySelector('#footer-datetime') : null;
       if (!pill || typeof pill.addEventListener !== 'function') return;
+      // Each mode-change render replaces the pill node, so callers re-invoke
+      // this after every render — guard per node so re-wiring on the SAME
+      // node can never stack duplicate listeners.
+      if (typeof pill.getAttribute === 'function' && pill.getAttribute('data-td-clock-wired') === '1') return;
+      if (typeof pill.setAttribute === 'function') pill.setAttribute('data-td-clock-wired', '1');
       const apply = function () {
         const use24 = !_footerClockIs24h();
         _footerClockSet24h(use24);
@@ -2546,6 +2535,9 @@ function globalMountFooter(container) {
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(function (mode) {
       render(mode);
+      // render() replaces the #footer-datetime node, which drops the
+      // click/keydown toggle — re-wire on the fresh pill every time.
+      _wireFooterClockToggle();
       _refreshFooterClock();
     });
   }

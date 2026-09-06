@@ -1204,16 +1204,19 @@
   }
 
   function _haversineKm(lat1, lon1, lat2, lon2) {
-    var fx = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.haversineKm) || function (la1, lo1, la2, lo2) {
-      var R = 6371;
-      var dLat = (la2 - la1) * Math.PI / 180;
-      var dLon = (lo2 - lo1) * Math.PI / 180;
-      var q = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-        + Math.cos(la1 * Math.PI / 180) * Math.cos(la2 * Math.PI / 180)
-        * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      return R * 2 * Math.atan2(Math.sqrt(q), Math.sqrt(1 - q));
-    };
-    return fx(lat1, lon1, lat2, lon2);
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+        return window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2);
+      }
+    } catch (_) {}
+    // Last-resort inline fallback.
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+      + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+      * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
   // ── Geocode via Nominatim and fly the map to the result ──

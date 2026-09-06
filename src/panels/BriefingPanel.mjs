@@ -107,8 +107,13 @@ function _brFormatLocation(value, fallback) {
   return s;
 }
 
-// Simple haversine for distance display
+// Simple haversine for distance display — delegates to RouteUiHelpers.
 function _brHaversineKm(lat1, lon1, lat2, lon2) {
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+      return window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2);
+    }
+  } catch (_) {}
   var R = 6371;
   var toRad = function (deg) { return deg * Math.PI / 180; };
   var dLat = toRad(lat2 - lat1);

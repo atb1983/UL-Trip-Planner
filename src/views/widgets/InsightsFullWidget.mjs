@@ -142,26 +142,12 @@
   }
 
   function _pitchScoreFor(wind, rain, temp, illum) {
-    if (typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
-      try {
-        var viaBridge = window._computePitchScore({ windSpeed: Math.round(wind), rain: Math.round(rain), temp: Math.round(temp), moonIllum: illum });
-        if (typeof viaBridge === 'number' && isFinite(viaBridge)) return viaBridge;
-      } catch (_) { /* local copy below */ }
-    }
-    var score = 100;
-    if (wind > 25) score -= Math.min(30, (wind - 25) * 2);
-    else if (wind > 15) score -= 8;
-    if (rain > 50) score -= 20;
-    else if (rain > 30) score -= 10;
-    else if (rain > 15) score -= 4;
-    if (illum != null && illum > 85) score -= 12;
-    else if (illum != null && illum > 65) score -= 5;
-    if (temp < 0) score -= 15;
-    else if (temp < 5) score -= 8;
-    if (temp > 36) score -= 22;
-    else if (temp > 32) score -= 14;
-    else if (temp > 28) score -= 7;
-    return Math.max(15, Math.min(100, Math.round(score)));
+    try {
+      if (typeof window !== 'undefined' && window._computePitchScore && typeof window._computePitchScore === 'function') {
+        return window._computePitchScore({ windSpeed: wind, rain: rain, temp: temp, moonIllum: illum });
+      }
+    } catch (_) {}
+    return 100;
   }
 
   function _pitchWorstNight(wData, illum, aggWind, aggRain, aggTemp) {
@@ -393,15 +379,9 @@
     '</div>';
   }
 
-  // Providers format feels-like as a string ("-8°C") — parse the number
-  // out so cold advisories fire in demo/live data alike (NaN would
-  // silently drop every temperature advisory). Mirrors the compact widget.
-  function parseFeel(raw) {
-    if (raw == null) return null;
-    if (typeof raw === 'number') return Math.round(raw);
-    var n = parseFloat(String(raw));
-    return isNaN(n) ? null : Math.round(n);
-  }
+  // Providers format feels-like as a string ("-8°C") — the canonical
+  // window.parseFeel helper parses it so cold advisories fire in demo/live
+  // data alike (NaN would silently drop every temperature advisory).
 
   // Canonical severity classifier — mirrors the compact widget. Keep in
   // sync with advisorySeverity in InsightsWidget.mjs.
@@ -437,8 +417,7 @@
       var cur = wData.current;
       var wind = cur.wind != null ? parseInt(cur.wind, 10) : 0;
       var temp = cur.temp != null ? Math.round(cur.temp) : null;
-      var feel = parseFeel(cur.feel);
-      if (feel == null) feel = temp;
+      var feel = window.parseFeel ? window.parseFeel(cur.feel, temp) : temp;
       var tempMin = cur.tempMin != null ? Math.round(cur.tempMin) : null;
       var tempMax = cur.tempMax != null ? Math.round(cur.tempMax) : temp;
       var rain = cur.rain != null ? parseInt(cur.rain, 10) : 0;

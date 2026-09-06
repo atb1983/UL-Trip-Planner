@@ -927,6 +927,46 @@ async function runTests() {
     t.assert(ctx.calls.wire === 1, 'active trip → atWireHeroWeather called once (weather opens the briefing)');
   });
 
+  // Regression (user report): the dashboard hero's compact chips hint
+  // (#dw-chips-hint) stayed stuck on its "Loading…" placeholder when no
+  // trip was active. The hover rule
+  // (.dashboard-hero-card:not(:hover):not(:focus-within) .dw-chips-hint
+  // { display:flex }) overrides the UA's [hidden] { display:none }, so the
+  // no-trip branch's hidden=true was never visually applied — same failure
+  // the telemetry capsule / ul-cta already guard with a [hidden] re-assert
+  // (B10 pattern).
+  await tester.group('Hero chips hint: hidden without an active trip, revealed only once it carries real content', (t) => {
+    // Static: template ships the hint hidden; CSS re-asserts [hidden].
+    t.assert(/id="dw-chips-hint" aria-hidden="true" hidden/.test(mjsSrc),
+      'hero template ships #dw-chips-hint with hidden so no-trip loads never flash the Loading placeholder');
+    t.assert(/\.dw-chips-hint\[hidden\]/.test(htmlSrc),
+      'dashboard CSS re-asserts [hidden] (hover rule sets display:flex, which overrides the hidden attr)');
+
+    const runHintMount = (opts) => {
+      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+      // The dashboard mirrors the canonical TripSummaryChips row only when
+      // the shared component is present — stub it so the active branch
+      // hydrates the chips + hint (same shape the AT hero relies on).
+      sb.sandbox.window.TripSummaryChips = { syncChips: function () {} };
+      if (opts.draft) {
+        sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(opts.draft));
+      }
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.globalMountDashboardView(sb.canvas);
+      return sb.canvas.querySelector('#dw-chips-hint');
+    };
+
+    // No active trip → hint stays hidden (never shows "Loading…").
+    const noTripHint = runHintMount({ draft: null });
+    t.assert(noTripHint !== null, 'hint element is present in the hero');
+    t.assert(noTripHint.hidden === true, 'no active trip → hint stays hidden (got hidden=' + noTripHint.hidden + ')');
+
+    // Active trip → hint revealed (its placeholder was replaced with content).
+    const activeTripHint = runHintMount({ draft: { origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T06:00' } });
+    t.assert(activeTripHint !== null, 'hint element is present in the hero (active trip)');
+    t.assert(activeTripHint.hidden === false, 'active trip → hint shown once hydrated');
+  });
+
   // Regression: the capsule timer must TICK on the dashboard. It was
   // hydrated ONCE — after a reload the elapsed value froze while the AT
   // view's own 1s interval kept running there (user report: "close the

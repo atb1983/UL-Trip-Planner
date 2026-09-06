@@ -1020,14 +1020,13 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
     // temperature, not by position. 'mild' maps to no class (neutral).
     var atfTempGrade = function (t) {
       if (typeof t !== 'number' || !isFinite(t)) return '';
-      var g = null;
-      if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
-        try { g = window.forecastTempGrade(t); } catch (_) { g = null; }
-      }
-      if (!g) {
-        g = t <= 0 ? 'freezing' : (t <= 10 ? 'cold' : (t <= 20 ? 'mild' : (t <= 30 ? 'warm' : 'hot')));
-      }
-      return g === 'mild' ? '' : g;
+      try {
+        var g = (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function')
+          ? window.forecastTempGrade(t)
+          : null;
+        if (!g) return '';
+        return g === 'mild' ? '' : g;
+      } catch (_) { return ''; }
     };
     var hiGrade = atfTempGrade(hi);
     var loGrade = atfTempGrade(lo);
@@ -1929,11 +1928,15 @@ function mountActiveTripFull(slotEl, props) {
           '</div>' +
 
           // Add moment input
-          '<div style="display:flex; gap:6px; margin-top:4px;">' +
+          // margin:0 + width:auto neutralize the legacy unscoped `_forms.css`
+          // `input, select, button { width:100%; margin-top:10px }` + `button
+          // { margin-top:25px }` leak, which otherwise stretches the + Add
+          // full-width and pushes it 15px below the input inside this flex row.
+          '<div style="display:flex; align-items:center; gap:6px; margin-top:4px;">' +
             '<input type="text" id="atf-ql-input" placeholder="Log a moment..." ' +
-              'style="flex:1; min-width:0; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit;" />' +
+              'style="flex:1; min-width:0; margin:0; width:auto; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit; box-sizing:border-box;" />' +
             '<button type="button" id="atf-ql-add" ' +
-              'style="flex-shrink:0; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer;">+ Add</button>' +
+              'style="flex-shrink:0; margin:0; width:auto; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer; box-sizing:border-box;">+ Add</button>' +
           '</div>' +
 
           // Open full journal CTA
@@ -2129,11 +2132,16 @@ function mountActiveTripFull(slotEl, props) {
     }
     if (qlOpenBtn && qlOpenBtn.addEventListener) {
       qlOpenBtn.addEventListener('click', function () {
-        // Switch to journal rail tab / open the journal panel
-        if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openPanel === 'function') {
-          try { window.globalRightInspector.openPanel('journal'); } catch (_) {}
-        } else if (typeof window !== 'undefined' && typeof window.atRoutePanelToSideInspector === 'function') {
-          try { window.atRoutePanelToSideInspector('journal'); } catch (_) {}
+        // Open the full journal panel — canonical AT path is globalShowPanel
+        // (same call the ActiveTripView "Add notes" hint uses; it routes to
+        // the inline journal side panel or the journal FullWidget bridge).
+        // globalRightInspector.openPanel is NOT part of that API, so never
+        // rely on it.
+        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+          try { window.globalShowPanel('journal', { tool: true, opener: qlOpenBtn }); return; } catch (_) {}
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel('journal'); } catch (_) {}
         }
       });
     }

@@ -36,6 +36,44 @@ var TripTimeAdvisor = (function () {
     return h12 + ':' + (m < 10 ? '0' + m : m) + ' ' + ampm;
   }
 
+  // ── TimeFormat — single source of truth for app-wide time formatting ──
+  // Reads the footer clock's td_clock_24h preference (absent/'1'/'true' = 24h,
+  // only '0' = 12h AM/PM). All surfaces should route through here instead of
+  // hardcoding a format or using locale-default toLocaleTimeString.
+  var TimeFormat = (function () {
+    var CLOCK_24H_KEY = 'td_clock_24h';
+    function is24h() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return true;
+        return window.localStorage.getItem(CLOCK_24H_KEY) !== '0';
+      } catch (_) { return true; }
+    }
+    function format(mins) {
+      return is24h() ? _fmtTime(mins) : _fmtTime12(mins);
+    }
+    function formatHM(h, m) {
+      if (is24h()) {
+        return String(h % 24).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      }
+      var ampm = h >= 12 ? 'PM' : 'AM';
+      var h12 = h % 12; if (h12 === 0) h12 = 12;
+      return h12 + ':' + String(m).padStart(2, '0') + ' ' + ampm;
+    }
+    function formatHours(decimalHr) {
+      var h = Math.floor(decimalHr) % 24;
+      var m = Math.round((decimalHr - Math.floor(decimalHr)) * 60) % 60;
+      return formatHM(h, m);
+    }
+    function formatClock(ms) {
+      if (!ms && ms !== 0) return '';
+      var d = new Date(ms);
+      return formatHM(d.getHours(), d.getMinutes());
+    }
+    return { is24h: is24h, format: format, formatHM: formatHM, formatHours: formatHours, formatClock: formatClock };
+  })();
+
+  // ── End TimeFormat ──────────────────────────────────────────────────
+
   function _parseTimeToMinutes(t) {
     if (!t || typeof t !== 'string') return null;
     var parts = t.split(':');
@@ -289,8 +327,10 @@ var TripTimeAdvisor = (function () {
     computeSunTimes: computeSunTimes,
     formatTime: _fmtTime,
     formatTime12: _fmtTime12,
+    formatTimeFromHours: TimeFormat.formatHours,
     parseTimeToMinutes: _parseTimeToMinutes,
     rawToMinutes: _rawToMins,
+    TimeFormat: TimeFormat,
     recommendedDepart: recommendedDepart,
     recommendedCamp: recommendedCamp,
     recommendedReturn: recommendedReturn,
@@ -298,7 +338,8 @@ var TripTimeAdvisor = (function () {
     recommendedCampFromRaw: recommendedCampFromRaw,
     recommendedReturnFromRaw: recommendedReturnFromRaw,
     civilTwilightWindow: civilTwilightWindow,
-    civilTwilightCountdown: civilTwilightCountdown
+    civilTwilightCountdown: civilTwilightCountdown,
+    dayOfYear: _dayOfYear
   };
 })();
 

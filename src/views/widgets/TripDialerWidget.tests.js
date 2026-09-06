@@ -166,6 +166,23 @@ function buildSandbox(opts) {
     _openedFullPanels: openedFullPanels,
     navigator: { language: locale + '-XX' },
     globalShellMode: opts.overrides && opts.overrides.shellMode ? opts.overrides.shellMode : { set() {} },
+    globalLocationStore: {
+      getHomeLocationFlat: function () {
+        var raw = localStorageMock.getItem('user_location_coords');
+        if (!raw) return null;
+        try {
+          var c = JSON.parse(raw);
+          if (c && typeof c.lat === 'number') {
+            var name = String(localStorageMock.getItem('user_location_name') || '').trim();
+            return { lat: c.lat, lon: c.lon, name: name };
+          }
+        } catch (_) {}
+        return null;
+      },
+      setHomeLocation: function () {},
+      on: function () {},
+      off: function () {},
+    },
     // Generated plugin catalogue (fixtures/plugin-surfaces.json5 →
     // build-plugin-catalog.mjs). Empty by default → plugins_discover stays
     // silent unless a test seeds disabled toggleable entries.

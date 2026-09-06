@@ -157,6 +157,22 @@
     gap: 4px;
     margin-top: 8px;
     flex-wrap: nowrap;
+    /* The chip strip must never grow or shrink the banner: the collapsed
+       hint ↔ expanded chips hover swap used to animate the row's height
+       (the chips max-height 0→22 transition briefly emptied the strip and
+       shifted the card's bottom edge). Reserving one fixed 22px line keeps
+       the banner bottom static — the chips reveal happens INSIDE the fixed
+       strip (clipped), so hover can't move the banner edge at all. Below
+       900px the meta row may still wrap dashboard chips to a second line,
+       so the strip stays free there. */
+    min-height: 22px;
+  }
+
+  @media (min-width: 901px) {
+    .dashboard-hero-meta {
+      height: 22px;
+      overflow: hidden;
+    }
   }
 
   @media (max-width: 900px) {
@@ -169,30 +185,7 @@
      the Active Trip hero's CANONICAL trip-summary chip row. The chips
      sit inline with the other hero meta chips in a single row when
      space allows; they wrap internally only if needed. */
-  .dashboard-trip-chips {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-    /* Hover-reveal: chips hidden by default, revealed on hero card hover.
-       Touch devices always show chips (no hover available). */
-    opacity: 0;
-    max-height: 0;
-    overflow: hidden;
-    transition: opacity 0.25s ease, max-height 0.3s ease;
-  }
-  .dashboard-hero-card:hover .dashboard-trip-chips,
-  .dashboard-hero-card:focus-within .dashboard-trip-chips {
-    opacity: 1;
-    max-height: 60px;
-  }
-  @media (hover: none) {
-    .dashboard-trip-chips {
-      opacity: 1;
-      max-height: 60px;
-    }
-  }
-  .dashboard-trip-chips[hidden] { display: none; }
-  /* Compact hint shown when trip chips are collapsed */
+  /* Fixed-height container for hint ↔ chips swap — no layout shift */
   .dw-chips-hint {
     display: none;
     align-items: center;
@@ -202,6 +195,7 @@
     color: var(--text-muted, #64748b);
     letter-spacing: 0.3px;
     cursor: default;
+    height: 22px;
   }
   .dw-chips-hint .hint-dot {
     width: 3px;
@@ -219,6 +213,40 @@
   @media (hover: none) {
     .dw-chips-hint { display: none !important; }
   }
+  /* [hidden] re-assert — the hover rule above
+     (.dashboard-hero-card:not(:hover):not(:focus-within) .dw-chips-hint
+     { display: flex }) overrides the UA's [hidden] { display: none }, so
+     the no-trip branch's hidden=true was never visually applied and the
+     row stayed stuck on its Loading placeholder. Re-assert hiding (B10
+     pattern, same as .dashboard-hero-actions .ul-cta[hidden] below). */
+  .dw-chips-hint[hidden] {
+    display: none !important;
+  }
+  .dashboard-trip-chips {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    /* Hover-reveal: chips hidden by default, revealed on hero card hover.
+       Touch devices always show chips (no hover available).
+       Fixed height matches .dw-chips-hint to prevent layout shift. */
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: opacity 0.25s ease, max-height 0.3s ease;
+    height: 22px;
+  }
+  .dashboard-hero-card:hover .dashboard-trip-chips,
+  .dashboard-hero-card:focus-within .dashboard-trip-chips {
+    opacity: 1;
+    max-height: 22px;
+  }
+  @media (hover: none) {
+    .dashboard-trip-chips {
+      opacity: 1;
+      max-height: 22px;
+    }
+  }
+  .dashboard-trip-chips[hidden] { display: none; }
 
   /* Merged hero pills (user request): date + duration and activity +
      distance render as ONE pill each (same .trip-chip-pair contract as
@@ -447,6 +475,40 @@
 
     .dashboard-cta-hint {
       animation: none;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* "Start here" spotlight (user request): while the attention badge is
+     armed, a full-screen dim highlights the badge + its Plan New Trip
+     CTA. The element IS a transparent "hole" (JS positions it over the
+     live target rects) whose huge spread box-shadow darkens everything
+     around it — no clip-path needed. Rounded corners keep the hole soft.
+     pointer-events: none: purely visual, never blocks the real button.
+     Appended to #shell by the view JS; opacity/visibility transitions
+     fade it in/out with the badge. z-index 4000: above canvas content
+     (hero z-30), below the shell modal/toast layer (4900+). */
+  .cta-spotlight {
+    position: fixed;
+    z-index: 4000;
+    /* Spread box-shadow = the dim; the element itself is the bright hole. */
+    box-shadow: 0 0 0 9999px rgba(3, 7, 18, 0.62);
+    border-radius: 16px;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+  }
+
+  .cta-spotlight.is-on {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.4s ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cta-spotlight,
+    .cta-spotlight.is-on {
       transition-duration: 0.01ms !important;
     }
   }

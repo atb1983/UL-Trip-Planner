@@ -519,16 +519,14 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     }
     // Same canonical temp grading the Forecast widget uses
     // (freezing/cold/mild/warm/hot) so the status row agrees with the
-    // forecast cards; local fallback when that seam isn't loaded.
+    // forecast cards.
     var gradeTemp = function (t) {
-      var g = null;
-      if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
-        try { g = window.forecastTempGrade(t); } catch (_) { g = null; }
-      }
-      if (!g) {
-        g = t <= 0 ? 'freezing' : (t <= 10 ? 'cold' : (t <= 20 ? 'mild' : (t <= 30 ? 'warm' : 'hot')));
-      }
-      return g;
+      try {
+        if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
+          return window.forecastTempGrade(t);
+        }
+      } catch (_) {}
+      return 'mild';
     };
     tempHtml = '<span class="td-env-fresh-temp td-env-fresh-min ' + gradeTemp(lo) + '">' + lo + '°</span>'
       + '<span class="td-env-fresh-sep" aria-hidden="true">–</span>'
@@ -949,6 +947,39 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (typeof tdToggleScoreCard === 'function') tdToggleScoreCard(scoreCard);
+      }
+    });
+  }
+  // Tap-to-full (user request): tapping the score summary (dial + copy)
+  // opens the FULL Trip Score panel in the right inspector — the SAME
+  // globalOpenWidgetFullPanel('Score') seam the Trip Score widget uses
+  // (mirrors the Forecast card's full-panel button above).
+  var scoreSummary = scoreCard.querySelector('.td-score-summary');
+  if (scoreSummary && !scoreSummary._wired) {
+    scoreSummary._wired = true;
+    function openScoreFullPanel() {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+          window.globalOpenWidgetFullPanel('Score');
+          return;
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('ScoreFull');
+        }
+      } catch (_) { /* best-effort */ }
+    }
+    scoreSummary.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (t && t.closest && t.closest('button, a, input, select, textarea, [role="button"]')) return;
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      openScoreFullPanel();
+    });
+    scoreSummary.addEventListener('keydown', function (e) {
+      if (e && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        openScoreFullPanel();
       }
     });
   }

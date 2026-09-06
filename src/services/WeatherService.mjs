@@ -43,6 +43,21 @@ function _weatherCacheTtl() {
   return (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.WEATHER && APP_CONSTANTS.WEATHER.CACHE_TTL) || 900;
 }
 
+// Format a Date or timestamp for weather display. Routes through the
+// footer clock's TimeFormat preference so the whole app follows the
+// user's 12h/24h toggle; falls back to explicit 24h (en-GB) when the
+// bridge is unavailable (e.g. SSR or early boot).
+function _wxTime(ms) {
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+        typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function') {
+      return window.TripTimeAdvisor.TimeFormat.formatClock(ms);
+    }
+  } catch (_) { /* fallback */ }
+  return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
 // P6.0: providers now live in standalone files. Import locally so
 // WeatherInteractor can reference them in scope, AND re-export so
 // existing consumers keep working (no import-site migration yet).
@@ -150,7 +165,7 @@ export const WeatherInteractor = {
             temp: Math.round(temp), feel: Math.round(temp) + "°C",
             wind: 5, windDeg: 0, rain: 0, clouds: 10, uvi: 0, humidity: 70, condition: "Clear"
           },
-          time: new Date(hrDt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          time: _wxTime(hrDt * 1000),
           delta: i
         });
       }
@@ -168,8 +183,8 @@ export const WeatherInteractor = {
           dt: dDt,
           peak: dayHours[14].slot, cold: dayHours[4].slot, start: dayHours[0].slot,
           hourly: dayHours,
-          sunrise: new Date(sunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          sunset: new Date(sunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          sunrise: _wxTime(sunriseRaw * 1000),
+          sunset: _wxTime(sunsetRaw * 1000),
           sunriseRaw: sunriseRaw, sunsetRaw: sunsetRaw,
           moonrise: dayMoonTimes.moonrise, moonset: dayMoonTimes.moonset, moonPhase: dayMoonPhase
         };
@@ -183,8 +198,8 @@ export const WeatherInteractor = {
         moonPhase: mockMoonPhase,
         moonrise: moonTimes.moonrise,
         moonset: moonTimes.moonset,
-        sunset: new Date((todayStart + 20 * 3600) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        sunrise: new Date((todayStart + 6 * 3600) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        sunset: _wxTime((todayStart + 20 * 3600) * 1000),
+        sunrise: _wxTime((todayStart + 6 * 3600) * 1000),
         sunriseRaw: todayStart + 6 * 3600,
         sunsetRaw: todayStart + 20 * 3600,
         lastUpdated: "N/A",

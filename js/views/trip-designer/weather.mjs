@@ -253,19 +253,34 @@ globalThis.tdRefreshRecommendedWithWeather = function tdRefreshRecommendedWithWe
 };
 
 globalThis.tdComputeSunTimes = function tdComputeSunTimes(date) {
+  // Delegate to SkyDataService's canonical astronomical declination math
+  // (single source of truth — shared with the dashboard SkylineWidget).
+  try {
+    if (typeof window !== 'undefined' && window.SkyDataService && typeof window.SkyDataService.computeSunTimesForDate === 'function') {
+      var home = (typeof window.SkyDataService.readHomeLocation === 'function') ? window.SkyDataService.readHomeLocation() : null;
+      var lat = (home && home.lat != null) ? home.lat : 40.0;
+      return window.SkyDataService.computeSunTimesForDate(lat, date);
+    }
+  } catch (_) {}
   try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor && typeof window.TripTimeAdvisor.computeSunTimes === 'function') {
       return window.TripTimeAdvisor.computeSunTimes(date);
     }
   } catch (_) {}
+  // Last-resort: same declination math inline (cannot reach SkyDataService).
   try {
-    var start = new Date(date.getFullYear(), 0, 0);
-    var diff = date - start;
-    var dayOfYear = Math.floor(diff / 86400000);
-    var season = Math.sin((dayOfYear - 80) / 365 * 2 * Math.PI);
-    var sunrise = Math.round(6 * 60 + 30 - season * 75);
-    var sunset = Math.round(19 * 60 + 30 + season * 90);
-    return { sunrise: sunrise, sunset: sunset };
+    var doyStart = new Date(date.getFullYear(), 0, 0);
+    var doy = Math.floor((date - doyStart) / 86400000);
+    var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * (Math.PI / 180);
+    var latRad = 40.0 * (Math.PI / 180);
+    var cosH = -Math.tan(latRad) * Math.tan(declination);
+    cosH = Math.max(-1, Math.min(1, cosH));
+    var hourAngle = Math.acos(cosH) * (180 / Math.PI);
+    var dlHrs = (2 * hourAngle) / 15;
+    return {
+      sunrise: Math.round((12 - dlHrs / 2) * 60),
+      sunset: Math.round((12 + dlHrs / 2) * 60)
+    };
   } catch (_) {
     return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
   }
@@ -273,12 +288,15 @@ globalThis.tdComputeSunTimes = function tdComputeSunTimes(date) {
 
 // Moon phase + illumination for a date (night-time sun-path card): used to
 // render the "illumination moon" — the moon-phase glyph marker + phase/
-// illumination tooltip when the trip starts at/after sunset. Prefers a
-// TripTimeAdvisor lunar seam when present; otherwise a self-contained
-// astronomical fallback (same synodic formula as BriefingPanel._brMoonPhase
-// and the Lunar/Skytime panels, ref epoch = New Moon 2024-01-11). Returns
-// null on failure so callers can fall back to the generic 🌙.
+// illumination tooltip when the trip starts at/after sunset. Delegates to
+// SkyDataService.computeMoonPhaseForDate() (single source of truth via
+// LunarUtils). Returns null on failure so callers can fall back to 🌙.
 globalThis.tdComputeMoonPhase = function tdComputeMoonPhase(date) {
+  try {
+    if (typeof window !== 'undefined' && window.SkyDataService && typeof window.SkyDataService.computeMoonPhaseForDate === 'function') {
+      return window.SkyDataService.computeMoonPhaseForDate(date instanceof Date ? date : new Date(date));
+    }
+  } catch (_) {}
   try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor && typeof window.TripTimeAdvisor.computeLunarPhase === 'function') {
       var res = window.TripTimeAdvisor.computeLunarPhase(date);
@@ -286,21 +304,8 @@ globalThis.tdComputeMoonPhase = function tdComputeMoonPhase(date) {
         return { phaseName: res.phaseName, illumination: res.illumination, fraction: res.fraction };
       }
     }
-  } catch (_) { /* fall through to astronomical fallback */ }
-  try {
-    var d = new Date(date);
-    var ref = Date.UTC(2024, 0, 11, 11, 57, 0);
-    var tripMs = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-    var daysSince = (tripMs - ref) / 86400000;
-    var frac = ((daysSince / 29.53059) % 1 + 1) % 1;
-    var names = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
-                 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
-    var idx = Math.round(frac * 8) % 8;
-    var illumination = Math.round(((1 - Math.cos(2 * Math.PI * frac)) / 2) * 100);
-    return { phaseName: names[idx], illumination: illumination, fraction: frac };
-  } catch (_) {
-    return null;
-  }
+  } catch (_) {}
+  return null;
 };
 
 // Moon-phase glyph for the night sun-path marker (illumination moon): reads

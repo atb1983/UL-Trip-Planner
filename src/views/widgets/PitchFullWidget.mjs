@@ -346,30 +346,25 @@
 
   // ─── Compute pitch quality score (0-100) ────────────────────────
   function _computePitchScore(d) {
+    try {
+      if (typeof window !== 'undefined' && window._computePitchScore && typeof window._computePitchScore === 'function') {
+        return window._computePitchScore(d);
+      }
+    } catch (_) {}
+    // Inline fallback (same thresholds as PitchWidget canonical).
     var score = 100;
-
-    // Wind penalty: >25 km/h is problematic
     if (d.windSpeed > 25) score -= Math.min(30, (d.windSpeed - 25) * 2);
     else if (d.windSpeed > 15) score -= 8;
-
-    // Rain penalty
     if (d.rain > 50) score -= 20;
     else if (d.rain > 30) score -= 10;
     else if (d.rain > 15) score -= 4;
-
-    // Full moon penalty (sleep quality)
     if (d.moonIllum > 85) score -= 12;
     else if (d.moonIllum > 65) score -= 5;
-
-    // Cold penalty
     if (d.temp < 0) score -= 15;
     else if (d.temp < 5) score -= 8;
-    // Hot-night penalty (sleep quality): a warm night in a tent is never a
-    // perfect pitch — >28°C already costs comfort, >36°C is oppressive.
     if (d.temp > 36) score -= 22;
     else if (d.temp > 32) score -= 14;
     else if (d.temp > 28) score -= 7;
-
     return Math.max(15, Math.min(100, Math.round(score)));
   }
 

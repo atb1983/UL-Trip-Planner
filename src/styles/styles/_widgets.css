@@ -99,8 +99,18 @@
     padding-bottom: 6px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     margin-bottom: 10px;
+    /* Whole-header collapse/expand (user request, wired once in BaseWidget):
+       the header row is the canonical collapse toggle for every widget, so
+       it reads clickable. Interactive controls inside keep their cursor. */
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
     /* Position context so absolutely-positioned .wam-menu children anchor here. */
     position: relative;
+}
+
+.widget .w-h:active {
+    opacity: 0.8;
 }
 
 .widget .w-h .w-emoji {
@@ -211,6 +221,22 @@
     opacity: 0.6;
     cursor: progress;
     transform: none;
+}
+
+/* Collapsible widget toggle — injected by BaseWidget.header({collapsible:true}).
+   Lives inside .widget-actions which is inside .w-h, so it survives the
+   [data-widget-state="mini"] hide rules that only preserve .w-h and
+   .widget-mini-preview. */
+.widget .widget-collapse-toggle {
+    transition: transform 0.2s ease;
+}
+
+.widget[data-widget-state="mini"] .widget-collapse-toggle {
+    transform: rotate(-90deg);
+}
+
+.widget[data-widget-state="mini"] .widget-collapse-toggle:hover {
+    transform: translateY(-1px) rotate(-90deg);
 }
 
 /* Standalone action bar — direct child of .widget (column flex layout).

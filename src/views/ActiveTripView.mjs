@@ -476,7 +476,7 @@ function atAggregateWeather(wData, draft) {
       function consider(slot) {
         if (!slot || typeof slot !== 'object') return;
         var t = Number(slot.temp); if (isFinite(t) && t > maxTemp) maxTemp = t;
-        var f = Number(slot.feel != null ? (typeof slot.feel === 'number' ? slot.feel : parseFloat(String(slot.feel))) : slot.temp);
+        var f = Number(window.parseFeel(slot.feel, slot.temp));
         if (isFinite(f) && f < minFeel) minFeel = f;
         var w = Number(slot.wind); if (isFinite(w) && w > maxWind) maxWind = w;
         var r = Number(slot.rain); if (isFinite(r) && r > maxRain) maxRain = r;
@@ -1100,6 +1100,13 @@ var AT_HERO_TEMPLATE = `
        <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack before starting">
          <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack</span>
       </button>
+      <!-- Gear progress bar (user request): shows packed count + weight
+           while the gearManager plugin is on and the pack is pending.
+           Hidden by default; atHydrateDeployBtn toggles visibility. -->
+      <div class="hf-gear-summary" id="at-footer-gear-summary" hidden>
+        <div class="hf-gear-bar"><div class="hf-gear-bar-fill" id="at-footer-gear-bar-fill" style="width:0%;"></div></div>
+        <span class="hf-gear-text" id="at-footer-gear-text"></span>
+      </div>
     </div>
     <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
          at the right end of the footer, LEFT of the morphing CTA with a
@@ -1348,6 +1355,7 @@ var AT_CANVAS_TEMPLATE =
       '</div>' +
     '</div>' +
     '<div class="at-canvas-side" id="at-canvas-side">' +
+      '<button type="button" class="at-side-collapse-btn" id="at-side-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
       // Briefing side panel — TODO-item polish: hardcoded hex top border
       // + inline copy styles moved to token classes (.at-side-briefing*).
       '<div class="at-side-panel at-side-briefing">' +
@@ -1427,6 +1435,7 @@ var AT_CANVAS_TEMPLATE =
         '</div>' +
       '</div>' +
     '</div>' +
+    '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-label="Expand sidebar" title="Expand sidebar" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> Briefing</button>' +
   '</div>';
 
 function atSetBind(canvas, key, value) {
@@ -2302,12 +2311,7 @@ function atComputeTripScore(draft) {
     // Providers format feels-like as a string ("-8°C") — parse the number
     // out so the feels-like temp feeds the cold/heat penalty in demo and
     // live data alike (falling back to raw temp when unparseable).
-    var feel;
-    if (typeof c.feel === 'number') feel = c.feel;
-    else if (c.feel != null) {
-      var _feelN = parseFloat(String(c.feel));
-      feel = isNaN(_feelN) ? temp : _feelN;
-    } else feel = temp;
+    var feel = window.parseFeel(c.feel, temp);
     var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
     if (wind >= WX_THRESH.WIND) {
       var windPen = Math.round((wind - 25) * 1.2);
@@ -2700,33 +2704,28 @@ var AT_LUNAR_PHASE_NAMES = [
 function atComputeLunarPhase(draft) {
   if (!draft || !draft.startDate) return null;
   try {
-    const parts = String(draft.startDate).split('T');
-    const ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
+    var parts = String(draft.startDate).split('T');
+    var ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
     if (!ymd[0] || !ymd[1] || !ymd[2]) return null;
-    const tripMs = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]);
-    const tripUnix = Math.floor(tripMs / 1000);
-
-    // P6.1 DI: canonical path through EnvironmentUtils when available.
+    var tripMs = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]);
+    // Delegate to SkyDataService (single source of truth via LunarUtils).
+    if (typeof window !== 'undefined' && window.SkyDataService && typeof window.SkyDataService.computeMoonPhaseForDate === 'function') {
+      return window.SkyDataService.computeMoonPhaseForDate(new Date(tripMs));
+    }
+    // Fallback: EnvironmentUtils path.
     if (typeof window !== 'undefined' && window.EnvironmentUtils &&
         typeof window.EnvironmentUtils.calculateMoonPhase === 'function') {
       try {
-        const phase = window.EnvironmentUtils.calculateMoonPhase(tripUnix);
+        var tripUnix = Math.floor(tripMs / 1000);
+        var phase = window.EnvironmentUtils.calculateMoonPhase(tripUnix);
         if (typeof phase === 'number') {
-          const idx = Math.round(phase * 8) % 8;
-          const illumination = Math.round(((1 - Math.cos(2 * Math.PI * phase)) / 2) * 100);
+          var idx = Math.round(phase * 8) % 8;
+          var illumination = Math.round(((1 - Math.cos(2 * Math.PI * phase)) / 2) * 100);
           return { phaseName: AT_LUNAR_PHASE_NAMES[idx], illumination: illumination, fraction: phase };
         }
-      } catch (_) { /* fall through to hand-rolled */ }
+      } catch (_) {}
     }
-
-    // Fallback: hand-rolled synodic approximation (P4.3 original).
-    const ref = Date.UTC(2024, 0, 11, 11, 57, 0);
-    const daysSince = (tripMs - ref) / 86400000;
-    const cycle = 29.53059;
-    const frac = ((daysSince / cycle) % 1 + 1) % 1;
-    const illumination = Math.round(((1 - Math.cos(2 * Math.PI * frac)) / 2) * 100);
-    const idx = Math.round(frac * 8) % 8;
-    return { phaseName: AT_LUNAR_PHASE_NAMES[idx], illumination: illumination, fraction: frac };
+    return null;
   } catch (_) { return null; }
 }
 
@@ -2743,14 +2742,6 @@ function atGetDraftMonth(draft) {
     if (ymd.length >= 2 && typeof ymd[1] === 'number' && !isNaN(ymd[1])) return ymd[1];
   } catch (_) {}
   return null;
-}
-
-/**
- * Parse a feels-like temperature value with fallback.
- * Used by weather-related display logic throughout the view.
- */
-function tdParseFeel(feel, fallback) {
-  return (feel != null && typeof feel === 'number') ? feel : (fallback != null ? fallback : null);
 }
 
 /**
@@ -3793,9 +3784,9 @@ function atDeriveAdvisories(draft) {
       var targetTemp = hasWx ? Math.round(cur.temp)
         : (intensity === 'high' ? 5 : (intensity === 'low' ? 18 : 12));
       var feel = targetTemp - 3;
-      if (hasWx && cur.feel != null) {
-        var _feelParsed = parseFloat(String(cur.feel));
-        if (!isNaN(_feelParsed)) feel = Math.round(_feelParsed);
+      if (hasWx) {
+        var _feelParsed = window.parseFeel(cur.feel, null);
+        if (_feelParsed != null) feel = Math.round(_feelParsed);
       }
       var condition = hasWx ? String(cur.condition || 'N/A') : 'N/A';
       var maxWind = hasWx && typeof cur.wind === 'number' ? Math.round(cur.wind)
@@ -4423,6 +4414,44 @@ function atWireJournalSidebar() {
 // before flipping, so the designer mounts with the full deployed draft
 // restored (incl. activity) and its deploy CTA becomes "Update and
 // continue the trip".
+// ── Sidebar collapse (user request) ────────────────────────────────
+// The right sidebar (Briefing / Active Trip / Journal / Gear) can be
+// collapsed to a 1-column layout. State is persisted in localStorage
+// so the user's preference survives reloads. Default: expanded.
+var AT_SIDE_COLLAPSE_KEY = 'td_at_side_collapsed';
+
+function atWireSideCollapse(canvas) {
+  if (!canvas) return;
+  var grid = canvas.querySelector('#at-canvas-grid');
+  var collapseBtn = canvas.querySelector('#at-side-collapse-btn');
+  var expandTab = canvas.querySelector('#at-side-expand-tab');
+  if (!grid || !collapseBtn || !expandTab) return;
+
+  var applyState = function (collapsed) {
+    grid.classList.toggle('side-collapsed', collapsed);
+    collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    collapseBtn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    expandTab.hidden = !collapsed;
+  };
+
+  // Hydrate from localStorage (default: expanded = false)
+  var stored = null;
+  try { stored = localStorage.getItem(AT_SIDE_COLLAPSE_KEY); } catch (_) {}
+  var isCollapsed = stored === 'true';
+  applyState(isCollapsed);
+
+  collapseBtn.addEventListener('click', function () {
+    var nowCollapsed = !grid.classList.contains('side-collapsed');
+    applyState(nowCollapsed);
+    try { localStorage.setItem(AT_SIDE_COLLAPSE_KEY, nowCollapsed ? 'true' : 'false'); } catch (_) {}
+  });
+
+  expandTab.addEventListener('click', function () {
+    applyState(false);
+    try { localStorage.setItem(AT_SIDE_COLLAPSE_KEY, 'false'); } catch (_) {}
+  });
+}
+
 function atWireCanvasHead(canvas) {
   if (!canvas) return;
   var dashBtn = canvas.querySelector('#at-btn-back-dashboard');
@@ -6668,6 +6697,24 @@ function atHydrateDeployBtn(canvas) {
       gearBtn.setAttribute('hidden', '');
     }
   }
+  // Gear progress bar — shows packed count + weight bar below the hint
+  // while the pack is pending (user request: scenario 3 mockup).
+  var gearSummary = canvas.querySelector('#at-footer-gear-summary');
+  var gearBarFill = canvas.querySelector('#at-footer-gear-bar-fill');
+  var gearText = canvas.querySelector('#at-footer-gear-text');
+  var showGearSummary = showGearBtn && gearCaution;
+  if (gearSummary) {
+    if (showGearSummary) {
+      gearSummary.removeAttribute('hidden');
+      gearSummary.style.display = '';
+      var pct = gearCaution.total > 0 ? Math.round((gearCaution.packed / gearCaution.total) * 100) : 0;
+      if (gearBarFill) gearBarFill.style.width = pct + '%';
+      if (gearText) gearText.innerHTML = '<strong>' + gearCaution.packed + '</strong> of ' + gearCaution.total + ' items';
+    } else {
+      gearSummary.setAttribute('hidden', '');
+      gearSummary.style.display = 'none';
+    }
+  }
 }
 
 function atHasJournalEntry() {
@@ -7224,12 +7271,7 @@ function atHydrateScoreCard(canvas, draft) {
         var temp = typeof c.temp === 'number' ? c.temp : 0;
         // Feel arrives as a string ("-8°C") from both providers — parse it
         // so the breakdown mirrors the canonical atComputeTripScore math.
-        var feel;
-        if (typeof c.feel === 'number') feel = c.feel;
-        else if (c.feel != null) {
-          var _scFeelN = parseFloat(String(c.feel));
-          feel = isNaN(_scFeelN) ? (typeof c.temp === 'number' ? c.temp : 0) : _scFeelN;
-        } else feel = typeof c.temp === 'number' ? c.temp : 0;
+        var feel = window.parseFeel(c.feel, temp);
         var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
         if (wind >= WX_THRESH.WIND) {
           var windPen = Math.round((wind - 25) * 1.2);
@@ -7399,7 +7441,7 @@ function atHydrateWeatherFocusCard(canvas, draft) {
     atSetBind(canvas, 'ov-wx-lo', nowLow != null ? ' / ' + Math.round(nowLow) + '°C' : '');
     // Feel arrives as a string ("-8°C") — parse it instead of rounding the
     // raw string (which would render "feels like NaN°C" in demo mode).
-    var _feelRaw = wData.current.feel != null ? parseFloat(String(wData.current.feel)) : NaN;
+    var _feelRaw = window.parseFeel(wData.current.feel, NaN);
     var feel2 = isNaN(_feelRaw) ? nowTemp : Math.round(_feelRaw);
     atSetBind(canvas, 'ov-wx-desc', 'feels like ' + feel2 + '°C');
     atSetBind(canvas, 'ov-wx-wind', (wData.current.wind || '--') + ' km/h');
@@ -7918,10 +7960,11 @@ function atWireFooterWarnBtn(canvas) {
   if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-footer-warn') !== null) return;
   btn.setAttribute('data-wired-footer-warn', '');
   function goWarnings() {
-    // Open the real Trip Insights & Warnings full panel (WidgetRegistry
-    // 'InsightsFull'). 'advisory' was never a registered panel id, so the
-    // old globalShowPanel('advisory') call logged 'panel not registered'
-    // and did nothing; the scroll+flash below stays as the fallback.
+    // Open the same hazards review dialog used by red (serious) hazards.
+    // Shows both high + med advisories in one list so the user can review
+    // everything before continuing.
+    try { atReviewHazards(); return; } catch (_) {}
+    // Fallback: open the insights panel + scroll if atReviewHazards fails.
     try {
       if (typeof window.globalOpenWidgetFullPanel === 'function') {
         window.globalOpenWidgetFullPanel('Insights');
@@ -7929,8 +7972,6 @@ function atWireFooterWarnBtn(canvas) {
     } catch (_) {}
     try {
       if (typeof window.globalScrollToInsights === 'function') {
-        // Severity-colored pulse (user request): RED for HIGH advisories,
-        // ORANGE for MED-only — matches the button's warn-red/warn-amber.
         var sev = 'med';
         try { var counts = atWeatherWarningCounts(); if (counts.high > 0) sev = 'high'; } catch (_) {}
         window.globalScrollToInsights(sev);
@@ -8227,6 +8268,8 @@ function globalActiveTripOnModeChange(mode) {
   // BEFORE wiring click handlers — that way the handlers see the correct
   // starting aria-expanded values when they fire.
   atHydrateBriefingCards(canvas);
+  // Wire the sidebar collapse/expand toggle.
+  atWireSideCollapse(canvas);
   // Wire the canvas-head navigation badges (← Dashboard / ✏️ Trip Designer).
   atWireCanvasHead(canvas);
   // Wire the more menu (⋯) dropdown in the trip header.
@@ -9075,7 +9118,7 @@ function atHydrateHeroWeather(canvas, draft) {
     if (lo == null && cur.lo != null) lo = Math.round(cur.lo);
     if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
 
-    var feelRaw = cur.feel != null ? parseFloat(String(cur.feel)) : NaN;
+    var feelRaw = window.parseFeel(cur.feel, NaN);
     var feel = isNaN(feelRaw) ? null : Math.round(feelRaw);
     var wind = cur.wind != null ? Math.round(cur.wind) : null;
     var parts = [];
@@ -10343,19 +10386,23 @@ function atReviewHazards() {
   // ones"). Built from the same advisory source as atWeatherWarningTitles
   // so the dialog can never disagree with the hero footer counts.
   var items = [];
+  var highItems = [];
+  var medItems = [];
+  var seenKeys = {};
   try {
     var advisories = atDeriveAdvisories(atReadTripDraft());
-    var seen = {};
     for (var ai = 0; ai < advisories.length; ai++) {
       var adv = advisories[ai];
       if (!adv || (adv.severity !== 'high' && adv.severity !== 'med')) continue;
-      var t = String(adv.title || '').trim();
-      if (!t || seen[t]) continue;
-      seen[t] = true;
-      // Prefer the advisory's own icon (matches the insights card); fall
-      // back to the tier flag when the icon is missing/neutral.
-      var _icon = adv.icon || (adv.severity === 'high' ? '🚩' : '⚠️');
-      items.push({ name: t, emoji: _icon });
+      if (adv.outsideTrip) continue;
+      var rawTitle = String(adv.title || '').trim();
+      if (!rawTitle) continue;
+      var normKey = rawTitle.replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (seenKeys[normKey]) continue;
+      seenKeys[normKey] = true;
+      var entry = { name: rawTitle, emoji: adv.icon || (adv.severity === 'high' ? '🚩' : '⚠️'), sub: adv.sub || '' };
+      if (adv.severity === 'high') highItems.push(entry);
+      else medItems.push(entry);
     }
   } catch (_) { /* advisory derivation unavailable — title-only fallback below */ }
   // Gear-pack row (user request 2026-09, scenario 3): when the gearManager
@@ -10370,9 +10417,7 @@ function atReviewHazards() {
       items.unshift({ name: 'Gear pack not confirmed — ' + _gearRow.text, emoji: '🎒' });
     }
   } catch (_) { /* best-effort */ }
-  if (!items.length) {
-    // Last resort: the title-only list (all red) when the advisory source
-    // cannot be reached in the caller's context.
+  if (!highItems.length && !medItems.length) {
     items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, emoji: '🚩' }; });
   }
   var finishReview = function () {
@@ -10440,11 +10485,47 @@ function atReviewHazards() {
       scoreHtml = '<br><br><b>\uD83C\uDFAF ' + _atT('at.score.dialog.tripScore', 'Trip Score {n}/100', { n: _scN }) + ' \u2014 ' + _scV + '</b><br><br>' + _scS;
     }
   } catch (_) { /* score unavailable — the hazards still list */ }
+  var hazardHtml = '';
+  if (highItems.length) {
+    hazardHtml += '<div style="margin-bottom:8px;"><b style="color:#ff6b6b;">\uD83D\uDEA9 Serious hazards</b></div>';
+    for (var hi = 0; hi < highItems.length; hi++) {
+      var h = highItems[hi];
+      hazardHtml += '<div style="display:flex;gap:6px;align-items:flex-start;padding:3px 0;font-size:13px;">';
+      hazardHtml += '<span style="flex-shrink:0;">' + escapeHtml(h.emoji) + '</span>';
+      hazardHtml += '<span><b>' + escapeHtml(h.name) + '</b>';
+      if (h.sub) hazardHtml += '<br><span style="color:rgba(255,255,255,0.65);font-size:11px;">' + escapeHtml(h.sub) + '</span>';
+      hazardHtml += '</span></div>';
+    }
+  }
+  if (medItems.length) {
+    var mt = highItems.length ? 'margin-top:12px;' : '';
+    hazardHtml += '<div style="margin-bottom:8px;' + mt + '"><b style="color:#fbbf24;">\u26A0\uFE0F Advisories</b></div>';
+    for (var mi = 0; mi < medItems.length; mi++) {
+      var m = medItems[mi];
+      hazardHtml += '<div style="display:flex;gap:6px;align-items:flex-start;padding:3px 0;font-size:13px;">';
+      hazardHtml += '<span style="flex-shrink:0;">' + escapeHtml(m.emoji) + '</span>';
+      hazardHtml += '<span><b>' + escapeHtml(m.name) + '</b>';
+      if (m.sub) hazardHtml += '<br><span style="color:rgba(255,255,255,0.65);font-size:11px;">' + escapeHtml(m.sub) + '</span>';
+      hazardHtml += '</span></div>';
+    }
+  }
   var baseMsg = _atT('at.score.dialog.baseMsg', 'These conditions may affect your route. Review and acknowledge them before continuing.');
+  items = [];
+  try {
+    var _gRow = atGearPackCautionText();
+    if (_gRow) items.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, emoji: '\uD83C\uDF92' });
+  } catch (_) {}
+  items = items.concat(
+    highItems.map(function (h) { return { name: h.name + (h.sub ? ' \u00B7 ' + h.sub : ''), emoji: h.emoji }; }),
+    medItems.map(function (m) { return { name: m.name + (m.sub ? ' \u00B7 ' + m.sub : ''), emoji: m.emoji }; })
+  );
+  if (!items.length) {
+    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, emoji: '\uD83D\uDEA9' }; });
+  }
   var shown = atShowConfirmDialog({
     title: _atT('at.score.dialog.title', 'Review serious hazards'),
     message: baseMsg,
-    messageHtml: baseMsg + scoreHtml,
+    messageHtml: baseMsg + (hazardHtml ? '<br><br>' + hazardHtml : '') + scoreHtml,
     items: items,
     confirmLabel: _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
     type: 'danger',

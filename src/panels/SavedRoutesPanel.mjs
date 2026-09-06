@@ -46,7 +46,13 @@
       window.globalShowToast(msg, type || 'info');
     }
   };
-  var _haversineKm = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.haversineKm) || function (lat1, lon1, lat2, lon2) {
+  var _haversineKm = (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function' && window.RouteUiHelpers.haversineKm) || function (lat1, lon1, lat2, lon2) {
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+        return window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2);
+      }
+    } catch (_) {}
+    // Last-resort inline fallback.
     var R = 6371;
     var dLat = (lat2 - lat1) * Math.PI / 180;
     var dLon = (lon2 - lon1) * Math.PI / 180;

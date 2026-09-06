@@ -121,6 +121,33 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     }
   } catch (_) { /* best-effort */ }
 
+  // Sidebar collapse toggle (shared pattern with Active Trip view).
+  (function () {
+    var grid = canvasEl.querySelector('.td-canvas-grid');
+    var collapseBtn = canvasEl.querySelector('#td-side-collapse-btn');
+    var expandTab = canvasEl.querySelector('#td-side-expand-tab');
+    if (!grid || !collapseBtn || !expandTab) return;
+    var STORAGE_KEY = 'td_designer_side_collapsed';
+    var applyState = function (collapsed) {
+      grid.classList.toggle('side-collapsed', collapsed);
+      collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      collapseBtn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      expandTab.hidden = !collapsed;
+    };
+    var stored = null;
+    try { stored = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+    applyState(stored === 'true');
+    collapseBtn.addEventListener('click', function () {
+      var nowCollapsed = !grid.classList.contains('side-collapsed');
+      applyState(nowCollapsed);
+      try { localStorage.setItem(STORAGE_KEY, nowCollapsed ? 'true' : 'false'); } catch (_) {}
+    });
+    expandTab.addEventListener('click', function () {
+      applyState(false);
+      try { localStorage.setItem(STORAGE_KEY, 'false'); } catch (_) {}
+    });
+  })();
+
   // The inline canonical pickers (Trip Start Date/Time + Duration) are
   // The Start/End range picker is mounted lazily by tdWireRangePicker when
   // the 📐 pill is tapped — nothing to wire at mount time.

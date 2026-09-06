@@ -76,6 +76,23 @@
     if (opts.actionsHtml) {
       html += '<span class="widget-actions">' + opts.actionsHtml + '</span>';
     }
+    // Optional collapsible toggle — injects a chevron button into the
+    // .widget-actions slot (or creates one if no actionsHtml was provided).
+    if (opts.collapsible) {
+      var collapseLabel = opts.collapseLabel || 'Collapse widget';
+      var expandLabel = opts.expandLabel || 'Expand widget';
+      var toggleHtml = '<button type="button" class="widget-action-btn widget-collapse-toggle"'
+        + ' role="switch" aria-checked="true"'
+        + ' data-collapse-label="' + collapseLabel + '"'
+        + ' data-expand-label="' + expandLabel + '"'
+        + ' aria-label="' + collapseLabel + '"'
+        + ' title="' + collapseLabel + '">▾</button>';
+      if (opts.actionsHtml) {
+        opts.actionsHtml = opts.actionsHtml + toggleHtml;
+      } else {
+        html += '<span class="widget-actions">' + toggleHtml + '</span>';
+      }
+    }
     html += '</div>';
     return html;
   };
@@ -126,9 +143,165 @@
     });
   };
 
+  // ── Whole-header collapse/expand (user request) ─────────────────
+  // ONE canonical affordance inherited by EVERY widget built with this
+  // chrome: clicking anywhere on the .w-h header row toggles the widget's
+  // mini/expanded state (the same state the ⋯ action menu and the
+  // BaseWidget chevron toggle use). Interactive controls inside the
+  // header (buttons, links, switches, menus, the demo badge) keep owning
+  // their own clicks. Installed ONCE as a document-capture delegate so
+  // widgets never have to wire it per-mount and re-renders / view swaps
+  // are picked up automatically.
+  var _headerCollapseInstalled = false;
+  function _headerInteractive(target) {
+    if (!target || typeof target.closest !== 'function') return null;
+    return target.closest('button, a, input, select, textarea, label, .wam-trigger, [role="button"], [role="switch"], [role="menuitem"], .widget-collapse-toggle, [data-gp-action]');
+  }
+  function _widgetStateName(widgetEl) {
+    if (!widgetEl) return null;
+    var slot = widgetEl.closest('[data-widget]');
+    if (slot && slot.getAttribute) return slot.getAttribute('data-widget') || null;
+    if (widgetEl.getAttribute) return widgetEl.getAttribute('data-widget') || null;
+    return null;
+  }
+  function _toggleHeaderState(widgetEl) {
+    if (!widgetEl || !window || !window.WidgetRegistry ||
+        typeof window.WidgetRegistry.getWidgetState !== 'function' ||
+        typeof window.WidgetRegistry.setWidgetState !== 'function') return;
+    try {
+      var slot = widgetEl.closest('[data-widget]') || widgetEl;
+      var next = window.WidgetRegistry.getWidgetState(slot) === 'mini' ? 'expanded' : 'mini';
+      window.WidgetRegistry.setWidgetState(slot, next);
+      // Keep any BaseWidget chevron toggle ({collapsible:true}) in sync so
+      // a header click and the chevron never disagree on state.
+      try {
+        var chevron = widgetEl.querySelector('.widget-collapse-toggle');
+        if (chevron && typeof chevron.setAttribute === 'function') {
+          chevron.setAttribute('aria-checked', next === 'expanded' ? 'true' : 'false');
+          var lbl = next === 'expanded'
+            ? (chevron.getAttribute('data-collapse-label') || 'Collapse widget')
+            : (chevron.getAttribute('data-expand-label') || 'Expand widget');
+          if (typeof chevron.setAttribute === 'function') {
+            chevron.setAttribute('title', lbl);
+            chevron.setAttribute('aria-label', lbl);
+          }
+        }
+      } catch (_) { /* chevron may be absent — header click is the toggle */ }
+      // Persist under the same td_widget_state map the action menu uses
+      // ({ [widgetName]: 'mini' }) so the header toggle and the ⋯ menu
+      // agree across remounts. Full-widget mounts without a data-widget
+      // name (panels/inspectors) toggle in-session only.
+      var name = _widgetStateName(widgetEl);
+      if (!name || typeof window.localStorage === 'undefined') return;
+      try {
+        var raw = window.localStorage.getItem('td_widget_state');
+        var state = {};
+        try { state = raw ? JSON.parse(raw) : {}; } catch (_) { state = {}; }
+        if (next === 'mini') state[name] = 'mini';
+        else delete state[name];
+        window.localStorage.setItem('td_widget_state', JSON.stringify(state));
+      } catch (_) { /* storage unavailable — state still applies in-memory */ }
+    } catch (_) { /* best-effort */ }
+  }
+  BaseWidget.installHeaderCollapse = function () {
+    if (_headerCollapseInstalled || typeof document === 'undefined' ||
+        typeof document.addEventListener !== 'function') return;
+    _headerCollapseInstalled = true;
+    // CAPTURE-phase intercept (user request): compact widgets also open the
+    // FULL widget in the right panel on a whole-card tap (slot/grid-level
+    // bubble listeners — see the _wire*FullPanelTap handlers in Score,
+    // Insights, Forecast, WeatherTimeline, TripDialer…). Without capture
+    // interception a header tap would reach those open-full handlers FIRST
+    // (bubble runs inner → outer) and open the panel while ALSO toggling
+    // the mini state (or only opening the panel when a handler calls
+    // stopPropagation). Intercepting in the capture phase on document and
+    // stopping propagation means a non-interactive header tap collapses /
+    // expands the widget ONLY — the right panel never opens.
+    document.addEventListener('click', function (ev) {
+      var target = ev && ev.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (_headerInteractive(target)) return;
+      var header = target.closest('.widget .w-h');
+      if (!header) return;
+      var widgetEl = header.closest('.widget');
+      if (!widgetEl) return;
+      // Only intercept when a WidgetRegistry exists to actually toggle.
+      // Registry-less surfaces keep their legacy bubble behavior (their
+      // header taps fall through to whatever the host wired) instead of
+      // being swallowed by a collapse that can never happen.
+      if (typeof window === 'undefined' || !window.WidgetRegistry ||
+          typeof window.WidgetRegistry.getWidgetState !== 'function' ||
+          typeof window.WidgetRegistry.setWidgetState !== 'function') return;
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      _toggleHeaderState(widgetEl);
+    }, true);
+  };
+
+  /**
+   * Wire a collapsible toggle button injected by BaseWidget.header({collapsible:true}).
+   * Uses WidgetRegistry.setWidgetState when available; falls back to direct attribute
+   * toggling. Persists collapsed state in localStorage under opts.storageKey.
+   *
+   * @param {HTMLElement} slotEl — the [data-widget] slot container
+   * @param {object} [opts]
+   * @param {string} [opts.storageKey] — localStorage key for persistence
+   */
+  BaseWidget.wireCollapse = function (slotEl, opts) {
+    opts = opts || {};
+    if (!slotEl) return;
+    var toggle = slotEl.querySelector('.widget-collapse-toggle');
+    if (!toggle) return;
+
+    var storageKey = opts.storageKey;
+
+    // Restore persisted collapsed state before first paint.
+    if (storageKey) {
+      try {
+        var stored = localStorage.getItem(storageKey);
+        if (stored === 'true' || stored === 'mini') {
+          if (typeof window !== 'undefined' && window.WidgetRegistry &&
+              typeof window.WidgetRegistry.setWidgetState === 'function') {
+            window.WidgetRegistry.setWidgetState(slotEl, 'mini');
+          }
+          toggle.setAttribute('aria-checked', 'false');
+          toggle.setAttribute('title', toggle.getAttribute('data-expand-label') || 'Expand widget');
+          toggle.setAttribute('aria-label', toggle.getAttribute('data-expand-label') || 'Expand widget');
+        }
+      } catch (_) { /* storage unavailable */ }
+    }
+
+    toggle.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      var widget = slotEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
+      var isMini = widget && widget.getAttribute('data-widget-state') === 'mini';
+      var newState = isMini ? 'expanded' : 'mini';
+
+      if (typeof window !== 'undefined' && window.WidgetRegistry &&
+          typeof window.WidgetRegistry.setWidgetState === 'function') {
+        window.WidgetRegistry.setWidgetState(slotEl, newState);
+      }
+
+      toggle.setAttribute('aria-checked', newState === 'expanded' ? 'true' : 'false');
+      toggle.setAttribute('title', newState === 'expanded'
+        ? (toggle.getAttribute('data-collapse-label') || 'Collapse widget')
+        : (toggle.getAttribute('data-expand-label') || 'Expand widget'));
+      toggle.setAttribute('aria-label', toggle.getAttribute('title'));
+
+      if (storageKey) {
+        try {
+          localStorage.setItem(storageKey, newState === 'expanded' ? 'false' : 'true');
+        } catch (_) { /* storage unavailable */ }
+      }
+    });
+  };
+
   if (typeof window !== 'undefined') {
     window.BaseWidget = BaseWidget;
   }
+  // Install the shared header-collapse delegate on load so every widget
+  // chrome consumer inherits it with no per-widget wiring.
+  BaseWidget.installHeaderCollapse();
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
 export { BaseWidget };

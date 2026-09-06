@@ -1,12 +1,1 @@
-
-Active trip -> Sidebar make it collapsable
-
-
-
-    - Make the header of the widgets (nromal once) that toggle the collapsable/expandable
-
-
-  
-
-
-                            qw2
+    - Make the header of the widgets (nromal once) that toggle the collapsable/expandable. we have a sharable base widget so perhaps we ca do it there so all the widgets can inherit this feature?. 

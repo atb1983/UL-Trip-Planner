@@ -281,8 +281,18 @@ export function getDraftMonth(draft) {
 
 export function parseFeel(feel, fallback) {
   if (typeof feel === 'number') return feel;
-  var parsed = parseInt(feel, 10);
+  if (feel == null) return fallback;
+  var parsed = parseFloat(String(feel));
   return isNaN(parsed) ? fallback : parsed;
+}
+
+if (typeof window !== 'undefined') {
+  window.parseFeel = parseFeel;
+  window.computeWindPenalty = computeWindPenalty;
+  window.computeRainPenalty = computeRainPenalty;
+  window.computeUvPenalty = computeUvPenalty;
+  window.applyIntensityAdjustment = applyIntensityAdjustment;
+  window.clampScore = clampScore;
 }
 
 export function parseHM(str) {
@@ -297,6 +307,52 @@ export function formatSunHM(h) {
   var hh = ((h % 24) + 24) % 24;
   var mm = Math.round((h - Math.floor(h)) * 60);
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+// ── Trip-score deduction helpers (single source of truth for weather-penalty
+//    math used by ActiveTripView, ScoreWidget, JournalService, etc.) ─────
+
+/**
+ * Wind penalty: (wind - 25) * 1.2, rounded. Returns 0 when wind is below
+ * the threshold.
+ */
+export function computeWindPenalty(wind, threshold) {
+  if (typeof wind !== 'number' || wind < (threshold || 30)) return 0;
+  return Math.max(0, Math.round((wind - 25) * 1.2));
+}
+
+/**
+ * Rain penalty: rain / 5, rounded. Returns 0 when rain is below the
+ * threshold.
+ */
+export function computeRainPenalty(rain, threshold) {
+  if (typeof rain !== 'number' || rain < (threshold || 30)) return 0;
+  return Math.max(0, Math.round(rain / 5));
+}
+
+/**
+ * UV penalty: flat 5 points when UV meets or exceeds the threshold.
+ */
+export function computeUvPenalty(uvi, threshold) {
+  if (typeof uvi !== 'number' || uvi < (threshold || 8)) return 0;
+  return 5;
+}
+
+/**
+ * Intensity adjustment for trip score deductions:
+ *   high → +10, low → -5, moderate → 0.
+ */
+export function applyIntensityAdjustment(ded, intensity) {
+  if (intensity === 'high') return ded + 10;
+  if (intensity === 'low') return ded - 5;
+  return ded;
+}
+
+/**
+ * Clamp a trip score to the valid 0-100 range.
+ */
+export function clampScore(score) {
+  return Math.max(0, Math.min(100, Math.round(score)));
 }
 
 // ── Hazard fingerprint ───────────────────────────────────────────────────────

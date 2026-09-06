@@ -4,15 +4,16 @@
  * Matches proposal/journal-widget-mockup.html 1:1.
  *
  * BaseWidget Compliant with Harmonic Chromatic Spectrum Palette Order:
- *   1. Cyan (#06b6d4)    — Vibe, Energy & Rating
- *   2. Blue (#38bdf8)    — Activity & Movement
- *   3. Indigo (#6366f1)  — Trail Moments Timeline
+ *   1. Cyan (#06b6d4)    — Trail Moments Timeline
+ *   2. Blue (#38bdf8)    — Vibe, Energy & Sleep
+ *   3. Indigo (#6366f1)  — Activity & Movement
  *   4. Purple (#a855f7)  — Adventure Crew & Morale
  *   5. Pink (#ec4899)    — Links, GPX & Photos
  *   6. Red (#ef4444)     — Story Narrative & Tags
  *   7. Orange (#f97316)  — Weather: Forecast vs Actual
  *   8. Amber (#f59e0b)   — Gear: Plan vs Actual Delta
  *   9. Green (#10b981)   — Hydration & Springs
+ *   10. Slate            — Pitch & Camp Comfort (pitch plugin on)
  *
  * Features & AGENTS.md Compliance:
  *   - Clean default day state (no fake hardcoded numbers; shows "Not set").
@@ -61,15 +62,16 @@ var I18N_DICT = {
     actual: 'Actual',
     water: 'Water',
     electrolytes: 'Electrolytes',
-    sec1Toc: '1. Vibe & Rating',
-    sec2Toc: '2. Activity',
-    sec3Toc: '3. Moments',
+    sec1Toc: '2. Vibe & Rating',
+    sec2Toc: '3. Activity',
+    sec3Toc: '1. Moments',
     sec4Toc: '4. Adventure Crew',
     sec5Toc: '5. Links & Photos',
     sec6Toc: '6. Story & Notes',
     sec7Toc: '7. Weather Feedback',
     sec8Toc: '8. Gear Delta',
     sec9Toc: '9. Hydration',
+    sec10Toc: '10. Pitch & Camp',
     sec1Title: 'Vibe, Energy & Sleep',
     sec2Title: 'Activity & Movement',
     sec3Title: 'Trail Moments Timeline',
@@ -79,6 +81,12 @@ var I18N_DICT = {
     sec7Title: 'Weather: Forecast vs Actual',
     sec8Title: 'Gear: Plan vs Actual Delta',
     sec9Title: 'Hydration & Springs',
+    sec10Title: 'Pitch & Camp Comfort',
+    pitchGroundLbl: 'Ground',
+    pitchWindLbl: 'Wind Shelter',
+    pitchNoiseLbl: 'Quiet',
+    pitchSleepLbl: 'Slept Well',
+    autofillTitle: 'Autofill this day from what you\'ve logged',
     nextIncomplete: 'Next: Adventure Crew'
   },
   es: {
@@ -101,15 +109,16 @@ var I18N_DICT = {
     actual: 'Real',
     water: 'Agua',
     electrolytes: 'Electrolitos',
-    sec1Toc: '1. Estado y Puntuación',
-    sec2Toc: '2. Actividad',
-    sec3Toc: '3. Momentos Clave',
+    sec1Toc: '2. Estado y Puntuación',
+    sec2Toc: '3. Actividad',
+    sec3Toc: '1. Momentos Clave',
     sec4Toc: '4. Equipo y Acompañantes',
     sec5Toc: '5. Enlaces y Fotos',
     sec6Toc: '6. Narrativa y Notas',
     sec7Toc: '7. Clima: Pronóstico vs Real',
     sec8Toc: '8. Diferencia de Peso',
     sec9Toc: '9. Hidratación',
+    sec10Toc: '10. Campamento y Confort',
     sec1Title: 'Estado de Ánimo y Sueño',
     sec2Title: 'Actividad y Movimiento',
     sec3Title: 'Línea de Tiempo de Momentos',
@@ -119,6 +128,12 @@ var I18N_DICT = {
     sec7Title: 'Clima: Pronóstico vs Real',
     sec8Title: 'Equipo: Diferencia de Peso',
     sec9Title: 'Hidratación y Fuentes',
+    sec10Title: 'Campamento y Confort',
+    pitchGroundLbl: 'Terreno',
+    pitchWindLbl: 'Resguardo',
+    pitchNoiseLbl: 'Tranquilidad',
+    pitchSleepLbl: 'Buen Descanso',
+    autofillTitle: 'Autocompletar este día con lo registrado',
     nextIncomplete: 'Siguiente: Equipo y Compañeros'
   }
 };
@@ -174,7 +189,11 @@ function _createEmptyDay(dayKey, title) {
     links: [],
     notes: '',
     tags: [],
-    moments: []
+    moments: [],
+    pitchGround: '',
+    pitchWind: '',
+    pitchNoise: '',
+    pitchSleep: ''
   };
 }
 
@@ -211,12 +230,20 @@ function _readState() {
 function _saveState(state) {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.saveJournalState === 'function') {
     window.JournalService.saveJournalState(state);
-    return;
+  } else {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        state.version = CURRENT_SCHEMA_VERSION;
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+    } catch (_) {}
   }
+  // Notify the Trip Journal Companion (side card) that a field changed so it
+  // re-synthesizes from the shared journal state (user request: the modal
+  // side card was never updating while the main canvas was edited).
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      state.version = CURRENT_SCHEMA_VERSION;
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('journal:saved', { detail: {} }));
     }
   } catch (_) {}
 }
@@ -335,6 +362,189 @@ function _journalQuickChips(draft, dayData) {
   return chips;
 }
 
+// ── Editor context helpers (plugin gates, day-trip sleep, delta copy) ──
+
+function _pluginEnabled(id) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return !!window.globalIsPluginEnabled(id);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem('plugin_' + id) !== 'false';
+    }
+  } catch (_) {}
+  return true;
+}
+
+// A "day trip" (no overnight on trail) comes from the trip draft: camping
+// activities are always overnight; otherwise only fractional durations
+// (same-day out & back) count as a day trip. No draft → keep the full
+// editor (sleep question included).
+function _tripIsDayTrip(draft) {
+  draft = draft || null;
+  if (!draft || typeof draft !== 'object') return false;
+  var act = String(draft.activity || '').toLowerCase();
+  if (/camp|bivouac|bivy|overnight|shelter/i.test(act)) return false;
+  if (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) {
+    return draft.durationDays < 1;
+  }
+  return false;
+}
+
+// Direction-aware copy for the gear delta box (actual − planned). Returns a
+// { text, dir } pair: dir is '' (no data), 'under', 'even', or 'over'.
+function _deltaRead(deltaVal) {
+  if (!deltaVal) return { text: '', dir: '' };
+  var n = _formatNumber(deltaVal);
+  if (n === null) return { text: '', dir: '' };
+  if (n === 0) return { text: '0.0 kg', dir: 'even' };
+  if (n < 0) return { text: deltaVal, dir: 'under' };
+  return { text: deltaVal, dir: 'over' };
+}
+
+function _tt(en, es) {
+  var lang = 'en';
+  if (typeof window !== 'undefined' && window.currentLang) lang = window.currentLang;
+  return (lang === 'es' && es) ? es : en;
+}
+
+// ── Gear delta copy (actual − planned), direction-aware ─────────────
+function _gearDeltaMsg(deltaVal, dict) {
+  var r = _deltaRead(deltaVal);
+  if (!r.dir) return _tt('No weight delta calculated', 'Sin diferencia de peso calculada');
+  var amt = String(r.text);
+  if (r.dir === 'under') return _tt('\u2713 Under planned weight by ' + amt, '\u2713 ' + amt + ' por debajo de lo planeado');
+  if (r.dir === 'even') return _tt('On planned weight', 'En el peso planeado');
+  return _tt('\u26a0\ufe0f Over planned weight by ' + amt, '\u26a0\ufe0f ' + amt + ' sobre lo planeado');
+}
+function _gearDeltaVal(deltaVal, dict) {
+  return deltaVal || '--';
+}
+
+// ── Story tags: contextual suggestions + chip render ────────────────
+function _journalTagSuggestions(dayData, draft) {
+  dayData = dayData || {}; draft = draft || {};
+  var out = [];
+  var mood = String(dayData.mood || '').toLowerCase();
+  var act = String(draft.activity || dayData.terrain || '').toLowerCase();
+  var cond = String(dayData.predictedCondition || dayData.actualCondition || '').toLowerCase();
+  var camping = /camp|bivouac|bivy|overnight|shelter|backpack/i.test(act);
+  if (camping) out.push('overnight');
+  else if (act) out.push('dayhike');
+  if (/great|good|epic/.test(mood)) out.push('goodvibes');
+  if (/tired|rough/.test(mood)) out.push('toughday');
+  if (/rain|storm|snow|drizzle/i.test(cond)) out.push('wetconditions');
+  if (/clear|sun/i.test(cond)) out.push('clearskies');
+  var dest = draft.destinationName || draft.destination || draft.originName || draft.origin || '';
+  var word = String(dest).trim().split(/\s+/)[0];
+  if (word && word.length > 2) out.push(word.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  if (Number(dayData.rating) >= 4) out.push('highlight');
+  var seen = {};
+  var res = [];
+  for (var i = 0; i < out.length; i++) {
+    var t = out[i];
+    if (t && !seen[t]) { seen[t] = 1; res.push(t); }
+  }
+  return res.slice(0, 6);
+}
+
+function _renderJournalTags(tags, suggestions) {
+  tags = Array.isArray(tags) ? tags : [];
+  suggestions = Array.isArray(suggestions) ? suggestions : [];
+  var html = '<div class="jw-tags-current" id="jw-tags-current">';
+  if (tags.length === 0) html += '<span class="jw-tags-empty">' + _esc(_tt('No tags yet — tap a suggestion below', 'Aún sin etiquetas — toca una sugerencia')) + '</span>';
+  for (var i = 0; i < tags.length; i++) {
+    html += '<span class="jw-tag-chip">#' + _esc(tags[i]) +
+      '<button type="button" class="jw-tag-remove" data-tag-remove="' + _esc(tags[i]) + '" aria-label="Remove tag">✕</button></span>';
+  }
+  html += '</div>';
+  if (suggestions.length > 0) {
+    html += '<div class="jw-tag-sug-lbl">' + _esc(_tt('Suggestions', 'Sugerencias')) + '</div><div class="jw-tag-sugs">';
+    for (var j = 0; j < suggestions.length; j++) {
+      html += '<button type="button" class="jw-tag-sug" data-tag-add="' + _esc(suggestions[j]) + '">#' + _esc(suggestions[j]) + '</button>';
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
+// ── Editor DOM tweaks: plugin gates, day-trip sleep row, persisted collapse ──
+function _journalApplyEditorTweaks(slotEl, opts) {
+  opts = opts || {};
+  try {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var hidden = {};
+    if (opts.crew === false) hidden.crew = 1;
+    if (opts.weather === false) hidden.weather = 1;
+    if (opts.gear === false) hidden.gear = 1;
+    if (opts.pitch === false) hidden.pitch = 1;
+    var arts = slotEl.querySelectorAll('article.jcard[data-sec-key]');
+    for (var i = 0; i < arts.length; i++) {
+      var k = arts[i].getAttribute('data-sec-key');
+      if (hidden[k]) { if (arts[i].parentNode) arts[i].parentNode.removeChild(arts[i]); continue; }
+      if (opts.collapsedKeys && opts.collapsedKeys.indexOf(k) !== -1) {
+        arts[i].classList.add('collapsed');
+        var h = arts[i].querySelector('.jcard-head');
+        if (h) h.setAttribute('aria-expanded', 'false');
+      }
+    }
+    if (opts.sleepOn === false) {
+      var sr = slotEl.querySelector('#jw-sleep-row');
+      if (sr && sr.parentNode) sr.parentNode.removeChild(sr);
+    }
+    var navs = slotEl.querySelectorAll('.jw-toc-link');
+    for (var j = 0; j < navs.length; j++) {
+      var href = navs[j].getAttribute('href') || '';
+      var m = href.match(/sec-(\d+)/);
+      if (m) {
+        var keyMap = { 1: 'moments', 2: 'vibe', 3: 'activity', 4: 'crew', 5: 'links', 6: 'story', 7: 'weather', 8: 'gear', 9: 'hydration', 10: 'pitch' };
+        if (hidden[keyMap[parseInt(m[1], 10)]] && navs[j].parentNode) navs[j].parentNode.removeChild(navs[j]);
+      }
+    }
+  } catch (_) {}
+}
+
+// ── Pitch & Camp Comfort section (pitch plugin) ─────────────────────
+var PITCH_ROW_DEFS = [
+  { field: 'pitchGround', labelEn: 'Ground', labelEs: 'Terreno', options: [['Comfortable', 'Cómodo', '😌'], ['Uneven', 'Desnivelado', '🪨'], ['Rocky', 'Rocoso', '⛰️'], ['Wet', 'Húmedo', '💧']] },
+  { field: 'pitchWind', labelEn: 'Wind Shelter', labelEs: 'Resguardo', options: [['Sheltered', 'Resguardado', '🌲'], ['Breezy', 'Con brisa', '🍃'], ['Exposed', 'Expuesto', '💨']] },
+  { field: 'pitchNoise', labelEn: 'Quiet', labelEs: 'Tranquilidad', options: [['Quiet', 'Silencioso', '🔕'], ['Rustling', 'Susurrante', '🌿'], ['Noisy', 'Ruidoso', '🚗']] },
+  { field: 'pitchSleep', labelEn: 'Slept Well', labelEs: 'Buen Descanso', options: [['Great', 'Genial', '😴'], ['Okay', 'Regular', '🌙'], ['Rough', 'Mala noche', '😖']] }
+];
+function _pitchMarkup(dayData, dict) {
+  dayData = dayData || {};
+  var any = dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep;
+  var html = '<article class="jcard expandable tint-10-slate" id="sec-10" data-sec-key="pitch">' +
+    '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+      '<div class="jcard-head-left">' +
+        '<span class="sec-num">10</span><span class="icon">⛺</span><h3>' + _esc(dict.sec10Title) + '</h3>' +
+      '</div>' +
+      '<span class="badge ' + (any ? 'done' : '') + '">' + (any ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+      '<span class="chevron" aria-hidden="true">▾</span>' +
+    '</div>' +
+    '<div class="jcard-body" data-pitch-grp>';
+  for (var i = 0; i < PITCH_ROW_DEFS.length; i++) {
+    var row = PITCH_ROW_DEFS[i];
+    html += '<div class="picker-row">' +
+      '<span class="picker-lbl">' + _esc(_tt(row.labelEn, row.labelEs)) + '</span>' +
+      '<div class="jw-pitch-opts">';
+    for (var o = 0; o < row.options.length; o++) {
+      var en = row.options[o][0]; var es = row.options[o][1]; var em = row.options[o][2];
+      html += '<button type="button" class="jw-pitch-opt' + (dayData[row.field] === en ? ' active' : '') +
+        '" data-pitch-field="' + row.field + '" data-pitch-val="' + _esc(en) + '">' +
+        '<span class="pill-emo" aria-hidden="true">' + em + '</span>' + _esc(_tt(en, es)) + '</button>';
+    }
+    html += '</div></div>';
+  }
+  html += '</div>' +
+    '<button type="button" class="note-toggle-btn" data-note="n10" title="Add note" aria-label="Add note">+</button>' +
+    '<div class="note-drawer" id="n10"><textarea id="jw-pitch-notes" placeholder="' + _esc(_tt('Camp comfort notes…', 'Notas de confort del campamento…')) + '">' + _esc(dayData.pitchNotes || '') + '</textarea></div>' +
+    '</article>';
+  return html;
+}
+function _pitchNavAnchor(dict) {
+  return '<a href="#sec-10" class="jw-toc-link"><span class="dot" style="color:var(--text-secondary); background:var(--text-secondary)"></span><span>' + _esc(dict.sec10Toc) + '</span></a>';
+}
 function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayData) {
   var tripName = state.tripName || (dict.widgetTitle || 'Trail Journal');
   var ratingVal = Number(dayData.rating) || 5;
@@ -611,6 +821,14 @@ function mountJournalWidget(slotEl, props) {
   }
   var dayData = state.days[activeDayKey];
 
+  // Plugin gates + day-trip detection (canonical journal-section visibility).
+  var _gearOn = _pluginEnabled('gearManager');
+  var _weatherOn = _pluginEnabled('weather');
+  var _crewOn = _pluginEnabled('adventureTeam');
+  var _pitchOn = _pluginEnabled('pitch');
+  var _sleepOn = !_tripIsDayTrip(_readJournalTripDraft());
+  var _collapsedKeys = Array.isArray(dayData.sectionsCollapsed) ? dayData.sectionsCollapsed.slice() : [];
+
   // ── Summary / Read-Only Mode ──
   // When outside ActiveTrip (dashboard / gallery) with no explicit mode,
   // default to summary so the widget renders the compact card instead of
@@ -661,6 +879,7 @@ function mountJournalWidget(slotEl, props) {
 
   var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
   var links = Array.isArray(dayData.links) ? dayData.links : [];
+  var tags = Array.isArray(dayData.tags) ? dayData.tags : [];
 
   var sleepNum = _formatNumber(dayData.sleep);
   var energyNum = _formatNumber(dayData.energy);
@@ -687,15 +906,16 @@ function mountJournalWidget(slotEl, props) {
           '<span>' + _esc(dict.progressiveToc) + '</span>' +
           '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="Toggle TOC Sidebar" title="Collapse / Expand TOC">▾</button>' +
         '</div>' +
-        '<a href="#sec-1" class="jw-toc-link active ' + (ratingVal > 0 ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-1); background:var(--td-chroma-1)"></span><span>' + _esc(dict.sec1Toc) + '</span></a>' +
-        '<a href="#sec-2" class="jw-toc-link ' + (distanceNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-2); background:var(--td-chroma-2)"></span><span>' + _esc(dict.sec2Toc) + '</span></a>' +
-        '<a href="#sec-3" class="jw-toc-link ' + (moments.length > 0 ? 'done' : '') + '" id="toc-moments"><span class="dot" style="color:var(--td-chroma-3); background:var(--td-chroma-3)"></span><span>' + _esc(dict.sec3Toc) + '</span></a>' +
+        '<a href="#sec-1" class="jw-toc-link ' + (moments.length > 0 ? 'done' : '') + '" id="toc-moments"><span class="dot" style="color:var(--td-chroma-1); background:var(--td-chroma-1)"></span><span>' + _esc(dict.sec3Toc) + '</span></a>' +
+        '<a href="#sec-2" class="jw-toc-link active ' + (ratingVal > 0 ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-2); background:var(--td-chroma-2)"></span><span>' + _esc(dict.sec1Toc) + '</span></a>' +
+        '<a href="#sec-3" class="jw-toc-link ' + (distanceNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-3); background:var(--td-chroma-3)"></span><span>' + _esc(dict.sec2Toc) + '</span></a>' +
         '<a href="#sec-4" class="jw-toc-link ' + (dayData.crewMorale ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-4); background:var(--td-chroma-4)"></span><span>' + _esc(dict.sec4Toc) + '</span></a>' +
         '<a href="#sec-5" class="jw-toc-link ' + (links.length > 0 ? 'done' : '') + '" id="toc-links"><span class="dot" style="color:var(--td-chroma-5); background:var(--td-chroma-5)"></span><span>' + _esc(dict.sec5Toc) + '</span></a>' +
         '<a href="#sec-6" class="jw-toc-link ' + (dayData.notes ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-6); background:var(--td-chroma-6)"></span><span>' + _esc(dict.sec6Toc) + '</span></a>' +
         '<a href="#sec-7" class="jw-toc-link ' + (dayData.actualCondition ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-7); background:var(--td-chroma-7)"></span><span>' + _esc(dict.sec7Toc) + '</span></a>' +
         '<a href="#sec-8" class="jw-toc-link ' + (deltaVal ? 'warn' : '') + '"><span class="dot" style="color:var(--td-chroma-8); background:var(--td-chroma-8)"></span><span>' + _esc(dict.sec8Toc) + '</span></a>' +
         '<a href="#sec-9" class="jw-toc-link ' + (waterNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-9); background:var(--td-chroma-9)"></span><span>' + _esc(dict.sec9Toc) + '</span></a>' +
+        _pitchNavAnchor(dict) +
       '</nav>');
 
   // 1-Tap chips derived from the trip's properties (activity / overnight /
@@ -710,6 +930,11 @@ function mountJournalWidget(slotEl, props) {
   // Finish Trip strip — omitted on the full-panel surface (user request):
   // the modal has its own footer and completing the trip lives with the
   // Active Trip hero CTA + Wrap hub, not inside the journal editor.
+  var autofillBtnHtml = '<button type="button" class="jw-autofill-btn" id="jw-autofill-btn" title="' + _esc(dict.autofillTitle) + '" aria-label="' + _esc(dict.autofillTitle) + '">' +
+    '<img class="jw-autofill-ico" src="assets/svg/robot.svg" alt="" draggable="false">' +
+    '<span>' + _esc(_tt('Autofill', 'Autocompletar')) + '</span>' +
+  '</button>';
+
   var finishStripHtml = fullPanel
     ? ''
     : ('<!-- ── Finish Trip Action Banner (Active Trip Step 4) ── -->' +
@@ -766,7 +991,10 @@ function mountJournalWidget(slotEl, props) {
 
         '<!-- Top Day Nav Bar -->' +
         '<div class="jw-top-bar">' +
-          '<div class="jw-top-bar-title" id="active-day-display-title">📅 Active Day Log (' + _esc(activeDayKey) + ')</div>' +
+          '<div class="jw-topbar-left">' +
+            '<div class="jw-top-bar-title" id="active-day-display-title">📅 Active Day Log (' + _esc(activeDayKey) + ')</div>' +
+            autofillBtnHtml +
+          '</div>' +
           '<div class="day-nav" id="jw-day-nav-container">';
 
   var dayKeys = Object.keys(state.days || {});
@@ -777,6 +1005,7 @@ function mountJournalWidget(slotEl, props) {
   }
   bodyHtml += '<button type="button" class="day-btn" data-day="add" aria-label="Add Day">+</button>' +
           '</div>' +
+          '</div>' +
         '</div>' +
 
         '<!-- One-Tap Quick Log Bar -->' +
@@ -785,87 +1014,14 @@ function mountJournalWidget(slotEl, props) {
           '<div class="ql-chips" id="ql-chips-wrap">' + quickChipsHtml + '</div>' +
         '</div>' +
 
-        '<!-- ── 1. Cyan: Rating, Mood & Sleep ── -->' +
-        '<article class="jcard tint-1-cyan" id="sec-1">' +
+        '<!-- ── 1. Cyan: Key Trail Moments ── -->' +
+        '<article class="jcard expandable tint-1-cyan" id="sec-1" data-sec-key="moments">' +
           '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
-              '<span class="sec-num">1</span><span class="icon">⚡</span><h3>' + _esc(dict.sec1Title) + '</h3>' +
-            '</div>' +
-            '<span class="badge ' + (ratingVal > 0 ? 'done' : '') + '">' + (ratingVal > 0 ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
-          '</div>' +
-          '<div class="jcard-body">' +
-            '<div class="pill-grid" id="jw-mood-grid">' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Great' ? 'active' : '') + '" data-mood="Great"><span class="pill-emo">🤩</span>Great</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Good' ? 'active' : '') + '" data-mood="Good"><span class="pill-emo">😊</span>Good</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Okay' ? 'active' : '') + '" data-mood="Okay"><span class="pill-emo">😐</span>Okay</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.mood === 'Tired' ? 'active' : '') + '" data-mood="Tired"><span class="pill-emo">😓</span>Tired</button>' +
-            '</div>' +
-            '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.rating) + '</span>' +
-              '<div class="star-row" id="star-picker-grp" role="group" aria-label="Rating Stars">' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 star">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2" aria-label="2 stars">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3" aria-label="3 stars">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4" aria-label="4 stars">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5" aria-label="5 stars">★</button>' +
-              '</div>' +
-              '<span class="slider-val jw-star-val" id="star-score-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) : _esc(dict.notSet)) + '</span>' +
-            '</div>' +
-            '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.sleep) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-sleep-slider" min="0" max="12" step="0.5" value="' + (sleepNum != null ? sleepNum : 0) + '" aria-label="Sleep hours" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.sleep, 'h', dict.notSet)) + '</span>' +
-            '</div>' +
-            '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.energy) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-energy-slider" min="0" max="100" step="5" value="' + (energyNum != null ? energyNum : 0) + '" aria-label="Energy level" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.energy, '%', dict.notSet)) + '</span>' +
-            '</div>' +
-          '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n1" title="Add note" aria-label="Add note">+</button>' +
-          '<div class="note-drawer" id="n1">' +
-            '<textarea id="jw-entry-title" placeholder="Mood / trail reflections…">' + _esc(dayData.title || '') + '</textarea>' +
-          '</div>' +
-        '</article>' +
-
-        '<!-- ── 2. Blue: Activity & Movement Metrics ── -->' +
-        '<article class="jcard tint-2-blue" id="sec-2">' +
-          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
-            '<div class="jcard-head-left">' +
-              '<span class="sec-num">2</span><span class="icon">🏃</span><h3>' + _esc(dict.sec2Title) + '</h3>' +
-            '</div>' +
-            '<span class="badge ' + (distanceNum != null ? 'done' : '') + '">' + (distanceNum != null ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
-          '</div>' +
-          '<div class="jcard-body">' +
-            '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.distance) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-distance-slider" min="0" max="50" step="0.1" value="' + (distanceNum != null ? distanceNum : 0) + '" aria-label="Distance km" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.distance, 'km', dict.notSet)) + '</span>' +
-            '</div>' +
-            '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.elevation) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-elevation-slider" min="0" max="3000" step="50" value="' + (elevationNum != null ? elevationNum : 0) + '" aria-label="Elevation m" />' +
-              '<span class="slider-val">' + _esc(_formatElevation(dayData.elevation, dict.notSet)) + '</span>' +
-            '</div>' +
-            '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.moving) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-moving-slider" min="0" max="14" step="0.25" value="' + (movingNum != null ? movingNum : 0) + '" aria-label="Moving time h" />' +
-              '<span class="slider-val">' + _esc(_formatTime(dayData.movingTime, dict.notSet)) + '</span>' +
-            '</div>' +
-          '</div>' +
-          '<button type="button" class="note-toggle-btn" data-note="n2" title="Add note" aria-label="Add note">+</button>' +
-          '<div class="note-drawer" id="n2">' +
-            '<textarea placeholder="Terrain / route condition notes…">' + _esc(dayData.notes || '') + '</textarea>' +
-          '</div>' +
-        '</article>' +
-
-        '<!-- ── 3. Indigo: Key Trail Moments ── -->' +
-        '<article class="jcard tint-3-indigo" id="sec-3">' +
-          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
-            '<div class="jcard-head-left">' +
-              '<span class="sec-num">3</span><span class="icon">📸</span><h3>' + _esc(dict.sec3Title) + '</h3>' +
+              '<span class="sec-num">1</span><span class="icon">📸</span><h3>' + _esc(dict.sec3Title) + '</h3>' +
             '</div>' +
             '<span class="badge ' + (moments.length > 0 ? 'done' : '') + '" id="moments-count-badge">' + (moments.length > 0 ? moments.length + ' logged' : _esc(dict.notSet)) + '</span>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
             '<div id="moments-container">';
@@ -896,12 +1052,89 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
 
-        '<!-- ── 4. Purple: Adventure Crew & Morale (Collapsed) ── -->' +
-        '<article class="jcard expandable collapsed tint-4-purple" id="sec-4">' +
-          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+        '<!-- ── 2. Blue: Vibe, Energy & Sleep ── -->' +
+        '<article class="jcard expandable tint-2-blue" id="sec-2" data-sec-key="vibe">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">2</span><span class="icon">⚡</span><h3>' + _esc(dict.sec1Title) + '</h3>' +
+            '</div>' +
+            '<span class="badge ' + (ratingVal > 0 ? 'done' : '') + '">' + (ratingVal > 0 ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="pill-grid" id="jw-mood-grid">' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Great' ? 'active' : '') + '" data-mood="Great"><span class="pill-emo">🤩</span>Great</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Good' ? 'active' : '') + '" data-mood="Good"><span class="pill-emo">😊</span>Good</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Okay' ? 'active' : '') + '" data-mood="Okay"><span class="pill-emo">😐</span>Okay</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Tired' ? 'active' : '') + '" data-mood="Tired"><span class="pill-emo">😓</span>Tired</button>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.rating) + '</span>' +
+              '<div class="star-row" id="star-picker-grp" role="group" aria-label="Rating Stars">' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 star">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2" aria-label="2 stars">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3" aria-label="3 stars">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4" aria-label="4 stars">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5" aria-label="5 stars">★</button>' +
+              '</div>' +
+              '<span class="slider-val jw-star-val" id="star-score-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) : _esc(dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row" id="jw-sleep-row">' +
+              '<span class="picker-lbl">' + _esc(dict.sleep) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-sleep-slider" min="0" max="12" step="0.5" value="' + (sleepNum != null ? sleepNum : 0) + '" aria-label="Sleep hours" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.sleep, 'h', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.energy) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-energy-slider" min="0" max="100" step="5" value="' + (energyNum != null ? energyNum : 0) + '" aria-label="Energy level" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.energy, '%', dict.notSet)) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n1" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n1">' +
+            '<textarea id="jw-entry-title" placeholder="Mood / trail reflections…">' + _esc(dayData.title || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
+
+        '<!-- ── 3. Indigo: Activity & Movement Metrics ── -->' +
+        '<article class="jcard expandable tint-3-indigo" id="sec-3" data-sec-key="activity">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">3</span><span class="icon">🏃</span><h3>' + _esc(dict.sec2Title) + '</h3>' +
+            '</div>' +
+            '<span class="badge ' + (distanceNum != null ? 'done' : '') + '">' + (distanceNum != null ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.distance) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-distance-slider" min="0" max="50" step="0.1" value="' + (distanceNum != null ? distanceNum : 0) + '" aria-label="Distance km" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.distance, 'km', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.elevation) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-elevation-slider" min="0" max="3000" step="50" value="' + (elevationNum != null ? elevationNum : 0) + '" aria-label="Elevation m" />' +
+              '<span class="slider-val">' + _esc(_formatElevation(dayData.elevation, dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.moving) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-moving-slider" min="0" max="14" step="0.25" value="' + (movingNum != null ? movingNum : 0) + '" aria-label="Moving time h" />' +
+              '<span class="slider-val">' + _esc(_formatTime(dayData.movingTime, dict.notSet)) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n2" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n2">' +
+            '<textarea placeholder="Terrain / route condition notes…">' + _esc(dayData.notes || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
+
+        '<!-- ── 4. Purple: Adventure Crew & Morale ── -->' +
+        '<article class="jcard expandable tint-4-purple" id="sec-4" data-sec-key="crew">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
               '<span class="sec-num">4</span><span class="icon">👥</span><h3>' + _esc(dict.sec4Title) + '</h3>' +
             '</div>' +
+            '<span class="badge ' + (dayData.crewMorale || dayData.crewNotes ? 'done' : '') + '" id="jw-crew-badge">' + (dayData.crewMorale || dayData.crewNotes ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -919,7 +1152,7 @@ function mountJournalWidget(slotEl, props) {
         '</article>' +
 
         '<!-- ── 5. Pink: External Links, GPX & Photos ── -->' +
-        '<article class="jcard expandable tint-5-pink" id="sec-5">' +
+        '<article class="jcard expandable tint-5-pink" id="sec-5" data-sec-key="links">' +
           '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
               '<span class="sec-num">5</span><span class="icon">🔗</span><h3>' + _esc(dict.sec5Title) + '</h3>' +
@@ -966,16 +1199,18 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
 
-        '<!-- ── 6. Red: Story, Narrative & Tags (Collapsed) ── -->' +
-        '<article class="jcard expandable collapsed tint-6-red" id="sec-6">' +
-          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+        '<!-- ── 6. Red: Story, Narrative & Tags ── -->' +
+        '<article class="jcard expandable tint-6-red" id="sec-6" data-sec-key="story">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
               '<span class="sec-num">6</span><span class="icon">✏️</span><h3>' + _esc(dict.sec6Title) + '</h3>' +
             '</div>' +
+            '<span class="badge ' + ((dayData.notes && String(dayData.notes).trim()) || (tags.length > 0) ? 'done' : '') + '" id="jw-story-badge">' + ((dayData.notes && String(dayData.notes).trim()) || (tags.length > 0) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
             '<textarea class="jw-story-textarea" id="jw-notes-input" placeholder="Field reflections, route insights, camp story…">' + _esc(dayData.notes || '') + '</textarea>' +
+            '<div class="jw-tags-box" id="jw-tags-box">' + _renderJournalTags(tags, _journalTagSuggestions(dayData, _readJournalTripDraft())) + '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n6" title="Add note" aria-label="Add note">+</button>' +
           '<div class="note-drawer" id="n6">' +
@@ -983,12 +1218,13 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
 
-        '<!-- ── 7. Orange: Weather Feedback (Forecast vs Actual) (Collapsed) ── -->' +
-        '<article class="jcard expandable collapsed tint-7-orange" id="sec-7">' +
-          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+        '<!-- ── 7. Orange: Weather Feedback (Forecast vs Actual) ── -->' +
+        '<article class="jcard expandable tint-7-orange" id="sec-7" data-sec-key="weather">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
               '<span class="sec-num">7</span><span class="icon">⛅</span><h3>' + _esc(dict.sec7Title) + '</h3>' +
             '</div>' +
+            '<span class="badge ' + ((dayData.actualCondition || dayData.weatherNotes || dayData.actualMinTemp || dayData.actualMaxTemp) ? 'done' : '') + '" id="jw-weather-badge">' + ((dayData.actualCondition || dayData.weatherNotes || dayData.actualMinTemp || dayData.actualMaxTemp) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1016,12 +1252,13 @@ function mountJournalWidget(slotEl, props) {
         '</article>' +
 
         '<!-- ── 8. Amber: Gear: Plan vs Actual Delta ── -->' +
-        '<article class="jcard tint-8-amber" id="sec-8">' +
+        '<article class="jcard expandable tint-8-amber" id="sec-8" data-sec-key="gear">' +
           '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
               '<span class="sec-num">8</span><span class="icon">🎒</span><h3>' + _esc(dict.sec8Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (deltaVal ? 'warn' : '') + '" id="jw-gear-delta-badge-head">' + (deltaVal ? 'Over ' + _esc(deltaVal) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (_deltaRead(deltaVal).dir === 'over' ? 'warn' : (_deltaRead(deltaVal).dir ? 'done' : '')) + '" id="jw-gear-delta-badge-head">' + (deltaVal ? _esc(deltaVal) : _esc(dict.notSet)) + '</span>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
             '<div class="picker-row">' +
@@ -1035,8 +1272,8 @@ function mountJournalWidget(slotEl, props) {
               '<span class="slider-val">' + _esc(_formatUnit(dayData.actualWeight, 'kg', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="jw-gear-delta-box">' +
-              '<span>' + (deltaVal ? '⚠️ Over planned weight by ' + _esc(deltaVal) : 'No weight delta calculated') + '</span>' +
-              '<span class="jw-gear-delta-val" id="jw-gear-delta-badge">' + (deltaVal ? _esc(deltaVal) : '--') + '</span>' +
+              '<span id="jw-gear-delta-msg">' + _esc(_gearDeltaMsg(deltaVal, dict)) + '</span>' +
+              '<span class="jw-gear-delta-val" id="jw-gear-delta-badge">' + _esc(_gearDeltaVal(deltaVal, dict)) + '</span>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n8" title="Add note" aria-label="Add note">+</button>' +
@@ -1045,12 +1282,13 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
 
-        '<!-- ── 9. Green: Hydration & Springs (Collapsed) ── -->' +
-        '<article class="jcard expandable collapsed tint-9-green" id="sec-9">' +
-          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+        '<!-- ── 9. Green: Hydration & Springs ── -->' +
+        '<article class="jcard expandable tint-9-green" id="sec-9" data-sec-key="hydration">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
               '<span class="sec-num">9</span><span class="icon">💧</span><h3>' + _esc(dict.sec9Title) + '</h3>' +
             '</div>' +
+            '<span class="badge ' + ((waterNum != null || electroNum != null || dayData.hydrationNotes) ? 'done' : '') + '" id="jw-hydration-badge">' + ((waterNum != null || electroNum != null || dayData.hydrationNotes) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1070,6 +1308,7 @@ function mountJournalWidget(slotEl, props) {
             '<textarea id="jw-hydration-notes" placeholder="Water source flow reliability notes…">' + _esc(dayData.hydrationNotes || '') + '</textarea>' +
           '</div>' +
         '</article>' +
+        _pitchMarkup(dayData, dict) +
 
         finishStripHtml +
 
@@ -1087,6 +1326,12 @@ function mountJournalWidget(slotEl, props) {
   } else {
     slotEl.innerHTML = '<div class="widget journal-widget" data-widget-state="expanded" role="region" aria-labelledby="jw-title">' + headerHtml + bodyHtml + '</div>';
   }
+
+  // Apply visibility rules + persisted collapse state to the rendered DOM.
+  _journalApplyEditorTweaks(slotEl, {
+    gear: _gearOn, weather: _weatherOn, crew: _crewOn, pitch: _pitchOn,
+    sleepOn: _sleepOn, collapsedKeys: _collapsedKeys
+  });
 
   // ── WIRING & TARGETED DOM UPDATES ──────────────────────────────────
 
@@ -1224,6 +1469,24 @@ function mountJournalWidget(slotEl, props) {
     var isExpanded = !card.classList.contains('collapsed');
     var head = card.querySelector('.jcard-head');
     if (head) head.setAttribute('aria-expanded', String(isExpanded));
+    _persistCollapseState();
+  }
+
+  // User request: collapse/expand toggles persist per day across remounts
+  // (day switch, autofill, companion refresh) so the journal never resets.
+  function _persistCollapseState() {
+    try {
+      var list = [];
+      var all = slotEl.querySelectorAll ? slotEl.querySelectorAll('article.jcard[data-sec-key]') : [];
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].classList && all[i].classList.contains('collapsed')) {
+          var k = all[i].getAttribute('data-sec-key');
+          if (k) list.push(k);
+        }
+      }
+      dayData.sectionsCollapsed = list;
+      _saveState(state);
+    } catch (_) {}
   }
 
   slotEl.querySelectorAll('.jcard.expandable .jcard-head').forEach(function (head) {
@@ -1322,10 +1585,16 @@ function mountJournalWidget(slotEl, props) {
   // Section 8: Gear Weight Sliders & Delta
   function _updateGearDelta() {
     dayData.gearDelta = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
+    var r = _deltaRead(dayData.gearDelta);
+    var msg = slotEl.querySelector('#jw-gear-delta-msg');
+    if (msg) msg.textContent = _gearDeltaMsg(dayData.gearDelta, dict);
     var badge = slotEl.querySelector('#jw-gear-delta-badge');
-    if (badge) badge.textContent = dayData.gearDelta || '--';
+    if (badge) badge.textContent = _gearDeltaVal(dayData.gearDelta, dict);
     var headBadge = slotEl.querySelector('#jw-gear-delta-badge-head');
-    if (headBadge) headBadge.textContent = dayData.gearDelta ? 'Over ' + dayData.gearDelta : dict.notSet;
+    if (headBadge) {
+      headBadge.textContent = dayData.gearDelta ? dayData.gearDelta : dict.notSet;
+      headBadge.className = 'badge ' + (r.dir === 'over' ? 'warn' : (r.dir ? 'done' : ''));
+    }
   }
 
   var plannedSlider = slotEl.querySelector('#jw-planned-weight-slider');
@@ -1355,6 +1624,139 @@ function mountJournalWidget(slotEl, props) {
   // Section 9: Hydration Sliders
   _bindSlider('#jw-water-slider', 'waterConsumed', function (v) { return _formatUnit(v, 'L', dict.notSet); });
   _bindSlider('#jw-electrolytes-slider', 'electrolytes', function (v) { return _formatUnit(v, 'tabs', dict.notSet); });
+
+  // Story tags: add suggestion / remove chip + live badge + persistence.
+  var tagsBox = slotEl.querySelector('#jw-tags-box');
+  if (tagsBox) {
+    tagsBox.addEventListener('click', function (e) {
+      var tgt = e && e.target;
+      if (!tgt || typeof tgt.closest !== 'function') return;
+      var addBtn = tgt.closest('[data-tag-add]');
+      var remBtn = tgt.closest('[data-tag-remove]');
+      var tag = addBtn ? addBtn.getAttribute('data-tag-add') : (remBtn ? remBtn.getAttribute('data-tag-remove') : '');
+      if (!tag) return;
+      if (!Array.isArray(dayData.tags)) dayData.tags = [];
+      if (addBtn) {
+        if (dayData.tags.indexOf(tag) === -1) dayData.tags.push(tag);
+      } else {
+        dayData.tags = dayData.tags.filter(function (x) { return x !== tag; });
+      }
+      _saveState(state);
+      var box = slotEl.querySelector('#jw-tags-box');
+      if (box) box.innerHTML = _renderJournalTags(dayData.tags, _journalTagSuggestions(dayData, _readJournalTripDraft()));
+      var sb = slotEl.querySelector('#jw-story-badge');
+      if (sb) {
+        var has = (dayData.notes && String(dayData.notes).trim()) || (dayData.tags && dayData.tags.length > 0);
+        sb.textContent = has ? dict.done : dict.notSet;
+        sb.className = 'badge ' + (has ? 'done' : '');
+      }
+      _notifyCompanionUpdate();
+    });
+  }
+
+  // Pitch & Camp Comfort answers.
+  var pitchGrp = slotEl.querySelector('[data-pitch-grp]');
+  if (pitchGrp) {
+    pitchGrp.addEventListener('click', function (e) {
+      var btn = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pitch-val]') : null;
+      if (!btn) return;
+      var field = btn.getAttribute('data-pitch-field');
+      var val = btn.getAttribute('data-pitch-val');
+      if (!field) return;
+      dayData[field] = val;
+      _saveState(state);
+      var group = btn.parentElement;
+      var opts = group.querySelectorAll ? group.querySelectorAll('.jw-pitch-opt') : [];
+      for (var pi = 0; pi < opts.length; pi++) {
+        opts[pi].classList[opts[pi].getAttribute('data-pitch-val') === val ? 'add' : 'remove']('active');
+      }
+      var anyP = dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep;
+      var pBadge = slotEl.querySelector('#sec-10 .jcard-head .badge');
+      if (pBadge) {
+        pBadge.textContent = anyP ? dict.done : dict.notSet;
+        pBadge.className = 'badge ' + (anyP ? 'done' : '');
+      }
+      _notifyCompanionUpdate();
+    });
+  }
+  var pitchNotesTa = slotEl.querySelector('#jw-pitch-notes');
+  if (pitchNotesTa) {
+    pitchNotesTa.addEventListener('input', function () {
+      dayData.pitchNotes = this.value;
+      _saveState(state);
+      _notifyCompanionUpdate();
+    });
+  }
+
+  // Purple robot Autofill: fills the rest of the day plausibly WITHOUT
+  // overwriting anything the user already entered or selected.
+  function _autofillJournalDay() {
+    var draft = _readJournalTripDraft() || {};
+    var mood = String(dayData.mood || '').toLowerCase();
+    var moodHi = /great|good|epic/.test(mood);
+    var moodLow = /tired|rough|fatigued/.test(mood);
+    var touched = [];
+
+    if (!dayData.energy && mood) {
+      dayData.energy = moodHi ? 80 : (moodLow ? 45 : (mood === 'okay' ? 60 : 68));
+      touched.push(dict.energy);
+    }
+    if (!dayData.sleep && _sleepOn && mood) {
+      dayData.sleep = moodHi ? '7' : (moodLow ? '5' : '6');
+      touched.push(dict.sleep);
+    }
+    if (!dayData.notes) {
+      var rating = Number(dayData.rating) || 0;
+      var name = state.tripName || draft.tripName || '';
+      var head = name ? name + ' — ' : '';
+      if (rating >= 4 || moodHi) {
+        dayData.notes = head + _tt('A strong day out with good energy and solid trail flow.', 'Gran jornada, con buena energía y buen ritmo en el sendero.');
+      } else if (rating >= 2 || mood) {
+        dayData.notes = head + _tt('A steady day on trail; some stretches asked more than expected.', 'Un día constante; algunos tramos exigieron más de lo esperado.');
+      } else if (Array.isArray(dayData.moments) && dayData.moments.length > 0) {
+        dayData.notes = head + _tt('A day of small moments worth remembering.', 'Un día con momentos pequeños que vale la pena recordar.');
+      }
+      if (dayData.notes) touched.push(_tt('story narrative', 'narrativa'));
+    }
+    if ((!Array.isArray(dayData.tags) || dayData.tags.length === 0) && dayData.notes) {
+      var sug = _journalTagSuggestions(dayData, draft);
+      if (sug.length > 0) dayData.tags = sug.slice(0, 5);
+    }
+    if (!dayData.actualCondition && dayData.predictedCondition) {
+      dayData.actualCondition = dayData.predictedCondition;
+      touched.push(dict.sec7Title);
+    }
+    if ((!dayData.actualMinTemp || !dayData.actualMaxTemp) && (dayData.predictedMinTemp || dayData.predictedMaxTemp)) {
+      if (!dayData.actualMinTemp && dayData.predictedMinTemp) dayData.actualMinTemp = dayData.predictedMinTemp;
+      if (!dayData.actualMaxTemp && dayData.predictedMaxTemp) dayData.actualMaxTemp = dayData.predictedMaxTemp;
+      if (touched.indexOf(dict.sec7Title) === -1) touched.push(dict.sec7Title);
+    }
+    if (!dayData.actualWeight && dayData.plannedWeight) {
+      dayData.actualWeight = dayData.plannedWeight;
+      touched.push(dict.sec8Title);
+    }
+    if (!dayData.waterConsumed && draft.hydrationTarget) dayData.waterConsumed = String(draft.hydrationTarget);
+    if (!dayData.electrolytes && draft.electrolytes) dayData.electrolytes = String(draft.electrolytes);
+    if (dayData.waterConsumed || dayData.electrolytes) touched.push(dict.sec9Title);
+
+    _saveState(state);
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      try {
+        window.globalShowToast(touched.length > 0
+          ? _tt('Autofilled: ', 'Autocompletado: ') + touched.join(', ')
+          : _tt('Day already looks complete ✨', 'Este día ya está completo ✨'));
+      } catch (_) {}
+    }
+    mountJournalWidget(slotEl, props);
+    _notifyCompanionUpdate();
+  }
+  var autofillBtn = slotEl.querySelector('#jw-autofill-btn');
+  if (autofillBtn) {
+    autofillBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      _autofillJournalDay();
+    });
+  }
 
   // Section 7: Weather Sliders & Pills
   _bindSlider('#jw-min-temp-slider', 'actualMinTemp', function (v) { return _formatUnit(v, '°C', dict.notSet); });

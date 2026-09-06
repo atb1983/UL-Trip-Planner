@@ -653,7 +653,8 @@
     var headerHtml = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {
       titleId: 'pitch-widget-title',
       metaHtml: metaHtml,
-      i18nKey: 'widget.title.pitchGuide'
+      i18nKey: 'widget.title.pitchGuide',
+      collapsible: true
     });
 
     if (!hasLiveData) {
@@ -681,6 +682,9 @@
             }
           });
         }
+      }
+      if (typeof window.BaseWidget !== 'undefined' && typeof window.BaseWidget.wireCollapse === 'function') {
+        window.BaseWidget.wireCollapse(slotEl, { storageKey: 'td_pitch_widget_collapsed' });
       }
       return;
     }
@@ -713,6 +717,10 @@
         'pitch-widget',
         { labelledBy: 'pitch-widget-title' }
       );
+
+    if (typeof window.BaseWidget !== 'undefined' && typeof window.BaseWidget.wireCollapse === 'function') {
+      window.BaseWidget.wireCollapse(slotEl, { storageKey: 'td_pitch_widget_collapsed' });
+    }
 
     var ringEl = slotEl.querySelector('#pw-score');
     if (ringEl && typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {

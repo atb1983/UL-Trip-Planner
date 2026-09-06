@@ -677,7 +677,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
             <div class="td-score-sub" id="td-env-score-sub" data-bind="env-score-sub">—</div>
           </div>
         </div>
-        <div class="td-score-ded-list" id="td-env-score-ded-list"></div>
       </div>
     </div>
 
@@ -751,7 +750,6 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
       </span>
     </div>
     <div class="td-env-lunar-copy" data-bind="env-lunar-copy">—</div>
-    <button type="button" class="td-env-lunar-open" id="td-env-lunar-open" data-i18n="designer.env.lunar.open">Open lunar forecast</button>
   </div>
 </div>
 `;
@@ -841,6 +839,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
+        '<button type="button" class="td-side-collapse-btn" id="td-side-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true"><span class="td-side-collapse-arrow" aria-hidden="true">›</span></button>' +
         /* Pre-flight breadcrumbs: a compact 3-step indicator above the
            Trip Summary card so the user sees the forward path (Plan →
            Brief → Depart) before clicking CREATE TRIP. Step 2 reads Brief
@@ -865,6 +864,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         LUNAR_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
+      '<button type="button" class="td-side-expand-tab" id="td-side-expand-tab" aria-label="Expand sidebar" title="Expand sidebar" hidden><span class="td-side-expand-arrow" aria-hidden="true">‹</span> Preview</button>' +
     '</div>' +
   '</div>' +
   ROUTE_PICKER_CANVAS_TEMPLATE +

@@ -787,29 +787,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // night-hike advisories) — in a FULL MODAL view (user report 2026-09:
   // not the right inspector panel — the modal gives the forecast the room
   // it needs). PitchGuide-style fixed overlay: role=dialog, aria-modal,
-  // header title + close, scrollable body that mounts the widget, Escape
-  // to close, focus restore to the trigger. Falls back to the rail panel
-  // when the full widget isn't loaded. The disc + phase meta are
-  // decorative; the button is the accessible target.
-  var lunarOpenEl = q('#td-env-lunar-open');
-  if (lunarOpenEl && !lunarOpenEl._wired) {
-    lunarOpenEl._wired = true;
-    lunarOpenEl.addEventListener('click', function (e) {
-      e.stopPropagation();
-      try {
-        if (tdOpenLunarFullModal()) return;
-        // Fallback: rail lunar forecast panel (previous behavior) when the
-        // modal path is unavailable (no real DOM / widget not loaded).
-        var _insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('lunar');
-        } else if (_insp && typeof _insp.mountPanel === 'function') {
-          _insp.mountPanel('lunar');
-        }
-      } catch (_) { /* best-effort — the card stays usable */ }
-    });
-  }
-
   // Weather availability + demo strategy (docs/widget-readiness-demo-strategy.md):
   // the weather plugin and the OpenWeather key must both be present for live
   // weather. Caller-supplied data (RPC result / cache / home prefill) is
