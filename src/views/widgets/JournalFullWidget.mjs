@@ -105,6 +105,18 @@ function _jfPluginEnabled(id) {
   return true;
 }
 
+// Mirror of the editor's moment meta (JournalWidget._momentMetaHtml): moments
+// now carry the best-effort trip location + day date when logged, and every
+// moment list (editor rows, summary drawer, companion feed) shows them the
+// same way so the data never disappears in read-only surfaces.
+function _jfMomentMeta(m) {
+  if (!m) return '';
+  var location = String(m.location || '').trim();
+  var date = String(m.date || '').trim();
+  if (!location && !date) return '';
+  return '<span class="moment-meta">' + (location ? '📍 ' + _esc(location) + (date ? ' · ' : '') : '') + (date ? '📅 ' + _esc(date) : '') + '</span>';
+}
+
 // Ordering mirrors the editor (moments first) and respects plugin gates so
 // the companion pills always match the sections actually rendered.
 function _evaluateSectionsStatus(dayData, gearOn) {
@@ -552,6 +564,25 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
     linkHtml = '<a class="jfd-link jfd-link-wiki" href="' + _esc(wiki) + '" target="_blank" rel="noopener noreferrer">🌐 Wikipedia ↗</a>' + linkHtml;
   }
 
+  // Lunar phase snapshot: archived trips now embed it at finish
+  // (atComposeArchiveEntry → logEntry.lunarPhase); fall back to a live
+  // computation from the plan startDate so old/imported entries still get
+  // the moon shown (same celestial gate the planner applies).
+  var lunar = mp.lunarPhase || trip.lunarPhase || null;
+  if (!lunar && typeof window !== 'undefined' && typeof window.atComputeLunarPhase === 'function') {
+    try {
+      lunar = window.atComputeLunarPhase(mp);
+      if (lunar && typeof lunar === 'object') {
+        lunar = { phaseName: lunar.phaseName || lunar.phase || '', illumination: (typeof lunar.illumination === 'number') ? lunar.illumination : null };
+      }
+    } catch (_) { lunar = null; }
+  }
+  var lunarRow = '';
+  if (lunar && (lunar.phaseName || lunar.illumination != null)) {
+    lunarRow = '<div class="jfd-row jfd-row-lunar"><span class="jfd-lbl">🌙 Lunar Phase</span>'
+      + '<span class="jfd-val">' + _esc(lunar.phaseName || 'Moon') + (lunar.illumination != null ? ' · ' + lunar.illumination + '% illum' : '') + '</span></div>';
+  }
+
   var html = '';
   html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 Trip Facts</span>' + scoreHtml + '</div>'
     + '<div class="jfd-row"><span class="jfd-lbl">🏷️ Activity</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
@@ -561,6 +592,7 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
     + '<div class="jfd-row"><span class="jfd-lbl">📏 Distance</span><span class="jfd-val">' + (dist != null ? dist + ' km' : '—') + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">⛰️ Elevation Gain</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">⏱️ Duration</span><span class="jfd-val">' + _esc(duration || '—') + '</span></div>'
+    + lunarRow
     + '</div>';
 
   if (wpList.length) {
@@ -754,6 +786,10 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   } catch (_) {}
   // Gear Manager plugin off → no Gear Packed tab in Trip Details.
   var _gearOn = props._gearOn !== false;
+  // Summary drawer parity with the editor section model: the Weather and
+  // Gear Reality cards only render when their plugins are enabled (user
+  // request — same gates the editor + companion pills apply).
+  var _summaryWeatherOn = _jfPluginEnabled('weather');
   var activeTab = isHistorical ? (props.tab || _jfHistTab || 'briefing') : 'journal';
   if (!_jrnOn && activeTab === 'journal') activeTab = 'briefing';
   if (!_gearOn && activeTab === 'gear') activeTab = 'briefing';
@@ -813,7 +849,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       var mm = moments[m];
       momentsHtml += '<div class="dsc-moment-item">' +
         '<span class="dsc-moment-time">' + _esc(mm.time || '12:00') + '</span>' +
-        '<span>' + _esc(mm.text || '') + '</span>' +
+        '<span>' + _esc(mm.text || '') + _jfMomentMeta(mm) + '</span>' +
         '</div>';
     }
   } else {
@@ -860,58 +896,80 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData))
         : (dayPillsHtml +
 
-      '<!-- Section: Morale & Sleep -->' +
-      '<div class="drawer-section-card vibe">' +
-        '<div class="dsc-head">' +
-          '<span class="dsc-title vibe">⚡ Morale & Sleep</span>' +
-          '<span class="jsc-vibe-badge">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + ' Vibe</span>' +
-        '</div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔥 Trail Mood</span><span class="dsc-val">' + _esc(dayData.mood || '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🌙 Sleep Quality</span><span class="dsc-val">' + (dayData.sleep ? _esc(dayData.sleep) + ' hrs' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔋 Energy Reserves</span><span class="dsc-val">' + (dayData.energy ? _esc(dayData.energy) + '/10' : '--') + '</span></div>' +
-      '</div>' +
-
-      '<!-- Section: Movement & Trail -->' +
-      '<div class="drawer-section-card movement">' +
-        '<div class="dsc-head">' +
-          '<span class="dsc-title movement">📈 Movement & Trail</span>' +
-          '<span style="font-size:10px; color:var(--accent-blue,#38bdf8); font-family:monospace;">' + (movingNum != null ? movingNum + 'h moving' : '--') + '</span>' +
-        '</div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">📏 Day Distance</span><span class="dsc-val">' + (distNum != null ? distNum + ' km' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">⛰️ Elevation Gain</span><span class="dsc-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">⏱️ Moving Pace</span><span class="dsc-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span></div>' +
-      '</div>' +
-
-      (photosGridHtml ? ('<!-- Section: Field Photos --><div class="drawer-section-card photos"><div class="dsc-head"><span class="dsc-title photos">📸 Field Photos</span><span style="font-size:10px; color:var(--text-muted);">' + links.length + ' Captured</span></div>' + photosGridHtml + '</div>') : '') +
-
-      (_gearOn ? ('<!-- Section: Gear Reality Check -->' +
-      '<div class="drawer-section-card gear">' +
-        '<div class="dsc-head">' +
-          '<span class="dsc-title gear">🎒 Gear & Pack Delta</span>' +
-          '<span style="font-size:10.5px; color:var(--accent-green,#10b981); font-weight:700;">' + (deltaVal ? deltaVal : 'On Plan') + '</span>' +
-        '</div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>' +
-      '</div>') : '') +
-
-      '<!-- Section: Weather Reality -->' +
-      '<div class="drawer-section-card weather">' +
-        '<div class="dsc-head">' +
-          '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
-          '<span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : '--') + '</span>' +
-        '</div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' + (dayData.actualMinTemp ? _esc(dayData.actualMinTemp) + '°C' : '--') + '</span></div>' +
+      // Stats strip (user request): a compact at-a-glance row above the day
+      // sections so a multi-day summary doesn't lead with a wall of cards.
+      // Uses the SAME per-day numbers the Movement card shows below.
+      '<div class="jfs-stats-strip">' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">📏</span><span class="jfs-stat-val">' + (distNum != null ? distNum + ' km' : '--') + '</span><span class="jfs-stat-lbl">Distance</span></div>' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⛰️</span><span class="jfs-stat-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span><span class="jfs-stat-lbl">Ascent</span></div>' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⏱️</span><span class="jfs-stat-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span><span class="jfs-stat-lbl">Pace</span></div>' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">🗓️</span><span class="jfs-stat-val">' + dayKeys.length + '</span><span class="jfs-stat-lbl">Days</span></div>' +
       '</div>' +
 
       '<!-- Section: Highlights & Moments -->' +
-      '<div class="drawer-section-card">' +
-        '<div class="dsc-head"><span class="dsc-title" style="color:#f43f5e;">📍 Highlights & Notes</span><span style="font-size:10px; color:var(--text-muted);">' + moments.length + ' logged</span></div>' +
-        momentsHtml +
+      '<div class="drawer-section-card jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title" style="color:#f43f5e;">📍 Highlights & Notes</span>' +
+          '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + moments.length + ' logged</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' + momentsHtml + '</div>' +
       '</div>' +
 
-      (notes ? ('<!-- Section: Field Reflections --><div class="drawer-section-card reflections"><div class="dsc-head"><span class="dsc-title reflections">📝 Day Notes</span></div><div class="dsc-prose">"' + _esc(notes) + '"</div></div>') : '') +
+      (notes ? ('<!-- Section: Field Reflections --><div class="drawer-section-card reflections jfs-collapsible"><button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true"><span class="dsc-title reflections">📝 Day Notes</span><span class="dsc-head-right"><span class="dsc-chev" aria-hidden="true">▾</span></span></button><div class="dsc-body dsc-prose">"' + _esc(notes) + '"</div></div>') : '') +
+
+      '<!-- Section: Morale & Sleep -->' +
+      '<div class="drawer-section-card vibe jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title vibe">⚡ Morale & Sleep</span>' +
+          '<span class="dsc-head-right"><span class="jsc-vibe-badge">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + ' Vibe</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔥 Trail Mood</span><span class="dsc-val">' + _esc(dayData.mood || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🌙 Sleep Quality</span><span class="dsc-val">' + (dayData.sleep ? _esc(dayData.sleep) + ' hrs' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔋 Energy Reserves</span><span class="dsc-val">' + (dayData.energy ? _esc(dayData.energy) + '/10' : '--') + '</span></div>' +
+        '</div>' +
+      '</div>' +
+
+      '<!-- Section: Movement & Trail -->' +
+      '<div class="drawer-section-card movement jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title movement">📈 Movement & Trail</span>' +
+          '<span class="dsc-head-right"><span style="font-size:10px; color:var(--accent-blue,#38bdf8); font-family:monospace;">' + (movingNum != null ? movingNum + 'h moving' : '--') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        '<div class="dsc-row"><span class="dsc-lbl">📏 Day Distance</span><span class="dsc-val">' + (distNum != null ? distNum + ' km' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">⛰️ Elevation Gain</span><span class="dsc-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">⏱️ Moving Pace</span><span class="dsc-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span></div>' +
+        '</div>' +
+      '</div>' +
+
+      (photosGridHtml ? ('<!-- Section: Field Photos --><div class="drawer-section-card photos jfs-collapsible"><button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true"><span class="dsc-title photos">📸 Field Photos</span><span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + links.length + ' Captured</span><span class="dsc-chev" aria-hidden="true">▾</span></span></button><div class="dsc-body">' + photosGridHtml + '</div></div>') : '') +
+
+      (_gearOn ? ('<!-- Section: Gear Reality Check -->' +
+      '<div class="drawer-section-card gear jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title gear">🎒 Gear & Pack Delta</span>' +
+          '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-green,#10b981); font-weight:700;">' + (deltaVal ? deltaVal : 'On Plan') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>' +
+        '</div>' +
+      '</div>') : '') +
+
+      (_summaryWeatherOn ? ('<!-- Section: Weather Reality -->' +
+      '<div class="drawer-section-card weather jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
+          '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : '--') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' + (dayData.actualMinTemp ? _esc(dayData.actualMinTemp) + '°C' : '--') + '</span></div>' +
+        '</div>' +
+      '</div>') : '') +
+
 
       '')
       ) +
@@ -920,10 +978,12 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '<div class="jf-actions">' +
         (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
-        (isHistorical
-          ? '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
-            '<button type="button" class="jf-btn jf-btn-danger" data-jfs-action="delete-trip">🗑️ Delete Trip</button>'
-          : '') +
+        // Export PDF + Share work for EVERY summary state (user request: the
+        // same export affordances the archived trip had now apply to live
+        // summaries + the finish preview). Delete stays history-only.
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="share-summary">📤 Share</button>' +
+        (isHistorical ? '<button type="button" class="jf-btn jf-btn-danger" data-jfs-action="delete-trip">🗑️ Delete Trip</button>' : '') +
       '</div>' +
     '</div>' +
   '</div>';
@@ -961,6 +1021,23 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         });
       }
     })(pillBtns[pb]);
+  }
+
+  // Collapsible read-only sections (user request): tapping a section head
+  // collapses/expands the body so a long multi-day summary doesn't dump
+  // everything at once. Cards start expanded; the chevron flips closed.
+  var collapseBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfs-collapse]') : [];
+  for (var cb = 0; cb < collapseBtns.length; cb++) {
+    (function (h) {
+      if (h && h.addEventListener) {
+        h.addEventListener('click', function () {
+          var card = h.closest ? h.closest('.jfs-collapsible') : null;
+          if (!card) return;
+          var collapsed = card.classList.toggle('collapsed');
+          h.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        });
+      }
+    })(collapseBtns[cb]);
   }
 
   // Wire Edit Button Clicks
@@ -1018,9 +1095,48 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   if (copyHeaderBtn && copyHeaderBtn.addEventListener) copyHeaderBtn.addEventListener('click', handleCopy);
 
   // Export PDF — print-isolated summary via the browser's Save-as-PDF.
+  // Available for every summary state (live summary, archived Trip Details,
+  // finish preview): the print CSS isolates the summary card either way.
   var pdfBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="export-pdf"]') : null;
   if (pdfBtn && pdfBtn.addEventListener) {
-    pdfBtn.addEventListener('click', function () { try { window.print(); } catch (_) {} });
+    pdfBtn.addEventListener('click', function () {
+      try { window.print(); } catch (_) {}
+      // Confirmation feedback so the tap isn't silent (the actual PDF save
+      // happens in the browser's print dialog).
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
+        }
+      } catch (_) {}
+    });
+  }
+
+  // Share — Web Share API when available (mobile), else the same text
+  // summary Copy uses, via the clipboard.
+  var shareBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="share-summary"]') : null;
+  if (shareBtn && shareBtn.addEventListener) {
+    shareBtn.addEventListener('click', function () {
+      var text = '🏔️ ' + tripName + ' — ' + activeDayKey + ' Summary\n' +
+        '• Distance: ' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '\n' +
+        '• Morale: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Not set') + '\n' +
+        '• Pack Delta: ' + (deltaVal || 'On Plan') + '\n' +
+        (notes ? '• Notes: ' + notes : '');
+      function _done() {
+        if (shareBtn) shareBtn.textContent = '✓ Shared!';
+        setTimeout(function () { if (shareBtn) shareBtn.textContent = '📤 Share'; }, 2000);
+      }
+      if (typeof navigator !== 'undefined' && navigator.share && typeof navigator.share === 'function') {
+        navigator.share({ title: tripName || 'Trip Summary', text: text }).then(_done, function () {});
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(_done, function () {});
+      } else {
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Sharing not available here.', 'error');
+          }
+        } catch (_) {}
+      }
+    });
   }
 
   // Delete trip — confirm, remove from every history store, close the
@@ -1231,7 +1347,7 @@ function mountJournalFull(slotEl, props) {
     for (var mIdx = 0; mIdx < moments.length; mIdx++) {
       var m = moments[mIdx];
       html += '<div class="jf-moment-row">' +
-        '<span>' + _esc(m.icon || '📍') + ' ' + _esc(m.text || '') + '</span>' +
+        '<span>' + _esc(m.icon || '📍') + ' ' + _esc(m.text || '') + _jfMomentMeta(m) + '</span>' +
         '<span class="jf-moment-time">' + _esc(m.time || '') + '</span>' +
         '</div>';
     }

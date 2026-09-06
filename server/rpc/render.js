@@ -13,8 +13,8 @@
  *   - getAllGearHtml: gear inventory dialog (Component_AllGearManager.render)
  *   - getGearLogicHtml: Logic Tuner fragment placeholder
  *   - globalOpenBucketListModal: DialogSavedLocation dialog shell render
- *   - showAstroEventsDialog + showLunarPhaseDialog: astro dialog render
- *     bridges (presenter + renderTemplate)
+  *   - globalOpenBucketListModal: DialogSavedLocation dialog shell render
+  *   - showLunarPhaseDialog: lunar dialog render bridge
  *
  * The output boundary rules apply: user-controlled values are escaped
  * (escapeHtml) before interpolation into the error placeholders.
@@ -37,7 +37,6 @@ const RENDER_METHODS = new Set([
   'getAllGearHtml',
   'getGearLogicHtml',
   'globalOpenBucketListModal',
-  'showAstroEventsDialog',
   'showLunarPhaseDialog',
 ]);
 
@@ -132,36 +131,6 @@ function createRenderHandler({
         } catch (e) {
           logger.warn('[render] globalOpenBucketListModal render failed:', e.message);
           return renderErrorHtml('📂', 'Favourite Locations', 'Could not load favourite locations. Please try again.', 'Phase 16');
-        }
-      }
-
-      if (method === 'showAstroEventsDialog') {
-        const [locationInfo = null, mode = null, forceRefresh = false] = args;
-        try {
-          const presenter = astroPresenter();
-          if (!presenter || typeof presenter.getForecast !== 'function') {
-            throw new Error('AstroEventsPresenter not available');
-          }
-          const forecast = presenter.getForecast(locationInfo, mode, forceRefresh) || { events: [] };
-          if (forecast.error || !Array.isArray(forecast.events) || forecast.events.length === 0) {
-            return renderErrorHtml(
-              '🔭',
-              'Celestial Outlook',
-              forecast.error
-                ? 'Could not load celestial events: ' + escapeHtml(forecast.message || 'unknown error')
-                : 'No upcoming celestial events for the current location.',
-              'Phase 15'
-            );
-          }
-          return renderTemplate('src/views/AstroEventsDialog', {
-            initialLocation: forecast.location || 'Current Location',
-            weatherMode: forecast.weatherMode || 'live',
-            initialCoords: forecast.coords || DEFAULT_COORDS,
-            events: forecast.events
-          });
-        } catch (e) {
-          logger.warn('[render] showAstroEventsDialog render failed:', e.message);
-          return renderErrorHtml('🔭', 'Celestial Outlook', 'Could not load celestial events. Please try again.', 'Phase 15');
         }
       }
 

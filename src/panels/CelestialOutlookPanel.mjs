@@ -1323,6 +1323,15 @@ function _openCelestialEventDetail(eventObj) {
     { icon: '📅', label: 'Time & Date', url: 'https://www.timeanddate.com/astronomy/night/' },
     { icon: '🔭', label: 'Heavens-Above', url: 'https://www.heavens-above.com/' }
   ];
+  if (eventObj.type === 'neo') {
+    resourceLinks.push({ icon: '🛰️', label: 'NASA Eyes', url: 'https://eyes.nasa.gov/apps/asteroids/' });
+  } else {
+    var _celCtx = _resolveMissionContext();
+    if (_celCtx.lat != null && _celCtx.lon != null && eventObj.date) {
+      var _celIso = eventObj.date.toISOString();
+      resourceLinks.push({ icon: '🔭', label: 'Sky Map', url: 'https://theskylive.com/planetarium?lat=' + _celCtx.lat + '&lng=' + _celCtx.lon + '&date=' + _celIso.slice(0, 10) + '&time=' + _celIso.slice(11, 16) });
+    }
+  }
 
   var detailHtml = '<div class="cel-detail-root">'
     // ── Header: avatar + title + date + type pill ──

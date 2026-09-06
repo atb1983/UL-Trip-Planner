@@ -94,11 +94,11 @@
   // latency trade-off for those callers.
   // Phase 132 PR-N2: helper to inject HTML with script execution.
   // innerHTML silently drops <script> tags — createContextualFragment
-  // parses + executes them so templates like AstroEventsDialog (which
-  // have an inline <script> that calls AstroOutlook.init()) actually
+  // parses + executes them so templates like LunarPhaseDialog (which
+  // have an inline <script> that calls LunarOutlook.init()) actually
   // render their content instead of staying stuck on the loading state.
   //
-  // Additionally: both AstroEventsDialog and LunarPhaseDialog use
+  // Additionally: LunarPhaseDialog uses
   // `window.onload = function() { ... }` to initialise. The window's
   // load event fires once during page boot and never again, so after
   // injecting the fragment we manually call window.onload().
@@ -160,7 +160,7 @@
     }
 
     // Fire the onload handler so templates that use `window.onload`
-    // (AstroEventsDialog, LunarPhaseDialog, DialogSavedLocation)
+    // (LunarPhaseDialog, DialogSavedLocation)
     // actually initialise. On re-injection where the script was
     // skipped due to collision, this still calls the FIRST injection's
     // handler — which works because the new content has the same
@@ -170,51 +170,19 @@
     }
   }
 
-  // Phase 132 PR-N2: astro/lunar inline panel openers.
+  // Phase 132 PR-N2: lunar inline panel opener.
   // Previously routed through globalHandleMenuAction (now removed — the
   // system options menu was deleted in Phase 115, making the switch-based
-  // dispatcher unnecessary). These functions show the inline panel
-  // immediately with a loading state, fetch server-rendered HTML via
-  // RPC, then swap the content in place. The interceptor catches
-  // smc-astro-events / smc-lunar-phase and routes them to the dashboard
-  // inline panels.
-  async function globalOpenAstroEventsInline() {
+  // dispatcher unnecessary). This function shows the inline panel
+  // immediately with a loading state, fetches server-rendered HTML via
+  // RPC, then swaps the content in place. The interceptor catches
+  // smc-lunar-phase and routes it to the dashboard inline panel.
+  async function globalOpenLunarForecastInline() {
     // Phase 139 PR-N: scroll reset so the overlay opens at the top, not
     // mid-content from a prior open. Deferred via rAF so the reset fires
     // after globalShowSharedModal mounts the overlay (otherwise the
     // .smc-body is still hidden and scrollTop=0 is a no-op on a 0-scroll
     // element).
-    requestAnimationFrame(function() { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); });
-    globalShowSharedModal({
-      id: 'smc-astro-events',
-      icon: '🔭',
-      title: 'CELESTIAL OUTLOOK',
-      bodyHtml: '<div style="min-height:320px;display:flex;align-items:center;justify-content:center;gap:14px;flex-direction:column;"><div class="spinner-ring" style="border-top-color:var(--accent);margin:0 auto;"></div><p style="color:#888;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:0;">🔭 Loading celestial events…</p></div>'
-    });
-    try {
-      const html = await window.API.rpc('showAstroEventsDialog');
-      const container = document.getElementById('astro-events-inline-container');
-      if (container) {
-        // Use createContextualFragment so <script> tags execute (innerHTML
-        // doesn't). The AstroEventsDialog template has a loading state +
-        // an inline <script> that calls AstroOutlook.init() to hide the
-        // loading div and render the events list. Without script execution,
-        // the template stays stuck on "Scanning the skies..." forever.
-        _injectHtmlWithScripts(container, html);
-      }
-    } catch (err) {
-      console.error('[AstroEvents] RPC failed:', err);
-      const container = document.getElementById('astro-events-inline-container');
-      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load celestial events.</p></div>';
-      if (typeof globalShowToast === 'function') {
-        globalShowToast('Failed to load celestial events.', 'error');
-      }
-    }
-  }
-  window.globalOpenAstroEventsInline = globalOpenAstroEventsInline;
-
-  async function globalOpenLunarForecastInline() {
-    // Phase 139 PR-N: see globalOpenAstroEventsInline comment above.
     requestAnimationFrame(function() { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); });
     globalShowSharedModal({
       id: 'smc-lunar-phase',
@@ -226,7 +194,33 @@
       const html = await window.API.rpc('showLunarPhaseDialog');
       const container = document.getElementById('lunar-phase-inline-container');
       if (container) {
-        // Same pattern as astro — see _injectHtmlWithScripts above.
+        _injectHtmlWithScripts(container, html);
+      }
+    } catch (err) {
+      console.error('[LunarPhase] RPC failed:', err);
+      const container = document.getElementById('lunar-phase-inline-container');
+      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load lunar forecast.</p></div>';
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to load lunar forecast.', 'error');
+      }
+    }
+  }
+  window.globalOpenLunarForecastInline = globalOpenLunarForecastInline;
+
+  async function globalOpenLunarForecastInline() {
+    // Phase 139 PR-N: same pattern as lunar inline panel opener.
+    requestAnimationFrame(function() { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); });
+    globalShowSharedModal({
+      id: 'smc-lunar-phase',
+      icon: '🌙',
+      title: 'LUNAR FORECAST',
+      bodyHtml: '<div style="min-height:320px;display:flex;align-items:center;justify-content:center;gap:14px;flex-direction:column;"><div class="spinner-ring" style="border-top-color:var(--accent);margin:0 auto;"></div><p style="color:#888;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:0;">🌙 Loading lunar forecast…</p></div>'
+    });
+    try {
+      const html = await window.API.rpc('showLunarPhaseDialog');
+      const container = document.getElementById('lunar-phase-inline-container');
+      if (container) {
+        // Same pattern as lunar — see _injectHtmlWithScripts above.
         _injectHtmlWithScripts(container, html);
       }
     } catch (err) {
@@ -266,7 +260,7 @@
   //      side-effects).
   //   4. Inject the panel body into #current-location-inline-container
   //      via _injectHtmlWithScripts — same pipeline
-  //      globalOpenAstroEventsInline / globalOpenLunarForecastInline /
+  //      globalOpenLunarForecastInline /
   //      globalOpenBucketListModal use. The body is a string with NO
   //      inline <script> tags, so _injectHtmlWithScripts is functionally
   //      a no-op for extraction but still does the right thing (clears
@@ -2080,7 +2074,7 @@
   // spinner-then-RPC pattern used by astro/lunar. The interceptor
   // catches 'smc-bucket-list' and routes to saved-routes-inline-container.
   async function globalOpenBucketListModal() {
-    // Phase 139 PR-N: see globalOpenAstroEventsInline comment above.
+    // Phase 139 PR-N: see globalOpenLunarForecastInline comment above.
     requestAnimationFrame(function() { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); });
     globalShowSharedModal({
       id: 'smc-bucket-list',
@@ -2094,7 +2088,7 @@
       globalThis._Logger?.info(`> [BUCKET] globalOpenBucketListModal — RPC returned ${String(html).length} chars`);
       const container = document.getElementById('saved-routes-inline-container');
       if (container) {
-        // Same pattern as astro — see _injectHtmlWithScripts above.
+        // Same pattern as lunar — see _injectHtmlWithScripts above.
         globalThis._Logger?.info(`> [BUCKET] globalOpenBucketListModal — injecting into #${container.id}`);
         _injectHtmlWithScripts(container, html);
       } else {

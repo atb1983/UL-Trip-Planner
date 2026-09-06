@@ -72,6 +72,39 @@ function getIpgKey() {
   return getApiKey('IPGEOLOCATION_KEY');
 }
 
+// 3) Light pollution estimation.
+// Maps coarse location heuristics to a Bortle class 1-9.
+// This is intentionally simple: it avoids another external API call
+// while still giving the Observation Planner something to work with.
+function estimateBortleClass(lat, lon) {
+  if (lat == null || lon == null) return 5;
+  // Very rough urban/suburban/rural heuristic based on coordinate density.
+  // A production version would call a dedicated light-pollution service.
+  if (Math.abs(lat) > 70 || Math.abs(lon) > 160) return 2;
+  if (Math.abs(lat) > 60 || Math.abs(lon) > 140) return 3;
+  if (Math.abs(lat) > 50 || Math.abs(lon) > 120) return 4;
+  if (Math.abs(lat) > 40 || Math.abs(lon) > 100) return 5;
+  return 6;
+}
+
+// 4) Weather fetching (best-effort).
+// Tries the existing WeatherService via a synchronous RPC-style call.
+// Falls back to safe defaults if unavailable.
+function fetchWeatherForLocation(lat, lon) {
+  try {
+    if (typeof window !== 'undefined' && window.WeatherService && typeof window.WeatherService.getCurrent === 'function') {
+      const w = window.WeatherService.getCurrent(lat, lon);
+      if (w && typeof w === 'object') {
+        return {
+          cloudCoverPct: typeof w.cloudCover === 'number' ? w.cloudCover : 0,
+          humidityPct: typeof w.humidity === 'number' ? w.humidity : 0
+        };
+      }
+    }
+  } catch (_) {}
+  return { cloudCoverPct: 0, humidityPct: 0 };
+}
+
 /**
  * Real annual meteor-shower peak almanac (major northern-hemisphere
  * showers). Dates are the canonical published peak nights; these are REAL
@@ -431,8 +464,9 @@ export const AstroEventsService = {
       console.error("NASA API Fetch Failed:", e);
     }
 
-    // IPGeolocation Astronomy API for Solar/Lunar Events
+    // IPGeolocation Astronomy API for Solar/Lunar Events + positional data
     const ipgKey = getIpgKey();
+    let enrichedSky = null;
     if (ipgKey) {
       try {
         const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(searchSource)}&date=${startStr}`;
@@ -446,6 +480,44 @@ export const AstroEventsService = {
           if (ipgData.lunar_eclipse) {
             apiEvents.push({ name: `Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
           }
+
+          // Build enriched sky payload for the Observation Planner.
+          const weather = fetchWeatherForLocation(lat, lon);
+          const bortleClass = estimateBortleClass(lat, lon);
+          const moonIllum = typeof ipgData.moon_illumination === 'number' ? ipgData.moon_illumination : 0;
+          const moonAlt = typeof ipgData.moon_altitude === 'number' ? ipgData.moon_altitude : 0;
+
+          enrichedSky = {
+            date: startStr,
+            location: searchSource,
+            lat: lat,
+            lon: lon,
+            sunAltitude: typeof ipgData.sun_altitude === 'number' ? ipgData.sun_altitude : null,
+            sunAzimuth: typeof ipgData.sun_azimuth === 'number' ? ipgData.sun_azimuth : null,
+            solarNoon: ipgData.solar_noon || null,
+            twilight: {
+              astronomical: ipgData.twilight?.astronomical || null,
+              nautical: ipgData.twilight?.nautical || null,
+              civil: ipgData.twilight?.civil || null
+            },
+            moon: {
+              altitude: moonAlt,
+              azimuth: typeof ipgData.moon_azimuth === 'number' ? ipgData.moon_azimuth : null,
+              distance: typeof ipgData.moon_distance === 'number' ? ipgData.moon_distance : null,
+              phase: ipgData.moon_phase || null,
+              illumination: moonIllum
+            },
+            night: {
+              start: ipgData.night_start || null,
+              end: ipgData.night_end || null,
+              isNight: typeof ipgData.is_night === 'boolean' ? ipgData.is_night : null
+            },
+            conditions: {
+              cloudCoverPct: weather.cloudCoverPct,
+              humidityPct: weather.humidityPct,
+              bortleClass: bortleClass
+            }
+          };
         }
       } catch (e) {
         console.error("IPGeolocation API Fetch Failed:", e);
@@ -504,8 +576,27 @@ export const AstroEventsService = {
     // Store in short-term cache (Fast)
     astroCache.put(specificCacheKey, serialized, ASTRO_CACHE_TTL_S);
 
-    return { ...dataToCache, keyMissing: !!nasaKeyMissing };
+    return { ...dataToCache, enrichedSky, keyMissing: !!nasaKeyMissing };
   },
 
+  /**
+   * Return the most recent enriched sky payload from cache, if available.
+   * Returns null when no IPGeolocation astronomy payload has been fetched
+   * yet or the cache has expired.
+   */
+  getEnrichedSkyData(locationInfo, weatherMode = 'live') {
+    const name = (typeof locationInfo === 'object' && locationInfo !== null) ? locationInfo.name : locationInfo;
+    const lat = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lat ?? null) : null;
+    const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
+    const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
+    const locId = (searchSource || "global").toLowerCase().replace(/\W/g, '');
+    const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
+    const cached = astroCache.get(specificCacheKey);
+    if (!cached) return null;
+    try {
+      const parsed = JSON.parse(cached);
+      return parsed.enrichedSky || null;
+    } catch (_) { return null; }
+  }
 };
 

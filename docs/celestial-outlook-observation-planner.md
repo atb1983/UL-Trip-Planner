@@ -1,0 +1,364 @@
+# Near Events — Observation Planner Proposal
+
+## Purpose
+
+Convert the existing Near Events widget into an observation planner that answers:
+- **"What can I see?"**
+- **"Now"** vs **"Tonight"** visibility
+- Brightness-ranked objects with altitude, type, and magnitude where available
+- Conditions-aware visibility score combining weather, light pollution, and moon interference
+
+This document covers the UX proposal, the data architecture, the gaps that still need new providers, and the recommended implementation path.
+
+## PRs
+
+| PR | Title | Status |
+|---|---|---|
+| PR-NEAR-1 | Observation planner UX + mockups | Proposed |
+| PR-NEAR-2 | Visibility score + enriched sky payload | Proposed |
+| PR-NEAR-3 | Sky Map popover + widget polish | Proposed |
+| PR-NEAR-4 | Docs + mockup alignment | Proposed |
+
+## Current implementation vs proposed changes
+
+### What exists today
+
+- `src/views/widgets/NearEventsWidget.mjs` — event-list widget with cinematic hero + next-up row. Shows upcoming celestial events, sun/moon events, and seasonal markers.
+- `src/views/widgets/NearEventsFullWidget.mjs` — full inspector panel rendering the same event list in expanded form.
+- `src/services/AstroEventsService.mjs` — fetches NASA NEOs, astronomy-engine computed events, and IPGeolocation astronomy data. Currently only extracts eclipse flags from IPGeolocation.
+- `src/services/SkyDataService.mjs` — single source of truth for sunrise/sunset/moon phase/illumination.
+- `src/services/ObservationCatalog.mjs` — static catalog added for the observation planner (bright stars, deep-sky objects, planet magnitudes).
+- `src/services/ObservationMath.mjs` — astronomy-engine wrappers added for the observation planner (planet/sun/moon positions, dark-window computation, visibility score).
+
+### What is changing
+
+| Area | Current | Proposed |
+|---|---|---|
+| Widget title/branding | "Near Events" event-centric card | "Near Events" observation planner — same brand, visibility-centric data |
+| Data model | Upcoming events list (eclipses, meteor showers, conjunctions) | Observable targets list filtered by Now/Tonight + magnitude preset |
+| Object metadata | Event name, date, emoji | Altitude, azimuth, magnitude, airmass, visibility score, type, constellation |
+| Controls | Category toggles in config panel | Now/Tonight toggle + Naked eye/Binoculars/Telescope pills inside widget header |
+| Visibility context | None | Conditions summary (clouds, humidity, moon, Bortle) + per-object visibility score |
+| Sun/Moon context | Only as timed events | Dedicated Sun/Moon context row (rise/set/altitude/azimuth) |
+| Milky Way context | Not shown | Milky Way row with core altitude, moon phase, and Bortle class |
+| External shortcuts | None | Sky Map ▾ popover per object with theskylive.com, NASA Eyes, Stellarium Web |
+| Disclaimers | "Astronomical visibility only. Weather, light pollution and local obstructions are not included." | Removed from mockups; visibility score now reflects weather + light pollution + moon |
+| Data layer | AstroEventsService returns `events` + `lastUpdated` | AstroEventsService enriches payload with `enrichedSky` (sun/moon positions, twilight, night windows, conditions, Bortle) |
+| Visibility scoring | None | `ObservationMath.computeVisibilityScore()` combines altitude/airmass, weather, light pollution, and moon interference into 0–100% score |
+| Static catalog | None | `ObservationCatalog.mjs` with ~40 bright stars, ~45 deep-sky objects, planet magnitude table, and magnitude presets |
+| Config panel | Category-based (meteor, eclipse, planet, etc.) | Category-based preserved, plus observation mode view toggle inside widget |
+
+### What is NOT changing
+
+- Widget IDs, registration keys, and window bridges remain `NearEvents` / `near-events`.
+- Existing event-list behavior is preserved; observation mode is an enhanced view of the same widget.
+- No new API key requirement. Reuses `IPGEOLOCATION_KEY` and expands payload parsing in `AstroEventsService.mjs`.
+- Mini preview contract remains one line of context.
+- Full inspector panel remains the expanded surface for detailed object information.
+
+## Mockups
+
+- [`proposal/observation-planner-widget.html`](../proposal/observation-planner-widget.html) — compact widget + expanded widget with integrated controls
+- [`proposal/observation-planner-full-widget.html`](../proposal/observation-planner-full-widget.html) — full inspector panel with recommendations, conditions, Milky Way, and Sky Map popovers
+- [`proposal/celestial-outlook-next-hero-improvements.html`](../proposal/celestial-outlook-next-hero-improvements.html) — Celestial Outlook next-event hero with visibility score and planetarium shortcuts
+
+## Current Near Events widget
+
+| What it does well | What limits it as an observation planner |
+|---|---|
+| Cinematic hero + next-up layout | Event-list model — it shows *what happens*, not *what is visible* |
+| Per-type scene art (sun, moon, meteor, eclipse, NEO, planet, season) | No altitude / magnitude / airmass data |
+| Category toggles in config | No "Now" / "Tonight" split |
+| Reuses `AstroEventsService` + `getCurrentWeather` | Sun/Moon are time events, not observable targets with position |
+| Mini preview + full inspector panel | No deep-sky catalog, no planet positions |
+
+## Proposed Near Events UX
+
+### Header
+
+- Title: **Near Events**
+- Subtitle: **What can I see?**
+- Segmented control: **Now** | **Tonight**
+- Magnitude preset pills: **Naked eye** | **Binoculars** | **Telescope**
+
+### Visibility score
+
+Each object row shows a conditions-aware visibility score (0–100%) that combines:
+- Astronomical suitability (altitude, airmass)
+- Weather (cloud cover, humidity)
+- Light pollution (Bortle class)
+- Moon interference (illumination, altitude)
+
+Color bands: excellent (green), good (cyan), moderate (amber), poor (red).
+
+### "Now" tab (bright-sky / daytime / bright-twilight visibility)
+
+- Show only objects that are **above the horizon** AND **observable in current sky brightness**.
+- If it is currently daylight or bright twilight, surface the **brightest suitable objects**:
+  - Jupiter / Mercury / Mars / Venus when they are above the horizon and not lost in solar glare
+  - The Moon when above the horizon and not a washed-out thin crescent near the Sun
+  - Bright stars / deep-sky objects only when it is truly dark enough
+- Each item shows:
+  - Type badge: Planet · Star · Nebula · Open cluster
+  - Altitude: `Alt 49°`
+  - Magnitude when available: `4.0 mag`
+  - Visibility score bar + percentage
+  - Sky Map shortcut button with popover
+
+### "Tonight" tab (astronomical-dark window)
+
+- Show objects observable during the **next astronomical-dark period**.
+- Split into two groups:
+  1. **Solar system / bright objects** — visible during or near darkness
+  2. **Deep sky** — nebulae, open clusters, galaxies, bright stars
+- Each item shows:
+  - Type badge
+  - Altitude at meridian or at rise/set
+  - Magnitude when available
+  - Best window / notes when available
+  - Visibility score bar + percentage
+  - Sky Map shortcut button with popover
+
+### Sky Map popover
+
+Each object row includes a **Sky Map ▾** button. Tapping it opens a popover with external planetarium links:
+- **theskylive.com** — general planetarium view
+- **NASA Eyes** — NEO / asteroid tracking
+- **Stellarium Web** — deep-sky / constellation view
+
+Links are pre-seeded with the observer's location, date, and target name.
+
+### Detail subpanel (existing CelestialOutlookPanel detail view)
+
+- Tapping an object opens the existing detail subpanel.
+- Add an **external planetarium link** (already added) so the user can jump to:
+  - TheSkyLive: `https://theskylive.com/planetarium?lat={lat}&lng={lon}&date={date}&time={time}`
+  - NASA Eyes for NEOs: `https://eyes.nasa.gov/apps/asteroids/`
+
+## Data architecture
+
+### Existing data we can reuse today
+
+| Source | Already provides | How we read it today |
+|---|---|---|
+| OpenWeatherMap weather | `sunrise`, `sunset`, `moonrise`, `moonset`, `moonPhase` | `WeatherService` + `SkyDataService.readSkyData()` |
+| IPGeolocation Astronomy API | `sun_azimuth`, `sun_altitude`, `solar_noon`, `day_length`, `moon_azimuth`, `moon_altitude`, `moon_distance`, `moon_illumination_percentage`, `moon_angle`, twilight windows, `night_begin`, `night_end`, `mid_night` | **Currently ignored except for eclipses** |
+| `LunarUtils` / `EnvironmentUtils` | Moon phase name, illumination, rise/set | Already wired into `SkyDataService` |
+| astronomy-engine | Eclipses, meteor showers, planet conjunctions | `_computeRealUpcomingEvents()` |
+| NASA NeoWs | NEO close approaches | `fetchEvents()` |
+
+### New data required for the Observation Planner
+
+| Missing group | Why we need it | Recommended source | Effort |
+|---|---|---|---|
+| Planet altitudes / hour angles | "Jupiter · Alt 49°" | astronomy-engine extended computation OR external planetarium API | Medium |
+| Planet magnitudes | "Jupiter · Alt 49°" without magnitude is less useful | astronomy-engine ephemeris OR static planet-magnitude table | Medium |
+| Sun declination / celestial-pole altitude | "The Sun is currently 6.3° north of the celestial equator" | astronomy-engine sun-position math | Small |
+| Named deep-sky objects (NGC 7000, M 39, etc.) with altitude + magnitude | Core of the "Tonight" tab for observers | Star catalog / planetarium API | Hard |
+| Best observing window (dark-sky duration) | "Best window 21:36–01:01" | Computable from twilight + moon altitude | Medium |
+| Airmass / transparency proxy | Adds context to altitude | Approximate from altitude + location elevation | Small |
+| Weather (cloud cover, humidity) | Visibility score | `WeatherService` | Small |
+| Light pollution (Bortle class) | Visibility score | Heuristic / future API | Small |
+
+### Recommended approach: do NOT add a new API key requirement
+
+The IPGeolocation Astronomy API already returns most of the missing sun/moon positional data. The app already has `IPGEOLOCATION_KEY` configured. The gap is only in parsing.
+
+#### Step 1: expand IPGeolocation payload parsing in `AstroEventsService.mjs`
+
+Add a small `_parseAstronomyPayload(ipgData, date)` helper that returns:
+
+```
+{
+  sun: {
+    azimuth, altitude, distance, solarNoon, dayLength, status
+  },
+  moon: {
+    azimuth, altitude, distance, parallacticAngle, illuminationPercentage,
+    angle, status, phaseName (if available from IPGeolocation)
+  },
+  twilight: {
+    morning: { civilBegin, civilEnd, nauticalBegin, nauticalEnd, astronomicalBegin, astronomicalEnd, blueHourBegin, blueHourEnd, goldenHourBegin, goldenHourEnd },
+    evening: { civilBegin, civilEnd, nauticalBegin, nauticalEnd, astronomicalBegin, astronomicalEnd, blueHourBegin, blueHourEnd, goldenHourBegin, goldenHourEnd }
+  },
+  night: {
+    begin, end, midnight
+  }
+}
+```
+
+Persist this object into `localStorage td_astro_events_v3` alongside the existing `events`, `lastUpdated`, and eclipse flags.
+
+This is a **single-file change** in `AstroEventsService.mjs` and does NOT require:
+- A new API key
+- A new provider
+- A new server RPC
+
+#### Step 2: extend `SkyDataService.readSkyData()` to expose the new fields
+
+Add optional reads for the new keys so every existing consumer (`SkylineWidget`, `SkytimePanel`, `CelestialOutlookPanel`) can access them without changing their own code shape.
+
+#### Step 3: add a small sun-position helper
+
+Use the existing `astronomy-engine` dependency (already imported in `AstroEventsService.mjs`) to compute:
+- Sun declination for the selected date/location
+- Celestial-pole altitude = observer latitude
+
+This is a few lines of math using `Body.Sun` and the observer's lat/lon.
+
+#### Step 4: compute "Tonight" dark-sky window
+
+Combine:
+- `night.begin` / `night.end` from IPGeolocation
+- Moon altitude + illumination from IPGeolocation
+- Moonrise / moonset from OpenWeatherMap / `LunarUtils`
+
+Derive:
+- Dark-sky duration
+- Best observing window (dark + moon below horizon or low illumination)
+
+#### Step 5: planet altitudes + magnitudes (the harder gap)
+
+Options:
+- **Option A — astronomy-engine extended computation**: `Body.Mercury/Venus/Mars/Jupiter/Saturn` already exist in `astronomy-engine`. We can compute their altitude/azimuth for the observer's location/time in a small helper. Magnitudes are not in `astronomy-engine`, but we can use a static magnitude table for the major planets (Jupiter ≈ -2.9, Venus ≈ -4.6, Mars ≈ -1.5, Mercury ≈ -1.9, Saturn ≈ 0.5) and interpolate by phase if needed.
+- **Option B — external planetarium API**: e.g. `https://theskylive.com` or a dedicated astronomy API. This would require a new server-side adapter and possibly a new key.
+- **Option C — keep the existing planet-conjunction events and add altitude/magnitude from a static table**: lowest effort, good enough for an Observation Planner v1.
+
+**Recommended**: Option A + C hybrid. Use `astronomy-engine` for altitude/azimuth; use a small static magnitude table for the five naked-eye planets. This fills the gap without a new API.
+
+#### Step 6: named deep-sky objects (the hardest gap)
+
+Options:
+- **Option A — static curated catalog**: embed a small JSON of the top 50–100 observable NGC / Messier / IC objects with RA/Dec, magnitude, and size. Compute altitude/azimuth from observer lat/lon + time. No API key. Static, never stale, zero network cost.
+- **Option B — external star catalog API**: e.g. SIMBAD, VizieR, or a commercial planetarium API. Higher quality, but needs network, key, and caching.
+- **Option C — observation-planner-only catalog**: merge Option A with the existing NASA NEO + astronomy-engine events. The Observation Planner shows whatever the combined catalog supports; the disclaimer already says weather/light pollution/obstructions are not included, so a limited catalog is honest.
+
+**Recommended**: Option A for v1. A 50-object static catalog is small (< 10 KB), fast, and good enough for an observation primer. We can add `{ name, type, ra, dec, magnitude, size, constellation }` entries for:
+- Bright stars: Sirius, Canopus, Arcturus, Vega, Capella, Rigel, Procyon, Betelgeuse, Altair, Aldebaran, Antares, Spica, Pollux, Fomalhaut, Deneb, Regulus, etc.
+- Messier / NGC highlights: M31, M42, M45, M51, M101, NGC 7000, NGC 869/884, etc.
+
+## Widget mapping
+
+| Current widget | Proposed new widget | Notes |
+|---|---|---|
+| `NearEventsWidget.mjs` (dashboard mini + hero) | `NearEventsWidget.mjs` (observation mode) | Reuse the cinematic hero layout, replace event-centric data with visibility-centric data |
+| `NearEventsFullWidget.mjs` (inspector panel) | `NearEventsFullWidget.mjs` (observation mode) | Reuse the full-panel layout, add altitude/magnitude columns |
+| `NearEventsConfigPanel.mjs` | Keep, but extend with observation mode | Categories become: Bright objects / Deep sky / Solar system / NEOs / Moon / Sun times / Twilight windows |
+| `src/components/CelestialOutlookPanel.html` | Keep as-is for event detail | Near Events opens CelestialOutlookPanel detail for events |
+| `src/panels/CelestialOutlookPanel.mjs` | Extend with position block | Add altitude/azimuth for Sun/Moon from IPGeolocation payload |
+
+### Data flow for the new widget
+
+```
+NearEventsWidget
+  ├── reads SkyDataService.readSkyData()
+  │     ├── sunrise, sunset, golden hour, moon phase, illumination
+  │     ├── NEW: twilight windows, night begin/end, solar noon
+  │     └── NEW: sun azimuth/altitude, moon azimuth/altitude/distance
+  ├── reads AstroEventsService.fetchEvents()
+  │     ├── NASA NEOs
+  │     ├── astronomy-engine events
+  │     └── NEW: IPGeolocation positional payload + conditions
+  ├── reads ObservationCatalog (static embedded JSON)
+  │     └── bright stars, Messier/NGC highlights with RA/Dec/magnitude
+  └── computes:
+        ├── "Now" visibility: above horizon + dark-enough filter
+        ├── "Tonight" visibility: dark-sky window + above horizon
+        ├── visibility score: altitude + weather + light pollution + moon
+        └── altitude/azimuth for catalog objects (right ascension → hour angle → alt/az)
+```
+
+## New modules
+
+| Module | Responsibility |
+|---|---|
+| `src/services/ObservationCatalog.mjs` | Static catalog: ~40 bright stars, ~45 deep-sky objects, planet magnitude table, magnitude presets |
+| `src/services/ObservationMath.mjs` | astronomy-engine wrappers: planet/sun/moon positions, dark-window computation, sun declination, visibility score |
+
+## Magnitude cutoff presets
+
+The Near Events widget should let the user choose an observing mode. Each mode maps to a maximum apparent magnitude and a short description.
+
+| Preset key | Label | Max magnitude | Description |
+|---|---|---|---|
+| `naked-eye` | Naked eye | 6.0 | Dark rural sky, no optics |
+| `binoculars` | Binoculars | 9.5 | 50mm binoculars, dark sky |
+| `telescope` | Telescope | 13.0 | 8" telescope, 30s exposure |
+
+### Recommended UX
+
+- Default preset: **Naked eye** (6.0 mag).
+- Preset selector in the Near Events header, next to the **Now / Tonight** toggle.
+- Each preset filters the static catalog + planet list before altitude/airmass filtering.
+- The preset is persisted in `localStorage` under a key like `td_obs_mag_preset`.
+- When the preset changes, re-filter the catalog and re-render the list.
+
+### Magnitude notes
+
+- Apparent magnitude is not brightness alone: a -4.9 Venus is brighter than a -1.5 Mars, but both are easy naked-eye targets.
+- The static catalog uses **representative** planet magnitudes from `PLANET_MAGNITUDES`. Real magnitudes vary with phase/distance; the widget can show a range (`-4.9 … -3.8`) or a single typical value.
+- For stars and deep-sky objects, the catalog uses a single apparent V-band magnitude. No phase variation.
+- Air mass is approximated as `1 / cos(zenith)` and shown as a numeric hint when altitude < 30°.
+
+## Keep the Near Events name
+
+The observation planner remains branded as **Near Events** in the UI. The widget ID, catalogue entry, window bridge, and config panel all keep their current `near-events` / `NearEvents` naming. Only the data layer and UX change.
+
+## Integrated controls
+
+The observation mode is not a separate panel or sidebar setting. It lives inside the widget itself so the user can switch context without leaving the dashboard.
+
+| Control | Placement | Behavior |
+|---|---|---|
+| **Now / Tonight** toggle | Top-right of widget header, beside the title | Re-filters the observable list between current-sky and next-dark-window |
+| **Naked eye / Binoculars / Telescope** pills | Directly below the header row | Sets the maximum magnitude cutoff; re-filters the list immediately |
+| **Magnitude preset persistence** | `localStorage td_obs_mag_preset` | Restores the last-selected mode on reload |
+| **Widget mini preview** | Shows best current object for active mode | Updates when toggle/preset changes |
+| **Widget hero** | Shows top observable object with altitude, azimuth, magnitude, airmass, visibility score | Updates when toggle/preset changes |
+| **Next-up row** | Shows second-best observable object | Updates when toggle/preset changes |
+| **Sky Map ▾ button** | Per-object row | Opens popover with theskylive.com, NASA Eyes, Stellarium Web links |
+
+### Why inline controls instead of a config panel?
+
+- The existing Near Events config panel (`NearEventsConfigPanel.mjs`) is category-based (meteor, eclipse, planet, etc.). Observation mode is a *view mode*, not a category preference.
+- The user needs to switch Now/Tonight and magnitude presets repeatedly while observing. A context switch to the right inspector panel would break flow.
+- The widget already has room in the header row; the toggle + pills fit without expanding the card footprint.
+
+### Mini-preview contract
+
+The collapsed mini card must remain one line of context:
+
+```
+Jupiter · Alt 49°
+Best: 22:15–00:45 · -2.5 mag
+```
+
+When Tonight mode is active:
+
+```
+M31 · Andromeda Galaxy
+Alt 62° · 3.4 mag · Best 22:00–02:00
+```
+
+When no object meets the current preset, the mini preview shows:
+
+```
+Nothing visible at preset
+Tonight dark window: 21:36 – 04:19
+```
+
+## Open questions
+
+1. Should the Near Events observation mode replace the event-centric view entirely, or live alongside it?
+2. Do we want additional magnitude presets (e.g., "DSLR / untracked" at ~12 mag)?
+3. Should the static catalog be user-extendable, or fixed at build time?
+
+## Recommendation
+
+1. Keep the **Near Events** name and widget ID.
+2. Replace the data layer with visibility-centric data from the new catalog + math modules.
+3. Integrate Now/Tonight + magnitude presets directly in the widget header.
+4. Do NOT add a new API key. Re-use `IPGEOLOCATION_KEY` and expand payload parsing.
+5. Add a small static deep-sky/star catalog for v1.
+6. Use astronomy-engine for planet altitude/azimuth; add a small magnitude table.
+7. File planet/DSO provider follow-ups as a separate proposal if live-catalog updates are desired later.

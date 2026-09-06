@@ -354,19 +354,6 @@
       "phase": "R3.4"
     },
     {
-      "path": "src/views/AstroEventsDialog.html",
-      "disposition": "migrate",
-      "owner": "Celestial domain",
-      "description": "~920-line legacy dialog surface. CelestialOutlookPanel is canonical.",
-      "callers": [
-        "Shell include"
-      ],
-      "replacement": "Converge events/data behavior with CelestialOutlookPanel.",
-      "risk": "low",
-      "removalCondition": "All callers use CelestialOutlookPanel; duplicate dialog removed.",
-      "phase": "R4.4"
-    },
-    {
       "path": "fixtures/loader-tips-content.mjs",
       "disposition": "canonical",
       "owner": "Content domain",

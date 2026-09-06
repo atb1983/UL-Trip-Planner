@@ -42,7 +42,7 @@ async function run() {
 
   assert.deepEqual([...RENDER_METHODS].sort(), [
     'getAllGearHtml', 'getGearLogicHtml', 'globalOpenBucketListModal',
-    'showAstroEventsDialog', 'showLunarPhaseDialog',
+    'showLunarPhaseDialog',
   ]);
   assert.equal(renderHandler.canHandle('getAllGearHtml'), true);
   assert.equal(renderHandler.canHandle('nope'), false);
@@ -60,20 +60,11 @@ async function run() {
   assert.equal(bucketHtml, '<html>src/views/DialogSavedLocation</html>');
   assert.deepEqual(renderTemplateCalls.at(-1), ['src/views/DialogSavedLocation', { isSelectionDisabled: false }]);
 
-  // showAstroEventsDialog → dialog render with events
-  const astroHtml = await renderHandler.execute('showAstroEventsDialog', [null, 'live', false], 'user-a');
-  assert.equal(astroHtml, '<html>src/views/AstroEventsDialog</html>');
-  assert.equal(renderTemplateCalls.at(-1)[0], 'src/views/AstroEventsDialog');
-
   // showLunarPhaseDialog → dialog render with forecast
   const lunarHtml = await renderHandler.execute('showLunarPhaseDialog', [null, 'live'], 'user-a');
   assert.equal(lunarHtml, '<html>src/views/LunarPhaseDialog</html>');
 
   // Error paths → renderErrorHtml placeholders (never throw)
-  const errAstro = await renderHandler.execute('showAstroEventsDialog', [null, 'error', false], 'user-a');
-  assert.match(errAstro, /Could not load celestial events/);
-  assert.doesNotMatch(errAstro, /<script>/i, 'error message is escaped (output boundary)');
-
   const errLunar = await renderHandler.execute('showLunarPhaseDialog', [null, 'error'], 'user-a');
   assert.match(errLunar, /Could not load lunar forecast/);
 
@@ -88,7 +79,6 @@ async function run() {
   });
   assert.match(await missingHandler.execute('getAllGearHtml', [], 'user-a'), /Could not load your gear inventory/);
   assert.match(await missingHandler.execute('getGearLogicHtml', [], 'user-a'), /Could not load the pack list optimizer/);
-  assert.match(await missingHandler.execute('showAstroEventsDialog', [], 'user-a'), /Could not load celestial events/);
   assert.match(await missingHandler.execute('showLunarPhaseDialog', [], 'user-a'), /Could not load lunar forecast/);
 
   await assert.rejects(() => renderHandler.execute('nope', [], 'user-a'), /Unsupported render RPC method/);

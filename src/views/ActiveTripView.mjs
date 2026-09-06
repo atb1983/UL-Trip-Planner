@@ -1188,7 +1188,13 @@ var AT_HERO_TEMPLATE = `
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
+// The legacy DebriefFull (at-insp-debrief) is RETIRED (user request): its
+// Distance/Ascent/Days/Packed tiles duplicated SummaryFullWidget's stats
+// with different field reads, and the routed 'summary' panel (mountSummaryFull)
+// is the single right-panel summary. DebriefFullWidget stays registered for
+// non-AT consumers (TripDialer's wrap summary, legacy NavigationController
+// tab mapping), but it no longer mounts inside the Active Trip inspector.
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -1550,11 +1556,11 @@ function atReadLatestArchivedTrip() {
 // last-resort fallback when no trip-details surface is available.
 function atOpenWrapSummaryDetails() {
   try {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return false;
     var trip = atReadLatestArchivedTrip();
     if (!trip) {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
-      return;
+      return false;
     }
     var insp = window.globalRightInspector;
     if (insp && typeof insp.openSubPanel === 'function') {
@@ -1564,26 +1570,28 @@ function atOpenWrapSummaryDetails() {
           icon: '📓',
           props: { mode: 'summary', readOnly: true, trip: trip }
         });
-        if (opened) return;
+        if (opened) return true;
       } catch (_) { /* fall through */ }
     }
     if (insp && typeof insp.mountPanel === 'function') {
       try {
         insp.mountPanel('journal', { mode: 'summary', readOnly: true, trip: trip });
-        return;
+        return true;
       } catch (_) { /* fall through */ }
     }
     if (window._sharedPanel && typeof window._sharedPanel.openTripDetail === 'function') {
       try {
         window._sharedPanel.openTripDetail(trip);
-        return;
+        return true;
       } catch (_) { /* fall through */ }
     }
     if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+    return false;
   } catch (_) {
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
     } catch (_) { /* never break the CTA */ }
+    return false;
   }
 }
 
@@ -2795,6 +2803,19 @@ function atHydrateOverview(canvas, draft) {
   // “No forecast” state instead of a made-up score.
   var score = atComputeTripScore(draft).score;
   var scoreAvailable = typeof score === 'number' && !isNaN(score);
+  // Completed-trip fallback (user request: the finished page showed NO score
+  // anywhere — the live draft is torn down at finish). The archive entry now
+  // embeds the real final score (atComposeArchiveEntry snapshot); surface it
+  // on the hero ring so the wrap page reads the trip it just finished.
+  if (!scoreAvailable && atDeriveTripState() === 'complete') {
+    try {
+      var _arch = atReadLatestArchivedTrip();
+      if (_arch && typeof _arch.score === 'number' && isFinite(_arch.score)) {
+        score = Math.max(0, Math.min(100, Math.round(_arch.score)));
+        scoreAvailable = true;
+      }
+    } catch (_) { /* best-effort */ }
+  }
   atSetBind(canvas, 'at-ov-score-value', scoreAvailable ? score : '--');
   var wxPluginOn = atIsPluginEnabled('weather');
   var insightsOn = atIsPluginEnabled('insights');
@@ -6380,6 +6401,17 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
       // (extracted so programmatic advances — weather confirm → gear, gear
       // confirm → depart — stay in sync with a chip click).
       atSyncStepChrome(step);
+
+      // Brief chip = hazard-review affordance (user request): while the
+      // trip is pre-deploy and serious hazards still need acknowledging,
+      // the Brief chip carries the warn-red "Review hazards" state line —
+      // tapping it surfaces the review-hazards dialog (the same one the
+      // warn-red hero CTA opens) so the hazard list + Acknowledge action
+      // are one tap away from the roadmap. Navigation/panel sync above
+      // still runs first so the step chrome never drifts.
+      if (step === 'weather' && atHazardsNeedAcknowledgement(tdTripConfirmState || atLoadConfirmState())) {
+        try { atReviewHazards(); } catch (_) {}
+      }
     } catch (_) {}
   });
 }
@@ -6738,6 +6770,14 @@ function atCompleteTrip(canvas) {
       if (typeof atApplyStepWidgetLayout === 'function') atApplyStepWidgetLayout(canvas, 'summary');
     } catch (_) {}
   };
+  // Finish-preview confirmation (user request): before completing the trip
+  // the SHARED full-modal preview (atShowFinishPreview) shows the trip
+  // summary exactly as it will be recorded — Cancel or Complete. Falls back
+  // to the legacy compact confirm when no real DOM / preview is available
+  // (tests, headless) so no finish path can silently skip confirmation.
+  try {
+    if (atShowFinishPreview({ onFinish: _completeTrip })) return;
+  } catch (_) { /* fall through to the compact confirm below */ }
   if (atShowConfirmDialog({
     title: 'Complete Trip',
     message: 'Mark this trip as complete? You can review your trip log afterward.',
@@ -6748,6 +6788,263 @@ function atCompleteTrip(canvas) {
     return;
   }
   _completeTrip();
+}
+
+// ── Shared finish-trip preview modal (user request) ─────────────────────────
+// ONE finish confirmation for every surface that ends a trip: the Active Trip
+// canvas FINISH TRIP + trail-done FINISH TRIP CTA (atCompleteTrip), the
+// Journal "Complete Trip" action, and the dashboard dialer's Finish Trip
+// (atCompleteActiveTrip). Before completing, the modal previews the FULL trip
+// summary — composed by atComposeArchiveEntry (the SAME builder the finish
+// archive persists), rendered read-only through window.mountJournalFull (the
+// SAME Trip Details surface Trip History shows for a finished trip). Cancel
+// closes; Complete runs opts.onFinish (the caller's existing finish steps,
+// which end in globalFinishMission).
+function atFinishEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Live composition of the entry the finish archive WILL write — same builder,
+// same live sources (draft + lastApiResult + live journal + quick notes).
+function atComposeFinishEntry() {
+  var result = null;
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult) result = window.lastApiResult;
+  } catch (_) {}
+  return atComposeArchiveEntry(atReadRawTripDraft(), result);
+}
+
+// Canonical trip-chip row (TripSummaryChips.buildChipList — the SAME list the
+// hero + Trip Details chips render) so even the no-journal fallback preview
+// presents the trip through the shared chip vocabulary.
+function atFinishChipRowHtml(entry) {
+  try {
+    if (typeof window === 'undefined' || !window.TripSummaryChips ||
+        typeof window.TripSummaryChips.buildChipList !== 'function') return '';
+    var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : entry;
+    var values = {
+      location: entry.locationName || entry.origin || mp.origin || mp.cityInput,
+      activity: entry.activity || mp.activity,
+      customActivityName: entry.customActivityName || mp.customActivityName,
+      crew: entry.crew || mp.crew,
+      startDate: entry.startDate || mp.startDate,
+      durationDays: (typeof entry.durationDays === 'number') ? entry.durationDays : mp.durationDays,
+      durationType: true
+    };
+    var list = window.TripSummaryChips.buildChipList(values);
+    if (!list.length) return '';
+    var s = '<div class="at-fp-chips">';
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      s += '<span class="trip-chip"><span class="trip-chip-ico" aria-hidden="true">' +
+        (c.iconHtml || atFinishEsc(c.icon)) + '</span>' +
+        '<span class="trip-chip-txt">' + atFinishEsc(c.label) + '</span></span>';
+    }
+    s += '</div>';
+    return s;
+  } catch (_) { return ''; }
+}
+
+// Compact fallback (used only when window.mountJournalFull isn't loaded yet)
+// — lists the trip facts the archive entry carries, so the preview never
+// blocks on module load order.
+function atFinishCompactHtml(entry) {
+  var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : entry;
+  function numOr(v, suffix) {
+    if (typeof v !== 'number' || !isFinite(v) || v <= 0) return '';
+    return (Math.round(v * 100) / 100) + (suffix || '');
+  }
+  var rows = '';
+  function row(icon, label, value) {
+    if (value == null || value === '') return;
+    rows += '<div class="at-fp-row"><span aria-hidden="true">' + icon + '</span>' +
+      '<span class="at-fp-row-k">' + atFinishEsc(label) + '</span>' +
+      '<span class="at-fp-row-v">' + atFinishEsc(value) + '</span></div>';
+  }
+  var title = entry.title || entry.name || entry.activity || mp.activity || 'Trip';
+  row('🏷️', 'Trip', title);
+  var dist = numOr(entry.distance, ' km');
+  var asc = numOr(entry.ascent, ' m');
+  var days = numOr(entry.durationDays, ' d');
+  row('📏', 'Distance', dist);
+  row('⛰️', 'Ascent', asc);
+  row('📅', 'Duration', days);
+  try {
+    var dayCount = 0, momentCount = 0;
+    if (entry.days && typeof entry.days === 'object') {
+      var dks = Object.keys(entry.days);
+      dayCount = dks.length;
+      for (var di = 0; di < dks.length; di++) {
+        var dd = entry.days[dks[di]];
+        if (dd && Array.isArray(dd.moments)) momentCount += dd.moments.length;
+      }
+    }
+    row('📓', 'Journal days', dayCount > 0 ? String(dayCount) : '');
+    row('📸', 'Moments', momentCount > 0 ? String(momentCount) : '');
+  } catch (_) {}
+  if (Array.isArray(entry.quickNotes) && entry.quickNotes.length) {
+    row('📝', 'Notes', entry.quickNotes.length + ' recorded');
+  }
+  if (!rows) rows = '<div class="at-fp-fallback">' + atFinishEsc(_atT('at.finish.noDetails', 'No trip details to review yet.')) + '</div>';
+  return '<div class="at-fp-fallback">' + rows + '</div>';
+}
+
+// Mount the canonical Trip Details content (read-only, same mount the
+// post-finish "Trip Details" surface uses) into the preview host.
+function atTryMountFinishSummary(host, entry) {
+  try {
+    if (typeof window === 'undefined' || typeof window.mountJournalFull !== 'function') return false;
+    host.innerHTML = '';
+    window.mountJournalFull(host, {
+      mode: 'summary',
+      readOnly: true,
+      summary: true,
+      trip: entry,
+      tab: 'briefing'
+    });
+    var txt = (host.textContent != null) ? String(host.textContent).trim() : '';
+    if (!txt.length) { host.innerHTML = ''; return false; }
+    return true;
+  } catch (_) {
+    try { host.innerHTML = ''; } catch (_2) {}
+    return false;
+  }
+}
+
+// Modal chrome CSS is canonical in src/views/ActiveTripView.html
+// (.at-fp-* selectors) — no runtime style injection needed here.
+
+// Default post-finish routing for surfaces without their own canvas steps
+// (dashboard dialer): same destination as the canvas finish — archive + wrap.
+function atDefaultFinishMission() {
+  if (typeof window.globalFinishMission === 'function') {
+    try { window.globalFinishMission(); } catch (_) {}
+  }
+  if (typeof window.globalHandleDebriefStep === 'function') {
+    try { window.globalHandleDebriefStep(); } catch (_) {}
+  }
+  if (typeof window.globalShowPanel === 'function') {
+    try { window.globalShowPanel('summary'); } catch (_) {}
+  }
+}
+
+// Shared finish-confirm opener. Returns true when the preview modal opened;
+// false when no preview is possible (headless / no real DOM / empty trip) so
+// callers keep their legacy compact-confirm fallback.
+function atShowFinishPreview(opts) {
+  opts = opts || {};
+  // Real-DOM guard: the modal needs createElement + a body. An explicit
+  // opts.doc (tests, embedded docs) counts as the DOM when the ambient
+  // document is unavailable.
+  var hasDom = (opts.doc && typeof opts.doc.createElement === 'function' && opts.doc.body)
+    || (typeof document !== 'undefined' && typeof document.createElement === 'function');
+  if (!hasDom) return false;
+  var onFinish = (typeof opts.onFinish === 'function') ? opts.onFinish : null;
+  if (!onFinish) return false;
+  var entry = atComposeFinishEntry();
+  if (!entry) return false;
+  var doc = (opts.doc && typeof opts.doc.createElement === 'function') ? opts.doc : document;
+  if (!doc.body || typeof doc.body.appendChild !== 'function') return false;
+  var prevFocus = null;
+  try {
+    if (doc.activeElement && typeof doc.activeElement === 'object' &&
+        typeof doc.activeElement.focus === 'function') prevFocus = doc.activeElement;
+  } catch (_) {}
+  var overlay = null;
+  var card = null;
+  try {
+    overlay = doc.createElement('div');
+    card = doc.createElement('div');
+  } catch (_) { return false; }
+  overlay.className = 'at-fp-overlay';
+  card.className = 'at-fp-card';
+  card.setAttribute('role', 'alertdialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'at-fp-title');
+  var chipsHtml = atFinishChipRowHtml(entry);
+  card.innerHTML =
+    '<div class="at-fp-head"><span class="at-fp-head-ico" aria-hidden="true">🏁</span>' +
+    '<div class="at-fp-head-t"><h3 id="at-fp-title">' + atFinishEsc(_atT('at.finish.title', 'Finish this trip?')) + '</h3>' +
+    '<p id="at-fp-sub">' + atFinishEsc(_atT('at.finish.sub', 'Review the trip summary below — this is how your finished trip will be recorded.')) + '</p></div></div>' +
+    '<div class="at-fp-body">' + chipsHtml + '<div class="at-fp-host" id="at-fp-host"></div></div>' +
+    '<div class="at-fp-foot">' +
+    '<button type="button" class="at-fp-btn at-fp-cancel" id="at-fp-cancel">' + atFinishEsc(_atT('at.finish.cancel', 'Cancel')) + '</button>' +
+    '<button type="button" class="at-fp-btn at-fp-finish" id="at-fp-confirm">' + atFinishEsc(_atT('at.finish.confirm', 'Complete Trip')) + '</button>' +
+    '</div>';
+  // Append the card BEFORE resolving #at-fp-host (bug fix): the host lives
+  // inside the card's innerHTML, so a lookup on the still-empty overlay (or
+  // doc.getElementById on the not-yet-attached card) returns null in a real
+  // browser and the preview silently fell back to the legacy compact confirm.
+  overlay.appendChild(card);
+  var host = null;
+  try {
+    if (typeof card.querySelector === 'function') host = card.querySelector('#at-fp-host');
+    if (!host && typeof overlay.querySelector === 'function') host = overlay.querySelector('#at-fp-host');
+    if (!host && typeof doc.getElementById === 'function') host = doc.getElementById('at-fp-host');
+  } catch (_) {}
+  if (!host) {
+    try { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); else if (typeof overlay.remove === 'function') overlay.remove(); } catch (_) {}
+    return false;
+  }
+  doc.body.appendChild(overlay);
+  var mounted = atTryMountFinishSummary(host, entry);
+  if (!mounted) host.innerHTML = atFinishCompactHtml(entry);
+  var cancelBtn = null;
+  var confirmBtn = null;
+  try {
+    if (typeof overlay.querySelector === 'function') {
+      cancelBtn = overlay.querySelector('#at-fp-cancel');
+      confirmBtn = overlay.querySelector('#at-fp-confirm');
+    }
+  } catch (_) {}
+  var fired = false;
+  var cleanup = function () {
+    if (fired) return;
+    fired = true;
+    try {
+      if (typeof doc.removeEventListener === 'function') doc.removeEventListener('keydown', onKey);
+    } catch (_) {}
+    try {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      else if (typeof overlay.remove === 'function') overlay.remove();
+    } catch (_) {}
+    try {
+      if (prevFocus && prevFocus !== doc.body) prevFocus.focus({ preventScroll: true });
+    } catch (_) {}
+  };
+  var onKey = function (e) {
+    if (e && (e.key === 'Escape' || e.keyCode === 27)) { e.preventDefault(); cleanup(); }
+  };
+  if (cancelBtn && typeof cancelBtn.addEventListener === 'function') {
+    cancelBtn.addEventListener('click', cleanup);
+  }
+  if (confirmBtn && typeof confirmBtn.addEventListener === 'function') {
+    confirmBtn.addEventListener('click', function () {
+      cleanup();
+      if (onFinish) { try { onFinish(); } catch (_) { /* finish is best-effort */ } }
+    });
+  }
+  if (typeof overlay.addEventListener === 'function') {
+    overlay.addEventListener('click', function (e) { if (e && e.target === overlay) cleanup(); });
+    overlay.addEventListener('keydown', onKey);
+  }
+  try {
+    if (typeof doc.addEventListener === 'function') doc.addEventListener('keydown', onKey);
+  } catch (_) {}
+  if (confirmBtn && typeof confirmBtn.focus === 'function') {
+    setTimeout(function () { try { confirmBtn.focus({ preventScroll: true }); } catch (_) {} }, 0);
+  }
+  return true;
+}
+
+// Dashboard dialer Finish Trip seam (window.atCompleteActiveTrip): opens the
+// SAME finish preview; when no preview is possible it falls back to the
+// canonical finish (same behavior the legacy dialer fallback provided).
+function atCompleteActiveTrip() {
+  var opened = false;
+  try { opened = atShowFinishPreview({ onFinish: atDefaultFinishMission }); } catch (_) {}
+  if (!opened) atDefaultFinishMission();
 }
 
 function atHydrateWrapHub(canvas) {
@@ -6918,42 +7215,59 @@ function atWireWrapHub(canvas) {
     } catch (_) {}
   });
 
+  // Milestones & Badges card → the ACHIEVEMENTS surface (user request: it
+  // previously opened the Trip Stats summary panel, which contains no
+  // badges/records). Same ladder TripDialer's wrap summary uses — the
+  // achievements full panel first, the generic summary panel only as a
+  // fallback when the achievements surface isn't available.
   wireAction('#at-wrap-card-badges', function () {
+    try {
+      if (typeof window.globalOpenWidgetFullPanel === 'function' &&
+          window.globalOpenWidgetFullPanel('Achievements')) return;
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('achievements');
+    } catch (_) {}
     try {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
     } catch (_) {}
   });
 
-  // Share & Export card → the same real PDF path as the header more-menu
-  // (globalDownloadTripSummary → journal-only → Global_PDF_Service), NOT a
-  // placeholder: the click event + draft feed the shared PDF utilities so
-  // the export lands on the graceful "use the Print dialog" toast when the
-  // server RPC stubs are unreachable.
+  // Share & Export card → the SAME print-isolated summary PDF the Trip
+  // Details drawer's Export PDF button produces (user request: one way to
+  // present/export the summary — the wrap card previously used a second,
+  // legacy PDF implementation). Opening the drawer mounts the canonical
+  // JF_PRINT_CSS + summary content; window.print() then isolates exactly
+  // the summary. The legacy PDF service remains ONLY as a fallback when the
+  // drawer can't mount (headless / missing surfaces), so the CTA never dies.
   var exportCard = wrapHub.querySelector('#at-wrap-card-export');
+  function _wrapExportPdf(ev) {
+    try {
+      var openedDrawer = atOpenWrapSummaryDetails();
+      if (openedDrawer) {
+        // The drawer mount is synchronous (innerHTML), so the print CSS is
+        // in the DOM immediately; a microtask still lets the subpanel
+        // overlay paint before the print dialog snapshots the page.
+        setTimeout(function () {
+          try { window.print(); } catch (_) {}
+        }, 120);
+        return;
+      }
+    } catch (_) { /* fall through to the legacy path */ }
+    try {
+      if (typeof window.globalDownloadTripSummary === 'function') {
+        window.globalDownloadTripSummary(ev, atReadTripDraft());
+      } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
+        window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
+      } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
+        window.Global_PDF_Service.exportPdf();
+      }
+    } catch (_) {}
+  }
   if (exportCard) {
-    exportCard.addEventListener('click', function (ev) {
-      try {
-        if (typeof window.globalDownloadTripSummary === 'function') {
-          window.globalDownloadTripSummary(ev, atReadTripDraft());
-        } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
-          window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
-        } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
-          window.Global_PDF_Service.exportPdf();
-        }
-      } catch (_) {}
-    });
+    exportCard.addEventListener('click', function (ev) { _wrapExportPdf(ev); });
     exportCard.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
-        try {
-          if (typeof window.globalDownloadTripSummary === 'function') {
-            window.globalDownloadTripSummary(ev, atReadTripDraft());
-          } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
-            window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
-          } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
-            window.Global_PDF_Service.exportPdf();
-          }
-        } catch (_) {}
+        _wrapExportPdf(ev);
       }
     });
   }
@@ -8509,7 +8823,9 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountElevationProfileFull) window.mountElevationProfileFull(document.getElementById('at-insp-elevation')); } catch (_) {}
   try { if (window.mountGearFull) window.mountGearFull(document.getElementById('at-insp-gear')); } catch (_) {}
   try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
-  try { if (window.mountDebriefFull) window.mountDebriefFull(document.getElementById('at-insp-debrief')); } catch (_) {}
+  // Legacy DebriefFull retired (user request): the routed 'summary' panel
+  // (mountSummaryFull) is the single right-panel summary — no duplicate
+  // tiles mount here anymore.
   try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
   try { if (window.mountNotesFull) window.mountNotesFull(document.getElementById('at-insp-notes')); } catch (_) {}
 
@@ -10845,23 +11161,24 @@ function globalDeployMission() {
   _deployActive();
 }
 
-// Archive the completed trip into BOTH history stores the UI reads:
-//  - `mission_history_logs` (legacy LocalJournalRepository / journalRepo —
-//    the Journal panel's canonical store)
-//  - `trip_dialed_pastLogs_cache` (shell history widgets:
-//    TripHistory, HistoryPanel, rail badge)
+// Compose the archive entry WITHOUT persisting — the SINGLE source for what
+// a finished trip records. atArchiveCompletedTrip (below) writes this entry
+// into the history stores; the shared finish-confirm preview composes the
+// SAME entry from the SAME live sources before the trip completes, so what
+// the user previews is exactly what Trip Details will show after finish (one
+// builder, one shape — never a second summary assembly).
 //
 // Accepted forms (both funnel to the SAME persistence so the shell finish
 // path and the legacy JournalView completion path can never diverge):
-//   atArchiveCompletedTrip(logEntry)          — pre-built rich entry (the
+//   atComposeArchiveEntry(logEntry)          — pre-built rich entry (the
 //     legacy JournalView path: title/desc/ratings/notes already assembled).
-//   atArchiveCompletedTrip(draft, result)     — shell finish path; builds
+//   atComposeArchiveEntry(draft, result)     — shell finish path; builds
 //     the standard entry (missionParams + timestamp + title + sort keys
 //     completedAt/endTs/startTs the history widgets read) from the draft /
 //     lastApiResult.
 // When a pre-built entry is passed it is used VERBATIM (timestamp and any
 // sort keys included); otherwise the standard entry is constructed.
-function atArchiveCompletedTrip(draftOrEntry, result) {
+function atComposeArchiveEntry(draftOrEntry, result) {
   try {
     var logEntry = null;
     // A single object that already carries missionParams = pre-built
@@ -10875,7 +11192,7 @@ function atArchiveCompletedTrip(draftOrEntry, result) {
     }
     if (!logEntry) {
       var draft = draftOrEntry;
-      if (!draft && !result) return;
+      if (!draft && !result) return null;
       var now = Date.now();
       var missionParams = result || draft || {};
       // Place label from the plan (named origin first, else 2-decimal
@@ -10961,11 +11278,71 @@ function atArchiveCompletedTrip(draftOrEntry, result) {
     // teardown right after this, so without this copy they'd vanish from
     // the archived trip (Trip History / Details / PDF export).
     try {
-      var quickNotes = atReadJournalNotes();
-      if (Array.isArray(quickNotes) && quickNotes.length) {
-        logEntry.quickNotes = quickNotes;
+      var quickNotes = atReadJournalNotes();        if (Array.isArray(quickNotes) && quickNotes.length) {
+          logEntry.quickNotes = quickNotes;
+        }
+      } catch (_) {}
+    // Lunar phase snapshot (user request: the trip summary must show the
+    // same plugin info the briefing showed). atComputeLunarPhase is
+    // celestial-gated in the planner; recompute here from the plan's
+    // startDate so every summary surface (Trip Details briefing tab, PDF,
+    // finish preview) can render it from the SAME source. Never stored
+    // before → it was absent from every summary.
+    try {
+      var _lunarSrc = (logEntry.missionParams && typeof logEntry.missionParams === 'object')
+        ? logEntry.missionParams : logEntry;
+      var _lunar = atComputeLunarPhase(_lunarSrc);
+      if (_lunar && typeof _lunar === 'object') {
+        logEntry.lunarPhase = {
+          phaseName: _lunar.phaseName || _lunar.phase || '',
+          illumination: (typeof _lunar.illumination === 'number') ? _lunar.illumination : null
+        };
       }
+    } catch (_) { /* lunar snapshot is best-effort */ }
+    // Briefing extras: hazards/weather advisories the user was shown at
+    // briefing time ride into the archive too (Trip Details briefing tab
+    // reuses them; the live briefing object is torn down at finish).
+    try {
+      var _br = (logEntry.missionParams && logEntry.missionParams.briefing) || logEntry.briefing || {};
+      if (_br && typeof _br === 'object') logEntry.briefing = _br;
     } catch (_) {}
+    // Final trip score (user request: the finished page showed NO score —
+    // SummaryFullWidget only renders the ring from a REAL persisted value,
+    // and the live draft score is torn down at finish). Snapshot the SAME
+    // canonical number the hero ring + score widget show (atComputeTripScore)
+    // while the draft still exists, so the archived entry carries the score
+    // the user actually saw. Only persisted when it is a real number — the
+    // "no forecast" null state stays honest (never a fabricated ring).
+    try {
+      var _scoreDraft = (logEntry.missionParams && typeof logEntry.missionParams === 'object')
+        ? logEntry.missionParams : logEntry;
+      var _sc = atComputeTripScore(_scoreDraft);
+      if (_sc && typeof _sc.score === 'number' && isFinite(_sc.score)) {
+        logEntry.score = Math.max(0, Math.min(100, Math.round(_sc.score)));
+      }
+    } catch (_) { /* score snapshot is best-effort */ }
+      return logEntry;
+    } catch (_) { /* compose is best-effort — a failed preview/archive falls back */ }
+    return null;
+  }
+
+  // Persist a composed archive entry into BOTH history stores the UI reads:
+  //  - `mission_history_logs` (legacy LocalJournalRepository / journalRepo —
+  //    the Journal panel's canonical store)
+  //  - `trip_dialed_pastLogs_cache` (shell history widgets:
+  //    TripHistory, HistoryPanel, rail badge)
+  //
+  // Accepted forms mirror atComposeArchiveEntry (logEntry) / (draft, result).
+  function atArchiveCompletedTrip(draftOrEntry, result) {
+    // Preserve the caller's arity: a single pre-built entry (legacy
+    // JournalView path) must reach atComposeArchiveEntry as ONE argument so
+    // its isPrebuiltEntry branch applies; the shell path passes (draft,
+    // result) as two.
+    var logEntry = (arguments.length < 2)
+      ? atComposeArchiveEntry(draftOrEntry)
+      : atComposeArchiveEntry(draftOrEntry, result);
+    if (!logEntry) return;
+    try {
     // Legacy journal store (LocalJournalRepository — unshifts to top).
     // Single write path: write the key directly so the entry is never
     // double-appended (journalRepo.save reads the SAME key and would
@@ -12236,7 +12613,11 @@ if (typeof window !== 'undefined') {
   window.atReviewHazards = atReviewHazards;
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;
-  window.tdParseFeel = tdParseFeel;
+  // The local tdParseFeel helper was consolidated into the canonical feel
+  // parser (active-trip/calculations.mjs → window.parseFeel). The old
+  // window.tdParseFeel export referenced a deleted function and crashed
+  // module load — no source surface reads tdParseFeel anymore, so the
+  // stale export is dropped rather than revived.
   window.AT_LUNAR_PHASE_NAMES = AT_LUNAR_PHASE_NAMES;
   // P4.5 — journal persistence + sticky CTA helpers.
   window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;
@@ -12252,5 +12633,15 @@ if (typeof window !== 'undefined') {
   window.atWeatherWarningCounts = atWeatherWarningCounts;
   window.atWeatherWarningTitles = atWeatherWarningTitles;
   window.atWeatherStepSatisfied = atWeatherStepSatisfied;
+  // Shared finish-trip preview (user request): one confirmation for every
+  // surface that ends a trip. atShowFinishPreview opens the full trip-summary
+  // modal; atCompleteActiveTrip is the dashboard dialer's finish seam.
+  window.atShowFinishPreview = atShowFinishPreview;
+  window.atCompleteActiveTrip = atCompleteActiveTrip;
+  window.atDefaultFinishMission = atDefaultFinishMission;
+  // Single archive-entry builder (compose without persisting) — exported for
+  // tests asserting the finish preview equals the archived summary.
+  window.atComposeArchiveEntry = atComposeArchiveEntry;
+  window.atComposeFinishEntry = atComposeFinishEntry;
   atInit();
 }
