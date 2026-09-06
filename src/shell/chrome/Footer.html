@@ -81,6 +81,61 @@
     }
   }
 
+  /* Night-mode toggle button (user request): a compact chrome pill that
+     flips the whole app into a dark + red low-glare theme
+     (html[data-night-mode] token overrides in index-shell.html) so it is
+     easier to see at night and saves battery on OLED screens. Sits right
+     of the clock pill. Sub-44px by design (documented chrome exception,
+     same as the Report button); the full 28px strip height is the effective
+     tap target. aria-pressed=true tints it red so the active state reads
+     without depending on color alone (focus-visible provides the outline). */
+  #shell-footer .footer-night {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    min-width: 34px !important;
+    height: 22px !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    border-radius: 11px !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.75)) !important;
+    font-family: inherit !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    flex-shrink: 0 !important;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease !important;
+  }
+  #shell-footer .footer-night:hover,
+  #shell-footer .footer-night:focus-visible {
+    color: #fecaca !important;
+    border-color: rgba(239, 68, 68, 0.5) !important;
+    background: rgba(239, 68, 68, 0.12) !important;
+  }
+  #shell-footer .footer-night:focus-visible {
+    outline: 2px solid var(--shell-chroma, #ef4444) !important;
+    outline-offset: 1px !important;
+  }
+  #shell-footer .footer-night[aria-pressed="true"] {
+    color: #fecaca !important;
+    border-color: rgba(239, 68, 68, 0.6) !important;
+    background: rgba(239, 68, 68, 0.18) !important;
+  }
+  #shell-footer .footer-night-ico {
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #shell-footer .footer-night {
+      transition: none !important;
+    }
+  }
+
   /* Keyboard shortcut hints — P2.10 gap fix. Compact inline row
      matching the mockup's footer shortcut strip. */
   #shell-footer .footer-shortcuts {

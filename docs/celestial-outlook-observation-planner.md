@@ -17,7 +17,7 @@ This document covers the UX proposal, the data architecture, the gaps that still
 | PR-NEAR-1 | Observation planner UX + mockups | **Shipped (core)** — obs-target section + magnitude presets live in `NearEventsWidget`; Now/Tonight toggle still pending |
 | PR-NEAR-2 | Visibility score + enriched sky payload | **Shipped** — `ObservationMath.computeVisibilityScore` + `AstroEventsService` `enrichedSky` are implemented and wired |
 | PR-NEAR-3 | Sky Map popover + widget polish | Proposed — popover links, Sun/Moon + Milky Way rows, full-panel polish not yet wired |
-| PR-NEAR-4 | Docs + mockup alignment | In progress (this revision) |
+| PR-NEAR-4 | Docs + mockup alignment | **Done (this revision)** — de-dup rules added, mockups aligned with the shipped widget (event hero + target list, no overlap) |
 
 ## Implementation status (verified 2026-09)
 
@@ -54,11 +54,11 @@ The proposal was written before parts of it were built. Verified against source:
 | Widget title/branding | "Near Events" event-centric card | "Near Events" observation planner — same brand, visibility-centric data |
 | Data model | Upcoming events list (eclipses, meteor showers, conjunctions) | Observable targets list filtered by Now/Tonight + magnitude preset |
 | Object metadata | Event name, date, emoji | Altitude, azimuth, magnitude, airmass, visibility score, type, constellation |
-| Controls | Category toggles in config panel | Now/Tonight toggle + Naked eye/Binoculars/Telescope pills inside widget header |
+| Controls | Category toggles in config panel | Now/Tonight toggle + Naked eye/Binoculars/Telescope pills in the "What can I see?" zone header (shipped position — they never touch the event hero) |
 | Visibility context | Per-object visibility bars (shipped) | Conditions summary (clouds, humidity, moon, Bortle) + per-object visibility score — consolidated into one "Current conditions" block (mockup parity) |
 | Sun/Moon context | Only as timed events | Dedicated Sun/Moon context row (rise/set) — no duplication with the widget hero's timed events |
 | Milky Way context | Not shown | Milky Way row with core-up time + altitude only; moon phase + Bortle live in the conditions summary (deduplicated) |
-| External shortcuts | None | Sky Map ▾ popover per object with theskylive.com, NASA Eyes, Stellarium Web |
+| External shortcuts | None | Context-aware Sky Map ▾ popover (theskylive + Stellarium Web on all objects; NASA Eyes only on NEO rows) — full panel + detail subpanel only, never on compact rows |
 | Disclaimers | "Astronomical visibility only. Weather, light pollution and local obstructions are not included." | Slimmed to a one-liner: the score now reflects weather + light pollution + moon, but local obstructions (trees, buildings) and atmospheric transparency are still NOT included — keep an honest caveat in the full panel footer |
 | Data layer | AstroEventsService returns `events` + `lastUpdated` | AstroEventsService enriches payload with `enrichedSky` (sun/moon positions, twilight, night windows, conditions, Bortle) |
 | Visibility scoring | None | `ObservationMath.computeVisibilityScore()` combines altitude/airmass, weather, light pollution, and moon interference into 0–100% score |
@@ -75,9 +75,9 @@ The proposal was written before parts of it were built. Verified against source:
 
 ## Mockups
 
-- [`proposal/observation-planner-widget.html`](../proposal/observation-planner-widget.html) — compact widget + expanded widget with integrated controls
-- [`proposal/observation-planner-full-widget.html`](../proposal/observation-planner-full-widget.html) — full inspector panel with recommendations, conditions, Milky Way, and Sky Map popovers
-- [`proposal/celestial-outlook-next-hero-improvements.html`](../proposal/celestial-outlook-next-hero-improvements.html) — Celestial Outlook next-event hero with visibility score and planetarium shortcuts
+- [`proposal/observation-planner-widget.html`](../proposal/observation-planner-widget.html) — compact widget with two non-overlapping zones: **Upcoming** (event hero + next-up row) and **What can I see?** (Now/Tonight toggle + magnitude pills + ranked target list). Includes the empty state.
+- [`proposal/observation-planner-full-widget.html`](../proposal/observation-planner-full-widget.html) — full inspector panel: Tonight's pick (single source for dark-window times), Current conditions (single source for weather/moon/Bortle), grouped target lists with context-aware Sky Map popovers, Sun/Moon rise-set and Milky Way rows, honest caveat.
+- [`proposal/celestial-outlook-next-hero-improvements.html`](../proposal/celestial-outlook-next-hero-improvements.html) — Celestial Outlook next-event hero with position/magnitude/visibility context, one dark-sky sentence, one conditions strip, and a single context-aware Sky Map action.
 
 ## Current Near Events widget
 
@@ -95,8 +95,8 @@ The proposal was written before parts of it were built. Verified against source:
 
 - Title: **Near Events**
 - Subtitle: **What can I see?**
-- Segmented control: **Now** | **Tonight**
-- Magnitude preset pills: **Naked eye** | **Binoculars** | **Telescope**
+- Two zones, zero overlap: **Upcoming** (event hero + next-up) and **What can I see?** (target list). A target never appears in the hero because the hero shows events only.
+- The **What can I see?** zone header carries the segmented control **Now** | **Tonight** and the magnitude preset pills **Naked eye** | **Binoculars** | **Telescope** (persisted as `td_obs_mag_preset`). They re-filter only the target list — never the event hero.
 
 ### Visibility score
 
@@ -138,12 +138,13 @@ Color bands: excellent (green), good (cyan), moderate (amber), poor (red).
 
 ### Sky Map popover
 
-Each object row includes a **Sky Map ▾** button. Tapping it opens a popover with external planetarium links:
-- **theskylive.com** — general planetarium view
-- **NASA Eyes** — NEO / asteroid tracking
-- **Stellarium Web** — deep-sky / constellation view
+The **Sky Map ▾** popover lives in the **full-panel rows and the detail subpanel** — not on compact-widget rows. Tapping a compact row opens the detail subpanel, which owns the links; a per-row button on the dashboard card would clutter the list and duplicate the detail surface. Tapping the button opens a popover with external planetarium links:
 
-Links are pre-seeded with the observer's location, date, and target name.
+- **theskylive.com** — general planetarium view (all objects)
+- **Stellarium Web** — deep-sky / constellation view (all objects)
+- **NASA Eyes** — NEO / asteroid tracking (**NEO rows only** — it tracks asteroids, not stars, so showing it on Jupiter or M31 is misleading)
+
+Links are pre-seeded with the observer's location, date, and target name. The popover also offers **Add to calendar** for event rows, matching the detail subpanel's calendar export so the two surfaces never disagree.
 
 ### Detail subpanel (existing CelestialOutlookPanel detail view)
 
@@ -327,8 +328,8 @@ The observation mode is not a separate panel or sidebar setting. It lives inside
 
 | Control | Placement | Behavior |
 |---|---|---|
-| **Now / Tonight** toggle | Top-right of widget header, beside the title | Re-filters the observable list between current-sky and next-dark-window |
-| **Naked eye / Binoculars / Telescope** pills | Directly below the header row | Sets the maximum magnitude cutoff; re-filters the list immediately |
+| **Now / Tonight** toggle | "What can I see?" zone header (below the event hero) | Re-filters the observable list between current-sky and next-dark-window; never touches the event hero |
+| **Naked eye / Binoculars / Telescope** pills | Same zone header, beside the toggle | Sets the maximum magnitude cutoff; re-filters the list immediately |
 | **Magnitude preset persistence** | `localStorage td_obs_mag_preset` | Restores the last-selected mode on reload |
 | **Widget mini preview** | Shows best current object for active mode | Updates when toggle/preset changes |
 | **Widget hero** | Shows top observable object with altitude, azimuth, magnitude, airmass, visibility score | Updates when toggle/preset changes |
@@ -339,36 +340,52 @@ The observation mode is not a separate panel or sidebar setting. It lives inside
 
 - The existing Near Events config panel (`NearEventsConfigPanel.mjs`) is category-based (meteor, eclipse, planet, etc.). Observation mode is a *view mode*, not a category preference.
 - The user needs to switch Now/Tonight and magnitude presets repeatedly while observing. A context switch to the right inspector panel would break flow.
-- The widget already has room in the header row; the toggle + pills fit without expanding the card footprint.
+- The zone header already has room; the toggle + pills fit without expanding the card footprint.
+
+### De-duplication rules (each fact appears once)
+
+The mockups enforce a single-source rule so no surface repeats another surface's facts:
+
+| Fact | Single source |
+|---|---|
+| Dark-window + best-window times | Tonight's pick (full panel) / mini-preview escape hatch (compact) — never a separate "dark window card" |
+| Clouds / humidity / moon phase / Bortle | "Current conditions" block — the pick's rationale references it without restating the numbers |
+| Moon phase + illumination | Current conditions — the Sun/Moon row carries rise/set only |
+| Rise/set times | Sun/Moon row — not duplicated in the hero's timed events |
+| Milky Way core-up time + altitude | Milky Way row — Bortle stays in conditions |
+| Planetarium links | Sky Map popover (full panel + detail subpanel) — never on compact rows |
+| "Best" object | Top row of each target group — never duplicated in the hero (the hero shows events, not targets) |
+
+A "best window" line appears only in Tonight mode; Now-mode rows show current position/magnitude only.
 
 ### Mini-preview contract
 
-The collapsed mini card must remain one line of context:
+The collapsed mini card must remain one line of context — the best target for the **active mode** (no "best window" line in Now mode; that only makes sense for Tonight):
 
 ```
 Jupiter · Alt 49°
-Best: 22:15–00:45 · -2.5 mag
+Naked eye · -2.5 mag · Vis 92%
 ```
 
 When Tonight mode is active:
 
 ```
 M31 · Andromeda Galaxy
-Alt 62° · 3.4 mag · Best 22:00–02:00
+Tonight · Alt 62° · 3.4 mag
 ```
 
-When no object meets the current preset, the mini preview shows:
+When no object meets the current preset, the mini preview shows the escape hatch (next preset + dark window — never dead space):
 
 ```
-Nothing visible at preset
+Nothing visible at Naked eye
 Tonight dark window: 21:36 – 04:19
 ```
 
 ## Open questions
 
 1. **Should the Near Events observation mode replace the event-centric view entirely, or live alongside it?** — **Resolved: it lives alongside.** The shipped widget already renders the cinematic hero + next-up event row with the observation-targets section below it; the Now/Tonight toggle and magnitude pills switch the target list, never the event hero. No event data is removed.
-2. Do we want additional magnitude presets (e.g., "DSLR / untracked" at ~12 mag)?
-3. Should the static catalog be user-extendable, or fixed at build time?
+2. **Do we want additional magnitude presets (e.g., "DSLR / untracked" at ~12 mag)?** — **Resolved: keep three for v1.** The pills are the primary control and a fourth crowds the zone header; a DSLR preset can be added later without a data change (the cutoff table is data-driven).
+3. **Should the static catalog be user-extendable, or fixed at build time?** — **Resolved: fixed at build time for v1.** A small static catalog is deterministic and offline-friendly; user extension is scope creep until a live catalog provider is adopted (see Step 6, Option B).
 
 ## Recommendation
 

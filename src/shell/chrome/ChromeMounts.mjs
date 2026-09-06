@@ -358,6 +358,34 @@ function _clockPrefIs24h() {
   } catch (_) { return true; }
 }
 
+// Night-mode preference (user request): the footer moon button flips the
+// whole app into a dark + red low-glare theme (html[data-night-mode] token
+// overrides in index-shell.html) so it is easier to see at night and saves
+// battery on OLED screens. Single source of truth for the key (td_night_mode,
+// only '1' means on — an absent key defaults to off). Device-level like the
+// clock preference (not per-account), so it restores before first paint via
+// the early boot script in index-shell.html.
+var NIGHT_MODE_KEY = 'td_night_mode';
+function _nightModeIsOn() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return window.localStorage.getItem(NIGHT_MODE_KEY) === '1';
+  } catch (_) { return false; }
+}
+function _nightModeSetOn(on) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(NIGHT_MODE_KEY, on ? '1' : '0');
+  } catch (_) { /* best-effort */ }
+}
+function _applyNightMode(on) {
+  try {
+    if (typeof document === 'undefined' || !document.documentElement) return;
+    if (on) document.documentElement.setAttribute('data-night-mode', '');
+    else document.documentElement.removeAttribute('data-night-mode');
+  } catch (_) { /* best-effort */ }
+}
+
 // Format a sunrise/sunset time ('7:51 AM') for the weather pill. Routes
 // through TripTimeAdvisor.TimeFormat so it follows the footer clock's
 // 12h/24h preference.
@@ -2316,6 +2344,14 @@ function globalMountFooter(container) {
     const safeReportLabel = String(reportLabel)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    // Night-mode toggle state + label (user request): the footer moon
+    // button reflects the persisted td_night_mode preference via
+    // aria-pressed; the visible label is the same in both states so the
+    // pressed state carries the on/off semantics.
+    const nightOn = _nightModeIsOn();
+    const safeNightLabel = String(_topbarT('shell.footer.nightMode', 'Night mode'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     // Network status dot + popover — resolve the live ConnectionMonitor
     // snapshot and localized labels so the markup embeds real values on
     // every render (mock-DOM innerHTML stays accurate for tests). Same
@@ -2376,6 +2412,15 @@ function globalMountFooter(container) {
           <span class="footer-datetime-sep" aria-hidden="true">·</span>
           <span class="footer-datetime-time">--:--:--</span>
         </span>
+        <!-- Night-mode toggle (user request): flips the app into a dark +
+             red low-glare theme (html[data-night-mode] token overrides in
+             index-shell.html) so it is easier to see at night and saves
+             battery. Sits right of the clock pill. -->
+        <button type="button" class="footer-night" id="footer-night-toggle"
+          title="${safeNightLabel}" aria-label="${safeNightLabel}" aria-pressed="${nightOn ? 'true' : 'false'}"
+          data-i18n-aria-label="shell.footer.nightMode">
+          <span class="footer-night-ico" aria-hidden="true">🌙</span>
+        </button>
         ${shortcutsHtml(mode)}
         <span class="footer-right">
           <span class="footer-build-info">
@@ -2461,6 +2506,23 @@ function globalMountFooter(container) {
         });
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
+    // Night-mode toggle (user request): clicking the moon button flips the
+    // html[data-night-mode] theme override, persists it under td_night_mode,
+    // and syncs aria-pressed so assistive tech reads the active state. Each
+    // render replaces the button node, so a fresh listener here is safe (no
+    // accumulation); real <button> handles Enter/Space natively.
+    try {
+      const nightBtn = container.querySelector('#footer-night-toggle');
+      if (nightBtn) {
+        nightBtn.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          const on = !_nightModeIsOn();
+          _nightModeSetOn(on);
+          _applyNightMode(on);
+          nightBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+    } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
     // Network configuration opens the existing Network config panel, so
     // the footer does not duplicate the app's canonical setting control.
     try {
@@ -2528,6 +2590,10 @@ function globalMountFooter(container) {
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
   }
 
+  // Ensure the persisted night-mode preference is applied to the document
+  // (the boot script in index-shell.html also does this pre-paint; this
+  // keeps a re-mounted footer from ever disagreeing with the stored value).
+  _applyNightMode(_nightModeIsOn());
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
   render(initial);
   _startFooterClock();
