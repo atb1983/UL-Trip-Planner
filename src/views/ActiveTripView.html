@@ -5418,6 +5418,57 @@
     grid-column: 2;
     grid-row: 2;
     min-width: 0;
+    /* Hover-reveal: chips hidden by default, revealed on hero hover.
+       Keeps the hero compact on glance; full detail on interaction.
+       Touch devices always show chips (no hover available). */
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    margin-top: 0;
+    transition: opacity 0.25s ease, max-height 0.3s ease, margin-top 0.25s ease;
+  }
+  .at-hero:hover .ha-row2,
+  .at-hero:focus-within .ha-row2 {
+    opacity: 1;
+    max-height: 60px;
+    margin-top: 6px;
+  }
+  @media (hover: none) {
+    .ha-row2 {
+      opacity: 1;
+      max-height: 60px;
+      margin-top: 6px;
+    }
+  }
+  /* Compact hint shown when chips are collapsed */
+  .ha-chips-hint {
+    grid-column: 2;
+    grid-row: 2;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text-muted, #64748b);
+    letter-spacing: 0.3px;
+    cursor: default;
+    min-width: 0;
+  }
+  .ha-chips-hint .hint-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+  }
+  .at-hero:not(:hover):not(:focus-within) .ha-chips-hint {
+    display: flex;
+  }
+  .at-hero:hover .ha-chips-hint,
+  .at-hero:focus-within .ha-chips-hint {
+    display: none;
+  }
+  @media (hover: none) {
+    .ha-chips-hint { display: none !important; }
   }
   @media (max-width: 640px) {
     .ha-row2 {

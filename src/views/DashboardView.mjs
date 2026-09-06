@@ -349,6 +349,10 @@ var HERO_TEMPLATE = `
                same canonical icons, and the same durationType styling. Hidden
                by default; the active-trip branch reveals only the chips with
                real values, and the no-trip branch hides the whole row. -->
+          <div class="dw-chips-hint" id="dw-chips-hint" aria-hidden="true">
+            <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
+            <span id="dw-chips-hint-text">Loading…</span>
+          </div>
           <div class="dashboard-trip-chips" id="dashboard-trip-chips" hidden>
             <!-- User request: fewer hero pills — date + duration merge into
                  one pill and activity + distance into another (same pairing
@@ -2430,6 +2434,24 @@ function globalMountDashboardView(canvasEl, props) {
           }
         } catch (_) { /* defensive */ }
         tripChipsEl.hidden = !hasAnyChip;
+        // Compact hint for hover-reveal chips
+        try {
+          var hintEl = heroRoot.querySelector('#dw-chips-hint-text');
+          if (hintEl) {
+            var hintParts = [];
+            if (tripChipValues.activity) {
+              var actLabel = tripChipValues.activity === 'custom'
+                ? (tripChipValues.customActivityName || 'Custom')
+                : String(tripChipValues.activity);
+              if (actLabel) hintParts.push(actLabel);
+            }
+            if (tripChipValues.crew) {
+              var crewLabel = String(tripChipValues.crew);
+              hintParts.push(crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
+            }
+            hintEl.textContent = hintParts.length ? hintParts.join(' · ') : (atDraft ? 'Active trip' : 'No trip planned');
+          }
+        } catch (_) { /* hint may be missing in test stubs */ }
       }
     } catch (_) { /* cosmetic — never block the hero swap */ }
 
@@ -2523,6 +2545,8 @@ function globalMountDashboardView(canvasEl, props) {
     try {
       var tripChipsEl2 = heroRoot.querySelector('#dashboard-trip-chips');
       if (tripChipsEl2) tripChipsEl2.hidden = true;
+      var hintEl2 = heroRoot.querySelector('#dw-chips-hint');
+      if (hintEl2) hintEl2.hidden = true;
     } catch (_) { /* best-effort */ }
     if (isEl(tripChip)) tripChip.hidden = true;
     if (activeDurationChip) activeDurationChip.hidden = true;

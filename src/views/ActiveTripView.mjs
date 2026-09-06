@@ -839,6 +839,11 @@ var AT_HERO_TEMPLATE = `
        the AT-only extras (day · intensity · distance · elevation · bpw)
        keep the ha-stat contract so atHydrateHeroStat / atHydrateHeroBpw
        still drive them. Empty stats are hidden entirely (no "--" badges). -->
+  <!-- Compact hint shown when chips are collapsed (hover-reveal) -->
+  <div class="ha-chips-hint" id="at-chips-hint" aria-hidden="true">
+    <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
+    <span id="at-chips-hint-text">Loading…</span>
+  </div>
   <div class="ha-row2" id="at-hero-chips">
     <!-- User request: the hero shows FEWER pills — date + duration merge
          into one pill (data-chip-pair="when") and activity + distance into
@@ -8584,6 +8589,7 @@ function atHydrateHeaderFromDraft(canvas) {
     }
   }
   atSyncTripChips(canvas, draft, actEmoji);
+  atHydrateChipsHint(canvas, draft);
   var intensityVal = draft && draft.intensity ? String(draft.intensity) : '';
   // Day chip: the trip day derived from draft.todayDay (defaults to 1,
   // same fallback as the Today card) — the hero Day badge lives in the
@@ -8775,6 +8781,33 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
     for (var i = 0; i < chips.length; i++) chips[i].hidden = true;
     if (row.style) row.style.display = 'none';
   } catch (_) { /* row may be missing in test stubs */ }
+}
+
+// Compact hint shown when chips are collapsed (hover-reveal). Reads the
+// same draft data as atSyncTripChips to build a one-line summary:
+// "Hiking · Solo · 12.4 km". Hidden on touch devices via CSS.
+function atHydrateChipsHint(canvas, draft) {
+  if (!canvas) return;
+  try {
+    var el = canvas.querySelector('#at-chips-hint-text');
+    if (!el) return;
+    var parts = [];
+    if (draft && draft.activity) {
+      var act = draft.activity === 'custom'
+        ? (draft.customActivityName || 'Custom')
+        : String(draft.activity);
+      if (act) parts.push(act);
+    }
+    if (draft && draft.crew) {
+      var crew = String(draft.crew);
+      if (crew && crew !== 'solo') parts.push(crew.charAt(0).toUpperCase() + crew.slice(1));
+      else parts.push('Solo');
+    }
+    if (draft && typeof draft.distance === 'number' && draft.distance > 0) {
+      parts.push(draft.distance.toFixed(1) + ' km');
+    }
+    el.textContent = parts.length ? parts.join(' · ') : '';
+  } catch (_) { /* hint may be missing in test stubs */ }
 }
 
 // ── PR-AT-PARITY-1: hero tool cluster ────────────────────────────────

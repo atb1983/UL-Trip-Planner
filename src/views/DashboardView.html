@@ -173,8 +173,52 @@
     display: flex;
     gap: 4px;
     flex-wrap: wrap;
+    /* Hover-reveal: chips hidden by default, revealed on hero card hover.
+       Touch devices always show chips (no hover available). */
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: opacity 0.25s ease, max-height 0.3s ease;
+  }
+  .dashboard-hero-card:hover .dashboard-trip-chips,
+  .dashboard-hero-card:focus-within .dashboard-trip-chips {
+    opacity: 1;
+    max-height: 60px;
+  }
+  @media (hover: none) {
+    .dashboard-trip-chips {
+      opacity: 1;
+      max-height: 60px;
+    }
   }
   .dashboard-trip-chips[hidden] { display: none; }
+  /* Compact hint shown when trip chips are collapsed */
+  .dw-chips-hint {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text-muted, #64748b);
+    letter-spacing: 0.3px;
+    cursor: default;
+  }
+  .dw-chips-hint .hint-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+  }
+  .dashboard-hero-card:not(:hover):not(:focus-within) .dw-chips-hint {
+    display: flex;
+  }
+  .dashboard-hero-card:hover .dw-chips-hint,
+  .dashboard-hero-card:focus-within .dw-chips-hint {
+    display: none;
+  }
+  @media (hover: none) {
+    .dw-chips-hint { display: none !important; }
+  }
 
   /* Merged hero pills (user request): date + duration and activity +
      distance render as ONE pill each (same .trip-chip-pair contract as
