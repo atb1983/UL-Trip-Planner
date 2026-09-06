@@ -13,416 +13,166 @@
     padding: 24px;
     min-height: 100vh;
   }
-  .mockup-container {
-    max-width: 520px;
-    margin: 0 auto;
-  }
+  .mockup-container { max-width: 520px; margin: 0 auto; }
   .mockup-label {
-    font-size: 11px;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 1.2px;
-    margin-bottom: 8px;
-    font-weight: 700;
+    font-size: 11px; color: #64748b; text-transform: uppercase;
+    letter-spacing: 1.2px; margin-bottom: 8px; font-weight: 700;
   }
+  .sora { font-family: 'Sora', sans-serif; }
 
-  /* ── Full panel chrome ── */
+  /* ── Panel chrome ── */
   .op-full {
-    background: linear-gradient(180deg, rgba(15,23,42,0.6) 0%, rgba(15,23,42,0.3) 100%);
+    background: linear-gradient(180deg, rgba(15,23,42,0.6), rgba(15,23,42,0.3));
     border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 16px;
-    overflow: hidden;
+    border-radius: 16px; overflow: hidden;
   }
   .op-full-header {
-    padding: 14px 16px;
-    border-bottom: 1px solid rgba(255,255,255,0.06);
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: center; gap: 10px;
   }
   .op-full-header-icon {
-    width: 36px; height: 36px;
-    border-radius: 10px;
-    background: rgba(6,182,212,0.15);
-    border: 1px solid rgba(6,182,212,0.3);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px;
+    width: 36px; height: 36px; border-radius: 10px;
+    background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3);
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
   }
   .op-full-header-text { flex: 1; }
-  .op-full-title {
-    font-family: 'Sora', sans-serif;
-    font-size: 14px; font-weight: 800; color: #f8fafc;
-  }
-  .op-full-sub {
-    font-size: 10px; color: #64748b; margin-top: 1px;
-  }
+  .op-full-title { font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 800; }
+  .op-full-sub { font-size: 10px; color: #64748b; margin-top: 1px; }
 
-  /* ── Toggle + presets ── */
-  .op-full-controls {
-    padding: 12px 16px;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
+  /* ── Controls ── */
+  .op-full-controls { padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg {
+    display: flex; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 2px;
   }
-  .op-toggle {
-    display: flex;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px;
-    padding: 2px;
+  .seg-btn {
+    padding: 5px 12px; border: none; border-radius: 6px; background: transparent;
+    color: #64748b; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; cursor: pointer;
   }
-  .op-toggle-btn {
-    padding: 5px 12px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: #64748b;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    cursor: pointer;
+  .seg-btn[aria-pressed="true"] { background: rgba(6,182,212,0.15); color: #f8fafc; }
+  .pill {
+    padding: 4px 10px; border: 1px solid rgba(255,255,255,0.08); border-radius: 999px;
+    background: rgba(255,255,255,0.02); color: #64748b; font-size: 9px; font-weight: 800; cursor: pointer;
   }
-  .op-toggle-btn.active {
-    background: rgba(6,182,212,0.15);
-    color: #f8fafc;
+  .pill[aria-pressed="true"] { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.35); color: #f8fafc; }
+  .pill small { font-weight: 700; opacity: 0.7; }
+
+  /* ── Tonight's pick — single source for dark-window + best-window ── */
+  .op-pick {
+    margin: 0 16px 10px; padding: 12px; border-radius: 12px;
+    background: rgba(6,182,212,0.05); border: 1px solid rgba(6,182,212,0.18);
+    position: relative;
   }
-  .op-preset {
-    padding: 4px 10px;
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 999px;
-    background: rgba(255,255,255,0.02);
-    color: #64748b;
-    font-size: 9px;
-    font-weight: 800;
-    cursor: pointer;
+  .op-pick-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .op-pick-badge {
+    font-size: 8.5px; font-weight: 850; letter-spacing: 0.7px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(6,182,212,0.14); color: #22d3ee; border: 1px solid rgba(6,182,212,0.3);
+    text-transform: uppercase;
   }
-  .op-preset.active {
-    background: rgba(6,182,212,0.12);
-    border-color: rgba(6,182,212,0.35);
-    color: #f8fafc;
+  .op-pick-title { font-size: 12px; font-weight: 800; font-family: 'Sora', sans-serif; }
+  .op-pick-desc { font-size: 10px; color: #94a3b8; line-height: 1.55; }
+  .op-pick-desc strong { color: #22d3ee; }
+  .op-window {
+    margin-top: 9px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1);
+    display: flex; align-items: center; gap: 8px; font-size: 9.5px; color: #94a3b8; flex-wrap: wrap;
   }
+  .op-window .val { color: #22d3ee; font-weight: 800; }
+  .op-window-track { flex: 1; min-width: 120px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.07); position: relative; }
+  .op-window-dark { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; background: #1e293b; border: 1px solid rgba(148,163,184,0.3); }
+  .op-window-best { position: absolute; top: 0; bottom: 0; background: rgba(6,182,212,0.5); border-radius: 3px; }
+
+  /* ── Conditions — single source for cloud/humidity/moon/Bortle ── */
+  .op-box {
+    margin: 0 16px 10px; padding: 10px 12px; border-radius: 10px;
+    background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .op-box-ico { font-size: 16px; line-height: 1.3; }
+  .op-box-body { flex: 1; min-width: 0; }
+  .op-box-title { font-size: 10px; font-weight: 800; margin-bottom: 4px; }
+  .op-box-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .op-box-meta span { font-size: 9px; color: #94a3b8; display: inline-flex; align-items: center; gap: 4px; }
+  .op-box-meta .val { color: #22d3ee; font-weight: 800; }
 
   /* ── Section headers ── */
   .op-section {
-    padding: 8px 16px 4px;
-    font-size: 9px;
-    font-weight: 850;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
-    color: #64748b;
+    padding: 6px 16px 5px; font-size: 9px; font-weight: 850; letter-spacing: 1.2px;
+    text-transform: uppercase; color: #64748b;
+    display: flex; align-items: center; gap: 8px;
   }
+  .op-section small { color: #475569; letter-spacing: 0.5px; font-weight: 700; }
 
   /* ── Object rows ── */
-  .op-list {
-    padding: 0 12px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
+  .op-list { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; }
   .op-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px; min-height: 56px;
   }
-  .op-row-icon {
-    width: 32px; height: 32px; flex-shrink: 0;
-    border-radius: 8px;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 15px;
+  .op-row-ico {
+    width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: center; font-size: 15px;
   }
-  .op-row-icon.planet { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.25); }
-  .op-row-icon.star { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.25); }
-  .op-row-icon.nebula { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.25); }
-  .op-row-icon.cluster { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.25); }
+  .op-row-ico.planet { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.25); }
+  .op-row-ico.star { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.25); }
+  .op-row-ico.nebula { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.25); }
+  .op-row-ico.cluster { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.25); }
+  .op-row-ico.neo { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.25); }
   .op-row-body { flex: 1; min-width: 0; }
-  .op-row-name {
-    font-size: 11px; font-weight: 800; color: #f8fafc;
-    font-family: 'Sora', sans-serif;
-  }
-  .op-row-type {
-    font-size: 9px; color: #64748b; margin-top: 1px;
-  }
-  .op-row-meta {
-    display: flex; gap: 8px; margin-top: 3px; flex-wrap: wrap;
-  }
-  .op-row-meta span {
-    font-size: 9px; color: #94a3b8;
-    display: inline-flex; align-items: center; gap: 3px;
-  }
-  .op-row-meta .val {
-    color: #22d3ee; font-weight: 800;
-  }
-  .op-row-badge {
-    padding: 3px 8px;
-    border-radius: 999px;
-    font-size: 8px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    flex-shrink: 0;
-  }
-  .op-row-badge.now {
-    background: rgba(6,182,212,0.12);
-    color: #22d3ee;
-    border: 1px solid rgba(6,182,212,0.25);
-  }
-  .op-row-badge.tonight {
-    background: rgba(167,139,250,0.12);
-    color: #c4b5fd;
-    border: 1px solid rgba(167,139,250,0.25);
-  }
+  .op-row-name { font-size: 11px; font-weight: 800; font-family: 'Sora', sans-serif; }
+  .op-row-type { font-size: 9px; color: #64748b; margin-top: 1px; }
+  .op-row-meta { display: flex; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+  .op-row-meta span { font-size: 9px; color: #94a3b8; display: inline-flex; align-items: center; gap: 3px; }
+  .op-row-meta .val { color: #22d3ee; font-weight: 800; }
+  .op-row-vis { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+  .vis-track { width: 36px; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
+  .vis-fill { height: 100%; border-radius: 2px; }
+  .vis-fill.excellent { background: linear-gradient(90deg,#10b981,#34d399); }
+  .vis-fill.good { background: linear-gradient(90deg,#22d3ee,#67e8f9); }
+  .vis-fill.moderate { background: linear-gradient(90deg,#f59e0b,#fbbf24); }
+  .vis-fill.poor { background: linear-gradient(90deg,#ef4444,#f87171); }
+  .vis-value { font-size: 9px; font-weight: 800; color: #94a3b8; min-width: 24px; text-align: right; }
 
-  /* ── Dark-sky window bar ── */
-  .op-dark-window {
-    margin: 4px 16px 12px;
-    padding: 10px 12px;
-    background: rgba(0,0,0,0.2);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  /* ── Sky Map popover (context-aware: NASA Eyes only on NEOs) ── */
+  .op-skymap { position: relative; flex-shrink: 0; }
+  .op-skymap-btn {
+    padding: 3px 8px; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;
+    background: rgba(255,255,255,0.03); color: #94a3b8; font-size: 9px; font-weight: 800;
+    cursor: pointer; font-family: 'Inter', sans-serif;
   }
-  .op-dark-window-icon {
-    font-size: 16px;
+  .op-skymap-btn:hover, .op-skymap-btn:focus-visible { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.35); color: #f8fafc; }
+  .op-skymap-pop {
+    display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; min-width: 200px;
+    padding: 6px; background: rgba(15,23,42,0.98); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
   }
-  .op-dark-window-body { flex: 1; }
-  .op-dark-window-title {
-    font-size: 10px; font-weight: 800; color: #f8fafc;
+  .op-skymap.open .op-skymap-pop { display: block; }
+  .op-skymap-pop a, .op-skymap-pop button {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 6px;
+    color: #94a3b8; font-size: 9px; font-weight: 800; text-decoration: none; transition: background 0.12s ease;
+    border: none; background: transparent; cursor: pointer; text-align: left; font-family: 'Inter', sans-serif;
   }
-  .op-dark-window-sub {
-    font-size: 9px; color: #64748b; margin-top: 1px;
-  }
+  .op-skymap-pop a:hover, .op-skymap-pop button:hover { background: rgba(255,255,255,0.06); color: #f8fafc; }
+  .op-skymap-pop a strong, .op-skymap-pop button strong { color: #22d3ee; }
+  .op-skymap-divider { height: 1px; background: rgba(255,255,255,0.06); margin: 4px 6px; }
+  .op-skymap-note { font-size: 8px; color: #475569; padding: 4px 10px 2px; line-height: 1.4; }
 
-  /* ── Conditions summary ── */
-  .op-conditions {
-    margin: 0 16px 12px;
-    padding: 10px 12px;
-    background: rgba(0,0,0,0.2);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .op-conditions-icon {
-    font-size: 16px;
-  }
-  .op-conditions-body { flex: 1; }
-  .op-conditions-title {
-    font-size: 10px;
-    font-weight: 800;
-    color: #f8fafc;
-    margin-bottom: 4px;
-  }
-  .op-conditions-meta {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .op-conditions-meta span {
-    font-size: 9px;
-    color: #94a3b8;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .op-conditions-meta .val {
-    color: #22d3ee;
-    font-weight: 800;
-  }
-
-  /* ── Visibility score ── */
-  .op-visibility {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 4px;
-  }
-  .op-visibility-label {
-    font-size: 8px;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    font-weight: 800;
-  }
-  .op-visibility-bar-track {
-    width: 50px;
-    height: 4px;
-    background: rgba(255,255,255,0.08);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .op-visibility-bar-fill {
-    height: 100%;
-    border-radius: 2px;
-    transition: width 0.3s ease;
-  }
-  .op-visibility-bar-fill.excellent { background: linear-gradient(90deg, #10b981, #34d399); }
-  .op-visibility-bar-fill.good { background: linear-gradient(90deg, #22d3ee, #67e8f9); }
-  .op-visibility-bar-fill.moderate { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-  .op-visibility-bar-fill.poor { background: linear-gradient(90deg, #ef4444, #f87171); }
-  .op-visibility-value {
-    font-size: 9px;
-    font-weight: 800;
-    color: #94a3b8;
-    min-width: 24px;
-    text-align: right;
-  }
-
-  /* ── Row visibility score ── */
-  .op-row-visibility {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-top: 3px;
-  }
-  .op-row-visibility .op-visibility-bar-track {
-    width: 36px;
-  }
-
-  /* ── Flow annotation note ── */
-  .op-disclaimer.flow-note {
-    border-top: none;
-    border-left: 2px solid rgba(6,182,212,0.3);
-    border-radius: 0 8px 8px 0;
-    background: rgba(6,182,212,0.04);
-  }
-
-  /* ── Sky Map popover ── */
-  .op-skymap-trigger {
-    padding: 3px 8px;
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 6px;
-    background: rgba(255,255,255,0.03);
-    color: #94a3b8;
-    font-size: 9px;
-    font-weight: 800;
-    cursor: pointer;
-    flex-shrink: 0;
-    position: relative;
-  }
-  .op-skymap-trigger:hover {
-    background: rgba(6,182,212,0.12);
-    border-color: rgba(6,182,212,0.35);
-    color: #f8fafc;
-  }
-  .op-skymap-popover {
-    display: none;
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 50;
-    min-width: 200px;
-    padding: 6px;
-    background: rgba(15,23,42,0.98);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 10px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-  }
-  .op-skymap-trigger.open .op-skymap-popover {
-    display: block;
-  }
-  .op-skymap-popover a, .op-skymap-popover button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 7px 10px;
-    border-radius: 6px;
-    color: #94a3b8;
-    font-size: 9px;
-    font-weight: 800;
-    text-decoration: none;
-    transition: background 0.12s ease;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    text-align: left;
-  }
-  .op-skymap-popover a:hover, .op-skymap-popover button:hover {
-    background: rgba(255,255,255,0.06);
-    color: #f8fafc;
-  }
-  .op-skymap-popover a strong, .op-skymap-popover button strong {
-    color: #22d3ee;
-    font-weight: 800;
-  }
-  .op-skymap-popover .op-skymap-divider {
-    height: 1px;
-    background: rgba(255,255,255,0.06);
-    margin: 4px 6px;
-  }
-
-  /* ── Recommendations block ── */
-  .op-recommendations {
-    margin: 0 16px 12px;
-    padding: 12px;
-    background: rgba(6,182,212,0.04);
-    border: 1px solid rgba(6,182,212,0.12);
-    border-radius: 10px;
-  }
-  .op-recommendations-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
-  }
-  .op-recommendations-badge {
-    font-size: 9px;
-    font-weight: 850;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(6,182,212,0.12);
-    color: #22d3ee;
-    border: 1px solid rgba(6,182,212,0.25);
-    letter-spacing: 0.5px;
-  }
-  .op-recommendations-title {
-    font-size: 11px;
-    font-weight: 800;
-    color: #f8fafc;
-  }
-  .op-recommendations-body {
-    font-size: 10px;
-    color: #94a3b8;
-    line-height: 1.55;
-  }
-  .op-recommendations-body strong {
-    color: #22d3ee;
-    font-weight: 800;
-  }
-  .op-recommendations-meta {
-    margin-top: 6px;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .op-recommendations-meta span {
-    font-size: 9px;
-    color: #64748b;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .op-recommendations-meta .val {
-    color: #22d3ee;
-    font-weight: 800;
-  }
-
-  .op-disclaimer {
-    font-size: 9px;
-    color: #64748b;
-    line-height: 1.5;
-    padding: 10px 16px;
+  /* ── Footer caveat ── */
+  .op-caveat {
+    font-size: 9px; color: #64748b; line-height: 1.5; padding: 10px 16px;
     border-top: 1px solid rgba(255,255,255,0.06);
   }
+  .op-caveat strong { color: #94a3b8; }
+
+  /* ── Flow annotation ── */
+  .op-flow {
+    font-size: 9.5px; color: #94a3b8; line-height: 1.6;
+    margin: 16px 16px 0; padding: 10px 12px;
+    border-left: 2px solid rgba(6,182,212,0.3); border-radius: 0 8px 8px 0;
+    background: rgba(6,182,212,0.04);
+  }
+  .op-flow strong { color: #22d3ee; }
 </style>
 </head>
 <body>
@@ -442,74 +192,80 @@
 
     <!-- Controls -->
     <div class="op-full-controls">
-      <div class="op-toggle">
-        <button class="op-toggle-btn" type="button">Now</button>
-        <button class="op-toggle-btn active" type="button">Tonight</button>
+      <div class="seg" role="group" aria-label="View">
+        <button class="seg-btn" type="button" aria-pressed="false">Now</button>
+        <button class="seg-btn" type="button" aria-pressed="true">Tonight</button>
       </div>
-      <button class="op-preset active" type="button">Naked eye</button>
-      <button class="op-preset" type="button">Binoculars</button>
-      <button class="op-preset" type="button">Telescope</button>
+      <button class="pill" type="button" aria-pressed="true">Naked eye <small>≤6</small></button>
+      <button class="pill" type="button" aria-pressed="false">Binoculars <small>≤9.5</small></button>
+      <button class="pill" type="button" aria-pressed="false">Telescope <small>≤13</small></button>
     </div>
 
-    <!-- Tonight's pick (single source for the dark-window times) -->
-    <div class="op-recommendations">
-      <div class="op-recommendations-header">
-        <span class="op-recommendations-badge">TONIGHT'S PICK</span>
-        <span class="op-recommendations-title">Jupiter — best target at 22:06</span>
+    <!-- Tonight's pick — the ONLY place dark-window / best-window times appear -->
+    <div class="op-pick">
+      <div class="op-pick-head">
+        <span class="op-pick-badge">Tonight's pick</span>
+        <span class="op-pick-title">Jupiter · best 21:36–01:01</span>
       </div>
-      <div class="op-recommendations-body">
-        Clear night (12% clouds) with the Moon at 25.9% — planets rank highest.
-        Astronomical dark runs <strong>21:36 – 04:19</strong>; best observing <strong>21:36 – 01:01</strong>.
+      <div class="op-pick-desc">
+        Planets rank highest under tonight's conditions (see below). The Moon is up for part of
+        astronomical dark, so deep-sky targets lose a few points. Tap any row for its detail + calendar export.
       </div>
-      <div class="op-recommendations-meta">
-        <span>🕐 Reference <span class="val">22:06</span></span>
-        <span>📍 London, UK</span>
-        <span>📅 6 Sep 2026</span>
+      <div class="op-window">
+        <span>🌑 Dark <span class="val">21:36–04:19</span></span>
+        <div class="op-window-track">
+          <div class="op-window-dark" style="left:0%;width:100%;"></div>
+          <div class="op-window-best" style="left:12%;width:22%;"></div>
+        </div>
+        <span>⭐ Best <span class="val">21:36–01:01</span></span>
       </div>
     </div>
 
-    <!-- Conditions summary -->
-    <div class="op-conditions">
-      <div class="op-conditions-icon">🌤️</div>
-      <div class="op-conditions-body">
-        <div class="op-conditions-title">Current conditions</div>
-        <div class="op-conditions-meta">
+    <!-- Current conditions — the ONLY place clouds/humidity/moon/Bortle appear -->
+    <div class="op-box">
+      <div class="op-box-ico">🌤️</div>
+      <div class="op-box-body">
+        <div class="op-box-title">Current conditions</div>
+        <div class="op-box-meta">
           <span>☁️ Clouds <span class="val">12%</span></span>
           <span>💧 Humidity <span class="val">68%</span></span>
-          <span>🌙 Moon <span class="val">25.9%</span></span>
+          <span>🌙 Moon <span class="val">Waxing · 25.9%</span></span>
           <span>🏙️ Bortle <span class="val">Class 5</span></span>
         </div>
       </div>
     </div>
 
-    <!-- Solar system / bright objects -->
-    <div class="op-section">Solar system &amp; bright objects</div>
+    <!-- Solar system & bright objects -->
+    <div class="op-section">Solar system &amp; bright objects <small>· 4 visible</small></div>
     <div class="op-list">
       <div class="op-row">
-        <div class="op-row-icon planet">🪐</div>
+        <div class="op-row-ico planet">🪐</div>
         <div class="op-row-body">
           <div class="op-row-name">Jupiter</div>
-          <div class="op-row-type">Planet</div>
+          <div class="op-row-type">Planet · best tonight</div>
           <div class="op-row-meta">
             <span>Alt <span class="val">49°</span></span>
             <span>Az <span class="val">124°</span></span>
             <span>Mag <span class="val">-2.5</span></span>
           </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill excellent" style="width:92%"></div></div>
-            <span class="op-visibility-value">92%</span>
+          <div class="op-row-vis">
+            <div class="vis-track"><div class="vis-fill excellent" style="width:92%"></div></div>
+            <span class="vis-value">92%</span>
           </div>
         </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="op-skymap">
+          <button class="op-skymap-btn" type="button" aria-haspopup="true" aria-expanded="false">Sky Map ▾</button>
+          <div class="op-skymap-pop">
+            <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+            <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+            <div class="op-skymap-divider"></div>
+            <button type="button">📅 <strong>Add to calendar</strong></button>
+          </div>
         </div>
       </div>
 
       <div class="op-row">
-        <div class="op-row-icon planet" style="font-size: 13px;">☿</div>
+        <div class="op-row-ico planet">☿</div>
         <div class="op-row-body">
           <div class="op-row-name">Mercury</div>
           <div class="op-row-type">Planet</div>
@@ -518,94 +274,81 @@
             <span>Az <span class="val">108°</span></span>
             <span>Mag <span class="val">-1.9</span></span>
           </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:81%"></div></div>
-            <span class="op-visibility-value">81%</span>
+          <div class="op-row-vis">
+            <div class="vis-track"><div class="vis-fill good" style="width:81%"></div></div>
+            <span class="vis-value">81%</span>
           </div>
         </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="op-skymap">
+          <button class="op-skymap-btn" type="button" aria-haspopup="true" aria-expanded="false">Sky Map ▾</button>
+          <div class="op-skymap-pop">
+            <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+            <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+            <div class="op-skymap-divider"></div>
+            <button type="button">📅 <strong>Add to calendar</strong></button>
+          </div>
         </div>
       </div>
 
       <div class="op-row">
-        <div class="op-row-icon planet" style="font-size: 13px;">♀</div>
+        <div class="op-row-ico neo">☄️</div>
         <div class="op-row-body">
-          <div class="op-row-name">Venus</div>
-          <div class="op-row-type">Planet</div>
+          <div class="op-row-name">2026 AS3 (NEO)</div>
+          <div class="op-row-type">Near-Earth object · 4.2 LD</div>
           <div class="op-row-meta">
-            <span>Alt <span class="val">21°</span></span>
-            <span>Az <span class="val">276°</span></span>
-            <span>Mag <span class="val">-4.6</span></span>
+            <span>Alt <span class="val">34°</span></span>
+            <span>Mag <span class="val">15.8</span></span>
+            <span>Miss <span class="val">04:12</span></span>
           </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill moderate" style="width:63%"></div></div>
-            <span class="op-visibility-value">63%</span>
-          </div>
-        </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-        </div>
-      </div>
-
-      <div class="op-row">
-        <div class="op-row-icon planet" style="font-size: 13px;">♂</div>
-        <div class="op-row-body">
-          <div class="op-row-name">Mars</div>
-          <div class="op-row-type">Planet</div>
-          <div class="op-row-meta">
-            <span>Alt <span class="val">38°</span></span>
-            <span>Az <span class="val">132°</span></span>
-            <span>Mag <span class="val">-1.5</span></span>
-          </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:76%"></div></div>
-            <span class="op-visibility-value">76%</span>
+          <div class="op-row-vis">
+            <div class="vis-track"><div class="vis-fill poor" style="width:22%"></div></div>
+            <span class="vis-value">22%</span>
           </div>
         </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="op-skymap">
+          <button class="op-skymap-btn" type="button" aria-haspopup="true" aria-expanded="false">Sky Map ▾</button>
+          <div class="op-skymap-pop">
+            <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+            <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
+            <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+            <div class="op-skymap-divider"></div>
+            <button type="button">📅 <strong>Add to calendar</strong></button>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- Deep sky -->
-    <div class="op-section">Deep sky</div>
+    <div class="op-section">Deep sky <small>· 12 visible</small></div>
     <div class="op-list">
       <div class="op-row">
-        <div class="op-row-icon nebula">🌌</div>
+        <div class="op-row-ico nebula">🌌</div>
         <div class="op-row-body">
-          <div class="op-row-name">NGC 7000</div>
-          <div class="op-row-type">Nebula · Cygnus</div>
+          <div class="op-row-name">M31 · Andromeda Galaxy</div>
+          <div class="op-row-type">Galaxy · Andromeda</div>
           <div class="op-row-meta">
-            <span>Alt <span class="val">79°</span></span>
-            <span>Mag <span class="val">4.0</span></span>
-            <span>Size <span class="val">120′</span></span>
+            <span>Alt <span class="val">62°</span></span>
+            <span>Mag <span class="val">3.4</span></span>
+            <span>Size <span class="val">190′</span></span>
           </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill moderate" style="width:58%"></div></div>
-            <span class="op-visibility-value">58%</span>
+          <div class="op-row-vis">
+            <div class="vis-track"><div class="vis-fill moderate" style="width:58%"></div></div>
+            <span class="vis-value">58%</span>
           </div>
         </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="op-skymap">
+          <button class="op-skymap-btn" type="button" aria-haspopup="true" aria-expanded="false">Sky Map ▾</button>
+          <div class="op-skymap-pop">
+            <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+            <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+            <div class="op-skymap-divider"></div>
+            <button type="button">📅 <strong>Add to calendar</strong></button>
+          </div>
         </div>
       </div>
 
       <div class="op-row">
-        <div class="op-row-icon star" style="font-size: 13px;">⭐</div>
+        <div class="op-row-ico star">⭐</div>
         <div class="op-row-body">
           <div class="op-row-name">Deneb</div>
           <div class="op-row-type">Star · Cygnus</div>
@@ -613,72 +356,29 @@
             <span>Alt <span class="val">82°</span></span>
             <span>Mag <span class="val">1.25</span></span>
           </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill excellent" style="width:95%"></div></div>
-            <span class="op-visibility-value">95%</span>
+          <div class="op-row-vis">
+            <div class="vis-track"><div class="vis-fill excellent" style="width:95%"></div></div>
+            <span class="vis-value">95%</span>
           </div>
         </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-        </div>
-      </div>
-
-      <div class="op-row">
-        <div class="op-row-icon cluster">🔶</div>
-        <div class="op-row-body">
-          <div class="op-row-name">M 39</div>
-          <div class="op-row-type">Open cluster · Cygnus</div>
-          <div class="op-row-meta">
-            <span>Alt <span class="val">77°</span></span>
-            <span>Mag <span class="val">4.6</span></span>
-            <span>Size <span class="val">32′</span></span>
+        <div class="op-skymap">
+          <button class="op-skymap-btn" type="button" aria-haspopup="true" aria-expanded="false">Sky Map ▾</button>
+          <div class="op-skymap-pop">
+            <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+            <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+            <div class="op-skymap-divider"></div>
+            <button type="button">📅 <strong>Add to calendar</strong></button>
           </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill moderate" style="width:54%"></div></div>
-            <span class="op-visibility-value">54%</span>
-          </div>
-        </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-        </div>
-      </div>
-
-      <div class="op-row">
-        <div class="op-row-icon cluster">🔶</div>
-        <div class="op-row-body">
-          <div class="op-row-name">NGC 6871</div>
-          <div class="op-row-type">Open cluster · Cygnus</div>
-          <div class="op-row-meta">
-            <span>Alt <span class="val">74°</span></span>
-            <span>Mag <span class="val">5.2</span></span>
-            <span>Size <span class="val">20′</span></span>
-          </div>
-          <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill poor" style="width:38%"></div></div>
-            <span class="op-visibility-value">38%</span>
-          </div>
-        </div>
-        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
-        <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
-          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
-          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
         </div>
       </div>
     </div>
 
-    <!-- Sun / Moon context -->
-    <div class="op-conditions">
-      <div class="op-conditions-icon">☀️</div>
-      <div class="op-conditions-body">
-        <div class="op-conditions-title">Sun / Moon</div>
-        <div class="op-conditions-meta">
+    <!-- Sun / Moon — rise/set ONLY; phase/illumination lives in Current conditions -->
+    <div class="op-box">
+      <div class="op-box-ico">☀️</div>
+      <div class="op-box-body">
+        <div class="op-box-title">Sun / Moon</div>
+        <div class="op-box-meta">
           <span>🌅 Sunrise <span class="val">06:42</span></span>
           <span>🌇 Sunset <span class="val">19:47</span></span>
           <span>🌙 Moonrise <span class="val">17:39</span></span>
@@ -687,44 +387,55 @@
       </div>
     </div>
 
-    <!-- Milky Way (core-up time + altitude only; phase/Bortle live in the conditions summary) -->
-    <div class="op-conditions">
-      <div class="op-conditions-icon">🌌</div>
-      <div class="op-conditions-body">
-        <div class="op-conditions-title">Milky Way</div>
-        <div class="op-conditions-meta">
+    <!-- Milky Way — core-up time + altitude ONLY (Bortle already in conditions) -->
+    <div class="op-box">
+      <div class="op-box-ico">🌌</div>
+      <div class="op-box-body">
+        <div class="op-box-title">Milky Way</div>
+        <div class="op-box-meta">
           <span>🕐 Core up <span class="val">22:06</span></span>
           <span>📐 Alt <span class="val">45°</span></span>
+          <span>💡 Expect <span class="val">faint at Bortle 5</span></span>
         </div>
       </div>
     </div>
 
+    <!-- Honest caveat -->
+    <div class="op-caveat">
+      <strong>Note:</strong> visibility scores use weather, light pollution and moon interference.
+      Local obstructions (trees, buildings) and atmospheric transparency are not included.
+    </div>
   </div>
 
-  <div class="mockup-label" style="margin-top: 18px;">Flow — expanded panel</div>
-  <div class="op-disclaimer" style="border-top: none; border-left: 2px solid rgba(6,182,212,0.3); margin: 0 16px 16px; border-radius: 0 8px 8px 0; background: rgba(6,182,212,0.04);">
-    <strong>Tonight's pick</strong> leads with the best target + dark-window times (single source — no duplicate
-    window card below) · <strong>Current conditions</strong> shows clouds / humidity / moon / Bortle once · the
-    grouped lists (<strong>Solar system &amp; bright objects</strong> / <strong>Deep sky</strong>) sort by visibility score
-    within each group · per-row <strong>Sky Map ▾</strong> opens the same 3-link planetarium popover the compact
-    widget uses · <strong>Sun/Moon</strong> and <strong>Milky Way</strong> rows carry only what conditions doesn't already say
-    (rise/set times; core-up time + altitude). Tapping a row opens the existing CelestialOutlookPanel detail
-    subpanel, which already owns calendar export — so the popovers here stay link-only.
+  <!-- Flow annotation -->
+  <div class="op-flow">
+    <strong>Flow — each fact appears once.</strong> <strong>Tonight's pick</strong> is the single source for
+    dark-window + best-window times and references the conditions block without repeating its numbers.
+    <strong>Current conditions</strong> is the single source for clouds / humidity / moon phase / Bortle —
+    the Sun/Moon row below carries only rise/set, and the Milky Way row only core-up time + altitude.
+    The <strong>Sky Map ▾</strong> popover is <strong>context-aware</strong>: NASA Eyes appears only on
+    NEO rows (it tracks asteroids, not stars), and every popover also offers calendar export — matching the
+    detail subpanel's planetarium links so the two surfaces never disagree. Toggling Now/Tonight re-filters
+    the two lists (and flips the pick); the magnitude pills re-filter within the active view. All controls
+    expose <code>aria-pressed</code>; rows are ≥44px touch targets.
   </div>
 
   <script>
-    document.querySelectorAll('.op-skymap-trigger').forEach(function(btn) {
+    document.querySelectorAll('.op-skymap-btn').forEach(function(btn) {
       btn.addEventListener('click', function(e) {
         e.stopPropagation();
-        document.querySelectorAll('.op-skymap-trigger.open').forEach(function(open) {
-          if (open !== btn) open.classList.remove('open');
+        var wrap = btn.closest('.op-skymap');
+        document.querySelectorAll('.op-skymap.open').forEach(function(open) {
+          if (open !== wrap) { open.classList.remove('open'); open.querySelector('.op-skymap-btn').setAttribute('aria-expanded','false'); }
         });
-        btn.classList.toggle('open');
+        var isOpen = wrap.classList.toggle('open');
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       });
     });
     document.addEventListener('click', function() {
-      document.querySelectorAll('.op-skymap-trigger.open').forEach(function(open) {
+      document.querySelectorAll('.op-skymap.open').forEach(function(open) {
         open.classList.remove('open');
+        open.querySelector('.op-skymap-btn').setAttribute('aria-expanded','false');
       });
     });
   </script>

@@ -177,6 +177,49 @@
     html[data-color-tint="coral"] { --bg: #1a0c0e; --card: #221214; --surface-2: #241114; --accent: #fb923c; --accent-blue: #f97316; --accent-purple: #fdba74; --accent-green: #fbbf24; --text-primary: #fff7ed; --text-secondary: #fdba74; --text-tertiary: #fb923c; --border-mockup: rgba(251,146,60,0.08); --border-strong: rgba(251,146,60,0.15); --glass: rgba(26,12,14,0.55); --glass-strong: rgba(13,6,7,0.75); --surface: rgba(251,146,60,0.05); }
     html[data-color-tint="terra"] { --bg: #14100c; --card: #1c1814; --surface-2: #1c1711; --accent: #a84e32; --accent-blue: #8b6914; --accent-purple: #c29a6b; --accent-green: #6b8e23; --text-primary: #f5ede3; --text-secondary: #c29a6b; --text-tertiary: #a84e32; --border-mockup: rgba(168,78,50,0.08); --border-strong: rgba(168,78,50,0.15); --glass: rgba(20,16,12,0.55); --glass-strong: rgba(10,8,6,0.75); --surface: rgba(168,78,50,0.05); }
     html[data-color-tint="fog"] { --bg: #141418; --card: #1c1c22; --surface-2: #1b1b20; --accent: #a8b5c8; --accent-blue: #8b9dc4; --accent-purple: #c5cedf; --accent-green: #9fb3a8; --text-primary: #f0f2f5; --text-secondary: #c5cedf; --text-tertiary: #a8b5c8; --border-mockup: rgba(168,181,200,0.08); --border-strong: rgba(168,181,200,0.15); --glass: rgba(20,20,24,0.55); --glass-strong: rgba(10,10,12,0.75); --surface: rgba(168,181,200,0.05); }
+
+    /* ── Night mode (user request) ───────────────────────────────────
+       Toggled from the shell footer's moon button (#footer-night-toggle in
+       ChromeMounts.mjs); persists under localStorage td_night_mode and is
+       restored pre-paint by the early boot script below. Makes the app
+       mostly dark + red: near-black (AMOLED-friendly) surfaces save battery
+       on OLED screens, the accent + secondary/tinted text shift to the red
+       family for low-glare night viewing, and the chrome accent
+       (--shell-chroma, green by default) follows suit. Status colors
+       (success/warning/critical) stay distinct so alerts remain readable.
+       Placed AFTER the color-tint rules: same selector specificity, so
+       source order lets night mode always win when the user has also
+       picked a color tint. */
+    html[data-night-mode] {
+      --bg: #050507;
+      --card: #0a0a0d;
+      --surface-2: #07070a;
+      --accent: #ef4444;
+      --text-accent: #f87171;
+      --accent-blue: #ef4444;
+      --accent-purple: #f87171;
+      --accent-green: #ef4444;
+      --text: #f5f5f6;
+      --border: rgba(239, 68, 68, 0.28);
+      --text-primary: #fef2f2;
+      --text-secondary: #fca5a5;
+      --text-tertiary: #b91c1c;
+      --border-mockup: rgba(239, 68, 68, 0.16);
+      --border-strong: rgba(239, 68, 68, 0.28);
+      --glass: rgba(6, 6, 8, 0.62);
+      --glass-strong: rgba(2, 2, 3, 0.84);
+      --surface: rgba(239, 68, 68, 0.07);
+      --bg-dark: #050507;
+      --bg-mid: #0a0a0d;
+      --bg-card: #0d0d10;
+      --shadow-hover: 0 12px 30px rgba(239, 68, 68, 0.16);
+    }
+    /* Night mode also reds the shell chrome accent (--shell-chroma is
+       green by default in dashboard mode). Higher specificity than the
+       mode-class override in Shell.html, so it wins. */
+    html[data-night-mode] #shell {
+      --shell-chroma: #ef4444;
+    }
   </style>
   <!-- Phase 46 9.3.D: minimal loader CSS inlined at top of <head> so the first
      paint shows the spinner without a 200-400ms FOUC window while src/styles/Styles.html
@@ -568,6 +611,13 @@
         try {
           var savedFontScale = localStorage.getItem('pref_font_scale');
           if (savedFontScale) document.documentElement.setAttribute('data-font-scale', savedFontScale);
+          // Night mode is a device-level low-glare preference (same scope
+          // as font scale, not per-account): restore it here so the dark +
+          // red theme is set before first paint (avoids an accent flash
+          // while the footer moon toggle in ChromeMounts.mjs mounts).
+          if (localStorage.getItem('td_night_mode') === '1') {
+            document.documentElement.setAttribute('data-night-mode', '');
+          }
           // Neutral default until the per-account theme is applied.
           document.documentElement.removeAttribute('data-color-tint');
           document.documentElement.removeAttribute('data-backdrop');

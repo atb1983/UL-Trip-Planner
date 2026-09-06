@@ -1084,6 +1084,7 @@
       const tripName = r.activity || '';
       const tripLocation = (r.weather && r.weather.location) || r.cityInput || '';
       window.NotificationCenter.tripReady(tripName, tripLocation);
+      window.NotificationCenter.departure({ id: 'mw_' + (r.missionWindow && r.missionWindow.start), name: tripName, location: tripLocation });
 
       // Register the trip for the 24h reminder. Latest-deploy-wins: drop
       // any previous trip entries from the registry first so the localStorage

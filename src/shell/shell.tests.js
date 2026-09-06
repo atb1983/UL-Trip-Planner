@@ -2131,6 +2131,44 @@ async function runTests() {
     t.assert(footerHtml.includes('id="footer-datetime"') && !/id="footer-datetime"[^>]*hidden/.test(footerHtml),
       'footer datetime pill is visible in every mode (no hidden attr)');
 
+    // Night-mode toggle (user request): a moon button rendered right of the
+    // clock pill. Renders in every mode, defaults to aria-pressed="false"
+    // (off), and carries the i18n key + escaped label.
+    t.assert(footerHtml.includes('footer-night-toggle'), 'footer renders the night-mode moon toggle');
+    t.assert(footerHtml.includes('class="footer-night"'), 'footer night toggle has its chrome class');
+    t.assert(footerHtml.includes('aria-pressed="false"'), 'footer night toggle defaults to off (aria-pressed=false)');
+    t.assert(footerHtml.includes('data-i18n-aria-label="shell.footer.nightMode"'), 'footer night toggle carries the i18n key');
+    t.assert(!/&lt;|&gt;/.test(footerHtml.match(/footer-night-toggle[^>]*>/)?.[0] || ''),
+      'footer night toggle label is HTML-escaped');
+    // The toggle sits right after the datetime pill ("to the right of the
+    // time component" — user request): assert the clock element appears in
+    // the rendered markup before the night button opens (an HTML comment
+    // sits between them, so use index ordering rather than adjacent-markup
+    // matching).
+    const nightOrderOk = footerHtml.indexOf('id="footer-datetime"') > -1
+      && footerHtml.indexOf('id="footer-datetime"') < footerHtml.indexOf('id="footer-night-toggle"');
+    t.assert(nightOrderOk, 'night toggle is placed to the right of the datetime pill');
+
+    // Persisted td_night_mode='1' renders the button as pressed (on).
+    {
+      const nightContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const nightSb = buildSandbox({
+        document: buildMockDocument(nightContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: { td_night_mode: '1' } }),
+      });
+      vm.runInContext(combined, nightSb);
+      nightSb.globalMountFooter(nightContainers['shell-footer']);
+      t.assert(nightContainers['shell-footer']._innerHTML.includes('aria-pressed="true"'),
+        'persisted td_night_mode=1 renders the night toggle as pressed');
+      // Module-scope helpers: state read/write round-trips through the live
+      // store, and apply is a safe no-op without a real documentElement.
+      t.assert(nightSb._nightModeIsOn() === true, '_nightModeIsOn reads persisted td_night_mode=1');
+      nightSb._nightModeSetOn(false);
+      t.assert(nightSb._nightModeIsOn() === false, '_nightModeSetOn(false) persists the off state');
+      t.assert(typeof nightSb._applyNightMode === 'function', '_applyNightMode is exposed');
+      nightSb._applyNightMode(true); // must not throw in the mock DOM
+    }
+
     // Browser mode (no window.tripdialedDesktop): the kbd shortcuts row is
     // hidden entirely — desktop-only affordance (user request). Remount the
     // footer in a bridge-less sandbox and assert no footer-shortcuts markup.
@@ -2590,12 +2628,14 @@ async function runTests() {
       return;
     }
     const nc = sb.window.NotificationCenter;
-    t.assert(Array.isArray(nc.WIRED_TYPES) && nc.WIRED_TYPES.length === 15
+    t.assert(Array.isArray(nc.WIRED_TYPES) && nc.WIRED_TYPES.length === 17
       && nc.WIRED_TYPES.indexOf('meteorShower') !== -1
       && nc.WIRED_TYPES.indexOf('freezeWatch') !== -1
+      && nc.WIRED_TYPES.indexOf('departure') !== -1
+      && nc.WIRED_TYPES.indexOf('return') !== -1
       && nc.WIRED_TYPES.indexOf('celestial') === -1
       && nc.WIRED_TYPES.indexOf('weather') === -1,
-      'WIRED_TYPES lists the 15 wired types and excludes legacy weather/celestial bridges');
+      'WIRED_TYPES lists the 17 wired types and excludes legacy weather/celestial bridges');
 
     // ── processMissionWeather: classify a freezing, stormy, wet mission ──
     const startSec = Date.UTC(2026, 8, 10, 22, 0, 0) / 1000; // 22:00 UTC — night hours

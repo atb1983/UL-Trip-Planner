@@ -1240,6 +1240,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.dialog.title': 'Review serious hazards',
     'at.score.dialog.confirm': 'Acknowledge & Continue',
     'at.score.dialog.toast': 'Review serious hazards before starting.',
+    'at.finish.title': 'Finish this trip?',
+    'at.finish.sub': 'Review the trip summary below — this is how your finished trip will be recorded.',
+    'at.finish.confirm': 'Complete Trip',
+    'at.finish.cancel': 'Cancel',
+    'at.finish.noDetails': 'No trip details to review yet.',
     'widget.demoData.dialog.title': 'Demo data',
     'widget.demoData.dialog.body': 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.',
     'widget.demoData.dialog.action.apiKey': 'Add API key',
@@ -1934,6 +1939,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.degraded': 'Degraded',
     'shell.footer.datetimeTitle': 'Tap to switch 12h / 24h',
     'shell.footer.datetimeAria': 'Current date and time — tap to switch 12h / 24h',
+    // Shell footer — night-mode moon toggle (ChromeMounts.mjs): flips the
+    // app into a dark + red low-glare theme.
+    'shell.footer.nightMode': 'Night mode',
     // Command palette (PR-TF.25, src/shell/chrome/CommandPalette.mjs)
     'shell.cmd.title': 'Command palette',
     'shell.cmd.placeholder': 'Search trips, panels, actions…',
@@ -5786,6 +5794,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.dialog.title': 'Revisar peligros graves',
     'at.score.dialog.confirm': 'Reconocer y continuar',
     'at.score.dialog.toast': 'Revisa los peligros graves antes de empezar.',
+    'at.finish.title': '¿Finalizar este viaje?',
+    'at.finish.sub': 'Revisa el resumen del viaje: así quedará registrado tu viaje terminado.',
+    'at.finish.confirm': 'Completar viaje',
+    'at.finish.cancel': 'Cancelar',
+    'at.finish.noDetails': 'Aún no hay detalles del viaje para revisar.',
     'widget.demoData.dialog.title': 'Datos de demostración',
     'widget.demoData.dialog.body': 'Esto es una vista previa, no datos en vivo, porque aún no hay una clave API conectada. Añade tu clave gratuita para desbloquear las condiciones reales de tu destino.',
     'widget.demoData.dialog.action.apiKey': 'Añadir clave API',
@@ -6500,6 +6513,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.degraded': 'Degradado',
     'shell.footer.datetimeTitle': 'Tocar para alternar 12h / 24h',
     'shell.footer.datetimeAria': 'Fecha y hora actuales — tocar para alternar 12h / 24h',
+    // Barra inferior: botón luna de modo nocturno (ChromeMounts.mjs).
+    'shell.footer.nightMode': 'Modo nocturno',
     // Shell offline gate — banner de modo sin conexión (src/shell/chrome/OfflineGate.mjs)
     'shell.offline.title': 'Sin conexión',
     'shell.offline.bannerMsg': 'Modo sin conexión de solo lectura: mostrando datos en caché y borradores locales. Los cambios se guardan en este dispositivo y se suben cuando te reconectes.',

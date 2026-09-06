@@ -109,6 +109,8 @@
     planetAlignment:   { type: 'planetAlignment',   pluginId: 'celestial',        label: 'Planetary alignments',  tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
     tripReady:         { type: 'tripReady',         pluginId: 'system',           label: 'Trip Ready',            tier: 'pro',   defaultOn: true,  dedupMs: 24 * 60 * 60 * 1000 },
     missionComplete:   { type: 'missionComplete',   pluginId: 'system',           label: 'Mission complete',      tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    departure:         { type: 'departure',         pluginId: 'notifications',    label: 'Departure reminder',    tier: 'pro',   defaultOn: true,  dedupMs: 24 * 60 * 60 * 1000 },
+    return:            { type: 'return',            pluginId: 'notifications',    label: 'Return reminder',       tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
     tripDay:           { type: 'tripDay',           pluginId: 'notifications',    label: 'Trip-day reminders',    tier: 'pro',   defaultOn: true,  dedupMs: 0 },
     achievementUnlock: { type: 'achievementUnlock', pluginId: 'notifications',    label: 'Achievement unlocked',  tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
     eventReminder:     { type: 'eventReminder',     pluginId: 'notifications',    label: 'Event reminders',       tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
@@ -125,6 +127,8 @@
   //   severeWeather    ← weatherAdvisory/processMissionResult
   //   tripReady        ← tripReady (deploy) + testAlert
   //   missionComplete  ← missionComplete
+  //   departure        ← departure (deploy)
+  //   return           ← tripReturn (mission complete)
   //   tripDay          ← tripDayReminder/scheduler
   //   eventReminder    ← scheduleEvent → checkScheduledEvents
   //   waterApproach    ← waterApproach (Water Radar)
@@ -134,6 +138,7 @@
   var _WIRED_TYPES = [
     'severeWeather', 'tempExtreme', 'freezeWatch', 'precipitation', 'lightningRisk',
     'tripReady', 'missionComplete', 'tripDay', 'eventReminder', 'waterApproach',
+    'departure', 'return',
     'achievementUnlock',
     'meteorShower', 'eclipseEvent', 'neoApproach', 'planetAlignment'
   ];
@@ -258,6 +263,8 @@
     celestial:        { prefKey: 'celestialNearby',  isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
     tripReady:        { prefKey: undefined,          isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
     missionComplete:  { prefKey: undefined,          isPro: true,  dedupTtlMs: 7 * 24 * 60 * 60 * 1000 },
+    departure:        { prefKey: undefined,          isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
+    return:           { prefKey: undefined,          isPro: true,  dedupTtlMs: 7 * 24 * 60 * 60 * 1000 },
     tripDay:          { prefKey: 'savedDayWindow',    isPro: true,  dedupTtlMs: 0 /* expiry on trip-end cleanup */ }
   };
 
@@ -857,7 +864,26 @@
   NotificationCenter.missionComplete = function (tripName) {
     const id = (tripName || 'mission') + '|' + Date.now();
     const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
-    return _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.');
+    _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.');
+    _send('return', id, '🏠 Safe Return', t + ' has ended. Well done!');
+    return true;
+  };
+
+  /**
+   * NotificationCenter.departure(trip)
+   *
+   * Fires when a trip is deployed / leaving soon. Goes through the SAME
+   * _send pipeline as every other notification.
+   *
+   * @param {{ id?: string, name?: string, location?: string }} trip
+   * @returns {boolean} true when a notification was sent.
+   */
+  NotificationCenter.departure = function (trip) {
+    if (!trip || (!trip.name && !trip.location)) return false;
+    const id = (trip.id || 'depart') + '|' + Date.now();
+    const t = trip.name ? `Trip: ${trip.name}` : 'Your trip';
+    const locSuffix = trip.location ? ` at ${trip.location}` : '';
+    return _send('departure', id, '🚀 Departure Time', t + locSuffix + ' is underway. Safe travels!');
   };
 
   /**
@@ -888,6 +914,30 @@
       : '';
     return _send('waterApproach', id, '💧 Water supply ahead: ' + sourceName,
       'Next water source' + kmTxt + ' — estimated from your trip clock.');
+  };
+
+  /**
+   * NotificationCenter.hydrationShort(confirmedSources, tripDays)
+   *
+   * Pre-trip water-shortage alert: fired when the planned itinerary has
+   * zero confirmed water sources. Goes through the SAME _send pipeline as
+   * every other notification, so it is gated by:
+   *   - the Notifications plugin toggle,
+   *   - the master notifications switch + the per-type preference,
+   *   - the pro-tier gate,
+   *   - the dedup memo.
+   * Silent no-op (returns false) whenever any gate blocks it.
+   *
+   * @param {number} confirmedSources - count of confirmed water sources on the route.
+   * @param {number} [tripDays] - planned trip duration in days (for copy context).
+   * @returns {boolean} true when a notification was actually sent.
+   */
+  NotificationCenter.hydrationShort = function (confirmedSources, tripDays) {
+    if ((typeof confirmedSources === 'number' ? confirmedSources : 0) > 0) return false;
+    const daysSuffix = (typeof tripDays === 'number' && tripDays > 1) ? ' for your ' + tripDays + '-day trip' : '';
+    const id = 'hydration-short|' + Date.now();
+    return _send('hydrationShort', id, '💧 Water shortage risk',
+      'No confirmed water sources on your route' + daysSuffix + '. Plan carries carefully or add sources in the Water Radar.');
   };
 
   /**

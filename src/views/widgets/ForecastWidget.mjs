@@ -1451,15 +1451,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   function _renderLive(slotEl, weather) {
     _clearDemoInteraction(slotEl);
-    var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
+    var root = slotEl && slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.remove('fc-demo-widget');
-    // The live path is only reached with a valid key (the demo pre-check
-    // returns early otherwise), and mock scenarios are demo-only — so this
-    // badge always means real data.
-    _setMeta(slotEl, _t('widget.forecast.status.live', 'Live data'), 'fc-meta-live');
+    // Live data is the default state — no badge needed. Hide the meta
+    // element so the header only shows the title + mode switcher.
+    var meta = slotEl && slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
+    if (meta) meta.hidden = true;
     // Reset any demo-state chrome left on the badge / notice (a demo → live
     // transition reuses the same mounted DOM).
-    var meta = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
     if (meta) {
       if (meta.style) meta.style.cursor = '';
       if (meta.removeAttribute) {
