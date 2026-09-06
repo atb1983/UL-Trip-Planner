@@ -34,6 +34,10 @@ globalThis.HEADER_TEMPLATE = `
         <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
       </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
+      <div class="td-chips-hint" id="td-chips-hint" aria-hidden="true">
+        <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
+        <span id="td-chips-hint-text">Set location and dates</span>
+      </div>
       <div class="td-hero-chips" id="td-hero-chips" aria-label="Trip summary chips">
         ${TD_HERO_CHIPS_MARKUP}
       </div>
