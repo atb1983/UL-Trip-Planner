@@ -1,11 +1,4 @@
 
-
-
-
-
-
-
-
 Active trip -> Sidebar make it collapsable
 
 this is not using our uniform temp color grading <div class="td-env-status-row">
@@ -36,3 +29,13 @@ this needs a confirmation dialog of the change and a toast afterwards . <div cla
         </span>
       </button>
     </div>
+
+
+    - Make the header of the widgets (nromal once) that toggle the collapsable/expandable
+
+
+    - Inspiration config if a plugin is not enabled (i.e. in map. we need to disable teh insipration ideas for that uses that plugin i.e. 🗺️ Routes
+Revisit routes you drew and saved from the Map panel.)
+
+
+

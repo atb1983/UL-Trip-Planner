@@ -326,21 +326,6 @@
     display: inline;
   }
 
-  /* Active-trip telemetry capsule (user request): the dashboard hero mirrors
-     the Active Trip hero's live capsule (weather + trip timer) while a trip
-     is in progress. The base chrome (.ha-telemetry-capsule) is owned by
-     ActiveTripView.html (loaded app-wide via index-shell.html); these
-     dashboard-scoped rules only adapt its layout to the hero card's flex
-     rail — no grid-column/row here (the dashboard hero is a flex row, not
-     the AT 3-col grid). Hidden by default; the hero swap JS unhides it. */
-  .dashboard-hero-card .ha-telemetry-capsule {
-    grid-column: auto;
-    grid-row: auto;
-    flex: 0 0 auto;
-  }
-  .dashboard-hero-card .ha-telemetry-capsule[hidden] {
-    display: none !important;
-  }
   @media (max-width: 1180px) {
     .dashboard-hero-card {
       flex-wrap: wrap;
@@ -469,22 +454,7 @@
   /* Meta chips — surface mini-stats below the greeting. PR-N: the pill
      chrome is now the CANONICAL .trip-chip (TripSummaryChips.mjs /
      _shared-ui.css) — the same chip language as the Trip Designer and
-     Active Trip heroes. These dashboard-* rules only carry the status
-     semantics + the .ok / .dot / .num modifiers. */
-  .dashboard-chip.ok {
-    background: rgba(16, 185, 129, var(--alpha-brand-hover-bg, 0.1));
-    border-color: rgba(16, 185, 129, 0.25);
-    color: var(--palette-success, #10b981);
-  }
-
-  .dashboard-chip .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--palette-success, #10b981);
-    box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
-  }
-
+     Active Trip heroes. */
   .dashboard-chip .num {
     font-family: 'Sora', sans-serif;
     font-weight: 850;
@@ -1025,6 +995,35 @@
       justify-content: flex-start;
       overflow-x: auto;
       scrollbar-width: thin;
+      /* Compact: reduce control height and pill padding on narrow screens */
+      --canvas-control-height: 30px;
+      padding: 6px 12px;
+      gap: 3px;
+    }
+    .pill {
+      padding: 0 6px;
+      font-size: 8.5px;
+      gap: 3px;
+    }
+    /* Hide the "Todo" count badge on mobile — it's redundant with the
+       category counts and saves ~18px of pill width */
+    .pill[data-filter="all"] .cat-count {
+      display: none;
+    }
+    /* Icon-only customize button: hide the text node ("⚙ Customize")
+       and show only the gear icon via ::after. The button has no child
+       elements to target, so we collapse the text with font-size:0
+       and restore the icon as a pseudo-element. */
+    .canvas-tools .ul-cta {
+      padding: 0 8px;
+      min-width: var(--canvas-control-height, 30px);
+      justify-content: center;
+      font-size: 0;
+    }
+    .canvas-tools .ul-cta::after {
+      content: '⚙';
+      font-size: 13px;
+      line-height: 1;
     }
   }
 
