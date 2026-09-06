@@ -1,0 +1,272 @@
+/**
+ * BaseWidget.tests.js — unit tests for the shared widget chrome helper.
+ * =====================================================================
+ *
+ * Focus: the whole-header collapse/expand delegate (BaseWidget.installHeaderCollapse).
+ * User request: tapping a widget header must collapse/expand the widget ONLY —
+ * it must NOT also open the widget's Full variant in the right panel (compact
+ * widgets wire whole-card taps to globalOpenWidgetFullPanel on the slot/grid in
+ * the BUBBLE phase). The delegate therefore registers in the CAPTURE phase on
+ * document and stops propagation for non-interactive header taps, so those
+ * open-full bubble handlers never run; interactive header controls (buttons,
+ * demo badges, switches) keep their own clicks.
+ *
+ * The widget suites run in DOM-less vm sandboxes, so this suite models the
+ * capture → target → bubble path with a minimal fake DOM.
+ *
+ * Run with: node src/views/widgets/BaseWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+// ─── SimpleTester ─────────────────────────────────────────────
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log('\n' + name);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push.apply(this.failures, t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
+  }
+  report() {
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(function (f) { console.log('  - ' + f); });
+    return this.failed === 0;
+  }
+}
+
+// ─── Source load ──────────────────────────────────────────────
+
+const WIDGET_DIR = path.join(__dirname);
+const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), 'utf8')
+  .replace(/^import\s+[^;]+;\s*$/gm, '')
+  .replace(/^export\s+/gm, '');
+
+// ─── Minimal fake DOM with capture/bubble path ────────────────
+
+// Interactive selector used by BaseWidget._headerInteractive (keep in sync
+// with BaseWidget.mjs if that list ever changes).
+const INTERACTIVE_SEL = 'button, a, input, select, textarea, label, .wam-trigger, [role="button"], [role="switch"], [role="menuitem"], .widget-collapse-toggle, [data-gp-action]';
+
+function makeFakeEl(opts) {
+  opts = opts || {};
+  const el = {
+    _classes: (opts.classes || []).slice(),
+    _attrs: {},
+    _parent: opts.parent || null,
+    _isInteractive: !!opts.interactive,
+    _isHeader: !!opts.header,
+    style: {},
+    hidden: false,
+    className: (opts.classes || []).join(' '),
+    classList: {
+      contains: (c) => el._classes.indexOf(c) !== -1,
+      add: () => {},
+      remove: () => {},
+    },
+    _handlers: {},
+    addEventListener(type, fn) {
+      (el._handlers[type] = el._handlers[type] || []).push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!el._handlers[type]) return;
+      el._handlers[type] = el._handlers[type].filter((f) => f !== fn);
+    },
+    getAttribute(k) { return el._attrs[k] !== undefined ? el._attrs[k] : null; },
+    setAttribute(k, v) { el._attrs[k] = String(v); },
+    removeAttribute(k) { delete el._attrs[k]; },
+    hasAttribute(k) { return el._attrs[k] !== undefined; },
+    querySelector() { return null; }, // no chevron in these fixtures
+    closest(sel) {
+      // Walk up the parent chain matching the handful of selectors the
+      // delegate uses. Never a full CSS engine — only the shapes below.
+      let node = el;
+      while (node) {
+        const m = node._matchesSelector(sel);
+        if (m) return m;
+        node = node._parent;
+      }
+      return null;
+    },
+    _matchesSelector(sel) {
+      if (sel.indexOf(',') !== -1) {
+        return this._isInteractive ? this : null;
+      }
+      if (sel === '.widget .w-h') return this._isHeader ? this : null;
+      if (sel === '.widget') return this._classes.indexOf('widget') !== -1 ? this : null;
+      if (sel === '[data-widget]') return this._attrs['data-widget'] !== undefined ? this : null;
+      return null;
+    },
+  };
+  // Attr preload
+  const attrs = opts.attrs || {};
+  for (const k of Object.keys(attrs)) el._attrs[k] = attrs[k];
+  return el;
+}
+
+function buildHarness(opts) {
+  opts = opts || {};
+  const calls = { openFull: 0, stateChanges: [] };
+  let currentState = opts.initialState || 'expanded';
+  // DOM tree: document > slot[data-widget] > .widget > .w-h > button
+  const slot = makeFakeEl({ attrs: { 'data-widget': 'Score' } });
+  const widget = makeFakeEl({ classes: ['widget'], parent: slot });
+  const header = makeFakeEl({ classes: ['w-h'], parent: widget, header: true });
+  const button = makeFakeEl({ classes: ['wam-trigger'], parent: header, interactive: true });
+  // A body child (non-header): clicking it must still bubble to open-full.
+  const body = makeFakeEl({ classes: ['widget-body'], parent: widget });
+
+  // Widget slot open-full handler — bubble phase (the real compact widgets
+  // bind exactly this on the [data-widget] slot).
+  slot.addEventListener('click', function (ev) {
+    // Mirror the real compact-widget handlers (Score/Insights/Forecast/…):
+    // interactive targets keep their own tap; only card-background taps
+    // open the Full panel (and stop propagation like the real handlers).
+    if (ev && ev.target && ev.target.closest && ev.target.closest(INTERACTIVE_SEL)) return;
+    calls.openFull++;
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+  });
+
+  // WidgetRegistry stub used by BaseWidget._toggleHeaderState.
+  const registry = {
+    getWidgetState: function () { return currentState; },
+    setWidgetState: function (slotEl, state) { currentState = state; calls.stateChanges.push(state); },
+  };
+  const storage = {};
+  const localStorage = {
+    getItem: function (k) { return storage[k] || null; },
+    setItem: function (k, v) { storage[k] = String(v); },
+  };
+  const docListeners = { capture: [], bubble: [] };
+  const documentMock = {
+    addEventListener(type, fn, useCapture) {
+      (useCapture ? docListeners.capture : docListeners.bubble).push({ type, fn });
+    },
+  };
+
+  // Event dispatch: capture phase (document capture listeners, registration
+  // order) → target's own listeners → bubble up (slot's bubble listener).
+  function dispatchClick(targetEl) {
+    const ev = {
+      target: targetEl,
+      _stopped: false,
+      stopPropagation() { this._stopped = true; },
+      preventDefault() {},
+    };
+    for (const l of docListeners.capture) {
+      if (l.type !== 'click') continue;
+      l.fn(ev);
+      if (ev._stopped) break;
+    }
+    if (ev._stopped) return { openFull: calls.openFull, stopped: true };
+    // Target-own listeners (interactive controls).
+    const own = targetEl._handlers.click || [];
+    for (const fn of own.slice()) {
+      fn(ev);
+      if (ev._stopped) break;
+    }
+    // Bubble: run the slot's open-full handler (closest ancestor listener).
+    const slotH = slot._handlers.click || [];
+    for (const fn of slotH.slice()) {
+      if (ev._stopped) break;
+      fn(ev);
+    }
+    return { openFull: calls.openFull, stopped: ev._stopped };
+  }
+
+  function loadWidget() {
+    const sandbox = {
+      console: console,
+      setTimeout, clearTimeout, setInterval, clearInterval,
+      document: documentMock,
+      localStorage,
+      WidgetRegistry: registry,
+      window: { WidgetRegistry: registry, localStorage: localStorage },
+    };
+    sandbox.window.window = sandbox.window;
+    vm.createContext(sandbox);
+    vm.runInContext(baseWidgetSrc, sandbox);
+    return sandbox.window.BaseWidget;
+  }
+
+  return {
+    calls, docListeners, dispatchClick, loadWidget,
+    els: { slot, widget, header, button, body },
+  };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('header tap collapses WITHOUT opening the full panel (capture beats slot bubble)', async (t) => {
+    const h = buildHarness();
+    const BaseWidget = h.loadWidget();
+    t.assert(typeof BaseWidget === 'object' && BaseWidget !== null, 'BaseWidget loaded');
+    // The collapse delegate must be registered on document in the CAPTURE
+    // phase so it runs BEFORE the widget slot's bubble-phase open-full tap.
+    const cap = h.docListeners.capture.filter((l) => l.type === 'click');
+    const bubble = h.docListeners.bubble.filter((l) => l.type === 'click');
+    t.assert(cap.length === 1, 'header-collapse delegate registered on document capture');
+    t.assert(bubble.length === 0, 'delegate is NOT registered in the bubble phase (would lose to the slot tap)');
+
+    // Tap the header background (a non-interactive header child — the title).
+    const title = makeFakeEl({ classes: ['w-title'], parent: h.els.header });
+    const res = h.dispatchClick(title);
+    t.assert(h.calls.stateChanges.length === 1 && h.calls.stateChanges[0] === 'mini',
+      'header tap toggles the widget to mini via WidgetRegistry.setWidgetState');
+    t.assert(h.calls.openFull === 0,
+      'header tap does NOT open the full panel (propagation stopped before the slot bubble handler)');
+    t.assert(res.stopped === true, 'header tap propagation was stopped');
+  });
+
+  await tester.group('header tap expands a collapsed widget', async (t) => {
+    const h = buildHarness({ initialState: 'mini' });
+    h.loadWidget();
+    // The widget is already collapsed: registry reports mini, so the header
+    // tap must request 'expanded'.
+    h.dispatchClick(h.els.header);
+    t.assert(h.calls.stateChanges.length === 1 && h.calls.stateChanges[0] === 'expanded',
+      'header tap on a mini widget expands it (expanded state requested)');
+    t.assert(h.calls.openFull === 0,
+      'expanding via the header never opens the full panel');
+  });
+
+  await tester.group('interactive header controls keep their own click', async (t) => {
+    const h = buildHarness();
+    h.loadWidget();
+    // ⋯ trigger / demo badge / switch inside the header must NOT collapse.
+    const res = h.dispatchClick(h.els.button);
+    t.assert(h.calls.stateChanges.length === 0, 'interactive header control does NOT toggle collapse');
+    t.assert(h.calls.openFull === 0, 'slot open-full handler still skips the interactive control');
+    t.assert(res.stopped === false, 'interactive control click is NOT swallowed (its own handler may act)');
+  });
+
+  await tester.group('body taps still open the full panel (unchanged behavior)', async (t) => {
+    const h = buildHarness();
+    h.loadWidget();
+    // Clicking the card body (not the header) must NOT collapse and must
+    // still reach the slot's open-full handler — the delegate only ever
+    // intercepts taps inside .w-h.
+    const res = h.dispatchClick(h.els.body);
+    t.assert(h.calls.openFull === 1, 'body tap still opens the full panel (unchanged behavior)');
+    t.assert(h.calls.stateChanges.length === 0, 'body tap does not collapse the widget');
+    t.assert(res.stopped === true, 'body tap stops propagation only AFTER the open-full handler ran');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });

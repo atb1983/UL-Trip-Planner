@@ -188,6 +188,13 @@ function _num(v) {
 
 function _pad2(n) { return (n < 10 ? '0' : '') + n; }
 function _fmtClock(ms) {
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+        typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function') {
+      return window.TripTimeAdvisor.TimeFormat.formatClock(ms);
+    }
+  } catch (_) { /* fallback */ }
   var d = new Date(ms);
   return _pad2(d.getHours()) + ':' + _pad2(d.getMinutes());
 }
@@ -417,22 +424,16 @@ function _scanWindow(slots, actId, intensity) {
   };
 }
 
-// Sun times (minutes from midnight) — canonical TripTimeAdvisor model with
-// a local copy of the same sine approximation as fallback.
+// Sun times (minutes from midnight) — delegates to the canonical
+// TripTimeAdvisor.computeSunTimes sine model.
 function _sunTimes(date) {
   try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
         typeof window.TripTimeAdvisor.computeSunTimes === 'function') {
       return window.TripTimeAdvisor.computeSunTimes(date);
     }
-  } catch (_) {}
-  var start = new Date(date.getFullYear(), 0, 0);
-  var dayOfYear = Math.floor((date - start) / 86400000);
-  var season = Math.sin((dayOfYear - 80) / 365 * 2 * Math.PI);
-  return {
-    sunrise: Math.round(6 * 60 + 30 - season * 75),
-    sunset: Math.round(19 * 60 + 30 + season * 90)
-  };
+  } catch (_) { /* best-effort */ }
+  return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
 }
 
 // ── Core opportunity evaluator ──────────────────────────────────────────

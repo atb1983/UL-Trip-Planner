@@ -198,15 +198,13 @@ function buildActiveTripHero(draft, locale) {
   return out;
 }
 
-// Thin wrapper around the home-coords resolver (kept local to avoid a
-// cross-module dependency on ChromeMounts' _resolveHomeCoords).
+// Thin wrapper around the canonical home-coords resolver.
 function _readHomeCoords() {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    const raw = window.localStorage.getItem('user_location_coords');
-    if (!raw) return null;
-    const c = JSON.parse(raw);
-    if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return c;
+    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    if (loc && typeof loc.lat === 'number') return { lat: loc.lat, lon: loc.lon };
   } catch (_) {}
   return null;
 }
@@ -278,17 +276,11 @@ function _dialogT(key, fallback) {
 // formatted as "lat, lon" when no name is stored.
 function _resolveHomeLocationName() {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return '';
-    var name = String(window.localStorage.getItem('user_location_name') || '').trim();
-    if (name) return name;
-    var locRaw = window.localStorage.getItem('td_home_location');
-    if (locRaw) {
-      var loc = JSON.parse(locRaw);
-      if (loc) name = String(loc.city || loc.name || '').trim();
-      if (name) return name;
-    }
-    var coords = _readHomeCoords();
-    if (coords) return coords.lat.toFixed(1) + ', ' + coords.lon.toFixed(1);
+    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    if (loc && loc.name) return String(loc.name);
+    if (loc && typeof loc.lat === 'number') return loc.lat.toFixed(1) + ', ' + (loc.lon || 0).toFixed(1);
   } catch (_) {}
   return '';
 }
@@ -299,8 +291,10 @@ function _resolveHomeLocationName() {
 function _computeDaylight(lat, lon, now) {
   try {
     const rad = Math.PI / 180;
-    const start = new Date(now.getFullYear(), 0, 0);
-    const dayOfYear = Math.floor((now - start) / 86400000);
+    const dayOfYear = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.dayOfYear === 'function')
+      ? window.TripTimeAdvisor.dayOfYear(now)
+      : Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
     const decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
     const latRad = lat * rad, declRad = decl * rad;
     const cosHA = -Math.tan(latRad) * Math.tan(declRad);
@@ -349,7 +343,7 @@ var HERO_TEMPLATE = `
                same canonical icons, and the same durationType styling. Hidden
                by default; the active-trip branch reveals only the chips with
                real values, and the no-trip branch hides the whole row. -->
-          <div class="dw-chips-hint" id="dw-chips-hint" aria-hidden="true">
+          <div class="dw-chips-hint" id="dw-chips-hint" aria-hidden="true" hidden>
             <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
             <span id="dw-chips-hint-text">Loading…</span>
           </div>
@@ -2404,6 +2398,11 @@ function globalMountDashboardView(canvasEl, props) {
               hintParts.push(crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
             }
             hintEl.textContent = hintParts.length ? hintParts.join(' · ') : (atDraft ? 'Active trip' : 'No trip planned');
+            // The hint ships `hidden` so no-trip loads never flash the
+            // Loading placeholder; reveal it only now that it carries real
+            // content (the no-trip branch below keeps it hidden).
+            var hintBoxEl = heroRoot.querySelector('#dw-chips-hint');
+            if (hintBoxEl) hintBoxEl.hidden = false;
           }
         } catch (_) { /* hint may be missing in test stubs */ }
       }
@@ -3086,12 +3085,113 @@ function _globalRefreshDashboardViewImmediate(data) {
 // auto-dismiss from any caller (e.g. a later welcome dialog opening).
 var DASH_CTA_ATTENTION_MS = 4800; // matches TD_GATE_HINT_DISMISS_MS
 var _dashCtaAttentionTimer = null;
+
+// ── "Start here" spotlight (user request) ─────────────────────────────
+// While the attention badge is armed, a full-screen dim draws the eye to
+// the badge + its Plan New Trip CTA. The dim element IS a transparent
+// "hole" positioned over the targets; its huge spread box-shadow darkens
+// everything around them (the classic spotlight technique — no
+// clip-path/fill-rule quirks). Purely visual: pointer-events: none, so it
+// never blocks a click. Shown every time the badge arms; hidden by every
+// path that removes the badge (clear / auto-dismiss / view unmount — the
+// unmount calls globalClearDashboardStartHere). The hole rect is
+// re-computed on scroll/resize while visible, and the whole thing lives
+// under #shell's modal layer (z-index: 4000 < modal 4900+), above the
+// canvas content (hero z-30). Appended to #shell so it dies with the
+// workspace and is never trapped by #shell-canvas's transform animation.
+var _dashSpotlight = null; // { el, targets, settleTimer }
+function _dashSpotlightHost() {
+  if (typeof document === 'undefined') return null;
+  return document.getElementById('shell') || document.body || document.documentElement;
+}
+function _dashSpotlightSync() {
+  var sp = _dashSpotlight;
+  if (!sp || !sp.el || typeof window === 'undefined') return;
+  var rects = [];
+  for (var i = 0; i < sp.targets.length; i++) {
+    var t = sp.targets[i];
+    if (!t || typeof t.getBoundingClientRect !== 'function') continue;
+    var r = t.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    rects.push(r);
+  }
+  if (!rects.length) return;
+  var pad = 16;
+  var left = Math.max(0, Math.min.apply(null, rects.map(function (r) { return r.left; })) - pad);
+  var top = Math.max(0, Math.min.apply(null, rects.map(function (r) { return r.top; })) - pad);
+  var right = Math.min(window.innerWidth, Math.max.apply(null, rects.map(function (r) { return r.right; })) + pad);
+  var bottom = Math.min(window.innerHeight, Math.max.apply(null, rects.map(function (r) { return r.bottom; })) + pad);
+  sp.el.style.left = left + 'px';
+  sp.el.style.top = top + 'px';
+  sp.el.style.width = Math.max(0, right - left) + 'px';
+  sp.el.style.height = Math.max(0, bottom - top) + 'px';
+}
+function _dashSpotlightShow(targets) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  _dashSpotlightHide();
+  var host = _dashSpotlightHost();
+  if (!host) return;
+  var el = document.createElement('div');
+  el.className = 'cta-spotlight';
+  el.setAttribute('aria-hidden', 'true');
+  host.appendChild(el);
+  _dashSpotlight = { el: el, targets: targets || [] };
+  // Click-outside dismiss (user request — same contract as the Trip
+  // Designer spotlight): clicking anywhere OUTSIDE the highlighted
+  // CTA/badge zone clears the DIM overlay only. The '👇 Start here'
+  // badge + CTA attention stay — they still own their auto-dismiss
+  // timer / welcome-dialog clear. The dim element is pointer-events:
+  // none, so this listens for clicks on document capture.
+  function _dashDocClick(ev) {
+    var spNow = _dashSpotlight;
+    if (!spNow || !ev) return;
+    var target = ev.target;
+    if (!target || typeof target.closest !== 'function') return;
+    for (var di = 0; di < spNow.targets.length; di++) {
+      var zone = spNow.targets[di];
+      if (zone && zone.contains && zone.contains(target)) return;
+    }
+    _dashSpotlightHide();
+  }
+  _dashSpotlight.docClick = _dashDocClick;
+  document.addEventListener('click', _dashDocClick, true);
+  _dashSpotlightSync();
+  window.addEventListener('scroll', _dashSpotlightSync, true);
+  window.addEventListener('resize', _dashSpotlightSync);
+  // Kick a frame so the fade-in transition plays after the element is
+  // in the DOM, then re-sync once the badge's own fade/bounce settles.
+  requestAnimationFrame(function () {
+    if (el.isConnected) el.classList.add('is-on');
+  });
+  _dashSpotlight.settleTimer = setTimeout(_dashSpotlightSync, 420);
+}
+function _dashSpotlightHide() {
+  var sp = _dashSpotlight;
+  _dashSpotlight = null;
+  if (!sp || !sp.el) return;
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('scroll', _dashSpotlightSync, true);
+    window.removeEventListener('resize', _dashSpotlightSync);
+    if (sp.settleTimer) { try { clearTimeout(sp.settleTimer); } catch (_) {} }
+  }
+  if (sp.docClick && typeof document !== 'undefined') {
+    document.removeEventListener('click', sp.docClick, true);
+  }
+  var el = sp.el;
+  el.classList.remove('is-on');
+  // Drop after the fade-out (matches the CSS 0.4s) so a rapid re-show
+  // never stacks stale elements.
+  setTimeout(function () {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }, 450);
+}
 function globalClearDashboardStartHere() {
   if (_dashCtaAttentionTimer) {
     try { clearTimeout(_dashCtaAttentionTimer); } catch (_) {}
     _dashCtaAttentionTimer = null;
   }
   if (typeof document === 'undefined') return;
+  _dashSpotlightHide();
   var cta = document.getElementById('dashboard-btn-plan-new');
   var hint = document.getElementById('dashboard-cta-hint');
   if (cta && cta.classList) cta.classList.remove('attention');
@@ -3110,10 +3210,14 @@ function globalArmDashboardStartHere() {
   cta.classList.add('attention');
   hint.classList.remove('dash-cta-hint-out');
   hint.classList.add('show');
+  // Spotlight: dim the whole screen except the badge + its CTA so the
+  // first action is unmissable. cta = bright hole; hint rides above it.
+  _dashSpotlightShow([cta, hint]);
   _dashCtaAttentionTimer = setTimeout(function () {
     _dashCtaAttentionTimer = null;
     cta.classList.remove('attention');
     hint.classList.add('dash-cta-hint-out');
+    _dashSpotlightHide();
   }, DASH_CTA_ATTENTION_MS);
 }
 

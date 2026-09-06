@@ -1087,6 +1087,9 @@
     "src/services/GearKit.tests.js": [
       "window"
     ],
+    "src/services/GearLogicCore.mjs": [
+      "GearLogicCore"
+    ],
     "src/services/GearTaxonomy.mjs": [
       "GearTaxonomy"
     ],
@@ -1456,8 +1459,7 @@
       "isMissionLocked",
       "lastApiResult",
       "mission_completed_at",
-      "mission_deployed_at",
-      "tdParseFeel"
+      "mission_deployed_at"
     ],
     "src/views/ActiveTripView.tests.js": [
       "API",

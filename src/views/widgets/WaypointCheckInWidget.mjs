@@ -67,6 +67,12 @@ function _esc(s) {
 }
 
 function _haversineKm(lat1, lon1, lat2, lon2) {
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+      return window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2);
+    }
+  } catch (_) {}
+  // Last-resort inline fallback (same math as RouteUiHelpers.haversineKm).
   var R = 6371;
   var dLat = (lat2 - lat1) * Math.PI / 180;
   var dLon = (lon2 - lon1) * Math.PI / 180;
@@ -342,7 +348,11 @@ function mountWaypointCheckInWidget(slotEl, props) {
       btn.addEventListener('click', function () {
         var wpId = btn.getAttribute('data-wp-id');
         var now = new Date();
-        var timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        var timeStr = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+            typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+            typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function')
+          ? window.TripTimeAdvisor.TimeFormat.formatClock(now.getTime())
+          : now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
         var targetIdx = recordCheckIn(wpId);
         if (targetIdx >= 0) {

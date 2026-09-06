@@ -204,6 +204,44 @@ const fragmentsEmitPlugin = (() => {
 // the source dir (project root) overlaps with `outDir` (public/) —
 // Vite would refuse to delete-and-copy into itself. Manual copies are
 // safer and let us reuse the same source-of-truth logic.
+
+// Atomic file shipping. `npm run dev` runs `vite build --watch` next to
+// the Express server, so a reader can request a `public/` file while a
+// rebuild is mid-write. A plain `copyFileSync` truncates-then-fills the
+// destination in place, exposing a half-written (or briefly missing)
+// module to that reader. Writing to a temp file in the same directory
+// and `renameSync`-ing over the target is atomic on POSIX (and Node's
+// rename uses MOVEFILE_REPLACE_EXISTING on Windows): a concurrent
+// request sees either the old file or the complete new one, never a
+// truncated fragment or an HTML 404 fallback for a just-deleted file.
+// Every copy below goes through these helpers so the watch-mode rebuild
+// can never serve an inconsistent `public/`.
+function atomicCopyFile(src, dest) {
+  const dir = path.dirname(dest);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(dest)}.tmp-${process.pid}-${Date.now()}`);
+  try {
+    fs.copyFileSync(src, tmp);
+    fs.renameSync(tmp, dest);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* best-effort cleanup */ }
+    throw err;
+  }
+}
+
+function atomicWriteFile(dest, contents) {
+  const dir = path.dirname(dest);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(dest)}.tmp-${process.pid}-${Date.now()}`);
+  try {
+    fs.writeFileSync(tmp, contents, 'utf8');
+    fs.renameSync(tmp, dest);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* best-effort cleanup */ }
+    throw err;
+  }
+}
+
 const staticFilesPlugin = {
   name: 'ul-static-files',
   apply: 'build',
@@ -245,8 +283,7 @@ const staticFilesPlugin = {
       const SKIP_JS_SUBDIRS = new Set(['node_modules', '.git', '.git', 'dist', 'fixtures', '.vscode']);
       const copyJsFile = (absPath, relPath) => {
         const target = path.join(publicJsDir, relPath);
-        fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.copyFileSync(absPath, target);
+        atomicCopyFile(absPath, target);
       };
       const walkJs = (dir, rel = '') => {
         for (const name of fs.readdirSync(dir)) {
@@ -289,8 +326,7 @@ const staticFilesPlugin = {
       const src = path.join(projectRoot, file);
       if (fs.existsSync(src)) {
         const dest = path.join(PUBLIC_DIR, 'vendor', path.basename(file));
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(src, dest);
+        atomicCopyFile(src, dest);
       }
     });
     // offline-map proposal §0.1: vendored Leaflet 1.9.4 (BSD-2-Clause,
@@ -302,16 +338,14 @@ const staticFilesPlugin = {
       const src = path.join(projectRoot, 'src', 'vendor', 'leaflet', file);
       if (fs.existsSync(src)) {
         const dest = path.join(PUBLIC_DIR, 'vendor', 'leaflet', file);
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(src, dest);
+        atomicCopyFile(src, dest);
       }
     });
     ['layers.png', 'layers-2x.png', 'marker-icon.png', 'marker-icon-2x.png', 'marker-shadow.png'].forEach(file => {
       const src = path.join(projectRoot, 'src', 'vendor', 'leaflet', 'images', file);
       if (fs.existsSync(src)) {
         const dest = path.join(PUBLIC_DIR, 'vendor', 'leaflet', 'images', file);
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(src, dest);
+        atomicCopyFile(src, dest);
       }
     });
     // PR-TF.2 (slice 1): offline service worker → public/sw.js (module
@@ -320,15 +354,14 @@ const staticFilesPlugin = {
       const src = path.join(projectRoot, file);
       if (fs.existsSync(src)) {
         const dest = path.join(PUBLIC_DIR, path.basename(file));
-        fs.copyFileSync(src, dest);
+        atomicCopyFile(src, dest);
       }
     });
     ['src/presenters/PluginsPresenter.js', 'src/utils/Config.mjs', 'src/utils/Theme.mjs'].forEach(file => {
       const src = path.join(projectRoot, file);
       if (fs.existsSync(src)) {
         const dest = path.join(PUBLIC_DIR, file);
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(src, dest);
+        atomicCopyFile(src, dest);
       }
     });
     // PR-R4.5 Slice 1: widget .mjs modules → public/js/widgets/.
@@ -345,7 +378,7 @@ const staticFilesPlugin = {
       fs.mkdirSync(publicWidgetsDir, { recursive: true });
       for (const wf of fs.readdirSync(widgetsSrc)) {
         if (!wf.endsWith('.mjs') || wf.endsWith('.tests.js')) continue;
-        fs.copyFileSync(path.join(widgetsSrc, wf), path.join(publicWidgetsDir, wf));
+        atomicCopyFile(path.join(widgetsSrc, wf), path.join(publicWidgetsDir, wf));
       }
     }
     // Services: src/services/**/*.mjs → public/js/services/.
@@ -369,7 +402,7 @@ const staticFilesPlugin = {
             fs.mkdirSync(destPath, { recursive: true });
             copyServicesRecursive(srcPath, destPath);
           } else if (sf.endsWith('.mjs') && !sf.endsWith('.tests.js')) {
-            fs.copyFileSync(srcPath, destPath);
+            atomicCopyFile(srcPath, destPath);
           }
         }
       };
@@ -382,7 +415,7 @@ const staticFilesPlugin = {
       fs.mkdirSync(publicUtilsDir, { recursive: true });
       for (const uf of fs.readdirSync(utilsSrc)) {
         if (!uf.endsWith('.mjs') || uf.endsWith('.tests.js')) continue;
-        fs.copyFileSync(path.join(utilsSrc, uf), path.join(publicUtilsDir, uf));
+        atomicCopyFile(path.join(utilsSrc, uf), path.join(publicUtilsDir, uf));
       }
     }
     // Root Utils: Utils/*.mjs → public/Utils/
@@ -392,7 +425,7 @@ const staticFilesPlugin = {
       fs.mkdirSync(publicRootUtilsDir, { recursive: true });
       for (const uf of fs.readdirSync(rootUtilsSrc)) {
         if (!uf.endsWith('.mjs') || uf.endsWith('.tests.js')) continue;
-        fs.copyFileSync(path.join(rootUtilsSrc, uf), path.join(publicRootUtilsDir, uf));
+        atomicCopyFile(path.join(rootUtilsSrc, uf), path.join(publicRootUtilsDir, uf));
       }
     }
     // Panels: src/panels/*.mjs → public/js/panels/. Same contract as
@@ -405,7 +438,7 @@ const staticFilesPlugin = {
       fs.mkdirSync(publicPanelsDir, { recursive: true });
       for (const pf of fs.readdirSync(panelsSrc)) {
         if (!pf.endsWith('.mjs') || pf.endsWith('.tests.js')) continue;
-        fs.copyFileSync(path.join(panelsSrc, pf), path.join(publicPanelsDir, pf));
+        atomicCopyFile(path.join(panelsSrc, pf), path.join(publicPanelsDir, pf));
       }
     }
     // Keep the authenticated /ApiKeyManager.js compatibility URL stable,
@@ -413,10 +446,9 @@ const staticFilesPlugin = {
     // source. This mirrors the legacy pipeline's source-to-public transform.
     const apiKeyManagerSource = path.join(projectRoot, 'src', 'legacy', 'ApiKeyManager.mjs');
     if (fs.existsSync(apiKeyManagerSource)) {
-      fs.writeFileSync(
+      atomicWriteFile(
         path.join(PUBLIC_DIR, 'ApiKeyManager.js'),
-        stripEsmKeywords(fs.readFileSync(apiKeyManagerSource, 'utf8')),
-        'utf8'
+        stripEsmKeywords(fs.readFileSync(apiKeyManagerSource, 'utf8'))
       );
     }
     // CSS files matching Styles*|Theme*|Typography* → public/
@@ -427,7 +459,7 @@ const staticFilesPlugin = {
         (f.includes('Styles') || f.includes('Theme') || f.includes('Typography'));
     });
     cssFiles.forEach(file => {
-      fs.copyFileSync(path.join(projectRoot, file), path.join(PUBLIC_DIR, file));
+      atomicCopyFile(path.join(projectRoot, file), path.join(PUBLIC_DIR, file));
     });
     // Source assets (src/assets/**) → public/assets/.
     // Keeps hand-editable SVGs, images, etc. in the source tree while
@@ -444,7 +476,7 @@ const staticFilesPlugin = {
             fs.mkdirSync(destPath, { recursive: true });
             copyAssetRecursive(srcPath, destPath);
           } else {
-            fs.copyFileSync(srcPath, destPath);
+            atomicCopyFile(srcPath, destPath);
           }
         }
       };
@@ -461,7 +493,7 @@ const staticFilesPlugin = {
       fs.mkdirSync(brandPublicDir, { recursive: true });
       brandAssets.forEach((name) => {
         const src = path.join(brandAssetsDir, name);
-        if (fs.existsSync(src)) fs.copyFileSync(src, path.join(brandPublicDir, name));
+        if (fs.existsSync(src)) atomicCopyFile(src, path.join(brandPublicDir, name));
       });
     }
     // P0.1 PR-N: proposal/styles/theme.css → public/styles/theme.css.
@@ -478,8 +510,7 @@ const staticFilesPlugin = {
     const themeSrc = path.join(projectRoot, 'proposal', 'styles', 'theme.css');
     if (fs.existsSync(themeSrc)) {
       const themeDest = path.join(PUBLIC_DIR, 'styles', 'theme.css');
-      fs.mkdirSync(path.dirname(themeDest), { recursive: true });
-      fs.copyFileSync(themeSrc, themeDest);
+      atomicCopyFile(themeSrc, themeDest);
     } else {
       // P0.1 PR-N code review: warn loudly if source is missing.
       // Without this, `vite build` alone (skipping `npm run prebuild`)
@@ -501,7 +532,7 @@ const staticFilesPlugin = {
     // _redirects → public/
     const redirectsPath = path.join(projectRoot, '_redirects');
     if (fs.existsSync(redirectsPath)) {
-      fs.copyFileSync(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
+      atomicCopyFile(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
     }
   }
 };

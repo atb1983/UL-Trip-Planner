@@ -49,7 +49,16 @@ export class MockWeatherProvider extends BaseWeatherProvider {
     today.setHours(0, 0, 0, 0);
     const todayStart = Math.floor(today.getTime() / 1000);
 
-    const getTime = (dt) => new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const getTime = (dt) => {
+      try {
+        if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+            typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+            typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function') {
+          return window.TripTimeAdvisor.TimeFormat.formatClock(dt * 1000);
+        }
+      } catch (_) { /* fallback */ }
+      return new Date(dt * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    };
 
     // For Night scenario, we offset the start time to midnight (00:00 of the next day)
     const mockNow = isNightScenario ? (todayStart + (24 * 3600)) : now;

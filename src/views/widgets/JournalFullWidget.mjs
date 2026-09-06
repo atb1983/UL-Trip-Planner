@@ -93,29 +93,46 @@ function _calculateDelta(planned, actual) {
   return sign + diff.toFixed(1) + ' kg';
 }
 
+function _jfPluginEnabled(id) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return !!window.globalIsPluginEnabled(id);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem('plugin_' + id) !== 'false';
+    }
+  } catch (_) {}
+  return true;
+}
+
+// Ordering mirrors the editor (moments first) and respects plugin gates so
+// the companion pills always match the sections actually rendered.
 function _evaluateSectionsStatus(dayData, gearOn) {
   dayData = dayData || {};
-  var s1 = !!(Number(dayData.rating) > 0 || dayData.mood || dayData.sleep || dayData.energy);
-  var s2 = !!(_formatNumber(dayData.distance) != null || _formatNumber(dayData.elevation) != null || _formatNumber(dayData.movingTime) != null);
-  var s3 = !!(Array.isArray(dayData.moments) && dayData.moments.length > 0);
-  var s4 = !!(dayData.crewMorale || dayData.crewNotes);
-  var s5 = !!(Array.isArray(dayData.links) && dayData.links.length > 0);
-  var s6 = !!(dayData.notes && dayData.notes.trim().length > 0);
-  var s7 = !!(dayData.actualCondition || dayData.weatherNotes || _formatNumber(dayData.actualMinTemp) != null || _formatNumber(dayData.actualMaxTemp) != null);
-  var s8 = gearOn !== false && !!(_formatNumber(dayData.plannedWeight) != null || _formatNumber(dayData.actualWeight) != null || dayData.gearNotes);
-  var s9 = !!(_formatNumber(dayData.waterConsumed) != null || _formatNumber(dayData.electrolytes) != null || dayData.hydrationNotes);
+  var dM = !!(Array.isArray(dayData.moments) && dayData.moments.length > 0);
+  var dV = !!(Number(dayData.rating) > 0 || dayData.mood || dayData.sleep || dayData.energy);
+  var dA = !!(_formatNumber(dayData.distance) != null || _formatNumber(dayData.elevation) != null || _formatNumber(dayData.movingTime) != null);
+  var dC = !!(dayData.crewMorale || dayData.crewNotes);
+  var dL = !!(Array.isArray(dayData.links) && dayData.links.length > 0);
+  var dS = !!((dayData.notes && dayData.notes.trim().length > 0) || (Array.isArray(dayData.tags) && dayData.tags.length > 0));
+  var dW = !!(dayData.actualCondition || dayData.weatherNotes || _formatNumber(dayData.actualMinTemp) != null || _formatNumber(dayData.actualMaxTemp) != null);
+  var dG = gearOn !== false && !!(_formatNumber(dayData.plannedWeight) != null || _formatNumber(dayData.actualWeight) != null || dayData.gearNotes);
+  var dH = !!(_formatNumber(dayData.waterConsumed) != null || _formatNumber(dayData.electrolytes) != null || dayData.hydrationNotes);
+  var dP = !!(dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep);
 
   var items = [
-    { num: 1, id: 'sec-1', label: 'Vibe', chroma: 'var(--td-chroma-1, #06b6d4)', done: s1 },
-    { num: 2, id: 'sec-2', label: 'Activity', chroma: 'var(--td-chroma-2, #38bdf8)', done: s2 },
-    { num: 3, id: 'sec-3', label: 'Moments', chroma: 'var(--td-chroma-3, #6366f1)', done: s3 },
-    { num: 4, id: 'sec-4', label: 'Crew', chroma: 'var(--td-chroma-4, #a855f7)', done: s4 },
-    { num: 5, id: 'sec-5', label: 'Links', chroma: 'var(--td-chroma-5, #ec4899)', done: s5 },
-    { num: 6, id: 'sec-6', label: 'Story', chroma: 'var(--td-chroma-6, #ef4444)', done: s6 },
-    { num: 7, id: 'sec-7', label: 'Weather', chroma: 'var(--td-chroma-7, #f97316)', done: s7 },
-    { num: 8, id: 'sec-8', label: 'Gear', chroma: 'var(--td-chroma-8, #f59e0b)', done: s8 },
-    { num: 9, id: 'sec-9', label: 'Hydration', chroma: 'var(--td-chroma-9, #10b981)', done: s9 }
+    { num: 1, id: 'sec-1', label: 'Moments', chroma: 'var(--td-chroma-1, #06b6d4)', done: dM },
+    { num: 2, id: 'sec-2', label: 'Vibe', chroma: 'var(--td-chroma-2, #38bdf8)', done: dV },
+    { num: 3, id: 'sec-3', label: 'Activity', chroma: 'var(--td-chroma-3, #6366f1)', done: dA },
+    { num: 4, id: 'sec-4', label: 'Crew', chroma: 'var(--td-chroma-4, #a855f7)', done: dC, gate: 'adventureTeam' },
+    { num: 5, id: 'sec-5', label: 'Links', chroma: 'var(--td-chroma-5, #ec4899)', done: dL },
+    { num: 6, id: 'sec-6', label: 'Story', chroma: 'var(--td-chroma-6, #ef4444)', done: dS },
+    { num: 7, id: 'sec-7', label: 'Weather', chroma: 'var(--td-chroma-7, #f97316)', done: dW, gate: 'weather' },
+    { num: 8, id: 'sec-8', label: 'Gear', chroma: 'var(--td-chroma-8, #f59e0b)', done: dG, gate: 'gearManager' },
+    { num: 9, id: 'sec-9', label: 'Hydration', chroma: 'var(--td-chroma-9, #10b981)', done: dH },
+    { num: 10, id: 'sec-10', label: 'Pitch', chroma: 'var(--text-secondary, #94a3b8)', done: dP, gate: 'pitch' }
   ];
+  items = items.filter(function (x) { return !x.gate || _jfPluginEnabled(x.gate); });
 
   var completedCount = items.filter(function (x) { return x.done; }).length;
   return { items: items, completedCount: completedCount, total: items.length };
@@ -390,10 +407,15 @@ function _jfTripScore(mp) {
     var wind = typeof wx.wind === 'number' ? wx.wind : 0;
     var rain = typeof wx.rain === 'number' ? wx.rain : 0;
     var temp = typeof wx.temp === 'number' ? wx.temp : NaN;
-    if (wind >= 30) score -= Math.round((wind - 25) * 1.2);
-    if (rain >= 20) score -= Math.round(rain / 5);
+    if (typeof window !== 'undefined' && typeof window.computeWindPenalty === 'function') score -= window.computeWindPenalty(wind, 30);
+    else if (wind >= 30) score -= Math.max(0, Math.round((wind - 25) * 1.2));
+    if (typeof window !== 'undefined' && typeof window.computeRainPenalty === 'function') score -= window.computeRainPenalty(rain, 30);
+    else if (rain >= 20) score -= Math.round(rain / 5);
     if (!isNaN(temp) && (temp <= 0 || temp >= 35)) score -= 25;
-    return Math.max(0, Math.min(100, Math.round(score)));
+    score = (typeof window !== 'undefined' && typeof window.clampScore === 'function')
+      ? window.clampScore(score)
+      : Math.max(0, Math.min(100, Math.round(score)));
+    return score;
   } catch (_) {}
   return null;
 }

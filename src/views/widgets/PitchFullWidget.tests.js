@@ -119,6 +119,22 @@ function buildSandbox(opts) {
     atWxService: opts.atWxService,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
+    _computePitchScore: function(d) {
+      var score = 100;
+      if (d.windSpeed > 25) score -= Math.min(30, (d.windSpeed - 25) * 2);
+      else if (d.windSpeed > 15) score -= 8;
+      if (d.rain > 50) score -= 20;
+      else if (d.rain > 30) score -= 10;
+      else if (d.rain > 15) score -= 4;
+      if (d.moonIllum != null && d.moonIllum > 85) score -= 12;
+      else if (d.moonIllum != null && d.moonIllum > 65) score -= 5;
+      if (d.temp < 0) score -= 15;
+      else if (d.temp < 5) score -= 8;
+      if (d.temp > 36) score -= 22;
+      else if (d.temp > 32) score -= 14;
+      else if (d.temp > 28) score -= 7;
+      return Math.max(15, Math.min(100, Math.round(score)));
+    },
   };
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
@@ -220,8 +236,8 @@ async function runTests() {
         weatherService: { getWeatherData: function() { return liveWeather(); } }
       }, opts || {}));
       sb.sandbox.window.pitchGuideOpenFullPanel = function () {};
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      const slot = buildMockSlot();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
       slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
       sb.sandbox.window.mountPitchFull(slot);
       return { sb, slot, body: slot._textByFingerprint['#at-insp-pitch-body'] || '' };

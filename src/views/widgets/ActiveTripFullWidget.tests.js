@@ -83,6 +83,14 @@ function buildSandbox(opts) {
     },
     globalDeployMission: opts.deployMission !== false ? function () { deployCalls.count++; } : undefined,
     globalShowPanel: function (p) { panelCalls.push(p); },
+    forecastTempGrade: function (t) {
+      if (typeof t !== 'number' || !isFinite(t)) return '';
+      if (t <= 0) return 'freezing';
+      if (t <= 10) return 'cold';
+      if (t <= 20) return 'mild';
+      if (t <= 30) return 'warm';
+      return 'hot';
+    },
     console: console,
   };
   const sb = {

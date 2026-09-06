@@ -2551,3 +2551,158 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 .jcard.tint-2-blue .jcard-head h3 {
   color: #60a5fa !important;
 }
+
+
+/* ══════════════════════════════════════════════════════════════════
+   POLISH — top-bar autofill, tags, pitch, alignment fixes
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Link provider row: keep the select's label vertically centered like the
+   neighbouring url input and +Add Link button (was pushed down by padding). */
+.link-select-input {
+  padding: 0 10px !important;
+  line-height: 44px !important;
+  text-align: left !important;
+}
+
+.jw-topbar-left {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex-wrap: wrap !important;
+}
+
+.jw-autofill-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+  border: 1px solid rgba(168, 85, 247, 0.5) !important;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.32), rgba(147, 51, 234, 0.22)) !important;
+  color: #d8b4fe !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.3px !important;
+  cursor: pointer !important;
+  font-family: inherit !important;
+  white-space: nowrap !important;
+  box-shadow: 0 2px 10px rgba(168, 85, 247, 0.25) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+.jw-autofill-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(168, 85, 247, 0.45);
+}
+.jw-autofill-btn:focus-visible {
+  outline: 2px solid #a855f7;
+  outline-offset: 2px;
+}
+.jw-autofill-ico {
+  width: 18px !important;
+  height: 18px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 0 4px rgba(168, 85, 247, 0.7));
+}
+
+/* Story section tags */
+.jw-tags-box {
+  margin-top: 10px;
+}
+.jw-tags-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-height: 24px;
+}
+.jw-tags-empty {
+  font-size: 10.5px;
+  font-style: italic;
+  color: var(--text-tertiary, #64748b);
+}
+.jw-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fda4af;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  padding: 3px 6px 3px 9px;
+  border-radius: 99px;
+}
+.jw-tag-remove {
+  background: transparent !important;
+  border: none !important;
+  color: inherit !important;
+  cursor: pointer !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  padding: 2px !important;
+}
+.jw-tag-sug-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+  margin: 8px 0 4px;
+}
+.jw-tag-sugs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jw-tag-sug {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px dashed rgba(239, 68, 68, 0.45);
+  background: transparent;
+  color: #f87171;
+  font-size: 10.5px;
+  font-weight: 750;
+  cursor: pointer;
+  font-family: inherit;
+}
+.jw-tag-sug:hover {
+  background: rgba(239, 68, 68, 0.16);
+}
+
+/* Pitch & Camp Comfort options */
+.jw-pitch-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+.jw-pitch-opt {
+  min-height: 40px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 10.5px;
+  font-weight: 750;
+  cursor: pointer;
+  font-family: inherit;
+}
+.jw-pitch-opt.active {
+  border-color: rgba(148, 163, 184, 0.65);
+  background: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+
+/* 10th (optional pitch) tint — muted slate */
+.jcard.tint-10-slate {
+  border-left-color: var(--text-secondary, #94a3b8) !important;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.08) 0%, rgba(15, 23, 42, 0.75) 45%) !important;
+}

@@ -65,7 +65,13 @@ function createEmptyDay(dayKey, title) {
     links: [],
     notes: '',
     tags: [],
-    moments: []
+    moments: [],
+    sectionsCollapsed: [],
+    pitchGround: '',
+    pitchWind: '',
+    pitchNoise: '',
+    pitchSleep: '',
+    pitchNotes: ''
   };
 }
 
@@ -502,13 +508,20 @@ function generateSocialShareHtml(draft, lastApiResult) {
     var rain = typeof c.rain === 'number' ? c.rain : 0;
     var temp = typeof c.temp === 'number' ? c.temp : 0;
     var ded = 0;
-    if (wind >= 30) ded += Math.round((wind - 25) * 1.2);
-    if (rain >= 20) ded += Math.round(rain / 5);
+    if (typeof window !== 'undefined' && typeof window.computeWindPenalty === 'function') ded += window.computeWindPenalty(wind, 30);
+    else if (wind >= 30) ded += Math.max(0, Math.round((wind - 25) * 1.2));
+    if (typeof window !== 'undefined' && typeof window.computeRainPenalty === 'function') ded += window.computeRainPenalty(rain, 30);
+    else if (rain >= 20) ded += Math.round(rain / 5);
     if (temp <= 0 || temp >= 35) ded += (temp <= 0 ? 10 : 8);
-    if (typeof c.uvi === 'number' && c.uvi >= 8) ded += 5;
-    if (intensity === 'high') ded += 10;
-    else if (intensity === 'low') ded -= 5;
-    score = Math.max(0, Math.min(100, 100 - ded));
+    if (typeof c.uvi === 'number' && c.uvi >= 8) {
+      if (typeof window !== 'undefined' && typeof window.computeUvPenalty === 'function') ded += window.computeUvPenalty(c.uvi, 8);
+      else ded += 5;
+    }
+    if (typeof window !== 'undefined' && typeof window.applyIntensityAdjustment === 'function') ded = window.applyIntensityAdjustment(ded, intensity);
+    else { if (intensity === 'high') ded += 10; else if (intensity === 'low') ded -= 5; }
+    score = (typeof window !== 'undefined' && typeof window.clampScore === 'function')
+      ? window.clampScore(100 - ded)
+      : Math.max(0, Math.min(100, 100 - ded));
   }
   score = Math.max(0, Math.min(100, score));
   var scoreColor = _shareScoreColor(score);

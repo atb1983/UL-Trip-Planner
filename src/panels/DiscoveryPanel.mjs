@@ -204,39 +204,29 @@
 
   function _haversine(lat1, lon1, lat2, lon2) {
     if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+        return Math.round(window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2));
+      }
+    } catch (_) {}
+    // Last-resort inline fallback (same math as RouteUiHelpers.haversineKm).
     var R = 6371;
     var dLat = (lat2 - lat1) * Math.PI / 180;
     var dLon = (lon2 - lon1) * Math.PI / 180;
     var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
       + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
       * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return Math.round(R * c);
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }
 
   /** Returns {lat, lon, name} — all null/empty when no home is set.
-   *  Reads canonical globalLocationStore (getHomeLocationFlat),
-   *  falls back to legacy td_home_location. No hardcoded default. */
+   *  Routes through the canonical globalLocationStore; the store already
+   *  falls back to legacy td_home_location internally. */
   function _readHomeLocation() {
-    // Canonical store (writes user_location_coords + user_location_name)
-    try {
-      var store = window.globalLocationStore;
-      if (store && typeof store.getHomeLocationFlat === 'function') {
-        var loc = store.getHomeLocationFlat();
-        if (loc && loc.lat != null) {
-          return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
-        }
-      }
-    } catch (_) {}
-    // Legacy fallback
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_home_location');
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.lat != null) return parsed;
-      }
-    } catch (_) {}
-    return { name: '', lat: null, lon: null };
+    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    return loc || { name: '', lat: null, lon: null };
   }
 
   function _hasHomeLocation() {

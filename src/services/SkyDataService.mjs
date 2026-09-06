@@ -43,9 +43,18 @@ function parseTimeToHours(s) {
   return h + min / 60;
 }
 
-/** Decimal hours → "7:05 AM" (or "—" when NaN). */
+/** Decimal hours → formatted time. Follows the footer clock's 12h/24h
+    preference (td_clock_24h) via TripTimeAdvisor.TimeFormat when available,
+    falling back to AM/PM for backward compatibility. */
 function formatTimeFromHours(decimalHr) {
   if (decimalHr == null || isNaN(decimalHr)) return '—';
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+        typeof window.TripTimeAdvisor.TimeFormat.formatHours === 'function') {
+      return window.TripTimeAdvisor.TimeFormat.formatHours(decimalHr);
+    }
+  } catch (_) { /* fallback to legacy AM/PM */ }
   var h = Math.floor(decimalHr);
   var m = Math.round((decimalHr - h) * 60);
   if (m >= 60) { h += 1; m -= 60; }
@@ -73,42 +82,47 @@ function phaseToEmoji(phaseName) {
 // ── Home location ──────────────────────────────────────────────────────
 
 function readHomeLocation() {
-  try {
-    var store = window.globalLocationStore;
-    if (store && typeof store.getHomeLocationFlat === 'function') {
-      var loc = store.getHomeLocationFlat();
-      if (loc && loc.lat != null) return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
-    }
-  } catch (_) {}
-  try {
-    var raw = window.localStorage && window.localStorage.getItem('td_home_location');
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (parsed && parsed.lat != null) return parsed;
-    }
-  } catch (_) {}
-  return { name: '', lat: null, lon: null };
+  var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+    ? window.globalLocationStore.getHomeLocationFlat()
+    : null;
+  return loc || { name: '', lat: null, lon: null };
 }
 
-// ── Last-resort moon approximation (keeps moon filled when no API/LunarUtils) ──
-
-function approxMoonPhase(date) {
-  var knownNewMoon = new Date(Date.UTC(2000, 0, 6, 18, 14)).getTime();
-  var synMonth = 29.53058867 * 86400000;
-  var diff = date.getTime() - knownNewMoon;
-  var age = ((diff % synMonth) + synMonth) % synMonth;
-  var frac = age / synMonth;
-  var illum = Math.round((1 - Math.cos(2 * Math.PI * frac)) / 2 * 100);
-  var name = 'New Moon';
-  if (frac < 0.125) name = 'New Moon';
-  else if (frac < 0.25) name = 'Waxing Crescent';
-  else if (frac < 0.375) name = 'First Quarter';
-  else if (frac < 0.5) name = 'Waxing Gibbous';
-  else if (frac < 0.625) name = 'Full Moon';
-  else if (frac < 0.75) name = 'Waning Gibbous';
-  else if (frac < 0.875) name = 'Last Quarter';
-  else name = 'Waning Crescent';
-  return { name: name, illum: illum, frac: frac };
+/**
+ * Compute moon phase + illumination for any date.  Single source of truth
+ * for all surfaces (TD lunar card, AT celestial widget, pitch, SkylineWidget).
+ * Delegates to LunarUtils (canonical synodic math).
+ *
+ * @param {Date} date
+ * @returns {{ phaseName: string, illumination: number, fraction: number } | null}
+ */
+function computeMoonPhaseForDate(date) {
+  if (!date || !(date instanceof Date) || isNaN(date.getTime())) return null;
+  // Prefer LunarUtils (canonical synodic-month library).
+  try {
+    if (typeof window !== 'undefined' && window.LunarUtils && typeof window.LunarUtils.lunarFrac === 'function') {
+      var frac = window.LunarUtils.lunarFrac(date.getTime());
+      return {
+        phaseName: window.LunarUtils.lunarPhaseName(frac),
+        illumination: window.LunarUtils.lunarIllum(frac),
+        fraction: frac
+      };
+    }
+  } catch (_) {}
+  // Last-resort: inline synodic approximation (same math as LunarUtils).
+  try {
+    var ref = Date.UTC(2024, 0, 11, 11, 57, 0);
+    var synodicMs = 29.53059 * 86400000;
+    var frac2 = ((date.getTime() - ref) % synodicMs) / synodicMs;
+    if (frac2 < 0) frac2 += 1;
+    var names = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
+      'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+    return {
+      phaseName: names[Math.round(frac2 * 8) % 8],
+      illumination: Math.round((1 - Math.cos(2 * Math.PI * frac2)) / 2 * 100),
+      fraction: frac2
+    };
+  } catch (_) { return null; }
 }
 
 /**
@@ -241,21 +255,13 @@ function readSkyData(t) {
   // Source 5 (LAST RESORT): astronomical declination math. Runs BEFORE the
   // derived-field block so daylight/dawn/dusk/noon/golden are populated too.
   // Without a home location we default to lat 40 so times are always shown.
+  // Uses the shared computeSunTimesForDate helper (single source of truth
+  // for astronomical math — also used by tdComputeSunTimes in the TD).
   var userLat = (home && home.lat != null) ? home.lat : 40.0;
   if (out.sunrise === '—' || out.sunset === '—') {
-    var doyNow = new Date();
-    var doyStart = new Date(doyNow.getFullYear(), 0, 0);
-    var doy = Math.floor((doyNow - doyStart) / 86400000);
-    var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * (Math.PI / 180);
-    var latRad = userLat * (Math.PI / 180);
-    var cosH = -Math.tan(latRad) * Math.tan(declination);
-    cosH = Math.max(-1, Math.min(1, cosH));
-    var hourAngle = Math.acos(cosH) * (180 / Math.PI);
-    var dlHrs = (2 * hourAngle) / 15;
-    var riseDec = 12 - (dlHrs / 2);
-    var setDec = 12 + (dlHrs / 2);
-    if (out.sunrise === '—') out.sunrise = formatTimeFromHours(riseDec);
-    if (out.sunset === '—') out.sunset = formatTimeFromHours(setDec);
+    var sunFallback = computeSunTimesForDate(userLat, new Date());
+    if (out.sunrise === '—') out.sunrise = formatTimeFromHours(sunFallback.sunrise / 60);
+    if (out.sunset === '—') out.sunset = formatTimeFromHours(sunFallback.sunset / 60);
   }
 
   // Derived fields from sunrise/sunset.
@@ -275,23 +281,26 @@ function readSkyData(t) {
     }
   }
 
-  // Moon last-resort: simple lunar age approximation (keeps the collapsed
-  // widget and the panel showing a real phase even with zero data sources).
+  // Moon last-resort: canonical LunarUtils computation (single source of
+  // truth for all moon surfaces — also used by tdComputeMoonPhase and
+  // atComputeLunarPhase via SkyDataService.computeMoonPhaseForDate).
   if (out.moonPhase === '—' && typeof Date !== 'undefined') {
     try {
-      var approx = approxMoonPhase(new Date());
-      out.moonPhase = approx.name;
-      out.moonIllum = approx.illum;
-      if (out.moonrise === '—' && out.sunrise && out.sunrise !== '—') {
-        var sunRiseH = parseTimeToHours(out.sunrise);
-        if (!isNaN(sunRiseH)) {
-          var moonLag = (approx.frac * 24 * 60); // minutes after sunrise the moon rises (0 at new, 720 at full)
-          var riseMins = Math.round(sunRiseH * 60) + moonLag;
-          var setMins = riseMins + 12 * 60;
-          if (riseMins >= 24 * 60) riseMins -= 24 * 60;
-          if (setMins >= 24 * 60) setMins -= 24 * 60;
-          out.moonrise = formatTimeFromHours(riseMins / 60);
-          out.moonset = formatTimeFromHours(setMins / 60);
+      var approx = computeMoonPhaseForDate(new Date());
+      if (approx) {
+        out.moonPhase = approx.phaseName;
+        out.moonIllum = approx.illumination;
+        if (out.moonrise === '—' && out.sunrise && out.sunrise !== '—') {
+          var sunRiseH = parseTimeToHours(out.sunrise);
+          if (!isNaN(sunRiseH)) {
+            var moonLag = (approx.fraction * 24 * 60); // minutes after sunrise the moon rises (0 at new, 720 at full)
+            var riseMins = Math.round(sunRiseH * 60) + moonLag;
+            var setMins = riseMins + 12 * 60;
+            if (riseMins >= 24 * 60) riseMins -= 24 * 60;
+            if (setMins >= 24 * 60) setMins -= 24 * 60;
+            out.moonrise = formatTimeFromHours(riseMins / 60);
+            out.moonset = formatTimeFromHours(setMins / 60);
+          }
         }
       }
     } catch (_) {}
@@ -335,13 +344,51 @@ function readSkyData(t) {
   return out;
 }
 
+/**
+ * Compute sunrise/sunset minutes-of-day for a given latitude and date using
+ * astronomical declination math.  Returns { sunrise, sunset } where each
+ * value is minutes since midnight (e.g. 390 = 6:30 AM).
+ *
+ * Shared by SkyDataService.readSkyData() (today) and the Trip Designer's
+ * tdComputeSunTimes() (trip start date) so both surfaces always agree.
+ *
+ * @param {number} lat  latitude in decimal degrees
+ * @param {Date}   date the date to compute for
+ * @returns {{ sunrise: number, sunset: number }}
+ */
+function computeSunTimesForDate(lat, date) {
+  var doy = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+      typeof window.TripTimeAdvisor.dayOfYear === 'function')
+    ? window.TripTimeAdvisor.dayOfYear(date)
+    : Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
+  var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * (Math.PI / 180);
+  var latRad = (lat || 40.0) * (Math.PI / 180);
+  var cosH = -Math.tan(latRad) * Math.tan(declination);
+  cosH = Math.max(-1, Math.min(1, cosH));
+  var hourAngle = Math.acos(cosH) * (180 / Math.PI);
+  var dlHrs = (2 * hourAngle) / 15;
+  return {
+    sunrise: Math.round((12 - dlHrs / 2) * 60),
+    sunset: Math.round((12 + dlHrs / 2) * 60)
+  };
+}
+
 // ─── Main export ─────────────────────────────────────────────────
 
 export const SkyDataService = {
   readSkyData: readSkyData,
   readHomeLocation: readHomeLocation,
+  computeSunTimesForDate: computeSunTimesForDate,
+  computeMoonPhaseForDate: computeMoonPhaseForDate,
   phaseToEmoji: phaseToEmoji,
   parseTimeToHours: parseTimeToHours,
   formatTimeFromHours: formatTimeFromHours
 };
+
+// Bridge: attaches to `window.SkyDataService` when a window exists.
+// Classic include-pipeline consumers (Trip Designer weather.mjs) read
+// the canonical astronomical math through this bridge.
+if (typeof window !== 'undefined') {
+  window.SkyDataService = SkyDataService;
+}
 

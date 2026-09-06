@@ -19,29 +19,20 @@
   'use strict';
 
   var TEMPLATE = (function () {
-    // Breakdown visibility toggle (user request): a canonical round header
-    // action (same .widget-action-btn switch pattern as the Forecast trend /
-    // timeline stats toggles) collapses/expands the deduction rows to save
-    // height. Persisted under td_sc_breakdown_visible (missing key = show).
-    var bdToggle = '<button type="button" class="widget-action-btn sc-bd-toggle" role="switch" aria-checked="true" aria-label="' + _t('widget.score.breakdown.toggle', 'Show or hide the score breakdown') + '" title="' + _t('widget.score.breakdown.toggle', 'Show or hide the score breakdown') + '">📋</button>';
     var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
       titleId: 'score-title',
-      actionsHtml: bdToggle,
+      // Breakdown collapse moved INTO the widget body — the deduction
+      // section has its own head toggle (below) — so the widget header
+      // carries no actions now.
       // User request: the numeric 88/100 chip is REMOVED (the dial already
       // shows the score; the verdict/sub lines own the grade words). The
       // header keeps only a hidden canonical .plugin-demo-badge slot (same
       // as Alpine) that mount reveals only when the score is
-      // demo/unavailable. The trip-window range chip moved OUT of the
-      // header meta row into its own line ABOVE the dial + advice (user
-      // request: "put it above the advice row" — the header placement let
-      // it sit to the side instead of leading the verdict).
+      // demo/unavailable. The trip-window range chip lives INSIDE the
+      // scorecard top, above the verdict (user request).
       metaHtml: '<span class="plugin-demo-badge" id="ov-score-demo" data-bind="ov-score-demo" hidden></span>',
       i18nKey: 'widget.title.tripScore'
     });
-    var rangeRow = '<div class="ov-score-range-row">' +
-      '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range"' +
-      ' title="' + _t('widget.score.range.tooltip', 'Trip window this score covers (start → start + duration)') + '" hidden></span>' +
-      '</div>';
     return window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview" style="gap:10px;">' +
@@ -50,15 +41,30 @@
         // User request: the numeric 88/100 chip was removed — the mini
         // preview shows only the score number (the dial owns the grade).
       '</div>' +
-      rangeRow +
       '<div class="ov-scorecard-top">' +
         '<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">' +
           '<div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b></div>' +
         '</div>' +
         '<div class="ov-scorecard-lead">' +
+          // Trip-window range chip — integrated INTO the scorecard top,
+          // ABOVE the verdict line (user request: it reads as a compact
+          // meta badge leading the verdict instead of a standalone row).
+          '<div class="ov-scorecard-range-row">' +
+            '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range"' +
+            ' title="' + _t('widget.score.range.tooltip', 'Trip window this score covers (start → start + duration)') + '" hidden></span>' +
+          '</div>' +
           '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">' + _t('widget.score.loading', 'Loading score…') + '</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
         '</div>' +
+      '</div>' +
+      // Breakdown section head — the deductions section's OWN collapsible
+      // toggle (user request): the round header switch is gone; this
+      // label + chevron row above the rows collapses/expands the section.
+      // aria-controls the body; state persisted under
+      // td_sc_breakdown_visible (missing key = visible).
+      '<div class="ov-score-breakdown-head" id="ov-score-breakdown-head" role="button" tabindex="0" aria-expanded="true" aria-controls="ov-score-breakdown">' +
+        '<span class="ov-score-breakdown-head-lbl">' + _t('widget.score.breakdown.title', 'Score breakdown') + '</span>' +
+        '<span class="ov-score-breakdown-chev" aria-hidden="true">▾</span>' +
       '</div>' +
       '<div class="ov-score-breakdown" id="ov-score-breakdown">' +
         '<!-- Populated by mount -->' +
@@ -150,9 +156,9 @@
 
   // ── Breakdown collapse (user request) ────────────────────────────
   // The deductions section (#ov-score-breakdown) can be collapsed to save
-  // height via the canonical round header-action switch (same .widget-action-btn
-  // pattern as the Forecast trend / timeline stats toggles). Persisted under
-  // td_sc_breakdown_visible; missing key = visible.
+  // height via its OWN section head (#ov-score-breakdown-head — label +
+  // chevron, the same collapsible-head pattern the AT/dashboard cards
+  // use). Persisted under td_sc_breakdown_visible; missing key = visible.
   var SC_BD_KEY = 'td_sc_breakdown_visible';
   function _scBdVisible() {
     try {
@@ -165,9 +171,9 @@
     try {
       if (!slotEl || typeof slotEl.querySelector !== 'function') return;
       var vis = _scBdVisible();
-      var btn = slotEl.querySelector('.sc-bd-toggle');
+      var head = slotEl.querySelector('#ov-score-breakdown-head');
       var sec = slotEl.querySelector('#ov-score-breakdown');
-      if (btn) btn.setAttribute('aria-checked', vis ? 'true' : 'false');
+      if (head) head.setAttribute('aria-expanded', vis ? 'true' : 'false');
       if (sec) sec.hidden = !vis;
     } catch (_) { /* non-DOM slot (test mock) — skip */ }
   }
@@ -175,10 +181,9 @@
     try {
       if (!slotEl || typeof slotEl.querySelector !== 'function') return;
       _applyBdVisibility(slotEl);
-      var btn = slotEl.querySelector('.sc-bd-toggle');
-      if (btn && typeof btn.addEventListener === 'function') {
-        btn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      var head = slotEl.querySelector('#ov-score-breakdown-head');
+      if (head && typeof head.addEventListener === 'function') {
+        function flipBd() {
           var next = !_scBdVisible();
           try {
             if (typeof window !== 'undefined' && window.localStorage) {
@@ -186,6 +191,17 @@
             }
           } catch (_) { /* storage unavailable — state still applies in-memory */ }
           _applyBdVisibility(slotEl);
+        }
+        head.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          flipBd();
+        });
+        head.addEventListener('keydown', function (ev) {
+          if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+            if (ev.preventDefault) ev.preventDefault();
+            if (ev.stopPropagation) ev.stopPropagation();
+            flipBd();
+          }
         });
       }
     } catch (_) { /* best-effort */ }
@@ -427,36 +443,27 @@
             var wind = typeof c.wind === 'number' ? c.wind : 0;
             var rain = typeof c.rain === 'number' ? c.rain : 0;
             var temp = typeof c.temp === 'number' ? c.temp : 0;
-            // Providers format feels-like as a string ("-8°C") — parse it
-            // so the cold penalty matches the canonical algorithm.
-            var feel;
-            if (typeof c.feel === 'number') feel = c.feel;
-            else if (c.feel != null) {
-              var _swFeel = parseFloat(String(c.feel));
-              feel = isNaN(_swFeel) ? (typeof c.temp === 'number' ? c.temp : 0) : _swFeel;
-            } else feel = typeof c.temp === 'number' ? c.temp : 0;
+            // Providers format feels-like as a string ("-8°C") — the canonical
+            // window.parseFeel helper parses it so the cold penalty matches
+            // the shared algorithm.
+            var feel = window.parseFeel
+              ? window.parseFeel(c.feel, typeof c.temp === 'number' ? c.temp : 0)
+              : (typeof c.feel === 'number' ? c.feel : (typeof c.temp === 'number' ? c.temp : 0));
             var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
             if (wind >= 30) {
-              var windPen = Math.round((wind - 25) * 1.2);
+              var windPen = (typeof window !== 'undefined' && typeof window.computeWindPenalty === 'function')
+                ? window.computeWindPenalty(wind, 30)
+                : Math.max(0, Math.round((wind - 25) * 1.2));
               deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
               totalDed += windPen;
             }
-            // Rain threshold parity (bug 2026-08 audit): the canonical
-            // WX_THRESH.RAIN is 30 — this fallback must never deduct at
-            // 20% (it did) or the widget score would disagree with the
-            // hero ring and the full panel.
             if (rain >= 30) {
-              var rainPen = Math.round(rain / 5);
+              var rainPen = (typeof window !== 'undefined' && typeof window.computeRainPenalty === 'function')
+                ? window.computeRainPenalty(rain, 30)
+                : Math.max(0, Math.round(rain / 5));
               deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
               totalDed += rainPen;
             }
-            // Severity-scaled temp penalties — mirror the canonical
-            // atComputeTripScore (window.atHeatPenalty for heat — a 39° day
-            // used to cost a flat −8 and still read “Well dialed”; the
-            // ladder bites at the red-heatwave level — and
-            // window.atColdPenalty for feels-like cold). Effort-aware like
-            // the canonical (user decision 2026-09): the same 34° is severe
-            // on a hike, manageable on a walk.
             var _swInten = (draft && (draft.intensity === 'low' || draft.intensity === 'mod' || draft.intensity === 'high'))
               ? draft.intensity
               : ((draft && (draft.activity === 'run' || draft.activity === 'cycle')) ? 'high'
@@ -475,7 +482,9 @@
               }
             }
             if (uvi >= 8) {
-              var uvPen = 5;
+              var uvPen = (typeof window !== 'undefined' && typeof window.computeUvPenalty === 'function')
+                ? window.computeUvPenalty(uvi, 8)
+                : 5;
               deductions.push({ icon: '☀️', label: 'UV exposure', val: uvPen, pct: 50 });
               totalDed += uvPen;
             }
@@ -483,13 +492,15 @@
         }
       } catch (_) {}
 
-      // Intensity adjustment
       var intensity = draft.intensity || 'mod';
-      if (intensity === 'high') totalDed += 10;
-      else if (intensity === 'low') totalDed -= 5;
+      totalDed = (typeof window !== 'undefined' && typeof window.applyIntensityAdjustment === 'function')
+        ? window.applyIntensityAdjustment(totalDed, intensity)
+        : (intensity === 'high' ? totalDed + 10 : (intensity === 'low' ? totalDed - 5 : totalDed));
 
       if (hasRealWeather || deductions.length > 0) {
-        score = Math.max(0, Math.min(100, 100 - totalDed));
+        score = (typeof window !== 'undefined' && typeof window.clampScore === 'function')
+          ? window.clampScore(100 - totalDed)
+          : Math.max(0, Math.min(100, 100 - totalDed));
       }
 
       // Fallback to atComputeWeatherScore (same algorithm; mirrors
@@ -676,8 +687,8 @@
 
     // ── Breakdown collapse toggle (user request) ─────────────────────
     // Applies the persisted state (missing key = visible) + wires the
-    // header 📋 switch. Runs last so the section keeps whatever the
-    // render just wrote into it.
+    // section's OWN head toggle (label + chevron). Runs last so the
+    // section keeps whatever the render just wrote into it.
     _wireBdToggle(slotEl);
 
     // ── Card tap → full version in the modal right panel ──────────────

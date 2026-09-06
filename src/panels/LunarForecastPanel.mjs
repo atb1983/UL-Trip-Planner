@@ -81,23 +81,12 @@ function _escJsAttr(s) {
     .replace(/"/g, '&quot;');
 }
 
-// ── Home location helpers (canonical pattern — mirrors FavouritesPanel) ──
+// ── Home location helpers ─────────────────────────────────────────────
 function _readHomeLocation() {
-  try {
-    var store = window.globalLocationStore;
-    if (store && typeof store.getHomeLocationFlat === 'function') {
-      var loc = store.getHomeLocationFlat();
-      if (loc && loc.lat != null) return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
-    }
-  } catch (_) {}
-  try {
-    var raw = window.localStorage && window.localStorage.getItem('td_home_location');
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (parsed && parsed.lat != null) return parsed;
-    }
-  } catch (_) {}
-  return { name: '', lat: null, lon: null };
+  var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+    ? window.globalLocationStore.getHomeLocationFlat()
+    : null;
+  return loc || { name: '', lat: null, lon: null };
 }
 function _hasHomeLocation() {
   var h = _readHomeLocation();

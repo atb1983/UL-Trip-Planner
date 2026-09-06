@@ -104,14 +104,19 @@
 
   function _haversine(lat1, lon1, lat2, lon2) {
     if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+        return Math.round(window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2));
+      }
+    } catch (_) {}
+    // Last-resort inline fallback (same math as RouteUiHelpers.haversineKm).
     var R = 6371;
     var dLat = (lat2 - lat1) * Math.PI / 180;
     var dLon = (lon2 - lon1) * Math.PI / 180;
     var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
       + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
       * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return Math.round(R * c);
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }
 
   /** Returns {lat, lon, name} — all null/empty when no home is set.

@@ -252,7 +252,11 @@ function _fireTimeLabel(atMs) {
   try {
     var d = new Date(atMs);
     var now = new Date();
-    var hhmm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    var hhmm = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+        typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function')
+      ? window.TripTimeAdvisor.TimeFormat.formatClock(d.getTime())
+      : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     var startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     var startOfFireDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     var dayDiff = Math.round((startOfFireDay - startOfToday) / 86400000);

@@ -234,6 +234,13 @@ export function applyTripWindowRule(hazard, window) {
 // ── Human copy (out-of-window note) ─────────────────────────────────────
 
 function _fmtClock(ms) {
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+        typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function') {
+      return window.TripTimeAdvisor.TimeFormat.formatClock(ms);
+    }
+  } catch (_) { /* fallback */ }
   const d = new Date(ms);
   return _pad(d.getHours()) + ':' + _pad(d.getMinutes());
 }

@@ -117,34 +117,45 @@
     var items = _getItems();
     var packed = _getPacked();
 
-    var carryWt = 0, wornWt = 0, consWt = 0, detail = [];
-    for (var i = 0; i < items.length; i++) {
-      var item = items[i];
-      if (!item) continue;
-      var name = item.name || item.item || '';
-      if (!name) continue;
-      if (packed[name] !== true) continue;
-      var wt = item.weight != null ? Number(item.weight) : 0;
-      var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
-      // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
-      // 2 = consumable (server normalizeSheetWeightType); isWorn/isConsumable
-      // booleans are the MissionPlanner plan shape.
-      if (wtType === '1') wtType = 'worn';
-      else if (wtType === '2') wtType = 'consumable';
-      else if (!wtType && item.isWorn === true) wtType = 'worn';
-      else if (!wtType && item.isConsumable === true) wtType = 'consumable';
-      var typeKey = wtType === 'worn' ? 'worn' : wtType === 'consumable' ? 'cons' : 'carry';
-      if (typeKey === 'worn') wornWt += wt;
-      else if (typeKey === 'cons') consWt += wt;
-      else carryWt += wt;
-      detail.push({ name: name, wt: wt, type: typeKey, category: item.category || '' });
-    }
+    var _summary = (window.GearLogicCore && typeof window.GearLogicCore.computePackWeightSummary === 'function')
+      ? window.GearLogicCore.computePackWeightSummary(items, packed)
+      : (function () {
+          var cW = 0, wW = 0, cS = 0, pc = 0;
+          for (var i = 0; i < items.length; i++) {
+            var item = items[i]; if (!item) continue;
+            var name = item.name || item.item || ''; if (!name) continue;
+            if (packed[name] !== true) continue;
+            var wt = item.weight != null ? Number(item.weight) : 0;
+            var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
+            if (wtType === '1') wtType = 'worn'; else if (wtType === '2') wtType = 'consumable';
+            else if (!wtType && item.isWorn === true) wtType = 'worn';
+            else if (!wtType && item.isConsumable === true) wtType = 'consumable';
+            if (wtType === 'worn') wW += wt; else if (wtType === 'consumable') cS += wt; else cW += wt;
+            pc++;
+          }
+          var t = cW + wW + cS, d = t - 5000;
+          return { carryWt: cW, wornWt: wW, consWt: cS, totalWt: t, packedCount: pc, totalCount: items.length, over: Math.max(0, d), delta: d, pct: Math.min(150, Math.round((t / 5000) * 100)) };
+        })();
+    var carryWt = _summary.carryWt, wornWt = _summary.wornWt, consWt = _summary.consWt;
+    var baseWt = _summary.totalWt;
+    var over = _summary.over > 0;
+    var delta = _summary.delta;
+    var pct = _summary.pct;
 
-    var baseWt = carryWt + wornWt + consWt;
-    var targetUl = 5000;
-    var over = baseWt > targetUl;
-    var delta = baseWt - targetUl;
-    var pct = Math.min(150, Math.round((baseWt / targetUl) * 100));
+    var detail = [];
+    for (var di = 0; di < items.length; di++) {
+      var dItem = items[di];
+      if (!dItem) continue;
+      var dName = dItem.name || dItem.item || '';
+      if (!dName) continue;
+      if (packed[dName] !== true) continue;
+      var dWt = dItem.weight != null ? Number(dItem.weight) : 0;
+      var dWtType = (dItem.weightType || dItem.markedAsWeightType || '').toString().toLowerCase();
+      if (dWtType === '1') dWtType = 'worn'; else if (dWtType === '2') dWtType = 'consumable';
+      else if (!dWtType && dItem.isWorn === true) dWtType = 'worn';
+      else if (!dWtType && dItem.isConsumable === true) dWtType = 'consumable';
+      detail.push({ name: dName, wt: dWt, type: dWtType === 'worn' ? 'worn' : dWtType === 'consumable' ? 'cons' : 'carry', category: dItem.category || '' });
+    }
 
     detail.sort(function (a, b) { return b.wt - a.wt; });
     var detailHtml = '';

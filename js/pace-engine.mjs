@@ -103,6 +103,12 @@
 
   // Local haversine (km) — pace-engine stays self-contained.
   function _haversineKm(a, b) {
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+        return window.RouteUiHelpers.haversineKm(a.lat, a.lon, b.lat, b.lon);
+      }
+    } catch (_) {}
+    // Last-resort inline fallback.
     var dLat = (b.lat - a.lat) * Math.PI / 180;
     var dLon = (b.lon - a.lon) * Math.PI / 180;
     var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +

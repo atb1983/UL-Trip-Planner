@@ -197,7 +197,14 @@
   // Local HH:MM clock for the feed's "will notify at" confirmation line.
   function _fmtClockMs(ms) {
     try {
-      return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+          typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
+          typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function') {
+        return window.TripTimeAdvisor.TimeFormat.formatClock(ms);
+      }
+    } catch (_) { /* fallback */ }
+    try {
+      return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     } catch (_) { return ''; }
   }
 

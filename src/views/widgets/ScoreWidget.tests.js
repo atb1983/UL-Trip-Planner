@@ -89,14 +89,6 @@ function buildMockSlot() {
         const initHidden = /^[^>]*\bhidden\b/.test(rest);
         return this._mkNode('#' + id, initHidden);
       }
-      // The breakdown toggle is `class="widget-action-btn sc-bd-toggle"` —
-      // the generic class query below looks for `class="sc-bd-toggle` and
-      // misses it, so the toggle resolves through a dedicated slot (same
-      // pattern as .wt-stats-toggle in WeatherTimelineWidget.tests.js).
-      if (selector === '.sc-bd-toggle') {
-        if (!this._nodesByFp['.sc-bd-toggle']) this._mkNode('.sc-bd-toggle');
-        return this._nodesByFp['.sc-bd-toggle'];
-      }
       const classMatch = /^\.([\w-]+)$/.exec(selector);
       if (classMatch) {
         if (this._innerHTML.indexOf('class="' + classMatch[1]) === -1 && this._innerHTML.indexOf(classMatch[1] + ' ') === -1) return null;
@@ -527,11 +519,11 @@ async function runTests() {
     const chip2 = slot2.querySelector('#ov-score-range');
     t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
   });
-  await tester.group('breakdown collapse toggle: canonical header switch collapses + persists the section', (t) => {
+  await tester.group('breakdown collapse toggle: own section head collapses + persists the section', (t) => {
     // User request: the deductions section can be collapsed to save height.
-    // Canonical .widget-action-btn switch, persisted under
-    // td_sc_breakdown_visible (missing key = visible) — same pattern as the
-    // Forecast trend / timeline stats toggles.
+    // The round header switch is GONE — the section's own head
+    // (#ov-score-breakdown-head, label + chevron) is the toggle, persisted
+    // under td_sc_breakdown_visible (missing key = visible).
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}' } });
     sb.sandbox.window.atComputeTripScore = function () {
       return {
@@ -547,27 +539,28 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
-    const btn = slot.querySelector('.sc-bd-toggle');
-    t.assert(!!btn, 'header toggle button rendered');
-    t.assert(slot._innerHTML.indexOf('sc-bd-toggle') !== -1, 'toggle markup in the template');
-    t.assert(btn.getAttribute('aria-checked') === 'true',
-      'toggle defaults to aria-checked=true (missing key = visible)');
+    const head = slot.querySelector('#ov-score-breakdown-head');
+    t.assert(!!head, 'breakdown section head rendered');
+    t.assert(slot._innerHTML.indexOf('ov-score-breakdown-head') !== -1, 'breakdown head markup in the template');
+    t.assert(slot._innerHTML.indexOf('sc-bd-toggle') === -1, 'old round header switch (📋) removed from the template');
+    t.assert(head.getAttribute('aria-expanded') === 'true',
+      'head defaults to aria-expanded=true (missing key = visible)');
     const sec = slot.querySelector('#ov-score-breakdown');
     t.assert(!!sec && sec.hidden === false, 'breakdown section visible by default');
-    // Click → hides the section, persists '0', flips aria-checked.
+    // Click → hides the section, persists '0', flips aria-expanded.
     const writes = [];
     const store = sb.sandbox.window.localStorage;
     // Record + actually persist so _scBdVisible() observes the new state.
     sb.sandbox.window.localStorage.setItem = function (k, v) { writes.push([k, v]); store[k] = v; };
     sb.sandbox.window.localStorage.getItem = function (k) { return store[k] != null ? store[k] : null; };
-    btn._listeners.click({ stopPropagation: function () {} });
-    t.assert(btn.getAttribute('aria-checked') === 'false', 'aria-checked flips to false when hidden');
+    head._listeners.click({ stopPropagation: function () {} });
+    t.assert(head.getAttribute('aria-expanded') === 'false', 'aria-expanded flips to false when hidden');
     t.assert(sec.hidden === true, 'breakdown section hidden after click');
     t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '0'; }),
       'collapse state persisted as 0');
     // Click again → shows + persists '1'.
-    btn._listeners.click({ stopPropagation: function () {} });
-    t.assert(btn.getAttribute('aria-checked') === 'true', 'aria-checked flips back to true');
+    head._listeners.click({ stopPropagation: function () {} });
+    t.assert(head.getAttribute('aria-expanded') === 'true', 'aria-expanded flips back to true');
     t.assert(sec.hidden === false, 'breakdown section visible again');
     t.assert(writes.some(function (w) { return w[0] === 'td_sc_breakdown_visible' && w[1] === '1'; }),
       'expand state persisted as 1');
@@ -585,10 +578,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountScoreWidget(slot2);
-    const btn2 = slot2.querySelector('.sc-bd-toggle');
+    const head2 = slot2.querySelector('#ov-score-breakdown-head');
     const sec2 = slot2.querySelector('#ov-score-breakdown');
-    t.assert(btn2.getAttribute('aria-checked') === 'false',
-      'remount with persisted hidden applies aria-checked=false');
+    t.assert(head2.getAttribute('aria-expanded') === 'false',
+      'remount with persisted hidden applies aria-expanded=false');
     t.assert(sec2.hidden === true, 'remount with persisted hidden starts collapsed');
   });
 

@@ -233,6 +233,48 @@ async function runTests() {
       'no stale per-chip direct binding remains (would double-log)');
   });
 
+  // Journal polish (user batch): moments first, pitch section, autofill,
+  // tag suggestions, gear delta copy, default-expanded + synced companion.
+  await tester.group('mountJournalWidget: moments-first order, headers, autofill, tags, pitch, gear delta', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+
+    const iMom = html.indexOf('data-sec-key="moments"');
+    const iVibe = html.indexOf('data-sec-key="vibe"');
+    const iAct = html.indexOf('data-sec-key="activity"');
+    t.assert(iMom !== -1 && iMom < iVibe && iVibe < iAct,
+      'Trail Moments renders FIRST (section 1), vibe second, activity third');
+    t.assert(html.indexOf('tint-1-cyan') !== -1 && html.indexOf('tint-2-blue') !== -1 && html.indexOf('tint-3-indigo') !== -1,
+      '1–3 recolored to position (moments cyan, vibe blue, activity indigo)');
+    t.assert(html.indexOf('sec-10') !== -1 && html.indexOf('tint-10-slate') !== -1 && html.indexOf('data-sec-key="pitch"') !== -1,
+      'pitch & camp comfort section renders (sec-10, slate)');
+    t.assert(html.indexOf('jw-autofill-btn') !== -1 && html.indexOf('assets/svg/robot.svg') !== -1,
+      'purple robot Autofill button renders in the top bar');
+    t.assert(html.indexOf('jw-tags-box') !== -1 && html.indexOf('jw-story-badge') !== -1,
+      'story section offers tags UI + status badge');
+    t.assert(html.indexOf('jw-gear-delta-msg') !== -1 && html.indexOf('_gearDeltaMsg') === -1,
+      'gear delta box exposes a live message span');
+    t.assert(html.indexOf('jcard expandable collapsed') === -1,
+      'sections default expanded (no collapsed class in template)');
+    t.assert(html.indexOf('class="chevron" aria-hidden="true">▾</span>') !== -1,
+      'every section header carries the collapse chevron');
+    t.assert(html.indexOf('jw-sleep-row') !== -1, 'sleep row is marked for day-trip gating');
+    t.assert(html.indexOf('moments-count-badge') !== -1 && html.indexOf('sec-1') !== -1 && html.indexOf('sec-9') !== -1,
+      'all 9 core sections still render with ids');
+  });
+
+  await tester.group('JournalWidget.mjs: static source contracts (persist toggles, side-card sync, plugin gates)', (t) => {
+    t.assert(/function _persistCollapseState\(\)/.test(mjsSrc), 'collapse toggles persist per day');
+    t.assert(/CustomEvent\('journal:saved'/.test(mjsSrc), 'editor dispatches journal:saved so the companion side card stays in sync');
+    t.assert(/data-sec-key=\"crew\"/.test(mjsSrc), 'crew section carries semantic key for plugin gating');
+    t.assert(/_journalApplyEditorTweaks\(slotEl/.test(mjsSrc), 'runtime pass applies plugin gates + day-trip sleep removal');
+    t.assert(/_tripIsDayTrip\(/.test(mjsSrc), 'day-trip detection gates the sleep question');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

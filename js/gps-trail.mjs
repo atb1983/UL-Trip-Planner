@@ -33,6 +33,12 @@ var EARTH_RADIUS_M = 6371000;
 /** Great-circle distance in meters (haversine). */
 function haversineM(a, b) {
   if (!a || !b || typeof a.lat !== 'number' || typeof b.lat !== 'number') return NaN;
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+      return window.RouteUiHelpers.haversineKm(a.lat, a.lon, b.lat, b.lon) * 1000;
+    }
+  } catch (_) {}
+  // Last-resort inline fallback.
   var dLat = (b.lat - a.lat) * Math.PI / 180;
   var dLon = (b.lon - a.lon) * Math.PI / 180;
   var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +

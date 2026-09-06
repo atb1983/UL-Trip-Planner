@@ -154,11 +154,16 @@
     } catch (_) { return null; }
   }
 
-  function formatDuration(days) {
-    if (typeof days !== 'number' || days <= 0) return '';
-    if (days < 1) return Math.round(days * 24) + 'h';
-    return days + 'd';
-  }
+  // Duration formatter — delegates to the canonical TripMapPreviewCard.formatDuration
+  // (exposed on window.TripMapPreviewCard) so both components share the same
+  // "2d" / "3h" vocabulary. Falls back to inline logic if the bridge is missing.
+  var formatDuration = (typeof window !== 'undefined' && window.TripMapPreviewCard && typeof window.TripMapPreviewCard.formatDuration === 'function')
+    ? window.TripMapPreviewCard.formatDuration
+    : function (days) {
+        if (typeof days !== 'number' || days <= 0) return '';
+        if (days < 1) return Math.round(days * 24) + 'h';
+        return days + 'd';
+      };
 
   // Trip-type label + icon for the duration chip (mirrors the Trip
   // Designer's tdDurationLabel / type icons so every surface reads the same

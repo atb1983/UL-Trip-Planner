@@ -165,7 +165,62 @@ function sortSleepRules(sleepRules) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 5. Public API — GearLogicCore object
+// 5. Pack weight aggregation
+// ═══════════════════════════════════════════════════════════════════════════
+
+var UL_TARGET_GRAMS = 5000;
+
+/**
+ * Compute pack weight summary from gear items and a packed-status map.
+ *
+ * @param {Array<Object>} items - Gear items (from totalList / window.lastApiResult.totalList)
+ * @param {Object} packedMap - { [itemName]: true } lookup of packed items
+ * @returns {{ carryWt: number, wornWt: number, consWt: number, totalWt: number,
+ *             packedCount: number, totalCount: number, over: number, delta: number, pct: number }}
+ */
+function computePackWeightSummary(items, packedMap) {
+  if (!items || !Array.isArray(items)) {
+    return { carryWt: 0, wornWt: 0, consWt: 0, totalWt: 0, packedCount: 0, totalCount: 0, over: 0, delta: -UL_TARGET_GRAMS, pct: 0 };
+  }
+  var packed = packedMap || {};
+  var carryWt = 0, wornWt = 0, consWt = 0;
+  var packedCount = 0;
+  for (var i = 0; i < items.length; i++) {
+    var item = items[i];
+    if (!item) continue;
+    var name = item.name || item.item || '';
+    if (!name) continue;
+    if (packed[name] !== true) continue;
+    var wt = item.weight != null ? Number(item.weight) : 0;
+    var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
+    if (wtType === '1') wtType = 'worn';
+    else if (wtType === '2') wtType = 'consumable';
+    else if (!wtType && item.isWorn === true) wtType = 'worn';
+    else if (!wtType && item.isConsumable === true) wtType = 'consumable';
+    if (wtType === 'worn') wornWt += wt;
+    else if (wtType === 'consumable') consWt += wt;
+    else carryWt += wt;
+    packedCount++;
+  }
+  var totalWt = carryWt + wornWt + consWt;
+  var delta = totalWt - UL_TARGET_GRAMS;
+  var over = Math.max(0, delta);
+  var pct = Math.min(150, Math.round((totalWt / UL_TARGET_GRAMS) * 100));
+  return {
+    carryWt: carryWt,
+    wornWt: wornWt,
+    consWt: consWt,
+    totalWt: totalWt,
+    packedCount: packedCount,
+    totalCount: items.length,
+    over: over,
+    delta: delta,
+    pct: pct
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 6. Public API — GearLogicCore object
 // ═══════════════════════════════════════════════════════════════════════════
 
 export const GearLogicCore = {
@@ -180,5 +235,16 @@ export const GearLogicCore = {
   // Sort
   sortRules: sortRules,
   sortSleepRules: sortSleepRules,
+
+  // Pack weight
+  computePackWeightSummary: computePackWeightSummary,
 };
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 7. Window bridge — GAS-include consumers access via window.GearLogicCore
+// ═══════════════════════════════════════════════════════════════════════════
+
+if (typeof window !== 'undefined') {
+  window.GearLogicCore = GearLogicCore;
+}
 

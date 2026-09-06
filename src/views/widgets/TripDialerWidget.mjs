@@ -590,18 +590,15 @@ function readPendingPriorityNotes() {
 }
 
 function readHomeBaseName() {
-  if (typeof window === 'undefined' || !window.localStorage) return '';
   try {
-    var name = window.localStorage.getItem('user_location_name');
-    if (name && String(name).trim()) return String(name).trim();
+    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    if (loc && loc.name) return String(loc.name).trim();
   } catch (_) {}
   try {
-    var raw = window.localStorage.getItem('td_home_location');
-    if (raw) {
-      var loc = JSON.parse(raw);
-      var n = (loc && (loc.city || loc.name)) || '';
-      if (String(n).trim()) return String(n).trim();
-    }
+    var name = window.localStorage && window.localStorage.getItem('user_location_name');
+    if (name && String(name).trim()) return String(name).trim();
   } catch (_) {}
   return '';
 }
@@ -850,18 +847,11 @@ function readSavedRoutesSummary() {
 }
 
 function readHomeLocation() {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
-    var name = window.localStorage.getItem('user_location_name');
-    if (name && String(name).trim()) return { name: String(name).trim() };
-    var raw = window.localStorage.getItem('td_home_location');
-    if (raw) {
-      var loc = JSON.parse(raw);
-      var n = (loc && (loc.city || loc.name)) || '';
-      if (String(n).trim()) return { name: String(n).trim() };
-    }
-    var coords = window.localStorage.getItem('user_location_coords');
-    if (coords && String(coords).trim()) return { coords: String(coords).trim() };
+    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
+      ? window.globalLocationStore.getHomeLocationFlat()
+      : null;
+    if (loc && loc.lat != null) return { name: loc.name || '' };
   } catch (_) {}
   return null;
 }

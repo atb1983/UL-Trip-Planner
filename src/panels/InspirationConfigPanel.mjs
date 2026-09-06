@@ -20,27 +20,38 @@
 var INSPIRATION_CONFIG_PANEL_ID = 'inspiration-config';
 
 var _INSPIRATION_SOURCES = [
-  { key: 'celestial',  title: 'Celestial Windows',    icon: '🌌', desc: 'Meteor showers, eclipses, planetary alignments.' },
+  { key: 'celestial',  title: 'Celestial Windows',    icon: '🌌', desc: 'Meteor showers, eclipses, planetary alignments.', requiresPlugin: 'celestial' },
   { key: 'moon',       title: 'Moon Phases',          icon: '🌙', desc: 'New & full moon ideas for dark-sky or night hikes.' },
-  { key: 'favorites',  title: 'Saved Favorites',      icon: '⭐', desc: 'Trips near spots you starred.' },
-  { key: 'discovery',  title: 'Discovered Landmarks', icon: '🛰️', desc: 'New places the engine found nearby.' },
+  { key: 'favorites',  title: 'Saved Favorites',      icon: '⭐', desc: 'Trips near spots you starred.', requiresPlugin: 'locations' },
+  { key: 'discovery',  title: 'Discovered Landmarks', icon: '🛰️', desc: 'New places the engine found nearby.', requiresPlugin: 'locations' },
   { key: 'activities', title: 'Activity Ideas',       icon: '🥾', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
-  { key: 'savedRoutes', title: 'Routes',        icon: '🗺️', desc: 'Revisit routes you drew and saved from the Map panel.' }
+  { key: 'savedRoutes', title: 'Routes',        icon: '🗺️', desc: 'Revisit routes you drew and saved from the Map panel.', requiresPlugin: 'map' }
   // Phase-155b PR-N: 'tips' (Mission Tips) removed from the config list — the
   // dedicated FloatingMissionTips widget manages its own toggle; it was never
   // part of inspSettings either (it checked localStorage.insp_tips directly).
 ];
 
+function _inspirationConfigPluginEnabled(pluginId) {
+  if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+    try { return !!window.globalIsPluginEnabled(pluginId); } catch (_) { return false; }
+  }
+  return typeof localStorage !== 'undefined' && localStorage.getItem('plugin_' + pluginId) !== 'false';
+}
+
 function _inspirationConfigBuildBodyHtml() {
   var rows = _INSPIRATION_SOURCES.map(function (item) {
     var on = localStorage.getItem('insp_' + item.key) !== 'false';
+    var pluginOk = !item.requiresPlugin || _inspirationConfigPluginEnabled(item.requiresPlugin);
+    var disabledAttr = pluginOk ? '' : ' disabled';
+    var disabledHint = pluginOk ? '' : '<div class="insp-cfg-hint">Enable the ' + (item.requiresPlugin || '') + ' plugin to use this source.</div>';
     return ''
-      + '<div class="insp-cfg-row">'
+      + '<div class="insp-cfg-row' + (pluginOk ? '' : ' insp-cfg-row--unavailable') + '">'
       +   '<div class="insp-cfg-body">'
       +     '<div class="insp-cfg-title">' + item.icon + ' ' + item.title + '</div>'
       +     '<div class="insp-cfg-desc">' + item.desc + '</div>'
+      +     disabledHint
       +   '</div>'
-      +   '<button type="button" role="switch" class="pref-switch insp-cfg-switch" data-insp-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"></button>'
+      +   '<button type="button" role="switch" class="pref-switch insp-cfg-switch" data-insp-key="' + item.key + '" aria-checked="' + (on && pluginOk ? 'true' : 'false') + '"' + disabledAttr + '></button>'
       + '</div>';
   }).join('');
 
@@ -59,6 +70,7 @@ function inspirationConfigPanelMount(slotEl) {
 
   slotEl.querySelectorAll('.insp-cfg-switch').forEach(function (cb) {
     cb.addEventListener('click', function () {
+      if (cb.disabled) return;
       var key = cb.getAttribute('data-insp-key');
       var wasOn = cb.getAttribute('aria-checked') === 'true';
       var desired = !wasOn;

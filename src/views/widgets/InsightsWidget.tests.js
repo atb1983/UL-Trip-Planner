@@ -142,6 +142,28 @@ function buildSandbox(opts) {
     atTripRangeLabel: opts.atTripRangeLabel,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal || function() {},
     globalOpenWidgetFullPanel: opts.globalOpenWidgetFullPanel || function() {},
+    parseFeel: function(feel, fallback) {
+      if (typeof feel === 'number') return feel;
+      if (feel == null) return fallback;
+      var parsed = parseFloat(String(feel));
+      return isNaN(parsed) ? fallback : parsed;
+    },
+    _computePitchScore: function(d) {
+      var score = 100;
+      if (d.windSpeed > 25) score -= Math.min(30, (d.windSpeed - 25) * 2);
+      else if (d.windSpeed > 15) score -= 8;
+      if (d.rain > 50) score -= 20;
+      else if (d.rain > 30) score -= 10;
+      else if (d.rain > 15) score -= 4;
+      if (d.moonIllum != null && d.moonIllum > 85) score -= 12;
+      else if (d.moonIllum != null && d.moonIllum > 65) score -= 5;
+      if (d.temp < 0) score -= 15;
+      else if (d.temp < 5) score -= 8;
+      if (d.temp > 36) score -= 22;
+      else if (d.temp > 32) score -= 14;
+      else if (d.temp > 28) score -= 7;
+      return Math.max(15, Math.min(100, Math.round(score)));
+    },
     // TEMPLATE builds through BaseWidget chrome at module load — stub it.
     BaseWidget: {
       header: function(icon, title, badge, o) {
