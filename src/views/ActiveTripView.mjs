@@ -791,7 +791,7 @@ var AT_HERO_TEMPLATE = `
       <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
         <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
         <div class="wx-main">
-          <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°C</span></div>
+          <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="wx-lo"><span class="wx-lo-label">Lo</span> <span data-bind="at-header-wx-lo">--</span>°</span></div>
           <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
           <div class="wx-warn" id="at-hero-wx-warn"></div>
         </div>

@@ -375,18 +375,7 @@ var HERO_TEMPLATE = `
                so every chip row in the app reads the same way. The
                dashboard-* classes keep the status semantics + the .ok /
                .dot / .num modifier styling. -->
-          <span class="trip-chip dashboard-chip dashboard-trip-chip" hidden data-i18n-title="dashboard.tooltip.activeTrip">
-            <span class="dot"></span>
-            <span data-bind="active-trip-chip">Active trip</span>
-          </span>
-          <span class="trip-chip dashboard-chip dashboard-active-duration-chip" hidden data-i18n-title="dashboard.tooltip.tripDuration">
-            <span aria-hidden="true">⏱️</span>
-            <span data-bind="active-trip-duration"></span>
-          </span>
-          <span class="trip-chip dashboard-chip dashboard-active-gear-chip" hidden data-i18n-title="dashboard.tooltip.gearStatus">
-            <span aria-hidden="true">🎒</span>
-            <span data-bind="active-trip-gear"></span>
-          </span>
+
           <!-- Active-trip hero stat badges (user request): when a trip is
                active the dashboard hero mirrors the Active Trip hero's extra
                badges (day · intensity · distance · elevation · BPW · SOS).
@@ -396,7 +385,6 @@ var HERO_TEMPLATE = `
                ActiveTripView.mjs loads before DashboardView.mjs in the shell.
                All start hidden; the active-trip branch reveals the ones with
                real values. -->
-          <span class="trip-chip ha-stat" data-stat="day" hidden data-i18n-title="dashboard.tooltip.statDay"><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
           <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
           <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
           <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
@@ -433,21 +421,6 @@ var HERO_TEMPLATE = `
            before DashboardView.mjs in the shell) can drive it scoped to this
            element. Hidden unless an active trip is present. Sits LEFT of the
            resume-trip button (user request). -->
-      <div class="ha-telemetry-capsule" hidden>
-        <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
-          <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
-          <div class="wx-main">
-            <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°C</span></div>
-            <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
-            <div class="wx-warn" id="at-hero-wx-warn"></div>
-          </div>
-        </div>
-        <div class="ha-telemetry-sep" aria-hidden="true"></div>
-        <span class="ha-timer-stack">
-          <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
-          <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
-        </span>
-      </div>
       <div class="dashboard-hero-actions">
         <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 aria-label="Resume your active trip">
@@ -779,18 +752,6 @@ var _dwCollapsed = {};
 // the bus + storage listeners exactly once — the bus accumulates).
 var _dashPluginRefreshWired = false;
 var _dashPluginToggledUnsub = null;
-// Dashboard hero telemetry-capsule timer: the capsule mirrors the Active
-// Trip hero's countup but must keep TICKING on the dashboard too (it was
-// hydrated once — after a reload the elapsed value froze while the AT
-// view's own interval kept running there). One interval, scoped to the
-// live capsule; self-clears when the capsule leaves the DOM.
-var _dashHeroTimerInterval = null;
-function _dashClearHeroTimer() {
-  if (_dashHeroTimerInterval) {
-    try { clearInterval(_dashHeroTimerInterval); } catch (_) { /* best-effort */ }
-    _dashHeroTimerInterval = null;
-  }
-}
 (function _loadDwCollapse() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -2383,23 +2344,13 @@ function globalMountDashboardView(canvasEl, props) {
   const isEl = function (n) {
     return n && typeof n.querySelector === 'function' && typeof n.setAttribute === 'function';
   };
-  const tripChip = heroRoot.querySelector('.dashboard-trip-chip');
   const distChip = heroRoot.querySelector('.dashboard-dist-chip');
-  const activeDurationChip = heroRoot.querySelector('.dashboard-active-duration-chip');
-  const activeGearChip = heroRoot.querySelector('.dashboard-active-gear-chip');
   const completedChip = heroRoot.querySelector('.dashboard-completed-chip');
   const planCta = heroRoot.querySelector('#dashboard-btn-plan-new');
   // UX1: plan-first button consolidated into plan-new — text changes
   // dynamically via the CTA visibility logic below.
 
   if (atActive) {
-    // Hide the legacy status chips — the canonical trip-summary chip row
-    // (dashboard-trip-chips) already carries location · activity · crew ·
-    // start · duration, so these old chips would only duplicate information.
-    // The "Gear ready" chip is also removed per user request.
-    if (isEl(tripChip)) tripChip.hidden = true;
-    if (isEl(activeDurationChip)) activeDurationChip.hidden = true;
-    if (isEl(activeGearChip)) activeGearChip.hidden = true;
     // Canonical TripSummaryChips mirror (user request): when a trip is active,
     // hydrate the dashboard hero's trip-summary chip row with the SAME draft
     // values the Active Trip hero shows (location · activity · crew · start ·
@@ -2439,6 +2390,9 @@ function globalMountDashboardView(canvasEl, props) {
           var hintEl = heroRoot.querySelector('#dw-chips-hint-text');
           if (hintEl) {
             var hintParts = [];
+            // Day stat
+            var dayNum = atDraft && atDraft.todayDay != null ? atDraft.todayDay : null;
+            if (dayNum != null) hintParts.push('Day ' + dayNum);
             if (tripChipValues.activity) {
               var actLabel = tripChipValues.activity === 'custom'
                 ? (tripChipValues.customActivityName || 'Custom')
@@ -2466,41 +2420,6 @@ function globalMountDashboardView(canvasEl, props) {
       const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
       if (subEl && hero.sub) subEl.textContent = hero.sub;
     } catch (_) { /* best-effort */ }
-    // Telemetry capsule (user request): the dashboard hero mirrors the Active
-    // Trip hero's live capsule (weather + timer) while a trip is in progress.
-    // Hydrated via the shared AT hydrators scoped to the capsule element —
-    // ActiveTripView.mjs loads before DashboardView.mjs in the shell, so its
-    // window.* hooks are available; each call is guarded so the dashboard
-    // never hard-depends on the AT module's include order.
-    const telemetryCapsule = heroRoot.querySelector('.ha-telemetry-capsule');
-    if (telemetryCapsule) {
-      telemetryCapsule.hidden = false;
-      try {
-        if (typeof window.atHydrateHeroWeather === 'function') window.atHydrateHeroWeather(telemetryCapsule, atDraft);
-        if (typeof window.atHydrateHeroTimer === 'function') window.atHydrateHeroTimer(telemetryCapsule);
-        if (typeof window.atWireHeroWeather === 'function') window.atWireHeroWeather(telemetryCapsule);
-      } catch (_) { /* capsule is cosmetic — never block the hero swap */ }
-      // Ticking hero timer (regression fix): the capsule mirrors the AT
-      // hero's 1s countup but previously hydrated ONCE — after a reload
-      // the dashboard showed a frozen elapsed value. Mirror the AT view's
-      // interval scoped to this capsule; it self-clears when the capsule
-      // leaves the DOM (dashboard unmount / hero swap), so no orphan
-      // timer survives a view switch.
-      _dashClearHeroTimer();
-      if (typeof setInterval === 'function') {
-        _dashHeroTimerInterval = setInterval(function () {
-          try {
-            if (!telemetryCapsule || !telemetryCapsule.isConnected) {
-              _dashClearHeroTimer();
-              return;
-            }
-            if (typeof window.atHydrateHeroTimer === 'function') {
-              window.atHydrateHeroTimer(telemetryCapsule);
-            }
-          } catch (_) { _dashClearHeroTimer(); }
-        }, 1000);
-      }
-    }
     // Hero stat badges mirror (user request): hydrate the SAME .ha-stat
     // badges the Active Trip hero shows (day · intensity · distance ·
     // elevation · BPW · SOS) via the shared AT hydrators scoped to the
@@ -2509,8 +2428,6 @@ function globalMountDashboardView(canvasEl, props) {
     // stay hidden (the AT hydrators hide empty stats).
     try {
       if (typeof window.atHydrateHeroStat === 'function') {
-        const dayNum = atDraft && atDraft.todayDay != null ? atDraft.todayDay : 1;
-        window.atHydrateHeroStat(heroRoot, 'day', 'Day ' + dayNum);
         const intensityVal = atDraft && atDraft.intensity ? String(atDraft.intensity) : '';
         window.atHydrateHeroStat(heroRoot, 'intensity', intensityVal
           ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
@@ -2536,9 +2453,6 @@ function globalMountDashboardView(canvasEl, props) {
     const homeChip = document.querySelector('.dashboard-home-chip');
     if (homeChip) homeChip.hidden = true;
   } else {
-    // No active trip — the telemetry capsule has no live data to show.
-    const telemetryCapsule = heroRoot.querySelector('.ha-telemetry-capsule');
-    if (telemetryCapsule) telemetryCapsule.hidden = true;
     // Canonical TripSummaryChips row mirrors the AT hero when a trip is
     // active. Without a draft there's nothing to summarise, so hide the
     // whole row (no placeholder pills).
@@ -2548,9 +2462,6 @@ function globalMountDashboardView(canvasEl, props) {
       var hintEl2 = heroRoot.querySelector('#dw-chips-hint');
       if (hintEl2) hintEl2.hidden = true;
     } catch (_) { /* best-effort */ }
-    if (isEl(tripChip)) tripChip.hidden = true;
-    if (activeDurationChip) activeDurationChip.hidden = true;
-    if (activeGearChip) activeGearChip.hidden = true;
     // Show dist chip only when user has actual stats (not a brand-new user).
     if (distChip) distChip.hidden = (tripsCount === 0 && totalKm === 0);
 
