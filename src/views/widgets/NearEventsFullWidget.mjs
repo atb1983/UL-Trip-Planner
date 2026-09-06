@@ -35,6 +35,10 @@
         '<div id="nef-list" style="display:flex;flex-direction:column;gap:6px;">' +
           '<div style="text-align:center;padding:20px 0;font-size:11px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
         '</div>' +
+        '<div id="nef-obs" style="margin-top:12px;display:none;">' +
+          '<div style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:6px;">Observation targets</div>' +
+          '<div id="nef-obs-list" style="display:flex;flex-direction:column;gap:6px;"></div>' +
+        '</div>' +
       '</div>';
 
     slotEl.innerHTML = html;
@@ -246,6 +250,73 @@
             '</div>';
           }
           listEl.innerHTML = html;
+        }
+      }
+
+      // Observation targets (catalog-based recommendations).
+      var obsContainer = slotEl.querySelector('#nef-obs');
+      var obsListEl2 = slotEl.querySelector('#nef-obs-list');
+      if (obsContainer && obsListEl2) {
+        try {
+          var obsRecs2 = [];
+          if (typeof window !== 'undefined' && window.ObservationMath &&
+              typeof window.ObservationMath.buildObservationRecommendations === 'function') {
+            var loc3 = getLocation();
+            var enriched2 = null;
+            if (typeof window !== 'undefined' && window.AstroEventsService &&
+                typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+              enriched2 = window.AstroEventsService.getEnrichedSkyData(loc3);
+            }
+            obsRecs2 = window.ObservationMath.buildObservationRecommendations({
+              lat: loc3.lat,
+              lon: loc3.lon,
+              preset: 'naked-eye',
+              enriched: enriched2,
+              limit: 5
+            });
+          }
+          if (obsRecs2.length > 0) {
+            obsContainer.style.display = 'block';
+            var obsHtml2 = '';
+            for (var k = 0; k < obsRecs2.length; k++) {
+              var ob2 = obsRecs2[k];
+              var vis2 = ob2.visibilityScore || {};
+              var band2 = vis2.band || 'moderate';
+              var score2 = vis2.score != null ? vis2.score : 0;
+              var typeLabel2 = ob2.type === 'planet' ? 'Planet' : (ob2.type === 'galaxy' ? 'Galaxy' : (ob2.type === 'nebula' ? 'Nebula' : (ob2.type === 'star' ? 'Star' : ob2.type)));
+              var meta2 = [];
+              if (ob2._alt != null) meta2.push('Alt ' + Math.round(ob2._alt) + '°');
+              if (ob2._az != null) meta2.push('Az ' + Math.round(ob2._az) + '°');
+              if (ob2.magnitude != null) meta2.push(ob2.magnitude + ' mag');
+              if (ob2._airmass != null && ob2._airmass < 99) meta2.push('Airmass ' + ob2._airmass.toFixed(1));
+              meta2.push(typeLabel2 + (ob2.constellation ? ' · ' + ob2.constellation : ''));
+              obsHtml2 += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
+                '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + (ob2.emoji || '✨') + '</span>' +
+                '<div style="flex:1;min-width:0;">' +
+                  '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">' +
+                    '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(ob2.displayName || ob2.name) + '</span>' +
+                  '</div>' +
+                  '<div style="font-size:9px;color:var(--text-tertiary,#64748b);line-height:1.4;">' + _esc(meta2.join(' · ')) + '</div>' +
+                  '<div style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;">' +
+                    '<span style="font-size:7.5px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
+                    '<div style="width:36px;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;">' +
+                      '<div style="width:' + score2 + '%;height:100%;border-radius:2px;background:' +
+                        (band2 === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)' :
+                         band2 === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)' :
+                         band2 === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' :
+                         'linear-gradient(90deg,#ef4444,#f87171)') + '"></div>' +
+                    '</div>' +
+                    '<span style="font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right;">' + score2 + '%</span>' +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+            }
+            obsListEl2.innerHTML = obsHtml2;
+          } else {
+            obsContainer.style.display = 'none';
+          }
+        } catch (_) {
+          if (obsContainer) obsContainer.style.display = 'none';
         }
       }
     });

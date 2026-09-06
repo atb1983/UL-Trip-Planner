@@ -287,6 +287,14 @@
     width: 36px;
   }
 
+  /* ── Flow annotation note ── */
+  .op-disclaimer.flow-note {
+    border-top: none;
+    border-left: 2px solid rgba(6,182,212,0.3);
+    border-radius: 0 8px 8px 0;
+    background: rgba(6,182,212,0.04);
+  }
+
   /* ── Sky Map popover ── */
   .op-skymap-trigger {
     padding: 3px 8px;
@@ -435,27 +443,26 @@
     <!-- Controls -->
     <div class="op-full-controls">
       <div class="op-toggle">
-        <button class="op-toggle-btn active" type="button">Now</button>
-        <button class="op-toggle-btn" type="button">Tonight</button>
+        <button class="op-toggle-btn" type="button">Now</button>
+        <button class="op-toggle-btn active" type="button">Tonight</button>
       </div>
       <button class="op-preset active" type="button">Naked eye</button>
       <button class="op-preset" type="button">Binoculars</button>
       <button class="op-preset" type="button">Telescope</button>
     </div>
 
-    <!-- Recommendations -->
+    <!-- Tonight's pick (single source for the dark-window times) -->
     <div class="op-recommendations">
       <div class="op-recommendations-header">
-        <span class="op-recommendations-badge">RECOMMENDATIONS</span>
-        <span class="op-recommendations-title">Selected date: Sunday, 6 September 2026</span>
+        <span class="op-recommendations-badge">TONIGHT'S PICK</span>
+        <span class="op-recommendations-title">Jupiter — best target at 22:06</span>
       </div>
       <div class="op-recommendations-body">
-        At <strong>22:06 local time</strong>, astronomical darkness begins at <strong>21:36 local time</strong>.
-        The reference time is <strong>30 minutes after darkness begins</strong>, so the best targets are chosen for <strong>22:06</strong>.
+        Clear night (12% clouds) with the Moon at 25.9% — planets rank highest.
+        Astronomical dark runs <strong>21:36 – 04:19</strong>; best observing <strong>21:36 – 01:01</strong>.
       </div>
       <div class="op-recommendations-meta">
         <span>🕐 Reference <span class="val">22:06</span></span>
-        <span>🌑 Darkness <span class="val">21:36</span></span>
         <span>📍 London, UK</span>
         <span>📅 6 Sep 2026</span>
       </div>
@@ -487,18 +494,17 @@
             <span>Alt <span class="val">49°</span></span>
             <span>Az <span class="val">124°</span></span>
             <span>Mag <span class="val">-2.5</span></span>
-            <span>Airmass <span class="val">1.3</span></span>
           </div>
           <div class="op-row-visibility">
             <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill excellent" style="width:92%"></div></div>
             <span class="op-visibility-value">92%</span>
           </div>
         </div>
-        <div class="op-row-badge now">Now</div>
         <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
           <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
           <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
         </div>
       </div>
 
@@ -511,48 +517,40 @@
             <span>Alt <span class="val">42°</span></span>
             <span>Az <span class="val">108°</span></span>
             <span>Mag <span class="val">-1.9</span></span>
-            <span>Airmass <span class="val">1.5</span></span>
           </div>
           <div class="op-row-visibility">
             <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:81%"></div></div>
             <span class="op-visibility-value">81%</span>
           </div>
         </div>
-        <div class="op-row-badge now">Now</div>
-        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
           <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-          <div class="op-skymap-divider"></div>
-          <button type="button">📅 <strong>Add to Calendar</strong></button>
-          <button type="button">🔔 <strong>Set Reminder</strong></button>
         </div>
       </div>
 
       <div class="op-row">
-        <div class="op-row-icon planet" style="font-size: 13px;">☿</div>
+        <div class="op-row-icon planet" style="font-size: 13px;">♀</div>
         <div class="op-row-body">
-          <div class="op-row-name">Mercury</div>
+          <div class="op-row-name">Venus</div>
           <div class="op-row-type">Planet</div>
           <div class="op-row-meta">
-            <span>Alt <span class="val">42°</span></span>
-            <span>Az <span class="val">108°</span></span>
-            <span>Mag <span class="val">-1.9</span></span>
-            <span>Airmass <span class="val">1.5</span></span>
+            <span>Alt <span class="val">21°</span></span>
+            <span>Az <span class="val">276°</span></span>
+            <span>Mag <span class="val">-4.6</span></span>
           </div>
           <div class="op-row-visibility">
-            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:81%"></div></div>
-            <span class="op-visibility-value">81%</span>
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill moderate" style="width:63%"></div></div>
+            <span class="op-visibility-value">63%</span>
           </div>
         </div>
-        <div class="op-row-badge now">Now</div>
-        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
           <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-          <div class="op-skymap-divider"></div>
-          <button type="button">📅 <strong>Add to Calendar</strong></button>
-          <button type="button">🔔 <strong>Set Reminder</strong></button>
         </div>
       </div>
 
@@ -565,21 +563,17 @@
             <span>Alt <span class="val">38°</span></span>
             <span>Az <span class="val">132°</span></span>
             <span>Mag <span class="val">-1.5</span></span>
-            <span>Airmass <span class="val">1.6</span></span>
           </div>
           <div class="op-row-visibility">
             <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:76%"></div></div>
             <span class="op-visibility-value">76%</span>
           </div>
         </div>
-        <div class="op-row-badge now">Now</div>
-        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
           <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-          <div class="op-skymap-divider"></div>
-          <button type="button">📅 <strong>Add to Calendar</strong></button>
-          <button type="button">🔔 <strong>Set Reminder</strong></button>
         </div>
       </div>
     </div>
@@ -602,14 +596,11 @@
             <span class="op-visibility-value">58%</span>
           </div>
         </div>
-        <div class="op-row-badge tonight">Tonight</div>
-        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
           <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-          <div class="op-skymap-divider"></div>
-          <button type="button">📅 <strong>Add to Calendar</strong></button>
-          <button type="button">🔔 <strong>Set Reminder</strong></button>
         </div>
       </div>
 
@@ -627,14 +618,11 @@
             <span class="op-visibility-value">95%</span>
           </div>
         </div>
-        <div class="op-row-badge tonight">Tonight</div>
-        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
           <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-          <div class="op-skymap-divider"></div>
-          <button type="button">📅 <strong>Add to Calendar</strong></button>
-          <button type="button">🔔 <strong>Set Reminder</strong></button>
         </div>
       </div>
 
@@ -653,14 +641,11 @@
             <span class="op-visibility-value">54%</span>
           </div>
         </div>
-        <div class="op-row-badge tonight">Tonight</div>
-        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
           <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-          <div class="op-skymap-divider"></div>
-          <button type="button">📅 <strong>Add to Calendar</strong></button>
-          <button type="button">🔔 <strong>Set Reminder</strong></button>
         </div>
       </div>
 
@@ -679,24 +664,12 @@
             <span class="op-visibility-value">38%</span>
           </div>
         </div>
-        <div class="op-row-badge tonight">Tonight</div>
-        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
         <div class="op-skymap-popover">
-          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
           <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
-          <div class="op-skymap-divider"></div>
-          <button type="button">📅 <strong>Add to Calendar</strong></button>
-          <button type="button">🔔 <strong>Set Reminder</strong></button>
         </div>
-      </div>
-    </div>
-
-    <!-- Dark-sky window -->
-    <div class="op-dark-window">
-      <div class="op-dark-window-icon">🌑</div>
-      <div class="op-dark-window-body">
-        <div class="op-dark-window-title">Dark-sky window: 21:36 – 04:19</div>
-        <div class="op-dark-window-sub">Best observing: 21:36 – 01:01 · 6 h 43 min total</div>
       </div>
     </div>
 
@@ -714,7 +687,7 @@
       </div>
     </div>
 
-    <!-- Milky Way -->
+    <!-- Milky Way (core-up time + altitude only; phase/Bortle live in the conditions summary) -->
     <div class="op-conditions">
       <div class="op-conditions-icon">🌌</div>
       <div class="op-conditions-body">
@@ -722,12 +695,21 @@
         <div class="op-conditions-meta">
           <span>🕐 Core up <span class="val">22:06</span></span>
           <span>📐 Alt <span class="val">45°</span></span>
-          <span>🌑 Phase <span class="val">25.9%</span></span>
-          <span>🏙️ Bortle <span class="val">Class 5</span></span>
         </div>
       </div>
     </div>
 
+  </div>
+
+  <div class="mockup-label" style="margin-top: 18px;">Flow — expanded panel</div>
+  <div class="op-disclaimer" style="border-top: none; border-left: 2px solid rgba(6,182,212,0.3); margin: 0 16px 16px; border-radius: 0 8px 8px 0; background: rgba(6,182,212,0.04);">
+    <strong>Tonight's pick</strong> leads with the best target + dark-window times (single source — no duplicate
+    window card below) · <strong>Current conditions</strong> shows clouds / humidity / moon / Bortle once · the
+    grouped lists (<strong>Solar system &amp; bright objects</strong> / <strong>Deep sky</strong>) sort by visibility score
+    within each group · per-row <strong>Sky Map ▾</strong> opens the same 3-link planetarium popover the compact
+    widget uses · <strong>Sun/Moon</strong> and <strong>Milky Way</strong> rows carry only what conditions doesn't already say
+    (rise/set times; core-up time + altitude). Tapping a row opens the existing CelestialOutlookPanel detail
+    subpanel, which already owns calendar export — so the popovers here stay link-only.
   </div>
 
   <script>

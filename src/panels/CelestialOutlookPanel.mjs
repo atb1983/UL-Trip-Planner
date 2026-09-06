@@ -948,6 +948,15 @@ function _celestialPanelBuildBodyHtml(props) {
   var missionCtx = _resolveMissionContext();
   var constells = _celestialVisibleConstellations(missionCtx.lat, new Date(), missionCtx.lon, missionCtx.elevation);
   var visiblePlanets = _celestialVisiblePlanets(missionCtx.lat, missionCtx.lon, new Date(), missionCtx.elevation);
+
+  // Enriched sky payload (IPGeolocation astronomy) for position context.
+  var enrichedSky = null;
+  try {
+    if (typeof window !== 'undefined' && window.AstroEventsService &&
+        typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+      enrichedSky = window.AstroEventsService.getEnrichedSkyData({ lat: missionCtx.lat, lon: missionCtx.lon, name: missionCtx.name || '' });
+    }
+  } catch (_) {}
   // Conjunction events (server/engine-computed planet-planet zero crossings)
   // are intentionally not surfaced in this panel; they rarely fall in the
   // short lookahead and just showed a misleading 0-count chip.
@@ -1139,7 +1148,11 @@ function _celestialPanelBuildBodyHtml(props) {
         + '<span class="cel-hero-spot-body">'
         +   '<span class="cel-hero-spot-label">' + S.t('panel.celestial.nextUp', 'Next Up') + '</span>'
         +   '<span class="cel-hero-spot-name">' + _escCele(nextEv.name) + '</span>'
-        +   (nextEv.date ? '<span class="cel-hero-spot-meta">📅 ' + _escCele(_celSpotlightDateLabel(nextEv.date)) + '</span>' : '')
+        +   '<span class="cel-hero-spot-meta">'
+        +     (nextEv.date ? '📅 ' + _escCele(_celSpotlightDateLabel(nextEv.date)) : '')
+        +     (enrichedSky && enrichedSky.sunAltitude != null ? ' · ☀️ Alt ' + Math.round(enrichedSky.sunAltitude) + '°' : '')
+        +     (enrichedSky && enrichedSky.moon && enrichedSky.moon.altitude != null ? ' · 🌙 Alt ' + Math.round(enrichedSky.moon.altitude) + '°' : '')
+        +   '</span>'
         + '</span>'
         + '<span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="' + (nextEv.date ? nextEv.date.getTime() : '') + '">' + _escCele(nextEvCount) + '</span>'
         + '</div>' : '')

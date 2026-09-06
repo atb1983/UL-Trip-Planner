@@ -1,1 +1,3 @@
-    - Make the header of the widgets (nromal once) that toggle the collapsable/expandable. we have a sharable base widget so perhaps we ca do it there so all the widgets can inherit this feature?. 
+Topbar add a button that toggle´s the night mode. it makes the app mostly dark and red so it is easier to see at night and save battery
+
+review  celestial-outlook-observation planner.md is it sound? upgrade and polish the mockups and make sure we don´t show redundant information and the flow is goodt

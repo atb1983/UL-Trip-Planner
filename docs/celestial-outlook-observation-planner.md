@@ -14,21 +14,38 @@ This document covers the UX proposal, the data architecture, the gaps that still
 
 | PR | Title | Status |
 |---|---|---|
-| PR-NEAR-1 | Observation planner UX + mockups | Proposed |
-| PR-NEAR-2 | Visibility score + enriched sky payload | Proposed |
-| PR-NEAR-3 | Sky Map popover + widget polish | Proposed |
-| PR-NEAR-4 | Docs + mockup alignment | Proposed |
+| PR-NEAR-1 | Observation planner UX + mockups | **Shipped (core)** — obs-target section + magnitude presets live in `NearEventsWidget`; Now/Tonight toggle still pending |
+| PR-NEAR-2 | Visibility score + enriched sky payload | **Shipped** — `ObservationMath.computeVisibilityScore` + `AstroEventsService` `enrichedSky` are implemented and wired |
+| PR-NEAR-3 | Sky Map popover + widget polish | Proposed — popover links, Sun/Moon + Milky Way rows, full-panel polish not yet wired |
+| PR-NEAR-4 | Docs + mockup alignment | In progress (this revision) |
+
+## Implementation status (verified 2026-09)
+
+The proposal was written before parts of it were built. Verified against source:
+
+| Piece | Status | Where |
+|---|---|---|
+| `ObservationCatalog.mjs` (stars, DSOs, planet magnitudes, presets) | ✅ Shipped | `src/services/ObservationCatalog.mjs` |
+| `ObservationMath.mjs` (alt/az, dark window, sun declination, visibility score, recommendations) | ✅ Shipped | `src/services/ObservationMath.mjs` |
+| `enrichedSky` payload (sun/moon position, twilight, night, conditions + Bortle) | ✅ Shipped | `AstroEventsService.mjs` (IPGeolocation parse + `estimateBortleClass`) |
+| `buildObservationRecommendations` ranking | ✅ Shipped | `ObservationMath.mjs` — used by `NearEventsWidget` obs section |
+| Magnitude preset pills in widget header | ✅ Shipped | `NearEventsWidget.mjs` (`ne-obs-preset`) |
+| Per-row visibility score bars | ✅ Shipped | `NearEventsWidget` + `NearEventsFullWidget` |
+| Now / Tonight toggle | ❌ Pending | Widget header has presets only — toggle is the main remaining UX gap |
+| Sky Map popover (external links) | ❌ Pending | Mockups only; detail subpanel already has a planetarium link |
+| Sun/Moon context row + Milky Way row in full panel | ❌ Pending | Mockups only |
+| Best-window computation per target | ⚠️ Partial | `getNextDarkWindow` exists; per-target "Best …" window in rows is mockup-only |
 
 ## Current implementation vs proposed changes
 
 ### What exists today
 
-- `src/views/widgets/NearEventsWidget.mjs` — event-list widget with cinematic hero + next-up row. Shows upcoming celestial events, sun/moon events, and seasonal markers.
-- `src/views/widgets/NearEventsFullWidget.mjs` — full inspector panel rendering the same event list in expanded form.
-- `src/services/AstroEventsService.mjs` — fetches NASA NEOs, astronomy-engine computed events, and IPGeolocation astronomy data. Currently only extracts eclipse flags from IPGeolocation.
+- `src/views/widgets/NearEventsWidget.mjs` — event-list widget with cinematic hero + next-up row. Shows upcoming celestial events, sun/moon events, and seasonal markers, plus the observation-targets section with magnitude presets + per-row visibility bars.
+- `src/views/widgets/NearEventsFullWidget.mjs` — full inspector panel rendering the same event list in expanded form (with visibility score on events).
+- `src/services/AstroEventsService.mjs` — fetches NASA NEOs, astronomy-engine computed events, and IPGeolocation astronomy data. Builds the `enrichedSky` payload (sun/moon position, twilight, night window, conditions, Bortle).
 - `src/services/SkyDataService.mjs` — single source of truth for sunrise/sunset/moon phase/illumination.
-- `src/services/ObservationCatalog.mjs` — static catalog added for the observation planner (bright stars, deep-sky objects, planet magnitudes).
-- `src/services/ObservationMath.mjs` — astronomy-engine wrappers added for the observation planner (planet/sun/moon positions, dark-window computation, visibility score).
+- `src/services/ObservationCatalog.mjs` — static catalog (bright stars, deep-sky objects, planet magnitudes).
+- `src/services/ObservationMath.mjs` — astronomy-engine wrappers (planet/sun/moon positions, dark-window computation, visibility score, ranked recommendations).
 
 ### What is changing
 
@@ -38,11 +55,11 @@ This document covers the UX proposal, the data architecture, the gaps that still
 | Data model | Upcoming events list (eclipses, meteor showers, conjunctions) | Observable targets list filtered by Now/Tonight + magnitude preset |
 | Object metadata | Event name, date, emoji | Altitude, azimuth, magnitude, airmass, visibility score, type, constellation |
 | Controls | Category toggles in config panel | Now/Tonight toggle + Naked eye/Binoculars/Telescope pills inside widget header |
-| Visibility context | None | Conditions summary (clouds, humidity, moon, Bortle) + per-object visibility score |
-| Sun/Moon context | Only as timed events | Dedicated Sun/Moon context row (rise/set/altitude/azimuth) |
-| Milky Way context | Not shown | Milky Way row with core altitude, moon phase, and Bortle class |
+| Visibility context | Per-object visibility bars (shipped) | Conditions summary (clouds, humidity, moon, Bortle) + per-object visibility score — consolidated into one "Current conditions" block (mockup parity) |
+| Sun/Moon context | Only as timed events | Dedicated Sun/Moon context row (rise/set) — no duplication with the widget hero's timed events |
+| Milky Way context | Not shown | Milky Way row with core-up time + altitude only; moon phase + Bortle live in the conditions summary (deduplicated) |
 | External shortcuts | None | Sky Map ▾ popover per object with theskylive.com, NASA Eyes, Stellarium Web |
-| Disclaimers | "Astronomical visibility only. Weather, light pollution and local obstructions are not included." | Removed from mockups; visibility score now reflects weather + light pollution + moon |
+| Disclaimers | "Astronomical visibility only. Weather, light pollution and local obstructions are not included." | Slimmed to a one-liner: the score now reflects weather + light pollution + moon, but local obstructions (trees, buildings) and atmospheric transparency are still NOT included — keep an honest caveat in the full panel footer |
 | Data layer | AstroEventsService returns `events` + `lastUpdated` | AstroEventsService enriches payload with `enrichedSky` (sun/moon positions, twilight, night windows, conditions, Bortle) |
 | Visibility scoring | None | `ObservationMath.computeVisibilityScore()` combines altitude/airmass, weather, light pollution, and moon interference into 0–100% score |
 | Static catalog | None | `ObservationCatalog.mjs` with ~40 bright stars, ~45 deep-sky objects, planet magnitude table, and magnitude presets |
@@ -349,16 +366,16 @@ Tonight dark window: 21:36 – 04:19
 
 ## Open questions
 
-1. Should the Near Events observation mode replace the event-centric view entirely, or live alongside it?
+1. **Should the Near Events observation mode replace the event-centric view entirely, or live alongside it?** — **Resolved: it lives alongside.** The shipped widget already renders the cinematic hero + next-up event row with the observation-targets section below it; the Now/Tonight toggle and magnitude pills switch the target list, never the event hero. No event data is removed.
 2. Do we want additional magnitude presets (e.g., "DSLR / untracked" at ~12 mag)?
 3. Should the static catalog be user-extendable, or fixed at build time?
 
 ## Recommendation
 
 1. Keep the **Near Events** name and widget ID.
-2. Replace the data layer with visibility-centric data from the new catalog + math modules.
-3. Integrate Now/Tonight + magnitude presets directly in the widget header.
-4. Do NOT add a new API key. Re-use `IPGEOLOCATION_KEY` and expand payload parsing.
-5. Add a small static deep-sky/star catalog for v1.
-6. Use astronomy-engine for planet altitude/azimuth; add a small magnitude table.
+2. Data layer is DONE — catalog, math, and `enrichedSky` are shipped and wired; the remaining work is UX wiring, not new services.
+3. Add the **Now/Tonight toggle** to the widget header (the one core control still missing) — magnitude presets are already there.
+4. Do NOT add a new API key. Re-use `IPGEOLOCATION_KEY` (payload parsing already expanded).
+5. Ship the **Sky Map popover** (theskylive / NASA Eyes / Stellarium Web — mockups now consistent across all three surfaces) + the Sun/Moon and Milky Way context rows in the full panel.
+6. Keep the honest one-line caveat (local obstructions / transparency not included) in the full-panel footer.
 7. File planet/DSO provider follow-ups as a separate proposal if live-catalog updates are desired later.
