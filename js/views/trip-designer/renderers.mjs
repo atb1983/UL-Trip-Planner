@@ -785,10 +785,32 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
         var parts = String(s.startDate).split('T');
         iso = parts[0] + 'T' + cleanTime + ':00';
       }
-      var c = resolveCanvas();
-      if (c && typeof tdApplyStartISO === 'function') {
-        tdApplyStartISO(c, iso);
-        showApplyToast(tdI18nFmt(toastKey, toastFallback, { time: cleanTime }));
+      var applyTime = function () {
+        var c = resolveCanvas();
+        if (c && typeof tdApplyStartISO === 'function') {
+          tdApplyStartISO(c, iso);
+          showApplyToast(tdI18nFmt(toastKey, toastFallback, { time: cleanTime }));
+        }
+      };
+      // Confirmation dialog before applying (user request).
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        var isDepart = el.classList.contains('td-env-pill-depart');
+        var confirmTitle = isDepart
+          ? tdResolveBadgeText('designer.env.confirmDepartTitle', 'Apply recommended start time?')
+          : tdResolveBadgeText('designer.env.confirmArriveTitle', 'Apply recommended return time?');
+        var confirmMsg = isDepart
+          ? tdResolveBadgeText('designer.env.confirmDepartMsg', 'Set your trip start to {time}? The departure countdown and all conditions will update.')
+          : tdResolveBadgeText('designer.env.confirmArriveMsg', 'Set your trip return to {time}? The arrival estimate and all conditions will update.');
+        window.globalShowConfirmDialogV2({
+          title: confirmTitle,
+          message: confirmMsg.replace('{time}', cleanTime),
+          confirmLabel: tdResolveBadgeText('designer.env.confirmApply', 'Apply'),
+          cancelLabel: tdResolveBadgeText('designer.action.cancel', 'Cancel'),
+          type: 'info',
+          onConfirm: applyTime
+        });
+      } else {
+        applyTime();
       }
     });
   };
