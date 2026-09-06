@@ -86,7 +86,9 @@
           gear: 'gear',
           summary: 'score',
           journal: 'journal',
-          completed: 'debrief'
+          // Legacy DebriefFull retired (user request): the routed 'summary'
+          // panel is the single right-panel recap for a completed trip.
+          completed: 'summary'
         }[tabId];
         if (modernPanel) {
           try { window.globalShowPanel(modernPanel); } catch (e) { /* compatibility adapter is best-effort */ }
@@ -208,7 +210,9 @@
         gear: 'gear',
         summary: 'score',
         journal: 'journal',
-        completed: 'debrief'
+        // Legacy DebriefFull retired (user request): the routed 'summary'
+        // panel is the single right-panel recap for a completed trip.
+        completed: 'summary'
       };
       if (param === true) {
         try { window.globalShellMode.set('designing'); } catch (e) { /* best-effort compatibility path */ }

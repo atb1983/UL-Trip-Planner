@@ -94,7 +94,12 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'has no ESM import statements for legacy inlining');
     t.assert(/window\.mountJournalWidget\s*=/.test(mjsSrc), 'mount function attached to window.mountJournalWidget');
     t.assert(/WidgetRegistry\.register\('Journal'/.test(mjsSrc), 'registered as Journal in WidgetRegistry');
-    t.assert(mjsSrc.indexOf("else if (typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
+    // Shared finish-preview first (window.atShowFinishPreview), legacy
+    // compact confirm only when the preview didn't open (early/headless) —
+    // a finish action can never silently skip confirmation.
+    t.assert(/atShowFinishPreview\(\{ onFinish: _doFinish \}\)/.test(mjsSrc),
+      'the Complete Trip action opens the shared full-summary preview first');
+    t.assert(mjsSrc.indexOf("else if (!_previewShown && typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
       mjsSrc.indexOf('title: \'Complete Trip\'') !== -1, 'the Complete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
   });
 
@@ -273,6 +278,12 @@ async function runTests() {
     t.assert(/data-sec-key=\"crew\"/.test(mjsSrc), 'crew section carries semantic key for plugin gating');
     t.assert(/_journalApplyEditorTweaks\(slotEl/.test(mjsSrc), 'runtime pass applies plugin gates + day-trip sleep removal');
     t.assert(/_tripIsDayTrip\(/.test(mjsSrc), 'day-trip detection gates the sleep question');
+    t.assert(/function _momentCtx\(/.test(mjsSrc) && /function _momentMetaHtml\(/.test(mjsSrc),
+      'moment location/date context + meta helpers exist');
+    t.assert(/newM = \{ id: _generateId\('mom'\)[^}]*location: ctx\.location/.test(mjsSrc),
+      'logged moments carry the best-effort location + date from trip context');
+    t.assert(/moment-meta/.test(mjsSrc) && /_momentMetaHtml\(m\.location, m\.date\)/.test(mjsSrc),
+      'moment rows render the location/date meta inline');
   });
 
   const ok = tester.report();

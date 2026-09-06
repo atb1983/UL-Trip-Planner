@@ -136,6 +136,16 @@
     + '.ne-hero-tag::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.8)}'
     + '.ne-hero-name{font-family:Sora,sans-serif;font-weight:800;font-size:16px;line-height:1.25;color:var(--text-primary,#f8fafc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.ne-hero-when{position:relative;z-index:2;margin-top:4px;font-size:10px;font-weight:750;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // ── Visibility score (weather + light pollution aware) ──
+    + '.ne-visibility{display:inline-flex;align-items:center;gap:4px;margin-top:6px}'
+    + '.ne-visibility-label{font-size:7.5px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.8px;font-weight:800}'
+    + '.ne-visibility-track{width:44px;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden}'
+    + '.ne-visibility-fill{height:100%;border-radius:2px;transition:width 0.3s ease}'
+    + '.ne-visibility-fill.excellent{background:linear-gradient(90deg,#10b981,#34d399)}'
+    + '.ne-visibility-fill.good{background:linear-gradient(90deg,#22d3ee,#67e8f9)}'
+    + '.ne-visibility-fill.moderate{background:linear-gradient(90deg,#f59e0b,#fbbf24)}'
+    + '.ne-visibility-fill.poor{background:linear-gradient(90deg,#ef4444,#f87171)}'
+    + '.ne-visibility-value{font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right}'
     // ── Next-up card (the single row below the hero) ──
     + '.ne-list{display:flex;flex-direction:column;gap:8px}'
     + '.ne-next{display:flex;align-items:center;gap:11px;padding:9px 11px;background:linear-gradient(105deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius,12px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.04);transition:background 0.18s ease,border-color 0.18s ease,transform 0.18s ease,box-shadow 0.18s ease}'
@@ -190,10 +200,28 @@
           '<div class="ne-hero-tag" data-i18n="widget.nearEvents.mainEvent">Next main event</div>' +
           '<div class="ne-hero-name" data-bind="ne-first-event">--</div>' +
           '<div class="ne-hero-when" data-bind="ne-first-when">--</div>' +
+          '<div class="ne-visibility" data-bind="ne-visibility" style="display:none;">' +
+            '<span class="ne-visibility-label">Visibility</span>' +
+            '<div class="ne-visibility-track"><div class="ne-visibility-fill" style="width:0%"></div></div>' +
+            '<span class="ne-visibility-value">--%</span>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<div class="ne-list" data-bind="ne-list" role="list" aria-live="polite" aria-busy="true">' +
         '<div class="ne-empty ne-loading" data-bind="ne-empty" data-i18n="widget.nearEvents.loading">Loading events…</div>' +
+      '</div>' +
+      '<div class="ne-obs-section" data-bind="ne-obs-section" style="display:none;">' +
+        '<div class="ne-obs-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+          '<span style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);">Observation targets</span>' +
+          '<span class="ne-obs-presets" style="display:flex;gap:4px;">' +
+            '<button class="ne-obs-preset active" data-preset="naked-eye" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);cursor:pointer;">Naked eye</button>' +
+            '<button class="ne-obs-preset" data-preset="binoculars" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;">Binoculars</button>' +
+            '<button class="ne-obs-preset" data-preset="telescope" type="button" style="font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;">Telescope</button>' +
+          '</span>' +
+        '</div>' +
+        '<div class="ne-obs-list" data-bind="ne-obs-list" role="list" style="display:flex;flex-direction:column;gap:6px;">' +
+          '<div class="ne-obs-empty" style="text-align:center;padding:8px;font-size:9px;color:var(--text-tertiary,#64748b);">Loading targets…</div>' +
+        '</div>' +
       '</div>',
       'near-events-widget',
       { labelledBy: 'ne-widget-title' }
@@ -358,6 +386,72 @@
 
   function _eventPriority(type) {
     return CATEGORY_PRIORITY[type] != null ? CATEGORY_PRIORITY[type] : 99;
+  }
+
+  function _renderObservationTargets(slotEl, fetchLoc, preset) {
+    if (!slotEl) return;
+    var obsSectionEl = slotEl.querySelector('[data-bind="ne-obs-section"]');
+    var obsListEl = slotEl.querySelector('[data-bind="ne-obs-list"]');
+    if (!obsSectionEl || !obsListEl) return;
+
+    try {
+      var enriched = null;
+      if (typeof window !== 'undefined' && window.AstroEventsService &&
+          typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+        enriched = window.AstroEventsService.getEnrichedSkyData(fetchLoc);
+      }
+      var recs = [];
+      if (typeof window !== 'undefined' && window.ObservationMath &&
+          typeof window.ObservationMath.buildObservationRecommendations === 'function') {
+        recs = window.ObservationMath.buildObservationRecommendations({
+          lat: fetchLoc.lat,
+          lon: fetchLoc.lon,
+          preset: preset || 'naked-eye',
+          enriched: enriched,
+          limit: 5
+        });
+      }
+      if (recs.length > 0) {
+        obsSectionEl.style.display = 'block';
+        var html = '';
+        for (var i = 0; i < recs.length; i++) {
+          var ob = recs[i];
+          var vis = ob.visibilityScore || {};
+          var band = vis.band || 'moderate';
+          var score = vis.score != null ? vis.score : 0;
+          var typeLabel = ob.type === 'planet' ? 'Planet' : (ob.type === 'galaxy' ? 'Galaxy' : (ob.type === 'nebula' ? 'Nebula' : (ob.type === 'star' ? 'Star' : ob.type)));
+          var meta = [];
+          if (ob._alt != null) meta.push('Alt ' + Math.round(ob._alt) + '°');
+          if (ob._az != null) meta.push('Az ' + Math.round(ob._az) + '°');
+          if (ob.magnitude != null) meta.push(ob.magnitude + ' mag');
+          if (ob._airmass != null && ob._airmass < 99) meta.push('Airmass ' + ob._airmass.toFixed(1));
+          meta.push(typeLabel + (ob.constellation ? ' · ' + ob.constellation : ''));
+          html += '<div class="ne-obs-row" style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px;">' +
+            '<span style="font-size:14px;flex:0 0 auto;">' + (ob.emoji || '✨') + '</span>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(ob.displayName || ob.name) + '</div>' +
+              '<div style="font-size:8px;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(meta.join(' · ')) + '</div>' +
+              '<div style="display:inline-flex;align-items:center;gap:3px;margin-top:2px;">' +
+                '<span style="font-size:7px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
+                '<div style="width:28px;height:2px;background:rgba(255,255,255,0.08);border-radius:1px;overflow:hidden;">' +
+                  '<div style="width:' + score + '%;height:100%;border-radius:1px;background:' +
+                    (band === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)' :
+                     band === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)' :
+                     band === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' :
+                     'linear-gradient(90deg,#ef4444,#f87171)') + '"></div>' +
+                '</div>' +
+                '<span style="font-size:7px;font-weight:800;color:var(--text-secondary,#94a3b8);">' + score + '%</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }
+        obsListEl.innerHTML = html;
+      } else {
+        obsSectionEl.style.display = 'none';
+      }
+    } catch (_) {
+      if (obsSectionEl) obsSectionEl.style.display = 'none';
+    }
   }
 
   // A category is enabled unless the user explicitly disabled it in the
@@ -834,6 +928,42 @@
         miniWhenEls[mw].textContent = mainEvent ? (mainEvent.desc || '') : '';
       }
 
+      // Visibility score (weather + light pollution aware).
+      var visEl = slotEl.querySelector('[data-bind="ne-visibility"]');
+      if (visEl && mainEvent) {
+        try {
+          var enriched = null;
+          if (typeof window !== 'undefined' && window.AstroEventsService &&
+              typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+            enriched = window.AstroEventsService.getEnrichedSkyData(fetchLoc);
+          }
+          var visScore = null;
+          if (enriched && typeof window !== 'undefined' && window.ObservationMath &&
+              typeof window.ObservationMath.computeVisibilityScore === 'function') {
+            var moonAlt = (enriched.moon && typeof enriched.moon.altitude === 'number') ? enriched.moon.altitude : 0;
+            var moonIllum = (enriched.moon && typeof enriched.moon.illumination === 'number') ? enriched.moon.illumination : 0;
+            visScore = window.ObservationMath.computeVisibilityScore({
+              altDeg: 60,
+              cloudCoverPct: (enriched.conditions && typeof enriched.conditions.cloudCoverPct === 'number') ? enriched.conditions.cloudCoverPct : 0,
+              humidityPct: (enriched.conditions && typeof enriched.conditions.humidityPct === 'number') ? enriched.conditions.humidityPct : 0,
+              bortleClass: (enriched.conditions && typeof enriched.conditions.bortleClass === 'number') ? enriched.conditions.bortleClass : 5,
+              moonIllumPct: moonIllum,
+              moonAltDeg: moonAlt
+            });
+          }
+          if (visScore) {
+            visEl.style.display = 'inline-flex';
+            var fillEl = visEl.querySelector('.ne-visibility-fill');
+            var valEl = visEl.querySelector('.ne-visibility-value');
+            if (fillEl) {
+              fillEl.style.width = visScore.score + '%';
+              fillEl.className = 'ne-visibility-fill ' + visScore.band;
+            }
+            if (valEl) valEl.textContent = visScore.score + '%';
+          }
+        } catch (_) {}
+      }
+
       if (listEl) {
         listEl.setAttribute('aria-busy', 'false');
         if (!mainEvent) {
@@ -853,6 +983,70 @@
         } else {
           // Only one event is in the horizon — the hero already shows it.
           listEl.innerHTML = '';
+        }
+      }
+
+      // Observation targets (catalog-based recommendations).
+      var obsSectionEl = slotEl.querySelector('[data-bind="ne-obs-section"]');
+      var obsListEl = slotEl.querySelector('[data-bind="ne-obs-list"]');
+      if (obsSectionEl && obsListEl) {
+        try {
+          var enrichedForObs = null;
+          if (typeof window !== 'undefined' && window.AstroEventsService &&
+              typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+            enrichedForObs = window.AstroEventsService.getEnrichedSkyData(fetchLoc);
+          }
+          var obsRecs = [];
+          if (typeof window !== 'undefined' && window.ObservationMath &&
+              typeof window.ObservationMath.buildObservationRecommendations === 'function') {
+            obsRecs = window.ObservationMath.buildObservationRecommendations({
+              lat: fetchLoc.lat,
+              lon: fetchLoc.lon,
+              preset: 'naked-eye',
+              enriched: enrichedForObs,
+              limit: 5
+            });
+          }
+          if (obsRecs.length > 0) {
+            obsSectionEl.style.display = 'block';
+            var obsHtml = '';
+            for (var oi = 0; oi < obsRecs.length; oi++) {
+              var ob = obsRecs[oi];
+              var vis = ob.visibilityScore || {};
+              var band = vis.band || 'moderate';
+              var score = vis.score != null ? vis.score : 0;
+              var typeLabel = ob.type === 'planet' ? 'Planet' : (ob.type === 'galaxy' ? 'Galaxy' : (ob.type === 'nebula' ? 'Nebula' : (ob.type === 'star' ? 'Star' : ob.type)));
+              var metaParts = [];
+              if (ob._alt != null) metaParts.push('Alt ' + Math.round(ob._alt) + '°');
+              if (ob._az != null) metaParts.push('Az ' + Math.round(ob._az) + '°');
+              if (ob.magnitude != null) metaParts.push(ob.magnitude + ' mag');
+              if (ob._airmass != null && ob._airmass < 99) metaParts.push('Airmass ' + ob._airmass.toFixed(1));
+              metaParts.push(typeLabel + (ob.constellation ? ' · ' + ob.constellation : ''));
+              obsHtml += '<div class="ne-obs-row" style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px;">' +
+                '<span style="font-size:14px;flex:0 0 auto;">' + (ob.emoji || '✨') + '</span>' +
+                '<div style="flex:1;min-width:0;">' +
+                  '<div style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(ob.displayName || ob.name) + '</div>' +
+                  '<div style="font-size:8px;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(metaParts.join(' · ')) + '</div>' +
+                  '<div style="display:inline-flex;align-items:center;gap:3px;margin-top:2px;">' +
+                    '<span style="font-size:7px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
+                    '<div style="width:28px;height:2px;background:rgba(255,255,255,0.08);border-radius:1px;overflow:hidden;">' +
+                      '<div style="width:' + score + '%;height:100%;border-radius:1px;background:' +
+                        (band === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)' :
+                         band === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)' :
+                         band === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' :
+                         'linear-gradient(90deg,#ef4444,#f87171)') + '"></div>' +
+                    '</div>' +
+                    '<span style="font-size:7px;font-weight:800;color:var(--text-secondary,#94a3b8);">' + score + '%</span>' +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+            }
+            obsListEl.innerHTML = obsHtml;
+          } else {
+            obsSectionEl.style.display = 'none';
+          }
+        } catch (_) {
+          if (obsSectionEl) obsSectionEl.style.display = 'none';
         }
       }
       // Hero medal parallax: subtle tilt toward the cursor inside the widget.
@@ -877,6 +1071,27 @@
         slotEl.__neListeners.push({ el: heroEl, type: 'mousemove', fn: moveHandler });
         slotEl.__neListeners.push({ el: heroEl, type: 'mouseleave', fn: leaveHandler });
       }
+      // Observation preset buttons (naked-eye / binoculars / telescope).
+      var presetButtons = slotEl.querySelectorAll('.ne-obs-preset');
+      var currentPreset = 'naked-eye';
+      for (var pi = 0; pi < presetButtons.length; pi++) {
+        (function (btn) {
+          var preset = btn.getAttribute('data-preset') || 'naked-eye';
+          var clickHandler = function () {
+            if (preset === currentPreset) return;
+            currentPreset = preset;
+            for (var pj = 0; pj < presetButtons.length; pj++) {
+              presetButtons[pj].classList.toggle('active', presetButtons[pj] === btn);
+              presetButtons[pj].style.background = presetButtons[pj] === btn ? 'rgba(255,255,255,0.08)' : 'transparent';
+              presetButtons[pj].style.color = presetButtons[pj] === btn ? 'var(--text-secondary,#94a3b8)' : 'var(--text-tertiary,#64748b)';
+            }
+            _renderObservationTargets(slotEl, fetchLoc, currentPreset);
+          };
+          btn.addEventListener('click', clickHandler);
+          slotEl.__neListeners.push({ el: btn, type: 'click', fn: clickHandler });
+        })(presetButtons[pi]);
+      }
+
       // A full render pass completed — record location + locale so a
       // redundant boot re-arrange can skip re-rendering (see the guard
       // above). Locale is included so a language switch re-renders.

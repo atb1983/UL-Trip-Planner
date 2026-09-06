@@ -149,14 +149,24 @@ function readSkyData(t) {
     solarNoon: '—',
     moonrise: '—',
     moonset: '—',
-    moonEmoji: '\ud83c\udf19', // 🌙 default until phase resolves
+    moonEmoji: '\ud83c\udf19',
     stargazingQuality: 0,
     stargazingLabel: '—',
     stargazingColor: 'var(--text-tertiary, #64748b)',
     hasHome: false,
     homeName: '',
     lat: null,
-    lon: null
+    lon: null,
+    nightStart: '—',
+    nightEnd: '—',
+    isNight: null,
+    moonAltitude: null,
+    moonAzimuth: null,
+    sunAltitude: null,
+    sunAzimuth: null,
+    cloudCoverPct: null,
+    humidityPct: null,
+    bortleClass: null
   };
 
   var home = readHomeLocation();
@@ -181,6 +191,42 @@ function readSkyData(t) {
           if (times.moonIllum) out.moonIllum = times.moonIllum;
           if (times.moonrise) out.moonrise = times.moonrise;
           if (times.moonset) out.moonset = times.moonset;
+        }
+      }
+    }
+  } catch (_) {}
+
+  // Source 1b: AstroEventsService enriched sky payload (IPGeolocation astronomy).
+  // Fills twilight, night, and positional fields that getSunTimes() does not expose.
+  try {
+    if (typeof window !== 'undefined') {
+      var svc2 = window.AstroEventsService;
+      if (svc2 && typeof svc2.getEnrichedSkyData === 'function') {
+        var enriched = svc2.getEnrichedSkyData();
+        if (enriched) {
+          if (enriched.twilight) {
+            if (enriched.twilight.astronomical && out.nightStart === '—') out.nightStart = enriched.twilight.astronomical;
+            if (enriched.twilight.nautical && out.dusk === '—') out.dusk = enriched.twilight.nautical;
+            if (enriched.twilight.civil && out.dawn === '—') out.dawn = enriched.twilight.civil;
+          }
+          if (enriched.night) {
+            if (enriched.night.start && out.nightStart === '—') out.nightStart = enriched.night.start;
+            if (enriched.night.end && out.nightEnd === '—') out.nightEnd = enriched.night.end;
+            if (typeof enriched.night.isNight === 'boolean') out.isNight = enriched.night.isNight;
+          }
+          if (enriched.moon) {
+            if (enriched.moon.phase && out.moonPhase === '—') out.moonPhase = enriched.moon.phase;
+            if (typeof enriched.moon.illumination === 'number' && !out.moonIllum) out.moonIllum = enriched.moon.illumination;
+            if (enriched.moon.altitude != null) out.moonAltitude = enriched.moon.altitude;
+            if (enriched.moon.azimuth != null) out.moonAzimuth = enriched.moon.azimuth;
+          }
+          if (enriched.sunAltitude != null) out.sunAltitude = enriched.sunAltitude;
+          if (enriched.sunAzimuth != null) out.sunAzimuth = enriched.sunAzimuth;
+          if (enriched.conditions) {
+            if (typeof enriched.conditions.cloudCoverPct === 'number') out.cloudCoverPct = enriched.conditions.cloudCoverPct;
+            if (typeof enriched.conditions.humidityPct === 'number') out.humidityPct = enriched.conditions.humidityPct;
+            if (typeof enriched.conditions.bortleClass === 'number') out.bortleClass = enriched.conditions.bortleClass;
+          }
         }
       }
     }

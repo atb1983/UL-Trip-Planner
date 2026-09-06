@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Near Events Widget — Observation Mode Mockup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b1024;
+    color: #f8fafc;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    padding: 24px;
+    min-height: 100vh;
+  }
+  .mockup-container {
+    max-width: 420px;
+    margin: 0 auto;
+  }
+  .mockup-label {
+    font-size: 11px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+
+  /* ── Mini preview (collapsed) ── */
+  .ne-mini {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    background: linear-gradient(105deg, rgba(6,182,212,0.10), rgba(255,255,255,0.03));
+    margin-bottom: 10px;
+  }
+  .ne-mini-visual {
+    width: 32px; height: 32px; flex: 0 0 32px;
+    border-radius: 10px; font-size: 16px;
+    background: rgba(6,182,212,0.16);
+    border: 1px solid rgba(6,182,212,0.4);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ne-mini-body { flex: 1; min-width: 0; }
+  .ne-mini-title {
+    font-size: 10.5px; font-weight: 800; color: #f8fafc;
+    line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ne-mini-sub {
+    font-size: 9px; color: #64748b;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* ── Hero ── */
+  .ne-hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 18px;
+    border: 1px solid rgba(6,182,212,0.35);
+    background: linear-gradient(150deg, #0b1024 0%, #131c3d 52%, #0d1526 100%);
+    overflow: hidden;
+    margin-bottom: 10px;
+    min-height: 118px;
+  }
+  .ne-hero-scene {
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  }
+  .ne-hero-stars {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.9), transparent),
+      radial-gradient(1px 1px at 65% 20%, rgba(255,255,255,0.7), transparent),
+      radial-gradient(1.5px 1.5px at 82% 55%, rgba(255,255,255,0.6), transparent),
+      radial-gradient(1px 1px at 38% 75%, rgba(255,255,255,0.5), transparent),
+      radial-gradient(1px 1px at 12% 62%, rgba(255,255,255,0.5), transparent);
+  }
+  .ne-hero-content {
+    position: relative; z-index: 2; flex: 1; min-width: 0;
+  }
+  .ne-hero-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 8px; font-weight: 850; letter-spacing: 1.4px;
+    text-transform: uppercase; color: #a78bfa; margin-bottom: 5px;
+  }
+  .ne-hero-tag::before {
+    content: ""; width: 5px; height: 5px; border-radius: 50%;
+    background: #06b6d4; box-shadow: 0 0 8px rgba(6,182,212,0.8);
+  }
+  .ne-hero-name {
+    font-family: 'Sora', sans-serif; font-weight: 800; font-size: 16px;
+    line-height: 1.25; color: #f8fafc;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ne-hero-meta {
+    margin-top: 4px; font-size: 10px; font-weight: 750; color: #94a3b8;
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .ne-hero-meta span {
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .ne-medal {
+    position: relative; z-index: 2;
+    display: flex; align-items: center; justify-content: center;
+    width: 56px; height: 56px; flex-shrink: 0;
+    border-radius: 17px; font-size: 27px;
+    background: rgba(6,182,212,0.18);
+    border: 1px solid rgba(6,182,212,0.5);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 22px rgba(6,182,212,0.35);
+  }
+
+  /* ── Now / Tonight toggle ── */
+  .ne-toggle {
+    display: flex;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 3px;
+    margin-bottom: 10px;
+  }
+  .ne-toggle-btn {
+    flex: 1;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .ne-toggle-btn.active {
+    background: rgba(6,182,212,0.18);
+    color: #f8fafc;
+    box-shadow: 0 0 12px rgba(6,182,212,0.15);
+  }
+
+  /* ── Magnitude preset pills ── */
+  .ne-presets {
+    display: flex; gap: 6px; margin-bottom: 10px;
+  }
+  .ne-preset {
+    padding: 4px 10px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 999px;
+    background: rgba(255,255,255,0.03);
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .ne-preset.active {
+    background: rgba(6,182,212,0.15);
+    border-color: rgba(6,182,212,0.4);
+    color: #f8fafc;
+  }
+
+  /* ── Next-up row ── */
+  .ne-next {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 11px;
+    background: linear-gradient(105deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+  }
+  .ne-next-tile {
+    width: 38px; height: 38px; flex-shrink: 0;
+    border-radius: 12px; font-size: 18px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.045);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ne-next-body { flex: 1; min-width: 0; }
+  .ne-next-kicker {
+    font-size: 7.5px; font-weight: 850; letter-spacing: 1.2px;
+    text-transform: uppercase; color: #64748b; margin-bottom: 2px;
+  }
+  .ne-next-name {
+    font-size: 11px; font-weight: 800; color: #f8fafc;
+    font-family: 'Sora', sans-serif; line-height: 1.3;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ne-next-meta {
+    font-size: 9px; color: #94a3b8; margin-top: 1px;
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .ne-next-meta span {
+    display: inline-flex; align-items: center; gap: 2px;
+  }
+
+  /* ── Disclaimer ── */
+  .ne-disclaimer {
+    font-size: 9px;
+    color: #64748b;
+    line-height: 1.5;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-left: 2px solid rgba(6,182,212,0.3);
+    background: rgba(6,182,212,0.04);
+    border-radius: 0 8px 8px 0;
+  }
+
+  /* ── Altitude bar ── */
+  .alt-bar {
+    display: flex; align-items: center; gap: 4px;
+  }
+  .alt-bar-track {
+    width: 40px; height: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .alt-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #06b6d4, #22d3ee);
+    border-radius: 2px;
+  }
+
+  /* ── Section divider ── */
+  .ne-section {
+    font-size: 9px; font-weight: 850; letter-spacing: 1.2px;
+    text-transform: uppercase; color: #64748b;
+    margin: 12px 0 6px;
+  }
+
+  /* ── Visibility score ── */
+  .ne-visibility {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 4px;
+  }
+  .ne-visibility-label {
+    font-size: 7.5px; color: #64748b; text-transform: uppercase;
+    letter-spacing: 0.8px; font-weight: 800;
+  }
+  .ne-visibility-track {
+    width: 44px; height: 3px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .ne-visibility-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+  .ne-visibility-fill.excellent { background: linear-gradient(90deg, #10b981, #34d399); }
+  .ne-visibility-fill.good { background: linear-gradient(90deg, #22d3ee, #67e8f9); }
+  .ne-visibility-fill.moderate { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .ne-visibility-fill.poor { background: linear-gradient(90deg, #ef4444, #f87171); }
+  .ne-visibility-value {
+    font-size: 8px; font-weight: 800; color: #94a3b8;
+    min-width: 22px; text-align: right;
+  }
+
+  /* ── Sky Map popover ── */
+  .ne-skymap-trigger {
+    padding: 3px 8px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .ne-skymap-trigger:hover {
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.35);
+    color: #f8fafc;
+  }
+  .ne-skymap-popover {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 50;
+    min-width: 180px;
+    padding: 8px;
+    background: rgba(15,23,42,0.98);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .ne-skymap-trigger.open .ne-skymap-popover {
+    display: block;
+  }
+  .ne-skymap-popover a {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background 0.12s ease;
+  }
+  .ne-skymap-popover a:hover {
+    background: rgba(255,255,255,0.06);
+    color: #f8fafc;
+  }
+  .ne-skymap-popover a strong {
+    color: #22d3ee;
+    font-weight: 800;
+  }
+  .ne-skymap-popover .ne-skymap-divider {
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+    margin: 4px 6px;
+  }
+  .ne-skymap-popover button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background 0.12s ease;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+  }
+  .ne-skymap-popover button:hover {
+    background: rgba(255,255,255,0.06);
+    color: #f8fafc;
+  }
+  .ne-skymap-popover button strong {
+    color: #22d3ee;
+    font-weight: 800;
+  }
+</style>
+</head>
+<body>
+<div class="mockup-container">
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- MINI WIDGET (collapsed)                                        -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="mockup-label">Mini Widget (collapsed)</div>
+  <div class="ne-mini">
+    <div class="ne-mini-visual">🪐</div>
+    <div class="ne-mini-body">
+      <div class="ne-mini-title">Jupiter · Alt 49°</div>
+      <div class="ne-mini-sub">Best: 22:15–00:45 · -2.5 mag</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- EXPANDED WIDGET                                                 -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="mockup-label" style="margin-top: 18px;">Expanded Widget — integrated controls</div>
+
+  <!-- Widget header with built-in toggle + presets -->
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-size: 18px;">🔭</span>
+      <span style="font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: #f8fafc;">Near Events</span>
+    </div>
+    <div class="ne-toggle" style="margin-bottom: 0; flex: 0 0 auto;">
+      <button class="ne-toggle-btn active" type="button">Now</button>
+      <button class="ne-toggle-btn" type="button">Tonight</button>
+    </div>
+  </div>
+
+  <!-- Magnitude presets -->
+  <div class="ne-presets">
+    <button class="ne-preset active" type="button">Naked eye</button>
+    <button class="ne-preset" type="button">Binoculars</button>
+    <button class="ne-preset" type="button">Telescope</button>
+  </div>
+
+  <!-- Hero: best current object -->
+  <div class="ne-hero">
+    <div class="ne-hero-scene"><div class="ne-hero-stars"></div></div>
+    <div class="ne-medal">🪐</div>
+    <div class="ne-hero-content">
+      <div class="ne-hero-tag">Best now</div>
+      <div class="ne-hero-name">Jupiter</div>
+      <div class="ne-hero-meta">
+        <span>Alt 49°</span>
+        <span>·</span>
+        <span>Az 124°</span>
+        <span>·</span>
+        <span>-2.5 mag</span>
+        <span>·</span>
+        <span>Airmass 1.3</span>
+      </div>
+      <div class="ne-visibility">
+        <span class="ne-visibility-label">Visibility</span>
+        <div class="ne-visibility-track"><div class="ne-visibility-fill excellent" style="width:92%"></div></div>
+        <span class="ne-visibility-value">92%</span>
+      </div>
+      <button class="ne-skymap-trigger" type="button">Open ▾</button>
+      <div class="ne-skymap-popover">
+        <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+        <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="ne-skymap-divider"></div>
+        <button type="button">📅 <strong>Add to Calendar</strong></button>
+        <button type="button">🔔 <strong>Set Reminder</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Next up row -->
+  <div class="ne-next">
+    <div class="ne-next-tile">☿</div>
+    <div class="ne-next-body">
+      <div class="ne-next-kicker">Next up</div>
+      <div class="ne-next-name">Mercury</div>
+      <div class="ne-next-meta">
+        <span>Alt 42°</span>
+        <span>·</span>
+        <span>-1.9 mag</span>
+        <span>·</span>
+        <span>Rises 05:42</span>
+      </div>
+      <div class="ne-visibility">
+        <span class="ne-visibility-label">Visibility</span>
+        <div class="ne-visibility-track"><div class="ne-visibility-fill good" style="width:81%"></div></div>
+        <span class="ne-visibility-value">81%</span>
+      </div>
+      <button class="ne-skymap-trigger" type="button">Open ▾</button>
+      <div class="ne-skymap-popover">
+        <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+        <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="ne-skymap-divider"></div>
+        <button type="button">📅 <strong>Add to Calendar</strong></button>
+        <button type="button">🔔 <strong>Set Reminder</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- TONIGHT VIEW (alternative state)                                -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="mockup-label" style="margin-top: 24px;">Tonight view — same widget, different data</div>
+
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-size: 18px;">🔭</span>
+      <span style="font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: #f8fafc;">Near Events</span>
+    </div>
+    <div class="ne-toggle" style="margin-bottom: 0; flex: 0 0 auto;">
+      <button class="ne-toggle-btn" type="button">Now</button>
+      <button class="ne-toggle-btn active" type="button">Tonight</button>
+    </div>
+  </div>
+
+  <div class="ne-presets">
+    <button class="ne-preset active" type="button">Naked eye</button>
+    <button class="ne-preset" type="button">Binoculars</button>
+    <button class="ne-preset" type="button">Telescope</button>
+  </div>
+
+  <div class="ne-hero" style="border-color: rgba(167,139,250,0.35);">
+    <div class="ne-hero-scene"><div class="ne-hero-stars"></div></div>
+    <div class="ne-medal" style="background: rgba(167,139,250,0.18); border-color: rgba(167,139,250,0.5); box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 22px rgba(167,139,250,0.35);">✨</div>
+    <div class="ne-hero-content">
+      <div class="ne-hero-tag">Best tonight</div>
+      <div class="ne-hero-name">M31 · Andromeda Galaxy</div>
+      <div class="ne-hero-meta">
+        <span>Alt 62°</span>
+        <span>·</span>
+        <span>3.4 mag</span>
+        <span>·</span>
+        <span>190′</span>
+        <span>·</span>
+        <span>Best 22:00–02:00</span>
+      </div>
+      <div class="ne-visibility">
+        <span class="ne-visibility-label">Visibility</span>
+        <div class="ne-visibility-track"><div class="ne-visibility-fill moderate" style="width:58%"></div></div>
+        <span class="ne-visibility-value">58%</span>
+      </div>
+      <button class="ne-skymap-trigger" type="button">Open ▾</button>
+      <div class="ne-skymap-popover">
+        <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+        <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="ne-skymap-divider"></div>
+        <button type="button">📅 <strong>Add to Calendar</strong></button>
+        <button type="button">🔔 <strong>Set Reminder</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ne-next">
+    <div class="ne-next-tile">🌙</div>
+    <div class="ne-next-body">
+      <div class="ne-next-kicker">Next up</div>
+      <div class="ne-next-name">M42 · Orion Nebula</div>
+      <div class="ne-next-meta">
+        <span>Alt 55°</span>
+        <span>·</span>
+        <span>4.0 mag</span>
+        <span>·</span>
+        <span>85′</span>
+        <span>·</span>
+        <span>Best 23:00–01:00</span>
+      </div>
+      <div class="ne-visibility">
+        <span class="ne-visibility-label">Visibility</span>
+        <div class="ne-visibility-track"><div class="ne-visibility-fill moderate" style="width:52%"></div></div>
+        <span class="ne-visibility-value">52%</span>
+      </div>
+      <button class="ne-skymap-trigger" type="button">Open ▾</button>
+      <div class="ne-skymap-popover">
+        <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+        <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+        <div class="ne-skymap-divider"></div>
+        <button type="button">📅 <strong>Add to Calendar</strong></button>
+        <button type="button">🔔 <strong>Set Reminder</strong></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.querySelectorAll('.ne-skymap-trigger').forEach(function(btn) {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        document.querySelectorAll('.ne-skymap-trigger.open').forEach(function(open) {
+          if (open !== btn) open.classList.remove('open');
+        });
+        btn.classList.toggle('open');
+      });
+    });
+    document.addEventListener('click', function() {
+      document.querySelectorAll('.ne-skymap-trigger.open').forEach(function(open) {
+        open.classList.remove('open');
+      });
+    });
+  </script>
+</body>
+</html>

@@ -320,7 +320,7 @@ function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {  
   // identical to the inline version for every pattern this codebase uses:
   // <?!= include ?>, <?!= expr ?>, <?= expr ?> (with typeof guards inside
   // ternaries). Function name + signature preserved so all existing
-  // callers (showAstroEventsDialog, globalOpenBucketListModal, the static-
+  // callers (globalOpenBucketListModal, the static-
   // render Express routes) keep working unchanged.
   return renderTemplateImpl(filename, templateVars, _callStack);
 }
@@ -1880,122 +1880,8 @@ try {
       globalThis.getGearLogicHtml = getGearLogicHtml;
     }
 
-    // 6) showAstroEventsDialog — Phase 15: converted from the Phase 14
-    //    safety-net stub to a real server-side implementation. Still
-    //    guarded by `typeof context.showAstroEventsDialog !== 'function'`
-    //    so a future contributor can override it via a real `.js` classic
-    //    script (matching the pattern the other safety-net stubs use to
-    //    yield to a real implementation when one lands).
-    //
-    //    Allowlisted in server/rpc-schemas.js line ~117 as `permissive`.
-    //    Called from the global_menu 'astro' case (src/controllers/ModalsController.html:34-39 +
-    //    public/modals.html:54-59) and from src/views/EnvironmentView.html:104
-    //    / public/environment.html:124. All observed call sites fire
-    //    `globalOpenLazyModal('astro', '🔭 CELESTIAL OUTLOOK',
-    //     () => window.API.rpc('showAstroEventsDialog'), 'astro_default')`
-    //    — i.e. 0 args. Permissive schema accepts any args, so we forward
-    //    `(locationInfo, mode, forceRefresh)` through to the presenter
-    //    for future callers that want to override the location / force
-    //    a refresh (e.g. a refresh button inside the dialog).
-    //
-    //    Arc (real impl):
-    //      a) AstroEventsPresenter.getForecast(locationInfo, mode,
-    //         forceRefresh) — Phase 5 MIGRATED_FILES loaded
-    //         src/presenters/AstroEventsPresenter.mjs and mirrored it onto context. The
-    //         presenter internally reads its location from
-    //         getLastMissionState(), which today is a Phase-6 stub
-    //         returning empty defaults. So `forecast.location` falls back
-    //         to "Current Location" and `forecast.coords` falls back to
-    //         Madrid coords (lat:40.41, lon:-3.70) — same fallback path
-    //         the client-side presenter already exercises when no
-    //         mission is loaded.
-    //      b) renderTemplate('src/views/AstroEventsDialog', { initialLocation,
-    //         weatherMode, initialCoords, events }) — renderTemplate is
-    //         a function declaration at the top of server.js, so we close
-    //         over it inside this startServer() scope. The dashboard
-    //         dialog's window.onload reads those four vars via
-    //         AstroOutlook.init(), so pre-populating them here lets the
-    //         dialog render directly without falling through to its
-    //         `getAstroEventsData` fallback RPC (which is a SEPARATE
-    //         allowlist gap — no server-side impl either, not in this
-    //         fix's scope).
-    //       — The dialog builds external "Sky Map" URLs from
-    //         `this.config.coords.lat`/`lon`. We must NOT inject
-    //         `{ lat: null, lon: null }` if coords are missing — the
-    //         dialog would build NaN URLs and render broken <a>'s.
-    //         We mirror the presenter's internal Madrid default
-    //         (40.41, -3.70) for consistency so the user always sees
-    //         a usable link from the fallback path.
-    //      c) If the forecast comes back empty / errored, or
-    //         renderTemplate itself throws, fall through to a small
-    //         inline placeholder so the user sees a graceful "no events"
-    //         panel instead of the dialog firing its fallback RPC into a
-    //         500.
-    //       — The catch path deliberately does NOT include `e.message`
-    //         in the user-visible HTML (internal errors can leak file
-    //         paths / stack hints). The detail is kept in `console.warn`
-    //         where an operator can read it. The graceful-error branch
-    //         for `forecast.error` DOES include `forecast.message`
-    //         because that path originates from the presenter's own
-    //         formatted error (a domain-meaningful message, not a raw
-    //         stack trace).
-    if (typeof context.showAstroEventsDialog !== 'function') {
-      // Mirror the presenter's internal default for the location-query chain.
-      // The dialog uses `this.config.coords.lat`/`lon` to build external
-      // Sky-Map URLs, so we must inject real numbers (not null) when the
-      // presenter falls back to its "Current Location" branch.
-      const DEFAULT_COORDS = { lat: 40.41, lon: -3.70 };
-      const escapeHtml = (s) => String(s || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
-      const renderErrorHtml = (msg) => [
-        '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
-          '<div style="font-size:44px; margin-bottom:16px;">🔭</div>',
-          '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Celestial Outlook</h3>',
-          '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
-            msg,
-          '</p>',
-          '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 15 &middot; real server-side impl</p>',
-        '</div>'
-      ].join('');
-      const showAstroEventsDialog = async (locationInfo = null, mode = null, forceRefresh = false) => {
-        try {
-          // getForecast is a sync function in src/presenters/AstroEventsPresenter.mjs
-          // (no `async` keyword) — AstroEventsService.fetchEvents
-          // returns synchronously through the GAS-shimmed UrlFetchApp
-          // chain. We don't `await` since doing so would just wrap the
-          // value in a microtask-resolved Promise; harmless either
-          // way, but no-`await` is one fewer microtask per request.
-          const forecast = context.AstroEventsPresenter.getForecast(locationInfo, mode, forceRefresh) || { events: [] };
-          if (forecast.error || !Array.isArray(forecast.events) || forecast.events.length === 0) {
-            // Graceful placeholder — keeps the lazy-modal swap working
-            // when there's no data to render. Avoids the dialog firing
-            // its `getAstroEventsData` fallback RPC, which has no server-
-            // side impl and would 500.
-            bootLog('ASTRO', `[Phase 15] showAstroEventsDialog: ${forecast.error ? 'errored' : 'no events'} — serving placeholder`);
-            return renderErrorHtml(
-              forecast.error
-                ? 'Could not load celestial events: ' + escapeHtml(forecast.message || 'unknown error')
-                : 'No upcoming celestial events for the current location.'
-            );
-          }
-          return renderTemplate('src/views/AstroEventsDialog', {
-            initialLocation: forecast.location || 'Current Location',
-            weatherMode: forecast.weatherMode || 'live',
-            initialCoords: forecast.coords || DEFAULT_COORDS,
-            events: forecast.events
-          });
-        } catch (e) {
-          console.warn('[Phase 15] showAstroEventsDialog render failed:', e.message);
-          // Deliberately generic — internal errors can leak file paths
-          // / Mongo hostnames etc. Detail is in the console.warn above.
-          return renderErrorHtml('Could not load celestial events. Please try again.');
-        }
-      };
-      context.showAstroEventsDialog = showAstroEventsDialog;
-      globalThis.showAstroEventsDialog = showAstroEventsDialog;
-    }
-
     // 6b) getAstroEventsData — Phase 132 PR-N: server-side impl for the
-    //    template's fallback RPC. The AstroEventsDialog template calls
+    //    template's fallback RPC. The CelestialOutlookPanel template calls
     //    this.api.rpc('getAstroEventsData', ...) when initialEvents is
     //    empty or missing. Previously had no server impl (schema-only)
     //    and 500'd. Returns the same data shape as getForecast so the
@@ -2101,7 +1987,7 @@ try {
 
     // 7) showLunarPhaseDialog — Phase 16: converted from the Phase-14
     //    safety-net stub to a real server-side implementation, mirroring
-    //    the Phase-15 showAstroEventsDialog pattern.
+    //    the Phase-16 lunar pattern.
     //
     //    Allowlisted in server/rpc-schemas.js line ~118 as `permissive`.
     //    Called from the global_menu 'lunar' case (src/controllers/ModalsController.html:42-48 +
@@ -2154,7 +2040,7 @@ try {
         try {
           // getLunarForecastData is sync (no async keyword) — its
           // memo cache is a synchronous in-process Map. Same no-`await`
-          // rationale as the showAstroEventsDialog comment.
+          // rationale as the no-await lunar comment.
           const forecast = context.LunarPhasePresenter.getLunarForecastData(locationInfo, mode) || { forecast: [] };
           if (forecast.error || !Array.isArray(forecast.forecast)) {
             // Cold path that should never trigger — the presenter

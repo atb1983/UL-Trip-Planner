@@ -72,10 +72,21 @@ const vm = require('vm');
 // assignments at the bottom of ActiveTripView.mjs). Tests then read
 // the identifiers directly from the sandbox object.
 
+// Mirrors server/legacy/template-strip-helpers.mjs stripEsmKeywords: the
+// build inlines .mjs includes into classic <script> blocks by dropping
+// `import` lines entirely and stripping the `export ` prefix. The sandbox
+// must do the same or module imports (e.g. calculations.mjs importing
+// isPluginEnabled from state.mjs) crash vm.runInContext.
+function stripEsm(src) {
+  return src.split('\n').filter(function (line) {
+    return !/^\s*import\b/.test(line);
+  }).join('\n').replace(/^\s*export\s+/gm, '');
+}
+
 function runOrchestratorInSandbox(customWindow) {
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   // Strip ES `export` keywords for vm.runInContext (we don't use ESM in tests).
-  const cleaned = src.replace(/^\s*export\s+/gm, '');
+  const cleaned = stripEsm(src);
   const sandboxWindow = customWindow || makeDefaultSandboxWindow();
   const sandbox = {
     window: sandboxWindow,
@@ -88,13 +99,21 @@ function runOrchestratorInSandbox(customWindow) {
   // AT_CANVAS_TEMPLATE reads window.TripMapPreviewCard.TEMPLATE at
   // module-eval time (the card mounts in the AT side column).
   const mapCardSrc = fs.readFileSync(__dirname + '/../components/TripMapPreviewCard.mjs', 'utf8');
-  vm.runInContext(mapCardSrc.replace(/^\s*export\s+/gm, ''), sandbox);
+  vm.runInContext(stripEsm(mapCardSrc), sandbox);
+  // Extracted active-trip modules (state, calculations) load BEFORE the
+  // view in index-shell.html — calculations.mjs owns the canonical
+  // window.parseFeel seam the view now calls, so the harness must mirror
+  // the include order or every weather hydrate throws.
+  const atStateSrc = fs.readFileSync(__dirname + '/active-trip/state.mjs', 'utf8');
+  vm.runInContext(stripEsm(atStateSrc), sandbox);
+  const atCalcSrc = fs.readFileSync(__dirname + '/active-trip/calculations.mjs', 'utf8');
+  vm.runInContext(stripEsm(atCalcSrc), sandbox);
   // Canonical trip-summary chips (TripSummaryChips.mjs) load BEFORE
   // ActiveTripView.mjs the same way: AT_TRIP_CHIPS_MARKUP interpolates
   // window.TripSummaryChips.CHIP_TEMPLATE at module-eval time, and
   // atSyncTripChips hydrates the row through it.
   const chipsSrc = fs.readFileSync(__dirname + '/../components/TripSummaryChips.mjs', 'utf8');
-  vm.runInContext(chipsSrc.replace(/^\s*export\s+/gm, ''), sandbox);
+  vm.runInContext(stripEsm(chipsSrc), sandbox);
   vm.runInContext(cleaned, sandbox);
   return sandbox;
 }
@@ -207,7 +226,7 @@ function makeDefaultDocumentStub() {
           if (m) return makeSynCard(m[1]);
           // Generic stub: nested querySelector returns null so stepper/hero
           // child lookups (e.g. .ha-sb chips) no-op instead of throwing.
-          return { _sel: sel, innerHTML: '', value: '', textContent: '', addEventListener: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, children: [], classList: { add: function() {}, remove: function() {}, contains: function() { return false; }, toggle: function() {} }, getAttribute: function() { return null; }, setAttribute: function() {}, contains: function() { return false; } };
+          return { _sel: sel, innerHTML: '', value: '', textContent: '', style: {}, addEventListener: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, children: [], classList: { add: function() {}, remove: function() {}, contains: function() { return false; }, toggle: function() {} }, getAttribute: function() { return null; }, setAttribute: function() {}, contains: function() { return false; } };
         },
         querySelectorAll: function (sel) {
           const m = sel && sel.match(/data-card-id="([^"]+)"/);
@@ -3675,6 +3694,8 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
       contains: function (c) { return addedClasses.indexOf(c) !== -1; }
     },
     setAttribute: function () {},
+    removeAttribute: function () {},
+    style: {},
     querySelector: function (sel) {
       if (sel === '.deploy-label') return { set textContent(v) { labels.push(v); } };
       if (sel === '.deploy-icon') return { set textContent(v) {} };
@@ -4694,6 +4715,8 @@ tester.group('Group 24-E — CONFIRM FORECAST label + tap confirms and advances 
   const btn = {
     classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
     setAttribute: function () {},
+    removeAttribute: function () {},
+    style: {},
     querySelector: function (sel) {
       if (sel === '.deploy-label') return { set textContent(v) { labels.push(v); } };
       if (sel === '.deploy-icon') return { set textContent(v) {} };
@@ -8989,6 +9012,101 @@ tester.group('Group 24-D10 — 0/N gear CTA requires explicit confirmation', fun
     'items packed → tap proceeds directly without the confirmation modal');
 });
 
+// ─── Group 33-C3e: Brief (weather) chip tap opens the review-hazards dialog ──
+// User request: while the trip is pre-deploy and serious (red) hazards still
+// need acknowledging, the Brief chip carries the warn-red "Review hazards"
+// state line — tapping the chip must surface the same review-hazards dialog
+// the warn-red hero CTA opens (not just navigate to the briefing panel).
+// The dialog opens AFTER the normal step navigation + deploy-row sync so the
+// step chrome never drifts; tapping any OTHER chip (or the weather chip once
+// hazards are acknowledged) must NOT open it.
+tester.group('Group 33-C3e — Brief weather chip tap opens the review-hazards dialog while red hazards need acknowledging', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const dialogOpts = [];
+  sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogOpts.push(opts); };
+  sandbox.window.globalShowToast = function () {};
+  sandbox.window.globalShowPanel = function () {};
+  sandbox.window.atClearActiveTripState();
+  // Spring + high-intensity Sierra hike → the canonical derivation yields a
+  // red (high) winds hazard + a med advisory (same deterministic seed as
+  // Group 40b2).
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' }));
+
+  // Minimal deploy-row + stepper harness (same shape as Group 33-C3) so the
+  // full chip-click delegate (layout + deploy-row hydrate + step chrome)
+  // runs against the same mocks those groups exercise.
+  const deployBtn = {
+    style: { display: '' },
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {},
+    removeAttribute: function () {},
+    addEventListener: function () {},
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) {} };
+      if (sel === '.deploy-icon') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  const wxCta = { style: { display: 'none' }, classList: { add: function () {}, remove: function () {}, contains: function () { return false; } }, querySelector: function () { return null; } };
+  const gearCta = { style: { display: 'none' }, classList: { add: function () {}, remove: function () {}, contains: function () { return false; } }, querySelector: function () { return null; } };
+  let stepClickHandler = null;
+  const stepper = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    addEventListener: function (type, fn) { if (type === 'click') stepClickHandler = fn; },
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-deploy-btn') return deployBtn;
+      if (sel === '#at-confirm-weather-cta') return wxCta;
+      if (sel === '#at-confirm-gear-cta') return gearCta;
+      if (sel === '#at-rm-stepper') return stepper;
+      return null;
+    },
+  };
+  sandbox.window.atWireStepper(canvas);
+  function clickStep(step) {
+    const chip = {
+      getAttribute: function (n) { return n === 'data-rm-step' ? step : null; },
+      closest: function () { return chip; },
+    };
+    stepClickHandler({ target: chip });
+  }
+
+  // 1. Red hazards unacknowledged → tapping the Brief chip opens the dialog.
+  clickStep('weather');
+  tester.assert(dialogOpts.length === 1,
+    'Brief chip tap with red hazards pending opens the review-hazards dialog (got ' + dialogOpts.length + ' opens)');
+  tester.assert(!!dialogOpts[0] && /Review serious hazards/i.test(dialogOpts[0].title || ''),
+    'dialog title identifies the serious-hazard review (got "' + (dialogOpts[0] && dialogOpts[0].title) + '")');
+  tester.assert(!!dialogOpts[0] && Array.isArray(dialogOpts[0].items) && dialogOpts[0].items.length >= 1,
+    'dialog lists the hazard items (got ' + (dialogOpts[0] && dialogOpts[0].items ? dialogOpts[0].items.length : 'none') + ')');
+
+  // 2. A NON-weather chip tap never opens the hazard dialog — only the Brief
+  //    chip carries that affordance (navigation still runs for the chip).
+  clickStep('start');
+  tester.assert(dialogOpts.length === 1,
+    'non-Brief chip tap does not open the review dialog (got ' + dialogOpts.length + ' opens)');
+
+  // 3. Once the hazards are acknowledged (+ fingerprint matches) the Brief
+  //    chip returns to plain navigation — no dialog re-opens on tap.
+  const acked = sandbox.window.atLoadConfirmState();
+  acked.hazardsAcknowledged = true;
+  acked.hazardFingerprint = (typeof sandbox.atHazardFingerprint === 'function') ? sandbox.atHazardFingerprint() : '';
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(acked));
+  // The chip delegate prefers the in-memory confirm state when present, so
+  // mirror the acknowledged state onto the module global (same as a real
+  // Acknowledge & Continue flow via atSaveConfirmState).
+  sandbox.tdTripConfirmState = acked;
+  clickStep('weather');
+  tester.assert(dialogOpts.length === 1,
+    'acknowledged hazards → Brief chip tap navigates without re-opening the dialog (got ' + dialogOpts.length + ' opens)');
+});
+
 // ─── Group 33-C4: advisories surface on the weather step STATE line ──
 // User request: the weather pill must NOT show a double warning — the old
 // #rm-step-weather-warn 🚩 chip was removed, and the step-state line is the
@@ -10223,6 +10341,292 @@ tester.group('Group 36d — coords-only trip archives with an activity title + f
   var namedLogs = namedRaw ? JSON.parse(namedRaw) : [];
   tester.assert(namedLogs[0] && namedLogs[0].title === 'Sierra' && namedLogs[0].locationName === 'Sierra',
     'named origin keeps its name as title + locationName (got "' + (namedLogs[0] && namedLogs[0].title) + '")');
+});
+
+// ─── Group 36e: finish-preview composes the SAME entry the archive writes ──
+// User request: the finish confirmation must preview the trip summary as it
+// will be recorded. The preview composes via atComposeArchiveEntry (the same
+// builder the finish archive persists), so what the user previews before
+// completing is byte-for-byte the entry Trip Details shows after finish — one
+// builder, one shape.
+tester.group('Group 36e — finish preview entry equals the archived entry', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  // SkyDataService stub: the archive entry must embed the SAME lunar phase
+  // the briefing computed (user request — summaries show plugin info).
+  sb.window.SkyDataService = {
+    computeMoonPhaseForDate: function () {
+      return { phaseName: 'Waxing Gibbous', illumination: 82, fraction: 0.62 };
+    }
+  };
+  // Weather stub: a real live payload makes atComputeTripScore return a
+  // REAL number, which the archive entry must snapshot (user request — the
+  // finished page showed NO score; the ring only renders from a persisted
+  // value). No stub → score:null → nothing persisted (honest no-forecast
+  // state), which the non-number path asserts below.
+  sb.window.__tdWeatherService = {
+    getWeatherData: function () {
+      return { current: { temp: 18, feel: '14°C', wind: 8, uvi: 3, rain: 10, condition: 'Clouds' } };
+    },
+  };
+  sb.window.globalIsPluginEnabled = function () { return true; };
+  // Seed a realistic live trip: draft facts + per-day journal + quick notes.
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'mod', crew: 'solo', durationDays: 2, distance: 14.2, ascent: 820, tripName: 'Whitney Loop' }));
+  sb.window.localStorage.setItem('td_active_trip_journal',
+    JSON.stringify({ version: 1, tripName: 'Whitney Loop', days: { D0: { moments: [{ text: 'Summit!', time: '10:00' }], notes: 'clear skies' }, D1: { moments: [] } } }));
+  sb.window.localStorage.setItem('td_active_trip_journal_notes',
+    JSON.stringify([{ id: 'n1', text: 'Bear sighting', mood: 4 }]));
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' }));
+
+  const preview = sb.window.atComposeFinishEntry();
+  tester.assert(!!preview && preview.title === 'Whitney Loop',
+    'preview entry carries the user trip name (got ' + (preview && preview.title) + ')');
+  tester.assert(preview && preview.distance === 14.2 && preview.ascent === 820 && preview.durationDays === 2,
+    'preview entry copies the real draft facts (distance/ascent/days)');
+  tester.assert(preview && preview.days && preview.days.D0 && Array.isArray(preview.days.D0.moments) && preview.days.D0.moments.length === 1,
+    'preview entry embeds the live per-day journal (moments survive)');
+  tester.assert(preview && Array.isArray(preview.quickNotes) && preview.quickNotes.length === 1,
+    'preview entry embeds the quick notes');
+  tester.assert(preview && preview.lunarPhase && preview.lunarPhase.phaseName === 'Waxing Gibbous' && preview.lunarPhase.illumination === 82,
+    'preview entry embeds the lunar phase snapshot (phase + illumination) — got ' + JSON.stringify(preview && preview.lunarPhase));
+  tester.assert(preview && typeof preview.score === 'number' && preview.score >= 0 && preview.score <= 100,
+    'preview entry snapshots the REAL trip score (got ' + (preview && preview.score) + ' — the finished page ring needs it persisted)');
+
+  // Finish the trip — the archive must persist the SAME content the preview
+  // composed (single source of truth for the summary).
+  sb.window.globalFinishMission();
+  const archived = sb.window.atReadLatestArchivedTrip();
+  tester.assert(!!archived, 'finish archives a history entry');
+  tester.assert(archived && archived.score === preview.score,
+    'archived score matches the preview score (one score, one source)');
+  function pick(e) {
+    var o = {};
+    ['title', 'activity', 'locationName', 'distance', 'ascent', 'durationDays'].forEach(function (k) {
+      if (e && e[k] !== undefined) o[k] = e[k];
+    });
+    if (e && e.days) o.days = e.days;
+    if (e && e.quickNotes) o.quickNotes = e.quickNotes;
+    return JSON.stringify(o);
+  }
+  tester.assert(pick(archived) === pick(preview),
+    'archived summary content matches the pre-finish preview content (one builder, one shape)');
+});
+
+// ─── Group 36f: finish-preview modal opens full-summary + Cancel/Complete ──
+// User request: before completing a trip the confirmation is a FULL modal
+// preview of the trip summary (not a one-line dialog). Cancel closes without
+// finishing; Complete runs the caller's finish steps exactly once. A fake
+// document drives the modal (window.mountJournalFull is absent in this
+// sandbox, so the canonical compact fallback fills the body).
+tester.group('Group 36f — finish preview modal: full summary, Cancel leaves the trip, Complete finishes', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'mod', crew: 'solo', durationDays: 2, distance: 14.2, ascent: 820 }));
+  sandboxWindow.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' }));
+  const sb = runOrchestratorInSandbox(sandboxWindow);
+
+  // Minimal DOM: createElement elements whose innerHTML setter registers
+  // id="..." children (so #at-fp-host / #at-fp-cancel / #at-fp-confirm
+  // resolve through querySelector), with a click/keydown dispatch bus + a
+  // removeChild that marks removal (the modal's cleanup path).
+  const els = {};
+  function mkEl(tag) {
+    const handlers = {};
+    const el = {
+      _tag: tag, _cls: [], children: [], _attrs: {}, style: {}, _removed: false, _html: '',
+      set innerHTML(v) {
+        el._html = String(v);
+        const re = /id="([^"]+)"/g;
+        let m;
+        while ((m = re.exec(el._html))) {
+          // Fresh element per open so each modal run wires its own handlers
+          // (id-registry keyed lookups stay current).
+          els[m[1]] = mkEl('auto');
+          els[m[1]]._attrs.id = m[1];
+        }
+      },
+      get innerHTML() { return el._html; },
+      classList: {
+        add: function (c) { if (el._cls.indexOf(c) === -1) el._cls.push(c); },
+        remove: function () {}, contains: function (c) { return el._cls.indexOf(c) !== -1; }, toggle: function () {}
+      },
+      setAttribute: function (n, v) { el._attrs[n] = String(v); if (n === 'id') els[v] = el; },
+      getAttribute: function (n) { return el._attrs[n] != null ? el._attrs[n] : null; },
+      addEventListener: function (t, fn) { (handlers[t] = handlers[t] || []).push(fn); },
+      dispatch: function (t, ev) { (handlers[t] || []).forEach(function (fn) { fn(ev || { target: el }); }); },
+      appendChild: function (c) { el.children.push(c); c.parentNode = el; if (c._attrs && c._attrs.id) els[c._attrs.id] = c; },
+      removeChild: function (c) {
+        const i = el.children.indexOf(c);
+        if (i !== -1) el.children.splice(i, 1);
+        c._removed = true;
+        return c;
+      },
+      remove: function () { el._removed = true; },
+      focus: function () {},
+      querySelector: function (sel) {
+        const mm = sel && sel.match(/^#([A-Za-z0-9_-]+)$/);
+        return mm ? (els[mm[1]] || null) : null;
+      },
+      querySelectorAll: function () { return []; }
+    };
+    return el;
+  }
+  const doc = { addEventListener: function () {}, removeEventListener: function () {}, activeElement: null };
+  doc.createElement = mkEl;
+  doc.getElementById = function (id) { return els[id] || null; };
+  doc.body = mkEl('body');
+
+  let finishCalls = 0;
+  function lastOverlay() { return doc.body.children[doc.body.children.length - 1] || null; }
+
+  const opened = sb.window.atShowFinishPreview({
+    doc: doc,
+    onFinish: function () { finishCalls++; }
+  });
+  tester.assert(opened === true, 'atShowFinishPreview opens the full-summary modal on a real DOM');
+  tester.assert(!!els['at-fp-host'] && els['at-fp-host'].innerHTML.length > 0,
+    'modal body renders summary content into #at-fp-host');
+  tester.assert(!!els['at-fp-confirm'] && !!els['at-fp-cancel'],
+    'modal footer renders the Complete + Cancel actions');
+  const overlay1 = lastOverlay();
+  tester.assert(!!overlay1 && /at-fp-card/.test((overlay1.children[0] && overlay1.children[0].className) || ''),
+    'modal card is mounted inside the overlay');
+
+  // Cancel → modal closes, the trip is NOT finished.
+  els['at-fp-cancel'].dispatch('click');
+  tester.assert(finishCalls === 0, 'Cancel closes without finishing (calls: ' + finishCalls + ')');
+  tester.assert(!!overlay1 && overlay1._removed === true, 'Cancel removes the modal overlay');
+
+  // Re-open → Escape also cancels (never finishes).
+  const opened2 = sb.window.atShowFinishPreview({
+    doc: doc,
+    onFinish: function () { finishCalls++; }
+  });
+  tester.assert(opened2 === true, 'modal reopens after cancel');
+  const overlay2 = lastOverlay();
+  overlay2.dispatch('keydown', { key: 'Escape', keyCode: 27, preventDefault: function () {} });
+  tester.assert(finishCalls === 0, 'Escape cancels the preview without finishing');
+  tester.assert(overlay2._removed === true, 'Escape removes the modal overlay');
+
+  // Re-open again → Complete runs the finish steps exactly once.
+  const opened3 = sb.window.atShowFinishPreview({
+    doc: doc,
+    onFinish: function () { finishCalls++; }
+  });
+  tester.assert(opened3 === true, 'modal reopens a third time');
+  els['at-fp-confirm'].dispatch('click');
+  tester.assert(finishCalls === 1, 'Complete runs the finish steps exactly once (calls: ' + finishCalls + ')');
+  tester.assert(lastOverlay() === null || lastOverlay()._removed === true,
+    'Complete removes the modal overlay before finishing');
+});
+
+// ─── Group 36g: finish-preview host lookup works in a REAL-DOM-shaped doc ──
+// Bug regression: atShowFinishPreview resolved #at-fp-host BEFORE appending
+// the card to the overlay, so a real browser (where querySelector only sees
+// attached descendants and getElementById only sees document children)
+// found no host → the modal returned false → the legacy one-line "Complete
+// Trip" confirm appeared without the summary. The older fake-DOM stub
+// registered ids in a global registry regardless of attachment, masking the
+// ordering bug. This stub resolves ids only through the ACTUAL child tree,
+// so the pre-append lookup MUST fail unless the code appends first.
+tester.group('Group 36g — finish preview opens on a real-DOM-shaped document (host found after append)', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'mod', crew: 'solo', durationDays: 2, distance: 14.2, ascent: 820 }));
+  sandboxWindow.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' }));
+  const sb = runOrchestratorInSandbox(sandboxWindow);
+
+  // Strict tree-based fake DOM: querySelector walks the real child/descendant
+  // tree (ids only resolve once the element is appended), innerHTML parses
+  // id="..." children into the element's own children array.
+  function mkStrictEl(tag) {
+    const handlers = {};
+    const el = {
+      _tag: tag, _cls: [], children: [], _attrs: {}, style: {}, _removed: false, _html: '', parentNode: null,
+      get innerHTML() { return el._html; },
+      set innerHTML(v) {
+        el._html = String(v);
+        el.children = [];
+        const re = /id="([^"]+)"/g;
+        let m;
+        while ((m = re.exec(el._html))) {
+          const kid = mkStrictEl('auto');
+          kid._attrs.id = m[1];
+          kid.parentNode = el;
+          el.children.push(kid);
+        }
+      },
+      classList: {
+        add: function (c) { if (el._cls.indexOf(c) === -1) el._cls.push(c); },
+        remove: function () {}, contains: function (c) { return el._cls.indexOf(c) !== -1; }, toggle: function () {}
+      },
+      setAttribute: function (n, v) { el._attrs[n] = String(v); },
+      getAttribute: function (n) { return el._attrs[n] != null ? el._attrs[n] : null; },
+      addEventListener: function (t, fn) { (handlers[t] = handlers[t] || []).push(fn); },
+      dispatch: function (t, ev) { (handlers[t] || []).forEach(function (fn) { fn(ev || { target: el }); }); },
+      appendChild: function (c) { el.children.push(c); c.parentNode = el; return c; },
+      removeChild: function (c) {
+        const i = el.children.indexOf(c);
+        if (i !== -1) el.children.splice(i, 1);
+        c._removed = true;
+        return c;
+      },
+      remove: function () { el._removed = true; },
+      focus: function () {},
+      querySelector: function (sel) {
+        const mm = sel && sel.match(/^#([A-Za-z0-9_-]+)$/);
+        if (!mm) return null;
+        const id = mm[1];
+        for (let i = 0; i < el.children.length; i++) {
+          const c = el.children[i];
+          if (c._attrs && c._attrs.id === id) return c;
+          const deep = c.querySelector(sel);
+          if (deep) return deep;
+        }
+        return null;
+      },
+      querySelectorAll: function () { return []; }
+    };
+    return el;
+  }
+  const doc = { addEventListener: function () {}, removeEventListener: function () {}, activeElement: null };
+  doc.createElement = mkStrictEl;
+  doc.getElementById = function (id) {
+    function walk(el) {
+      if (el._attrs && el._attrs.id === id) return el;
+      for (let i = 0; i < el.children.length; i++) {
+        const f = walk(el.children[i]);
+        if (f) return f;
+      }
+      return null;
+    }
+    return doc.body ? walk(doc.body) : null;
+  };
+  doc.body = mkStrictEl('body');
+
+  let finishCalls = 0;
+  const opened = sb.window.atShowFinishPreview({
+    doc: doc,
+    onFinish: function () { finishCalls++; }
+  });
+  tester.assert(opened === true,
+    'real-DOM-shaped doc: atShowFinishPreview OPENS the full summary modal (was silently falling back to the legacy confirm)');
+  tester.assert(finishCalls === 0, 'modal open does not finish the trip');
+  // The host must be reachable INSIDE the attached card (tree-resolved).
+  const overlay = doc.body.children[doc.body.children.length - 1] || null;
+  tester.assert(!!overlay && overlay.children.length >= 1, 'overlay attached to body with the card inside');
+  const host = overlay && overlay.querySelector('#at-fp-host');
+  tester.assert(!!host && host.innerHTML.length > 0,
+    'host resolves through the real child tree with summary content');
+
+  // Complete via the tree-resolved confirm button → finish runs once.
+  const confirmBtn = overlay && overlay.querySelector('#at-fp-confirm');
+  tester.assert(!!confirmBtn, 'confirm button resolves through the tree');
+  if (confirmBtn) confirmBtn.dispatch('click');
+  tester.assert(finishCalls === 1, 'Complete (tree-resolved) runs the finish steps exactly once');
 });
 
 // ─── Group 36a2: the archive keeps the real trip FACTS after finish ───
@@ -12265,10 +12669,12 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 3 Ready',
     'achievements off → Milestones dropped from the total; ready counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
 
-  // Share & Export card is wired to the REAL PDF export path (not a
-  // placeholder): tapping it invokes globalDownloadTripSummary with the
-  // click event + the active trip draft — the same seam as the header
-  // more-menu Export PDF action.
+  // Share & Export card (user request): opens the SAME print-isolated
+  // Trip Details drawer the summary's Export PDF button uses — ONE export
+  // implementation (the wrap card previously used a second, legacy PDF
+  // path). With an archived trip + inspector present, tapping opens the
+  // journal summary subpanel and schedules window.print(); the legacy
+  // globalDownloadTripSummary is only the no-archive fallback.
   const exportClicks = [];
   const exportCardEl = { addEventListener: function (t, fn) { if (t === 'click') exportClicks.push(fn); } };
   const wireHub = {
@@ -12283,10 +12689,103 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   sb2.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub; return null; } });
   tester.assert(exportClicks.length >= 1, 'export card click handler wired');
   const fakeEv = { target: exportCardEl, preventDefault: function () {} };
+  // No archived trip in this sandbox → the drawer can't open → legacy PDF
+  // fallback fires (the CTA never dead-ends).
   exportClicks[0](fakeEv);
   tester.assert(pdfArgs.length === 1 && pdfArgs[0].ev === fakeEv
     && pdfArgs[0].draft && pdfArgs[0].draft.origin === 'Sierra',
-    'export card tap invokes globalDownloadTripSummary(ev, draft) — not a placeholder');
+    'no archived trip → export card falls back to globalDownloadTripSummary(ev, draft)');
+
+  // With an ARCHIVED trip + inspector, the export card opens the journal
+  // summary subpanel (drawer mount = the print-isolated summary) and only
+  // then prints — globalDownloadTripSummary must NOT be invoked.
+  const exportWin = makeDefaultSandboxWindow();
+  exportWin.localStorage.setItem('trip_dialed_pastLogs_cache',
+    JSON.stringify([{ title: 'Ridge Run', missionParams: {}, timestamp: 1, distance: 9.5 }]));
+  const subPanelCalls = [];
+  exportWin.globalRightInspector = {
+    openSubPanel: function (id, opts) { subPanelCalls.push({ id: id, opts: opts }); return true; },
+  };
+  const sb4 = runOrchestratorInSandbox(exportWin);
+  const printCalls = [];
+  sb4.window.print = function () { printCalls.push(1); };
+  const pdfArgs2 = [];
+  sb4.window.globalDownloadTripSummary = function () { pdfArgs2.push(1); };
+  const exportClicks2 = [];
+  const exportCardEl2 = { addEventListener: function (t, fn) { if (t === 'click') exportClicks2.push(fn); } };
+  const wireHub2 = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    querySelector: function (sel) { if (sel === '#at-wrap-card-export') return exportCardEl2; return null; },
+  };
+  sb4.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub2; return null; } });
+  exportClicks2[0]({ target: exportCardEl2, preventDefault: function () {} });
+  tester.assert(subPanelCalls.length === 1 && subPanelCalls[0].id === 'journal'
+    && subPanelCalls[0].opts && subPanelCalls[0].opts.props
+    && subPanelCalls[0].opts.props.mode === 'summary'
+    && subPanelCalls[0].opts.props.readOnly === true,
+    'export card opens the Trip Details drawer (journal summary subpanel) — one export implementation');
+  tester.assert(pdfArgs2.length === 0, 'drawer opened → legacy PDF service is NOT called');
+  // The print itself fires on a short timer (after the subpanel paints), so
+  // assert the handler schedules window.print() statically: the export path
+  // must route to the same print-isolated summary the drawer's Export PDF
+  // button uses (one export implementation).
+  const atSrcNow = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const wrapExport = atSrcNow.slice(atSrcNow.indexOf('function _wrapExportPdf'));
+  tester.assert(wrapExport.indexOf('atOpenWrapSummaryDetails()') !== -1
+    && wrapExport.indexOf('window.print()') !== -1,
+    'export card routes to the drawer then window.print() (the print-isolated summary PDF)');
+
+  // Milestones & Badges card (user request): opens the ACHIEVEMENTS full
+  // panel (globalOpenWidgetFullPanel('Achievements') — same ladder the
+  // TripDialer wrap summary uses), NOT the Trip Stats summary panel that
+  // contains no badges/records.
+  const badgesWin = makeDefaultSandboxWindow();
+  const sb5 = runOrchestratorInSandbox(badgesWin);
+  const achOpens = [];
+  const sumFalls = [];
+  // Stubs set AFTER the orchestrator runs — the module exports its own
+  // globalShowPanel onto window, which would clobber a pre-set stub.
+  sb5.window.globalOpenWidgetFullPanel = function (name) { achOpens.push(name); return true; };
+  sb5.window.globalShowPanel = function (name) { sumFalls.push(name); };
+  sb5.window.atWireWrapHub = sb5.window.atWireWrapHub;
+  const badgesClicks = [];
+  const badgesCardEl = { addEventListener: function (t, fn) { if (t === 'click') badgesClicks.push(fn); } };
+  const wireHub3 = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    querySelector: function (sel) {
+      if (sel === '#at-wrap-card-badges') return badgesCardEl;
+      return null;
+    },
+  };
+  sb5.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub3; return null; } });
+  tester.assert(badgesClicks.length >= 1, 'milestones card click handler wired');
+  badgesClicks[0]({ target: badgesCardEl, preventDefault: function () {} });
+  tester.assert(achOpens.length === 1 && achOpens[0] === 'Achievements',
+    'milestones card opens the Achievements full panel (got ' + JSON.stringify(achOpens) + ')');
+  tester.assert(sumFalls.length === 0, 'achievements opened → no fallback to the stats summary panel');
+
+  // Fallback: when the achievements surface is unavailable the card still
+  // lands somewhere sensible (summary panel) instead of dead-ending.
+  const badgesWin2 = makeDefaultSandboxWindow();
+  const sb6 = runOrchestratorInSandbox(badgesWin2);
+  const sumFalls2 = [];
+  sb6.window.globalShowPanel = function (name) { sumFalls2.push(name); };
+  sb6.window.globalOpenWidgetFullPanel = undefined;
+  const badgesClicks2 = [];
+  const badgesCardEl2 = { addEventListener: function (t, fn) { if (t === 'click') badgesClicks2.push(fn); } };
+  const wireHub4 = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    querySelector: function (sel) {
+      if (sel === '#at-wrap-card-badges') return badgesCardEl2;
+      return null;
+    },
+  };
+  sb6.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub4; return null; } });
+  badgesClicks2[0]({ target: badgesCardEl2, preventDefault: function () {} });
+  tester.assert(sumFalls2.indexOf('summary') !== -1, 'no achievements surface → falls back to the summary panel');
 });
 
 tester.group('Group 40d — achievement overlay gated on the achievements plugin', function () {

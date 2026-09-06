@@ -83,14 +83,10 @@ function run() {
   assertOk(rpcSchemas.getGearLogicHtml, [{ o: 1 }, 'hiking'],
     'getGearLogicHtml 2-arg (clientOverrides + activity)');
 
-  assertOk(rpcSchemas.showAstroEventsDialog, [],
-    'showAstroEventsDialog 0-arg (ModalsController)');
   assertOk(rpcSchemas.showLunarPhaseDialog, [],
     'showLunarPhaseDialog 0-arg (ModalsController)');
   assertOk(rpcSchemas.globalOpenBucketListModal, [],
     'globalOpenBucketListModal 0-arg (ModalsController)');
-  assertOk(rpcSchemas.showAstroEventsDialog, ['x', 'y'],
-    'showAstroEventsDialog 2-arg (legacy 0/1/2-arg tolerance)');
 
   assertOk(rpcSchemas.globalRenderInspirationCard, [1],
     'globalRenderInspirationCard 1-arg number (legacy choice)');
@@ -176,7 +172,7 @@ function run() {
     'globalRenderInspirationCard rejects 0 args');
   assertReject(rpcSchemas.globalRenderInspirationCard, ['x', 'y'],
     'globalRenderInspirationCard rejects 2 args');
-  assertReject(rpcSchemas.showAstroEventsDialog, ['a', 'b', 'c', 'd'],
+  assertReject(rpcSchemas.showLunarPhaseDialog, ['a', 'b', 'c', 'd'],
     'dialog openers reject 4 args (bounded to 3)');
   assertReject(rpcSchemas.importCSVRules, [[{ key: 'x' }]],
     'importCSVRules rejects 1-arg rows-array (real contract is section + rows)');

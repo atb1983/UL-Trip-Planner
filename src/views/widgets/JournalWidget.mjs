@@ -380,6 +380,23 @@ function _pluginEnabled(id) {
 // activities are always overnight; otherwise only fractional durations
 // (same-day out & back) count as a day trip. No draft → keep the full
 // editor (sleep question included).
+// Best-effort context attached to every logged moment (user request): the
+// trip's area (destination/origin from the draft — the closest "where"
+// available offline) and the day's calendar date (trip start + day offset,
+// falling back to today when no start date exists).
+function _momentCtx(activeDayKey) {
+  var draft = _readJournalTripDraft() || {};
+  var location = String(draft.destinationName || draft.destination || draft.originName || draft.origin || '').trim();
+  var date = '';
+  try {
+    var idx = parseInt(String(activeDayKey || '').replace(/[^0-9]/g, ''), 10);
+    var startMs = Date.parse(draft.startDate || '');
+    var d = (!isNaN(startMs) && !isNaN(idx)) ? new Date(startMs + idx * 86400000) : new Date();
+    if (!isNaN(d.getTime())) date = (d.getMonth() + 1) + '/' + d.getDate();
+  } catch (_) { date = ''; }
+  return { location: location, date: date };
+}
+
 function _tripIsDayTrip(draft) {
   draft = draft || null;
   if (!draft || typeof draft !== 'object') return false;
@@ -448,6 +465,11 @@ function _journalTagSuggestions(dayData, draft) {
   return res.slice(0, 6);
 }
 
+function _momentMetaHtml(location, date) {
+  if (!location && !date) return '';
+  return '<span class="moment-meta">' + (location ? '📍 ' + _esc(location) + (date ? ' · ' : '') : '') + (date ? '📅 ' + _esc(date) : '') + '</span>';
+}
+
 function _renderJournalTags(tags, suggestions) {
   tags = Array.isArray(tags) ? tags : [];
   suggestions = Array.isArray(suggestions) ? suggestions : [];
@@ -506,11 +528,14 @@ function _journalApplyEditorTweaks(slotEl, opts) {
 
 // ── Pitch & Camp Comfort section (pitch plugin) ─────────────────────
 var PITCH_ROW_DEFS = [
-  { field: 'pitchGround', labelEn: 'Ground', labelEs: 'Terreno', options: [['Comfortable', 'Cómodo', '😌'], ['Uneven', 'Desnivelado', '🪨'], ['Rocky', 'Rocoso', '⛰️'], ['Wet', 'Húmedo', '💧']] },
-  { field: 'pitchWind', labelEn: 'Wind Shelter', labelEs: 'Resguardo', options: [['Sheltered', 'Resguardado', '🌲'], ['Breezy', 'Con brisa', '🍃'], ['Exposed', 'Expuesto', '💨']] },
-  { field: 'pitchNoise', labelEn: 'Quiet', labelEs: 'Tranquilidad', options: [['Quiet', 'Silencioso', '🔕'], ['Rustling', 'Susurrante', '🌿'], ['Noisy', 'Ruidoso', '🚗']] },
-  { field: 'pitchSleep', labelEn: 'Slept Well', labelEs: 'Buen Descanso', options: [['Great', 'Genial', '😴'], ['Okay', 'Regular', '🌙'], ['Rough', 'Mala noche', '😖']] }
+  { field: 'pitchGround', labelEn: 'Ground Comfort', labelEs: 'Confort del Terreno', options: [['Comfortable', 'Cómodo', '😌'], ['Slightly uneven', 'Algo desnivelado', '🪨'], ['Rocky', 'Rocoso', '⛰️'], ['Wet / soggy', 'Húmedo', '💧']] },
+  { field: 'pitchWind', labelEn: 'Wind Shelter', labelEs: 'Resguardo del Viento', options: [['Sheltered', 'Resguardado', '🌲'], ['Partly sheltered', 'Semi-resguardado', '🍃'], ['Exposed', 'Expuesto', '💨']] },
+  { field: 'pitchNoise', labelEn: 'Night Noise', labelEs: 'Ruido Nocturno', options: [['Very quiet', 'Muy silencioso', '🔕'], ['Some noise', 'Algún ruido', '🌿'], ['Noisy', 'Ruidoso', '🚗']] },
+  { field: 'pitchSleep', labelEn: 'Night Sleep', labelEs: 'Descanso Nocturno', options: [['Slept great', 'Dormí genial', '😴'], ['Woke a few times', 'Me desperté varias veces', '🌙'], ['Rough night', 'Mala noche', '😖']] }
 ];
+function _pitchIntro(dict) {
+  return '<div class="jw-pitch-intro">' + _esc(_tt('How was the campsite and your night?', '¿Cómo estaba el campamento y tu noche?')) + '</div>';
+}
 function _pitchMarkup(dayData, dict) {
   dayData = dayData || {};
   var any = dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep;
@@ -522,7 +547,8 @@ function _pitchMarkup(dayData, dict) {
       '<span class="badge ' + (any ? 'done' : '') + '">' + (any ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
       '<span class="chevron" aria-hidden="true">▾</span>' +
     '</div>' +
-    '<div class="jcard-body" data-pitch-grp>';
+    '<div class="jcard-body" data-pitch-grp>' +
+    _pitchIntro(dict);
   for (var i = 0; i < PITCH_ROW_DEFS.length; i++) {
     var row = PITCH_ROW_DEFS[i];
     html += '<div class="picker-row">' +
@@ -1033,7 +1059,7 @@ function mountJournalWidget(slotEl, props) {
       var m = moments[mi];
       bodyHtml += '<div class="moment-item" data-moment-row="' + _esc(m.id) + '">' +
         '<span>' + _esc(m.icon || '📍') + '</span>' +
-        '<span style="flex:1;">' + _esc(m.text || '') + '</span>' +
+        '<span style="flex:1;">' + _esc(m.text || '') + _momentMetaHtml(m.location, m.date) + '</span>' +
         '<span class="time-chip">' + _esc(m.time || '') + '</span>' +
         '<button type="button" class="moment-del-btn" data-moment-del-id="' + _esc(m.id) + '" title="Delete moment" aria-label="Delete moment">✕</button>' +
         '</div>';
@@ -1848,7 +1874,8 @@ function mountJournalWidget(slotEl, props) {
     if (!Array.isArray(dayData.moments)) dayData.moments = [];
     var now = new Date();
     var timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    var newM = { id: _generateId('mom'), time: timeStr, icon: icon || '📍', text: text };
+    var ctx = _momentCtx(activeDayKey);
+    var newM = { id: _generateId('mom'), time: timeStr, icon: icon || '📍', text: text, location: ctx.location || '', date: ctx.date || '' };
     dayData.moments.push(newM);
     _saveState(state);
 
@@ -1863,7 +1890,15 @@ function mountJournalWidget(slotEl, props) {
     icoSpan.textContent = newM.icon;
     var txtSpan = document.createElement('span');
     txtSpan.style.flex = '1';
-    txtSpan.textContent = newM.text;
+    var txtWrap = document.createElement('span');
+    txtWrap.textContent = newM.text;
+    txtSpan.appendChild(txtWrap);
+    if (newM.location || newM.date) {
+      var metaSpan = document.createElement('span');
+      metaSpan.className = 'moment-meta';
+      metaSpan.textContent = (newM.location ? '📍 ' + newM.location + ' · ' : '📅 ') + (newM.date || '');
+      txtSpan.appendChild(metaSpan);
+    }
     var timeSpan = document.createElement('span');
     timeSpan.className = 'time-chip';
     timeSpan.textContent = newM.time;
@@ -2029,14 +2064,24 @@ function mountJournalWidget(slotEl, props) {
         }
       };
 
-      if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      // Shared finish-confirm (user request): the SAME full trip-summary
+      // preview every finish surface uses (window.atShowFinishPreview — the
+      // modal shows exactly how the trip will be recorded, with Cancel /
+      // Complete). Falls back to the legacy compact confirm dialogs below
+      // when the preview seam isn't available (early load / headless), so
+      // the finish action can never silently skip confirmation.
+      var _previewShown = false;
+      if (typeof window !== 'undefined' && typeof window.atShowFinishPreview === 'function') {
+        try { _previewShown = !!window.atShowFinishPreview({ onFinish: _doFinish }); } catch (_) {}
+      }
+      if (!_previewShown && typeof window.globalShowDeleteConfirmModal === 'function') {
         window.globalShowDeleteConfirmModal({
           title: 'Complete Trip',
           message: 'Mark this trip as complete and view full summary debrief?',
           confirmLabel: 'Complete',
           onConfirm: _doFinish
         });
-      } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+      } else if (!_previewShown && typeof window.globalShowConfirmDialogV2 === 'function') {
         // Modern fallback: the canonical dialog (ModalsController) is always
         // available — don't skip the confirmation when the legacy modal isn't.
         window.globalShowConfirmDialogV2({
@@ -2046,7 +2091,7 @@ function mountJournalWidget(slotEl, props) {
           cancelLabel: 'Cancel',
           onConfirm: _doFinish
         });
-      } else {
+      } else if (!_previewShown) {
         _doFinish();
       }
     });

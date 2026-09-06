@@ -1112,6 +1112,14 @@
       "ConnectionMonitor",
       "addEventListener"
     ],
+    "src/services/ObservationMath.mjs": [
+      "computeVisibilityScore",
+      "getMoonPosition",
+      "getNextDarkWindow",
+      "getPlanetPositions",
+      "getSunDeclination",
+      "getSunPosition"
+    ],
     "src/services/WeatherHazards.mjs": [
       "WeatherHazards"
     ],
@@ -1459,7 +1467,12 @@
       "isMissionLocked",
       "lastApiResult",
       "mission_completed_at",
-      "mission_deployed_at"
+      "mission_deployed_at",
+      "atShowFinishPreview",
+      "atCompleteActiveTrip",
+      "atDefaultFinishMission",
+      "atComposeArchiveEntry",
+      "atComposeFinishEntry"
     ],
     "src/views/ActiveTripView.tests.js": [
       "API",

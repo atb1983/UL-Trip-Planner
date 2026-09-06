@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Near Events — Full Inspector Panel Mockup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f172a;
+    color: #f8fafc;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    padding: 24px;
+    min-height: 100vh;
+  }
+  .mockup-container {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .mockup-label {
+    font-size: 11px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+
+  /* ── Full panel chrome ── */
+  .op-full {
+    background: linear-gradient(180deg, rgba(15,23,42,0.6) 0%, rgba(15,23,42,0.3) 100%);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .op-full-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .op-full-header-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: rgba(6,182,212,0.15);
+    border: 1px solid rgba(6,182,212,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .op-full-header-text { flex: 1; }
+  .op-full-title {
+    font-family: 'Sora', sans-serif;
+    font-size: 14px; font-weight: 800; color: #f8fafc;
+  }
+  .op-full-sub {
+    font-size: 10px; color: #64748b; margin-top: 1px;
+  }
+
+  /* ── Toggle + presets ── */
+  .op-full-controls {
+    padding: 12px 16px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .op-toggle {
+    display: flex;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 2px;
+  }
+  .op-toggle-btn {
+    padding: 5px 12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+  }
+  .op-toggle-btn.active {
+    background: rgba(6,182,212,0.15);
+    color: #f8fafc;
+  }
+  .op-preset {
+    padding: 4px 10px;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 999px;
+    background: rgba(255,255,255,0.02);
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .op-preset.active {
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.35);
+    color: #f8fafc;
+  }
+
+  /* ── Section headers ── */
+  .op-section {
+    padding: 8px 16px 4px;
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  /* ── Object rows ── */
+  .op-list {
+    padding: 0 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .op-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+  }
+  .op-row-icon {
+    width: 32px; height: 32px; flex-shrink: 0;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+  .op-row-icon.planet { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.25); }
+  .op-row-icon.star { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.25); }
+  .op-row-icon.nebula { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.25); }
+  .op-row-icon.cluster { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.25); }
+  .op-row-body { flex: 1; min-width: 0; }
+  .op-row-name {
+    font-size: 11px; font-weight: 800; color: #f8fafc;
+    font-family: 'Sora', sans-serif;
+  }
+  .op-row-type {
+    font-size: 9px; color: #64748b; margin-top: 1px;
+  }
+  .op-row-meta {
+    display: flex; gap: 8px; margin-top: 3px; flex-wrap: wrap;
+  }
+  .op-row-meta span {
+    font-size: 9px; color: #94a3b8;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .op-row-meta .val {
+    color: #22d3ee; font-weight: 800;
+  }
+  .op-row-badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .op-row-badge.now {
+    background: rgba(6,182,212,0.12);
+    color: #22d3ee;
+    border: 1px solid rgba(6,182,212,0.25);
+  }
+  .op-row-badge.tonight {
+    background: rgba(167,139,250,0.12);
+    color: #c4b5fd;
+    border: 1px solid rgba(167,139,250,0.25);
+  }
+
+  /* ── Dark-sky window bar ── */
+  .op-dark-window {
+    margin: 4px 16px 12px;
+    padding: 10px 12px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .op-dark-window-icon {
+    font-size: 16px;
+  }
+  .op-dark-window-body { flex: 1; }
+  .op-dark-window-title {
+    font-size: 10px; font-weight: 800; color: #f8fafc;
+  }
+  .op-dark-window-sub {
+    font-size: 9px; color: #64748b; margin-top: 1px;
+  }
+
+  /* ── Conditions summary ── */
+  .op-conditions {
+    margin: 0 16px 12px;
+    padding: 10px 12px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .op-conditions-icon {
+    font-size: 16px;
+  }
+  .op-conditions-body { flex: 1; }
+  .op-conditions-title {
+    font-size: 10px;
+    font-weight: 800;
+    color: #f8fafc;
+    margin-bottom: 4px;
+  }
+  .op-conditions-meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .op-conditions-meta span {
+    font-size: 9px;
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .op-conditions-meta .val {
+    color: #22d3ee;
+    font-weight: 800;
+  }
+
+  /* ── Visibility score ── */
+  .op-visibility {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .op-visibility-label {
+    font-size: 8px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 800;
+  }
+  .op-visibility-bar-track {
+    width: 50px;
+    height: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .op-visibility-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+  .op-visibility-bar-fill.excellent { background: linear-gradient(90deg, #10b981, #34d399); }
+  .op-visibility-bar-fill.good { background: linear-gradient(90deg, #22d3ee, #67e8f9); }
+  .op-visibility-bar-fill.moderate { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .op-visibility-bar-fill.poor { background: linear-gradient(90deg, #ef4444, #f87171); }
+  .op-visibility-value {
+    font-size: 9px;
+    font-weight: 800;
+    color: #94a3b8;
+    min-width: 24px;
+    text-align: right;
+  }
+
+  /* ── Row visibility score ── */
+  .op-row-visibility {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 3px;
+  }
+  .op-row-visibility .op-visibility-bar-track {
+    width: 36px;
+  }
+
+  /* ── Sky Map popover ── */
+  .op-skymap-trigger {
+    padding: 3px 8px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .op-skymap-trigger:hover {
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.35);
+    color: #f8fafc;
+  }
+  .op-skymap-popover {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 50;
+    min-width: 200px;
+    padding: 6px;
+    background: rgba(15,23,42,0.98);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .op-skymap-trigger.open .op-skymap-popover {
+    display: block;
+  }
+  .op-skymap-popover a, .op-skymap-popover button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background 0.12s ease;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+  }
+  .op-skymap-popover a:hover, .op-skymap-popover button:hover {
+    background: rgba(255,255,255,0.06);
+    color: #f8fafc;
+  }
+  .op-skymap-popover a strong, .op-skymap-popover button strong {
+    color: #22d3ee;
+    font-weight: 800;
+  }
+  .op-skymap-popover .op-skymap-divider {
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+    margin: 4px 6px;
+  }
+
+  /* ── Recommendations block ── */
+  .op-recommendations {
+    margin: 0 16px 12px;
+    padding: 12px;
+    background: rgba(6,182,212,0.04);
+    border: 1px solid rgba(6,182,212,0.12);
+    border-radius: 10px;
+  }
+  .op-recommendations-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .op-recommendations-badge {
+    font-size: 9px;
+    font-weight: 850;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(6,182,212,0.12);
+    color: #22d3ee;
+    border: 1px solid rgba(6,182,212,0.25);
+    letter-spacing: 0.5px;
+  }
+  .op-recommendations-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+  .op-recommendations-body {
+    font-size: 10px;
+    color: #94a3b8;
+    line-height: 1.55;
+  }
+  .op-recommendations-body strong {
+    color: #22d3ee;
+    font-weight: 800;
+  }
+  .op-recommendations-meta {
+    margin-top: 6px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .op-recommendations-meta span {
+    font-size: 9px;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .op-recommendations-meta .val {
+    color: #22d3ee;
+    font-weight: 800;
+  }
+
+  .op-disclaimer {
+    font-size: 9px;
+    color: #64748b;
+    line-height: 1.5;
+    padding: 10px 16px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+</style>
+</head>
+<body>
+<div class="mockup-container">
+
+  <div class="mockup-label">Near Events — Full Inspector Panel</div>
+
+  <div class="op-full">
+    <!-- Header -->
+    <div class="op-full-header">
+      <div class="op-full-header-icon">🔭</div>
+      <div class="op-full-header-text">
+        <div class="op-full-title">Near Events</div>
+        <div class="op-full-sub">What can I see?</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="op-full-controls">
+      <div class="op-toggle">
+        <button class="op-toggle-btn active" type="button">Now</button>
+        <button class="op-toggle-btn" type="button">Tonight</button>
+      </div>
+      <button class="op-preset active" type="button">Naked eye</button>
+      <button class="op-preset" type="button">Binoculars</button>
+      <button class="op-preset" type="button">Telescope</button>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="op-recommendations">
+      <div class="op-recommendations-header">
+        <span class="op-recommendations-badge">RECOMMENDATIONS</span>
+        <span class="op-recommendations-title">Selected date: Sunday, 6 September 2026</span>
+      </div>
+      <div class="op-recommendations-body">
+        At <strong>22:06 local time</strong>, astronomical darkness begins at <strong>21:36 local time</strong>.
+        The reference time is <strong>30 minutes after darkness begins</strong>, so the best targets are chosen for <strong>22:06</strong>.
+      </div>
+      <div class="op-recommendations-meta">
+        <span>🕐 Reference <span class="val">22:06</span></span>
+        <span>🌑 Darkness <span class="val">21:36</span></span>
+        <span>📍 London, UK</span>
+        <span>📅 6 Sep 2026</span>
+      </div>
+    </div>
+
+    <!-- Conditions summary -->
+    <div class="op-conditions">
+      <div class="op-conditions-icon">🌤️</div>
+      <div class="op-conditions-body">
+        <div class="op-conditions-title">Current conditions</div>
+        <div class="op-conditions-meta">
+          <span>☁️ Clouds <span class="val">12%</span></span>
+          <span>💧 Humidity <span class="val">68%</span></span>
+          <span>🌙 Moon <span class="val">25.9%</span></span>
+          <span>🏙️ Bortle <span class="val">Class 5</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Solar system / bright objects -->
+    <div class="op-section">Solar system &amp; bright objects</div>
+    <div class="op-list">
+      <div class="op-row">
+        <div class="op-row-icon planet">🪐</div>
+        <div class="op-row-body">
+          <div class="op-row-name">Jupiter</div>
+          <div class="op-row-type">Planet</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">49°</span></span>
+            <span>Az <span class="val">124°</span></span>
+            <span>Mag <span class="val">-2.5</span></span>
+            <span>Airmass <span class="val">1.3</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill excellent" style="width:92%"></div></div>
+            <span class="op-visibility-value">92%</span>
+          </div>
+        </div>
+        <div class="op-row-badge now">Now</div>
+        <button class="op-skymap-trigger" type="button">Sky Map ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>theskylive.com</strong></a>
+          <a href="https://eyes.nasa.gov/apps/asteroids/" target="_blank" rel="noopener">🛰️ <strong>NASA Eyes</strong></a>
+        </div>
+      </div>
+
+      <div class="op-row">
+        <div class="op-row-icon planet" style="font-size: 13px;">☿</div>
+        <div class="op-row-body">
+          <div class="op-row-name">Mercury</div>
+          <div class="op-row-type">Planet</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">42°</span></span>
+            <span>Az <span class="val">108°</span></span>
+            <span>Mag <span class="val">-1.9</span></span>
+            <span>Airmass <span class="val">1.5</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:81%"></div></div>
+            <span class="op-visibility-value">81%</span>
+          </div>
+        </div>
+        <div class="op-row-badge now">Now</div>
+        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+          <div class="op-skymap-divider"></div>
+          <button type="button">📅 <strong>Add to Calendar</strong></button>
+          <button type="button">🔔 <strong>Set Reminder</strong></button>
+        </div>
+      </div>
+
+      <div class="op-row">
+        <div class="op-row-icon planet" style="font-size: 13px;">☿</div>
+        <div class="op-row-body">
+          <div class="op-row-name">Mercury</div>
+          <div class="op-row-type">Planet</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">42°</span></span>
+            <span>Az <span class="val">108°</span></span>
+            <span>Mag <span class="val">-1.9</span></span>
+            <span>Airmass <span class="val">1.5</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:81%"></div></div>
+            <span class="op-visibility-value">81%</span>
+          </div>
+        </div>
+        <div class="op-row-badge now">Now</div>
+        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+          <div class="op-skymap-divider"></div>
+          <button type="button">📅 <strong>Add to Calendar</strong></button>
+          <button type="button">🔔 <strong>Set Reminder</strong></button>
+        </div>
+      </div>
+
+      <div class="op-row">
+        <div class="op-row-icon planet" style="font-size: 13px;">♂</div>
+        <div class="op-row-body">
+          <div class="op-row-name">Mars</div>
+          <div class="op-row-type">Planet</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">38°</span></span>
+            <span>Az <span class="val">132°</span></span>
+            <span>Mag <span class="val">-1.5</span></span>
+            <span>Airmass <span class="val">1.6</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill good" style="width:76%"></div></div>
+            <span class="op-visibility-value">76%</span>
+          </div>
+        </div>
+        <div class="op-row-badge now">Now</div>
+        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+          <div class="op-skymap-divider"></div>
+          <button type="button">📅 <strong>Add to Calendar</strong></button>
+          <button type="button">🔔 <strong>Set Reminder</strong></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Deep sky -->
+    <div class="op-section">Deep sky</div>
+    <div class="op-list">
+      <div class="op-row">
+        <div class="op-row-icon nebula">🌌</div>
+        <div class="op-row-body">
+          <div class="op-row-name">NGC 7000</div>
+          <div class="op-row-type">Nebula · Cygnus</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">79°</span></span>
+            <span>Mag <span class="val">4.0</span></span>
+            <span>Size <span class="val">120′</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill moderate" style="width:58%"></div></div>
+            <span class="op-visibility-value">58%</span>
+          </div>
+        </div>
+        <div class="op-row-badge tonight">Tonight</div>
+        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+          <div class="op-skymap-divider"></div>
+          <button type="button">📅 <strong>Add to Calendar</strong></button>
+          <button type="button">🔔 <strong>Set Reminder</strong></button>
+        </div>
+      </div>
+
+      <div class="op-row">
+        <div class="op-row-icon star" style="font-size: 13px;">⭐</div>
+        <div class="op-row-body">
+          <div class="op-row-name">Deneb</div>
+          <div class="op-row-type">Star · Cygnus</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">82°</span></span>
+            <span>Mag <span class="val">1.25</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill excellent" style="width:95%"></div></div>
+            <span class="op-visibility-value">95%</span>
+          </div>
+        </div>
+        <div class="op-row-badge tonight">Tonight</div>
+        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+          <div class="op-skymap-divider"></div>
+          <button type="button">📅 <strong>Add to Calendar</strong></button>
+          <button type="button">🔔 <strong>Set Reminder</strong></button>
+        </div>
+      </div>
+
+      <div class="op-row">
+        <div class="op-row-icon cluster">🔶</div>
+        <div class="op-row-body">
+          <div class="op-row-name">M 39</div>
+          <div class="op-row-type">Open cluster · Cygnus</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">77°</span></span>
+            <span>Mag <span class="val">4.6</span></span>
+            <span>Size <span class="val">32′</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill moderate" style="width:54%"></div></div>
+            <span class="op-visibility-value">54%</span>
+          </div>
+        </div>
+        <div class="op-row-badge tonight">Tonight</div>
+        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+          <div class="op-skymap-divider"></div>
+          <button type="button">📅 <strong>Add to Calendar</strong></button>
+          <button type="button">🔔 <strong>Set Reminder</strong></button>
+        </div>
+      </div>
+
+      <div class="op-row">
+        <div class="op-row-icon cluster">🔶</div>
+        <div class="op-row-body">
+          <div class="op-row-name">NGC 6871</div>
+          <div class="op-row-type">Open cluster · Cygnus</div>
+          <div class="op-row-meta">
+            <span>Alt <span class="val">74°</span></span>
+            <span>Mag <span class="val">5.2</span></span>
+            <span>Size <span class="val">20′</span></span>
+          </div>
+          <div class="op-row-visibility">
+            <div class="op-visibility-bar-track"><div class="op-visibility-bar-fill poor" style="width:38%"></div></div>
+            <span class="op-visibility-value">38%</span>
+          </div>
+        </div>
+        <div class="op-row-badge tonight">Tonight</div>
+        <button class="op-skymap-trigger" type="button">Open ▾</button>
+        <div class="op-skymap-popover">
+          <a href="https://theskylive.com/planetarium?lat=51.5&lng=-0.12&date=2026-09-06&time=22:06" target="_blank" rel="noopener">🌍 <strong>Sky Map</strong></a>
+          <a href="https://stellarium-web.org/" target="_blank" rel="noopener">🔭 <strong>Stellarium Web</strong></a>
+          <div class="op-skymap-divider"></div>
+          <button type="button">📅 <strong>Add to Calendar</strong></button>
+          <button type="button">🔔 <strong>Set Reminder</strong></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dark-sky window -->
+    <div class="op-dark-window">
+      <div class="op-dark-window-icon">🌑</div>
+      <div class="op-dark-window-body">
+        <div class="op-dark-window-title">Dark-sky window: 21:36 – 04:19</div>
+        <div class="op-dark-window-sub">Best observing: 21:36 – 01:01 · 6 h 43 min total</div>
+      </div>
+    </div>
+
+    <!-- Sun / Moon context -->
+    <div class="op-conditions">
+      <div class="op-conditions-icon">☀️</div>
+      <div class="op-conditions-body">
+        <div class="op-conditions-title">Sun / Moon</div>
+        <div class="op-conditions-meta">
+          <span>🌅 Sunrise <span class="val">06:42</span></span>
+          <span>🌇 Sunset <span class="val">19:47</span></span>
+          <span>🌙 Moonrise <span class="val">17:39</span></span>
+          <span>🌘 Moonset <span class="val">04:12</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Milky Way -->
+    <div class="op-conditions">
+      <div class="op-conditions-icon">🌌</div>
+      <div class="op-conditions-body">
+        <div class="op-conditions-title">Milky Way</div>
+        <div class="op-conditions-meta">
+          <span>🕐 Core up <span class="val">22:06</span></span>
+          <span>📐 Alt <span class="val">45°</span></span>
+          <span>🌑 Phase <span class="val">25.9%</span></span>
+          <span>🏙️ Bortle <span class="val">Class 5</span></span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    document.querySelectorAll('.op-skymap-trigger').forEach(function(btn) {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        document.querySelectorAll('.op-skymap-trigger.open').forEach(function(open) {
+          if (open !== btn) open.classList.remove('open');
+        });
+        btn.classList.toggle('open');
+      });
+    });
+    document.addEventListener('click', function() {
+      document.querySelectorAll('.op-skymap-trigger.open').forEach(function(open) {
+        open.classList.remove('open');
+      });
+    });
+  </script>
+</div>
+</body>
+</html>

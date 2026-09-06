@@ -11,8 +11,8 @@
  *   - getLunarForecastData: lunar data via LunarPhasePresenter
  *   - getAstroEventsData: celestial-events data via AstroEventsPresenter
  *
- * The dialog HTML render bridges (showAstroEventsDialog /
- * showLunarPhaseDialog) are claimed by server/rpc/render.js — the render
+ * The dialog HTML render bridge (showLunarPhaseDialog)
+ * is claimed by server/rpc/render.js — the render
  * handler owns dialog markup; this handler owns data shaping.
  */
 

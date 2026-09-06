@@ -205,7 +205,7 @@ function globalHandleAstroModal(el, type, loc) {
   if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
   if (el && el.classList && el.classList.contains('header-loading')) return;
   // Phase 132 PR-N: migrate the astronomical-event dialog (full-screen
-  // smc-environment-detail via showAstroEventsDialog / showLunarPhaseDialog
+   // smc-environment-detail via showLunarPhaseDialog
   // server RPCs) into the briefing-tab inline-panel architecture. Both
   // 'astro' and 'lunar' variations route through globalExpandInlinePanel;
   // the `type` + `loc` legacy args are accepted but no longer needed —

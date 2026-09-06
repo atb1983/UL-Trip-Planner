@@ -183,6 +183,15 @@
 
       events = events.slice(0, 8);
 
+      var enriched = null;
+      try {
+        if (typeof window !== 'undefined' && window.AstroEventsService &&
+            typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+          var loc = getLocation();
+          enriched = window.AstroEventsService.getEnrichedSkyData(loc);
+        }
+      } catch (_) {}
+
       var listEl = slotEl.querySelector('#nef-list');
       if (listEl) {
         if (events.length === 0) {
@@ -191,6 +200,37 @@
           var html = '';
           for (var j = 0; j < events.length; j++) {
             var ev = events[j];
+            var visScore = null;
+            try {
+              if (enriched && typeof window !== 'undefined' && window.ObservationMath &&
+                  typeof window.ObservationMath.computeVisibilityScore === 'function') {
+                var moonAlt = (enriched.moon && typeof enriched.moon.altitude === 'number') ? enriched.moon.altitude : 0;
+                var moonIllum = (enriched.moon && typeof enriched.moon.illumination === 'number') ? enriched.moon.illumination : 0;
+                visScore = window.ObservationMath.computeVisibilityScore({
+                  altDeg: 55,
+                  cloudCoverPct: (enriched.conditions && typeof enriched.conditions.cloudCoverPct === 'number') ? enriched.conditions.cloudCoverPct : 0,
+                  humidityPct: (enriched.conditions && typeof enriched.conditions.humidityPct === 'number') ? enriched.conditions.humidityPct : 0,
+                  bortleClass: (enriched.conditions && typeof enriched.conditions.bortleClass === 'number') ? enriched.conditions.bortleClass : 5,
+                  moonIllumPct: moonIllum,
+                  moonAltDeg: moonAlt
+                });
+              }
+            } catch (_) {}
+            var visHtml = '';
+            if (visScore) {
+              var band = visScore.band || 'moderate';
+              visHtml = '<div style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;">' +
+                '<span style="font-size:7.5px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
+                '<div style="width:36px;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;">' +
+                  '<div style="width:' + visScore.score + '%;height:100%;border-radius:2px;background:' +
+                    (band === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)' :
+                     band === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)' :
+                     band === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' :
+                     'linear-gradient(90deg,#ef4444,#f87171)') + '"></div>' +
+                '</div>' +
+                '<span style="font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right;">' + visScore.score + '%</span>' +
+              '</div>';
+            }
             html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
               '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + ev.emoji + '</span>' +
               '<div style="flex:1;min-width:0;">' +
@@ -200,6 +240,7 @@
                 '</div>' +
                 '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(ev.desc || '') + '</div>' +
                 (ev.detail ? '<div style="font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:2px;">' + _esc(ev.detail) + '</div>' : '') +
+                visHtml +
               '</div>' +
               '<span style="font-size:8px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;flex-shrink:0;">' + (ev.daysUntil === 0 ? 'Today' : (ev.daysUntil === 1 ? 'Tomorrow' : ev.daysUntil + 'd')) + '</span>' +
             '</div>';

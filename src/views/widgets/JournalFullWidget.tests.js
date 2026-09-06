@@ -218,6 +218,85 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Edit Trip Log') !== -1 || slot._innerHTML.indexOf('Edit') !== -1, 'renders Edit Trip CTA button');
   });
 
+  await tester.group('summary view parity: moments-first order + plugin gating + moment meta', (t) => {
+    // Same section model as the editor (user request): the read-only summary
+    // drawer starts with Highlights & Moments and gates the Weather / Gear
+    // Reality cards behind their plugins.
+    const trip = {
+      name: 'Parity Trip', activity: 'hike', locationName: 'Sierra',
+      days: {
+        D1: {
+          moments: [{ time: '09:00', text: 'Summit', location: 'Yosemite', date: '7/14' }],
+          rating: 4, mood: 'Stoked', distance: 12, actualMaxTemp: 21,
+        },
+      },
+    };
+    const sb = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
+    const html = slot._innerHTML;
+    const momIdx = html.indexOf('Highlights & Notes');
+    const vibeIdx = html.indexOf('Morale & Sleep');
+    t.assert(momIdx !== -1 && vibeIdx !== -1 && momIdx < vibeIdx,
+      'Highlights & Moments renders BEFORE Morale & Sleep (moments-first)');
+    t.assert(html.indexOf('moment-meta') !== -1
+      && html.indexOf('Yosemite') !== -1 && html.indexOf('7/14') !== -1,
+      'summary moment rows show stored location + date meta');
+    t.assert(html.indexOf('Weather Reality') !== -1, 'weather plugin on: Weather Reality card renders');
+    t.assert(html.indexOf('Gear & Pack Delta') !== -1, 'gear plugin on: Gear Reality card renders');
+
+    // Weather plugin disabled → the summary drawer's Weather card is gone.
+    const sbNoWx = buildSandbox({
+      globals: { globalIsPluginEnabled: function (id) { return id !== 'weather'; } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNoWx);
+    const slotNoWx = buildMockSlot();
+    sbNoWx.window.mountJournalFull(slotNoWx, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
+    t.assert(slotNoWx._innerHTML.indexOf('Weather Reality') === -1,
+      'weather plugin off: no Weather Reality card in the summary drawer');
+    t.assert(slotNoWx._innerHTML.indexOf('Highlights & Notes') !== -1,
+      'weather plugin off: moments card still leads the summary drawer');
+  });
+
+  await tester.group('summary visual upgrade: stats strip + collapsible sections + lunar + export/share everywhere', (t) => {
+    // Live (non-historical) summary: stats strip, collapsible section heads,
+    // Export PDF + Share CTAs, lunar phase row on the briefing tab.
+    const sb = buildSandbox({
+      globals: {
+        globalIsPluginEnabled: function () { return true; },
+        atComputeLunarPhase: function () { return { phaseName: 'Waxing Gibbous', illumination: 82 }; },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('jfs-stats-strip') !== -1, 'summary renders the stats strip');
+    t.assert(html.indexOf('jfs-stat-tile') !== -1, 'stats strip renders stat tiles');
+    t.assert(html.indexOf('data-jfs-collapse') !== -1, 'read-only sections are collapsible (toggle on each head)');
+    t.assert(html.indexOf('dsc-chev') !== -1, 'section heads carry a chevron affordance');
+    t.assert(html.indexOf('data-jfs-action="export-pdf"') !== -1,
+      'Export PDF is available for a LIVE summary too (not only archived trips)');
+    t.assert(html.indexOf('data-jfs-action="share-summary"') !== -1,
+      'Share CTA renders on the summary');
+
+    // Archived trip + lunar snapshot embedded at finish → briefing tab shows it.
+    const trip = {
+      name: 'Lunar Trip', activity: 'hike', locationName: 'Sierra',
+      missionParams: { startDate: '2026-04-10T06:00' },
+      lunarPhase: { phaseName: 'Waning Crescent', illumination: 12 },
+      days: { D1: {} },
+    };
+    const sb2 = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
+    vm.runInContext(stripEsm(mjsSrc), sb2);
+    const slot2 = buildMockSlot();
+    sb2.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('Waning Crescent') !== -1 && html2.indexOf('12% illum') !== -1,
+      'briefing tab renders the archived lunar phase + illumination');
+  });
+
   await tester.group('mountJournalFull: mode === edit renders editable form with save & cancel', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);

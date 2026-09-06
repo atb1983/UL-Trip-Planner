@@ -172,10 +172,9 @@ const getLastMissionState = z.tuple([]);
 // Astro / calendar / weather / enrichments
 // PR-R1.3: all four are called as (locationInfo, mode, forceRefresh) with
 // locationInfo an object (or null per the server defaults) and mode a
-// string like 'live'/'detail'. Real call sites (NearEventsFullWidget,
-// AstroEventsDialog, CelestialOutlookPanel, LunarPhaseDialog,
-// LunarForecastPanel, ForecastWidget, ForecastFullWidget, ChromeMounts
-// topbar) send 1-3 positional args; cachedRpc strips the trailing opts
+// string like 'live'/'detail'. Real call sites (CelestialOutlookPanel,
+// LunarPhaseDialog, LunarForecastPanel, ForecastWidget, ForecastFullWidget,
+// ChromeMounts topbar) send 1-3 positional args; cachedRpc strips the trailing opts
 // object so it never reaches the wire. Tuple elements are
 // optional so 1/2/3-arg calls all validate and 4+ args are rejected.
 const locationModeArgs = z.tuple([
@@ -220,7 +219,6 @@ const globalRenderInspirationCard = z.tuple([
 const dialogOpenerArgs = z.array(
   z.union([z.string(), z.number(), z.boolean(), looseObj])
 ).max(3);
-const showAstroEventsDialog = dialogOpenerArgs;
 const showLunarPhaseDialog = dialogOpenerArgs;
 const globalOpenBucketListModal = dialogOpenerArgs;
 
@@ -397,7 +395,6 @@ const rpcSchemas = {
 
   // ── inspiration card + dialog openers (Phase 8) ────────────────────
   globalRenderInspirationCard,
-  showAstroEventsDialog,
   showLunarPhaseDialog,
   globalOpenBucketListModal,
 

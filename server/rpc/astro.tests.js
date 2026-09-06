@@ -46,8 +46,6 @@ async function run() {
     'astro-events data is claimed by the astro handler (PR-A8 slice 7)');
   assert.equal(handler.canHandle('showLunarPhaseDialog'), false,
     'dialog render bridges stay with the render handler — not the astro data handler');
-  assert.equal(handler.canHandle('showAstroEventsDialog'), false,
-    'dialog render bridges stay with the render handler');
 
   // ── 2. Delegation ─────────────────────────────────────────────────
   const result = await handler.execute(
