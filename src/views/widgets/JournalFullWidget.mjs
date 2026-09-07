@@ -81,6 +81,30 @@ function _formatNumber(val) {
   return isNaN(num) ? null : num;
 }
 
+function _formatUnit(val, unit, fallback) {
+  fallback = fallback || 'Not set';
+  var n = _formatNumber(val);
+  if (n === null) return fallback;
+  return n + (unit ? ' ' + unit : '');
+}
+
+function _formatElevation(val, fallback) {
+  fallback = fallback || 'Not set';
+  var n = _formatNumber(val);
+  if (n === null) return fallback;
+  var sign = n > 0 ? '+' : '';
+  return sign + Number(n).toLocaleString() + ' m';
+}
+
+function _formatTime(val, fallback) {
+  fallback = fallback || 'Not set';
+  var n = _formatNumber(val);
+  if (n === null) return fallback;
+  var h = Math.floor(n);
+  var m = Math.round((n - h) * 60);
+  return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+}
+
 function _calculateDelta(planned, actual) {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.calculateGearDelta === 'function') {
     return window.JournalService.calculateGearDelta(planned, actual);
@@ -286,6 +310,7 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
         '<div class="jfe-actions">' +
           '<button type="submit" class="jf-btn jf-btn-primary" data-jfe-action="save">💾 Save Changes</button>' +
           '<button type="button" class="jf-btn jf-btn-secondary" data-jfe-action="cancel">Cancel</button>' +
+          '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button>' +
         '</div>' +
       '</form>' +
     '</div>' +
@@ -298,6 +323,15 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   for (var c = 0; c < cancelBtns.length; c++) {
     cancelBtns[c].addEventListener('click', function() {
       mountJournalFull(slotEl, Object.assign({}, props, { mode: 'summary', readOnly: true }));
+    });
+  }
+
+  // Wire Export Journal
+  var editExportBtn = slotEl.querySelector('#jf-export-btn');
+  if (editExportBtn && editExportBtn.addEventListener) {
+    editExportBtn.addEventListener('click', function () {
+      var text = _exportJournalTextFull(state, activeDayKey);
+      _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
     });
   }
 
@@ -978,6 +1012,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '<div class="jf-actions">' +
         (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-journal">📤 Export Journal</button>' +
         // Export PDF + Share work for EVERY summary state (user request: the
         // same export affordances the archived trip had now apply to live
         // summaries + the finish preview). Delete stays history-only.
@@ -1136,6 +1171,15 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
           }
         } catch (_) {}
       }
+    });
+  }
+
+  // Export Journal — downloads text file
+  var expJournalBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="export-journal"]') : null;
+  if (expJournalBtn && expJournalBtn.addEventListener) {
+    expJournalBtn.addEventListener('click', function () {
+      var text = _exportJournalTextFull(state, activeDayKey);
+      _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
     });
   }
 
@@ -1367,6 +1411,7 @@ function mountJournalFull(slotEl, props) {
   html += '<!-- Companion Actions -->' +
     '<div class="jf-actions">' +
       '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy Day Log Summary</button>' +
+      '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button>' +
     '</div>' +
     '</div>';
 
@@ -1441,7 +1486,57 @@ function mountJournalFull(slotEl, props) {
         }
       });
     }
+
+    // Export journal as a text file download.
+    var exportBtn = slotEl.querySelector('#jf-export-btn');
+    if (exportBtn && exportBtn.addEventListener) {
+      exportBtn.addEventListener('click', function () {
+        var text = _exportJournalTextFull(state, activeDayKey);
+        _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
+      });
+    }
   }
+}
+
+function _exportJournalTextFull(state, activeDayKey) {
+  var d = state.days && state.days[activeDayKey];
+  if (!d) return '';
+  var lines = [];
+  lines.push('Trip Journal — ' + (state.tripName || 'Trip Journal') + ' :: ' + activeDayKey);
+  lines.push('Mood: ' + (d.mood || '-'));
+  lines.push('Rating: ' + (Number(d.rating) || '-') + ' / 5');
+  lines.push('Distance: ' + _formatUnit(d.distance, 'km', '-'));
+  lines.push('Elevation: ' + _formatElevation(d.elevation, '-'));
+  lines.push('Moving time: ' + _formatTime(d.movingTime, '-'));
+  lines.push('Sleep: ' + _formatUnit(d.sleep, 'h', '-'));
+  lines.push('Energy: ' + _formatUnit(d.energy, '%', '-'));
+  lines.push('Actual weight: ' + _formatUnit(d.actualWeight, 'kg', '-'));
+  lines.push('Notes: ' + (d.notes || '-'));
+  if (Array.isArray(d.moments) && d.moments.length > 0) {
+    lines.push('Moments:');
+    d.moments.forEach(function(m){ lines.push('  - ' + (m.time || '') + ' ' + (m.icon || '') + ' ' + (m.text || '')); });
+  }
+  if (Array.isArray(d.tags) && d.tags.length > 0) {
+    lines.push('Tags:');
+    d.tags.forEach(function(t){ lines.push('  - #' + t); });
+  }
+  return lines.join('\n') + '\n';
+}
+
+function _downloadTextBlob(text, filename) {
+  try {
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'journal-export.txt';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      document.body.removeChild(a);
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }, 0);
+  } catch (_) {}
 }
 
 function unmountJournalFull(slotEl) {

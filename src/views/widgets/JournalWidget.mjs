@@ -548,10 +548,11 @@ function _pitchMarkup(dayData, dict) {
       '<span class="chevron" aria-hidden="true">▾</span>' +
     '</div>' +
     '<div class="jcard-body" data-pitch-grp>' +
-    _pitchIntro(dict);
+    _pitchIntro(dict) +
+    '<div class="jw-pitch-grid">';
   for (var i = 0; i < PITCH_ROW_DEFS.length; i++) {
     var row = PITCH_ROW_DEFS[i];
-    html += '<div class="picker-row">' +
+    html +=    '<div class="picker-row jwd-pitch-row">' +
       '<span class="picker-lbl">' + _esc(_tt(row.labelEn, row.labelEs)) + '</span>' +
       '<div class="jw-pitch-opts">';
     for (var o = 0; o < row.options.length; o++) {
@@ -562,7 +563,7 @@ function _pitchMarkup(dayData, dict) {
     }
     html += '</div></div>';
   }
-  html += '</div>' +
+  html += '</div></div>' +
     '<button type="button" class="note-toggle-btn" data-note="n10" title="Add note" aria-label="Add note">+</button>' +
     '<div class="note-drawer" id="n10"><textarea id="jw-pitch-notes" placeholder="' + _esc(_tt('Camp comfort notes…', 'Notas de confort del campamento…')) + '">' + _esc(dayData.pitchNotes || '') + '</textarea></div>' +
     '</article>';
@@ -599,6 +600,14 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
           '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Rating (1-5 ★)</label>' +
           '<input type="number" name="rating" min="1" max="5" step="0.5" value="' + ratingVal + '" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px;" />' +
         '</div>' +
+        '<div>' +
+          '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Distance (km)</label>' +
+          '<input type="number" name="distance" step="0.1" value="' + distNum + '" placeholder="12.0" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px;" />' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Elevation (m)</label>' +
+          '<input type="number" name="elevation" value="' + elevNum + '" placeholder="450" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px;" />' +
+        '</div>' +
       '</div>' +
       '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
         '<div>' +
@@ -618,6 +627,9 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
         '<button type="submit" class="jf-btn jf-btn-primary" style="flex:1; padding:8px; background:#10b981; border-color:#10b981; color:#fff; font-weight:700; font-size:11.5px;">💾 Save Log</button>' +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jse-action="cancel" style="padding:8px 12px; font-size:11.5px;">Cancel</button>' +
       '</div>' +
+      '<div class="jf-actions" style="margin-top:6px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">' +
+        '<button type="button" class="jf-btn jf-btn-ghost" id="jsc-export-log-btn" style="padding:6px 10px; font-size:11px;">📤 ' + _esc(_tt('Export log', 'Exportar registro')) + '</button>' +
+      '</div>' +
     '</form>' +
   '</div>';
 
@@ -628,6 +640,15 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
   for (var ci = 0; ci < cancelBtns.length; ci++) {
     cancelBtns[ci].addEventListener('click', function() {
       _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData);
+    });
+  }
+
+  // Wire Export
+  var exportBtn = slotEl.querySelector('#jsc-export-log-btn');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', function () {
+      var text = _exportJournalText(state, activeDayKey, dict);
+      _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
     });
   }
 
@@ -817,6 +838,47 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
       }
     });
   }
+}
+
+function _exportJournalText(state, activeDayKey, dict) {
+  var d = state.days && state.days[activeDayKey];
+  if (!d) return '';
+  var lines = [];
+  lines.push('Trip Journal — ' + (state.tripName || dict.widgetTitle || '') + ' :: ' + activeDayKey);
+  lines.push('Mood: ' + (d.mood || '-'));
+  lines.push('Rating: ' + (Number(d.rating) || '-') + ' / 5');
+  lines.push('Distance: ' + _formatUnit(d.distance, 'km', '-'));
+  lines.push('Elevation: ' + _formatElevation(d.elevation, '-'));
+  lines.push('Moving time: ' + _formatTime(d.movingTime, '-'));
+  lines.push('Sleep: ' + _formatUnit(d.sleep, 'h', '-'));
+  lines.push('Energy: ' + _formatUnit(d.energy, '%', '-'));
+  lines.push('Actual weight: ' + _formatUnit(d.actualWeight, 'kg', '-'));
+  lines.push('Notes: ' + (d.notes || '-'));
+  if (Array.isArray(d.moments) && d.moments.length > 0) {
+    lines.push('Moments:');
+    d.moments.forEach(function(m){ lines.push('  - ' + (m.time || '') + ' ' + (m.icon || '') + ' ' + (m.text || '')); });
+  }
+  if (Array.isArray(d.tags) && d.tags.length > 0) {
+    lines.push('Tags:');
+    d.tags.forEach(function(t){ lines.push('  - #' + t); });
+  }
+  return lines.join('\n') + '\n';
+}
+
+function _downloadTextBlob(text, filename) {
+  try {
+    var blob = new window.Blob([text], { type: 'text/plain;charset=utf-8' });
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'journal-export.txt';
+    document.body.appendChild(a);
+    a.click();
+    window.setTimeout(function () {
+      document.body.removeChild(a);
+      try { window.URL.revokeObjectURL(url); } catch (_) {}
+    }, 0);
+  } catch (_) {}
 }
 
 function mountJournalWidget(slotEl, props) {
@@ -1094,7 +1156,7 @@ function mountJournalWidget(slotEl, props) {
               '<button type="button" class="pill-btn ' + (dayData.mood === 'Okay' ? 'active' : '') + '" data-mood="Okay"><span class="pill-emo">😐</span>Okay</button>' +
               '<button type="button" class="pill-btn ' + (dayData.mood === 'Tired' ? 'active' : '') + '" data-mood="Tired"><span class="pill-emo">😓</span>Tired</button>' +
             '</div>' +
-            '<div class="picker-row">' +
+            '<div class="picker-row picker-row-row">' +
               '<span class="picker-lbl">' + _esc(dict.rating) + '</span>' +
               '<div class="star-row" id="star-picker-grp" role="group" aria-label="Rating Stars">' +
                 '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 star">★</button>' +
@@ -1107,13 +1169,17 @@ function mountJournalWidget(slotEl, props) {
             '</div>' +
             '<div class="picker-row" id="jw-sleep-row">' +
               '<span class="picker-lbl">' + _esc(dict.sleep) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-sleep-slider" min="0" max="12" step="0.5" value="' + (sleepNum != null ? sleepNum : 0) + '" aria-label="Sleep hours" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.sleep, 'h', dict.notSet)) + '</span>' +
+              '<div class="jw-slider-wrap">' +
+                '<input type="range" class="slider-ctl" id="jw-sleep-slider" min="0" max="12" step="0.5" value="' + (sleepNum != null ? sleepNum : 0) + '" aria-label="Sleep hours" />' +
+                '<span class="slider-val">' + _esc(_formatUnit(dayData.sleep, 'h', dict.notSet)) + '</span>' +
+              '</div>' +
             '</div>' +
-            '<div class="picker-row">' +
+            '<div class="picker-row picker-row-row">' +
               '<span class="picker-lbl">' + _esc(dict.energy) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-energy-slider" min="0" max="100" step="5" value="' + (energyNum != null ? energyNum : 0) + '" aria-label="Energy level" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.energy, '%', dict.notSet)) + '</span>' +
+              '<div class="jw-slider-wrap">' +
+                '<input type="range" class="slider-ctl" id="jw-energy-slider" min="0" max="100" step="5" value="' + (energyNum != null ? energyNum : 0) + '" aria-label="Energy level" />' +
+                '<span class="slider-val">' + _esc(_formatUnit(dayData.energy, '%', dict.notSet)) + '</span>' +
+              '</div>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n1" title="Add note" aria-label="Add note">+</button>' +
@@ -1132,10 +1198,12 @@ function mountJournalWidget(slotEl, props) {
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
-            '<div class="picker-row">' +
+            '<div class="picker-row picker-row-row">' +
               '<span class="picker-lbl">' + _esc(dict.distance) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-distance-slider" min="0" max="50" step="0.1" value="' + (distanceNum != null ? distanceNum : 0) + '" aria-label="Distance km" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.distance, 'km', dict.notSet)) + '</span>' +
+              '<div class="jw-slider-wrap">' +
+                '<input type="range" class="slider-ctl" id="jw-distance-slider" min="0" max="50" step="0.1" value="' + (distanceNum != null ? distanceNum : 0) + '" aria-label="Distance km" />' +
+                '<span class="slider-val">' + _esc(_formatUnit(dayData.distance, 'km', dict.notSet)) + '</span>' +
+              '</div>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.elevation) + '</span>' +
@@ -1236,7 +1304,11 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<div class="jcard-body">' +
             '<textarea class="jw-story-textarea" id="jw-notes-input" placeholder="Field reflections, route insights, camp story…">' + _esc(dayData.notes || '') + '</textarea>' +
-            '<div class="jw-tags-box" id="jw-tags-box">' + _renderJournalTags(tags, _journalTagSuggestions(dayData, _readJournalTripDraft())) + '</div>' +
+                    '<div class="jw-tags-box" id="jw-tags-box">' + _renderJournalTags(tags, _journalTagSuggestions(dayData, _readJournalTripDraft())) + '</div>' +
+            '<div class="jw-tag-custom-bar">' +
+              '<input type="text" class="jw-tag-custom-input" id="jw-tag-custom-input" placeholder="Add your own tag…" aria-label="Add custom tag" />' +
+              '<button type="button" class="jw-tag-custom-add" id="jw-tag-custom-add" aria-label="Add custom tag">Add</button>' +
+            '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n6" title="Add note" aria-label="Add note">+</button>' +
           '<div class="note-drawer" id="n6">' +
@@ -1678,6 +1750,34 @@ function mountJournalWidget(slotEl, props) {
       }
       _notifyCompanionUpdate();
     });
+  }  // Custom tag input: persist custom tags independently of suggestions.
+  var customTagInput = slotEl.querySelector('#jw-tag-custom-input');
+  var customTagAddBtn = slotEl.querySelector('#jw-tag-custom-add');
+  if (customTagInput && customTagAddBtn) {
+    var addCustomTag = function () {
+      var v = String(customTagInput.value || '').trim().replace(/^#/, '');
+      if (!v) return;
+      if (!Array.isArray(dayData.tags)) dayData.tags = [];
+      var key = v.toLowerCase();
+      if (dayData.tags.map(function(t){return String(t).toLowerCase();}).indexOf(key) === -1) {
+        dayData.tags.push(v);
+        _saveState(state);
+        var box = slotEl.querySelector('#jw-tags-box');
+        if (box) box.innerHTML = _renderJournalTags(dayData.tags, _journalTagSuggestions(dayData, _readJournalTripDraft()));
+        var sb = slotEl.querySelector('#jw-story-badge');
+        if (sb) {
+          var has = (dayData.notes && String(dayData.notes).trim()) || (dayData.tags && dayData.tags.length > 0);
+          sb.textContent = has ? dict.done : dict.notSet;
+          sb.className = 'badge ' + (has ? 'done' : '');
+        }
+        _notifyCompanionUpdate();
+      }
+      customTagInput.value = '';
+    };
+    customTagAddBtn.addEventListener('click', addCustomTag);
+    customTagInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addCustomTag(); }
+    });
   }
 
   // Pitch & Camp Comfort answers.
@@ -1723,13 +1823,29 @@ function mountJournalWidget(slotEl, props) {
     var moodLow = /tired|rough|fatigued/.test(mood);
     var touched = [];
 
-    if (!dayData.energy && mood) {
-      dayData.energy = moodHi ? 80 : (moodLow ? 45 : (mood === 'okay' ? 60 : 68));
+    if (!dayData.energy) {
+      if (mood) {
+        dayData.energy = moodHi ? 80 : (moodLow ? 45 : (mood === 'okay' ? 60 : 68));
+      } else {
+        dayData.energy = 70;
+      }
       touched.push(dict.energy);
     }
-    if (!dayData.sleep && _sleepOn && mood) {
-      dayData.sleep = moodHi ? '7' : (moodLow ? '5' : '6');
+    if (!dayData.sleep && _sleepOn) {
+      if (mood) {
+        dayData.sleep = moodHi ? '7' : (moodLow ? '5' : '6');
+      } else {
+        dayData.sleep = '7';
+      }
       touched.push(dict.sleep);
+    }
+    if (!dayData.rating) {
+      if (mood) {
+        dayData.rating = moodHi ? 5 : (moodLow ? 2 : (mood === 'okay' ? 3 : 4));
+      } else {
+        dayData.rating = 4;
+      }
+      touched.push(dict.rating);
     }
     if (!dayData.notes) {
       var rating = Number(dayData.rating) || 0;
@@ -1739,38 +1855,87 @@ function mountJournalWidget(slotEl, props) {
         dayData.notes = head + _tt('A strong day out with good energy and solid trail flow.', 'Gran jornada, con buena energía y buen ritmo en el sendero.');
       } else if (rating >= 2 || mood) {
         dayData.notes = head + _tt('A steady day on trail; some stretches asked more than expected.', 'Un día constante; algunos tramos exigieron más de lo esperado.');
-      } else if (Array.isArray(dayData.moments) && dayData.moments.length > 0) {
-        dayData.notes = head + _tt('A day of small moments worth remembering.', 'Un día con momentos pequeños que vale la pena recordar.');
+      } else {
+        dayData.notes = head + _tt('A day on the trail.', 'Un día en el sendero.');
       }
       if (dayData.notes) touched.push(_tt('story narrative', 'narrativa'));
     }
     if ((!Array.isArray(dayData.tags) || dayData.tags.length === 0) && dayData.notes) {
       var sug = _journalTagSuggestions(dayData, draft);
-      if (sug.length > 0) dayData.tags = sug.slice(0, 5);
+      if (sug.length > 0) { dayData.tags = sug.slice(0, 5); touched.push(_tt('tags', 'etiquetas')); }
     }
-    if (!dayData.actualCondition && dayData.predictedCondition) {
-      dayData.actualCondition = dayData.predictedCondition;
+    if (!dayData.actualCondition) {
+      dayData.actualCondition = dayData.predictedCondition || 'Clear';
       touched.push(dict.sec7Title);
     }
-    if ((!dayData.actualMinTemp || !dayData.actualMaxTemp) && (dayData.predictedMinTemp || dayData.predictedMaxTemp)) {
-      if (!dayData.actualMinTemp && dayData.predictedMinTemp) dayData.actualMinTemp = dayData.predictedMinTemp;
-      if (!dayData.actualMaxTemp && dayData.predictedMaxTemp) dayData.actualMaxTemp = dayData.predictedMaxTemp;
+    if (!dayData.actualMinTemp || !dayData.actualMaxTemp) {
+      if (!dayData.actualMinTemp) dayData.actualMinTemp = dayData.predictedMinTemp != null ? dayData.predictedMinTemp : 10;
+      if (!dayData.actualMaxTemp) dayData.actualMaxTemp = dayData.predictedMaxTemp != null ? dayData.predictedMaxTemp : 22;
       if (touched.indexOf(dict.sec7Title) === -1) touched.push(dict.sec7Title);
     }
-    if (!dayData.actualWeight && dayData.plannedWeight) {
-      dayData.actualWeight = dayData.plannedWeight;
-      touched.push(dict.sec8Title);
+    if (!dayData.actualWeight) {
+      if (dayData.plannedWeight) {
+        dayData.actualWeight = dayData.plannedWeight;
+        touched.push(dict.sec8Title);
+      } else if (draft.totalPackWeight) {
+        dayData.actualWeight = String(draft.totalPackWeight);
+        touched.push(dict.sec8Title);
+      } else if (draft.totalWeight) {
+        dayData.actualWeight = String(draft.totalWeight);
+        touched.push(dict.sec8Title);
+      }
     }
-    if (!dayData.waterConsumed && draft.hydrationTarget) dayData.waterConsumed = String(draft.hydrationTarget);
-    if (!dayData.electrolytes && draft.electrolytes) dayData.electrolytes = String(draft.electrolytes);
-    if (dayData.waterConsumed || dayData.electrolytes) touched.push(dict.sec9Title);
+    var hydTouched = false;
+    if (!dayData.waterConsumed) {
+      dayData.waterConsumed = String(draft.hydrationTarget || '2.5');
+      hydTouched = true;
+    }
+    if (!dayData.electrolytes) {
+      dayData.electrolytes = String(draft.electrolytes || '1');
+      hydTouched = true;
+    }
+    if (hydTouched) touched.push(dict.sec9Title);
+
+    if (_crewOn && !dayData.crewMorale) {
+      dayData.crewMorale = moodHi ? 'high' : (moodLow ? 'low' : 'solid');
+      touched.push(dict.sec4Title);
+    }
+
+    if (_pitchOn && (!dayData.pitchGround || !dayData.pitchWind || !dayData.pitchNoise || !dayData.pitchSleep)) {
+      if (!dayData.pitchGround) dayData.pitchGround = 'Comfortable';
+      if (!dayData.pitchWind) dayData.pitchWind = 'Sheltered';
+      if (!dayData.pitchNoise) dayData.pitchNoise = 'Very quiet';
+      if (!dayData.pitchSleep) dayData.pitchSleep = 'Slept great';
+      touched.push(dict.sec10Title);
+    }
 
     _saveState(state);
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
       try {
-        window.globalShowToast(touched.length > 0
-          ? _tt('Autofilled: ', 'Autocompletado: ') + touched.join(', ')
-          : _tt('Day already looks complete ✨', 'Este día ya está completo ✨'));
+        var toastMsg = '';
+        if (touched.length > 0) {
+          toastMsg = _tt('Autofilled: ', 'Autocompletado: ') + touched.join(', ');
+        } else {
+          var jMoments = Array.isArray(dayData.moments) ? dayData.moments : [];
+          var jLinks = Array.isArray(dayData.links) ? dayData.links : [];
+          var distanceNum = dayData.distance != null ? Number(dayData.distance) : null;
+          var waterNum = _formatNumber(dayData.waterConsumed);
+          var electroNum = _formatNumber(dayData.electrolytes);
+          var dayIsComplete = !!(
+            ratingVal > 0 &&
+            distanceNum != null &&
+            jMoments.length > 0 &&
+            dayData.crewMorale &&
+            jLinks.length > 0 &&
+            dayData.notes &&
+            dayData.actualCondition &&
+            (waterNum != null || electroNum != null || dayData.hydrationNotes)
+          );
+          toastMsg = dayIsComplete
+            ? _tt('Day already looks complete ✨', 'Este día ya está completo ✨')
+            : _tt('Nothing to autofill', 'Nada que autocompletar');
+        }
+        window.globalShowToast(toastMsg);
       } catch (_) {}
     }
     mountJournalWidget(slotEl, props);

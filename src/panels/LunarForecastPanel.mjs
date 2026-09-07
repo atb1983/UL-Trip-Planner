@@ -278,6 +278,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '</div></div>';
 
   html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> Open Full ' + lunarDays + '-Day Forecast</button>'
+    + '<div class="lunar-data-status" role="status" aria-live="polite">' + statusMsg + '</div>'
     + '</div>';
 
   // ── Full-only view ──
@@ -597,7 +598,7 @@ function lunarForecastPanelMount(slotEl, props) {
     ? _lunarT('lunar.offlineStatusLoc', 'Phase data calculated locally; times shown for {name}.')
         .replace('{name}', home.name || _lunarT('lunar.baseLocation', 'your base location'))
     : _lunarT('lunar.offlineStatus', 'Phase data is calculated locally; times use this device timezone.');
-  slotEl.innerHTML = '<div class="lunar-data-status" role="status" aria-live="polite">' + statusMsg + '</div>' + _lunarForecastPanelBuildBodyHtml(props);
+  slotEl.innerHTML = _lunarForecastPanelBuildBodyHtml(props) + '<div class="lunar-data-status" role="status" aria-live="polite">' + statusMsg + '</div>';
 
   var L = LU();
   if (!L) return;
@@ -855,19 +856,39 @@ function lunarForecastPanelMount(slotEl, props) {
   }
 
   // Wire plan trip buttons (dark sky cards + hero)
+  // Lock during active trip: plan-trip buttons override the current trip
+  // if clicked, so they must be hidden when a trip is in progress.
+  var _hasActiveTrip = false;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var _csRaw = window.localStorage.getItem('td_active_trip_confirm_state');
+      if (_csRaw) { var _csObj = JSON.parse(_csRaw); _hasActiveTrip = _csObj && (_csObj.tripState === 'active' || _csObj.tripState === 'pre-deploy'); }
+    }
+  } catch (_) {}
   var planBtns = slotEl.querySelectorAll('.lunar-plan-trip');
   for (var pt = 0; pt < planBtns.length; pt++) {
-    planBtns[pt].addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var newMoonTs = this.getAttribute('data-newmoon');
-      if (!newMoonTs) return;
-      var startDate = new Date(parseInt(newMoonTs, 10) - 2 * 86400000);
-      var yyyy = startDate.getFullYear();
-      var mm = String(startDate.getMonth() + 1).padStart(2, '0');
-      var dd = String(startDate.getDate()).padStart(2, '0');
-      var dateStr = yyyy + '-' + mm + '-' + dd;
-      _planTripFromDate(dateStr);
-    });
+    if (_hasActiveTrip) {
+      planBtns[pt].style.display = 'none';
+    } else {
+      planBtns[pt].addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var newMoonTs = this.getAttribute('data-newmoon');
+        if (!newMoonTs) return;
+        var startDate = new Date(parseInt(newMoonTs, 10) - 2 * 86400000);
+        var yyyy = startDate.getFullYear();
+        var mm = String(startDate.getMonth() + 1).padStart(2, '0');
+        var dd = String(startDate.getDate()).padStart(2, '0');
+        var dateStr = yyyy + '-' + mm + '-' + dd;
+        _planTripFromDate(dateStr);
+      });
+    }
+  }
+  // Also hide inline onclick Plan Trip buttons in detail panels during active trip.
+  if (_hasActiveTrip) {
+    var detailPlanBtns = slotEl.querySelectorAll('.lunar-detail-actions button[onclick*="_planTripFromDate"]');
+    for (var dp = 0; dp < detailPlanBtns.length; dp++) {
+      detailPlanBtns[dp].style.display = 'none';
+    }
   }
 
   // Wire day-range chips from overflow menu

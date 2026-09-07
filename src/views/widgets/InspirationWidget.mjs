@@ -271,6 +271,17 @@
         // Respect the Saved Routes idea source toggle (insp_savedRoutes).
         // Defaults to ON when unset — mirrors the other insp_<key> flags.
         if (window.localStorage.getItem('insp_savedRoutes') === 'false') return [];
+        // Gate on the map plugin: saved routes live under the map plugin,
+        // so if it is disabled the source must stay hidden.
+        var mapEnabled = true;
+        try {
+          if (typeof window.globalIsPluginEnabled === 'function') {
+            mapEnabled = !!window.globalIsPluginEnabled('map');
+          } else {
+            mapEnabled = window.localStorage.getItem('plugin_map') !== 'false';
+          }
+        } catch (_) { mapEnabled = false; }
+        if (!mapEnabled) return [];
         var raw = window.localStorage.getItem('td_saved_routes');
         if (raw) {
           var arr = JSON.parse(raw);

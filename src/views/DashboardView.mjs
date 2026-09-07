@@ -1492,7 +1492,6 @@ function globalOpenWidgetFullPanel(widgetName) {
     'TripHistory': 'trip-history',
     'LifetimeStats': 'stats',
     'Achievements': 'achievements',
-    'NearEvents': 'celestial',
   };
   var panelId = PANEL_MAP[widgetName];
   if (panelId && window.globalRightInspector &&
@@ -3085,6 +3084,14 @@ function _globalRefreshDashboardViewImmediate(data) {
 // auto-dismiss from any caller (e.g. a later welcome dialog opening).
 var DASH_CTA_ATTENTION_MS = 4800; // matches TD_GATE_HINT_DISMISS_MS
 var _dashCtaAttentionTimer = null;
+var DASH_START_HERE_MAX_SHOWS = 2; // only show to new users a couple of times
+var DASH_START_HERE_KEY = 'td_dash_start_here_shown';
+function _dashStartHereShownCount() {
+  try { return parseInt(window.localStorage.getItem(DASH_START_HERE_KEY) || '0', 10) || 0; } catch (_) { return 0; }
+}
+function _dashStartHereIncrShown() {
+  try { window.localStorage.setItem(DASH_START_HERE_KEY, String(_dashStartHereShownCount() + 1)); } catch (_) {}
+}
 
 // ── "Start here" spotlight (user request) ─────────────────────────────
 // While the attention badge is armed, a full-screen dim draws the eye to
@@ -3206,10 +3213,15 @@ function globalArmDashboardStartHere() {
   if (!cta || !hint) return; // hero not mounted yet
   // Active trip → destructive warn state owns the CTA's attention.
   if (cta.classList && cta.classList.contains('warn')) { globalClearDashboardStartHere(); return; }
+  // Persistence: only show the "Start here" badge to new users a couple of
+  // times; once they've seen it enough it becomes noise. After DASH_START_HERE_MAX_SHOWS
+  // views we skip the arm entirely so the badge never appears again.
+  if (_dashStartHereShownCount() >= DASH_START_HERE_MAX_SHOWS) return;
   globalClearDashboardStartHere();
   cta.classList.add('attention');
   hint.classList.remove('dash-cta-hint-out');
   hint.classList.add('show');
+  _dashStartHereIncrShown();
   // Spotlight: dim the whole screen except the badge + its CTA so the
   // first action is unmissable. cta = bright hole; hint rides above it.
   _dashSpotlightShow([cta, hint]);

@@ -2106,8 +2106,20 @@ if (typeof window !== 'undefined') {
     window.open(url, '_blank');
   };
 
-   window._planTripFromEvent = function (btn) {
-     if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
+    window._planTripFromEvent = function (btn) {
+      if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
+      // Guard: block Plan Trip from the active trip context. In deployed mode
+      // the user is already on trail — creating a new plan from a celestial
+      // event here would silently override the current trip.
+      var currentMode = (typeof window.globalShellMode.currentMode === 'function')
+        ? window.globalShellMode.currentMode()
+        : (window.globalShellMode._currentMode || '');
+      if (currentMode === 'deployed' || currentMode === 'ontrail') {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('You are already on an active trip. Complete or dismiss it before planning a new one.', 'warning');
+        }
+        return;
+      }
      var doPlan = function () {
      // Close any open sub-panel first (e.g. event detail overlay), then
      // close the inspector slot so the canvas has full viewport space

@@ -112,6 +112,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   }
   canvasEl.innerHTML = localized;
 
+  // Trip Triggers: render the feature chips below Details once the canvas
+  // is in the DOM (duration + plugin gating).
+  if (typeof tdRefreshTriggers === 'function') {
+    try { tdRefreshTriggers(canvasEl); } catch (_) {}
+  }
+
   // Navigation transition (user request): entering the Trip Designer
   // derives its direction from the previous mode — deployed → back (slide
   // in from the left), dashboard → forward (slide in from the right).
@@ -287,6 +293,9 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     if (typeof tdRefreshCacheReadiness === 'function') {
       try { tdRefreshCacheReadiness(canvasEl); } catch (_) { /* best-effort */ }
     }
+    if (typeof tdRefreshTriggers === 'function') {
+      try { tdRefreshTriggers(canvasEl); } catch (_) { /* best-effort */ }
+    }
   });
   canvasEl._tdStateUnsub = _unsub;
 
@@ -303,6 +312,9 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     var k = (e && e.key) || '';
     if (k.indexOf('plugin_') === 0 || k.indexOf('activity_') === 0) {
       tdSyncPluginSections(canvasEl, tdGetState());
+      if (typeof tdRefreshTriggers === 'function') {
+        try { tdRefreshTriggers(canvasEl); } catch (_) {}
+      }
     }
   };
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -314,6 +326,9 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     var _tdWrappedApplyPlugins = function () {
       var r = _tdOrigApplyPlugins.apply(window, arguments);
       try { tdSyncPluginSections(canvasEl, tdGetState()); } catch (_) {}
+      if (typeof tdRefreshTriggers === 'function') {
+        try { tdRefreshTriggers(canvasEl); } catch (_) {}
+      }
       return r;
     };
     window.globalApplyPlugins = _tdWrappedApplyPlugins;
@@ -905,5 +920,137 @@ function _wireDesignerModeMount() {
     });
   } catch (_) { /* best-effort */ }
 }
+
+// ── Trip Triggers (duration + plugin gated features) ─────────────────
+// Renders a compact chip list below the Details section showing which
+// trip features are available, enabled, or unavailable. Some chips are
+// read-only info; others carry a toggle the user can flip.
+globalThis.tdRefreshTriggers = function tdRefreshTriggers(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var section = canvasEl.querySelector('#td-triggers-section');
+  var list = canvasEl.querySelector('#td-triggers-list');
+  if (!section || !list) return;
+
+  var state = typeof tdGetState === 'function' ? tdGetState() : null;
+  var durationDays = (state && typeof state.durationDays === 'number') ? state.durationDays : 0;
+  var isMultiDay = durationDays >= 2;
+
+  var pluginEnabled = function (pluginId) {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    try { return window.localStorage.getItem('plugin_' + pluginId) !== 'false'; }
+    catch (_) { return true; }
+  };
+
+  var getTriggerPref = function (key) {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    try { return window.localStorage.getItem('td_trigger_' + key); }
+    catch (_) { return null; }
+  };
+  var setTriggerPref = function (key, val) {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    try { window.localStorage.setItem('td_trigger_' + key, val ? '1' : '0'); }
+    catch (_) {}
+  };
+
+  var t = function (key, fallback) {
+    if (typeof window !== 'undefined' && window._t && typeof window._t === 'function') {
+      var r = window._t('designer.triggers.' + key);
+      if (r && r !== 'designer.triggers.' + key) return r;
+    }
+    return fallback || key;
+  };
+
+  var triggers = [];
+  var add = function (key, icon, labelKey, available, enabled, toggleable, statusKey) {
+    var label = t(labelKey, labelKey);
+    var status = t(statusKey || 'status.available', 'Available');
+    triggers.push({ key: key, icon: icon, label: label, available: available, enabled: enabled, toggleable: toggleable, status: status });
+  };
+
+  // Weather Timeline — toggleable, requires weather plugin
+  var weatherPlugin = pluginEnabled('weather');
+  var weatherEnabled = weatherPlugin && getTriggerPref('weather') !== '0';
+  add('weather', '⏱', 'weather', weatherPlugin, weatherEnabled, true, weatherEnabled ? 'status.enabled' : 'status.disabled');
+
+  // Gear Pack — toggleable, requires gear plugin
+  var gearPlugin = pluginEnabled('gearManager');
+  var gearEnabled = gearPlugin && getTriggerPref('gear') !== '0';
+  add('gear', '🎒', 'gear', gearPlugin, gearEnabled, true, gearEnabled ? 'status.enabled' : 'status.disabled');
+
+  // Pitch Guide — toggleable, requires pitch plugin + multi-day
+  var pitchPlugin = pluginEnabled('pitch');
+  var pitchAvailable = pitchPlugin && isMultiDay;
+  var pitchEnabled = pitchAvailable && getTriggerPref('pitch') !== '0';
+  var pitchStatus = !pitchAvailable ? (isMultiDay ? 'status.unavailable' : 'status.quickTrip') : (pitchEnabled ? 'status.enabled' : 'status.disabled');
+  add('pitch', '⛺', 'pitch', pitchAvailable, pitchEnabled, pitchAvailable, pitchStatus);
+
+  // Celestial Outlook — toggleable, requires celestial plugin + multi-day
+  var celestialPlugin = pluginEnabled('celestial');
+  var celestialAvailable = celestialPlugin && isMultiDay;
+  var celestialEnabled = celestialAvailable && getTriggerPref('celestial') !== '0';
+  var celestialStatus = !celestialAvailable ? (isMultiDay ? 'status.unavailable' : 'status.quickTrip') : (celestialEnabled ? 'status.enabled' : 'status.disabled');
+  add('celestial', '🔭', 'celestial', celestialAvailable, celestialEnabled, celestialAvailable, celestialStatus);
+
+  // Lunar Forecast — toggleable, requires lunar plugin + multi-day
+  var lunarPlugin = pluginEnabled('lunar');
+  var lunarAvailable = lunarPlugin && isMultiDay;
+  var lunarEnabled = lunarAvailable && getTriggerPref('lunar') !== '0';
+  var lunarStatus = !lunarAvailable ? (isMultiDay ? 'status.unavailable' : 'status.quickTrip') : (lunarEnabled ? 'status.enabled' : 'status.disabled');
+  add('lunar', '🌙', 'lunar', lunarAvailable, lunarEnabled, lunarAvailable, lunarStatus);
+
+  // Water Radar — toggleable, requires map plugin
+  var waterPlugin = pluginEnabled('map');
+  var waterEnabled = waterPlugin && getTriggerPref('water') !== '0';
+  add('water', '💧', 'water', waterPlugin, waterEnabled, true, waterEnabled ? 'status.enabled' : 'status.disabled');
+
+  // Map & Route — toggleable, requires map plugin
+  var mapEnabled = waterPlugin && getTriggerPref('map') !== '0';
+  add('map', '🗺️', 'map', waterPlugin, mapEnabled, true, mapEnabled ? 'status.enabled' : 'status.disabled');
+
+  // Journal — always available, toggleable
+  var journalEnabled = getTriggerPref('journal') !== '0';
+  add('journal', '📓', 'journal', true, journalEnabled, true, journalEnabled ? 'status.enabled' : 'status.disabled');
+
+  // Build chips HTML
+  var chipsHtml = triggers.map(function (tr) {
+    var cls = 'td-trigger-chip';
+    if (!tr.available) cls += ' td-trigger--na';
+    else if (tr.enabled) cls += ' td-trigger--on';
+    else cls += ' td-trigger--off';
+
+    var toggleHtml = '';
+    if (tr.toggleable && tr.available) {
+      var pressed = tr.enabled ? 'true' : 'false';
+      toggleHtml = ' <button type="button" class="td-trigger-toggle" data-trigger-key="' + tr.key + '" aria-pressed="' + pressed + '" title="' + t('toggleOn', 'On') + '/' + t('toggleOff', 'Off') + '">' + (tr.enabled ? t('toggleOn', 'On') : t('toggleOff', 'Off')) + '</button>';
+    }
+
+    return '<span class="' + cls + '" role="listitem" data-trigger-key="' + tr.key + '">' +
+      '<span class="td-trigger-ico" aria-hidden="true">' + tr.icon + '</span>' +
+      '<span class="td-trigger-label">' + tr.label + '</span>' +
+      '<span class="td-trigger-status">' + tr.status + '</span>' +
+      toggleHtml +
+    '</span>';
+  }).join('');
+
+  list.innerHTML = chipsHtml;
+  section.hidden = false;
+  if (section.removeAttribute) section.removeAttribute('hidden');
+
+  // Wire toggle buttons
+  list.querySelectorAll('.td-trigger-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-trigger-key');
+      if (!key) return;
+      var current = btn.getAttribute('aria-pressed') === 'true';
+      var next = !current;
+      setTriggerPref(key, next);
+      btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+      btn.textContent = next ? t('toggleOn', 'On') : t('toggleOff', 'Off');
+      // Re-render to update chip class + status text
+      try { tdRefreshTriggers(canvasEl); } catch (_) {}
+    });
+  });
+};
+
 _wireDesignerModeMount();
 if (typeof setTimeout === 'function') setTimeout(_wireDesignerModeMount, 0);

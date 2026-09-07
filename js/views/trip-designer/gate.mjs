@@ -4,6 +4,19 @@
  * only tdArmGateHintDismiss + its mutation observer need them.
  */
 
+// ── "Start here" show-count cap ───────────────────────────────────────
+// Only show the gate-hint spotlight to new users (up to TD_GATE_HINT_MAX_SHOWS
+// times), then suppress it. Uses a dedicated localStorage key so it doesn't
+// interfere with the Dashboard badge counter.
+var TD_GATE_HINT_MAX_SHOWS = 2;
+var TD_GATE_HINT_SHOWN_KEY = 'td_designer_gate_hint_shown';
+function _tdGateHintShownCount() {
+  try { return parseInt(window.localStorage.getItem(TD_GATE_HINT_SHOWN_KEY) || '0', 10) || 0; } catch (_) { return 0; }
+}
+function _tdGateHintIncrShown() {
+  try { window.localStorage.setItem(TD_GATE_HINT_SHOWN_KEY, String(_tdGateHintShownCount() + 1)); } catch (_) {}
+}
+
 // ── "Start here" spotlight (user request) ─────────────────────────────
 // Mirrors the Dashboard hero spotlight: while the gate hint is visible, a
 // full-screen dim highlights the Quick Presets banner + the hint. The dim
@@ -149,11 +162,18 @@ globalThis.tdArmGateHintDismiss = function tdArmGateHintDismiss(canvasEl) {
     try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
     canvasEl._tdGateHintTimer = null;
   }
-  // Spotlight: dim the whole screen except the banner + its gate hint
-  // (mirrors the Dashboard hero spotlight). Shown on every arm (mount,
-  // Reset); the dismiss timer + the mutation observer take it down.
-  _tdSpotlightShow(canvasEl);
-  _tdWireSpotlightObserver(canvasEl);
+  // Persistence: only spotlight to new users a couple of times.
+  // After TD_GATE_HINT_MAX_SHOWS views the spotlight is skipped but
+  // the hint badge still clears (so Reset still re-shows the text badge).
+  var doSpotlight = _tdGateHintShownCount() < TD_GATE_HINT_MAX_SHOWS;
+  if (doSpotlight) {
+    _tdGateHintIncrShown();
+    // Spotlight: dim the whole screen except the banner + its gate hint
+    // (mirrors the Dashboard hero spotlight). Shown on every arm (mount,
+    // Reset); the dismiss timer + the mutation observer take it down.
+    _tdSpotlightShow(canvasEl);
+    _tdWireSpotlightObserver(canvasEl);
+  }
   canvasEl._tdGateHintTimer = setTimeout(function () {
     canvasEl._tdGateHintTimer = null;
     var h = canvasEl.querySelector('#td-gate-hint');

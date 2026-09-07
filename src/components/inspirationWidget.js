@@ -725,7 +725,7 @@
       activities: localStorage.getItem('insp_activities') !== 'false',
       favorites: localStorage.getItem('insp_favorites') !== 'false' && dataCapabilities.favorites,
       discovery: localStorage.getItem('insp_discovery') !== 'false' && dataCapabilities.nearby,
-      savedRoutes: localStorage.getItem('insp_savedRoutes') !== 'false'
+      savedRoutes: localStorage.getItem('insp_savedRoutes') !== 'false' && _inspirationIsPluginEnabled('map')
       // Phase 155b PR-N — 'tips' removed from inspSettings. Mission tips
       // now live in the dedicated FloatingMissionTips widget which checks
       // localStorage.insp_tips directly. The inspSettings.tips field was

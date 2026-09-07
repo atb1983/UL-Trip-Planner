@@ -521,7 +521,7 @@ async function runTests() {
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
     t.assert(!slot._innerHTML.includes('data-forecast-demo'), 'live data does not carry demo state');
-    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Live data', 'live badge is shown');
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').hidden === true, 'live data hides the status badge');
     t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '17°', 'live temperature is rendered');
     // TODAY card identity + NOW tag (user request): the hero label hydrates
     // to the localized Today (+ calendar date when present) and the NOW tag
@@ -1398,8 +1398,8 @@ async function runTests() {
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
-    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Live data',
-      'scenario override ignored with a key: badge stays Live data (got "'
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').hidden === true,
+      'scenario override ignored with a key: badge stays hidden for live data (got "'
       + slot.querySelector('[data-bind="fc-meta"]').textContent + '")');
     t.assert(!slot._innerHTML.includes('data-forecast-demo'),
       'keyed render never enters the demo path');
@@ -1426,7 +1426,7 @@ async function runTests() {
     // Live mount (explicit weather payload) registers exactly one
     // location subscription.
     context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
-    t.assert(slot.innerHTML.indexOf('Live data') !== -1, 'live mount shows the Live data badge');
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').hidden === true, 'live mount hides the status badge');
     t.assert(listeners.length === 1, 'mount registers one location subscription');
 
     // Refresh (⋯ menu / mock-scenario force-refresh) must reuse the same

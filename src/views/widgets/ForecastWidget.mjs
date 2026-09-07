@@ -130,7 +130,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // unscoped _forms.css `button { width:100%; padding:20px; margin-top:25px }`
     // leak (AGENTS.md §5.2) that pushed the 5-Day button down out of the
     // switcher row and stretched the pills (user request: "pushed downwards").
-    + '.fc-mode-btn{margin:0;width:auto;box-sizing:border-box;padding:2px 7px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-weight:800;font-size:9px;letter-spacing:0.02em;cursor:pointer;transition:all 0.18s ease;display:inline-flex;align-items:center;gap:3px;line-height:1.2;}'
+    + '.fc-mode-btn{margin:0;width:auto;box-sizing:border-box;padding:3px 6px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary,#94a4b8);font-family:Sora,sans-serif;font-weight:800;font-size:9px;letter-spacing:0.02em;cursor:pointer;transition:all 0.18s ease;display:inline-flex;align-items:center;gap:0;line-height:1.2;}'
     + '.fc-mode-btn:hover{color:var(--text-primary,#f8fafc);}'
     + '.fc-mode-btn[aria-pressed="true"]{background:var(--accent,#06b6d4);color:#04242d;font-weight:850;box-shadow:0 2px 6px rgba(6,182,212,0.35);}'
     + '.fc-today-view{display:none;flex-direction:column;gap:7px;}'
@@ -363,8 +363,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // Segmented mode switcher + trend toggle button (mockup: Today is the
       // active default; the user's last choice persists under td_fc_view_mode).
       actionsHtml: '<div class="fc-mode-switcher" role="group" aria-label="' + _esc(_t('widget.forecast.mode.group', 'Forecast display mode')) + '">' +
-        '<button type="button" class="fc-mode-btn" data-fc-mode="today" aria-pressed="true" title="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '"><span>🕒</span> ' + _esc(_t('widget.forecast.today', 'Today')) + '</button>' +
-        '<button type="button" class="fc-mode-btn" data-fc-mode="5day" aria-pressed="false" title="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '"><span>📅</span> ' + _esc(_t('widget.forecast.mode5', '5-Day')) + '</button>' +
+        '<button type="button" class="fc-mode-btn" data-fc-mode="today" aria-pressed="true" title="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '" aria-label="' + _esc(_t('widget.forecast.mode.today', "Today's hourly weather")) + '"><span aria-hidden="true">🕒</span></button>' +
+        '<button type="button" class="fc-mode-btn" data-fc-mode="5day" aria-pressed="false" title="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '" aria-label="' + _esc(_t('widget.forecast.mode.5day', '5-Day forecast')) + '"><span aria-hidden="true">📅</span></button>' +
       '</div>'
     });
 
@@ -395,10 +395,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             '<span class="fc-hero-now-dot" aria-hidden="true"></span>' +
             '<span class="fc-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
           '</span>' +
+          '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +
           '<div class="fc-hero-temp" data-bind="fc-hero-temp">--</div>' +
           '<div class="fc-hero-range" data-bind="fc-hero-range">-- / --</div>' +
         '</div>' +
-        '<span class="fc-hero-warn" data-bind="fc-hero-warn" hidden></span>' +
       '</div>';
 
     // Today Mode View (mockup Mode 1 — active by default; per-metric labels
@@ -425,7 +425,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             '<span>' + _esc(_t('widget.forecast.today.hourlyTitle', 'Hourly Telemetry')) + '</span>' +
             '<span class="fc-hourly-chev" aria-hidden="true">▾</span>' +
           '</button>' +
-          '<span>' + _esc(_t('widget.forecast.today.localTime', 'Local Time')) + '</span>' +
+          '<span class="fcf-module-meta" data-bind="fc-hourly-range"></span>' +
         '</div>' +
         '<div class="fc-hourly-wrap" id="fc-hourly-wrap">' +
           '<div class="fc-hourly-scroll" id="fc-hourly-scroll" data-bind="fc-hourly-scroll"></div>' +
@@ -946,6 +946,23 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             '</div>';
           }
           scrollContainer.innerHTML = chipsHtml;
+          // Hourly range label (user request): show the first and last
+          // rendered timeslot, e.g. "17:00–23:00", instead of the generic
+          // "Local Time" placeholder.
+          if (hoursList.length > 0) {
+            var firstTime = hoursList[0].time || hoursList[0].slot && hoursList[0].slot.time || '';
+            var lastTime = hoursList[hoursList.length - 1].time || hoursList[hoursList.length - 1].slot && hoursList[hoursList.length - 1].slot.time || '';
+            var rangeText = '';
+            if (firstTime && lastTime && firstTime !== lastTime) {
+              rangeText = firstTime + '–' + lastTime;
+            } else if (firstTime) {
+              rangeText = firstTime;
+            }
+            if (rangeText) {
+              var rangeEl = slotEl.querySelector('[data-bind="fc-hourly-range"]');
+              if (rangeEl) rangeEl.textContent = rangeText;
+            }
+          }
         }
       } catch (_) {}
     }
