@@ -1230,10 +1230,10 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-water-radar-at" data-widget="WaterRadar" data-widget-cat="activity"></div>
       <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-celestial-at" data-widget="Skyline" data-widget-cat="celestial"></div>
+      <div id="slot-near-events-at" data-widget="NearEvents" data-widget-cat="celestial"></div>
       <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" class="span-2"></div>
-      <div id="slot-achievements-at" data-widget="Achievements" data-widget-cat="gear"></div>
       <div id="slot-journal-at" data-widget="Journal" data-widget-cat="trips" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
@@ -4783,7 +4783,7 @@ var AT_FOCUS_TEMPLATE_ORDER = [
   // User request: Trip Prep is the highest-priority Focus widget.
   'slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
-  'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
+  'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
 ];
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
@@ -4804,14 +4804,14 @@ var AT_STEP_FOCUS_SLOTS = {
   // the designer, so the pre-launch steps (gear / start) surface the card
   // in Focus as a PRE-TRIP briefing (first fill from the trailhead + how
   // much to carry). It also stays in Focus while on trail.
-  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at', 'slot-achievements-at'],
+  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'],
+  'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at'],
   'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at'],
   // User request: on the finished Summary step the Trip Score widget is
   // demoted to Everything Else — the Debrief card owns the wrap recap and
@@ -4825,29 +4825,29 @@ var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
     'slot-gearpack-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at', 'slot-waypoint-at',
-    'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-waypoint-at',
-    'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
     'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at',
-    'slot-achievements-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
-    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-achievements-at',
+    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
-    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
+    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   // User request (2026-09): the debrief state is a POST-TRIP recap — the
@@ -4859,7 +4859,7 @@ var AT_STEP_SECONDARY_SLOTS = {
   'summary': [
     'slot-gearpack-at', 'slot-journal-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
     'slot-timer-at', 'slot-pitch-at',
-    'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at', 'slot-achievements-at',
+    'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at',
     'slot-mission-tips-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ]
 };
@@ -8622,7 +8622,7 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'Trends', 'TrailTips', 'Achievements', 'Notes', 'TripRoute',
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'NearEvents', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -8633,7 +8633,7 @@ function globalActiveTripOnModeChange(mode) {
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'Trends', 'TrailTips', 'ElevationProfile', 'Achievements', 'Notes', 'TripRoute'
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'NearEvents', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
       // recap — the live/pre-trip planning widgets (Trip Score, Forecast,
@@ -8644,7 +8644,7 @@ function globalActiveTripOnModeChange(mode) {
       // here.
       wr.setProfile('at-complete', [
         'Debrief', 'Journal', 'GearPack', 'Notes',
-        'WaypointCheckIn', 'WaterRadar', 'Achievements',
+        'WaypointCheckIn', 'WaterRadar', 'NearEvents',
         // Map + Elevation Profile mount on the Summary step too — the
         // summary step layout arranges their slots into Everything Else
         // (AT_STEP_HIDDEN_SLOTS.summary does not hide them), and
@@ -10721,21 +10721,6 @@ function atReviewHazards() {
       else medItems.push(entry);
     }
   } catch (_) { /* advisory derivation unavailable — title-only fallback below */ }
-  // Gear-pack row (user request 2026-09, scenario 3): when the gearManager
-  // plugin is on and the pack is still unconfirmed, the review dialog also
-  // lists it — the user weighs the un-packed state together with the
-  // weather/trip warnings before acknowledging + continuing. The pack stays
-  // pending here (confirming it is the gear checklist's job); acknowledging
-  // only clears the hazard gate.
-  try {
-    var _gearRow = atGearPackCautionText();
-    if (_gearRow) {
-      items.unshift({ name: 'Gear pack not confirmed — ' + _gearRow.text, emoji: '🎒' });
-    }
-  } catch (_) { /* best-effort */ }
-  if (!highItems.length && !medItems.length) {
-    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, emoji: '🚩' }; });
-  }
   var finishReview = function () {
     cs.hazardsAcknowledged = true;
     cs.hazardFingerprint = atHazardFingerprint();
@@ -10801,30 +10786,6 @@ function atReviewHazards() {
       scoreHtml = '<br><br><b>\uD83C\uDFAF ' + _atT('at.score.dialog.tripScore', 'Trip Score {n}/100', { n: _scN }) + ' \u2014 ' + _scV + '</b><br><br>' + _scS;
     }
   } catch (_) { /* score unavailable — the hazards still list */ }
-  var hazardHtml = '';
-  if (highItems.length) {
-    hazardHtml += '<div style="margin-bottom:8px;"><b style="color:#ff6b6b;">\uD83D\uDEA9 Serious hazards</b></div>';
-    for (var hi = 0; hi < highItems.length; hi++) {
-      var h = highItems[hi];
-      hazardHtml += '<div style="display:flex;gap:6px;align-items:flex-start;padding:3px 0;font-size:13px;">';
-      hazardHtml += '<span style="flex-shrink:0;">' + escapeHtml(h.emoji) + '</span>';
-      hazardHtml += '<span><b>' + escapeHtml(h.name) + '</b>';
-      if (h.sub) hazardHtml += '<br><span style="color:rgba(255,255,255,0.65);font-size:11px;">' + escapeHtml(h.sub) + '</span>';
-      hazardHtml += '</span></div>';
-    }
-  }
-  if (medItems.length) {
-    var mt = highItems.length ? 'margin-top:12px;' : '';
-    hazardHtml += '<div style="margin-bottom:8px;' + mt + '"><b style="color:#fbbf24;">\u26A0\uFE0F Advisories</b></div>';
-    for (var mi = 0; mi < medItems.length; mi++) {
-      var m = medItems[mi];
-      hazardHtml += '<div style="display:flex;gap:6px;align-items:flex-start;padding:3px 0;font-size:13px;">';
-      hazardHtml += '<span style="flex-shrink:0;">' + escapeHtml(m.emoji) + '</span>';
-      hazardHtml += '<span><b>' + escapeHtml(m.name) + '</b>';
-      if (m.sub) hazardHtml += '<br><span style="color:rgba(255,255,255,0.65);font-size:11px;">' + escapeHtml(m.sub) + '</span>';
-      hazardHtml += '</span></div>';
-    }
-  }
   var baseMsg = _atT('at.score.dialog.baseMsg', 'These conditions may affect your route. Review and acknowledge them before continuing.');
   items = [];
   try {
@@ -10841,7 +10802,7 @@ function atReviewHazards() {
   var shown = atShowConfirmDialog({
     title: _atT('at.score.dialog.title', 'Review serious hazards'),
     message: baseMsg,
-    messageHtml: baseMsg + (hazardHtml ? '<br><br>' + hazardHtml : '') + scoreHtml,
+    messageHtml: baseMsg + scoreHtml,
     items: items,
     confirmLabel: _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
     type: 'danger',

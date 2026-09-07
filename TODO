@@ -1,34 +1,35 @@
+All items completed.
 
 
-integrate <span class="fc-hero-warn red" data-bind="fc-hero-warn" title="17:00 · Heatwave up to 37°C around 17:00" aria-label="17:00 · Heatwave up to 37°C around 17:00">⚠</span> with class="fc-hero-right" . maybe put hte warning to the right of the NOW (class="fc-hero-now-tag" ) so we save a bit of height
+🌅 GOLDEN HOUR — SUNRISE
+Hey! Wanna try a 11km walk and snap soft warm light, mist over ridges near 38.9838? Autumn light is magic right now.  
+- (we need to indicate the best time for the sunrise
+- if 38.9838 is my location, we need to say ´your location´
 
-<button type="button" class="fc-mode-btn" data-fc-mode="5day" aria-pressed="false" title="5-Day forecast"><span>📅</span> 5-Day</button> condesse this a bit. it takes too much width. maybe some icons only? up to you
-
-replace <span>Local Time</span> with <span class="fcf-module-meta"><span class="fcf-module-meta">17:00–23:00</span></span>  (available timeslots) in here : id="fc-hourly-wrap"
-
-
-Near event widget if clicking on the widget show the near event full widget on the right panel
-
-Near event widget (normal one) . Near events config. when showing sunrise & sunset events or golden hour we need to show the best time for those
-if we have main events for today, we could rotate them every few seconds
-
-Near event widget needs to be shown in the active trip but it shouldn´t allow to create new plans from that widget or full widget, lock that option (otherwise it overrides the current trip)
+- <div class="ne-hero" data-mode="sun"><div class="ne-hero-scene" aria-hidden="true"><div class="ne-hero-stars"></div></div><span class="ne-medal" aria-hidden="true" style="">🌇</span><div class="ne-hero-body"><div class="ne-hero-tag">Next main event</div><div class="ne-hero-name" data-bind="ne-first-event">Sunset</div><div class="ne-hero-when" data-bind="ne-first-when"></div><div class="ne-visibility" data-bind="ne-visibility" style="display:none;"><span class="ne-visibility-label">Visibility</span><div class="ne-visibility-track"><div class="ne-visibility-fill" style="width:0%"></div></div><span class="ne-visibility-value">--%</span></div></div></div> we need to add the best time to see those events
 
 
-Review serious hazards dialog improve it and remove duplication. check the css, 
+
+<div class="td-insp-head td-env-sun-toggle" id="td-env-sun-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-sun-body">
+    <div class="h">
+      <span class="emoji" data-bind="env-daylight-icon" aria-hidden="true">🌙</span>
+      <span class="title" data-bind="env-daylight-label" data-i18n="designer.env.daylight">Darkness left</span>
+    </div>
+    <span class="td-env-sun-val-col">
+      <span class="td-env-val" data-bind="env-daylight">8h 39m · until sunrise</span>
+      <span class="td-env-sub" data-bind="env-daylight-sub">≈ 12h 38m/day</span>
+    </span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
+  </div> 
+
+  too much text in the header, td-env-sun-val-col to the body
 
 
-<div class="atf-body"><div class="atf-tab-pane" id="atf-pane-briefing"><div class="atf-card" style="--atf-acc:#06b6d4;"><div class="atf-card-head"><span class="atf-card-title"><span class="atf-chip">🧭</span> Trip Status</span></div><div class="atf-status-hero"><div class="atf-status-big" id="atf-status-big">⏱ 0m</div><div class="atf-status-sub" id="atf-status-sub">On trail</div></div><div class="atf-status-chips" id="atf-status-chips"><span class="atf-status-chip">📍 0.0 km</span></div></div><div data-atf-cond-slot=""><div class="atf-card" style="--atf-acc:#38bdf8;"><div class="atf-card-head"><span class="atf-card-title"><span class="atf-chip">🌤️</span> Live Conditions</span><span class="atf-cond-day">Now</span></div><div class="atf-cond-now"><span class="atf-cond-temp">35°</span><span class="atf-cond-copy">☁️ Clouds · Feels 35°C</span></div><div class="atf-cond-grid"><div class="atf-cond-cell"><div class="lbl">Hi</div><div class="val hot">35°C</div></div><div class="atf-cond-cell"><div class="lbl">Lo</div><div class="val hot">33°C</div></div><div class="atf-cond-cell"><div class="lbl">Wind</div><div class="val">4 km/h</div></div><div class="atf-cond-cell"><div class="lbl">Rain</div><div class="val">0%</div></div></div><div class="atf-sun-row"><span class="atf-sun-chip" title="Sunrise">🌅 <b>07:48</b></span><span class="atf-sun-chip" title="Sunset">🌇 <b>20:39</b></span><span class="atf-sun-chip atf-daylight-chip" id="atf-daylight-chip" title="Daylight">☀️ 2h 1m light left</span></div><div class="atf-hourly-lbl"><span>Trip window · hourly</span><span>18:37 → 21:00</span></div><div class="atf-hstrip"><div class="atf-hcell" title="20:00 · 0% rain"><span class="hm">20:00</span><span class="hi" aria-hidden="true">☁️</span><span class="ht">33°</span><span class="hr">🌧 0%</span></div></div><div class="atf-haz-list"><div class="atf-haz-row yellow" title="Hot day — up to 33°C · 20:00"><span class="atf-haz-ico" aria-hidden="true">🥵</span><span>Hot day — up to 33°C · 20:00</span><span class="atf-haz-sev">MED</span></div></div></div></div><div class="atf-notes-host"><div class="at-brief-notes"><div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">📝</span><span class="at-brief-notes-title">My Notes</span><span class="at-brief-notes-count">0</span><button type="button" class="at-brief-notes-toggle" aria-expanded="true" aria-label="Show or hide notes" title="Show or hide notes">▾</button></div><div class="at-brief-notes-body"><p class="at-brief-notes-empty">Add reminders or to-dos for this trip above.</p></div></div></div></div><div class="atf-tab-pane" id="atf-pane-gear"><div class="atf-gear-metrics"><div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">0 g</div></div><div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">0 g</div></div><div class="atf-gear-box"><div class="lbl">Dead Wt</div><div class="val" id="atf-g-dead" style="color:#10b981;">0 g</div></div><div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">0 g</div></div></div><div style="background:linear-gradient(165deg, rgba(15,23,42,0.85), rgba(8,14,28,0.92)); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:4px;"><div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px;"><span style="font-weight:800; color:#fff;">⚖️ Dead Weight Audit</span><span style="font-weight:800; color:#6ee7b7;" id="atf-dw-status">0 g · No dead weight</span></div><div style="font-size:10px; color:#94a3b8; line-height:1.4;">Mark items you carried but did not need or use on trail to optimize your pack for next time.</div></div><div class="atf-gear-group"><div class="atf-gear-group-hd"><span>🎒 Packed Items (0)</span><span style="color:#64748b; font-size:10px;">Tap to audit</span></div><div style="font-size:11px;color:#94a3b8;padding:12px;text-align:center;">No packed items to audit.</div></div></div><div class="atf-tab-pane" id="atf-pane-route"><div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><span style="font-size:11px; font-weight:700; color:#fff;">Route Progress</span><span style="font-size:10px; font-weight:800; color:#06b6d4;">0/0 waypoints</span></div><div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;"><div style="height:100%; width:0%; background:linear-gradient(90deg,#06b6d4,#06b6d4); border-radius:99px; transition:width 0.3s ease;"></div></div><div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">0.0 km total</div></div><div style="margin-top:10px; display:flex; flex-direction:column; gap:0;"></div></div><div class="atf-tab-pane active" id="atf-pane-quicklog"><div style="display:flex; align-items:center; gap:14px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;"><div style="position:relative; width:52px; height:52px; flex-shrink:0;"><svg viewBox="0 0 36 36" style="width:100%; height:100%; transform:rotate(-90deg);"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5"></circle><circle cx="18" cy="18" r="15.9" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-dasharray="0 100" stroke-linecap="round"></circle></svg><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;">0/8</div></div><div><div style="font-size:11px; font-weight:700; color:#fff;">Day Readiness</div><div style="font-size:10px; color:#94a3b8; margin-top:2px;">Start logging your day</div></div></div><div style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.5px; margin-top:4px;">Moments (0)</div><div id="atf-ql-moments" style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;"><div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No moments yet. Add one below.</div></div><div style="display:flex; align-items:center; gap:6px; margin-top:4px;"><input type="text" id="atf-ql-input" placeholder="Log a moment..." style="flex:1; min-width:0; margin:0; width:auto; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11px; font-family:inherit; box-sizing:border-box;"><button type="button" id="atf-ql-add" style="flex-shrink:0; margin:0; width:auto; padding:7px 12px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:700; cursor:pointer; box-sizing:border-box;">+ Add</button></div><button type="button" id="atf-ql-open-journal" style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">📓 Open Full Journal →</button></div></div> wrap this in a card (wirh dark color i.e. class="atf-card" similar to atf-card)
 
 
-full jorunal :
+  lunpar phase widget says: 20% illuminated, skytimelien widget says Waning Crescent
+24% illuminated, id="td-env-lunar-body" says 28% illuminated.  we need 1 source of truth
 
-- <button type="button" class="jw-autofill-btn" id="jw-autofill-btn" title="Autofill this day from what you've logged" aria-label="Autofill this day from what you've logged"><img class="jw-autofill-ico" src="assets/svg/robot.svg" alt="" draggable="false"><span>Autofill</span></button> this doesn´t work it says "Info Day already looks complete ✨" but it is not .
 
-- <span class="badge " id="moments-count-badge">Not set</span> justify this to the right in the section to the left of the chevron
 
-- Pitch & Camp Comfort section improve the layout of this
-
-- class="jf-actions" allow to export the journal.
-- id="jw-tags-box" I want to add my own tags
 

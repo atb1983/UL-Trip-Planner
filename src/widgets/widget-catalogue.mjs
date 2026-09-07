@@ -62,7 +62,7 @@
       // td_widget_visibility for slot-score-at, which the AT arrange honors.
       { id: 'slot-score-at', label: 'Trip Score', icon: '🛡️', accent: '#2dd4bf', category: 'activity', type: 'grid', pluginId: 'insights', dashboardSlot: null, tripSlot: 'slot-score-at', desc: 'Weather safety score with wind, rain, and temperature deductions.' },
       { id: 'slot-map', label: 'Map', icon: '🌍', accent: '#059669', category: 'discovery', type: 'grid', pluginId: 'map', tripSlot: 'slot-map-at', desc: 'Topographic map with planned route, waypoints, and GPX overlay.' },
-      { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#facc15', category: 'gear', type: 'grid', pluginId: 'achievements', tripSlot: 'slot-achievements-at', desc: 'Milestones, badges, and adventure goals tracker.' },
+      { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#facc15', category: 'gear', type: 'grid', pluginId: 'achievements', tripSlot: null, desc: 'Milestones, badges, and adventure goals tracker.' },
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', tripSlot: 'slot-weather-at', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },
       // Trip Dialer: ONE gallery card for both real surfaces (user request —
       // it used to render twice). The dashboard slot is the card id; tripSlot

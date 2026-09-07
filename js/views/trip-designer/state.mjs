@@ -389,6 +389,15 @@ globalThis.DETAILS_TEMPLATE = `
     </div>
   </section>
   `;
+globalThis.TRIGGERS_TEMPLATE = `
+  <div class="td-triggers-section" id="td-triggers-section" hidden>
+    <div class="td-triggers-header">
+      <span class="td-triggers-title" data-i18n="designer.triggers.title">Trip Features</span>
+      <span class="td-triggers-hint" data-i18n="designer.triggers.hint">Enabled by default based on trip type and plugins</span>
+    </div>
+    <div class="td-triggers-list" id="td-triggers-list" role="list"></div>
+  </div>
+  `;
 globalThis.MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map-card">
     <div class="td-insp-head">
       <div class="h">
@@ -825,6 +834,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         WHO_TEMPLATE +
         WHEN_TEMPLATE +
         DETAILS_TEMPLATE +
+        TRIGGERS_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
             '<span class="td-sticky-label" data-i18n="designer.sticky.label">Your trip</span>' +

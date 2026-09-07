@@ -697,6 +697,7 @@
 
 .jcard-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -706,6 +707,16 @@
   user-select: none;
   cursor: pointer;
   min-height: 44px;
+}
+
+.jcard-head .badge {
+  margin-left: auto;
+}
+.jcard-head .chevron {
+  margin-left: auto;
+}
+.jcard-head .badge + .chevron {
+  margin-left: 0;
 }
 
 .jcard-head:focus-visible {
@@ -802,6 +813,164 @@
   gap: 12px !important;
   margin: 10px 0 !important;
   width: 100% !important;
+}
+
+.picker-row .jw-slider-wrap {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex: 1 !important;
+}
+
+.picker-row-row {
+  display: grid !important;
+  grid-template-columns: 140px 1fr !important;
+  gap: 8px 12px !important;
+  margin: 10px 0 !important;
+}
+
+.picker-row-row > .picker-lbl {
+  grid-column: 1 !important;
+  min-width: 0 !important;
+}
+
+.picker-row-row > div:last-child {
+  grid-column: 2 !important;
+}
+
+.picker-row-row {
+  display: grid !important;
+  grid-template-columns: 140px 1fr !important;
+  gap: 8px 12px !important;
+  margin: 10px 0 !important;
+}
+
+.picker-row-row > .picker-lbl {
+  grid-column: 1 !important;
+  min-width: 0 !important;
+}
+
+.picker-row-row > div:last-child {
+  grid-column: 2 !important;
+}
+
+.jw-pitch-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+  gap: 8px !important;
+  margin: 6px 0 10px !important;
+}
+
+.jwd-pitch-row {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  transition: border-color 0.15s ease, background 0.15s ease !important;
+}
+
+.jwd-pitch-row:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.jwd-pitch-row > .picker-lbl {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: var(--text-secondary, #94a3b8) !important;
+  letter-spacing: 0.3px !important;
+  margin-bottom: 0 !important;
+}
+
+.jwd-pitch-row .jw-pitch-opts {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+.jwd-pitch-opt,
+.jw-pitch-opt {
+  flex: 1 1 calc(50% - 6px) !important;
+  min-height: 36px !important;
+  padding: 6px 8px !important;
+  font-size: 10.5px !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--text-secondary, #94a3b8) !important;
+  cursor: pointer !important;
+  font-family: inherit !important;
+  box-sizing: border-box !important;
+  transition: all 0.15s ease !important;
+  text-align: center !important;
+}
+
+.jw-pitch-opt:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #fff !important;
+}
+
+.jw-pitch-opt.active {
+  border-color: rgba(56, 189, 248, 0.7) !important;
+  background: rgba(56, 189, 248, 0.2) !important;
+  color: #38bdf8 !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.2) !important;
+}
+
+.jw-tag-custom-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 8px !important;
+  width: 100% !important;
+}
+.jw-tag-custom-input {
+  flex: 1 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  width: auto !important;
+  padding: 6px 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(0, 0, 0, 0.3) !important;
+  color: #fff !important;
+  font-size: 11.5px !important;
+  font-family: inherit !important;
+  box-sizing: border-box !important;
+}
+.jw-tag-custom-input:focus {
+  outline: none !important;
+  border-color: var(--accent, #06b6d4) !important;
+  box-shadow: 0 0 0 1px var(--accent, #06b6d4) !important;
+}
+.jw-tag-custom-add {
+  margin: 0 !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
+  padding: 6px 12px !important;
+  border-radius: 6px !important;
+  background: rgba(6, 182, 212, 0.15) !important;
+  border: 1px solid rgba(6, 182, 212, 0.4) !important;
+  color: #22d3ee !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  font-family: inherit !important;
+  transition: all 0.15s ease !important;
+}
+.jw-tag-custom-add:hover {
+  background: rgba(6, 182, 212, 0.25) !important;
+  border-color: rgba(6, 182, 212, 0.6) !important;
+  color: #fff !important;
 }
 
 .picker-lbl {
@@ -928,8 +1097,8 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 .pill-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 10px;
   margin: 8px 0;
 }
 
@@ -1530,9 +1699,76 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 }
 
 .jf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.jf-export-btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(6, 182, 212, 0.18);
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  color: #67e8f9;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jw-tag-custom-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.jw-tag-custom-input {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(0,0,0,0.3);
+  color: #fff;
+  font-size: 11.5px;
+}
+.jw-tag-custom-add {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fda4af;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
   display: grid;
   gap: 6px;
   margin-top: 10px;
+}
+
+.jw-tag-custom-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.jw-tag-custom-input {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(0,0,0,0.3);
+  color: #fff;
+  font-size: 11.5px;
+}
+.jw-tag-custom-add {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fda4af;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
 }
 
 .jf-btn {
@@ -2751,6 +2987,56 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 }
 .jw-tag-sug:hover {
   background: rgba(239, 68, 68, 0.16);
+}
+
+.jw-tag-custom-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.jw-tag-custom-input {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(0,0,0,0.3);
+  color: #fff;
+  font-size: 11.5px;
+}
+.jw-tag-custom-add {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fda4af;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jw-tag-custom-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.jw-tag-custom-input {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(0,0,0,0.3);
+  color: #fff;
+  font-size: 11.5px;
+}
+.jw-tag-custom-add {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fda4af;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 /* Pitch & Camp Comfort options */

@@ -645,8 +645,8 @@
   border-top:1px solid rgba(255,255,255,0.06);
   z-index:2
 }
-.cv2-detail-footer button{flex:1}
-.cv2-detail-footer .cv2-plan-trip-btn{flex:0 0 auto;min-width:100px}
+.cv2-detail-footer button{flex:0 0 auto}
+.cv2-detail-footer .cv2-plan-trip-btn{min-width:100px}
 
 /* ── Active toggle row inside detail view ────────────────────── */
 .cv2-detail-toggle-row{

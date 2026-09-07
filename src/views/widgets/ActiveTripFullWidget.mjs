@@ -471,6 +471,10 @@ function _injectActiveTripStyles() {
     // Conditions card (real trailhead weather; user request 2026-09)
     '.atf-cond-now { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
     '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +
+    '.atf-cond-temp.hot, .atf-cond-feel.hot { color:#f87171; }' +
+    '.atf-cond-temp.warm, .atf-cond-feel.warm { color:#fbbf24; }' +
+    '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#7dd3fc; }' +
+    '.atf-cond-temp.freezing, .atf-cond-feel.freezing { color:#93c5fd; }' +
     '.atf-cond-copy { font-size:11.5px; color:var(--text-secondary, #94a3b8); font-weight:700; }' +
     '.atf-cond-day { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary, #64748b); white-space:nowrap; }' +
     '.atf-cond-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; }' +
@@ -1045,10 +1049,12 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel) {
     // completed recap leads with the day summary instead (no "now" after
     // the mission is over).
     if (hasCur && !recap) {
+      var curGrade = atfTempGrade(temp);
+      var feelGrade = feel != null ? atfTempGrade(feel) : '';
       html += '<div class="atf-cond-now">'
-        + '<span class="atf-cond-temp">' + temp + '°</span>'
+        + '<span class="atf-cond-temp' + (curGrade ? ' ' + curGrade : '') + '">' + temp + '°</span>'
         + '<span class="atf-cond-copy">' + _esc(emoji + ' ' + condTxt)
-          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' ' + feel + '°C' : '')
+          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' <span class="atf-cond-feel' + (feelGrade ? ' ' + feelGrade : '') + '">' + feel + '°C</span>' : '')
         + '</span>'
       + '</div>';
     }
@@ -1665,9 +1671,10 @@ function mountActiveTripFull(slotEl, props) {
 
       // Body Panes
       '<div class="atf-body">' +
+        '<div class="atf-card">' +
 
-        // TAB 1: BRIEFING COMPOSITE
-        '<div class="atf-tab-pane active" id="atf-pane-briefing">' +
+          // TAB 1: BRIEFING COMPOSITE
+          '<div class="atf-tab-pane active" id="atf-pane-briefing">' +
 
           // Trip Status summary (user request): the first thing the user
           // sees is the mission status — countdown + itinerary meta before
@@ -1890,6 +1897,7 @@ function mountActiveTripFull(slotEl, props) {
 
         // TAB 5: QUICK LOG — mini journal moments + completion
         (journalOn ? '<div class="atf-tab-pane" id="atf-pane-quicklog">' +
+          '<div class="atf-card" style="--atf-acc:#06b6d4; padding:12px 14px;">' +
           // Completion ring
           '<div style="display:flex; align-items:center; gap:14px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
             '<div style="position:relative; width:52px; height:52px; flex-shrink:0;">' +
@@ -1943,7 +1951,10 @@ function mountActiveTripFull(slotEl, props) {
           '<button type="button" id="atf-ql-open-journal" ' +
             'style="width:100%; margin-top:8px; padding:10px; border-radius:8px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
             '📓 Open Full Journal →</button>' +
+          '</div>' +
         '</div>' : '') +
+
+        '</div>' + // close atf-card wrapper
 
       '</div>' +
 

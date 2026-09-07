@@ -7019,6 +7019,102 @@
       margin-bottom: 0;
     }
 
+    /* ── Trip Triggers section ───────────────────────────────────── */
+    .td-triggers-section {
+      margin-top: 6px;
+    }
+    .td-triggers-header {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .td-triggers-title {
+      font-family: Sora, sans-serif;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text-secondary, #94a3b8);
+    }
+    .td-triggers-hint {
+      font-size: 10px;
+      color: var(--text-tertiary, #64748b);
+      font-weight: 600;
+    }
+    .td-triggers-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .td-trigger-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.3;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.04);
+      color: var(--text-secondary, #94a3b8);
+    }
+    .td-trigger-chip .td-trigger-ico {
+      font-size: 12px;
+      line-height: 1;
+    }
+    .td-trigger-chip.td-trigger--on {
+      border-color: rgba(16,185,129,0.35);
+      background: rgba(16,185,129,0.10);
+      color: var(--success, #10b981);
+    }
+    .td-trigger-chip.td-trigger--off {
+      border-color: rgba(100,116,139,0.25);
+      background: rgba(100,116,139,0.08);
+      color: var(--text-tertiary, #64748b);
+    }
+    .td-trigger-chip.td-trigger--na {
+      border-color: rgba(100,116,139,0.18);
+      background: transparent;
+      color: var(--text-tertiary, #64748b);
+      opacity: 0.7;
+    }
+    .td-trigger-chip.td-trigger--warn {
+      border-color: rgba(245,158,11,0.35);
+      background: rgba(245,158,11,0.10);
+      color: var(--warning, #f59e0b);
+    }
+    .td-trigger-toggle {
+      margin: 0 0 0 2px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: transparent;
+      color: inherit;
+      font-family: Sora, sans-serif;
+      font-weight: 800;
+      font-size: 9px;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      line-height: 1.4;
+    }
+    .td-trigger-toggle:hover {
+      background: rgba(255,255,255,0.08);
+    }
+    .td-trigger-toggle[aria-pressed="true"] {
+      background: var(--accent, #06b6d4);
+      border-color: var(--accent, #06b6d4);
+      color: #04242d;
+    }
+    .td-trigger-status {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+
     .td-input-wrap {
       display: flex;
       align-items: center;
@@ -8829,6 +8925,25 @@
     'designer.details.weight': { en: 'Pack Weight', es: 'Peso del Equipo' },
     'designer.details.additionalDescription': { en: 'Additional description', es: 'Descripción adicional' },
     'designer.details.notesPh': { en: 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am', es: 'p. ej. Reabastece en White Pass, microspikes para el paso, sal antes de las 6am' },
+
+    // ── Section 6: Triggers (trip features gated by duration + plugins) ─
+    'designer.triggers.title': { en: 'Trip Features', es: 'Funcionalidades' },
+    'designer.triggers.hint': { en: 'Enabled by default based on trip type and plugins', es: 'Activadas por defecto según el tipo de viaje y los plugins' },
+    'designer.triggers.weather': { en: 'Weather Timeline', es: 'Línea de tiempo meteorológica' },
+    'designer.triggers.gear': { en: 'Gear Pack', es: 'Equipamiento' },
+    'designer.triggers.pitch': { en: 'Pitch Guide', es: 'Guía de campamento' },
+    'designer.triggers.celestial': { en: 'Celestial Outlook', es: 'Panorama celestial' },
+    'designer.triggers.lunar': { en: 'Lunar Forecast', es: 'Pronóstico lunar' },
+    'designer.triggers.water': { en: 'Water Radar', es: 'Radar de agua' },
+    'designer.triggers.map': { en: 'Map & Route', es: 'Mapa y ruta' },
+    'designer.triggers.journal': { en: 'Journal', es: 'Diario' },
+    'designer.triggers.status.available': { en: 'Available', es: 'Disponible' },
+    'designer.triggers.status.enabled': { en: 'Enabled', es: 'Activada' },
+    'designer.triggers.status.disabled': { en: 'Disabled', es: 'Desactivada' },
+    'designer.triggers.status.unavailable': { en: 'Unavailable', es: 'No disponible' },
+    'designer.triggers.status.quickTrip': { en: 'Not for day trips', es: 'No para excursiones de día' },
+    'designer.triggers.toggleOn': { en: 'On', es: 'Sí' },
+    'designer.triggers.toggleOff': { en: 'Off', es: 'No' },
 
     // ── Section 3: When ───────────────────────────────────────────
     'designer.when.title': { en: 'When', es: 'Cuándo' },

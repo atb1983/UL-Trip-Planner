@@ -51,6 +51,111 @@ function _nearEventsConfigT(key, fallback) {
   return fallback || key;
 }
 
+function _nearEventsConfigGetLocation() {
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore && window.appDataStore.getHomeLocation) {
+      var loc = window.appDataStore.getHomeLocation();
+      if (loc && loc.lat != null && loc.lon != null) return loc;
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('user_location_coords');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number') return parsed;
+      }
+    }
+  } catch (_) {}
+  return { lat: 40.41, lon: -3.70, name: 'Current Location' };
+}
+
+function _nearEventsConfigFetchBestTimes() {
+  var bestTimes = null;
+  try {
+    if (typeof window !== 'undefined' && window.AstroEventsService &&
+        typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+      var loc = _nearEventsConfigGetLocation();
+      var data = window.AstroEventsService.getEnrichedSkyData(loc);
+      if (data && data.sun && data.sun.sunrise && data.sun.sunset) {
+        var sunrise = data.sun.sunrise;
+        var sunset = data.sun.sunset;
+        var morningGolden = null;
+        var eveningGolden = null;
+        if (sunrise) {
+          var sd = new Date(sunrise);
+          sd.setMinutes(sd.getMinutes() - 30);
+          morningGolden = sd;
+        }
+        if (sunset) {
+          var ed = new Date(sunset);
+          ed.setMinutes(ed.getMinutes() + 30);
+          eveningGolden = ed;
+        }
+        bestTimes = {
+          sunrise: sunrise,
+          sunset: sunset,
+          morningGolden: morningGolden,
+          eveningGolden: eveningGolden
+        };
+      }
+    }
+  } catch (_) {}
+  return bestTimes;
+}
+
+function _nearEventsConfigFormatTime(ts) {
+  if (!ts) return '';
+  try {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours();
+    var m = d.getMinutes();
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    m = m < 10 ? '0' + m : m;
+    return h + ':' + m + ' ' + ampm;
+  } catch (_) { return ''; }
+}
+
+function _nearEventsConfigBuildBestTimesHtml() {
+  var bt = _nearEventsConfigFetchBestTimes();
+  if (!bt) return '';
+  var html = '<div class="necfg-best-times">' +
+    '<div class="necfg-best-title">' + _nearEventsConfigT('widget.nearEvents.config.bestTimes', 'Best viewing times today') + '</div>' +
+    '<div class="necfg-best-grid">';
+  if (bt.morningGolden) {
+    html += '<div class="necfg-best-item">' +
+      '<span class="necfg-best-ico">🌅</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.morningGolden', 'Morning golden hour') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.morningGolden) + ' – ' + _nearEventsConfigFormatTime(bt.sunrise) + '</span>' +
+    '</div>';
+  }
+  if (bt.sunrise) {
+    html += '<div class="necfg-best-item">' +
+      '<span class="necfg-best-ico">☀️</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.sunrise', 'Sunrise') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunrise) + '</span>' +
+    '</div>';
+  }
+  if (bt.sunset) {
+    html += '<div class="necfg-best-item">' +
+      '<span class="necfg-best-ico">🌇</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.sunset', 'Sunset') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + '</span>' +
+    '</div>';
+  }
+  if (bt.eveningGolden) {
+    html += '<div class="necfg-best-item">' +
+      '<span class="necfg-best-ico">🌆</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.eveningGolden', 'Evening golden hour') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + ' – ' + _nearEventsConfigFormatTime(bt.eveningGolden) + '</span>' +
+    '</div>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
 function _nearEventsConfigBuildBodyHtml() {
   var rows = _NEAR_EVENTS_CATEGORIES.map(function (item) {
     var on = localStorage.getItem('ne_cat_' + item.key) !== 'false';
@@ -70,6 +175,7 @@ function _nearEventsConfigBuildBodyHtml() {
     + '<div class="necfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.nearEvents.config.intro', 'Pick which celestial events the Near Events card shows. At least one category must stay enabled. Changes apply immediately.') + '</div>'
+    +   _nearEventsConfigBuildBestTimesHtml()
     +   rows
     + '</div>';
 }

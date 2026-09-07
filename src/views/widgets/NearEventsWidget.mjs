@@ -335,38 +335,69 @@
     return { current: current, next: next };
   }
 
+  // Format an ISO time string as a short "HH:MM" display.
+  function _fmtShortTime(isoStr) {
+    if (!isoStr) return '';
+    try {
+      var d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      var h = d.getHours(); var m = d.getMinutes();
+      return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    } catch (_) { return ''; }
+  }
+
   function getGoldenHour(sunrise, sunset) {
     var events = [];
     if (sunrise) {
+      var sunriseTime = _fmtShortTime(sunrise);
       events.push({
         name: 'Sunrise',
         time: sunrise,
         emoji: '🌅',
         type: 'sun',
-        urgency: 'today'
+        urgency: 'today',
+        bestTime: sunriseTime
       });
+      // Best golden hour window: ~30 min before sunrise until sunrise.
+      var ghMorningStart = '';
+      try {
+        var sd = new Date(sunrise); sd.setMinutes(sd.getMinutes() - 30);
+        ghMorningStart = _fmtShortTime(sd.toISOString());
+      } catch (_) {}
       events.push({
         name: 'Golden Hour (morning)',
         time: sunrise,
         emoji: '🌄',
         type: 'golden',
-        urgency: 'today'
+        urgency: 'today',
+        bestTime: ghMorningStart ? ghMorningStart + '–' + _fmtShortTime(sunrise) : '',
+        desc: ghMorningStart ? ghMorningStart + '–' + _fmtShortTime(sunrise) : ''
       });
     }
     if (sunset) {
+      // Best golden hour window: sunset until ~30 min after sunset.
+      var ghEveningEnd = '';
+      try {
+        var ed = new Date(sunset); ed.setMinutes(ed.getMinutes() + 30);
+        ghEveningEnd = _fmtShortTime(ed.toISOString());
+      } catch (_) {}
       events.push({
         name: 'Golden Hour (evening)',
         time: sunset,
         emoji: '🌇',
         type: 'golden',
-        urgency: 'today'
+        urgency: 'today',
+        bestTime: _fmtShortTime(sunset) + '–' + ghEveningEnd,
+        desc: _fmtShortTime(sunset) + '–' + ghEveningEnd
       });
+      var sunsetTime = _fmtShortTime(sunset);
       events.push({
         name: 'Sunset',
         time: sunset,
         emoji: '🌇',
         type: 'sun',
-        urgency: 'today'
+        urgency: 'today',
+        bestTime: sunsetTime
       });
     }
     return events;
@@ -766,6 +797,7 @@
     }
 
     slotEl.innerHTML = applyI18n(TEMPLATE, locale);
+    slotEl.__neListeners = [];
 
     var listEl = slotEl.querySelector('[data-bind="ne-list"]');
 
@@ -972,11 +1004,49 @@
       }
       var whenEls = slotEl.querySelectorAll('[data-bind="ne-first-when"]');
       for (var wi = 0; wi < whenEls.length; wi++) {
-        whenEls[wi].textContent = mainEvent ? (mainEvent.desc || '') : '';
+        whenEls[wi].textContent = mainEvent ? (mainEvent.bestTime || mainEvent.desc || '') : '';
       }
       var miniWhenEls = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
       for (var mw = 0; mw < miniWhenEls.length; mw++) {
-        miniWhenEls[mw].textContent = mainEvent ? (mainEvent.desc || '') : '';
+        miniWhenEls[mw].textContent = mainEvent ? (mainEvent.bestTime || mainEvent.desc || '') : '';
+      }
+
+      // Rotation state (user request): cycle through significance-ranked
+      // events every few seconds so the hero stage isn't stuck on the #1
+      // pick. The interval is stored on the slot so unmount can clear it.
+      slotEl._neEvents = events;
+      slotEl._neRotationIndex = 0;
+      if (slotEl._neRotationTimer) { window.clearInterval(slotEl._neRotationTimer); slotEl._neRotationTimer = null; }
+      if (events.length > 1 && typeof window !== 'undefined' && typeof window.setInterval === 'function') {
+        slotEl._neRotationTimer = window.setInterval(function () {
+          if (!slotEl._neEvents || !slotEl._neEvents.length) return;
+          slotEl._neRotationIndex = (slotEl._neRotationIndex + 1) % slotEl._neEvents.length;
+          var rotEvent = slotEl._neEvents[slotEl._neRotationIndex];
+          var rotHero = slotEl.querySelector('.ne-hero');
+          if (rotHero) {
+            rotHero.setAttribute('data-mode', rotEvent ? (rotEvent.type || 'default') : 'default');
+            var rotMedal = rotHero.querySelector('.ne-medal');
+            if (rotMedal) rotMedal.textContent = rotEvent ? (rotEvent.emoji || '🔭') : '🔭';
+          }
+          var rotMini = slotEl.querySelector('[data-bind="ne-mini-visual"]');
+          if (rotMini) {
+            rotMini.setAttribute('data-mode', rotEvent ? (rotEvent.type || 'default') : 'default');
+            rotMini.textContent = rotEvent ? (rotEvent.emoji || '🔭') : '🔭';
+          }
+          var rotNameEls = slotEl.querySelectorAll('[data-bind="ne-first-event"]');
+          for (var rn = 0; rn < rotNameEls.length; rn++) {
+            rotNameEls[rn].textContent = rotEvent ? (rotEvent.name || '--') : '--';
+          }
+          var rotWhenEls = slotEl.querySelectorAll('[data-bind="ne-first-when"]');
+          for (var rw = 0; rw < rotWhenEls.length; rw++) {
+            rotWhenEls[rw].textContent = rotEvent ? (rotEvent.bestTime || rotEvent.desc || '') : '';
+          }
+          var rotMiniWhen = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
+          for (var rmw = 0; rmw < rotMiniWhen.length; rmw++) {
+            rotMiniWhen[rmw].textContent = rotEvent ? (rotEvent.bestTime || rotEvent.desc || '') : '';
+          }
+        }, 5000);
+        slotEl.__neListeners.push({ el: slotEl, type: 'timer', fn: slotEl._neRotationTimer, timer: slotEl._neRotationTimer });
       }
 
       // Visibility score (weather + light pollution aware).
@@ -1061,6 +1131,17 @@
         heroEl.addEventListener('mouseleave', leaveHandler);
         slotEl.__neListeners.push({ el: heroEl, type: 'mousemove', fn: moveHandler });
         slotEl.__neListeners.push({ el: heroEl, type: 'mouseleave', fn: leaveHandler });
+        // User request: clicking the Near Events card opens the full
+        // NearEventsFull inspector panel on the right panel.
+        var heroClickHandler = function (e) {
+          // Don't interfere with observation target popovers or toggles.
+          if (e.target.closest('.ne-obs-trigger') || e.target.closest('.ne-toggle-btn') || e.target.closest('.ne-obs-preset')) return;
+          if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+            try { window.globalOpenWidgetFullPanel('NearEvents'); } catch (_) {}
+          }
+        };
+        heroEl.addEventListener('click', heroClickHandler);
+        slotEl.__neListeners.push({ el: heroEl, type: 'click', fn: heroClickHandler });
       }
       // Observation mode toggle (Now / Tonight).
       var modeButtons = slotEl.querySelectorAll('.ne-toggle-btn');
@@ -1137,6 +1218,35 @@
         slotEl.__neListeners.push({ el: document, type: 'click', fn: outsideHandler });
       }
 
+      // Hero event rotation (user request): when there are 3+ events for
+      // today, cycle the hero display through them every 5 seconds so the
+      // user sees the range of upcoming highlights without scrolling.
+      var _neRotateIdx = 0;
+      var _neRotateTimer = null;
+      if (events.length >= 3 && heroEl) {
+        var _todayEvents = events.filter(function (ev) { return ev.urgency === 'today'; });
+        if (_todayEvents.length >= 3) {
+          _neRotateTimer = window.setInterval(function () {
+            _neRotateIdx = (_neRotateIdx + 1) % _todayEvents.length;
+            var ev = _todayEvents[_neRotateIdx];
+            heroEl.setAttribute('data-mode', ev.type || 'default');
+            var medalEl = heroEl.querySelector('.ne-medal');
+            if (medalEl) medalEl.textContent = ev.emoji || '🔭';
+            var nameEls = heroEl.querySelectorAll('[data-bind="ne-first-event"]');
+            for (var ri = 0; ri < nameEls.length; ri++) nameEls[ri].textContent = ev.name || '--';
+            var whenEls2 = heroEl.querySelectorAll('[data-bind="ne-first-when"]');
+            for (var rw = 0; rw < whenEls2.length; rw++) whenEls2[rw].textContent = ev.bestTime || ev.desc || '';
+            var miniV2 = slotEl.querySelector('[data-bind="ne-mini-visual"]');
+            if (miniV2) { miniV2.setAttribute('data-mode', ev.type || 'default'); miniV2.textContent = ev.emoji || '🔭'; }
+            var nameEls2 = slotEl.querySelectorAll('[data-bind="ne-first-event"]');
+            for (var ri2 = 0; ri2 < nameEls2.length; ri2++) nameEls2[ri2].textContent = ev.name || '--';
+            var miniW2 = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
+            for (var rw2 = 0; rw2 < miniW2.length; rw2++) miniW2[rw2].textContent = ev.bestTime || ev.desc || '';
+          }, 5000);
+          slotEl.__neListeners.push({ el: window, type: '__ne_rotate', fn: function () {}, timer: _neRotateTimer });
+        }
+      }
+
       // A full render pass completed — record location + locale so a
       // redundant boot re-arrange can skip re-rendering (see the guard
       // above). Locale is included so a language switch re-renders.
@@ -1162,10 +1272,11 @@
     // Clear the boot anti-flicker marker so a later mount of the SAME slot
     // re-renders (an empty slot must never be skipped as "already fresh").
     _neClearMounted(slotEl);
-    // Remove interactive listeners added during mount.
+    // Remove interactive listeners and clear rotation timers added during mount.
     if (slotEl.__neListeners && Array.isArray(slotEl.__neListeners)) {
       for (var i = 0; i < slotEl.__neListeners.length; i++) {
         var entry = slotEl.__neListeners[i];
+        if (entry && entry.timer) { window.clearInterval(entry.timer); }
         if (entry && entry.el && typeof entry.el.removeEventListener === 'function') {
           entry.el.removeEventListener(entry.type, entry.fn);
         }
