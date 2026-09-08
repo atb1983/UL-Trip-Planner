@@ -4950,6 +4950,97 @@ function atResolveActiveStep(step) {
   return 'weather';
 }
 
+// ── Deploy-stamp parsing + self-heal (single source of truth) ────────
+// The canonical deploy/completed stamp is epoch ms (String(Date.now())) —
+// written by globalDeployMission* at deploy time and preserved across
+// reloads. Legacy writers (the retired globalExecuteMissionReady + the
+// atSyncMissionLockState creation fallback) stored a LOCALE string
+// ("06/09/2026 14:02", en-GB DD/MM/YYYY). Parsing that with new Date(str)
+// is LOCALE-DEPENDENT: a US-locale browser reads "06/09/2026" as June 9,
+// so every timer computed a wildly wrong elapsed time after a reload
+// (user report: an active trip read "Started 30d 0h 0m" days after
+// starting). atParseDeployStamp accepts epoch ms + the en-GB legacy format
+// day-first + ISO/other via Date.parse and always returns epoch ms or null.
+function atParseDeployStamp(raw) {
+  if (raw == null || raw === '') return null;
+  try {
+    var s = String(raw).trim();
+    if (s === '') return null;
+    // Epoch ms (the canonical format).
+    if (/^\d+$/.test(s)) {
+      var n = Number(s);
+      return isFinite(n) ? n : null;
+    }
+    // Legacy en-GB locale string "DD/MM/YYYY HH:MM" — both legacy writers
+    // used toLocaleDateString('en-GB') + toLocaleTimeString('en-GB'). Parse
+    // day-first so the result is locale-independent. Optional seconds.
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+    if (m) {
+      var d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      return isNaN(d.getTime()) ? null : d.getTime();
+    }
+    var parsed = new Date(s);
+    return isNaN(parsed.getTime()) ? null : parsed.getTime();
+  } catch (_) { return null; }
+}
+
+// Self-heal legacy locale-string stamps to canonical epoch ms. Runs at boot
+// (atInit) and on every deployed-mode sync so ALL consumers — the hero
+// timer, atElapsedSinceDeploy, the timer widgets and the completed-trip
+// summary (which reads the stamps copied into the confirm state) — see an
+// unambiguous number. Never rewrites a valid epoch-ms stamp; never deletes
+// an unparseable one (the trip stays active; surfaces show the honest
+// fallback instead of a fabricated time). Returns true when any stamp was
+// healed so callers can persist the corrected value.
+function atCanonicalizeDeployStamps() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    var healed = false;
+    var healKey = function (key, mirrorKey) {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return;
+      var ms = atParseDeployStamp(raw);
+      if (ms == null) return;
+      var canonical = String(ms);
+      if (raw === canonical) return;
+      window.localStorage.setItem(key, canonical);
+      if (mirrorKey) {
+        try { window[mirrorKey] = canonical; } catch (_) {}
+      }
+      if (key === 'mission_deployed_at' && window.lastApiResult && typeof window.lastApiResult === 'object') {
+        window.lastApiResult.deployedAt = canonical;
+      }
+      healed = true;
+    };
+    healKey('mission_deployed_at', 'mission_deployed_at');
+    healKey('mission_completed_at', 'mission_completed_at');
+    // Completed trips also carry the stamps INSIDE the confirm state
+    // (atStampMissionCompletion copies them there before the teardown
+    // clears the top-level keys) — heal those copies too so the Trip Stats
+    // timeline reads the same canonical numbers.
+    var csRaw = window.localStorage.getItem(AT_CONFIRM_STATE_KEY);
+    if (csRaw) {
+      try {
+        var cs = JSON.parse(csRaw);
+        if (cs && typeof cs === 'object') {
+          var csChanged = false;
+          var csKeys = ['mission_deployed_at', 'mission_completed_at'];
+          for (var ci = 0; ci < csKeys.length; ci++) {
+            var cv = cs[csKeys[ci]];
+            if (cv == null) continue;
+            var ms2 = atParseDeployStamp(cv);
+            if (ms2 == null) continue;
+            var canonical2 = String(ms2);
+            if (cv !== canonical2) { cs[csKeys[ci]] = canonical2; csChanged = true; }
+          }
+          if (csChanged) window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(cs));
+        }
+      } catch (_) {}
+    }
+    return healed;
+  } catch (_) { return false; }
+}
+
 // Human-readable time elapsed since the trip deployed (e.g. "3h 12m",
 // "2d 4h") — shown under the Trail & Depart chip once LOG MY TRIP marks
 // the step done (user request: the completed start step carries the
@@ -4959,9 +5050,9 @@ function atElapsedSinceDeploy() {
     var raw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
       (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
     if (!raw) return null;
-    var dep = new Date(isNaN(Number(raw)) ? raw : Number(raw));
-    if (isNaN(dep.getTime())) return null;
-    var sec = Math.max(0, Math.floor((Date.now() - dep.getTime()) / 1000));
+    var depMs = atParseDeployStamp(raw);
+    if (depMs == null) return null;
+    var sec = Math.max(0, Math.floor((Date.now() - depMs) / 1000));
     var d = Math.floor(sec / 86400);
     var h = Math.floor((sec % 86400) / 3600);
     var m = Math.floor((sec % 3600) / 60);
@@ -8410,9 +8501,9 @@ function atHydrateHeroTimer(canvas) {
     (window.localStorage && window.localStorage.getItem('mission_completed_at'));
   if (state === 'active' && _deployedRaw) {
     try {
-      var deployed = new Date(isNaN(Number(_deployedRaw)) ? _deployedRaw : Number(_deployedRaw));
-      if (!isNaN(deployed.getTime())) {
-        var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
+      var deployedMs = atParseDeployStamp(_deployedRaw);
+      if (deployedMs != null) {
+        var elapsed = Math.max(0, Math.floor((Date.now() - deployedMs) / 1000));
         timerText = atFormatHeroTimer(elapsed);
         // User request: once START TRIP is clicked the stack reads "Started"
         // and the countup starts from 00:00:00 (mission_deployed_at is
@@ -8427,10 +8518,10 @@ function atHydrateHeroTimer(canvas) {
   } else if (state === 'complete') {
     if (_completedRaw) {
       try {
-        var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
-        var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
-        if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
-          var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
+        var completedMs = atParseDeployStamp(_completedRaw);
+        var depMs = atParseDeployStamp(_deployedRaw || _completedRaw);
+        if (depMs != null && completedMs != null) {
+          var dur = Math.max(0, Math.floor((completedMs - depMs) / 1000));
           timerText = atFormatHeroTimer(dur);
           subText = 'Total';
         }
@@ -10510,6 +10601,13 @@ function globalUnmountActiveTripView() {
 function atInit() {
   if (typeof window === 'undefined') return;
   if (window.__atListenerRegistered) return;
+  // Self-heal legacy locale-string deploy stamps at load (see
+  // atCanonicalizeDeployStamps): runs on EVERY boot — dashboard-only
+  // sessions included, where the deployed-mode sync never fires — so no
+  // surface (hero timer, timer widgets, completed-trip summary) can read a
+  // locale-ambiguous stamp (user report: "Started 30d 0h 0m" after a
+  // server restart).
+  try { atCanonicalizeDeployStamps(); } catch (_) { /* best-effort */ }
   // Live-weather bridge (user request 2026-09): install the real-data seam
   // BEFORE any consumer (hero / score / advisories / canvas widgets) reads
   // weather, so a valid key is never served mock data. No-op when another
@@ -10842,6 +10940,13 @@ function _atPersistMissionState(payload) {
 function atSyncMissionLockState(mode) {
   if (typeof window === 'undefined') return;
   try {
+    // Self-heal legacy locale-string stamps to canonical epoch ms FIRST so
+    // the reload-safe guard below and every timer consumer see an
+    // unambiguous number (user report: "Started 30d 0h 0m" after a server
+    // restart — a legacy "DD/MM/YYYY HH:MM" stamp parsed as June 9 in a
+    // US-locale browser). Guarded so the standalone vm test of this
+    // function (which extracts it without the helper) still runs.
+    try { if (typeof atCanonicalizeDeployStamps === 'function') atCanonicalizeDeployStamps(); } catch (_) {}
     if (mode === 'deployed') {
       // Reload-safe idempotency: the window mirror (isMissionLocked) does
       // NOT survive a page reload, so also consult the persisted flag —
@@ -11818,7 +11923,15 @@ function atStampMissionCompletion() {
       (window.localStorage && window.localStorage.getItem('mission_deployed_at')) ||
       tdTripConfirmState.mission_deployed_at ||
       '';
-    if (deployedRaw) tdTripConfirmState.mission_deployed_at = String(deployedRaw);
+    if (deployedRaw) {
+      // Canonicalize the copy to epoch ms (atParseDeployStamp) so the Trip
+      // Stats timeline never mis-parses a legacy locale-string stamp — the
+      // string form is locale-ambiguous and produced the "Started 30d 0h
+      // 0m" symptom for completed trips too. Unparseable values are kept
+      // verbatim (honest fallback, never fabricated).
+      var deployedMs = atParseDeployStamp(deployedRaw);
+      tdTripConfirmState.mission_deployed_at = String(deployedMs != null ? deployedMs : deployedRaw);
+    }
     var completedStamp = String(Date.now());
     tdTripConfirmState.mission_completed_at = completedStamp;
     if (typeof window !== 'undefined') {

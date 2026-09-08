@@ -140,6 +140,31 @@ async function runTests() {
       'elapsed is the REAL start→finish gap (got ' + html.slice(html.indexOf('⏳ Elapsed'), html.indexOf('⏳ Elapsed') + 60) + ')');
   });
 
+  await tester.group('Timeline parses legacy en-GB locale stamps day-first (server-restart bug)', (t) => {
+    // User report: an active trip read "Started 30d 0h 0m" after a server
+    // restart. Legacy writers stored mission_deployed_at as an en-GB locale
+    // string ("06/09/2026 14:02"); new Date(str) is locale-dependent and a
+    // US-locale browser parses it as June 9. The parser must read
+    // DD/MM/YYYY day-first so a Sep 6 deploy → Sep 7 finish shows a 1d
+    // elapsed, NOT a ~90-day fabricate.
+    const ctx = buildSandbox({
+      draft: DRAFT,
+      state: 'complete',
+      score: 88,
+      confirmState: { mission_deployed_at: '06/09/2026 14:02', mission_completed_at: '07/09/2026 14:02' },
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, { draft: DRAFT });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Sep 6 · 14:02') !== -1,
+      'Started row shows the day-first date Sep 6 (got ' + html.slice(html.indexOf('🕐 Started'), html.indexOf('🕐 Started') + 60) + ')');
+    t.assert(html.indexOf('Sep 7 · 14:02') !== -1, 'Finished row shows Sep 7');
+    t.assert(html.indexOf('1d 0h 0m') !== -1,
+      'elapsed is the REAL 24h gap between the locale stamps (got ' + html.slice(html.indexOf('⏳ Elapsed'), html.indexOf('⏳ Elapsed') + 60) + ')');
+    t.assert(html.indexOf('90d') === -1 && html.indexOf('3m 0d') === -1,
+      'no locale-ambiguity fabricate (June-9 mis-parse) leaks into the timeline');
+  });
+
   await tester.group('Trip Stats card hides the timeline when no deploy stamp exists', (t) => {
     const ctx = buildSandbox({ draft: DRAFT, state: 'pre-deploy', score: 80, confirmState: {} });
     const slot = buildMockSlot();

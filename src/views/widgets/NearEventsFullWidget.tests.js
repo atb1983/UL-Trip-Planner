@@ -1,0 +1,181 @@
+/**
+ * NearEventsFullWidget.tests.js — celestial-outlook button coverage.
+ *
+ * The full panel must render an "Open Celestial Outlook" button that routes
+ * through the shared globalOpenWidgetFullPanel resolver (the same route
+ * TripDialer/hero links use).
+ *
+ * Run: node src/views/widgets/NearEventsFullWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed;
+      this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) this.passed++;
+    else {
+      this.failed++;
+      this.failures.push(msg);
+      console.log(`  ✗ ${msg}`);
+    }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+const source = fs.readFileSync(path.join(__dirname, 'NearEventsFullWidget.mjs'), 'utf8');
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+// The mount wires #nef-open-celestial synchronously (before the async
+// weather/astro promises resolve), so the listener is captured on the mock.
+function buildSlot() {
+  const listeners = {};
+  const listEl = {
+    _innerHTML: '',
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(value) { this._innerHTML = String(value); },
+    querySelector() { return null; },
+    scrollIntoView() {}
+  };
+  const slot = {
+    _innerHTML: '',
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(value) { this._innerHTML = String(value); },
+    querySelector(selector) {
+      if (selector === '#nef-list') return listEl;
+      if (selector === '#nef-obs' || selector === '#nef-obs-list') {
+        return { style: { display: '' }, innerHTML: '', set innerHTML(v) {}, querySelectorAll() { return []; } };
+      }
+      if (selector === '#nef-open-celestial' && this._innerHTML.indexOf('id="nef-open-celestial"') !== -1) {
+        return {
+          addEventListener(type, fn) {
+            listeners[type] = fn;
+          }
+        };
+      }
+      return null;
+    },
+    __listeners: listeners,
+    __listEl: listEl
+  };
+  return slot;
+}
+
+function runModule(winGlobals) {
+  const context = Object.assign({
+    console,
+    Date,
+    Math,
+    JSON,
+    Array,
+    String,
+    Number,
+    Object,
+    RegExp,
+    Promise,
+    setTimeout,
+    clearTimeout
+  }, winGlobals || {});
+  context.window = context; // module reads window.* guarded
+  vm.createContext(context);
+  vm.runInContext(stripEsm(source), context, { filename: 'NearEventsFullWidget.mjs' });
+  return context;
+}
+
+(async () => {
+  const tester = new SimpleTester();
+
+  await tester.group('mount renders the Open Celestial Outlook button', (t) => {
+    const ctx = runModule({ globalOpenWidgetFullPanel() {} });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, {});
+    t.assert(slot._innerHTML.indexOf('nef-open-celestial') !== -1, 'button id present in markup');
+    t.assert(slot._innerHTML.indexOf('Open Celestial Outlook') !== -1, 'button label present (EN fallback)');
+  });
+
+  await tester.group('button click opens the Celestial full panel via the shared resolver', (t) => {
+    let opened = null;
+    const ctx = runModule({
+      globalOpenWidgetFullPanel(name) { opened = name; return true; }
+    });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, {});
+    const clickFn = slot.__listeners.click;
+    t.assert(typeof clickFn === 'function', 'click listener wired');
+    clickFn({});
+    t.assert(opened === 'Celestial', 'globalOpenWidgetFullPanel("Celestial") invoked');
+  });
+
+  await tester.group('selected event is highlighted in the list (tap-through contract)', (t) => {
+    const ctx = runModule({
+      globalOpenWidgetFullPanel() {},
+      API: { rpc() { return Promise.resolve({}); } },
+      cachedRpc(method) {
+        if (method === 'getCurrentWeather') {
+          return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+        }
+        return Promise.resolve({ events: [] });
+      }
+    });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, { selected: 'Sunrise' });
+    return new Promise((resolve) => setTimeout(() => {
+      const html = slot.__listEl._innerHTML;
+      t.assert(html.indexOf('data-nef-row="Sunrise"') !== -1, 'Sunrise row rendered with data-nef-row key');
+      const sunriseIdx = html.indexOf('data-nef-row="Sunrise"');
+      const sunsetIdx = html.indexOf('data-nef-row="Sunset"');
+      const sunriseSeg = html.slice(sunriseIdx, sunriseIdx + 400);
+      const sunsetSeg = html.slice(sunsetIdx, sunsetIdx + 400);
+      t.assert(sunriseSeg.indexOf('rgba(6,182,212,0.14)') !== -1, 'selected Sunrise row uses the accent highlight background');
+      t.assert(sunriseSeg.indexOf('var(--accent,#06b6d4)') !== -1, 'selected Sunrise row uses the accent border');
+      t.assert(sunsetSeg.indexOf('rgba(255,255,255,0.03)') !== -1, 'non-selected Sunset row keeps the plain background');
+      t.assert(sunsetSeg.indexOf('rgba(6,182,212,0.14)') === -1, 'non-selected Sunset row has no highlight background');
+      resolve();
+    }, 5));
+  });
+
+  await tester.group('no selection renders no highlighted row', (t) => {
+    const ctx = runModule({
+      API: { rpc() { return Promise.resolve({}); } },
+      cachedRpc(method) {
+        if (method === 'getCurrentWeather') {
+          return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+        }
+        return Promise.resolve({ events: [] });
+      }
+    });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, {});
+    return new Promise((resolve) => setTimeout(() => {
+      const html = slot.__listEl._innerHTML;
+      t.assert(html.indexOf('rgba(6,182,212,0.14)') === -1, 'no row carries the highlight background when nothing is selected');
+      t.assert(html.indexOf('data-nef-row="Sunrise"') !== -1, 'rows still render with their data-nef-row keys');
+      resolve();
+    }, 5));
+  });
+
+  const ok = tester.report();
+  process.exitCode = ok ? 0 : 1;
+})();

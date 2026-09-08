@@ -15,6 +15,12 @@
 
   'use strict';
 
+  // Real favourites/discovery data — the SAME pool the compact Inspiration
+  // widget renders (appDataStore favourites > td_favourite_places >
+  // td_discovery_places > td_saved_places). Falls back to the curated
+  // PLACES pool below when the user has no saved places.
+  import { getPlaces, formatPlace } from '/js/widgets/InspirationWidget.mjs';
+
   // ── Self-contained widget CSS (namespaced `.insp-full-*`) ──────────
   var INSP_FULL_CSS = ''
     + '.insp-full{padding:16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)}'
@@ -70,6 +76,15 @@
     return trimmed !== '' && trimmed !== 'null' && trimmed !== 'undefined';
   }
 
+  // Escape user-derived strings at the innerHTML output boundary (real
+  // saved-place names/descriptions now flow through this panel).
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function _safeBgUrl(s) {
     return String(s == null ? '' : s)
       .replace(/\\/g, '\\\\')
@@ -88,23 +103,55 @@
     var name = p.name || '';
     var region = p.region || '';
     var desc = p.desc || '';
-    return '<div class="insp-full-item" tabindex="0" role="button" aria-label="Explore ' + name + '">' +
+    return '<div class="insp-full-item" tabindex="0" role="button" aria-label="Explore ' + _esc(name) + '">' +
       _renderThumb(p) +
       '<div class="insp-full-item-body">' +
-        '<div class="insp-full-item-name">' + name + '</div>' +
-        (region ? '<div class="insp-full-item-region">' + region + '</div>' : '') +
-        '<div class="insp-full-item-desc">' + desc + '</div>' +
+        '<div class="insp-full-item-name">' + _esc(name) + '</div>' +
+        (region ? '<div class="insp-full-item-region">' + _esc(region) + '</div>' : '') +
+        '<div class="insp-full-item-desc">' + _esc(desc) + '</div>' +
       '</div>' +
       '<span class="insp-full-item-arrow" aria-hidden="true">→</span>' +
     '</div>';
+  }
+
+  // Build the destination pool: real saved places first (formatted like
+  // the compact widget), curated pool as the fallback so the panel is
+  // never empty for first-time users.
+  function _buildPool() {
+    var pool = [];
+    var real = false;
+    try {
+      var places = getPlaces();
+      if (Array.isArray(places)) {
+        for (var i = 0; i < places.length; i++) {
+          var f = formatPlace(places[i]);
+          if (!f || !f.title) continue;
+          pool.push({
+            name: f.title,
+            region: f.location || '',
+            desc: f.sub || '',
+            emoji: f.emoji || '✨',
+            img: f.image || ''
+          });
+        }
+      }
+    } catch (_) {}
+    if (pool.length === 0) {
+      pool = PLACES.slice(0);
+    } else {
+      real = true;
+    }
+    return { pool: pool, real: real };
   }
 
   function mountInspirationFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
 
-    var featured = PLACES[0];
-    var others = PLACES.slice(1);
+    var built = _buildPool();
+    var pool = built.pool;
+    var featured = pool[0];
+    var others = pool.slice(1);
     var featuredImgStyle = _isRenderableImage(featured.img)
       ? ' style="background-image:url(\'' + _safeBgUrl(featured.img) + '\');"'
       : '';
@@ -116,16 +163,16 @@
           '<span class="insp-full-icon" aria-hidden="true">✨</span>' +
           '<div class="insp-full-title-stack">' +
             '<div class="insp-full-title">Destination Ideas</div>' +
-            '<div class="insp-full-sub">' + PLACES.length + ' curated destinations</div>' +
+            '<div class="insp-full-sub">' + pool.length + ' ' + (built.real ? 'saved destinations' : 'curated destinations') + '</div>' +
           '</div>' +
         '</div>' +
         // Featured card — full-bleed photo with dark scrim.
-        '<div class="insp-full-hero"' + featuredImgStyle + ' role="button" tabindex="0" aria-label="Explore ' + featured.name + '">' +
+        '<div class="insp-full-hero"' + featuredImgStyle + ' role="button" tabindex="0" aria-label="Explore ' + _esc(featured.name) + '">' +
           '<div class="insp-full-hero-body">' +
             '<span class="insp-full-hero-chip">⭐ Featured</span>' +
-            '<div class="insp-full-hero-eyebrow">' + (featured.region || 'Curated destination') + '</div>' +
-            '<div class="insp-full-hero-name">' + featured.name + '</div>' +
-            '<div class="insp-full-hero-desc">' + featured.desc + '</div>' +
+            '<div class="insp-full-hero-eyebrow">' + _esc(featured.region || 'Curated destination') + '</div>' +
+            '<div class="insp-full-hero-name">' + _esc(featured.name) + '</div>' +
+            '<div class="insp-full-hero-desc">' + _esc(featured.desc) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="insp-full-list-title">More Destinations</div>' +

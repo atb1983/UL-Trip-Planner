@@ -383,6 +383,74 @@ async function runTests() {
     t.assert(html.indexOf('Best depart') !== -1, 'pitch section shows the recommended departure row');
   });
 
+  await tester.group('trip details audit: achievements + route waypoints + weather card render archived values', (t) => {
+    // The briefing tab must surface EVERY plugin's archived data: earned
+    // achievements (AchievementRepository), route waypoints + mini map, and
+    // the weather snapshot (condition/temp/wind/precip + advisories).
+    const trip = {
+      name: 'Granada Traverse',
+      activity: 'hike',
+      locationName: 'Sierra Nevada',
+      missionParams: {
+        startDate: '2026-04-10T06:00',
+        origin: 'Granada',
+        destination: 'Capileira',
+        route: [
+          { name: 'Granada', lat: 37.177, lng: -3.598 },
+          { name: 'Mulhacén', lat: 37.054, lng: -3.311 },
+          { name: 'Capileira', lat: 36.961, lng: -3.358 },
+        ],
+        weather: {
+          current: { condition: 'Sunny', temp: 21, wind: 12, rain: 5, lo: 9 },
+          advisories: [
+            { icon: '🚩', label: 'Heatwave midday', severity: 'high' },
+            { icon: '💡', label: 'Morning breeze', severity: 'low' },
+          ],
+        },
+      },
+      days: { D1: {} },
+    };
+    const sb = buildSandbox({
+      globals: {
+        globalIsPluginEnabled: function () { return true; },
+        AchievementRepository: {
+          getAll: function () {
+            return [
+              { icon: '🏔️', name: 'Summit Seeker', earned: true },
+              { icon: '🌙', name: 'Night Owl', earned: false },
+              { icon: '🗺️', name: 'Mile Maker', earned: true },
+            ];
+          },
+        },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
+    const html = slot._innerHTML;
+
+    // Route & Waypoints: the stored waypoint names render with the map.
+    t.assert(html.indexOf('Route &amp; Waypoints') !== -1 || html.indexOf('Route & Waypoints') !== -1,
+      'route & waypoints section renders');
+    t.assert(html.indexOf('Granada') !== -1 && html.indexOf('Mulhacén') !== -1 && html.indexOf('Capileira') !== -1,
+      'every stored waypoint name renders in the route list');
+    t.assert(html.indexOf('jfd-map') !== -1, 'waypoint coordinates render a mini route map');
+
+    // Weather card: snapshot condition + numbers render.
+    t.assert(html.indexOf('🌤️ Weather') !== -1, 'weather card renders');
+    t.assert(html.indexOf('Sunny') !== -1, 'weather card shows the stored condition');
+    t.assert(html.indexOf('21°C') !== -1, 'weather card shows the stored high temp');
+    t.assert(html.indexOf('9°C') !== -1, 'weather card shows the stored night low');
+    t.assert(html.indexOf('12 km/h') !== -1, 'weather card shows the stored wind');
+    t.assert(html.indexOf('5%') !== -1, 'weather card shows the stored precipitation');
+
+    // Achievements: only EARNED badges render.
+    t.assert(html.indexOf('Achievements') !== -1, 'achievements section renders');
+    t.assert(html.indexOf('Summit Seeker') !== -1, 'earned badge renders');
+    t.assert(html.indexOf('Mile Maker') !== -1, 'second earned badge renders');
+    t.assert(html.indexOf('Night Owl') === -1, 'unearned badge is NOT rendered');
+  });
+
   await tester.group('Trip Details journal tab shows ALL logged values (crew chips, pitch, hydration, tags/notes)', (t) => {
     // User request 2026-09: the Trip Details journal tab was missing a lot
     // of the values the user actually logged — crew morale/notes, the pitch
@@ -447,15 +515,20 @@ async function runTests() {
       },
     };
     vm.runInContext(stripEsm(mjsSrc), sb);
+    // Crew chips live in the Briefing tab's Trip Facts card (the journal tab
+    // renders the per-day sections) — mount both tabs to cover each surface.
     const slot = buildMockSlot();
-    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
-    const html = slot._innerHTML;
-    // Crew chips: raw ids resolve to names + avatars in the Briefing facts.
-    t.assert(html.indexOf('jfd-crew-chip') !== -1, 'crew renders as chips');
-    t.assert(html.indexOf('>You<') !== -1 && html.indexOf('>Sam<') !== -1,
-      'crew chips show member names, not raw ids (got ' + (html.match(/jfd-crew-chip[\s\S]{0,80}/g) || []).join(' | ') + ')');
-    t.assert(html.indexOf('__self__') === -1 && html.indexOf('prt-1788764523760-5t1o') === -1,
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
+    const htmlBrief = slot._innerHTML;
+    t.assert(htmlBrief.indexOf('jfd-crew-chip') !== -1, 'crew renders as chips in the briefing facts');
+    t.assert(htmlBrief.indexOf('>You<') !== -1 && htmlBrief.indexOf('>Sam<') !== -1,
+      'crew chips show member names, not raw ids (got ' + (htmlBrief.match(/jfd-crew-chip[\s\S]{0,80}/g) || []).join(' | ') + ')');
+    t.assert(htmlBrief.indexOf('__self__') === -1 && htmlBrief.indexOf('prt-1788764523760-5t1o') === -1,
       'no raw crew ids leak into Trip Details');
+
+    const slotJ = buildMockSlot();
+    sb.window.mountJournalFull(slotJ, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
+    const html = slotJ._innerHTML;
     // Journal tab detail sections.
     t.assert(html.indexOf('Pitch & Camp') !== -1, 'journal tab renders the Pitch & Camp section');
     t.assert(html.indexOf('Ground Comfort') !== -1 && html.indexOf('Comfortable') !== -1,
