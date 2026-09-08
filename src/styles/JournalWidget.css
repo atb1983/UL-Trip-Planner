@@ -3288,3 +3288,131 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   margin-left: 8px;
   white-space: nowrap;
 }
+
+/* ── Trip Details briefing cards: Forecast by Day + Pitch summary ──────────
+   Color-graded min/max temperature chips (blue→teal→amber→red across
+   −10..40 °C), condition icons, and a condensed pitch summary (score +
+   best camp/depart on one line, weather factors on one chip row). */
+.jfc-day-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.jfc-day-row:last-child { border-bottom: none; }
+.jfc-day-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--text-secondary, #94a3b8);
+  font-family: var(--font-display, "Sora", sans-serif);
+  min-width: 52px;
+  white-space: nowrap;
+}
+.jfc-logged-tag {
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--accent-green, #10b981);
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 0 5px;
+  border-radius: 99px;
+  margin-left: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.jfc-day-cond {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-primary, #e2e8f0);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.jfc-day-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.jfc-temp-chip {
+  font-size: 10px;
+  font-weight: 800;
+  font-family: var(--font-mono, monospace);
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  min-width: 34px;
+  text-align: center;
+}
+.jfc-temp-arrow {
+  color: var(--text-tertiary, #64748b);
+  font-size: 10px;
+}
+.jfc-temp-muted {
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  color: var(--text-tertiary, #64748b);
+}
+.jfc-pitch-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.jfc-pitch-score {
+  font-size: 10.5px;
+  color: var(--accent-green, #10b981);
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  padding: 2px 9px;
+  border-radius: 99px;
+}
+.jfc-pitch-score b { font-size: 12px; font-weight: 900; }
+.jfc-pitch-camp {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  padding: 2px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.jfc-pitch-depart {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent-cyan, #06b6d4);
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  padding: 2px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.jfc-pitch-top b { font-weight: 900; }
+.jfc-cond-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.jfc-cond-chip {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary, #cbd5e1);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 2px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .jfc-day-cond { display: none; }
+  .jfc-day-lbl { min-width: 40px; }
+}

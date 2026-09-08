@@ -816,9 +816,48 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
     html += _collapsibleCard('insight', '🚩 Trip Insight', _insScore != null ? _insScore + '/100' : 'Overview', _insBody);
   }
 
+  // Color-graded temperature helpers (user request 2026-09): each day's
+  // min/max gets a chip tinted on a fixed −10..40 °C blue→teal→amber→red
+  // scale, and conditions get a small icon. No canvas/emoji font tricks —
+  // plain chips with the degree text.
+  var _tempStop = function (c) {
+    var t = Math.max(-10, Math.min(40, Number(c)));
+    var f = (t + 10) / 50; // 0..1 across the scale
+    var stops = [[59, 130, 246], [20, 184, 166], [245, 158, 11], [239, 68, 68]];
+    var seg = f * (stops.length - 1);
+    var i0 = Math.min(stops.length - 2, Math.floor(seg));
+    var fr = seg - i0;
+    var a = stops[i0], b = stops[i0 + 1];
+    var r = Math.round(a[0] + (b[0] - a[0]) * fr);
+    var g = Math.round(a[1] + (b[1] - a[1]) * fr);
+    var bl = Math.round(a[2] + (b[2] - a[2]) * fr);
+    return { r: r, g: g, b: bl };
+  };
+  var _tempChipStyle = function (c) {
+    if (c == null || c === '' || isNaN(Number(c))) return '';
+    var s = _tempStop(Number(c));
+    return 'style="color:rgb(' + s.r + ',' + s.g + ',' + s.b + ');background:rgba(' + s.r + ',' + s.g + ',' + s.b + ',0.14);border-color:rgba(' + s.r + ',' + s.g + ',' + s.b + ',0.55);"';
+  };
+  var _condMeta = function (txt) {
+    var s = String(txt || '').toLowerCase();
+    var lbl = String(txt || '');
+    if (!s) return { ico: '🌡️', lbl: lbl };
+    if (s.indexOf('thunder') !== -1 || s.indexOf('storm') !== -1) return { ico: '⛈️', lbl: lbl };
+    if (s.indexOf('snow') !== -1) return { ico: '🌨️', lbl: lbl };
+    if (s.indexOf('rain') !== -1 || s.indexOf('shower') !== -1 || s.indexOf('drizzle') !== -1 || s.indexOf('wet') !== -1) return { ico: '🌧️', lbl: lbl };
+    if (s.indexOf('fog') !== -1 || s.indexOf('mist') !== -1) return { ico: '🌫️', lbl: lbl };
+    if (s.indexOf('wind') !== -1 || s.indexOf('gust') !== -1) return { ico: '💨', lbl: lbl };
+    if (s.indexOf('heat') !== -1 || s.indexOf('hot') !== -1) return { ico: '🔥', lbl: lbl };
+    if (s.indexOf('cloud') !== -1 || s.indexOf('overcast') !== -1) return { ico: '☁️', lbl: lbl };
+    if (s.indexOf('clear') !== -1 || s.indexOf('sun') !== -1 || s.indexOf('fair') !== -1) return { ico: '☀️', lbl: lbl };
+    return { ico: '🌡️', lbl: lbl };
+  };
+
   // Forecast by Day (weather plugin): the predicted (and actual, once
   // logged) min/max + condition per trip day, from the archived per-day
-  // journal state — the plan's numbers the user logged against.
+  // journal state — the plan's numbers the user logged against. Every day
+  // row now shows BOTH bounds as colour-graded temperature chips plus the
+  // condition icon (user request: min/max with color grading + icons).
   if (_briefPluginOn('weather')) {
     var _fcKeys = [];
     if (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
@@ -838,33 +877,44 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
       var _aLo = _fday.actualMinTemp, _aHi = _fday.actualMaxTemp;
       var _aCond = _fday.actualCondition;
       if (!_pLo && !_pHi && !_aLo && !_aHi && !_pCond && !_aCond) continue;
-      var _parts = [];
-      if (_pCond || _aCond || _aLo || _aHi) {
-        var _pRange = '';
-        if (_aLo || _aHi) _pRange = (_aLo ? _aLo + '°' : '--') + ' → ' + (_aHi ? _aHi + '°' : '--');
-        else if (_pLo || _pHi) _pRange = (_pLo ? _pLo + '°' : '--') + ' → ' + (_pHi ? _pHi + '°' : '--');
-        _parts.push(_esc(_pCond || _aCond || ''));
-        if (_pRange) _parts.push('<b>' + _esc(_pRange) + '</b>');
-        if (_aLo || _aHi) _parts.push('logged');
-      } else if (_pLo || _pHi) {
-        _parts.push('<b>' + _esc((_pLo ? _pLo + '°' : '--') + ' → ' + (_pHi ? _pHi + '°' : '--')) + '</b>');
-      }
-      if (!_parts.length) continue;
       _fcCount++;
-      _fcBody += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfDayLabel(_dk, _fcZero)) + '</span><span class="jfd-val">' + _parts.join(' · ') + '</span></div>';
+      // Actual (logged) numbers win over the predicted plan; the row shows
+      // the chosen pair so a logged day reads as the real report.
+      var _useA = (_aLo != null && _aLo !== '') || (_aHi != null && _aHi !== '');
+      var _rLo = _useA ? _aLo : _pLo;
+      var _rHi = _useA ? _aHi : _pHi;
+      var _condTxt = _pCond || _aCond || '';
+      var _cMeta = _condMeta(_condTxt);
+      var _rngHtml = (_rLo != null && _rLo !== '') || (_rHi != null && _rHi !== '')
+        ? '<span class="jfc-temp-chip" ' + _tempChipStyle(_rLo) + '>' + (_rLo != null && _rLo !== '' ? _esc(String(_rLo)) + '°' : '--°') + '</span>'
+          + '<span class="jfc-temp-arrow" aria-hidden="true">→</span>'
+          + '<span class="jfc-temp-chip" ' + _tempChipStyle(_rHi) + '>' + (_rHi != null && _rHi !== '' ? _esc(String(_rHi)) + '°' : '--°') + '</span>'
+        : '<span class="jfc-temp-muted">--° → --°</span>';
+      _fcBody += '<div class="jfc-day-row">'
+        + '<span class="jfc-day-lbl">' + _esc(_jfDayLabel(_dk, _fcZero)) + (_useA ? ' <em class="jfc-logged-tag">actual</em>' : '') + '</span>'
+        + '<span class="jfc-day-cond">' + _cMeta.ico + (_condTxt ? ' <span>' + _esc(_condTxt) + '</span>' : '') + '</span>'
+        + '<span class="jfc-day-range">' + _rngHtml + '</span>'
+        + '</div>';
     }
     if (!_fcCount && dayData) {
       // No per-day archive → fall back to the active day's numbers so a
       // single-day summary still shows the forecast it stored.
       var _dd = dayData || {};
-      var _cond = _dd.predictedCondition || _dd.actualCondition || _dd.weatherCondition || '';
-      var _lo = _dd.predictedMinTemp || _dd.actualMinTemp;
-      var _hi = _dd.predictedMaxTemp || _dd.actualMaxTemp;
-      if (_cond || _lo || _hi) {
+      var _condF = _dd.predictedCondition || _dd.actualCondition || _dd.weatherCondition || '';
+      var _loF = (_dd.actualMinTemp != null && _dd.actualMinTemp !== '') ? _dd.actualMinTemp : _dd.predictedMinTemp;
+      var _hiF = (_dd.actualMaxTemp != null && _dd.actualMaxTemp !== '') ? _dd.actualMaxTemp : _dd.predictedMaxTemp;
+      if (_condF || _loF || _hiF) {
         _fcCount = 1;
-        var _rng = '';
-        if (_lo || _hi) _rng = (_lo ? _lo + '°' : '--') + ' → ' + (_hi ? _hi + '°' : '--');
-        _fcBody += '<div class="jfd-row"><span class="jfd-lbl">Day 1</span><span class="jfd-val">' + _esc(_cond || '') + (_rng ? ' · <b>' + _esc(_rng) + '</b>' : '') + '</span></div>';
+        var _cMetaF = _condMeta(_condF);
+        _fcBody += '<div class="jfc-day-row">'
+          + '<span class="jfc-day-lbl">Day 1</span>'
+          + '<span class="jfc-day-cond">' + _cMetaF.ico + (_condF ? ' <span>' + _esc(_condF) + '</span>' : '') + '</span>'
+          + '<span class="jfc-day-range">'
+          + '<span class="jfc-temp-chip" ' + _tempChipStyle(_loF) + '>' + (_loF != null && _loF !== '' ? _esc(String(_loF)) + '°' : '--°') + '</span>'
+          + '<span class="jfc-temp-arrow" aria-hidden="true">→</span>'
+          + '<span class="jfc-temp-chip" ' + _tempChipStyle(_hiF) + '>' + (_hiF != null && _hiF !== '' ? _esc(String(_hiF)) + '°' : '--°') + '</span>'
+          + '</span>'
+          + '</div>';
       }
     }
     html += _collapsibleCard('forecast', '🌤️ Forecast by Day', _fcCount ? (_fcCount + (_fcCount === 1 ? ' day' : ' days')) : 'Forecast', _fcBody);
@@ -877,13 +927,16 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
   if (_briefPluginOn('pitch')) {
     var _pitchBody = '';
     var _pSnap = trip.pitch || mp.pitch || null;
-    var _pTmp = null, _pWind = null, _pRain = null, _pScore = null, _pDepart = null;
+    var _pTmp = null, _pWind = null, _pRain = null, _pScore = null, _pDepart = null, _pCampT = null;
     if (_pSnap && typeof _pSnap === 'object') {
       _pScore = (typeof _pSnap.score === 'number') ? _pSnap.score : null;
       _pTmp = (typeof _pSnap.temp === 'number') ? _pSnap.temp : null;
       _pWind = (typeof _pSnap.wind === 'number') ? _pSnap.wind : null;
       _pRain = (typeof _pSnap.rain === 'number') ? _pSnap.rain : null;
       _pDepart = _pSnap.recommendedDeparture || null;
+      // Future-proofing for the ideal-camping-window snapshot (not yet
+      // written at finish): show it the moment a producer stores it.
+      _pCampT = _pSnap.campTime || _pSnap.bestCampTime || _pSnap.idealCamp || _pSnap.campWindow || null;
     }
     try {
       if (_pTmp == null && _pWind == null && _pRain == null) {
@@ -899,13 +952,23 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
       }
     } catch (_) {}
     if (_pScore != null || _pTmp != null || _pWind != null || _pRain != null || _pDepart) {
-      if (_pScore != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">⛺ Pitch Score</span><span class="jfd-val">' + _pScore + '/100</span></div>';
-      if (_pDepart) {
-        _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">🧭 Best depart</span><span class="jfd-val">' + _esc(_jfFormatDateTime(_pDepart, true)) + '</span></div>';
+      // Two-line summary (user request 2026-09): score + best depart/camp on
+      // line one; the weather factors condensed to ONE chip row instead of
+      // the old Wind/Rain/Temp rows.
+      var _pDepartTxt = _pDepart ? _esc(_jfFormatDateTime(_pDepart, true)) : '';
+      var _pCampTxt = _pCampT ? _esc(_jfFormatDateTime(_pCampT, true)) : '';
+      if (_pScore != null || _pDepartTxt || _pCampTxt) {
+        _pitchBody += '<div class="jfc-pitch-top">'
+          + (_pScore != null ? '<span class="jfc-pitch-score">⛺ <b>' + _esc(String(_pScore)) + '</b>/100</span>' : '')
+          + (_pCampTxt ? '<span class="jfc-pitch-camp">🏕️ Best camp <b>' + _pCampTxt + '</b></span>' : '')
+          + (_pDepartTxt ? '<span class="jfc-pitch-depart">🧭 Best depart <b>' + _pDepartTxt + '</b></span>' : '')
+          + '</div>';
       }
-      if (_pWind != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">💨 Wind</span><span class="jfd-val">' + _pWind + ' km/h</span></div>';
-      if (_pRain != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">🌧️ Rain</span><span class="jfd-val">' + _pRain + '%</span></div>';
-      if (_pTmp != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">🌡️ Temp</span><span class="jfd-val">' + _pTmp + '°C</span></div>';
+      var _pChips = '';
+      if (_pWind != null) _pChips += '<span class="jfc-cond-chip">💨 ' + _esc(String(_pWind)) + ' km/h</span>';
+      if (_pRain != null) _pChips += '<span class="jfc-cond-chip">🌧️ ' + _esc(String(_pRain)) + '%</span>';
+      if (_pTmp != null) _pChips += '<span class="jfc-cond-chip" ' + _tempChipStyle(_pTmp) + '>🌡️ ' + _esc(String(_pTmp)) + '°C</span>';
+      if (_pChips) _pitchBody += '<div class="jfc-cond-row">' + _pChips + '</div>';
     }
     html += _collapsibleCard('pitch', '⛺ Pitch Guide', 'Campsite quality', _pitchBody);
   }
