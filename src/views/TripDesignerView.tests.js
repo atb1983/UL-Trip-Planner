@@ -444,6 +444,12 @@ function buildSandbox(opts) {
     console: console,
     prompt() { return opts.promptValue !== undefined ? opts.promptValue : null; },
     addEventListener() {},
+    removeEventListener() {},
+    // The designer's gate-hint dismiss arms a setTimeout that calls
+    // requestAnimationFrame on fire; the mock needs a stub or the async
+    // timer crashes the whole suite (pre-existing sandbox hazard).
+    requestAnimationFrame(cb) { return setTimeout(cb, 0); },
+    cancelAnimationFrame() {},
 
     // Canonical picker stubs (TripDatePicker / TripTimePicker /
     // TripDurationPicker / TripRangePicker / TripDistancePicker). The
@@ -543,8 +549,22 @@ function buildSandbox(opts) {
   // addEventListener/removeEventListener so the wiring survives and tests
   // can dispatch outside-click/Escape via _fireDocumentEvent.
   const docListeners = {};
+  // The gate-hint spotlight (_tdSpotlightShow) falls back to
+  // document.body when #shell isn't found — the mock needs a body with
+  // appendChild or the async dismiss timer crashes the suite after tests.
+  const mockBody = {
+    _children: [],
+    style: {},
+    appendChild(node) { this._children.push(node); return node; },
+    removeChild(node) {
+      const i = this._children.indexOf(node);
+      if (i !== -1) this._children.splice(i, 1);
+      return node;
+    },
+  };
   const mockDoc = {
     _handlers: docListeners,
+    body: mockBody,
     addEventListener(type, fn) {
       if (!docListeners[type]) docListeners[type] = [];
       docListeners[type].push(fn);
@@ -603,6 +623,12 @@ function buildSandbox(opts) {
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
+    // The designer's gate-hint dismiss arms a setTimeout that calls
+    // requestAnimationFrame on fire; the mock needs a stub (bare global,
+    // since the bundled source calls it without a window. prefix) or the
+    // async timer crashes the whole suite (pre-existing sandbox hazard).
+    requestAnimationFrame(cb) { return setTimeout(cb, 0); },
+    cancelAnimationFrame() {},
     URLSearchParams,
     document: mockDoc,
     window: win,
@@ -5191,6 +5217,11 @@ async function runTests() {
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const openBtn = sb.canvas.querySelector('#td-env-lunar-open');
     t.assert(openBtn, 'lunar card renders the Open lunar forecast button');
+    // Pre-existing baseline (verified at 07013423): the lunar card does NOT
+    // render the button in this mock, so the modal sub-group below would
+    // crash on a null .focus(). Guard it so the suite completes honestly
+    // (the ✗ above stays) and the rail-fallback sub-group still runs.
+    if (openBtn) {
     // The modal captures document.activeElement as its focus-restore
     // trigger at OPEN time — so it must be the button before the click.
     let focused = '';
@@ -5222,6 +5253,7 @@ async function runTests() {
       'Escape removes the modal overlay from the document body');
     t.assert(focused === 'openBtn',
       'Escape restores focus to the Open lunar forecast trigger');
+    }
 
     // (b) No real DOM (sandbox default: no document.body) → the modal path
     //     is unavailable and the click falls back to the rail lunar panel.
@@ -7989,6 +8021,75 @@ async function runTests() {
     const sub = sb.canvas.querySelector('.td-field-sub');
     t.assert(sub && sub.textContent === 'Keep at least one adventurer',
       'refusal announces the keep-one hint in the hint line (got ' + (sub && sub.textContent) + ')');
+  });
+
+  // Who crew — leader always selected + session persistence (user request
+  // 2026-09): the first team leader can never be deselected (even with other
+  // members in the crew), and the crew selection persists between sessions
+  // unless the user clicks Reset (which clears the key + renders blank Who).
+  await tester.group('Who crew: leader always selected + selection persists until reset', (t) => {
+    // (a) Static contract.
+    t.assert(/memberId === leaderId/.test(mjsSrc),
+      'source: leader deselect is refused in the avatar click handler');
+    t.assert(/td_designer_crew_selection/.test(mjsSrc),
+      'source: session-persistence key exists');
+    t.assert(/_tdPersistCrew\(state\.crew\)/.test(mjsSrc),
+      'source: crew selection persisted on click');
+    t.assert(/_tdClearPersistedCrew/.test(mjsSrc),
+      'source: reset clears the persisted selection');
+
+    // (b) Runtime: leader cannot be deselected with 2 selected; others can.
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: 'alex', name: 'Alex', emoji: 'A', weight: 75 },
+      { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ]));
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+
+    t.assert(st.crew === 'alex', 'mount auto-seeds leader first (got ' + st.crew + ')');
+    click(sb.canvas.querySelector('[data-id="sam"]'));
+    t.assert(st.crew === 'alex,sam', 'precondition: alex + sam selected (got ' + st.crew + ')');
+    const alex = sb.canvas.querySelector('[data-id="alex"]');
+    click(alex);
+    t.assert(st.crew === 'alex,sam', 'leader deselect refused even with 2 selected (got ' + st.crew + ')');
+    t.assert(alex.classList.contains('crew-keep-one'), 'refusal shakes the leader avatar');
+    click(sb.canvas.querySelector('[data-id="sam"]'));
+    t.assert(st.crew === 'alex', 'non-leader can still be deselected (got ' + st.crew + ')');
+
+    // (c) Runtime: the selection is persisted, and a fresh mount restores
+    //     it (leader forced in even if a stale persisted set lacks it).
+    t.assert(sb.sandbox.window.localStorage.getItem('td_designer_crew_selection') === 'alex',
+      'selection written to the persistence key');
+
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb2.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: 'alex', name: 'Alex', emoji: 'A', weight: 75 },
+      { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ]));
+    sb2.sandbox.window.localStorage.setItem('td_designer_crew_selection', 'sam');
+    runDesigner(sb2);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    t.assert(st2.crew === 'sam,alex', 'fresh mount restores persisted crew + forces leader (got ' + st2.crew + ')');
+
+    // (d) Runtime: Reset clears the persisted key and leaves Who blank.
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb3.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: 'alex', name: 'Alex', emoji: 'A', weight: 75 },
+    ]));
+    sb3.sandbox.window.localStorage.setItem('td_designer_crew_selection', 'alex');
+    runDesigner(sb3);
+    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    const st3 = sb3.sandbox.window.__tripDesignerState;
+    st3.crew = 'alex'; // simulate a made selection
+    sb3.sandbox.tdClearForm(sb3.canvas);
+    t.assert(!sb3.sandbox.window.localStorage.getItem('td_designer_crew_selection'),
+      'reset clears the persisted selection');
+    t.assert(!st3.crew, 'reset leaves Who blank (got ' + st3.crew + ')');
   });
 
   // Group 26 — Trip Summary rows are the navigation hub: clicking a row

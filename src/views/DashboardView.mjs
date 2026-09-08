@@ -1465,7 +1465,7 @@ function _wireWidgetFullPanelClicks() {
       // We intentionally do NOT check [role=button] here because some widgets
       // (e.g. Achievements) use role="button" on their card for accessibility,
       // and we still want the click-to-open-Full-panel behavior for those.
-      var interactive = target.closest ? target.closest('button, input, label, a, select, textarea, [class*=btn], [class*=cta], [class*=checkbox]') : null;
+      var interactive = target.closest ? target.closest('button, input, label, a, select, textarea, [class*=btn], [class*=cta], [class*=checkbox], .wam-menu') : null;
       if (interactive) return;
 
       var widgetName = slot.getAttribute('data-widget');

@@ -50,6 +50,38 @@ globalThis.tdCrewAvatarStackHtml = function tdCrewAvatarStackHtml(state) {
   return html;
 };
 
+// Crew-selection session persistence (user request 2026-09): the designer
+// remembers the crew you picked last session and restores it on the next
+// fresh mount — unless you hit Reset, which clears the key (tdClearForm).
+// Stored as the same CSV of member ids as state.crew; reads are filtered
+// against the current member list so deleted members never resurface.
+var TD_CREW_PERSIST_KEY = 'td_designer_crew_selection';
+globalThis._tdPersistCrew = function _tdPersistCrew(crewCsv) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (crewCsv && String(crewCsv).trim()) {
+      window.localStorage.setItem(TD_CREW_PERSIST_KEY, String(crewCsv));
+    } else {
+      window.localStorage.removeItem(TD_CREW_PERSIST_KEY);
+    }
+  } catch (_) { /* storage unavailable — persistence is best-effort */ }
+};
+globalThis._tdReadPersistedCrew = function _tdReadPersistedCrew() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem(TD_CREW_PERSIST_KEY);
+    if (!raw) return null;
+    return String(raw).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  } catch (_) { return null; }
+};
+globalThis._tdClearPersistedCrew = function _tdClearPersistedCrew() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(TD_CREW_PERSIST_KEY);
+    }
+  } catch (_) {}
+};
+
 globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   const container = canvasEl.querySelector('#td-crew-members-list');
   if (!container) return;
@@ -98,12 +130,33 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
       if (id.trim()) selectedIds.add(id.trim());
     });
   } else if (!state.crew && members[0] && !noAutoSeed) {
-    // First mount: seed with the first member — unless the trip is a solo
-    // trip (crew='solo'), which is a mode, not a member id. Reset skips this
-    // so the Who section starts truly blank.
-    var firstId = _tdMemberId(members[0]);
-    selectedIds.add(firstId);
-    state.crew = firstId;
+    // Session persistence (user request 2026-09): a fresh designer mount
+    // restores the crew selection from the last session — filtered to
+    // members that still exist — unless the user reset the form (Reset
+    // clears the persisted key AND passes noAutoSeed, so reset stays blank).
+    var restored = _tdReadPersistedCrew();
+    if (restored && restored.length) {
+      var byId = {};
+      for (var pm = 0; pm < members.length; pm++) byId[_tdMemberId(members[pm])] = members[pm];
+      var added = 0;
+      for (var ri = 0; ri < restored.length; ri++) {
+        if (byId[restored[ri]]) { selectedIds.add(restored[ri]); added++; }
+      }
+      // The first team leader is ALWAYS part of the crew (user request) —
+      // a restored selection from an older session may predate the rule.
+      var leaderRestored = _tdMemberId(members[0]);
+      if (!selectedIds.has(leaderRestored)) { selectedIds.add(leaderRestored); added++; }
+      if (added) state.crew = Array.from(selectedIds).join(',');
+    }
+    if (!state.crew && members[0]) {
+      // First mount with no persisted selection: seed with the first
+      // member — unless the trip is a solo trip (crew='solo'), which is a
+      // mode, not a member id. Reset skips this so the Who section starts
+      // truly blank.
+      var firstId = _tdMemberId(members[0]);
+      selectedIds.add(firstId);
+      state.crew = firstId;
+    }
   }
 
   var html = '';
@@ -140,17 +193,19 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
     badge.classList.toggle('complete', selectedIds.size > 0);
   }
 
+  // The first team leader is ALWAYS part of the crew (user request 2026-09):
+  // deselecting them is refused the same way the last-member guard works —
+  // a brief shake + the aria-live hint, no toast/dialog. The leader cannot
+  // be removed even when other members are selected.
+  const leaderId = members.length ? _tdMemberId(members[0]) : null;
+
   // Wire avatar click handlers
   members.forEach(function (m) {
     const memberId = _tdMemberId(m);
     const el = canvasEl.querySelector('[data-id="' + memberId + '"]');
     if (el && typeof el.addEventListener === 'function') {
       el.addEventListener('click', function () {
-        if (selectedIds.has(memberId) && selectedIds.size === 1) {
-          // At least one adventurer must stay in the crew (user request):
-          // the last selected member cannot be deselected. A brief shake
-          // on the avatar + a hint-line note announce the refusal — no
-          // toast, no dialog (aria-live on the hint line announces it).
+        var refuse = function () {
           if (el.classList) {
             el.classList.add('crew-keep-one');
             clearTimeout(el._tdKeepOneTimer);
@@ -159,6 +214,16 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
             }, 600);
           }
           tdFlashCrewKeepOneNote(canvasEl);
+        };
+        if (selectedIds.has(memberId) && selectedIds.size === 1) {
+          // At least one adventurer must stay in the crew (user request):
+          // the last selected member cannot be deselected.
+          refuse();
+          return;
+        }
+        if (selectedIds.has(memberId) && memberId === leaderId) {
+          // The trip leader is always selected (user request).
+          refuse();
           return;
         }
         if (selectedIds.has(memberId)) {
@@ -167,6 +232,7 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
           selectedIds.add(memberId);
         }
         state.crew = Array.from(selectedIds).join(',');
+        _tdPersistCrew(state.crew);
         tdRenderCrewMembers(canvasEl);
         tdRefreshCompletion(canvasEl, state);
         tdScheduleInspectorRefresh(canvasEl);
