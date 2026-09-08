@@ -140,6 +140,7 @@
           '<span class="at-insp-panel-icon" aria-hidden="true">🎒</span>' +
           '<span class="at-insp-panel-title" id="at-insp-gear-pack-title" data-i18n="widget.title.gearPack">Gear Pack</span>' +
           '<span class="at-insp-panel-badge" data-bind="at-insp-gear-pack-badge">--/--</span>' +
+          '<button type="button" class="gp-export-pdf-btn" data-gp-export-pdf aria-label="Export Gear Pack as PDF" title="Export Gear Pack as PDF">🖨️</button>' +
         '</div>' +
         '<div class="at-insp-gear-pack-body" id="at-insp-gear-pack-body"></div>' +
       '</div>';
@@ -150,6 +151,7 @@
     var c = _countPacked();
     var badge = slotEl.querySelector('[data-bind="at-insp-gear-pack-badge"]');
     if (badge) badge.textContent = c.done + '/' + c.total;
+    _wirePdfExport(slotEl);
 
     if (_bodyEl && typeof window.mountGearPackWidget === 'function') {
       window.mountGearPackWidget(_bodyEl, props);
@@ -159,6 +161,46 @@
     } else if (_bodyEl) {
       _bodyEl.innerHTML = applyI18n('<div class="at-insp-gear-empty" data-i18n="widget.gearPackFull.empty">Gear data unavailable</div>', props.locale || detectLocale());
     }
+  }
+
+  // Export PDF (user request 2026-09): the gear pack plugin's own export —
+  // ONE page through the shared PrintExport.buildGearPageHtml/openGearPdf,
+  // the same renderer the composed trip summary pack uses. Reads the same
+  // packed gear list the base widget renders (trip totalList first, then
+  // the closet fallback) so the PDF always matches what the user sees.
+  function _readPackGear() {
+    try {
+      if (typeof window !== 'undefined' && window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length) {
+        return window.lastApiResult.totalList;
+      }
+      if (typeof window !== 'undefined' && window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+        var all = window.GearRepository.getAll();
+        if (Array.isArray(all)) return all;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _wirePdfExport(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = slotEl.querySelector('[data-gp-export-pdf]');
+    if (!btn || typeof btn.addEventListener !== 'function') return;
+    btn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      try {
+        var gear = _readPackGear();
+        var opened = false;
+        if (typeof window !== 'undefined' && window.PrintExport && typeof window.PrintExport.openGearPdf === 'function') {
+          opened = window.PrintExport.openGearPdf(gear || []);
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.print === 'function') {
+          try { window.print(); } catch (_) {}
+        }
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info'); } catch (_) {}
+        }
+      } catch (_) { /* cosmetic */ }
+    });
   }
 
   // Watch _bodyEl for base-widget re-renders and refresh the packed badge.

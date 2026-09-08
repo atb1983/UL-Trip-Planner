@@ -295,7 +295,7 @@
    * Build the standalone printable report HTML document.
    * Escapes all user-controlled content. Returns a full <html> string.
    */
-  function buildReportHtml(mission, mapDataUrl) {
+  function buildReportHtml(mission, mapDataUrl, pluginSections) {
     var m = _resolve(mission);
 
     var hasJournal = !!(m.overallReflection || m.tripVibe || m.gearRating);
@@ -339,21 +339,7 @@
         return '<span class="tag">#' + _esc(String(t)) + '</span>';
       }).join(' ') + '</div>';
     }
-    var heroPitch = '';
-    var p = m.pitch;
-    if (p && (p.score != null || p.depart || p.camp || p.wind != null || p.rain != null || p.temp != null)) {
-      var pitchRows = [];
-      if (p.score != null) pitchRows.push(['Pitch score', String(p.score) + '/100']);
-      if (p.depart) pitchRows.push(['Best depart', String(p.depart)]);
-      if (p.camp) pitchRows.push(['Best camp', String(p.camp)]);
-      if (p.wind != null) pitchRows.push(['Wind', String(p.wind) + ' km/h']);
-      if (p.rain != null) pitchRows.push(['Rain', String(p.rain) + '%']);
-      if (p.temp != null) pitchRows.push(['Temp', String(p.temp) + '\u00B0C']);
-      heroPitch = '<div class="pitchblock"><div class="pitch-title">\u26FA Pitch &amp; Camp Comfort</div>' +
-        '<table class="kv">' + pitchRows.map(function (r) {
-          return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
-        }).join('') + '</table></div>';
-    }
+    var heroPitch = _pitchBlockHtml(m.pitch);
 
     // Raster area map when the shared renderer produced an image (trip records
     // that carry waypoints/route coords). mapDataUrl is only ever produced by
@@ -367,7 +353,21 @@
     if (weatherHtml) sections += '<div class="section"><h2>Conditions</h2>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><h2>Journal</h2>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><h2>Gear Checklist (' + m.gear.length + ')</h2>' + gearHtml + '</div>';
-
+    // Plugin pages (user request 2026-09): the trip summary export composes
+    // the summary stats page plus ONE page per plugin that was used during
+    // the trip (journal, gear pack, pitch). Each page reuses the SAME
+    // renderer as that plugin's own export so every plugin has a single
+    // source of truth for its PDF. Sections start on a fresh page.
+    if (Array.isArray(pluginSections)) {
+      for (var ps = 0; ps < pluginSections.length; ps++) {
+        var sec = pluginSections[ps];
+        if (!sec || !sec.html) continue;
+        sections += '<div class="section plugin-page" style="page-break-before:always;">' +
+          (sec.title ? '<h2>' + _esc(sec.title) + '</h2>' : '') +
+          sec.html +
+          '</div>';
+      }
+    }
     return [
       '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
       '<title>' + title + '</title>',
@@ -440,54 +440,60 @@
   // the SW) whenever the trip carries usable route coordinates. Fall back to
   // the map-free report when the renderer/coords are unavailable — the target
   // window is always written so printing never blocks.
-  function _renderReportInto(w, mission) {
+  function _renderReportInto(w, mission, pluginSections) {
     var points = _reportMapPoints(mission);
     var canRender = points.length >= 2 && typeof window !== 'undefined'
       && window.mapLeaflet && typeof window.mapLeaflet.renderPdfMapImage === 'function';
     if (!canRender) {
-      _writeAndPrint(w, buildReportHtml(mission, null));
+      _writeAndPrint(w, buildReportHtml(mission, null, pluginSections));
       return;
     }
     window.mapLeaflet.renderPdfMapImage(points, { scale: 2 })
       .then(function (dataUrl) {
         if (!w) return;
-        _writeAndPrint(w, buildReportHtml(mission, dataUrl));
+        _writeAndPrint(w, buildReportHtml(mission, dataUrl, pluginSections));
       })
-      .catch(function () { if (w) _writeAndPrint(w, buildReportHtml(mission, null)); });
+      .catch(function () { if (w) _writeAndPrint(w, buildReportHtml(mission, null, pluginSections)); });
+  }
+
+  // Popup blocked (user report: exports silently failed on browsers with
+  // pop-up blocking). Prints from a hidden same-tab iframe instead — the
+  // document renders in-page and the print dialog still opens, so exports
+  // work even when new windows are denied. Shared by every print surface.
+  function _printInHiddenIframe(html) {
+    if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return false;
+    try {
+      var iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;visibility:hidden;';
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.title = 'print-preview';
+      document.body.appendChild(iframe);
+      var iw = iframe.contentWindow;
+      if (iw) {
+        _writeAndPrint(iw, html);
+        return true;
+      }
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    } catch (_) {}
+    return false;
   }
 
   /**
    * Open the print dialog for a trip/journal report.
    * Returns true if a print window opened successfully.
+   * pluginSections (optional): [{ title, html }] appended after the summary
+   * pages — the composed trip-pack export passes each plugin's page here.
    */
-  function openTripReport(mission) {
+  function openTripReport(mission, pluginSections) {
     try {
       if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
       var w = null;
       try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
       if (w) {
-        _renderReportInto(w, mission);
+        _renderReportInto(w, mission, pluginSections);
         return true;
       }
-      // Popup blocked (user report: the export silently failed on browsers
-      // with pop-up blocking). Fall back to printing from a hidden same-tab
-      // iframe — the report renders in-page and the print dialog still
-      // opens, so the export works even when new windows are denied.
-      if (typeof document !== 'undefined' && document.body && document.createElement) {
-        try {
-          var iframe = document.createElement('iframe');
-          iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;visibility:hidden;';
-          iframe.setAttribute('aria-hidden', 'true');
-          iframe.title = 'print-preview';
-          document.body.appendChild(iframe);
-          var iw = iframe.contentWindow;
-          if (iw) {
-            _renderReportInto(iw, mission);
-            return true;
-          }
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        } catch (_) {}
-      }
+      if (_printInHiddenIframe(buildReportHtml(mission, null, pluginSections))) return true;
       // No window AND no iframe fallback — alert politely (this is the one
       // sanctioned native dialog for an unavoidable blocker fallback).
       if (typeof console !== 'undefined') console.warn('[print-export] Popup blocked; cannot open print report.');
@@ -532,6 +538,67 @@
     ].join('\n');
   }
 
+  // ─────────────────────────────────────────────────────────────────────
+  // Per-plugin PDF pages (user request 2026-09): the trip summary export
+  // composes ONE page per plugin that was used during the trip (journal,
+  // gear pack, pitch), and each plugin widget exposes its own standalone
+  // export through the SAME builders — a single source of truth per plugin.
+  // ─────────────────────────────────────────────────────────────────────
+
+  // Gear pack page body: weight summary + grouped checklist with worn /
+  // consumable / packed tags. `gear` items follow the totalList shape
+  // ({ name, category, weight, isWorn, isConsumable, isPacked }).
+  function _gearPageBody(gear) {
+    if (!Array.isArray(gear) || !gear.length) return '';
+    var totalG = 0;
+    var wornG = 0;
+    var grouped = {};
+    gear.forEach(function (it) {
+      if (!it) return;
+      var wt = Number(it.weight) || 0;
+      totalG += wt;
+      if (it.isWorn) wornG += wt;
+      var cat = (it.category || it.categoryType || 'Other') || 'Other';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(it);
+    });
+    var rows = '';
+    Object.keys(grouped).forEach(function (cat) {
+      rows += '<tr class="cat"><td colspan="2">' + _esc(cat) + '</td></tr>';
+      grouped[cat].forEach(function (it) {
+        var tags = '';
+        if (it.isWorn) tags += ' <span class="tag">worn</span>';
+        if (it.isConsumable) tags += ' <span class="tag">cons</span>';
+        if (it.isPacked === false) tags += ' <span class="tag">not packed</span>';
+        var wt = Number(it.weight) || 0;
+        rows += '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + tags +
+          '</td><td class="gear-wt">' + _esc(wt ? wt.toFixed(2) + ' kg' : '') + '</td></tr>';
+      });
+    });
+    return '<div class="chips" style="margin-bottom:12px;">' +
+      '<span class="chip">🎒 ' + _esc(totalG ? totalG.toFixed(2) + ' kg' : '—') + '</span>' +
+      (wornG > 0 ? '<span class="chip">worn ' + _esc(wornG.toFixed(2)) + ' kg</span>' : '') +
+      '<span class="chip">' + gear.length + ' items</span>' +
+      '</div>' +
+      '<table class="gear">' + rows + '</table>';
+  }
+
+  // Pitch guide page body: score + best camp/depart + weather factors.
+  function _pitchPageBody(pitch) {
+    var p = pitch || {};
+    if (p.score == null && !p.depart && !p.camp && p.wind == null && p.rain == null && p.temp == null) return '';
+    var rows = [];
+    if (p.score != null) rows.push(['Pitch quality', String(p.score) + ' / 100']);
+    if (p.depart) rows.push(['Best depart', String(p.depart)]);
+    if (p.camp) rows.push(['Best camp', String(p.camp)]);
+    if (p.wind != null) rows.push(['Wind', String(p.wind) + ' km/h']);
+    if (p.rain != null) rows.push(['Rain chance', String(p.rain) + '%']);
+    if (p.temp != null) rows.push(['Temperature', String(p.temp) + '\u00B0C']);
+    return '<table class="kv">' + rows.map(function (r) {
+      return '<tr><td class="lbl">' + _esc(r[0]) + '</td><td class="val">' + _esc(r[1]) + '</td></tr>';
+    }).join('') + '</table>';
+  }
+
   /**
    * Build the standalone printable FULL-journal HTML document from a
    * display-ready payload: { tripName, sub, days: [{ title, meta, rows,
@@ -548,20 +615,25 @@
     return /^https?:\/\//i.test(s) ? s : '';
   }
 
-  function buildJournalHtml(journal) {
-    var j = journal || {};
-    var days = Array.isArray(j.days) ? j.days : [];
-    var title = _esc(j.tripName || _gt('print.journal.title', 'Trip Journal'));
-    var sub = _esc(j.sub || '');
-    // Trip header extras (user request): cover photo (validated http(s)
-    // link, rendered as <img> + the URL), description, tags, and the pitch
-    // & camp comfort snapshot. Everything user-derived is escaped.
+  // Trip header extras for the journal page (cover photo + URL link,
+  // description, tags, pitch & camp comfort snapshot). Shared by the
+  // standalone journal PDF and the composed trip-pack export so there is
+  // ONE source of truth for journal PDF rendering (user request 2026-09).
+  // Only http(s) cover URLs render; everything user-derived is escaped.
+  // The photo renders at the TOP of the hero; desc/tags/pitch render AFTER
+  // the title (matches the original journal layout).
+  function _journalHeroPhotoHtml(j) {
+    j = j || {};
     var heroPhoto = '';
     var photoUrl = _safeHttpUrl(j.photo);
     if (photoUrl) {
       heroPhoto = '<img class="report-photo" src="' + _esc(photoUrl) + '" alt="' + _esc(j.tripName || 'Trip cover photo') + '" />' +
         '<div class="report-photo-url">' + _gt('print.journal.cover', 'Cover photo') + ': <a href="' + _esc(photoUrl) + '" rel="noopener noreferrer" target="_blank">' + _esc(photoUrl) + '</a></div>';
     }
+    return heroPhoto;
+  }
+  function _journalHeroAfterTitleHtml(j) {
+    j = j || {};
     var heroDesc = (j.desc && String(j.desc).trim()) ? '<div class="report-desc">' + _esc(String(j.desc)) + '</div>' : '';
     var heroTags = '';
     if (Array.isArray(j.tags) && j.tags.length) {
@@ -569,21 +641,31 @@
         return '<span class="tag">#' + _esc(String(t)) + '</span>';
       }).join(' ') + '</div>';
     }
-    var heroPitch = '';
-    var p = j.pitch;
-    if (p && (p.score != null || p.depart || p.wind != null || p.rain != null || p.temp != null)) {
-      var pitchRows = [];
-      if (p.score != null) pitchRows.push(['Pitch score', String(p.score) + '/100']);
-      if (p.depart) pitchRows.push(['Best depart', String(p.depart)]);
-      if (p.wind != null) pitchRows.push(['Wind', String(p.wind) + ' km/h']);
-      if (p.rain != null) pitchRows.push(['Rain', String(p.rain) + '%']);
-      if (p.temp != null) pitchRows.push(['Temp', String(p.temp) + '\u00B0C']);
-      heroPitch = '<div class="pitchblock"><div class="pitch-title">\u26FA Pitch &amp; Camp Comfort</div>' +
-        '<table class="kv">' + pitchRows.map(function (r) {
-          return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
-        }).join('') + '</table></div>';
-    }
-    var dayHtml = days.map(function (day) {
+    return heroDesc + heroTags + _pitchBlockHtml(j.pitch);
+  }
+
+  // Pitch & camp comfort block — shared by the journal hero, the trip report
+  // hero and the standalone pitch page (ONE renderer, user request 2026-09).
+  function _pitchBlockHtml(p) {
+    if (!p || (p.score == null && !p.depart && !p.camp && p.wind == null && p.rain == null && p.temp == null)) return '';
+    var pitchRows = [];
+    if (p.score != null) pitchRows.push(['Pitch score', String(p.score) + '/100']);
+    if (p.depart) pitchRows.push(['Best depart', String(p.depart)]);
+    if (p.camp) pitchRows.push(['Best camp', String(p.camp)]);
+    if (p.wind != null) pitchRows.push(['Wind', String(p.wind) + ' km/h']);
+    if (p.rain != null) pitchRows.push(['Rain', String(p.rain) + '%']);
+    if (p.temp != null) pitchRows.push(['Temp', String(p.temp) + '\u00B0C']);
+    return '<div class="pitchblock"><div class="pitch-title">\u26FA Pitch &amp; Camp Comfort</div>' +
+      '<table class="kv">' + pitchRows.map(function (r) {
+        return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
+      }).join('') + '</table></div>';
+  }
+
+  // Per-day journal blocks — shared by the standalone journal PDF and the
+  // composed trip-pack export (ONE renderer for journal day content).
+  function _journalDayBlocksHtml(days) {
+    days = Array.isArray(days) ? days : [];
+    return days.map(function (day) {
       var rowsHtml = '';
       if (day && Array.isArray(day.rows)) {
         var present = day.rows.filter(function (r) {
@@ -627,6 +709,13 @@
         rowsHtml + momentsHtml + noteHtml + extraNotesHtml + tagsHtml +
         '</div>';
     }).join('');
+  }
+
+  function buildJournalHtml(journal) {
+    var j = journal || {};
+    var days = Array.isArray(j.days) ? j.days : [];
+    var title = _esc(j.tripName || _gt('print.journal.title', 'Trip Journal'));
+    var sub = _esc(j.sub || '');
 
     return [
       '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
@@ -636,12 +725,12 @@
       '<div class="report">',
       '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero">',
-      heroPhoto,
+      _journalHeroPhotoHtml(j),
       (sub ? '<div class="meta">' + sub + '</div>' : '<div class="meta">' + _gt('print.journal.sub', 'JOURNAL') + '</div>'),
       '<h1>' + title + '</h1>',
-      heroDesc, heroTags, heroPitch,
+      _journalHeroAfterTitleHtml(j),
       '</div>',
-      dayHtml || '<p>No journal entries to export yet.</p>',
+      _journalDayBlocksHtml(days) || '<p>No journal entries to export yet.</p>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -653,18 +742,120 @@
   function openJournalPdf(journal) {
     try {
       if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
-      var w = window.open('', '_blank', 'width=860,height=1100');
-      if (!w) {
-        if (typeof console !== 'undefined') console.warn('[print-export] Popup blocked; cannot open journal print report.');
-        try {
-          if (window.alert) window.alert('Your browser blocked the print window. Allow pop-ups for this site, then try exporting again.');
-        } catch (_) {}
-        return false;
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, buildJournalHtml(journal));
+        return true;
       }
-      _writeAndPrint(w, buildJournalHtml(journal));
-      return true;
+      // Popup blocked → same-tab hidden iframe fallback (shared behavior).
+      if (_printInHiddenIframe(buildJournalHtml(journal))) return true;
+      // No window AND no iframe fallback — alert politely.
+      if (typeof console !== 'undefined') console.warn('[print-export] Popup blocked; cannot open journal print report.');
+      try {
+        if (window.alert) window.alert('Your browser blocked the print window. Allow pop-ups for this site, then try exporting again.');
+      } catch (_) {}
+      return false;
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openJournalPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
+  // Standalone gear-pack PDF (user request 2026-09): the gear pack widget's
+  // own export, built by the SAME _gearPageBody renderer the trip pack uses.
+  function buildGearPageHtml(gear) {
+    var body = _gearPageBody(gear);
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>Gear Pack</title>',
+      '<style>' + _buildStyles() + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="meta">GEAR PACK</div><h1>Gear Pack</h1></div>',
+      body || '<p>No gear packed to export yet.</p>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  function openGearPdf(gear) {
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, buildGearPageHtml(gear));
+        return true;
+      }
+      return _printInHiddenIframe(buildGearPageHtml(gear));
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openGearPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
+  // Standalone pitch-guide PDF (user request 2026-09): the pitch widget's
+  // own export, built by the SAME _pitchPageBody renderer the trip pack uses.
+  function buildPitchPageHtml(pitch) {
+    var body = _pitchPageBody(pitch);
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>Pitch Guide</title>',
+      '<style>' + _buildStyles() + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="meta">PITCH GUIDE</div><h1>Pitch &amp; Camp Comfort</h1></div>',
+      body || '<p>No pitch snapshot to export yet.</p>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  function openPitchPdf(pitch) {
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, buildPitchPageHtml(pitch));
+        return true;
+      }
+      return _printInHiddenIframe(buildPitchPageHtml(pitch));
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openPitchPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
+  /**
+   * Composed trip-summary export (user request 2026-09): ONE document with
+   * the summary stats page followed by ONE page per plugin that was used
+   * during the trip (journal / gear pack / pitch). Each page reuses the
+   * SAME renderer as that plugin's standalone export, so every plugin keeps
+   * a single source of truth for its PDF. pack = { journal?, gear?, pitch? }.
+   * Returns true when a print window/iframe opened.
+   */
+  function openTripPackPdf(mission, pack) {
+    pack = pack || {};
+    try {
+      var pluginSections = [];
+      if (pack.journal && Array.isArray(pack.journal.days) && pack.journal.days.length) {
+        var dayBlocks = _journalDayBlocksHtml(pack.journal.days);
+        if (dayBlocks) {
+          pluginSections.push({
+            title: _gt('print.pack.journal', 'Journal') + (pack.journal.sub ? ' — ' + _esc(pack.journal.sub) : ''),
+            html: _journalHeroPhotoHtml(pack.journal) + _journalHeroAfterTitleHtml(pack.journal) + dayBlocks
+          });
+        }
+      }
+      var gearBody = _gearPageBody(pack.gear);
+      if (gearBody) pluginSections.push({ title: _gt('print.pack.gear', 'Gear Pack'), html: gearBody });
+      var pitchBody = _pitchPageBody(pack.pitch);
+      if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Pitch & Camp Comfort'), html: pitchBody });
+      return openTripReport(mission, pluginSections);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openTripPackPdf failed:', e && e.message); } catch (_) {}
       return false;
     }
   }
@@ -673,7 +864,12 @@
     openTripReport: openTripReport,
     buildReportHtml: buildReportHtml,
     openJournalPdf: openJournalPdf,
-    buildJournalHtml: buildJournalHtml
+    buildJournalHtml: buildJournalHtml,
+    buildGearPageHtml: buildGearPageHtml,
+    openGearPdf: openGearPdf,
+    buildPitchPageHtml: buildPitchPageHtml,
+    openPitchPdf: openPitchPdf,
+    openTripPackPdf: openTripPackPdf
   };
 
   if (typeof window !== 'undefined') {

@@ -205,7 +205,7 @@ async function runTests() {
   // the same hero stage (random pacing), and the next-up row never moved.
   assert(!/__ne_rotate/.test(mjsSrc), 'the duplicate hero-rotation timer is gone');
   assert(!/\)\s*,\s*5000\)/.test(mjsSrc), 'no 5s rotation interval remains');
-  assert(/,\s*9000\)/.test(mjsSrc), 'single rotation timer ticks every 9 seconds (slow enough to read)');
+  assert(/,\s*18000\)/.test(mjsSrc), 'single rotation timer ticks every 18 seconds (slow enough to read each event)');
   assert(/_neRenderNextUpRow/.test(mjsSrc), 'shared next-up row builder exists for the rotation');
   assert(/rotNext = rotEvents\[\(slotEl\._neRotationIndex \+ 1\) % rotEvents\.length\]/.test(mjsSrc),
     'next-up advances in lock-step with the main event on the same tick');

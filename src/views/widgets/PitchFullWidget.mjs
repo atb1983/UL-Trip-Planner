@@ -997,6 +997,42 @@
     _bindFullGuideCta(body);
   }
 
+  // Export PDF (user request 2026-09): the pitch plugin's own export — ONE
+  // page through the shared PrintExport.buildPitchPageHtml/openPitchPdf,
+  // the same renderer the composed trip summary pack uses. The payload is
+  // the live pitch snapshot (score, best depart, wind/rain/temp). Bound
+  // against the panel HEAD (the button lives in the inspector chrome, not
+  // the body _renderInto replaces).
+  function _bindPdfExport(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = slotEl.querySelector('[data-pg-export-pdf]');
+    if (!btn || typeof btn.addEventListener !== 'function') return;
+    btn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      try {
+        var d = null;
+        try { d = _fetchPitchData(_activeFullDay); } catch (_) { d = null; }
+        var payload = {
+          score: (d && d.score != null) ? d.score : null,
+          depart: (d && d.optimalDeparture) || (d && d.departure) || null,
+          wind: (d && d.windSpeed != null) ? d.windSpeed : null,
+          rain: (d && d.rain != null) ? d.rain : null,
+          temp: (d && d.temp != null) ? d.temp : null
+        };
+        var opened = false;
+        if (typeof window !== 'undefined' && window.PrintExport && typeof window.PrintExport.openPitchPdf === 'function') {
+          opened = window.PrintExport.openPitchPdf(payload);
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.print === 'function') {
+          try { window.print(); } catch (_) {}
+        }
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info'); } catch (_) {}
+        }
+      } catch (_) { /* cosmetic */ }
+    });
+  }
+
   // ─── Mount ──────────────────────────────────────────────────────
   function mountPitchFull(slotEl) {
     if (!slotEl) return;
@@ -1011,6 +1047,7 @@
       body.innerHTML = _renderSkeleton();
     }
     _renderInto(body);
+    _bindPdfExport(slotEl);
   }
 
   function unmountPitchFull(slotEl) {
@@ -1032,6 +1069,7 @@
       bodyEl.innerHTML = _renderSkeleton();
     }
     _renderInto(bodyEl);
+    _bindPdfExport(bodyEl);
   }
 
   function unmountPitchSubPanel(bodyEl) {
@@ -1046,6 +1084,7 @@
         '<span class="at-insp-panel-icon">🏕️</span>' +
         '<span class="at-insp-panel-title">Pitch Guide</span>' +
         '<span class="at-insp-panel-badge">Conditions</span>' +
+        '<button type="button" class="pg-export-pdf-btn" data-pg-export-pdf aria-label="Export Pitch Guide as PDF" title="Export Pitch Guide as PDF">🖨️</button>' +
       '</div>' +
       '<div id="at-insp-pitch-body"></div>' +
     '</div>';

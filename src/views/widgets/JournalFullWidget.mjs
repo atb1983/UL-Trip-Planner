@@ -1773,15 +1773,15 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 
   // Export PDF — the SINGLE export path for every summary state (live
   // summary, archived Trip Details, finish preview). Routes through the
-  // shared full-journal print feature so the document carries EVERYTHING
-  // the user entered: trip name, description, cover photo link, tags and
-  // the pitch & camp snapshot (user request) plus all days/moments/notes.
-  // Falls back to printing the visible summary card when the shared
-  // feature isn't available.
+  // composed trip-pack print feature (user request 2026-09) so ONE document
+  // carries the summary stats page plus ONE page per plugin used during the
+  // trip (journal / gear pack / pitch) — each page reuses that plugin's own
+  // shared renderer (single source of truth). Falls back to printing the
+  // visible summary card when the shared feature isn't available.
   var pdfBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="export-pdf"]') : null;
   if (pdfBtn && pdfBtn.addEventListener) {
     pdfBtn.addEventListener('click', function () {
-      var exported = _jfExportJournalPdf(state, trip);
+      var exported = _jfExportTripPackPdf(state, trip);
       if (!exported) {
         try { window.print(); } catch (_) {}
         // Confirmation feedback so the tap isn't silent (the actual PDF save
@@ -2270,6 +2270,83 @@ function _jfJournalPdfPayload(state, trip) {
 // Export the FULL journal through the shared print-to-PDF feature. Returns
 // true when the print window opened; false means the caller should fall
 // back to the per-day text download.
+// Build the display-ready mission object for the composed trip-pack PDF
+// (summary stats + per-plugin pages). Prefers the archived trip when present
+// (its real distance/ascent/days/totalList), else the live journal state.
+function _jfPackMission(state, trip) {
+  var mp = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : (trip || {});
+  var jState = state || {};
+  var name = (trip && (trip.title || trip.name)) || jState.tripName || mp.activity || '';
+  var origin = (trip && trip.origin) || mp.origin || mp.cityInput || jState.tripName || '';
+  var destination = (trip && trip.destination) || mp.destination || '';
+  var distance = (trip && (trip.distance != null ? trip.distance : trip.tripDistance)) != null
+    ? (trip.distance != null ? trip.distance : trip.tripDistance)
+    : (mp.distance != null ? mp.distance : null);
+  var ascent = (trip && (trip.ascent != null ? trip.ascent : trip.elevationGain)) != null
+    ? (trip.ascent != null ? trip.ascent : trip.elevationGain)
+    : (mp.ascent != null ? mp.ascent : null);
+  var days = (trip && (trip.durationDays != null ? trip.durationDays : trip.duration)) != null
+    ? (trip.durationDays != null ? trip.durationDays : trip.duration)
+    : (mp.durationDays != null ? mp.durationDays : null);
+  var totalList = (trip && Array.isArray(trip.totalList) && trip.totalList.length)
+    ? trip.totalList
+    : (Array.isArray(mp.totalList) && mp.totalList.length ? mp.totalList : null);
+  var weather = (trip && trip.weather) || mp.weather || null;
+  var pitchSnap = (trip && trip.pitch && typeof trip.pitch === 'object') ? trip.pitch
+    : (mp.pitch && typeof mp.pitch === 'object' ? mp.pitch : null);
+  return {
+    title: name,
+    name: name,
+    origin: origin,
+    destination: destination,
+    activity: (trip && trip.activity) || mp.activity || '',
+    distance: distance,
+    ascent: ascent,
+    durationDays: days,
+    score: (trip && typeof trip.score === 'number') ? trip.score : null,
+    totalList: totalList,
+    weather: weather,
+    pitch: pitchSnap,
+    photoUrl: (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || jState.tripPhotoUrl || '',
+    desc: (trip && (trip.desc || trip.description)) || jState.tripDesc || '',
+    tags: (trip && Array.isArray(trip.tags)) ? trip.tags : (Array.isArray(jState.tripTags) ? jState.tripTags : null),
+    startDate: (trip && (trip.startDate || trip.startTs)) || mp.startDate || null
+  };
+}
+
+// Export the FULL trip pack PDF (user request 2026-09): ONE document with
+// the summary stats page followed by ONE page per plugin used during the
+// trip (journal / gear pack / pitch). Each page reuses the SAME shared
+// renderer as that plugin's own export (PrintExport), so every plugin has a
+// single source of truth for its PDF. Used by the SUMMARY export button;
+// the journal editor/companion keep their journal-only export (_jfExportJournalPdf).
+function _jfExportTripPackPdf(state, trip) {
+  var payload = _jfJournalPdfPayload(state, trip);
+  if (typeof window !== 'undefined' && window.PrintExport) {
+    try {
+      var opened = false;
+      if (typeof window.PrintExport.openTripPackPdf === 'function') {
+        var mission = _jfPackMission(state, trip);
+        var gear = (mission && Array.isArray(mission.totalList) && mission.totalList.length) ? mission.totalList : null;
+        var pitch = mission && mission.pitch ? mission.pitch : null;
+        opened = window.PrintExport.openTripPackPdf(mission, { journal: payload, gear: gear, pitch: pitch });
+      }
+      if (!opened && typeof window.PrintExport.openJournalPdf === 'function') {
+        opened = window.PrintExport.openJournalPdf(payload);
+      }
+      if (opened) {
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
+          }
+        } catch (_) {}
+        return true;
+      }
+    } catch (_) { /* fall back to the text download */ }
+  }
+  return false;
+}
+
 function _jfExportJournalPdf(state, trip) {
   var payload = _jfJournalPdfPayload(state, trip);
   if (typeof window !== 'undefined' && window.PrintExport

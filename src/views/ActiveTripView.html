@@ -694,6 +694,36 @@
     color: var(--text-secondary, #94a3b8);
   }
 
+  /* Per-plugin Export PDF buttons in the inspector panel heads (user
+     request 2026-09: each plugin widget owns its PDF export — pitch guide,
+     gear pack, journal — through the shared PrintExport renderers). */
+  .at-insp-panel-head .pg-export-pdf-btn,
+  .at-insp-panel-head .gp-export-pdf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-left: auto;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary, #94a3b8);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .at-insp-panel-head .pg-export-pdf-btn:hover,
+  .at-insp-panel-head .pg-export-pdf-btn:focus-visible,
+  .at-insp-panel-head .gp-export-pdf-btn:hover,
+  .at-insp-panel-head .gp-export-pdf-btn:focus-visible {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+  }
+
   /* AT-20: Trip Preparation full inspector widget */
   .at-insp-trip-dialer-progress {
     height: 8px;

@@ -372,15 +372,41 @@ async function runTests() {
     t.assert(html.indexOf('sf-hero-card') !== -1, 'header card renders');
     t.assert(html.indexOf('Sierra Traverse') !== -1, 'trip name renders');
     t.assert(html.indexOf('Three days across exposed ridges') !== -1, 'trip description renders');
-    t.assert(/<img class="sf-hero-photo" src="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo renders as an img');
+    t.assert(/<div class="sf-hero-banner"><img src="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo renders as a full-bleed banner img');
+    t.assert(html.indexOf('sf-hero-banner-name') !== -1 && html.indexOf('sf-hero-banner-dest') !== -1,
+      'trip name + destination overlay the photo banner (scrim-guarded contrast)');
     t.assert(html.indexOf('#alpine') !== -1 && html.indexOf('#loop') !== -1, 'tags render as #hashtags');
-    t.assert(html.indexOf('📍 Granada') !== -1, 'destination renders');
+    t.assert(html.indexOf('📍 Granada') !== -1, 'destination renders (banner overlay)');
     t.assert(html.indexOf('3') !== -1 && html.indexOf('waypoints') !== -1, 'waypoint count renders');
     t.assert(html.indexOf('Sunny') !== -1 && html.indexOf('22') !== -1, 'weather snapshot renders');
     t.assert(html.indexOf('88/100') !== -1, 'pitch score renders');
     t.assert(html.indexOf('2') !== -1 && html.indexOf('journal days') !== -1, 'journal day count renders');
     // Header comes first — it is the overview anchor above the stats cards.
     t.assert(html.indexOf('sf-hero-card') < html.indexOf('Trip Stats'), 'header card renders above Trip Stats');
+  });
+
+  await tester.group('Trip header waypoint chip reads the canonical route.waypoints shape (designer container)', (t) => {
+    // The trip designer stores draft.route as { waypoints: [...] } — the
+    // header chip must unwrap the container, not expect a bare array
+    // (review follow-up: the waypoint chip silently stayed empty).
+    const ctx = buildSandbox({
+      draft: {
+        title: 'Canyon Loop',
+        route: { waypoints: [{ lat: 36.7, lon: -3.9 }, { lat: 36.8, lon: -4.0 }, { lat: 36.9, lon: -4.1 }] },
+        activity: 'hike',
+        durationDays: 2,
+        distance: 30,
+      },
+      state: 'active',
+      score: 80,
+      confirmState: { mission_deployed_at: String(Date.now()) },
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Canyon Loop') !== -1, 'trip name renders');
+    t.assert(html.indexOf('3') !== -1 && html.indexOf('waypoints') !== -1,
+      'waypoint count chip reads the nested route.waypoints array');
   });
 
   await tester.group('Trip header card drops unsafe cover URLs and hides when there is nothing to show', (t) => {
@@ -402,8 +428,8 @@ async function runTests() {
     let slot = buildMockSlot();
     ctx.window.mountSummaryFull(slot, {});
     let html = slot._innerHTML;
-    t.assert(html.indexOf('<img class="sf-hero-photo" src="javascript:') === -1,
-      'javascript: cover URL never renders as an img');
+    t.assert(html.indexOf('src="javascript:') === -1 && html.indexOf('sf-hero-banner') === -1,
+      'javascript: cover URL never renders as a banner img');
     // Stats-only draft with nothing header-worthy: the name still renders
     // (it is the anchor), but no fabricated chips appear.
     t.assert(html.indexOf('Bad Photo Trip') !== -1, 'name renders');
