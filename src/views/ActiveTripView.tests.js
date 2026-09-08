@@ -10567,6 +10567,18 @@ tester.group('Group 36e — finish preview entry equals the archived entry', fun
   // bridge, so Trip Details' Pitch card renders for every finished trip.
   tester.assert(preview && preview.pitch && typeof preview.pitch.score === 'number',
     'preview entry snapshots the pitch score (got ' + JSON.stringify(preview && preview.pitch) + ')');
+  // Trip Insight snapshot (user request 2026-09): the canonical
+  // severity-tagged advisory list (atDeriveAdvisories) must be persisted so
+  // Trip Details' Trip Insight card can render the serious hazards for a
+  // finished trip — the live derivation is torn down at finish.
+  tester.assert(preview && Array.isArray(preview.advisories) && preview.advisories.length > 0,
+    'preview entry snapshots the advisories (got ' + JSON.stringify(preview && preview.advisories) + ')');
+  tester.assert(preview && preview.advisories.every(function (a) {
+    return a && (a.title || a.label) && a.severity;
+  }),
+    'each snapshotted advisory carries title/label + severity');
+  tester.assert(preview && preview.advisories.some(function (a) { return a.severity === 'med'; }),
+    'a real weather hazard (med+) survives the snapshot');
   // Celestial Outlook snapshot (user request): events inside the trip window
   // are persisted; out-of-window events are not.
   tester.assert(preview && Array.isArray(preview.celestialEvents) &&
@@ -10588,6 +10600,9 @@ tester.group('Group 36e — finish preview entry equals the archived entry', fun
     'archived score matches the preview score (one score, one source)');
   tester.assert(archived && archived.pitch && archived.pitch.score === preview.pitch.score,
     'archived pitch snapshot matches the preview pitch (one snapshot, one source)');
+  tester.assert(archived && Array.isArray(archived.advisories) &&
+    JSON.stringify(archived.advisories) === JSON.stringify(preview.advisories),
+    'archived advisories match the preview snapshot (one source)');
   tester.assert(archived && Array.isArray(archived.celestialEvents) &&
     archived.celestialEvents.length === preview.celestialEvents.length,
     'archived celestial events match the preview snapshot');

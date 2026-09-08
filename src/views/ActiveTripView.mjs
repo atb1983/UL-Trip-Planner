@@ -11871,6 +11871,31 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         logEntry.score = Math.max(0, Math.min(100, Math.round(_sc.score)));
       }
     } catch (_) { /* score snapshot is best-effort */ }
+    // Trip Insight snapshot (user request 2026-09: "trip insight is not
+    // recorded"): persist the canonical severity-tagged advisory list the
+    // user was shown at briefing time (atDeriveAdvisories — the same seam
+    // the review-hazards dialog, hero counts and Quick Risks card read).
+    // Trip Details' Trip Insight card renders the serious hazards from it;
+    // the live derivation is torn down at finish, so without this snapshot
+    // the section reads empty for every finished trip.
+    try {
+      var _advDraft = (logEntry.missionParams && typeof logEntry.missionParams === 'object')
+        ? logEntry.missionParams : logEntry;
+      var _advs = atDeriveAdvisories(_advDraft);
+      if (Array.isArray(_advs) && _advs.length) {
+        var _advOut = [];
+        for (var _avi = 0; _avi < _advs.length; _avi++) {
+          var _av = _advs[_avi] || {};
+          if (!_av.title && !_av.label) continue;
+          _advOut.push({
+            title: _av.title || _av.label || '',
+            icon: _av.icon || '\u26A0\uFE0F',
+            severity: _av.severity || 'med'
+          });
+        }
+        if (_advOut.length) logEntry.advisories = _advOut;
+      }
+    } catch (_) { /* advisory snapshot is best-effort */ }
       return logEntry;
     } catch (_) { /* compose is best-effort — a failed preview/archive falls back */ }
     return null;
