@@ -261,6 +261,11 @@
       ],
       widget: [
         { slot: 'slot-forecast',   span: 1, tint: 'sky', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
+        // Weather Map (user request 2026-09): live OWM tile overlays on the
+        // dashboard grid; the same weather toggle gates the full panel and
+        // the designer inspector card (which mount the widget, not a new
+        // slot). Dashboard default placement mirrors slot-forecast.
+        { slot: 'slot-weather-map', span: 1, tint: 'sky', label: 'Weather Map', focus: ['first-time', 'returning', 'active'] },
         // User request: Trip Score is an Active-Trip widget (slot-score-at),
         // not a dashboard slot — no surface here.
         { slot: 'slot-hydration',  span: 1, tint: 'sky-light',   label: 'Hydration & Nutrition', focus: [] },

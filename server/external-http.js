@@ -62,14 +62,21 @@ function jitteredDelay(attempt, baseMs = 250) {
   return Math.floor(exponential * (0.5 + Math.random() * 0.5));
 }
 
-/** Stream the response body, rejecting over the size cap. */
-async function readBodyWithLimit(res, maxBytes, url) {
+/**
+ * Stream the response body, rejecting over the size cap.
+ *
+ * When `binary` is true the raw bytes are returned as a Node Buffer
+ * (no UTF-8 conversion) — required for PNG/image tile proxies where a
+ * lossy utf8 round-trip would corrupt the payload.
+ */
+async function readBodyWithLimit(res, maxBytes, url, binary) {
   if (!res || !res.body || typeof res.body.getReader !== 'function') {
     const fallbackText = typeof res.text === 'function' ? await res.text() : '';
     if (Buffer.byteLength(fallbackText) > maxBytes) {
       throw new ExternalRequestError('TOO_LARGE', `Response from ${redactUrl(url)} exceeded ${maxBytes} bytes`);
     }
-    return { text: fallbackText, bytes: Buffer.byteLength(fallbackText) };
+    const buf = Buffer.from(fallbackText, binary ? 'latin1' : 'utf8');
+    return { text: fallbackText, buffer: buf, bytes: buf.length };
   }
   const reader = res.body.getReader();
   const chunks = [];
@@ -84,7 +91,9 @@ async function readBodyWithLimit(res, maxBytes, url) {
     }
     chunks.push(value);
   }
-  return { text: Buffer.concat(chunks).toString('utf8'), bytes: total };
+  const buf = Buffer.concat(chunks);
+  if (binary) return { buffer: buf, bytes: total };
+  return { text: buf.toString('utf8'), bytes: total };
 }
 
 /**
@@ -102,9 +111,11 @@ async function readBodyWithLimit(res, maxBytes, url) {
  *   set.
  * @param {boolean} [options.retryable] - Allow retries for a non-idempotent
  *   method the caller knows is a safe read.
+ * @param {boolean} [options.binary] - Return the body as a raw Buffer
+ *   (`buffer`) instead of a UTF-8 string (image/tile proxies).
  * @param {Function} [options.fetchImpl] - Injectable fetch (tests).
  * @param {Object} [options.logger] - Logger (default console).
- * @returns {Promise<{status: number, ok: boolean, text: string, bytes: number, json(): object}>}
+ * @returns {Promise<{status: number, ok: boolean, text?: string, buffer?: Buffer, bytes: number, json(): object}>}
  */
 async function externalFetch(url, options = {}) {
   const {
@@ -115,6 +126,7 @@ async function externalFetch(url, options = {}) {
     maxBytes = DEFAULT_MAX_BYTES,
     retries = DEFAULT_RETRIES,
     retryable = false,
+    binary = false,
     fetchImpl = globalThis.fetch,
     logger = console,
   } = options;
@@ -139,11 +151,11 @@ async function externalFetch(url, options = {}) {
       // slow-drip body under the size cap cannot outlive the timeout.
       let bodyRead;
       try {
-        bodyRead = await readBodyWithLimit(res, maxBytes, url);
+        bodyRead = await readBodyWithLimit(res, maxBytes, url, binary);
       } finally {
         clearTimeout(timer);
       }
-      const { text, bytes } = bodyRead;
+      const { text, buffer, bytes } = bodyRead;
       logger.log(`[external-http] ${upperMethod} ${safeUrl} → ${res.status} (${bytes} bytes)`);
       if (res.status === 429) {
         throw new ExternalRequestError('HTTP_429', `Rate limited by ${safeUrl}`, { status: 429 });
@@ -154,12 +166,14 @@ async function externalFetch(url, options = {}) {
       if (res.status >= 400) {
         throw new ExternalRequestError('HTTP_ERROR', `Upstream error from ${safeUrl} (HTTP ${res.status})`, { status: res.status });
       }
-      return {
+      const result = {
         status: res.status,
         ok: res.ok,
-        text,
         bytes,
         json() {
+          if (text === undefined) {
+            throw new ExternalRequestError('BAD_JSON', `Binary response from ${safeUrl} has no text body`);
+          }
           try {
             return JSON.parse(text);
           } catch (_) {
@@ -167,6 +181,9 @@ async function externalFetch(url, options = {}) {
           }
         },
       };
+      if (binary) result.buffer = buffer;
+      else result.text = text;
+      return result;
     } catch (err) {
       clearTimeout(timer);
       const isTimeout = err && (err.name === 'AbortError' || err.code === 'TIMEOUT');
