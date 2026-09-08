@@ -31,7 +31,7 @@ function loadPrintExport(overrides) {
     console: console,
     window: win,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    document: { dispatchEvent() {} },
+    document: overrides.document || { dispatchEvent() {} },
     module: { exports: {} },
   };
   if (overrides.open) win.open = overrides.open;
@@ -163,8 +163,74 @@ group('openTripReport handles popup block', (t) => {
   let sawAlert = false;
   const PEW = loadPrintExport({ units: UnitsMetric, open, alert: () => { sawAlert = true; } });
   const ok = PEW.openTripReport(liveMission);
-  assert(t, ok === false, 'returns false when popup blocked');
-  assert(t, sawAlert === true, 'alerts on popup block');
+  assert(t, ok === false, 'returns false when popup blocked (no iframe fallback available)');
+  assert(t, sawAlert === true, 'alerts on popup block when neither window nor iframe works');
+});
+
+group('openTripReport falls back to a hidden same-tab iframe when popups are blocked', (t) => {
+  // User report: exporting with a pop-up blocker silently failed. When
+  // window.open is denied, the report renders into a hidden in-page iframe
+  // and still opens the print dialog — the export works without new windows.
+  const open = () => null; // blocked
+  let appended = null;
+  const fakeIframeWin = {
+    document: {
+      open() {}, close() {},
+      write() {}, readyState: 'complete',
+    },
+    setInterval: (fn) => { fakeIframeWin.cb = fn; return 1; },
+    clearInterval() {},
+    focus() {},
+    print: () => { fakeIframeWin.printed = true; },
+    printed: false,
+    cb: null,
+  };
+  const iframe = {
+    style: {},
+    setAttribute() {},
+    title: '',
+    get contentWindow() { return fakeIframeWin; },
+  };
+  const doc = {
+    body: { appendChild(el) { appended = el; } },
+    createElement: () => iframe,
+    appendChild(el) { appended = el; },
+  };
+  const PEW = loadPrintExport({ units: UnitsMetric, open, document: doc });
+  const ok = PEW.openTripReport(liveMission);
+  assert(t, ok === true, 'returns true when the iframe fallback mounts');
+  assert(t, appended === iframe, 'hidden iframe appended to the document body');
+  if (fakeIframeWin.cb) { fakeIframeWin.cb(); fakeIframeWin.cb(); } // ready-state beats
+  assert(t, fakeIframeWin.printed === true, 'calls print() inside the iframe');
+});
+
+group('buildReportHtml: trip header extras render (desc/photo/tags/pitch)', (t) => {
+  // User request (summary audit): the trip report PDF must carry everything
+  // the user entered — description, cover photo, tags, pitch & camp comfort
+  // — mirroring the journal report, not just the stats hero.
+  const mission = Object.assign({}, liveMission, {
+    desc: 'A three-day high route with exposed ridges.',
+    photoUrl: 'https://images.unsplash.com/photo-abc?w=700',
+    tags: ['alpine', 'loop'],
+    pitch: { score: 88, depart: '2026-08-10T17:30', camp: '2026-08-11T06:00', wind: 6, rain: 10, temp: 25 },
+  });
+  const html = PE.buildReportHtml(mission);
+  assert(t, html.indexOf('A three-day high route with exposed ridges.') > -1, 'trip description renders');
+  assert(t, /<img class="report-photo" src="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo renders as an img with the URL');
+  assert(t, /Cover photo: <a href="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo link renders with rel noopener');
+  assert(t, /#alpine/.test(html) && /#loop/.test(html), 'trip tags render');
+  assert(t, /Pitch &amp; Camp Comfort/.test(html), 'pitch & camp section renders');
+  assert(t, /88\/100/.test(html), 'pitch score renders');
+  assert(t, /Best depart/.test(html) && /Best camp/.test(html), 'best depart + best camp rows render');
+  assert(t, /25\u00B0C/.test(html), 'pitch temp renders with the degree sign');
+});
+
+group('buildReportHtml: unsafe cover-photo URLs are dropped (no img injection)', (t) => {
+  const mk = (photoUrl) => PE.buildReportHtml(Object.assign({}, liveMission, { photoUrl }));
+  assert(t, mk('javascript:alert(1)').indexOf('<img class="report-photo"') === -1, 'javascript: URL never becomes an img');
+  assert(t, mk('data:text/html,<script>alert(1)</script>').indexOf('<img class="report-photo"') === -1, 'data: URL never becomes an img');
+  assert(t, mk('//evil.example/x.png').indexOf('<img class="report-photo"') === -1, 'protocol-less URL never becomes an img');
+  assert(t, /<img class="report-photo" src="https:\/\/ok\.example\/x\.png"/.test(mk('https://ok.example/x.png')), 'http(s) URL renders');
 });
 
 // ── Raster map section (PR-TF.16 follow-up) ───────────────────────

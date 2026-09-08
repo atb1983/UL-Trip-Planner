@@ -152,6 +152,26 @@
       : (mp.weight != null) ? mp.weight : '';
     m.ulTarget = mp.ulTarget || '';
     m.photoUrl = mission.photoUrl || j.photoUrl || mp.photoUrl || '';
+    // Trip identity extras (user request): description, tags and the pitch &
+    // camp comfort snapshot must make it into the trip report PDF the same
+    // way the journal report already renders them. Tags aggregate from the
+    // trip-level list, the journal draft, or per-day journal tags.
+    m.desc = mission.desc || mission.description || mp.desc || mp.description || j.desc || j.description || '';
+    m.tags = Array.isArray(mission.tags) ? mission.tags
+      : Array.isArray(mp.tags) ? mp.tags
+      : Array.isArray(j.tags) ? j.tags
+      : (j.days && typeof j.days === 'object' ? (function () {
+        var seen = {}; var out = [];
+        Object.keys(j.days).forEach(function (dk) {
+          var d = j.days[dk];
+          if (d && Array.isArray(d.tags)) d.tags.forEach(function (tg) {
+            var k = String(tg);
+            if (!seen[k]) { seen[k] = true; out.push(tg); }
+          });
+        });
+        return out;
+      })() : []);
+    m.pitch = mission.pitch || mp.pitch || j.pitch || null;
     // weather
     var w = mission.weather || mp.weather || {};
     m.weather = w;
@@ -255,6 +275,16 @@
       'table.gear td { padding: 5px 8px; border-bottom: 1px solid #eef2f7; font-size: 12.5px; }',
       'table.gear td.gear-wt { text-align: right; font-family: ui-monospace, Menlo, monospace; color: #64748b; }',
       '.tag { font-size: 9px; text-transform: uppercase; letter-spacing: 0.4px; background: #eef2ff; color: #4338ca; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }',
+      '.tagrow { margin-top: 8px; }',
+      '.report-photo { border-radius: 10px; margin: 0 0 12px; max-width: 100%; max-height: 220px; height: auto; object-fit: cover; border: 1px solid rgba(255,255,255,0.18); }',
+      '.report-photo-url { font-size: 10.5px; color: #94a3b8; word-break: break-all; margin: 4px 0 0; }',
+      '.report-photo-url a { color: #7dd3fc; }',
+      '.report-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: #e2e8f0; max-width: 72ch; white-space: pre-wrap; }',
+      '.pitchblock { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.32); }',
+      '.pitchblock .pitch-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #6ee7b7; font-weight: 800; margin-bottom: 6px; }',
+      '.pitchblock table.kv td { border-bottom-color: rgba(255,255,255,0.08); }',
+      '.pitchblock table.kv td.lbl { color: #a5b4fc; }',
+      '.pitchblock table.kv td.val { color: #f1f5f9; }',
       '.narr p { background: #f8fafc; border-left: 4px solid #0f766e; padding: 12px 14px; border-radius: 0 8px 8px 0; margin: 0; font-style: italic; color: #334155; }',
       '@media print { .no-print { display: none !important; } }',
       '.notice { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: 10px; padding: 10px 14px; font-size: 12px; margin-bottom: 20px; }'
@@ -291,6 +321,40 @@
     var weatherHtml = _weatherRow(m);
     var narrativeHtml = hasJournal ? _renderNarrative(m) : '';
 
+    // Trip header extras (user request): cover photo (validated http(s) URL,
+    // rendered as <img> + the URL), description, tags, and the pitch & camp
+    // comfort snapshot — mirroring what buildJournalHtml already renders so
+    // the trip report carries everything the user entered. All user-derived
+    // values are escaped.
+    var heroPhoto = '';
+    var heroPhotoUrl = _safeHttpUrl(m.photoUrl);
+    if (heroPhotoUrl) {
+      heroPhoto = '<img class="report-photo" src="' + _esc(heroPhotoUrl) + '" alt="' + _esc(m.title) + '" />' +
+        '<div class="report-photo-url">' + _gt('print.journal.cover', 'Cover photo') + ': <a href="' + _esc(heroPhotoUrl) + '" rel="noopener noreferrer" target="_blank">' + _esc(heroPhotoUrl) + '</a></div>';
+    }
+    var heroDesc = (m.desc && String(m.desc).trim()) ? '<div class="report-desc">' + _esc(String(m.desc)) + '</div>' : '';
+    var heroTags = '';
+    if (Array.isArray(m.tags) && m.tags.length) {
+      heroTags = '<div class="tagrow" style="margin-top:10px;">' + m.tags.map(function (t) {
+        return '<span class="tag">#' + _esc(String(t)) + '</span>';
+      }).join(' ') + '</div>';
+    }
+    var heroPitch = '';
+    var p = m.pitch;
+    if (p && (p.score != null || p.depart || p.camp || p.wind != null || p.rain != null || p.temp != null)) {
+      var pitchRows = [];
+      if (p.score != null) pitchRows.push(['Pitch score', String(p.score) + '/100']);
+      if (p.depart) pitchRows.push(['Best depart', String(p.depart)]);
+      if (p.camp) pitchRows.push(['Best camp', String(p.camp)]);
+      if (p.wind != null) pitchRows.push(['Wind', String(p.wind) + ' km/h']);
+      if (p.rain != null) pitchRows.push(['Rain', String(p.rain) + '%']);
+      if (p.temp != null) pitchRows.push(['Temp', String(p.temp) + '\u00B0C']);
+      heroPitch = '<div class="pitchblock"><div class="pitch-title">\u26FA Pitch &amp; Camp Comfort</div>' +
+        '<table class="kv">' + pitchRows.map(function (r) {
+          return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
+        }).join('') + '</table></div>';
+    }
+
     // Raster area map when the shared renderer produced an image (trip records
     // that carry waypoints/route coords). mapDataUrl is only ever produced by
     // mapLeaflet.renderPdfMapImage, so it's a validated data: URL — never
@@ -318,8 +382,10 @@
       '<div class="report">',
       '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero">',
+      heroPhoto,
       '<div class="meta">' + (metaParts.join(' &nbsp;•&nbsp; ')) + '</div>',
       '<h1>' + title + '</h1>',
+      heroDesc, heroTags, heroPitch,
       (m.score != null ? '<div class="score">Trip Score <b>' + _esc(String(m.score)) + '</b>/100</div>' : ''),
       (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : ''),
       '</div>',
@@ -370,6 +436,26 @@
     }
   }
 
+  // Render a real raster area map first (high-res, offline-cache-aware via
+  // the SW) whenever the trip carries usable route coordinates. Fall back to
+  // the map-free report when the renderer/coords are unavailable — the target
+  // window is always written so printing never blocks.
+  function _renderReportInto(w, mission) {
+    var points = _reportMapPoints(mission);
+    var canRender = points.length >= 2 && typeof window !== 'undefined'
+      && window.mapLeaflet && typeof window.mapLeaflet.renderPdfMapImage === 'function';
+    if (!canRender) {
+      _writeAndPrint(w, buildReportHtml(mission, null));
+      return;
+    }
+    window.mapLeaflet.renderPdfMapImage(points, { scale: 2 })
+      .then(function (dataUrl) {
+        if (!w) return;
+        _writeAndPrint(w, buildReportHtml(mission, dataUrl));
+      })
+      .catch(function () { if (w) _writeAndPrint(w, buildReportHtml(mission, null)); });
+  }
+
   /**
    * Open the print dialog for a trip/journal report.
    * Returns true if a print window opened successfully.
@@ -377,34 +463,38 @@
   function openTripReport(mission) {
     try {
       if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
-      var w = window.open('', '_blank', 'width=860,height=1100');
-      if (!w) {
-        // popup blocked — alert politely (this is the one sanctioned native
-        // dialog for an unavoidable blocker fallback)
-        if (typeof console !== 'undefined') console.warn('[print-export] Popup blocked; cannot open print report.');
-        try {
-          if (window.alert) window.alert('Your browser blocked the print window. Allow pop-ups for this site, then try exporting again.');
-        } catch (_) {}
-        return false;
-      }
-      // Render a real raster area map first (high-res, offline-cache-aware via
-      // the SW) whenever the trip carries usable route coordinates. Fall back
-      // to the map-free report when the renderer/coords are unavailable — the
-      // window is always written so printing never blocks.
-      var points = _reportMapPoints(mission);
-      var canRender = points.length >= 2 && typeof window !== 'undefined'
-        && window.mapLeaflet && typeof window.mapLeaflet.renderPdfMapImage === 'function';
-      if (!canRender) {
-        _writeAndPrint(w, buildReportHtml(mission, null));
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _renderReportInto(w, mission);
         return true;
       }
-      window.mapLeaflet.renderPdfMapImage(points, { scale: 2 })
-        .then(function (dataUrl) {
-          if (!w) return;
-          _writeAndPrint(w, buildReportHtml(mission, dataUrl));
-        })
-        .catch(function () { if (w) _writeAndPrint(w, buildReportHtml(mission, null)); });
-      return true;
+      // Popup blocked (user report: the export silently failed on browsers
+      // with pop-up blocking). Fall back to printing from a hidden same-tab
+      // iframe — the report renders in-page and the print dialog still
+      // opens, so the export works even when new windows are denied.
+      if (typeof document !== 'undefined' && document.body && document.createElement) {
+        try {
+          var iframe = document.createElement('iframe');
+          iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;visibility:hidden;';
+          iframe.setAttribute('aria-hidden', 'true');
+          iframe.title = 'print-preview';
+          document.body.appendChild(iframe);
+          var iw = iframe.contentWindow;
+          if (iw) {
+            _renderReportInto(iw, mission);
+            return true;
+          }
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        } catch (_) {}
+      }
+      // No window AND no iframe fallback — alert politely (this is the one
+      // sanctioned native dialog for an unavoidable blocker fallback).
+      if (typeof console !== 'undefined') console.warn('[print-export] Popup blocked; cannot open print report.');
+      try {
+        if (window.alert) window.alert('Your browser blocked the print window. Allow pop-ups for this site, then try exporting again.');
+      } catch (_) {}
+      return false;
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openTripReport failed:', e && e.message); } catch (_) {}
       return false;

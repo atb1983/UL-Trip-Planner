@@ -89,12 +89,35 @@
       }
       return undefined;
     }
+    // Extra finished-trip fields (user request): the summary panel must
+    // surface what the trip actually was — name/description/cover photo/
+    // tags/destination/pitch/weather/journal — so the archive mapper carries
+    // them through alongside the stats the cards already read. Tags are
+    // aggregated from the per-day journal when no trip-level list exists.
+    var _tags = [];
+    if (Array.isArray(entry.tags) && entry.tags.length) _tags = entry.tags;
+    else if (Array.isArray(mp.tags) && mp.tags.length) _tags = mp.tags;
+    else if (entry.journal && Array.isArray(entry.journal.tripTags) && entry.journal.tripTags.length) _tags = entry.journal.tripTags;
+    else if (entry.days && typeof entry.days === 'object') {
+      var _seen = {};
+      Object.keys(entry.days).forEach(function (dk) {
+        var d = entry.days[dk];
+        if (d && Array.isArray(d.tags)) {
+          d.tags.forEach(function (tg) {
+            var key = String(tg);
+            if (!_seen[key]) { _seen[key] = true; _tags.push(tg); }
+          });
+        }
+      });
+    }
+    var _route = Array.isArray(mp.route) ? mp.route : (Array.isArray(mp.waypoints) ? mp.waypoints : (Array.isArray(mp.stops) ? mp.stops : (Array.isArray(mp.routePoints) ? mp.routePoints : null)));
     return {
       archived: true,
       name: firstVal(['name', 'title']),
       title: firstVal(['title', 'name']),
       origin: firstVal(['origin', 'locationName', 'cityInput']),
       locationName: firstVal(['locationName', 'origin']),
+      destination: firstVal(['destination', 'dest']),
       activity: firstVal(['activity']),
       intensity: firstVal(['intensity']),
       startDate: firstVal(['startDate']),
@@ -102,7 +125,15 @@
       ascent: firstVal(['ascent', 'tripAscent', 'elevationGain', 'totalAscent']),
       durationDays: firstVal(['durationDays', 'duration', 'tripDays']),
       totalList: (Array.isArray(entry.totalList) && entry.totalList.length) ? entry.totalList : (Array.isArray(mp.totalList) && mp.totalList.length ? mp.totalList : undefined),
-      score: firstVal(['score'])
+      score: firstVal(['score']),
+      desc: firstVal(['desc', 'description', 'tripDesc']),
+      photoUrl: firstVal(['photoUrl', 'coverPhoto', 'photo']),
+      tags: _tags.length ? _tags : undefined,
+      weather: entry.weather || mp.weather || undefined,
+      pitch: entry.pitch || mp.pitch || undefined,
+      route: _route,
+      journalDays: (entry.days && typeof entry.days === 'object') ? entry.days : (entry.journal && entry.journal.days ? entry.journal.days : undefined),
+      quickNotes: (Array.isArray(entry.quickNotes) && entry.quickNotes.length) ? entry.quickNotes : undefined
     };
   }
 
@@ -348,7 +379,20 @@
       '.sf-recap { margin-bottom:10px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:11px;line-height:1.5;display:flex;gap:8px;align-items:flex-start;color:var(--text-secondary,#94a3b8); }' +
       '.sf-recap-i { font-size:13px;flex-shrink:0;line-height:1.3; }' +
       '.sf-recap-t { flex:1;min-width:0; }' +
-      '.sf-recap-t b { color:var(--text-primary,#f8fafc);font-weight:800; }';
+      '.sf-recap-t b { color:var(--text-primary,#f8fafc);font-weight:800; }' +
+      // Trip header card (user request): the summary panel is the trip's
+      // single-pane overview — name, description, cover photo, tags,
+      // destination, route/waypoints, weather, pitch, journal count.
+      '.sf-hero-card { }' +
+      '.sf-hero-photo { width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,0.12);margin-bottom:12px;display:block;background:#0f172a; }' +
+      '.sf-hero-name { font-family:var(--font-display,"Sora",sans-serif);font-weight:900;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:4px; }' +
+      '.sf-hero-desc { font-size:11px;line-height:1.55;color:var(--text-secondary,#94a3b8);margin-bottom:8px;max-height:66px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical; }' +
+      '.sf-hero-dest { font-size:10.5px;font-weight:700;color:var(--accent,#06b6d4);letter-spacing:0.3px;margin-bottom:8px; }' +
+      '.sf-hero-tags { display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px; }' +
+      '.sf-hero-tag { font-size:8.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:rgba(99,102,241,0.15);color:#a5b4fc;border:1px solid rgba(99,102,241,0.3);letter-spacing:0.3px; }' +
+      '.sf-hero-chips { display:flex;flex-wrap:wrap;gap:6px; }' +
+      '.sf-hero-chip { display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8); }' +
+      '.sf-hero-chip b { color:var(--text-primary,#f8fafc);font-weight:800; }';
 
     var styleEl = document.createElement('style');
     styleEl.textContent = css;
@@ -714,6 +758,83 @@
     return '📦';
   }
 
+  // Only http(s) URLs may render as an <img> src (AGENTS §3.6 output
+  // boundaries: validate URL protocols on user-controlled values).
+  function _safeHttpUrl(url) {
+    if (typeof url !== 'string') return '';
+    var s = url.trim();
+    if (!s) return '';
+    return /^https?:\/\//i.test(s) ? s : '';
+  }
+
+  // Trip header card (user request, summary audit): the summary panel is the
+  // single-pane trip overview. It leads with the trip's identity — name,
+  // description, cover photo, tags, destination — plus the per-plugin
+  // snapshots (route/waypoints, weather, pitch, journal count) so nothing the
+  // user entered is lost between the stats cards. Everything user-derived is
+  // escaped; absent data renders nothing (no fabricated placeholders).
+  function _buildHeaderHtml(draft) {
+    if (!draft) return '';
+    var name = String(draft.title || draft.name || '').trim();
+    var desc = String(draft.desc || '').trim();
+    var dest = String(draft.destination || '').trim();
+    var photoUrl = _safeHttpUrl(draft.photoUrl);
+    var tags = Array.isArray(draft.tags) ? draft.tags : [];
+    var route = Array.isArray(draft.route) ? draft.route : [];
+    var jdays = draft.journalDays && typeof draft.journalDays === 'object' ? Object.keys(draft.journalDays) : [];
+
+    if (!name && !desc && !dest && !photoUrl && !tags.length && !route.length && !jdays.length && !draft.weather && !draft.pitch) {
+      return '';
+    }
+
+    var photoHtml = photoUrl
+      ? '<img class="sf-hero-photo" src="' + _esc(photoUrl) + '" alt="' + _esc(name || _t('widget.tripStats.yourTrip', 'Your trip')) + '" />'
+      : '';
+    var nameHtml = name ? '<div class="sf-hero-name">' + _esc(name) + '</div>' : '';
+    var descHtml = desc ? '<div class="sf-hero-desc">' + _esc(desc) + '</div>' : '';
+    var destHtml = dest ? '<div class="sf-hero-dest">📍 ' + _esc(dest) + '</div>' : '';
+
+    var tagsHtml = '';
+    if (tags.length) {
+      tagsHtml = '<div class="sf-hero-tags">' + tags.slice(0, 8).map(function (tg) {
+        return '<span class="sf-hero-tag">#' + _esc(String(tg)) + '</span>';
+      }).join('') + '</div>';
+    }
+
+    var chips = [];
+    if (route.length) {
+      chips.push('<span class="sf-hero-chip">🧭 <b>' + route.length + '</b> ' + _t('widget.summary.waypoints', 'waypoints') + '</span>');
+    }
+    var w = draft.weather && typeof draft.weather === 'object' ? draft.weather : null;
+    if (w) {
+      var cur = w.current || w.now || (Array.isArray(w) ? w[0] : null) || {};
+      var cond = cur.condition || cur.sky || w.condition || '';
+      var temp = (cur.temp != null) ? String(cur.temp) : (cur.hi != null ? String(cur.hi) : '');
+      var wxBits = ['🌤️'];
+      if (cond) wxBits.push(String(cond));
+      if (temp) wxBits.push('<b>' + _esc(temp) + (w.tempUnit || '°C') + '</b>');
+      chips.push('<span class="sf-hero-chip">' + wxBits.join(' ') + '</span>');
+    }
+    var p = draft.pitch && typeof draft.pitch === 'object' ? draft.pitch : null;
+    if (p && (p.score != null || p.depart || p.camp)) {
+      var pBits = ['⛺'];
+      if (p.score != null) pBits.push(_t('widget.summary.pitch', 'Pitch') + ' <b>' + _esc(String(p.score)) + '/100</b>');
+      if (p.depart) pBits.push(_t('widget.summary.bestDepart', 'Depart') + ' ' + _esc(String(p.depart)));
+      if (p.camp) pBits.push(_t('widget.summary.bestCamp', 'Camp') + ' ' + _esc(String(p.camp)));
+      chips.push('<span class="sf-hero-chip">' + pBits.join(' · ') + '</span>');
+    }
+    if (jdays.length) {
+      chips.push('<span class="sf-hero-chip">📓 <b>' + jdays.length + '</b> ' + _t('widget.summary.journalDays', 'journal days') + '</span>');
+    }
+    var chipsHtml = chips.length ? '<div class="sf-hero-chips">' + chips.join('') + '</div>' : '';
+
+    if (!photoHtml && !nameHtml && !descHtml && !destHtml && !tagsHtml && !chipsHtml) return '';
+
+    return '<div class="sf-card sf-hero-card" style="--sf-acc:var(--accent,#06b6d4);">' +
+      photoHtml + nameHtml + descHtml + destHtml + tagsHtml + chipsHtml +
+      '</div>';
+  }
+
   // ── Main mount ───────────────────────────────────────────────────────────
 
   function mountSummaryFull(slotEl, props) {
@@ -765,9 +886,10 @@
     }
     var statsHtml = _buildStatsHtml(draft);
     var gearHtml = gearOn ? _buildGearHtml(gearList) : '';
+    var headerHtml = _buildHeaderHtml(draft);
 
     slotEl.innerHTML = '<div class="sf-panel" id="sf-panel">' +
-      scoreHtml + statsHtml + gearHtml +
+      headerHtml + scoreHtml + statsHtml + gearHtml +
       '</div>';
 
     // Wire "View breakdown" button
