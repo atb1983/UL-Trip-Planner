@@ -343,6 +343,73 @@ async function runTests() {
       'no heuristic Trip Score ring without a real archived score');
   });
 
+  await tester.group('Trip header card surfaces name/desc/photo/tags/destination/route/weather/pitch/journal', (t) => {
+    // User request (summary audit): the summary panel is the single-pane trip
+    // overview — it must lead with the trip's identity + plugin snapshots so
+    // nothing the user entered is lost between the stats cards.
+    const ctx = buildSandbox({
+      draft: {
+        title: 'Sierra Traverse',
+        desc: 'Three days across exposed ridges with water at each pass.',
+        destination: 'Granada',
+        photoUrl: 'https://images.unsplash.com/photo-abc?w=700',
+        tags: ['alpine', 'loop'],
+        route: [{ lat: 36.7, lon: -3.9 }, { lat: 36.8, lon: -4.0 }, { lat: 36.9, lon: -4.1 }],
+        weather: { current: { condition: 'Sunny', temp: 22 } },
+        pitch: { score: 88, depart: '17:30', camp: '06:00' },
+        journalDays: { D1: { title: 'Day 1' }, D2: { title: 'Day 2' } },
+        activity: 'hike',
+        durationDays: 3,
+        distance: 42,
+      },
+      state: 'complete',
+      score: 80,
+      confirmState: {},
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('sf-hero-card') !== -1, 'header card renders');
+    t.assert(html.indexOf('Sierra Traverse') !== -1, 'trip name renders');
+    t.assert(html.indexOf('Three days across exposed ridges') !== -1, 'trip description renders');
+    t.assert(/<img class="sf-hero-photo" src="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo renders as an img');
+    t.assert(html.indexOf('#alpine') !== -1 && html.indexOf('#loop') !== -1, 'tags render as #hashtags');
+    t.assert(html.indexOf('📍 Granada') !== -1, 'destination renders');
+    t.assert(html.indexOf('3') !== -1 && html.indexOf('waypoints') !== -1, 'waypoint count renders');
+    t.assert(html.indexOf('Sunny') !== -1 && html.indexOf('22') !== -1, 'weather snapshot renders');
+    t.assert(html.indexOf('88/100') !== -1, 'pitch score renders');
+    t.assert(html.indexOf('2') !== -1 && html.indexOf('journal days') !== -1, 'journal day count renders');
+    // Header comes first — it is the overview anchor above the stats cards.
+    t.assert(html.indexOf('sf-hero-card') < html.indexOf('Trip Stats'), 'header card renders above Trip Stats');
+  });
+
+  await tester.group('Trip header card drops unsafe cover URLs and hides when there is nothing to show', (t) => {
+    // Unsafe URL (javascript:) must never become an <img> src; and a bare
+    // stats-only draft (no name/desc/photo/tags/route/weather/pitch/journal)
+    // must not render an empty header card.
+    const ctx = buildSandbox({
+      draft: {
+        title: 'Bad Photo Trip',
+        photoUrl: 'javascript:alert(1)',
+        activity: 'hike',
+        durationDays: 1,
+        distance: 10,
+      },
+      state: 'active',
+      score: 80,
+      confirmState: { mission_deployed_at: String(Date.now()) },
+    });
+    let slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    let html = slot._innerHTML;
+    t.assert(html.indexOf('<img class="sf-hero-photo" src="javascript:') === -1,
+      'javascript: cover URL never renders as an img');
+    // Stats-only draft with nothing header-worthy: the name still renders
+    // (it is the anchor), but no fabricated chips appear.
+    t.assert(html.indexOf('Bad Photo Trip') !== -1, 'name renders');
+    t.assert(html.indexOf('sf-hero-chip') === -1, 'no fabricated header chips when data is absent');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
