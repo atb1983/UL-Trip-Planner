@@ -33,7 +33,7 @@
     // the dashboard grid mounts. New widgets must be added to the
     // catalogue AND this list AND DW_ALL_SLOTS.
     var CANONICAL_IDS = [
-      'slot-forecast', 'slot-saved-routes', 'slot-skyline',
+      'slot-forecast', 'slot-weather-map', 'slot-saved-routes', 'slot-skyline',
       'slot-stats', 'slot-inspiration',
       'slot-trip-dialer', 'slot-notes',
       'slot-tips', 'slot-history',

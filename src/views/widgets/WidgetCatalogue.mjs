@@ -249,6 +249,14 @@
     dependsOn: ['weather']
   });
 
+  WR.registerMeta('WeatherMap', {
+    label: 'Weather Map', icon: '🗺️', accent: '#38bdf8',
+    category: 'weather', type: 'grid',
+    desc: 'Live precipitation, clouds, temperature, wind and pressure overlays on the map.',
+    pluginId: 'weather',
+    dependsOn: ['weather']
+  });
+
   WR.registerMeta('WeatherTimeline', {
     label: 'Timeline', icon: '📊', accent: '#38bdf8',
     category: 'cond', type: 'grid',

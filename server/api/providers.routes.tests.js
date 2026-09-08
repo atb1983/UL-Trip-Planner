@@ -14,10 +14,15 @@ function request(port, options, body) {
       path: options.path,
       headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     }, (res) => {
-      let text = '';
-      res.setEncoding('utf8');
-      res.on('data', (chunk) => { text += chunk; });
-      res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }));
+      const chunks = [];
+      res.on('data', (chunk) => { chunks.push(chunk); });
+      res.on('end', () => {
+        const buf = Buffer.concat(chunks);
+        // Raw mode for binary responses (weather-map tiles) — no JSON parse.
+        if (options.raw) return resolve({ status: res.statusCode, headers: res.headers, raw: buf });
+        const text = buf.toString('utf8');
+        resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null });
+      });
     });
     req.on('error', reject);
     // GET/HEAD carry no body (the async image-search handler would otherwise
@@ -30,6 +35,7 @@ function request(port, options, body) {
   const app = express();
   app.use(express.json());
   let authenticated = true;
+  let keysIncludeWeather = true;
   const calls = [];
   const router = createProvidersRouter({
     ensureAuthenticated: (req, res, next) => {
@@ -41,18 +47,33 @@ function request(port, options, body) {
     getUser: async () => ({
       id: 'user-1',
       isDeveloper: false,
-      apiKeys: { openrouteservice: 'encrypted-placeholder' },
+      apiKeys: { openrouteservice: 'encrypted-placeholder', openweather: 'encrypted-owm' },
     }),
-    apiKeyCrypto: { decryptApiKeys: () => ({ openrouteservice: 'user-secret-route-key' }) },
+    apiKeyCrypto: {
+      decryptApiKeys: () => ({
+        openrouteservice: 'user-secret-route-key',
+        openweather: keysIncludeWeather ? 'user-owm-tile-key' : '',
+      }),
+    },
     apiKeyEncryptionKey: 'test-key',
     getDevEnvKeys: () => ({ openrouteservice: 'developer-secret-route-key' }),
-    buildEffectiveApiKeys: (userKeys, devKeys) => ({ openrouteservice: devKeys.openrouteservice || userKeys.openrouteservice }),
+    buildEffectiveApiKeys: (userKeys, devKeys) => ({
+      openrouteservice: devKeys.openrouteservice || userKeys.openrouteservice,
+      openweather: (devKeys && devKeys.openweather) || userKeys.openweather || '',
+    }),
     externalFetch: async (url, options) => {
       calls.push({ url, options });
       // Simulate provider auth failures for a specific bad key so the
       // generic 200 fixture stays valid for the success assertions.
       if (url.includes('BAD_KEY')) {
         throw Object.assign(new Error('upstream rejected key'), { code: 'HTTP_ERROR', status: 401 });
+      }
+      if (url.includes('tile.openweathermap.org') && url.includes('/temp_new/')) {
+        // Simulate an OWM subscription with no weather-maps entitlement.
+        throw Object.assign(new Error('no tile entitlement'), { code: 'HTTP_ERROR', status: 403 });
+      }
+      if (url.includes('tile.openweathermap.org')) {
+        return { status: 200, buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xaa, 0xbb]), bytes: 10 };
       }
       if (url.includes('api.openverse.org')) {
         return { status: 200, json: () => ({ results: [{ url: 'https://images.example.com/pants.jpg' }] }) };
@@ -193,6 +214,61 @@ function request(port, options, body) {
     assert.equal(invalidElev.status, 400);
     assert.equal(calls.length, beforeElev, 'single-coordinate elevation request never reaches Open-Meteo');
 
+    // Weather-map tile proxy (user request 2026-09): server-owned fetch of
+    // OWM tiles with the resolved key — the browser never sees the key, and
+    // the raw PNG bytes stream back unchanged.
+    const tileBefore = calls.length;
+    const tile = await request(port, {
+      method: 'GET',
+      path: '/api/providers/weather-map/tile/precipitation_new/5/10/8.png',
+      raw: true,
+    }, {});
+    assert.equal(tile.status, 200);
+    assert.equal(tile.headers['content-type'], 'image/png', 'tile responds as image/png');
+    assert.equal(tile.headers['x-weather-map-cache'], 'miss', 'first fetch is a cache miss');
+    assert.deepEqual([...tile.raw], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xaa, 0xbb], 'tile bytes pass through unchanged');
+    assert.ok(calls.some(c => c.url === 'https://tile.openweathermap.org/map/precipitation_new/5/10/8.png?appid=user-owm-tile-key'),
+      'upstream uses the resolved OWM key');
+    assert.ok(calls.some(c => c.options && c.options.binary === true), 'tile fetched in binary mode');
+    assert.equal(calls.length, tileBefore + 1, 'tile fetch hits upstream exactly once');
+
+    // Second request for the same tile is served from the in-memory cache
+    // (no upstream call, no key resolution).
+    const cachedTile = await request(port, {
+      method: 'GET',
+      path: '/api/providers/weather-map/tile/precipitation_new/5/10/8.png',
+      raw: true,
+    }, {});
+    assert.equal(cachedTile.status, 200);
+    assert.equal(cachedTile.headers['x-weather-map-cache'], 'hit', 'second fetch is a cache hit');
+    assert.equal(calls.length, tileBefore + 1, 'cached tile never reaches upstream');
+
+    // A 403 from the tile host (valid key, no map-tiles entitlement) maps to
+    // PROVIDER_AUTH_FAILED with a distinct message — the client can render
+    // the graceful plan-limitation notice instead of a generic error.
+    const noTiles = await request(port, { method: 'GET', path: '/api/providers/weather-map/tile/temp_new/3/4/2.png' }, {});
+    assert.equal(noTiles.status, 502);
+    assert.equal(noTiles.body.code, 'PROVIDER_AUTH_FAILED');
+    assert.ok(!JSON.stringify(noTiles.body).includes('user-owm-tile-key'), 'error never leaks the key');
+
+    // Missing OWM key → 409 PROVIDER_KEY_MISSING (client shows the key CTA).
+    keysIncludeWeather = false;
+    const noKeyTile = await request(port, { method: 'GET', path: '/api/providers/weather-map/tile/wind_new/4/6/3.png' }, {});
+    assert.equal(noKeyTile.status, 409);
+    assert.equal(noKeyTile.body.code, 'PROVIDER_KEY_MISSING');
+    keysIncludeWeather = true;
+
+    // Invalid coordinates / unknown layer are rejected before any upstream
+    // call (no key resolution, no external fetch).
+    const beforeBad = calls.length;
+    const badLayer = await request(port, { method: 'GET', path: '/api/providers/weather-map/tile/hail_new/5/10/8.png' }, {});
+    assert.equal(badLayer.status, 400);
+    const badCoords = await request(port, { method: 'GET', path: '/api/providers/weather-map/tile/precipitation_new/5/32/8.png' }, {});
+    assert.equal(badCoords.status, 400);
+    const badZoom = await request(port, { method: 'GET', path: '/api/providers/weather-map/tile/precipitation_new/22/1/1.png' }, {});
+    assert.equal(badZoom.status, 400);
+    assert.equal(calls.length, beforeBad, 'invalid tiles never reach upstream');
+
     authenticated = false;
     const unauthorized = await request(port, { path: '/api/providers/openrouteservice/route' }, {
       coordinates: [[8.68, 49.41], [8.69, 49.42]],
@@ -209,6 +285,9 @@ function request(port, options, body) {
       coordinates: [[8.68, 49.41], [8.69, 49.42]],
     });
     assert.equal(unauthorizedElev.status, 401, 'elevation requires authentication');
+
+    const unauthorizedTile = await request(port, { method: 'GET', path: '/api/providers/weather-map/tile/precipitation_new/5/10/8.png' }, {});
+    assert.equal(unauthorizedTile.status, 401, 'weather-map tiles require authentication');
 
     console.log('providers.routes.tests.js: all assertions passed');
   } finally {

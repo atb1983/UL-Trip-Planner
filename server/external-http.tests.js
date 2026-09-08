@@ -200,6 +200,28 @@ assert.equal(redactUrl('not a url'), '<unparseable-url>', 'redactUrl handles unp
     'other 4xx surfaces HTTP_ERROR'
   );
 
+  // ─── Binary mode returns the raw Buffer (PNG tile proxy) ───────────────────
+  // A UTF-8 round-trip would corrupt binary image bytes — binary:true must
+  // hand back the exact bytes with no conversion.
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xaa, 0x55]);
+  const bin = await externalFetch('https://tiles.example.com/map/5/10/8.png', {
+    binary: true,
+    fetchImpl: async () => new Response(new Uint8Array(pngBytes), { status: 200 }),
+    logger: silentLog,
+  });
+  assert.ok(Buffer.isBuffer(bin.buffer), 'binary mode returns a Buffer');
+  assert.deepEqual([...bin.buffer], [...pngBytes], 'binary bytes are byte-identical (no utf8 corruption)');
+  assert.equal(bin.bytes, pngBytes.length, 'binary mode reports the raw byte count');
+  assert.equal(bin.text, undefined, 'binary mode does not expose a text field');
+
+  // Non-binary mode still returns text (no regression for JSON callers).
+  const txt = await externalFetch('https://api.example.com/text', {
+    fetchImpl: async () => new Response('héllo', { status: 200 }),
+    logger: silentLog,
+  });
+  assert.equal(txt.text, 'héllo', 'text mode still decodes utf8');
+  assert.equal(txt.buffer, undefined, 'text mode has no buffer field');
+
   assert.equal(DEFAULT_MAX_BYTES, 2 * 1024 * 1024, 'default size cap is 2MB');
 
   console.log('external-http.tests.js: all assertions passed');
