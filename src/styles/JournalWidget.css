@@ -2256,7 +2256,7 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 .drawer-hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(10, 15, 30, 0.95) 100%);
+  background: linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(10, 15, 30, 0.95) 100%);
 }
 
 .drawer-hero-text {
@@ -2276,10 +2276,23 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   margin: 0;
 }
 
+/* Hero meta lines over the photo: plain cyan text was hard to read on
+   bright cover images (user report). Both lines now render as dark
+   translucent chips with white text so they stay legible on any photo. */
 .drawer-hero-text p {
   font-size: 10.5px;
-  color: var(--td-chroma-1, #06b6d4);
+  color: #ffffff;
   margin: 0;
+  width: fit-content;
+  max-width: 100%;
+  background: rgba(2, 6, 23, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 2px 9px;
+  border-radius: 99px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .jfs-day-pills {
@@ -2621,10 +2634,20 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 .jfd-hero-date {
   font-size: 10.5px !important;
-  color: var(--td-chroma-1, #06b6d4) !important;
+  color: #e2e8f0 !important;
   font-family: var(--font-mono, monospace);
   font-weight: 700;
-  margin-top: 3px;
+  margin-top: 4px;
+  width: fit-content;
+  max-width: 100%;
+  background: rgba(2, 6, 23, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 2px 9px;
+  border-radius: 99px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .jfd-hero-score {

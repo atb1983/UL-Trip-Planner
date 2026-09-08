@@ -1064,40 +1064,65 @@
       }
 
       // Rotation state (user request): cycle through significance-ranked
-      // events every few seconds so the hero stage isn't stuck on the #1
-      // pick. The interval is stored on the slot so unmount can clear it.
+      // events on a SLOW tick (9s) so the hero stage isn't stuck on the #1
+      // pick and the user can actually read each event. The MAIN event and
+      // the "Next up" row rotate TOGETHER on this ONE timer (user request:
+      // "both elements should rotate at the same time" — a second timer
+      // used to fight this one over the same hero, so it was removed). The
+      // interval is stored on the slot so unmount can clear it.
+      var _neRenderNextUpRow = function (nextEv) {
+        var nuType = String(nextEv.type || 'default').replace(/[^a-z0-9_-]/gi, '');
+        return '<div class="ne-next" data-bind="ne-next-up" role="listitem">' +
+          '<span class="ne-next-tile ne-next-tile-' + nuType + '" data-mode="' + _esc(nextEv.type || 'default') + '" data-img-name="' + _esc(nextEv.name || '') + '" data-img-q="' + _esc((nextEv.name || '') + ' astronomy') + '" aria-hidden="true">' + (nextEv.emoji || '✨') + '</span>' +
+          '<div class="ne-next-body">' +
+            '<div class="ne-next-kicker">' + _esc(_t('widget.nearEvents.nextUp', 'Next up')) + '</div>' +
+            '<div class="ne-next-name" data-bind="ne-next-up-name">' + _esc(nextEv.name || '') + '</div>' +
+            '<div class="ne-next-when" data-bind="ne-next-up-when">' + _esc(nextEv.when || nextEv.desc || '') + '</div>' +
+          '</div>' +
+        '</div>';
+      };
       slotEl._neEvents = events;
       slotEl._neRotationIndex = 0;
       if (slotEl._neRotationTimer) { window.clearInterval(slotEl._neRotationTimer); slotEl._neRotationTimer = null; }
       if (events.length > 1 && typeof window !== 'undefined' && typeof window.setInterval === 'function') {
         slotEl._neRotationTimer = window.setInterval(function () {
           if (!slotEl._neEvents || !slotEl._neEvents.length) return;
-          slotEl._neRotationIndex = (slotEl._neRotationIndex + 1) % slotEl._neEvents.length;
-          var rotEvent = slotEl._neEvents[slotEl._neRotationIndex];
+          var rotEvents = slotEl._neEvents;
+          slotEl._neRotationIndex = (slotEl._neRotationIndex + 1) % rotEvents.length;
+          var rotMain = rotEvents[slotEl._neRotationIndex];
+          // Next-up shows the event FOLLOWING the current main event so the
+          // two surfaces advance in lock-step on the same tick.
+          var rotNext = rotEvents[(slotEl._neRotationIndex + 1) % rotEvents.length];
           var rotHero = slotEl.querySelector('.ne-hero');
           if (rotHero) {
-            rotHero.setAttribute('data-mode', rotEvent ? (rotEvent.type || 'default') : 'default');
+            rotHero.setAttribute('data-mode', rotMain ? (rotMain.type || 'default') : 'default');
             var rotMedal = rotHero.querySelector('.ne-medal');
-            if (rotMedal) rotMedal.textContent = rotEvent ? (rotEvent.emoji || '🔭') : '🔭';
+            if (rotMedal) rotMedal.textContent = rotMain ? (rotMain.emoji || '🔭') : '🔭';
           }
           var rotMini = slotEl.querySelector('[data-bind="ne-mini-visual"]');
           if (rotMini) {
-            rotMini.setAttribute('data-mode', rotEvent ? (rotEvent.type || 'default') : 'default');
-            rotMini.textContent = rotEvent ? (rotEvent.emoji || '🔭') : '🔭';
+            rotMini.setAttribute('data-mode', rotMain ? (rotMain.type || 'default') : 'default');
+            rotMini.textContent = rotMain ? (rotMain.emoji || '🔭') : '🔭';
           }
           var rotNameEls = slotEl.querySelectorAll('[data-bind="ne-first-event"]');
           for (var rn = 0; rn < rotNameEls.length; rn++) {
-            rotNameEls[rn].textContent = rotEvent ? (rotEvent.name || '--') : '--';
+            rotNameEls[rn].textContent = rotMain ? (rotMain.name || '--') : '--';
           }
           var rotWhenEls = slotEl.querySelectorAll('[data-bind="ne-first-when"]');
           for (var rw = 0; rw < rotWhenEls.length; rw++) {
-            rotWhenEls[rw].textContent = rotEvent ? (rotEvent.when || rotEvent.bestTime || rotEvent.desc || '') : '';
+            rotWhenEls[rw].textContent = rotMain ? (rotMain.when || rotMain.bestTime || rotMain.desc || '') : '';
           }
           var rotMiniWhen = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
           for (var rmw = 0; rmw < rotMiniWhen.length; rmw++) {
-            rotMiniWhen[rmw].textContent = rotEvent ? (rotEvent.when || rotEvent.bestTime || rotEvent.desc || '') : '';
+            rotMiniWhen[rmw].textContent = rotMain ? (rotMain.when || rotMain.bestTime || rotMain.desc || '') : '';
           }
-        }, 5000);
+          // Next-up row — rebuilt with the following event on the SAME tick.
+          var rotList = slotEl.querySelector('.ne-list, [data-bind="ne-list"]');
+          if (rotList && rotNext) {
+            rotList.innerHTML = _neRenderNextUpRow(rotNext);
+            if (typeof _wireNextThumbnail === 'function') _wireNextThumbnail(rotList);
+          }
+        }, 9000);
         slotEl.__neListeners.push({ el: slotEl, type: 'timer', fn: slotEl._neRotationTimer, timer: slotEl._neRotationTimer });
       }
 
@@ -1280,34 +1305,7 @@
         slotEl.__neListeners.push({ el: document, type: 'click', fn: outsideHandler });
       }
 
-      // Hero event rotation (user request): when there are 3+ events for
-      // today, cycle the hero display through them every 5 seconds so the
-      // user sees the range of upcoming highlights without scrolling.
-      var _neRotateIdx = 0;
-      var _neRotateTimer = null;
-      if (events.length >= 3 && heroEl) {
-        var _todayEvents = events.filter(function (ev) { return ev.urgency === 'today'; });
-        if (_todayEvents.length >= 3) {
-          _neRotateTimer = window.setInterval(function () {
-            _neRotateIdx = (_neRotateIdx + 1) % _todayEvents.length;
-            var ev = _todayEvents[_neRotateIdx];
-            heroEl.setAttribute('data-mode', ev.type || 'default');
-            var medalEl = heroEl.querySelector('.ne-medal');
-            if (medalEl) medalEl.textContent = ev.emoji || '🔭';
-            var nameEls = heroEl.querySelectorAll('[data-bind="ne-first-event"]');
-            for (var ri = 0; ri < nameEls.length; ri++) nameEls[ri].textContent = ev.name || '--';
-            var whenEls2 = heroEl.querySelectorAll('[data-bind="ne-first-when"]');
-            for (var rw = 0; rw < whenEls2.length; rw++) whenEls2[rw].textContent = ev.when || ev.bestTime || ev.desc || '';
-            var miniV2 = slotEl.querySelector('[data-bind="ne-mini-visual"]');
-            if (miniV2) { miniV2.setAttribute('data-mode', ev.type || 'default'); miniV2.textContent = ev.emoji || '🔭'; }
-            var nameEls2 = slotEl.querySelectorAll('[data-bind="ne-first-event"]');
-            for (var ri2 = 0; ri2 < nameEls2.length; ri2++) nameEls2[ri2].textContent = ev.name || '--';
-            var miniW2 = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
-            for (var rw2 = 0; rw2 < miniW2.length; rw2++) miniW2[rw2].textContent = ev.when || ev.bestTime || ev.desc || '';
-          }, 5000);
-          slotEl.__neListeners.push({ el: window, type: '__ne_rotate', fn: function () {}, timer: _neRotateTimer });
-        }
-      }
+
 
       // A full render pass completed — record location + locale so a
       // redundant boot re-arrange can skip re-rendering (see the guard

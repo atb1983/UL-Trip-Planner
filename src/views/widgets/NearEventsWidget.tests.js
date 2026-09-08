@@ -200,6 +200,18 @@ async function runTests() {
   assert(/force: true/.test(mjsSrc), 'config regenerate passes force to always re-render');
   assert(/_neClearMounted\(slotEl\);/.test(mjsSrc), 'unmount clears the marker so the next mount re-renders');
 
+  // Regression (user request 2026-09): main + "Next up" must rotate TOGETHER
+  // on ONE slow timer — a second legacy timer used to fight the main one over
+  // the same hero stage (random pacing), and the next-up row never moved.
+  assert(!/__ne_rotate/.test(mjsSrc), 'the duplicate hero-rotation timer is gone');
+  assert(!/\)\s*,\s*5000\)/.test(mjsSrc), 'no 5s rotation interval remains');
+  assert(/,\s*9000\)/.test(mjsSrc), 'single rotation timer ticks every 9 seconds (slow enough to read)');
+  assert(/_neRenderNextUpRow/.test(mjsSrc), 'shared next-up row builder exists for the rotation');
+  assert(/rotNext = rotEvents\[\(slotEl\._neRotationIndex \+ 1\) % rotEvents\.length\]/.test(mjsSrc),
+    'next-up advances in lock-step with the main event on the same tick');
+  assert(/rotList\.innerHTML = _neRenderNextUpRow\(rotNext\);/.test(mjsSrc),
+    'rotation rebuilds the next-up row with the following event');
+
   // Behavioral regression (2026-08): the fresh-window guard must actually
   // suppress re-fetching, not just exist. First mount fires both RPCs; a
   // rapid same-location re-mount renders from the snapshot (0 new RPCs);

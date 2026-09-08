@@ -12040,6 +12040,26 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
     'notes logged: subtitle reads the entry count (got: ' + cap2.journalStatus + ')');
   tester.assert(String(cap2.journalAria || '').indexOf('2 entries') !== -1,
     'aria-label still carries the full count detail');
+
+  // 3. Journal state with days → the status line AND the aria/title carry
+  //    the completion % (user request: title/aria used to read only
+  //    "4 entries." while the visible chip said "4 entries · 50%").
+  const cap3 = {};
+  const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb3.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
+  sb3.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+  // JournalService stub: D0 has 5 of 10 sections needing attention → 50%.
+  sb3.window.JournalService = {
+    readJournalState: function () {
+      return { days: { D0: { title: 'x', mood: 'ok', moments: [{}] } } };
+    },
+    countSectionsNeedingAttention: function () { return 5; },
+  };
+  sb3.window.atHydrateHeroTools(makeJournalCanvas(cap3));
+  tester.assert(cap3.journalStatus === '2 entries · 50%',
+    'with journal state the subtitle carries count + completion % (got: ' + cap3.journalStatus + ')');
+  tester.assert(String(cap3.journalAria || '').indexOf('2 entries · 50%') !== -1,
+    'aria-label mirrors the visible count + completion %');
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
@@ -12716,7 +12736,8 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-journal', 'AT_HERO_TEMPLATE contains journal card');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-badges', 'AT_HERO_TEMPLATE contains milestones card');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-export', 'AT_HERO_TEMPLATE contains export card');
-  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-btn-summary', 'AT_HERO_TEMPLATE contains summary button');
+  tester.assert(!sandbox.window.AT_HERO_TEMPLATE.includes('at-wrap-btn-summary'),
+    'AT_HERO_TEMPLATE no longer contains the removed View Full Summary button');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-btn-dashboard', 'AT_HERO_TEMPLATE contains dashboard return button');
 
   const wrapHub = { style: { display: 'none' }, hidden: true, querySelector: function () { return { className: '', textContent: '', style: {} }; } };
@@ -13089,10 +13110,11 @@ function makeEmptyStateCanvas() {
         if (sel === '#ov-focus-empty') return focusEmpty;
         if (sel === '#ov-secondary-grid') return secGrid;
         if (sel === '#ov-secondary-empty') return secEmpty;
-        if (sel.indexOf(':scope > .widget') === 0) {
+        if (sel.indexOf(':scope > .widget') === 0 || sel.indexOf(':scope > .jf-card') === 0) {
+          var wantJf = sel.indexOf('.jf-card') !== -1;
           for (var i = 0; i < (this._children || []).length; i++) {
             var c = this._children[i];
-            if (c.classList && c.classList.contains('widget')) return c;
+            if (c.classList && c.classList.contains(wantJf ? 'jf-card' : 'widget')) return c;
           }
         }
         return null;
@@ -13129,7 +13151,7 @@ function makeEmptyStateCanvas() {
   canvas._focusEmpty = focusEmpty;
   canvas._secGrid = secGrid;
   canvas._secEmpty = secEmpty;
-  return { canvas: canvas, focusGrid: focusGrid, focusEmpty: focusEmpty, secGrid: secGrid, secEmpty: secEmpty, makeSlot: makeSlot };
+  return { canvas: canvas, focusGrid: focusGrid, focusEmpty: focusEmpty, secGrid: secGrid, secEmpty: secEmpty, makeSlot: makeSlot, makeEl: makeEl };
 }
 
 tester.group('Group 40-E — section empty states never sit alongside widgets', function () {
@@ -13191,6 +13213,31 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
   dom.secGrid._children = [hiddenNotes];
   sync(dom.canvas);
   tester.assert(dom.secEmpty.getAttribute('hidden') === null, 'display:none My Notes slot does not mask the secondary empty state');
+
+  // Finished-trip Summary step: the full journal summary (jf-card, NO
+  // generic .widget chrome) is mounted directly into slot-journal-at via
+  // mountJournalFull — it must count as visible content so the focus empty
+  // state never shows underneath it (user report: ov-focus-empty appeared
+  // while the journal summary was on screen).
+  dom = makeEmptyStateCanvas();
+  const jfSlot = dom.makeSlot('slot-journal-at', false, false);
+  const jfCard = dom.makeEl('jf-summary', { style: {}, classList: ['jf-card', 'journal-full-widget', 'jf-summary-view'] });
+  jfSlot._children = [jfCard];
+  dom.focusGrid._children = [jfSlot];
+  sync(dom.canvas);
+  tester.assert(dom.focusEmpty.getAttribute('hidden') === '',
+    'visible jf-card journal summary keeps the focus empty state hidden');
+  tester.assertEq(dom.focusEmpty.getAttribute('aria-hidden'), 'true', '…and marks the empty state aria-hidden');
+
+  // A hidden (display:none) jf-card does NOT mask the empty state.
+  dom = makeEmptyStateCanvas();
+  const jfHiddenSlot = dom.makeSlot('slot-journal-at', false, false);
+  const jfHiddenCard = dom.makeEl('jf-hidden', { style: { display: 'none' }, classList: ['jf-card'] });
+  jfHiddenSlot._children = [jfHiddenCard];
+  dom.focusGrid._children = [jfHiddenSlot];
+  sync(dom.canvas);
+  tester.assert(dom.focusEmpty.getAttribute('hidden') === null,
+    'display:none jf-card does not mask the focus empty state');
 
   // Re-sync wiring: the arrange pass and the filter-pill path must call it
   // so a visibility change can never leave a stale empty state.
