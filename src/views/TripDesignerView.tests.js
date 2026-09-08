@@ -5349,7 +5349,12 @@ async function runTests() {
       return { sb, st };
     };
     const mkWx = () => {
-      const t = (hh) => Math.floor(new Date('2026-08-07T' + hh + ':00:00').getTime() / 1000);
+      // Fixture day must be in the FUTURE: the past-day guard (user request:
+      // never report hazards for days already elapsed) filters any trip day
+      // before today, so a hardcoded 2026-08-07 fixture silently renders no
+      // weather rows once that date passes. Reuse FUTURE_START's date.
+      const fxDay = FUTURE_START.slice(0, 10);
+      const t = (hh) => Math.floor(new Date(fxDay + 'T' + hh + ':00:00').getTime() / 1000);
       return {
         temp: 39, wind: 9, humidity: 40, rain: 0, condition: 'Clear',
         // Day 0 = the trip day. Hourly: 18:00 inside a 17:00 Quick Trip
@@ -5366,12 +5371,13 @@ async function runTests() {
         _fetchedAt: Date.now(),
       };
     };
+    const fxDay = FUTURE_START.slice(0, 10);
 
     // (a) Quick Trip 17:00–20:36: the 21:00 gust (46 km/h) is outside the
     //     window → no wind row; the 18:00 heatwave (39°C) IS inside →
     //     canonical "Heatwave" row; the advisory-tier "Breezy" row is
     //     replaced (never rendered); the non-weather tick row stays.
-    const a = build('2026-08-07T17:00', 0.15);
+    const a = build(fxDay + 'T17:00', 0.15);
     a.sb.sandbox.window.__tdLastWeatherData = mkWx();
     a.sb.sandbox.window.__tdForecastOrigin = undefined; // covers the loc
     a.sb.sandbox.tdRefreshEnvironmentPreview(a.sb.canvas, a.st);
@@ -5389,7 +5395,7 @@ async function runTests() {
 
     // (b) Whole-day trip with the SAME payload: the 21:00 46 km/h gust
     //     counts (it is inside the trip day) → canonical High-gusts row.
-    const b = build('2026-08-07T06:00', 1);
+    const b = build(fxDay + 'T06:00', 1);
     b.sb.sandbox.window.__tdLastWeatherData = mkWx();
     b.sb.sandbox.window.__tdForecastOrigin = undefined;
     b.sb.sandbox.tdRefreshEnvironmentPreview(b.sb.canvas, b.st);
@@ -5405,7 +5411,7 @@ async function runTests() {
 
     // (c) No payload days (pre-fetch / demo without hourly): the card falls
     //     back to the advisory seam unchanged (previous behavior).
-    const c = build('2026-08-07T17:00', 0.15);
+    const c = build(fxDay + 'T17:00', 0.15);
     c.sb.sandbox.window.__tdLastWeatherData = { temp: 39, _fetchedAt: Date.now() }; // no days
     c.sb.sandbox.tdRefreshEnvironmentPreview(c.sb.canvas, c.st);
     const htmlC = c.sb.canvas._innerHTML || '';
@@ -5439,8 +5445,14 @@ async function runTests() {
       sb.sandbox.window.InsightsWidgetAdvisories = { derive: function () { return []; } };
       return { sb, st };
     };
+    // Fixture day must be in the FUTURE: the past-day guard (user request:
+    // never report hazards for days already elapsed) filters any trip day
+    // before today, so the hardcoded 2026-08-07 fixture silently rendered
+    // no rows (and no score drop) once that date passed. Reuse
+    // FUTURE_START's date so the range tests stay meaningful forever.
+    const fxDay = FUTURE_START.slice(0, 10);
+    const dayBase = new Date(fxDay + 'T00:00:00').getTime();
     const mkWx = () => {
-      const dayBase = new Date(2026, 7, 7, 0, 0, 0).getTime();
       const dt = (h) => Math.floor((dayBase + h * 3600000) / 1000);
       return {
         temp: 30, wind: 9, _fetchedAt: Date.now(),
@@ -5467,7 +5479,7 @@ async function runTests() {
     //     top out at 30° (14:00) which is below the hike-severe line → no
     //     SEVERE heat row.
     const a = build('hike');
-    a.st.startDate = '2026-08-07T11:00';
+    a.st.startDate = fxDay + 'T11:00';
     a.st.durationDays = 0.21; // ~5h → ends 16:00
     a.sb.sandbox.window.__tdForecastOrigin = undefined;
     a.sb.sandbox.window.__tdLastWeatherData = mkWx();
@@ -5486,7 +5498,7 @@ async function runTests() {
     //     (direction of the canonical score drop is pinned in
     //     ActiveTripView Group 17-E — 34° mod now deducts −16).
     const b = build('hike');
-    b.st.startDate = '2026-08-07T11:00';
+    b.st.startDate = fxDay + 'T11:00';
     b.st.durationDays = 0.375; // 9h → ends 20:00
     b.sb.sandbox.window.__tdForecastOrigin = undefined;
     b.sb.sandbox.window.__tdLastWeatherData = mkWx();
@@ -5505,7 +5517,7 @@ async function runTests() {
     // (c) Same payload + extended range, but a WALK (low → severe 36°):
     //     the same 34° spike is NOT severe for a walker — stays MED.
     const c = build('walk');
-    c.st.startDate = '2026-08-07T11:00';
+    c.st.startDate = fxDay + 'T11:00';
     c.st.durationDays = 0.375;
     c.sb.sandbox.window.__tdForecastOrigin = undefined;
     c.sb.sandbox.window.__tdLastWeatherData = mkWx();
@@ -7521,9 +7533,19 @@ async function runTests() {
   await tester.group('Daylight reflects remaining time from trip start (after-sunset clamp)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // Load the canonical SkyDataService (the app shell does this app-wide)
+    // so the env card's sun times AND the moon-phase night marker resolve
+    // through the same single source of truth the real app uses — without
+    // it, tdComputeMoonPhase falls back to null and the marker stays 🌙.
+    const skySrc = fs.readFileSync(path.join(__dirname, '../services/SkyDataService.mjs'), 'utf8');
+    vm.runInContext(stripEsm(skySrc), sb.sandbox);
     runDesigner(sb);
 
-    // Aug 7 sun times: 05:39 (339m) → 20:31 (1231m); full day 14h 52m.
+    // Pure-helper fixtures use the retired lat-40 heuristic values
+    // (05:39/20:31, 14h 52m) because they test the helper MATH in
+    // isolation. The env-card expectations below use the CANONICAL
+    // SkyDataService math for the same date: 05:03 (303m) → 18:57 (1137m),
+    // full day 13h 54m, darkness at 21:44 = 7h 19m.
     const sun = { sunrise: 339, sunset: 1231 };
 
     // (a) Pure helper: remaining = sunset − max(start, sunrise), clamped ≥ 0.
@@ -7560,16 +7582,19 @@ async function runTests() {
     t.assert(sb.sandbox.tdFormatDarknessRemaining(sun, '2026-08-07T12:00') === '—',
       'daylight start → no darkness value');
 
-    // (c) Env card (Conditions Preview) reflects remaining daylight.
+    // (c) Env card (Conditions Preview) reflects remaining daylight — the
+    //     canonical SkyDataService sun times for Aug 7 (05:03/18:57) drive
+    //     the numbers, so darkness left at 21:44 is 7h 19m and the sunrise
+    //     row reads 05:03.
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     st.startDate = '2026-08-07T21:44';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const envDaylight = sb.canvas.querySelector('[data-bind="env-daylight"]');
-    t.assert(envDaylight && envDaylight.textContent === '7h 55m · until sunrise',
+    t.assert(envDaylight && envDaylight.textContent === '7h 19m · until sunrise',
       'env card: start after sunset → moon card shows darkness left (got: ' + (envDaylight && envDaylight.textContent) + ')');
     const envSunrise = sb.canvas.querySelector('[data-bind="env-sunrise"]');
-    t.assert(envSunrise && envSunrise.textContent === '05:39',
+    t.assert(envSunrise && envSunrise.textContent === '05:03',
       'env card: sunrise still shows the day sun-up (got: ' + (envSunrise && envSunrise.textContent) + ')');
     // Label element carries data-bind (the i18n pass strips data-i18n at
     // render, so the runtime label swap keys off the bind).
@@ -7593,7 +7618,7 @@ async function runTests() {
       'tdComputeSunTimes still yields sunrise/sunset minutes');
 
     // (e) Multi-day trips: a per-day context sub-line appears under the
-    //     remaining value ("≈ 14h 52m/day") so a night start doesn't read
+    //     remaining value ("≈ 13h 54m/day") so a night start doesn't read
     //     as "the whole trip is dark". Short trips (< 1 day) keep it hidden.
     st.durationDays = 2;
     st.startDate = '2026-08-07T21:44';
@@ -7601,9 +7626,9 @@ async function runTests() {
     const subEl = sb.canvas.querySelector('[data-bind="env-daylight-sub"]');
     t.assert(subEl !== null, 'env card: daylight sub-line element exists');
     t.assert(subEl && subEl.hidden === false, 'env card: sub-line visible for a 2-day trip');
-    t.assert(subEl && subEl.textContent === '≈ 14h 52m/day',
-      'env card: sub-line reads "≈ 14h 52m/day" (got: ' + (subEl && subEl.textContent) + ')');
-    t.assert(envDaylight && envDaylight.textContent === '7h 55m · until sunrise',
+    t.assert(subEl && subEl.textContent === '≈ 13h 54m/day',
+      'env card: sub-line reads "≈ 13h 54m/day" (got: ' + (subEl && subEl.textContent) + ')');
+    t.assert(envDaylight && envDaylight.textContent === '7h 19m · until sunrise',
       'env card: main value shows darkness left on the moon card');
     st.durationDays = 0.1;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);

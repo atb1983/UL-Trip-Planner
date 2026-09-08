@@ -593,14 +593,22 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     }
     // Same canonical temp grading the Forecast widget uses
     // (freezing/cold/mild/warm/hot) so the status row agrees with the
-    // forecast cards.
+    // forecast cards. The seam is the Forecast widget's own
+    // forecastTempGrade (window bridge); the inline fallback mirrors its
+    // thresholds so the bar never silently grades a 40°C day "mild" when
+    // the seam is missing (e.g. test sandboxes / partial plugin load).
     var gradeTemp = function (t) {
       try {
         if (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function') {
           return window.forecastTempGrade(t);
         }
       } catch (_) {}
-      return 'mild';
+      if (typeof t !== 'number' || !isFinite(t)) return 'mild';
+      if (t <= 0) return 'freezing';
+      if (t <= 10) return 'cold';
+      if (t <= 20) return 'mild';
+      if (t <= 30) return 'warm';
+      return 'hot';
     };
     tempHtml = '<span class="td-env-fresh-temp td-env-fresh-min ' + gradeTemp(lo) + '">' + lo + '°</span>'
       + '<span class="td-env-fresh-sep" aria-hidden="true">–</span>'
