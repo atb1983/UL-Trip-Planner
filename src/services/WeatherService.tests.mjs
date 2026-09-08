@@ -9,7 +9,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WeatherInteractor } from '../services/WeatherService.mjs';
+import { WeatherInteractor, createTtlCache, attachWeatherCachePersistence } from '../services/WeatherService.mjs';
 
 // Real environment provides APP_CONSTANTS globally; stub the slice we touch.
 globalThis.APP_CONSTANTS = { WEATHER: { CACHE_VERSION: 'vTEST', CACHE_TTL: 900 } };
@@ -43,6 +43,36 @@ test('demo (live+disabled) identical calls collapse into ONE provider fetch', ()
   WeatherInteractor.getWeatherData(loc, false, 'live', 'day', 0, 'gt18', 'clear');
   WeatherInteractor.getWeatherData(loc, false, 'live', 'day', 0, 'gt18', 'clear');
   assert.equal(getFetches(), 1, 'second identical demo call must hit cache, not re-fetch');
+});
+
+test('createTtlCache dump/load round-trips entries with their remaining TTL', () => {
+  const c = createTtlCache();
+  c.put('a', 'v1', 600);
+  c.put('b', 'v2');
+  const dump = c.dump();
+  assert.equal(dump.length, 2);
+  const c2 = createTtlCache();
+  c2.load(dump);
+  assert.equal(c2.get('a'), 'v1');
+  assert.equal(c2.get('b'), 'v2');
+});
+
+test('attachWeatherCachePersistence hydrates from + persists to the injected adapter (server restart fix)', () => {
+  let disk = null;
+  const c = createTtlCache();
+  const attached = attachWeatherCachePersistence(c, {
+    read: () => disk,
+    write: (json) => { disk = json; },
+  });
+  assert.equal(attached, true);
+  c.put('k', 'payload', 300);
+  assert.ok(typeof disk === 'string' && disk.includes('"k"'), 'put writes the snapshot through to the adapter');
+  // A fresh cache (simulated server restart) rehydrates from the snapshot.
+  const c2 = createTtlCache();
+  attachWeatherCachePersistence(c2, { read: () => disk, write: () => {} });
+  assert.equal(c2.get('k'), 'payload', 'restarted cache serves the persisted entry');
+  // Refuses to attach when the adapter is missing.
+  assert.equal(attachWeatherCachePersistence(createTtlCache(), {}), false, 'no adapter → stays in-memory (opt-in)');
 });
 
 test('mock mode is scenario-specific AND caches repeats (clear != extreme)', () => {

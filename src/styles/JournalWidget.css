@@ -3416,3 +3416,12 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   .jfc-day-cond { display: none; }
   .jfc-day-lbl { min-width: 40px; }
 }
+
+/* Per-day Briefing tabs (user request 2026-09): day pills above the Trip
+   Facts card narrow the Briefing tab to one day. Reuses the journal-tab
+   jfs-pill-btn styling; this variant wraps and sits snug above the cards. */
+.jfc-brief-pills {
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+}
+.jfc-brief-pills .jfs-pill-btn { flex: 0 1 auto; min-width: 44px; }

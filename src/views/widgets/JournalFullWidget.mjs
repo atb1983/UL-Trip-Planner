@@ -606,8 +606,26 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   return html;
 }
 
-function _jfBuildBriefingTab(trip, mp, dayData) {
+function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   mp = mp || {};
+  // Per-day tabs (user request 2026-09): the Briefing tab can be narrowed to
+  // ONE trip day via a day-pills row — the Forecast card then shows only that
+  // day's graded min/max, and Trip Facts gains that day's distance/duration +
+  // a per-day lunar phase. null (default) = all days (previous behaviour).
+  var _briefDayKeys = [];
+  if (trip) {
+    if (trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+      _briefDayKeys = Object.keys(trip.days);
+    } else if (Array.isArray(trip.days) && trip.days.length) {
+      for (var _bdki = 0; _bdki < trip.days.length; _bdki++) _briefDayKeys.push('D' + (_bdki + 1));
+    }
+  }
+  var _briefDayZero = _jfZeroBasedDayKeys(_briefDayKeys);
+  if (briefDayKey && _briefDayKeys.indexOf(briefDayKey) === -1) briefDayKey = null;
+  var _briefDayData = null;
+  if (briefDayKey && trip && trip.days && typeof trip.days === 'object') {
+    _briefDayData = trip.days[briefDayKey] || null;
+  }
   var origin = mp.origin || trip.origin || mp.cityInput || trip.locationName || trip.location || '';
   origin = _jfCoordLabel(origin) || origin;
   var dest = mp.destination || mp.dest || '';
@@ -733,6 +751,21 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
   }
 
   var html = '';
+  // Day-pills row (per-day tabs, user request 2026-09): narrow the Briefing
+  // tab to ONE day — the forecast card then shows only that day, and a Day
+  // Detail card adds that day's distance/duration/lunar. "All" (default)
+  // keeps the full multi-day view.
+  if (_briefDayKeys.length > 1) {
+    var _bpills = '<div class="jfs-day-pills jfc-brief-pills" role="group" aria-label="Briefing day tabs">';
+    var _bAllAct = !briefDayKey ? ' active' : '';
+    _bpills += '<button type="button" class="jfs-pill-btn' + _bAllAct + '" data-jfd-bday="__all">All</button>';
+    for (var _pi = 0; _pi < _briefDayKeys.length; _pi++) {
+      var _pk = _briefDayKeys[_pi];
+      _bpills += '<button type="button" class="jfs-pill-btn' + (_pk === briefDayKey ? ' active' : '') + '" data-jfd-bday="' + _esc(_pk) + '">' + _esc(_jfDayLabel(_pk, _briefDayZero)) + '</button>';
+    }
+    _bpills += '</div>';
+    html += _bpills;
+  }
   html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 Trip Facts</span>' + scoreHtml + '</div>'
     + '<div class="jfd-row"><span class="jfd-lbl">🏷️ Activity</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">📍 Route</span><span class="jfd-val">' + _esc([origin, dest].filter(Boolean).join(' → ') || '—') + '</span></div>'
@@ -743,6 +776,41 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
     + '<div class="jfd-row"><span class="jfd-lbl">⏱️ Duration</span><span class="jfd-val">' + _esc(duration || '—') + '</span></div>'
     + lunarRow
     + '</div>';
+
+  // Per-day tab facts (user request 2026-09): when the Briefing tab is
+  // narrowed to one day, Trip Facts gains a Day Detail card with THAT day's
+  // own distance/duration and a per-day lunar phase (computed from the
+  // trip start + day offset — the archive only stores one lunar snapshot).
+  if (briefDayKey && _briefDayData && typeof _briefDayData === 'object') {
+    var _bdDist = (_briefDayData.distance != null && _briefDayData.distance !== '')
+      ? _briefDayData.distance : (_briefDayData.km != null ? _briefDayData.km : null);
+    var _bdMove = (_briefDayData.movingTime != null && _briefDayData.movingTime !== '')
+      ? _briefDayData.movingTime : (_briefDayData.duration != null ? _briefDayData.duration : null);
+    var _bdLunar = '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.atComputeLunarPhase === 'function' && mp.startDate) {
+        var _bdIdx = _briefDayKeys.indexOf(briefDayKey);
+        var _bdStart = new Date(mp.startDate);
+        if (!isNaN(_bdStart.getTime()) && _bdIdx > 0) {
+          _bdStart.setDate(_bdStart.getDate() + _bdIdx);
+          var _bdMoon = window.atComputeLunarPhase({ startDate: _bdStart.toISOString() });
+          if (_bdMoon && (_bdMoon.phaseName || _bdMoon.illumination != null)) {
+            _bdLunar = ' · 🌙 ' + _esc(_bdMoon.phaseName || 'Moon')
+              + (_bdMoon.illumination != null ? ' ' + _bdMoon.illumination + '%' : '');
+          }
+        }
+      }
+    } catch (_) { /* best-effort */ }
+    if (_bdDist != null || _bdMove != null || _bdLunar) {
+      var _bdVal = (_bdDist != null ? '📏 ' + _esc(String(_bdDist)) + ' km' : '')
+        + (_bdDist != null && _bdMove != null ? ' · ' : '')
+        + (_bdMove != null ? '⏱️ ' + _esc(String(_bdMove)) + ' h' : '')
+        + (_bdLunar || '');
+      html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">📅 Day Detail</span><span class="jfd-chip">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span></div>'
+        + '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfDayLabel(briefDayKey, _briefDayZero)) + '</span><span class="jfd-val">' + _bdVal + '</span></div>'
+        + '</div>';
+    }
+  }
 
   if (wpList.length) {
     html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🧭 Route &amp; Waypoints</span><span class="jfd-chip">' + wpList.length + ' points</span></div>'
@@ -813,6 +881,38 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
     } else if (_insBody) {
       _insBody += '<div class="jfd-row"><span class="jfd-lbl">🚩 Serious hazards</span><span class="jfd-val">None flagged</span></div>';
     }
+    // PAST hazards (user request 2026-09): hazards the user actually
+    // experienced. Read from the archived trip when a producer stores them
+    // (trip.pastHazards / trip.hazardsEncountered, or per-day hazards in
+    // trip.days[Dn].hazards) — never fabricated when absent.
+    var _pastHaz = [];
+    if (trip && Array.isArray(trip.pastHazards) && trip.pastHazards.length) _pastHaz = trip.pastHazards;
+    else if (trip && Array.isArray(trip.hazardsEncountered) && trip.hazardsEncountered.length) _pastHaz = trip.hazardsEncountered;
+    if (!_pastHaz.length && trip && trip.days && typeof trip.days === 'object') {
+      for (var _phk in trip.days) {
+        var _phd = trip.days[_phk];
+        if (_phd && Array.isArray(_phd.hazards) && _phd.hazards.length) {
+          for (var _phi = 0; _phi < _phd.hazards.length; _phi++) {
+            var _ph = _phd.hazards[_phi];
+            if (!_ph) continue;
+            _pastHaz.push({
+              day: _phk,
+              label: (typeof _ph === 'string' ? _ph : (_ph.label || _ph.name || _ph.title || '')),
+              icon: (_ph && _ph.icon) || '🚩'
+            });
+          }
+        }
+      }
+    }
+    if (_pastHaz.length) {
+      var _pastHtml = '';
+      for (var _pai = 0; _pai < _pastHaz.length; _pai++) {
+        var _pa = _pastHaz[_pai] || {};
+        _pastHtml += '<div class="jfd-adv jfd-adv-high"><span class="jfd-adv-ico">' + _esc(_pa.icon || '🚩') + '</span><span>' + _esc(_pa.label || '')
+          + (_pa.day ? ' <em style="opacity:0.6;font-style:normal;">(' + _esc(String(_pa.day)) + ')</em>' : '') + '</span></div>';
+      }
+      _insBody += '<div class="jfd-adv-list" style="margin-top:4px;">' + _pastHtml + '</div>';
+    }
     html += _collapsibleCard('insight', '🚩 Trip Insight', _insScore != null ? _insScore + '/100' : 'Overview', _insBody);
   }
 
@@ -859,13 +959,10 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
   // row now shows BOTH bounds as colour-graded temperature chips plus the
   // condition icon (user request: min/max with color grading + icons).
   if (_briefPluginOn('weather')) {
-    var _fcKeys = [];
-    if (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
-      _fcKeys = Object.keys(trip.days);
-    } else if (trip && Array.isArray(trip.days)) {
-      for (var _fd = 0; _fd < trip.days.length; _fd++) _fcKeys.push('D' + (_fd + 1));
-    }
+    var _fcKeys = _briefDayKeys.slice();
     var _fcZero = _jfZeroBasedDayKeys(_fcKeys);
+    // Per-day tab: only the selected day's forecast renders.
+    if (briefDayKey) _fcKeys = [briefDayKey];
     var _fcBody = '';
     var _fcCount = 0;
     for (var _fk = 0; _fk < _fcKeys.length; _fk++) {
@@ -1323,7 +1420,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // render their own content instead.
       (isHistorical ? _jfTabBarHtml(activeTab, _jrnOn, _gearOn) : '') +
       (isHistorical && activeTab !== 'journal'
-        ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData))
+        ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null))
         : (dayPillsHtml +
 
       // Stats strip (user request): a compact at-a-glance row above the day
@@ -1524,6 +1621,25 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         });
       }
     })(pillBtns[pb]);
+  }
+
+  // Per-day Briefing tabs (user request 2026-09): the Briefing tab's day
+  // pills remount with a dedicated briefDay prop (independent of the
+  // journal tab's activeDay) — the forecast card narrows to that day and a
+  // Day Detail card adds that day's distance/duration/lunar. "__all" (or
+  // no prop) returns to the full multi-day view.
+  var bdayBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfd-bday]') : [];
+  for (var bb = 0; bb < bdayBtns.length; bb++) {
+    (function (btn) {
+      if (btn && btn.addEventListener) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-jfd-bday');
+          var next = Object.assign({}, props, { tab: props.tab || 'briefing' });
+          next.briefDay = target || null;
+          mountJournalFull(slotEl, next);
+        });
+      }
+    })(bdayBtns[bb]);
   }
 
   // Collapsible read-only sections (user request): tapping a section head

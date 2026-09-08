@@ -25,8 +25,61 @@ export function createTtlCache() {
     get(k) { const e = store.get(k); if (!e) return null; if (e.expiry && Date.now() > e.expiry) { store.delete(k); return null; } return e.value; },
     put(k, v, ttl = 0) { store.set(k, { value: v, expiry: ttl > 0 ? Date.now() + (ttl * 1000) : 0 }); },
     delete(k) { store.delete(k); },
-    clear() { store.clear(); }
+    clear() { store.clear(); },
+    // Serialisable snapshot for restart-persistent caches (server only,
+    // opt-in via attachWeatherCachePersistence). Entries are
+    // [key, value, remainingTtlSeconds] rows so a reload can restore them
+    // with their original remaining lifetime.
+    dump() {
+      const out = [];
+      store.forEach((e, k) => {
+        const remaining = e.expiry ? Math.max(0, Math.round((e.expiry - Date.now()) / 1000)) : 0;
+        out.push([k, e.value, remaining]);
+      });
+      return out;
+    },
+    load(entries) {
+      if (!Array.isArray(entries)) return;
+      for (let i = 0; i < entries.length; i++) {
+        const row = entries[i];
+        if (!Array.isArray(row) || row.length < 2) continue;
+        const ttl = (typeof row[2] === 'number' && row[2] > 0) ? row[2] : 0;
+        store.set(String(row[0]), { value: row[1], expiry: ttl > 0 ? Date.now() + (ttl * 1000) : 0 });
+      }
+    }
   };
+}
+
+/**
+ * Opt-in restart-persistent cache (server only). The server's WeatherService
+ * instance cache is in-memory, so a server restart cold-caches every forecast
+ * (user report: after restarting the server the active trip showed no
+ * forecast). This wires a TTL cache to a caller-provided { read, write }
+ * adapter (the caller owns the fs surface — this shared module never imports
+ * fs, so the browser path is unchanged). Writes are coalesced by the caller's
+ * adapter if desired; the default here writes on every put.
+ *
+ * Privacy: cached payloads can embed raw coordinates — persistence is ONLY
+ * active when the caller opts in (server env WEATHER_CACHE_FILE).
+ */
+export function attachWeatherCachePersistence(cache, { read, write }) {
+  if (!cache || typeof cache.dump !== 'function' || typeof cache.load !== 'function') return false;
+  if (typeof read !== 'function' || typeof write !== 'function') return false;
+  try {
+    const raw = read();
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      cache.load(parsed);
+    }
+    const origPut = cache.put.bind(cache);
+    cache.put = function (k, v, ttl) {
+      origPut(k, v, ttl);
+      try { write(JSON.stringify(cache.dump())); } catch (_) { /* persistence is best-effort */ }
+    };
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 // Weather data refresh interval (seconds) — user-configurable in the Weather
