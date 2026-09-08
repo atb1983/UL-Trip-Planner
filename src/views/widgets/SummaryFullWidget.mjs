@@ -110,7 +110,16 @@
         }
       });
     }
-    var _route = Array.isArray(mp.route) ? mp.route : (Array.isArray(mp.waypoints) ? mp.waypoints : (Array.isArray(mp.stops) ? mp.stops : (Array.isArray(mp.routePoints) ? mp.routePoints : null)));
+    // Canonical route shape: the designer stores draft.route.waypoints
+    // (and draft.routeId); archived entries may repeat it under mp.route /
+    // mp.waypoints. Unwrap the nested waypoints array so the waypoint-count
+    // chip reflects the real route (user report: the chip stayed empty).
+    var _route = null;
+    if (mp.route && typeof mp.route === 'object' && !Array.isArray(mp.route) && Array.isArray(mp.route.waypoints)) _route = mp.route.waypoints;
+    else if (Array.isArray(mp.route)) _route = mp.route;
+    else if (Array.isArray(mp.waypoints)) _route = mp.waypoints;
+    else if (Array.isArray(mp.stops)) _route = mp.stops;
+    else if (Array.isArray(mp.routePoints)) _route = mp.routePoints;
     return {
       archived: true,
       name: firstVal(['name', 'title']),
@@ -383,15 +392,24 @@
       // Trip header card (user request): the summary panel is the trip's
       // single-pane overview — name, description, cover photo, tags,
       // destination, route/waypoints, weather, pitch, journal count.
-      '.sf-hero-card { }' +
-      '.sf-hero-photo { width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,0.12);margin-bottom:12px;display:block;background:#0f172a; }' +
+      // Trip header (polished): full-bleed photo banner with a bottom scrim
+      // so the overlaid trip name/destination stay readable on ANY photo;
+      // chips wrap on narrow panels and never clip mid-chip.
+      '.sf-hero-card { padding:0; }' +
+      '.sf-hero-card .sf-hero-inner { padding:16px; }' +
+      '.sf-hero-banner { position:relative; height:132px; overflow:hidden; border-radius:16px 16px 0 0; background:#0f172a; }' +
+      '.sf-hero-banner img { width:100%; height:100%; object-fit:cover; display:block; }' +
+      '.sf-hero-banner::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(2,6,23,0.05) 30%, rgba(2,6,23,0.82) 100%); }' +
+      '.sf-hero-banner-text { position:absolute; left:16px; right:16px; bottom:12px; z-index:1; }' +
+      '.sf-hero-banner-name { font-family:var(--font-display,"Sora",sans-serif);font-weight:900;font-size:16px;color:#fff;line-height:1.25;text-shadow:0 1px 10px rgba(0,0,0,0.65); }' +
+      '.sf-hero-banner-dest { font-size:10.5px;font-weight:700;color:#7dd3fc;letter-spacing:0.3px;margin-top:2px;text-shadow:0 1px 8px rgba(0,0,0,0.7); }' +
       '.sf-hero-name { font-family:var(--font-display,"Sora",sans-serif);font-weight:900;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:4px; }' +
       '.sf-hero-desc { font-size:11px;line-height:1.55;color:var(--text-secondary,#94a3b8);margin-bottom:8px;max-height:66px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical; }' +
       '.sf-hero-dest { font-size:10.5px;font-weight:700;color:var(--accent,#06b6d4);letter-spacing:0.3px;margin-bottom:8px; }' +
       '.sf-hero-tags { display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px; }' +
       '.sf-hero-tag { font-size:8.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:rgba(99,102,241,0.15);color:#a5b4fc;border:1px solid rgba(99,102,241,0.3);letter-spacing:0.3px; }' +
       '.sf-hero-chips { display:flex;flex-wrap:wrap;gap:6px; }' +
-      '.sf-hero-chip { display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8); }' +
+      '.sf-hero-chip { display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis; }' +
       '.sf-hero-chip b { color:var(--text-primary,#f8fafc);font-weight:800; }';
 
     var styleEl = document.createElement('style');
@@ -780,19 +798,42 @@
     var dest = String(draft.destination || '').trim();
     var photoUrl = _safeHttpUrl(draft.photoUrl);
     var tags = Array.isArray(draft.tags) ? draft.tags : [];
-    var route = Array.isArray(draft.route) ? draft.route : [];
+    // Accept both the raw waypoint array and the canonical { waypoints }
+    // container the trip designer writes (draft.route.waypoints).
+    var route = Array.isArray(draft.route) ? draft.route
+      : (draft.route && typeof draft.route === 'object' && Array.isArray(draft.route.waypoints) ? draft.route.waypoints
+        : (Array.isArray(draft.waypoints) ? draft.waypoints : []));
     var jdays = draft.journalDays && typeof draft.journalDays === 'object' ? Object.keys(draft.journalDays) : [];
 
     if (!name && !desc && !dest && !photoUrl && !tags.length && !route.length && !jdays.length && !draft.weather && !draft.pitch) {
       return '';
     }
 
-    var photoHtml = photoUrl
-      ? '<img class="sf-hero-photo" src="' + _esc(photoUrl) + '" alt="' + _esc(name || _t('widget.tripStats.yourTrip', 'Your trip')) + '" />'
-      : '';
-    var nameHtml = name ? '<div class="sf-hero-name">' + _esc(name) + '</div>' : '';
+    // With a cover photo the card opens with a full-bleed banner and the
+    // trip name + destination overlaid on the photo (scrim-guaranteed
+    // contrast). Without one, the name/destination render as plain text
+    // inside the card body. The rest (desc/tags/chips) always sits below.
+    var photoHtml = '';
+    var nameHtml = '';
+    var destHtml = '';
+    if (photoUrl) {
+      // A11y (review follow-up): when the name/destination overlay carries
+      // the primary information, the photo is decorative (alt="") and the
+      // overlay text is the accessible content — no duplicated name for
+      // screen readers. Without an overlay, the img keeps a real alt.
+      var overlayText = (name ? name : '') + (dest ? ' ' + dest : '');
+      photoHtml = '<div class="sf-hero-banner">' +
+        '<img src="' + _esc(photoUrl) + '" alt="' + (overlayText ? '' : _esc(name || _t('widget.tripStats.yourTrip', 'Your trip'))) + '" />' +
+        '<div class="sf-hero-banner-text">' +
+          (name ? '<div class="sf-hero-banner-name">' + _esc(name) + '</div>' : '') +
+          (dest ? '<div class="sf-hero-banner-dest">📍 ' + _esc(dest) + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    } else {
+      nameHtml = name ? '<div class="sf-hero-name">' + _esc(name) + '</div>' : '';
+      destHtml = dest ? '<div class="sf-hero-dest">📍 ' + _esc(dest) + '</div>' : '';
+    }
     var descHtml = desc ? '<div class="sf-hero-desc">' + _esc(desc) + '</div>' : '';
-    var destHtml = dest ? '<div class="sf-hero-dest">📍 ' + _esc(dest) + '</div>' : '';
 
     var tagsHtml = '';
     if (tags.length) {
@@ -831,7 +872,8 @@
     if (!photoHtml && !nameHtml && !descHtml && !destHtml && !tagsHtml && !chipsHtml) return '';
 
     return '<div class="sf-card sf-hero-card" style="--sf-acc:var(--accent,#06b6d4);">' +
-      photoHtml + nameHtml + descHtml + destHtml + tagsHtml + chipsHtml +
+      photoHtml +
+      '<div class="sf-hero-inner">' + nameHtml + descHtml + destHtml + tagsHtml + chipsHtml + '</div>' +
       '</div>';
   }
 

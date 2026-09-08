@@ -75,6 +75,7 @@ var I18N_DICT = {
     sec8Toc: '8. Gear Delta',
     sec9Toc: '9. Hydration',
     sec10Toc: '10. Pitch & Camp',
+    sec11Toc: '11. Hazards',
     sec1Title: 'Vibe, Energy & Sleep',
     sec2Title: 'Activity & Movement',
     sec3Title: 'Trail Moments Timeline',
@@ -85,6 +86,10 @@ var I18N_DICT = {
     sec8Title: 'Gear: Plan vs Actual Delta',
     sec9Title: 'Hydration & Springs',
     sec10Title: 'Pitch & Camp Comfort',
+    sec11Title: 'Hazards Encountered',
+    hazardsPlaceholder: 'Hazard (e.g. lightning, river crossing, ice)...',
+    hazardsAdd: '+ Add',
+    hazardsEmpty: 'No hazards logged. Tap a chip above or add your own.',
     pitchGroundLbl: 'Ground',
     pitchWindLbl: 'Wind Shelter',
     pitchNoiseLbl: 'Quiet',
@@ -125,6 +130,7 @@ var I18N_DICT = {
     sec8Toc: '8. Diferencia de Peso',
     sec9Toc: '9. Hidratación',
     sec10Toc: '10. Campamento y Confort',
+    sec11Toc: '11. Peligros',
     sec1Title: 'Estado de Ánimo y Sueño',
     sec2Title: 'Actividad y Movimiento',
     sec3Title: 'Línea de Tiempo de Momentos',
@@ -135,6 +141,10 @@ var I18N_DICT = {
     sec8Title: 'Equipo: Diferencia de Peso',
     sec9Title: 'Hidratación y Fuentes',
     sec10Title: 'Campamento y Confort',
+    sec11Title: 'Peligros Encontrados',
+    hazardsPlaceholder: 'Peligro (p. ej. tormenta, cruce de río, hielo)...',
+    hazardsAdd: '+ Añadir',
+    hazardsEmpty: 'No se registraron peligros. Toca un chip o añade uno propio.',
     pitchGroundLbl: 'Terreno',
     pitchWindLbl: 'Resguardo',
     pitchNoiseLbl: 'Tranquilidad',
@@ -207,7 +217,8 @@ function _createEmptyDay(dayKey, title) {
     pitchGround: '',
     pitchWind: '',
     pitchNoise: '',
-    pitchSleep: ''
+    pitchSleep: '',
+    hazards: []
   };
 }
 
@@ -586,6 +597,72 @@ function _pitchMarkup(dayData, dict) {
 function _pitchNavAnchor(dict) {
   return '<a href="#sec-10" class="jw-toc-link"><span class="dot" style="color:var(--text-secondary); background:var(--text-secondary)"></span><span>' + _esc(dict.sec10Toc) + '</span></a>';
 }
+
+// Common outdoor hazards offered as one-tap chips in the hazards section
+// (icon + label; stored as strings in dayData.hazards).
+var HAZARD_PRESETS = [
+  { icon: '⚡', label: 'Lightning' },
+  { icon: '🌊', label: 'River crossing' },
+  { icon: '🧊', label: 'Ice & snow' },
+  { icon: '🪨', label: 'Rockfall' },
+  { icon: '🌪️', label: 'High winds' },
+  { icon: '🥵', label: 'Heat' },
+  { icon: '🧗', label: 'Exposure' },
+  { icon: '🐍', label: 'Wildlife' },
+  { icon: '💧', label: 'No water' },
+  { icon: '🦟', label: 'Insects' }
+];
+
+function _hazardsNavAnchor(dict) {
+  return '<a href="#sec-11" class="jw-toc-link"><span class="dot" style="color:var(--critical,#ef4444); background:var(--critical,#ef4444)"></span><span>' + _esc(dict.sec11Toc) + '</span></a>';
+}
+
+// Hazards Encountered section (user request 2026-09): one-tap hazard chips
+// + a free-text add, stored as strings in dayData.hazards. The archived trip
+// embeds journal days (atComposeArchiveEntry attaches logEntry.days), so
+// these flow into Trip Details' past-hazards section automatically.
+function _hazardsMarkup(dayData, dict) {
+  dayData = dayData || {};
+  var hazards = Array.isArray(dayData.hazards) ? dayData.hazards : [];
+  var chipsHtml = '';
+  for (var h = 0; h < HAZARD_PRESETS.length; h++) {
+    var hp = HAZARD_PRESETS[h];
+    var active = hazards.indexOf(hp.label) !== -1;
+    chipsHtml += '<button type="button" class="jw-hazard-chip' + (active ? ' active' : '') + '" data-hazard-preset="' + _esc(hp.label) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+      '<span class="pill-emo" aria-hidden="true">' + hp.icon + '</span>' + _esc(hp.label) + '</button>';
+  }
+  var listHtml = '';
+  if (hazards.length === 0) {
+    listHtml = '<div id="jw-hazards-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(dict.hazardsEmpty) + '</div>';
+  } else {
+    for (var hi = 0; hi < hazards.length; hi++) {
+      listHtml += '<div class="jw-hazard-item" data-hazard-row="' + _esc(String(hazards[hi])) + '">' +
+        '<span>🚩</span>' +
+        '<span style="flex:1;">' + _esc(String(hazards[hi])) + '</span>' +
+        '<button type="button" class="moment-del-btn" data-hazard-del="' + _esc(String(hazards[hi])) + '" title="Remove hazard" aria-label="Remove hazard">✕</button>' +
+        '</div>';
+    }
+  }
+  return '<article class="jcard expandable tint-11-red" id="sec-11" data-sec-key="hazards">' +
+    '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+      '<div class="jcard-head-left">' +
+        '<span class="sec-num">11</span><span class="icon">🚩</span><h3>' + _esc(dict.sec11Title) + '</h3>' +
+      '</div>' +
+      '<span class="badge ' + (hazards.length ? 'done' : '') + '" id="jw-hazards-badge">' + (hazards.length ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+      '<span class="chevron" aria-hidden="true">▾</span>' +
+    '</div>' +
+    '<div class="jcard-body">' +
+      '<div class="jw-hazard-chips" id="jw-hazard-chips">' + chipsHtml + '</div>' +
+      '<div id="jw-hazards-list">' + listHtml + '</div>' +
+      '<div class="jw-custom-moment-bar">' +
+        '<input type="text" id="custom-hazard-input" class="jw-custom-moment-input" placeholder="' + _esc(dict.hazardsPlaceholder) + '" />' +
+        '<button type="button" id="custom-hazard-add-btn" class="jw-custom-moment-btn">' + _esc(dict.hazardsAdd) + '</button>' +
+      '</div>' +
+    '</div>' +
+    '<button type="button" class="note-toggle-btn" data-note="n11" title="Add note" aria-label="Add note">+</button>' +
+    '<div class="note-drawer" id="n11"><textarea id="jw-hazards-notes" placeholder="Hazard details / how you handled it…">' + _esc(dayData.hazardsNotes || '') + '</textarea></div>' +
+    '</article>';
+}
 function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayData) {
   var tripName = state.tripName || (dict.widgetTitle || 'Trail Journal');
   var ratingVal = Number(dayData.rating) || 5;
@@ -876,6 +953,10 @@ function _exportJournalText(state, activeDayKey, dict) {
     lines.push('Tags:');
     d.tags.forEach(function(t){ lines.push('  - #' + t); });
   }
+  if (Array.isArray(d.hazards) && d.hazards.length > 0) {
+    lines.push('Hazards:');
+    d.hazards.forEach(function(h){ lines.push('  - 🚩 ' + h); });
+  }
   return lines.join('\n') + '\n';
 }
 
@@ -1021,6 +1102,7 @@ function mountJournalWidget(slotEl, props) {
         '<a href="#sec-8" class="jw-toc-link ' + (deltaVal ? 'warn' : '') + '"><span class="dot" style="color:var(--td-chroma-8); background:var(--td-chroma-8)"></span><span>' + _esc(dict.sec8Toc) + '</span></a>' +
         '<a href="#sec-9" class="jw-toc-link ' + (waterNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-9); background:var(--td-chroma-9)"></span><span>' + _esc(dict.sec9Toc) + '</span></a>' +
         _pitchNavAnchor(dict) +
+        _hazardsNavAnchor(dict) +
       '</nav>');
 
   // 1-Tap chips derived from the trip's properties (activity / overnight /
@@ -1441,6 +1523,7 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
         _pitchMarkup(dayData, dict) +
+        _hazardsMarkup(dayData, dict) +
 
         finishStripHtml +
 
@@ -1533,6 +1616,7 @@ function mountJournalWidget(slotEl, props) {
     setBadge('story', !!((live.notes && String(live.notes).trim()) || (Array.isArray(live.tags) && live.tags.length > 0)));
     setBadge('weather', !!(live.actualCondition || live.weatherNotes || live.actualMinTemp || live.actualMaxTemp));
     setBadge('hydration', !!(_formatNumber(live.waterConsumed) != null || _formatNumber(live.electrolytes) != null || _formatNumber(live.nutritionCalories) != null || _formatNumber(live.nutritionProtein) != null || _formatNumber(live.nutritionFoodKg) != null || live.hydrationNotes));
+    setBadge('hazards', !!(Array.isArray(live.hazards) && live.hazards.length));
   }
 
   function _notifyCompanionUpdate() {
@@ -1884,6 +1968,109 @@ function mountJournalWidget(slotEl, props) {
   if (pitchNotesTa) {
     pitchNotesTa.addEventListener('input', function () {
       dayData.pitchNotes = this.value;
+      _saveState(state);
+      _notifyCompanionUpdate();
+    });
+  }
+
+  // Hazards (user request 2026-09): one-tap preset chips toggle hazards on
+  // the day, a free-text add accepts custom ones, and rows can be removed.
+  // Stored as strings in dayData.hazards → archived into Trip Details'
+  // past-hazards section via the embedded journal days.
+  function _syncHazardsBadge() {
+    var n = Array.isArray(dayData.hazards) ? dayData.hazards.length : 0;
+    var hBadge = slotEl.querySelector('#jw-hazards-badge');
+    if (hBadge) {
+      hBadge.textContent = n ? dict.done : dict.notSet;
+      hBadge.className = 'badge ' + (n ? 'done' : '');
+    }
+  }
+  function _renderHazardsList() {
+    var box = slotEl.querySelector('#jw-hazards-list');
+    if (!box) return;
+    var arr = Array.isArray(dayData.hazards) ? dayData.hazards : [];
+    if (arr.length === 0) {
+      box.innerHTML = '<div id="jw-hazards-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(dict.hazardsEmpty) + '</div>';
+    } else {
+      box.innerHTML = '';
+      for (var hz = 0; hz < arr.length; hz++) {
+        var row = document.createElement('div');
+        row.className = 'jw-hazard-item';
+        row.setAttribute('data-hazard-row', _esc(String(arr[hz])));
+        var icon = document.createElement('span');
+        icon.textContent = '🚩';
+        var lbl = document.createElement('span');
+        lbl.style.flex = '1';
+        lbl.textContent = String(arr[hz]);
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'moment-del-btn';
+        del.setAttribute('data-hazard-del', _esc(String(arr[hz])));
+        del.title = 'Remove hazard';
+        del.setAttribute('aria-label', 'Remove hazard');
+        del.textContent = '✕';
+        row.appendChild(icon); row.appendChild(lbl); row.appendChild(del);
+        box.appendChild(row);
+      }
+    }
+    _syncHazardsBadge();
+  }
+  var hazardChipsBox = slotEl.querySelector('#jw-hazard-chips');
+  if (hazardChipsBox) {
+    hazardChipsBox.addEventListener('click', function (e) {
+      var chip = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-hazard-preset]') : null;
+      if (!chip) return;
+      var label = chip.getAttribute('data-hazard-preset');
+      if (!label) return;
+      if (!Array.isArray(dayData.hazards)) dayData.hazards = [];
+      var idx = dayData.hazards.indexOf(label);
+      if (idx === -1) dayData.hazards.push(label); else dayData.hazards.splice(idx, 1);
+      chip.classList[idx === -1 ? 'add' : 'remove']('active');
+      chip.setAttribute('aria-pressed', idx === -1 ? 'true' : 'false');
+      _saveState(state);
+      _renderHazardsList();
+      _notifyCompanionUpdate();
+    });
+  }
+  var hazardListBox = slotEl.querySelector('#jw-hazards-list');
+  if (hazardListBox) {
+    hazardListBox.addEventListener('click', function (e) {
+      var del = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-hazard-del]') : null;
+      if (!del) return;
+      var label = del.getAttribute('data-hazard-del');
+      if (!Array.isArray(dayData.hazards)) return;
+      dayData.hazards = dayData.hazards.filter(function (h) { return String(h) !== label; });
+      var chip = hazardChipsBox && hazardChipsBox.querySelector('[data-hazard-preset="' + label + '"]');
+      if (chip) { chip.classList.remove('active'); chip.setAttribute('aria-pressed', 'false'); }
+      _saveState(state);
+      _renderHazardsList();
+      _notifyCompanionUpdate();
+    });
+  }
+  var customHazInput = slotEl.querySelector('#custom-hazard-input');
+  var customHazBtn = slotEl.querySelector('#custom-hazard-add-btn');
+  if (customHazBtn && customHazInput) {
+    var doAddHazard = function () {
+      var val = customHazInput.value.trim();
+      if (!val) return;
+      if (!Array.isArray(dayData.hazards)) dayData.hazards = [];
+      if (dayData.hazards.indexOf(val) === -1) dayData.hazards.push(val);
+      customHazInput.value = '';
+      var chip = hazardChipsBox && hazardChipsBox.querySelector('[data-hazard-preset="' + val + '"]');
+      if (chip) { chip.classList.add('active'); chip.setAttribute('aria-pressed', 'true'); }
+      _saveState(state);
+      _renderHazardsList();
+      _notifyCompanionUpdate();
+    };
+    customHazBtn.addEventListener('click', doAddHazard);
+    customHazInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') doAddHazard();
+    });
+  }
+  var hazardsNotesTa = slotEl.querySelector('#jw-hazards-notes');
+  if (hazardsNotesTa) {
+    hazardsNotesTa.addEventListener('input', function () {
+      dayData.hazardsNotes = this.value;
       _saveState(state);
       _notifyCompanionUpdate();
     });

@@ -102,6 +102,17 @@ async function runTests() {
     // no Complete Trip confirm exists in this module anymore).
     t.assert(mjsSrc.indexOf("else if (typeof window.globalShowConfirmDialogV2 === 'function')") !== -1 &&
       mjsSrc.indexOf('title: \'Delete Trip\'') !== -1, 'the Delete Trip confirm falls back to globalShowConfirmDialogV2 (no silent skip)');
+    // Composed trip-pack export (user request 2026-09): the summary Export
+    // PDF composes summary + journal + gear + pitch pages via the shared
+    // PrintExport.openTripPackPdf; the journal editor/companion keep their
+    // journal-only export (_jfExportJournalPdf) as the journal plugin's own.
+    t.assert(/function _jfExportTripPackPdf/.test(mjsSrc) && /_jfPackMission/.test(mjsSrc),
+      'summary export builds a composed trip-pack (mission + journal + gear + pitch)');
+    t.assert(mjsSrc.indexOf('window.PrintExport.openTripPackPdf') !== -1
+      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: payload, gear: gear, pitch: pitch })') !== -1,
+      'composed export passes journal + gear + pitch to the shared pack renderer');
+    t.assert(mjsSrc.indexOf('_jfExportJournalPdf(state, trip)') !== -1 && mjsSrc.indexOf('openJournalPdf') !== -1,
+      'journal-only export retained as the journal plugin\'s own PDF path');
   });
 
   await tester.group('journal plugin disabled → companion renders nothing', (t) => {

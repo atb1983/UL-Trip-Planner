@@ -2,7 +2,6 @@
 <span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" data-collapse-label="Collapse widget" data-expand-label="Expand widget" aria-label="Expand widget" title="Expand widget">▾</button></span>
 
 
-- export PDF . we are missing the name of the trip, description of the trip, and cover photo (link), tags. pitch & camp confort is missing too 
 
 - convert id="atf-pane-quicklog" to a card and move it above class="atf-notes-host"
 
@@ -11,4 +10,43 @@
         <span class="ha-tool-name">Journal</span>
         <span class="ha-tool-status" data-bind="at-hero-journal-status">4 entries · 34%</span>
       </button>
-      
+
+
+- <input type="range" class="pg-drawer-range" data-pg-rotate="" min="0" max="359" step="1" value="40" aria-label="Manual tent heading"> this seems to work but hte class="pg-canvas-svg pg-drawer-svg" is not updated
+
+- trip details, we need to add tabs with the days so we cna see each day´s forecat, pitch, lunar, duration, distance etc 
+
+class="drawer-section-card forecast jfs-collapsible" this is good but we are still missing the min and max temperature per each day. we need color grading and icons
+
+- class="drawer-section-card pitch jfs-collapsible" this is good but we are mising hte best time to camp. weather conditions could be more condesed in 1 or 2 lines  instead of so many rows. 
+
+- section with the past hazards 
+- delete trip only can be visible from the trip history items details. we don´t want to delete trip from the active trip while just showing the summary in hte confirmation button
+
+id="slot-journal-at" this is good but it should count as a widget. in the focus section, right now I see id="ov-focus-empty" even when we are seeing the slot-journal-at
+
+- class="at-side-panel at-side-briefing" summary scenario, we show some important stats and info about the trip, can we audit it just in case . make sure we do not duplicate data. and that the trip stats is a good companion for the trip´s summary´s widget.
+
+- trip summary widget do nto show class="drawer-actions" when mounted on the canvas
+
+- trip summary some times when we try to export the PDF it shows the pdf blank. i.e. from the trip summary´s widget
+
+- audit this a bit. it is good but it says 1 day always, even when we could have multiple days. the blue text is visible but since we are not using pills, it is a bit difficult to read depending on the bg´s image we have
+- remove the logged badge
+
+- remove <button type="button" class="at-wrap-btn-secondary" id="at-wrap-btn-summary" data-at-wrap-action="summary" aria-label="View Full Summary">
+          📊 View Full Summary
+        </button>
+
+- after I completed teh trip I click on id="at-wrap-card-journal" and the journal appears blank, all data lost
+
+- if we restart the server. it seems that the forecast cache is not working, so the active trip shows NO forecast available.
+
+
+
+
+
+
+
+ - class="widget near-events-widget" rotate main and next events . but add more seconds between rotations . both elements should rotate at the same time tho.
+

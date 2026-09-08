@@ -1064,12 +1064,13 @@
       }
 
       // Rotation state (user request): cycle through significance-ranked
-      // events on a SLOW tick (9s) so the hero stage isn't stuck on the #1
-      // pick and the user can actually read each event. The MAIN event and
-      // the "Next up" row rotate TOGETHER on this ONE timer (user request:
-      // "both elements should rotate at the same time" — a second timer
-      // used to fight this one over the same hero, so it was removed). The
-      // interval is stored on the slot so unmount can clear it.
+      // events on a SLOW tick (18s) so the hero stage isn't stuck on the #1
+      // pick and the user can actually read each event (the 9s tick felt
+      // rushed — user asked for more seconds between rotations). The MAIN
+      // event and the "Next up" row rotate TOGETHER on this ONE timer
+      // (user request: "both elements should rotate at the same time" — a
+      // second timer used to fight this one over the same hero, so it was
+      // removed). The interval is stored on the slot so unmount can clear it.
       var _neRenderNextUpRow = function (nextEv) {
         var nuType = String(nextEv.type || 'default').replace(/[^a-z0-9_-]/gi, '');
         return '<div class="ne-next" data-bind="ne-next-up" role="listitem">' +
@@ -1122,7 +1123,7 @@
             rotList.innerHTML = _neRenderNextUpRow(rotNext);
             if (typeof _wireNextThumbnail === 'function') _wireNextThumbnail(rotList);
           }
-        }, 9000);
+        }, 18000);
         slotEl.__neListeners.push({ el: slotEl, type: 'timer', fn: slotEl._neRotationTimer, timer: slotEl._neRotationTimer });
       }
 

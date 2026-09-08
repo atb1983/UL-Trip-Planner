@@ -273,8 +273,91 @@ group('buildJournalHtml: renders every day + escapes user content', (t) => {
   assert(t, /4\.5 \/ 5/.test(html), 'renders rating row');
   assert(t, html.indexOf('>Empty</td><td class="val"></td>') === -1
     || html.indexOf("'Empty'") === -1, 'empty row values are filtered');
+});
+
+// ── Per-plugin PDF pages + composed trip pack (user request 2026-09) ────
+group('buildGearPageHtml: standalone gear-pack page', (t) => {
+  const gear = [
+    { name: 'Tent', category: 'sleep', weight: 1.2 },
+    { name: 'Stove', category: 'cook', weight: 0.25, isConsumable: true },
+    { name: 'Puffy Jacket', category: 'clothing', weight: 0.4, isWorn: true },
+  ];
+  const html = PE.buildGearPageHtml(gear);
+  assert(t, html.indexOf('Gear Pack') > -1, 'renders the gear-pack title');
+  assert(t, /1\.85 kg/.test(html), 'renders total pack weight');
+  assert(t, /worn 0\.40 kg/.test(html), 'renders worn weight');
+  assert(t, /3 items/.test(html), 'renders item count');
+  assert(t, /<td class="gear-cell">Tent/.test(html) && /<td class="gear-cell">Stove/.test(html),
+    'renders item rows');
+  assert(t, /<span class="tag">worn<\/span>/.test(html), 'marks worn item');
+  assert(t, /<span class="tag">cons<\/span>/.test(html), 'marks consumable item');
+  assert(t, html.indexOf('<img src="javascript:') === -1, 'no unsafe srcs');
+});
+
+group('buildPitchPageHtml: standalone pitch-guide page', (t) => {
+  const pitch = { score: 88, depart: '2026-08-10T17:30', camp: '2026-08-11T06:00', wind: 6, rain: 10, temp: 25 };
+  const html = PE.buildPitchPageHtml(pitch);
+  assert(t, html.indexOf('Pitch &amp; Camp Comfort') > -1, 'renders the pitch title');
+  assert(t, /88 \/ 100/.test(html), 'renders pitch score');
+  assert(t, /Best depart/.test(html) && /Best camp/.test(html), 'renders depart + camp rows');
+  assert(t, /25\u00B0C/.test(html), 'renders temp with degree sign');
+  const empty = PE.buildPitchPageHtml({});
+  assert(t, /No pitch snapshot to export yet/.test(empty), 'empty pitch renders a friendly message');
+});
+
+group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) => {
+  const pack = {
+    journal: {
+      tripName: 'Sierra Loop',
+      sub: '2 days',
+      desc: 'A high route.',
+      photo: 'https://images.unsplash.com/photo-abc?w=700',
+      tags: ['alpine'],
+      days: [
+        { title: 'Day 1', rows: [['Mood', 'Great']], notes: 'Crossed the pass.', moments: [{ icon: '📍', text: 'Pass', time: '10:00' }], tags: ['sun'] },
+      ],
+    },
+    gear: [{ name: 'Tent', category: 'sleep', weight: 1.2 }],
+    pitch: { score: 90, depart: '17:30' },
+  };
+  const { open, fakeWin } = makeOpenStub();
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  const ok = PEW.openTripPackPdf(liveMission, pack);
+  assert(t, ok === true, 'returns true when the composed print window opens');
+  if (fakeWin.cb) { fakeWin.cb(); fakeWin.cb(); } // ready-state beats
+  assert(t, fakeWin.printed === true, 'calls print() on the composed window');
+  // Capture the composed HTML the window received and verify all pages.
+  let written = '';
+  const { open: open2, fakeWin: fw2 } = makeOpenStub();
+  fw2.document.write = (s) => { written = s; };
+  const PEW2 = loadPrintExport({ units: UnitsMetric, open: open2 });
+  PEW2.openTripPackPdf(liveMission, pack);
+  assert(t, written.indexOf('Trip Score') > -1 || written.indexOf('Yosemite Valley') > -1,
+    'summary stats page present');
+  assert(t, written.indexOf('Journal — 2 days') > -1 || written.indexOf('>Journal') > -1,
+    'journal page section present');
+  assert(t, written.indexOf('Crossed the pass.') > -1, 'journal day content present');
+  assert(t, written.indexOf('Gear Pack') > -1, 'gear page section present');
+  assert(t, written.indexOf('Pitch &amp; Camp Comfort') > -1 && written.indexOf('90 / 100') > -1,
+    'pitch page section present');
+  assert(t, /page-break-before:always/.test(written), 'plugin pages start on a fresh page');
+  // Missing plugins → no empty sections.
+  const { open: open3, fakeWin: fw3 } = makeOpenStub();
+  fw3.document.write = (s) => { written = s; };
+  const PEW3 = loadPrintExport({ units: UnitsMetric, open: open3 });
+  PEW3.openTripPackPdf(liveMission, {});
+  assert(t, written.indexOf('Gear Pack') === -1 && written.indexOf('Pitch &amp; Camp Comfort') === -1,
+    'no plugin sections when no plugin data is provided');
+});
+
+group('print-export: per-plugin PDF API exported (journal/gear/pitch/pack)', (t) => {
   assert(t, typeof PE.openJournalPdf === 'function' && typeof PE.buildJournalHtml === 'function',
     'journal report API exported');
+  assert(t, typeof PE.openGearPdf === 'function' && typeof PE.buildGearPageHtml === 'function',
+    'gear-pack report API exported');
+  assert(t, typeof PE.openPitchPdf === 'function' && typeof PE.buildPitchPageHtml === 'function',
+    'pitch-guide report API exported');
+  assert(t, typeof PE.openTripPackPdf === 'function', 'composed trip-pack export exported');
 });
 
 group('buildJournalHtml: renders trip header extras (name/desc/photo/tags/pitch)', (t) => {
