@@ -2003,16 +2003,23 @@ function atBuildWeatherBridge() {
               slot.data = data; slot.failedAt = 0;
             } else {
               // The server confirmed no key (demo payload) or returned an
-              // empty/failed payload — never store demo as real data. The
-              // sync demo/mock path keeps serving until a real payload
-              // lands (user rule: mock only when there is no key).
-              slot.data = null; slot.failedAt = Date.now();
+              // empty/failed payload — never store demo as real data. When
+              // a REAL payload is already known for this origin, KEEP
+              // serving it (stale beats nothing): a failed refill — e.g.
+              // during a server restart — must never wipe the last good
+              // forecast (user report: after restarting the server the
+              // active trip showed no forecast). Only the never-fetched
+              // slot enters the retry backoff.
+              if (!had) slot.failedAt = Date.now();
             }
             if (slot.data) { try { publishEnvPreviewWeather(loc, slot.data); } catch (_) {} }
             if (!had && slot.data) { try { emitWeatherUpdated(); } catch (_) {} }
           }).catch(function () {
             slot.inflight = false;
-            slot.data = null; slot.failedAt = Date.now();
+            // Same stale-read rule on transport failure: keep the last good
+            // payload; the 30s backoff only applies when nothing was ever
+            // fetched for this origin.
+            if (!slot.data) slot.failedAt = Date.now();
           });
         } else {
           slot.inflight = false;

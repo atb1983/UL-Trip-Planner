@@ -399,6 +399,75 @@ async function runTests() {
       'the old separate pitch rows are gone (condensed summary)');
   });
 
+  await tester.group('trip details: per-day Briefing tabs narrow forecast + Day Detail facts', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const base = {
+      name: 'Granada Traverse',
+      activity: 'hike',
+      locationName: 'Sierra Nevada',
+      missionParams: { startDate: '2026-09-06T08:00', durationDays: 2, origin: 'Granada', destination: 'Capileira' },
+      days: {
+        D1: { predictedCondition: 'Sunny', predictedMinTemp: '4', predictedMaxTemp: '19', distance: 18, movingTime: 6 },
+        D2: { predictedCondition: 'Rainy', predictedMinTemp: '6', predictedMaxTemp: '17', distance: 12, movingTime: 5 },
+      },
+    };
+    // Default (no briefDay) keeps the ALL-days view.
+    const allSlot = buildMockSlot();
+    sb.window.mountJournalFull(allSlot, { mode: 'summary', readOnly: true, trip: base, tab: 'briefing' });
+    const allHtml = allSlot._innerHTML;
+    t.assert(allHtml.indexOf('data-jfd-bday') !== -1, 'briefing renders the per-day tab pills');
+    t.assert(allHtml.indexOf('4°') !== -1 && allHtml.indexOf('19°') !== -1
+      && allHtml.indexOf('6°') !== -1 && allHtml.indexOf('17°') !== -1,
+      'default view still shows every day forecast');
+    // Narrow to D2 → only D2 forecast + Day Detail card.
+    const d2Slot = buildMockSlot();
+    sb.window.mountJournalFull(d2Slot, { mode: 'summary', readOnly: true, trip: base, tab: 'briefing', briefDay: 'D2' });
+    const d2Html = d2Slot._innerHTML;
+    t.assert(d2Html.indexOf('17°') !== -1 && d2Html.indexOf('6°') !== -1,
+      'narrowed tab shows the selected day min/max');
+    t.assert(d2Html.indexOf('19°') === -1, 'narrowed tab hides the other day forecast');
+    t.assert(d2Html.indexOf('Day Detail') !== -1 && d2Html.indexOf('12 km') !== -1 && d2Html.indexOf('5 h') !== -1,
+      'Day Detail card carries that day distance + duration');
+    t.assert(d2Html.indexOf('data-jfd-bday="__all"') !== -1, 'an All pill returns to the full view');
+  });
+
+  await tester.group('trip details: past hazards render when archived (never fabricated)', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const trip = {
+      name: 'Sierra Loop',
+      missionParams: { origin: 'Granada' },
+      score: 72,
+      days: { D1: {}, D2: {} },
+      pastHazards: [{ label: 'Rockfall on the ridge', day: 'D2' }, { label: 'Heatwave midday', icon: '🔥' }],
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Rockfall on the ridge') !== -1 && html.indexOf('(D2)') !== -1,
+      'archived past hazards render with their day marker');
+    t.assert(html.indexOf('Heatwave midday') !== -1, 'past hazard label renders');
+    // Per-day hazards (trip.days[Dn].hazards) feed the section when no
+    // trip-level list exists.
+    const trip2 = {
+      name: 'Sierra Loop',
+      missionParams: { origin: 'Granada' },
+      days: { D1: { hazards: ['Creek crossing high'] }, D2: {} },
+    };
+    const slot2 = buildMockSlot();
+    sb.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip: trip2, tab: 'briefing' });
+    t.assert(slot2._innerHTML.indexOf('Creek crossing high') !== -1 && slot2._innerHTML.indexOf('(D1)') !== -1,
+      'per-day hazards feed the past-hazards list');
+    // Absent → no fabricated section content.
+    const trip3 = { name: 'Plain', missionParams: { origin: 'X' }, days: { D1: {} } };
+    const slot3 = buildMockSlot();
+    sb.window.mountJournalFull(slot3, { mode: 'summary', readOnly: true, trip: trip3, tab: 'briefing' });
+    t.assert(slot3._innerHTML.indexOf('Rockfall on the ridge') === -1
+      && slot3._innerHTML.indexOf('Creek crossing high') === -1,
+      'no hazards logged → nothing is fabricated into the past-hazards list');
+  });
+
   await tester.group('trip details audit: achievements + route waypoints + weather card render archived values', (t) => {
     // The briefing tab must surface EVERY plugin's archived data: earned
     // achievements (AchievementRepository), route waypoints + mini map, and

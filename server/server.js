@@ -707,6 +707,30 @@ async function startServer() {
         if (!context._weatherServiceInstance) {
           const Provider = context.OpenWeatherMapProvider || context.MockWeatherProvider;
           context._weatherServiceInstance = new context.WeatherService(new Provider());
+          // Restart-persistent weather cache (opt-in, user report: after a
+          // server restart the active trip showed no forecast — the in-memory
+          // instance cache cold-started). WEATHER_CACHE_FILE points at a
+          // JSON file the server may write; when unset the cache stays pure
+          // in-memory (no coordinates ever persisted). The fs adapter is
+          // injected from here — WeatherService.mjs itself never touches fs,
+          // so the browser bundle is unchanged.
+          try {
+            const wCacheFile = process.env && process.env.WEATHER_CACHE_FILE;
+            if (wCacheFile &&
+                typeof context.attachWeatherCachePersistence === 'function' &&
+                typeof fs === 'object' && fs &&
+                typeof fs.readFileSync === 'function' &&
+                typeof fs.writeFileSync === 'function') {
+              const attached = context.attachWeatherCachePersistence(
+                context._weatherServiceInstance._cache,
+                {
+                  read: () => { try { return fs.readFileSync(wCacheFile, 'utf8'); } catch (_) { return null; } },
+                  write: (json) => { try { fs.writeFileSync(wCacheFile, json, 'utf8'); } catch (_) { /* best-effort */ } },
+                }
+              );
+              if (attached) bootLog('CORE', '[weather] disk cache enabled → ' + wCacheFile);
+            }
+          } catch (_) { /* best-effort — cache stays in-memory */ }
         }
         return context._weatherServiceInstance;
       }
