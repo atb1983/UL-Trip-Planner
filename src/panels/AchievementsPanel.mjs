@@ -414,10 +414,13 @@
     html += '<div id="achievements-list-view" style="' + (viewMode === 'list' ? '' : 'display:none;') + '">';
     html += '<table class="stats-table">'
       + '<thead><tr>'
-      + '<th>' + _t('panel.stats.badge', 'Badge') + '</th>'
-      + '<th>' + _t('panel.stats.category', 'Category') + '</th>'
-      + '<th>' + _t('panel.stats.criteria', 'Criteria') + '</th>'
-      + '<th>' + _t('panel.stats.status', 'Status') + '</th>'
+      // Sortable column headers (user request): every column sorts on click
+      // (asc → desc → original order). The indicator span + aria-sort are
+      // kept in sync by the mount-time sort wiring.
+      + '<th class="stats-th-sortable" data-sort-key="badge" tabindex="0" aria-sort="none">' + _t('panel.stats.badge', 'Badge') + '<span class="stats-th-sort-ind" aria-hidden="true"></span></th>'
+      + '<th class="stats-th-sortable" data-sort-key="category" tabindex="0" aria-sort="none">' + _t('panel.stats.category', 'Category') + '<span class="stats-th-sort-ind" aria-hidden="true"></span></th>'
+      + '<th class="stats-th-sortable" data-sort-key="criteria" tabindex="0" aria-sort="none">' + _t('panel.stats.criteria', 'Criteria') + '<span class="stats-th-sort-ind" aria-hidden="true"></span></th>'
+      + '<th class="stats-th-sortable" data-sort-key="status" tabindex="0" aria-sort="none">' + _t('panel.stats.status', 'Status') + '<span class="stats-th-sort-ind" aria-hidden="true"></span></th>'
       + '</tr></thead><tbody>';
     for (var li = 0; li < badges.length; li++) {
       var lbd = badges[li];
@@ -786,6 +789,88 @@
         }
       });
     });
+
+    // ── List-table column sort (user request 2026-09) ────────────────
+    // Any column header sorts the badge rows: first click asc, second desc,
+    // third restores the original catalogue order. The Status column sorts
+    // earned badges first (Unlocked before Locked) regardless of locale
+    // text; other columns compare cell text case-insensitively.
+    var listWrapForSort = slotEl.querySelector ? slotEl.querySelector('#achievements-list-view') : null;
+    var sortThs = listWrapForSort ? listWrapForSort.querySelectorAll('[data-sort-key]') : [];
+    if (sortThs.length) {
+      var sortTbody = listWrapForSort.querySelector('tbody');
+      var defaultRows = sortTbody ? Array.prototype.slice.call(sortTbody.querySelectorAll('tr')) : [];
+      var sortState = null; // { key: string, dir: 1 | -1 }
+
+      function achCellSortValue(row, colIdx) {
+        // Prefer the canonical data attributes on the row (reliable text in
+        // every DOM; the badge/category/criteria cells render nested divs).
+        if (colIdx === 0) return String(row.getAttribute('data-badge-name') || '').trim().toLowerCase();
+        if (colIdx === 1) return String(row.getAttribute('data-cat') || '').trim().toLowerCase();
+        if (colIdx === 2) return String(row.getAttribute('data-badge-desc') || '').trim().toLowerCase();
+        if (colIdx === 3) {
+          // Status column: earned (Unlocked) sorts before locked.
+          var cells = row.querySelectorAll ? row.querySelectorAll('td') : [];
+          var st = cells[3] && cells[3].querySelector ? cells[3].querySelector('.stats-badge-status') : null;
+          return (st && st.classList && st.classList.contains('earned')) ? '0' : '1';
+        }
+        return '';
+      }
+
+      function achSyncSortIndicators(activeTh) {
+        for (var si = 0; si < sortThs.length; si++) {
+          var thEl = sortThs[si];
+          var ind = thEl.querySelector('.stats-th-sort-ind');
+          var isActive = thEl === activeTh && sortState;
+          if (ind) ind.textContent = isActive ? (sortState.dir === -1 ? ' ▲' : ' ▼') : '';
+          thEl.setAttribute('aria-sort', isActive
+            ? (sortState.dir === -1 ? 'descending' : 'ascending')
+            : 'none');
+        }
+      }
+
+      function achSortByTh(th) {
+        if (!sortTbody) return;
+        var key = th.getAttribute('data-sort-key') || '';
+        var headRow = th.parentNode || th.parentElement;
+        var colIdx = headRow ? Array.prototype.indexOf.call(headRow.children, th) : -1;
+        if (colIdx < 0) return;
+        if (sortState && sortState.key === key && sortState.dir === 1) {
+          sortState.dir = -1;
+        } else if (sortState && sortState.key === key && sortState.dir === -1) {
+          // Third click: restore the original catalogue order.
+          sortState = null;
+          defaultRows.forEach(function (r) { r.remove(); sortTbody.appendChild(r); });
+          achSyncSortIndicators(null);
+          return;
+        } else {
+          sortState = { key: key, dir: 1 };
+        }
+        var sorted = Array.prototype.slice.call(sortTbody.querySelectorAll('tr')).sort(function (a, b) {
+          var va = achCellSortValue(a, colIdx);
+          var vb = achCellSortValue(b, colIdx);
+          if (va < vb) return -1 * sortState.dir;
+          if (va > vb) return 1 * sortState.dir;
+          return 0;
+        });
+        // remove() + appendChild re-orders in BOTH the real DOM (appendChild
+        // moves a detached node) and test mocks that lack move-on-append.
+        sorted.forEach(function (r) { r.remove(); sortTbody.appendChild(r); });
+        achSyncSortIndicators(th);
+      }
+
+      for (var sti = 0; sti < sortThs.length; sti++) {
+        (function (th) {
+          _on(th, 'click', function () { achSortByTh(th); });
+          _on(th, 'keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              achSortByTh(th);
+            }
+          });
+        })(sortThs[sti]);
+      }
+    }
 
     slotEl._achievementsListeners = _listeners;
   }

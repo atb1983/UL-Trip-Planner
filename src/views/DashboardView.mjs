@@ -363,43 +363,54 @@ var HERO_TEMPLATE = `
               <span class="trip-chip" data-chip="start" hidden data-i18n-title="dashboard.tooltip.tripStart"><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
               <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden data-i18n-title="dashboard.tooltip.tripDurationChip"><span class="trip-chip-ico" aria-hidden="true">⏱️</span><span class="trip-chip-txt"></span></span>
             </span>
+            <!-- PR-N: dashboard status chips share the canonical .trip-chip
+                 pill chrome (TripSummaryChips.mjs component / _shared-ui.css)
+                 so every chip row in the app reads the same way. The
+                 dashboard-* classes keep the status semantics + the .ok /
+                 .dot / .num modifier styling. -->
+
+            <!-- Active-trip hero stat badges (user request): when a trip is
+                 active the dashboard hero mirrors the Active Trip hero's extra
+                 badges (day · intensity · distance · elevation · BPW · SOS).
+                 They use the SAME .ha-stat / data-stat contract as the AT hero,
+                 so the shared AT hydrators (atHydrateHeroStat / atHydrateHeroBpw
+                 / atHydrateHeroSos) drive them scoped to the dashboard hero —
+                 ActiveTripView.mjs loads before DashboardView.mjs in the shell.
+                 All start hidden; the active-trip branch reveals the ones with
+                 real values. (TODO: these live INSIDE #dashboard-trip-chips so
+                 they ride the same hover-reveal group as the summary chips.) -->
+            <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+            <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+            <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
+            <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
           </div>
-          <!-- PR-N: dashboard status chips share the canonical .trip-chip
-               pill chrome (TripSummaryChips.mjs component / _shared-ui.css)
-               so every chip row in the app reads the same way. The
-               dashboard-* classes keep the status semantics + the .ok /
-               .dot / .num modifier styling. -->
 
-          <!-- Active-trip hero stat badges (user request): when a trip is
-               active the dashboard hero mirrors the Active Trip hero's extra
-               badges (day · intensity · distance · elevation · BPW · SOS).
-               They use the SAME .ha-stat / data-stat contract as the AT hero,
-               so the shared AT hydrators (atHydrateHeroStat / atHydrateHeroBpw
-               / atHydrateHeroSos) drive them scoped to the dashboard hero —
-               ActiveTripView.mjs loads before DashboardView.mjs in the shell.
-               All start hidden; the active-trip branch reveals the ones with
-               real values. -->
-          <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-          <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
-          <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
-          <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
-
-          <span class="trip-chip dashboard-chip dashboard-dist-chip" data-i18n-title="dashboard.tooltip.totalKm">
-            <span class="emoji" aria-hidden="true">🏔️</span>
-            <span class="num" data-bind="total-km">0</span>
-            <span data-i18n="dashboard.hero.chip.tracker"></span>
-          </span>
-          <span class="trip-chip dashboard-chip dashboard-home-chip" hidden data-i18n-title="dashboard.tooltip.homeBase">
-            <span data-bind="home-chip-text"></span>
-          </span>
-          <span class="trip-chip dashboard-chip dashboard-last-trip-chip" hidden data-i18n-title="dashboard.tooltip.lastTrip">
-            <span aria-hidden="true">📜</span>
-            <span data-bind="last-trip-text"></span>
-          </span>
-          <span class="trip-chip dashboard-chip dashboard-completed-chip" hidden data-i18n-title="dashboard.tooltip.completedTrips">
-            <span aria-hidden="true">🏆</span>
-            <span data-bind="completed-trips-text"></span>
-          </span>
+          <!-- Dashboard stat chips (km logged · home · last trip · completed
+               trips): on the WELCOME hero (no active trip) these hide until
+               the banner is hovered — same hover-reveal effect as the
+               trip-summary row above, with the #dw-chips-hint teaser visible
+               before hover (user request). Wrapped so the CSS can collapse /
+               reveal the whole group; individual visibility is still driven
+               by the per-chip scenario logic below. The newuser prompt stays
+               a static sibling (it is guidance copy, not a stat). -->
+          <div class="dashboard-stat-chips" id="dashboard-stat-chips" hidden>
+            <span class="trip-chip dashboard-chip dashboard-dist-chip" data-i18n-title="dashboard.tooltip.totalKm">
+              <span class="emoji" aria-hidden="true">🏔️</span>
+              <span class="num" data-bind="total-km">0</span>
+              <span data-i18n="dashboard.hero.chip.tracker"></span>
+            </span>
+            <span class="trip-chip dashboard-chip dashboard-home-chip" hidden data-i18n-title="dashboard.tooltip.homeBase">
+              <span data-bind="home-chip-text"></span>
+            </span>
+            <span class="trip-chip dashboard-chip dashboard-last-trip-chip" hidden data-i18n-title="dashboard.tooltip.lastTrip">
+              <span aria-hidden="true">📜</span>
+              <span data-bind="last-trip-text"></span>
+            </span>
+            <span class="trip-chip dashboard-chip dashboard-completed-chip" hidden data-i18n-title="dashboard.tooltip.completedTrips">
+              <span aria-hidden="true">🏆</span>
+              <span data-bind="completed-trips-text"></span>
+            </span>
+          </div>
 
           <span class="trip-chip dashboard-chip dashboard-newuser-chip" hidden data-i18n-title="dashboard.tooltip.newUser">
             <span aria-hidden="true">✨</span>
@@ -1453,9 +1464,14 @@ function _wireWidgetFullPanelClicks() {
       var widgetName = slot.getAttribute('data-widget');
       if (!widgetName) return;
 
-      // Open the Full panel (best-effort).
+      // Open the Full panel (best-effort). Near Events passes the
+      // currently-shown event so the full panel can highlight it.
       try {
-        globalOpenWidgetFullPanel(widgetName);
+        var selProps = {};
+        if (widgetName === 'NearEvents' && slot._neEvents && slot._neEvents.length) {
+          selProps = { selected: slot._neEvents[slot._neRotationIndex % slot._neEvents.length].name };
+        }
+        globalOpenWidgetFullPanel(widgetName, selProps);
       } catch (_) { /* best-effort */ }
     });
   }
@@ -1474,8 +1490,9 @@ function _wireWidgetFullPanelClicks() {
  * @param {string} widgetName — the data-widget name (e.g. "Forecast", "Achievements")
  * @returns {boolean} — true if a panel was opened
  */
-function globalOpenWidgetFullPanel(widgetName) {
+function globalOpenWidgetFullPanel(widgetName, extraProps) {
   if (!widgetName || typeof window === 'undefined') return false;
+  extraProps = extraProps || {};
 
   // ── Step 1: known dedicated inspector panels ────────────────
   var PANEL_MAP = {
@@ -1498,7 +1515,7 @@ function globalOpenWidgetFullPanel(widgetName) {
       typeof window.globalRightInspector.mountPanel === 'function') {
     var registered = window.globalRightInspector.getPanel(panelId);
     if (registered) {
-      return window.globalRightInspector.mountPanel(panelId);
+      return window.globalRightInspector.mountPanel(panelId, Object.assign({ surface: 'dashboard' }, extraProps));
     }
   }
 
@@ -1524,7 +1541,7 @@ function globalOpenWidgetFullPanel(widgetName) {
           }
         });
       }
-      return window.globalRightInspector.mountPanel(fullName, { surface: 'dashboard' });
+      return window.globalRightInspector.mountPanel(fullName, Object.assign({ surface: 'dashboard' }, extraProps));
     }
   }
 
@@ -1543,7 +1560,7 @@ function globalOpenWidgetFullPanel(widgetName) {
         }
       });
     }
-    return window.globalRightInspector.mountPanel(fullName, { surface: 'dashboard' });
+    return window.globalRightInspector.mountPanel(fullName, Object.assign({ surface: 'dashboard' }, extraProps));
   }
 
   return false;
@@ -2457,8 +2474,9 @@ function globalMountDashboardView(canvasEl, props) {
     try {
       var tripChipsEl2 = heroRoot.querySelector('#dashboard-trip-chips');
       if (tripChipsEl2) tripChipsEl2.hidden = true;
-      var hintEl2 = heroRoot.querySelector('#dw-chips-hint');
-      if (hintEl2) hintEl2.hidden = true;
+      // The welcome-hero teaser (#dw-chips-hint) is NOT hidden here — the
+      // stat-chip hover gate below owns its visibility (it only shows when
+      // there are stats to reveal, and it is already `hidden` by default).
     } catch (_) { /* best-effort */ }
     // Show dist chip only when user has actual stats (not a brand-new user).
     if (distChip) distChip.hidden = (tripsCount === 0 && totalKm === 0);
@@ -2560,6 +2578,67 @@ function globalMountDashboardView(canvasEl, props) {
     if (lastTripChip) lastTripChip.hidden = true;
     if (newuserChip) newuserChip.hidden = true;
     if (completedChip) completedChip.hidden = true;
+  }
+
+  // ── Welcome-hero stat-chip hover gate ──────────────────────────────
+  // On the welcome hero (no active trip) the stat chips (km logged · home
+  // · last trip · completed) hide until the banner is hovered — the same
+  // hover-reveal effect the trip-summary chips get when a trip is active
+  // (user request) — with the #dw-chips-hint teaser visible at rest. A
+  // brand-new user has no stats to reveal, so the gated row + teaser stay
+  // hidden (their chip is the static newuser prompt). The active-trip
+  // branch keeps its own summary-chip gate; its stat chips are hidden
+  // per-stat anyway, so the gate row never shows there.
+  const statWrap = heroRoot.querySelector('#dashboard-stat-chips');
+  const hintBox2 = heroRoot.querySelector('#dw-chips-hint');
+  if (statWrap) {
+    if (atActive) {
+      statWrap.hidden = true;
+    } else {
+      let anyStatVisible = false;
+      try {
+        const statChipsEls = statWrap.querySelectorAll('.trip-chip');
+        for (let si = 0; si < statChipsEls.length; si++) {
+          if (statChipsEls[si] && !statChipsEls[si].hidden) { anyStatVisible = true; break; }
+        }
+      } catch (_) { /* defensive */ }
+      statWrap.hidden = !anyStatVisible;
+      if (hintBox2) {
+        if (!anyStatVisible) {
+          hintBox2.hidden = true;
+        } else {
+          // Teaser phrase assembled from the values the chips carry (same
+          // plain-English convention as the active-trip hint line).
+          const teaserParts = [];
+          try {
+            const distV = heroRoot.querySelector('.dashboard-dist-chip');
+            if (distV && !distV.hidden && totalKm > 0) teaserParts.push(totalKm + ' km');
+            const homeV = heroRoot.querySelector('.dashboard-home-chip');
+            if (homeV && !homeV.hidden) {
+              const ht = homeV.querySelector('[data-bind="home-chip-text"]');
+              if (ht && ht.textContent) teaserParts.push(String(ht.textContent).replace(/^📍\s*/, ''));
+            }
+            const lastV = heroRoot.querySelector('.dashboard-last-trip-chip');
+            if (lastV && !lastV.hidden) {
+              const lt = lastV.querySelector('[data-bind="last-trip-text"]');
+              if (lt && lt.textContent) teaserParts.push(String(lt.textContent).replace(/^Last trip:\s*/, ''));
+            }
+            const doneV = heroRoot.querySelector('.dashboard-completed-chip');
+            if (doneV && !doneV.hidden) {
+              const ct = doneV.querySelector('[data-bind="completed-trips-text"]');
+              if (ct && ct.textContent) teaserParts.push(String(ct.textContent).replace(/ logged$/, ''));
+            }
+          } catch (_) { /* best-effort */ }
+          const hintText2 = heroRoot.querySelector('#dw-chips-hint-text');
+          if (hintText2) {
+            hintText2.textContent = teaserParts.length
+              ? teaserParts.join(' · ')
+              : (tripsCount + ' trip' + (tripsCount === 1 ? '' : 's'));
+          }
+          hintBox2.hidden = false;
+        }
+      }
+    }
   }
 
   // ── Rotating hero sub-quote (returning users) ────────────────────

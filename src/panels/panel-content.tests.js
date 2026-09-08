@@ -10271,6 +10271,43 @@ async function runTests() {
       t.assert(unlockFilterBtn.classList.contains('active'), 'unlocked filter chip toggles active');
     }
 
+    // Column sort (user request 2026-09): every header sorts asc → desc →
+    // original order, with aria-sort + the indicator span kept in sync.
+    const listTbody = listView ? listView.querySelector('tbody') : null;
+    const sortableThs = listView ? listView.querySelectorAll('[data-sort-key]') : [];
+    t.assert(listTbody !== null && sortableThs.length === 4,
+      'list table has a tbody + 4 sortable column headers');
+    if (listTbody && sortableThs.length === 4) {
+      const rowOrder = () => Array.from(listTbody.querySelectorAll('tr'))
+        .map(r => r.getAttribute('data-badge-name'));
+      const badgeTh = listView.querySelector('[data-sort-key="badge"]');
+      const statusTh = listView.querySelector('[data-sort-key="status"]');
+      t.assert(JSON.stringify(rowOrder()) === JSON.stringify(['First Steps', 'Century Ride']),
+        'list rows start in catalogue order');
+      // Badge column: first click sorts alphabetically ascending.
+      badgeTh.dispatchEvent({ type: 'click' });
+      t.assert(JSON.stringify(rowOrder()) === JSON.stringify(['Century Ride', 'First Steps']),
+        'Badge column sorts ascending on first click');
+      t.assert(badgeTh.getAttribute('aria-sort') === 'ascending', 'aria-sort=ascending after first click');
+      // Second click: descending.
+      badgeTh.dispatchEvent({ type: 'click' });
+      t.assert(JSON.stringify(rowOrder()) === JSON.stringify(['First Steps', 'Century Ride']),
+        'Badge column sorts descending on second click');
+      t.assert(badgeTh.getAttribute('aria-sort') === 'descending', 'aria-sort=descending after second click');
+      // Third click: back to catalogue order.
+      badgeTh.dispatchEvent({ type: 'click' });
+      t.assert(JSON.stringify(rowOrder()) === JSON.stringify(['First Steps', 'Century Ride']),
+        'third click restores the original order');
+      t.assert(badgeTh.getAttribute('aria-sort') === 'none', 'aria-sort reset to none');
+      // Status column: earned badges sort before locked.
+      statusTh.dispatchEvent({ type: 'click' });
+      t.assert(JSON.stringify(rowOrder()) === JSON.stringify(['First Steps', 'Century Ride']),
+        'Status column sorts earned (Unlocked) before locked');
+      statusTh.dispatchEvent({ type: 'click' });
+      t.assert(JSON.stringify(rowOrder()) === JSON.stringify(['Century Ride', 'First Steps']),
+        'Status column desc puts locked first');
+    }
+
     // Detail inspection opens subpanel with clean date format and no share button
     const cardEl = slot.querySelector('.stats-badge-card');
     if (cardEl) cardEl.dispatchEvent({ type: 'click' });

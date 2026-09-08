@@ -937,7 +937,7 @@ var AT_HERO_TEMPLATE = `
         </div>
       </div>
       <div class="at-wrap-progress-cluster">
-        <span class="at-wrap-progress-label">Progress: <strong id="at-wrap-progress-text" data-bind="at-wrap-progress-text">2 / 4 Ready</strong></span>
+        <span class="at-wrap-progress-label">Progress: <strong id="at-wrap-progress-text" data-bind="at-wrap-progress-text">0 / 4 tasks done</strong></span>
         <div class="at-wrap-progress-bar-bg" aria-hidden="true">
           <div class="at-wrap-progress-bar-fill" id="at-wrap-progress-fill" style="width: 50%;"></div>
         </div>
@@ -1013,8 +1013,12 @@ var AT_HERO_TEMPLATE = `
         </div>
       </button>
 
-      <!-- 4. Share & Export -->
-      <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip">
+      <!-- 4. Share & Export (user request 2026-09: the card now opens a
+           small export menu instead of going straight to PDF — PDF Report,
+           GPX Track (only when the trip has a loaded route) and a shareable
+           Social Card image. Previously PDF "didn't work" because the card
+           was the only affordance and GPX/Card were listed but never wired. -->
+      <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip" aria-haspopup="menu" aria-expanded="false">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📤</span>
@@ -1035,6 +1039,23 @@ var AT_HERO_TEMPLATE = `
           <span class="at-wrap-card-cta">Export Pack →</span>
         </div>
       </button>
+      <div class="at-wrap-export-popover" id="at-wrap-export-popover" role="menu" aria-label="Export trip data" hidden>
+        <button type="button" class="at-wrap-export-item" data-at-wrap-export="pdf" role="menuitem">
+          <span class="at-wrap-export-ico" aria-hidden="true">📄</span>
+          <span class="at-wrap-export-txt">PDF Report</span>
+          <em class="at-wrap-export-sub">Full summary · Print → Save as PDF</em>
+        </button>
+        <button type="button" class="at-wrap-export-item" data-at-wrap-export="gpx" role="menuitem" id="at-wrap-export-gpx" style="display:none;">
+          <span class="at-wrap-export-ico" aria-hidden="true">📍</span>
+          <span class="at-wrap-export-txt">GPX Track</span>
+          <em class="at-wrap-export-sub">Route waypoints for GPS / navigation</em>
+        </button>
+        <button type="button" class="at-wrap-export-item" data-at-wrap-export="card" role="menuitem">
+          <span class="at-wrap-export-ico" aria-hidden="true">🖼️</span>
+          <span class="at-wrap-export-txt">Social Card</span>
+          <em class="at-wrap-export-sub">Shareable trip summary image</em>
+        </button>
+      </div>
     </div>
 
     <!-- Bottom Wrap Hub Footer with Tips and Summary / Return to Dashboard CTAs -->
@@ -4813,11 +4834,11 @@ var AT_STEP_FOCUS_SLOTS = {
   // AT_STEP_HIDDEN_SLOTS below.
   'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at'],
   'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at'],
-  // User request: on the finished Summary step the Trip Score widget is
-  // demoted to Everything Else — the Debrief card owns the wrap recap and
-  // Today stays as the live trip's headline, so Score reads as supporting
-  // context rather than a Focus headline.
-  'summary': ['slot-debrief-at']
+  // User request (2026-09): on the finished Summary step the Focus section
+  // shows ONLY the full Trip Journal summary (mountJournalFull summary view
+  // — the same Trip Details surface History shows). The compact journal card
+  // (jsc-card-root) and every other widget are gone from the step.
+  'summary': ['slot-journal-at']
 };
 
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
@@ -4850,18 +4871,10 @@ var AT_STEP_SECONDARY_SLOTS = {
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
-  // User request (2026-09): the debrief state is a POST-TRIP recap — the
-  // live/pre-trip planning widgets (Trip Score, Forecast, Weather Timeline,
-  // Trip Insights) make no sense on a finished trip, so they leave the
-  // Everything Else grid entirely (also hidden in AT_STEP_HIDDEN_SLOTS + out
-  // of the at-complete profile). My Notes rides along with the finished
-  // recap so the user can still consult the trip's notes on the wrap step.
-  'summary': [
-    'slot-gearpack-at', 'slot-journal-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
-    'slot-timer-at', 'slot-pitch-at',
-    'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at',
-    'slot-mission-tips-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
-  ]
+  // User request (2026-09): the finished Summary step shows ONLY the full
+  // journal summary in Focus — the secondary grid is empty and everything
+  // else is hidden.
+  'summary': []
 };
 
 // Step → widgets that are HIDDEN by default per scenarios-widgets-matrix.md
@@ -4879,12 +4892,13 @@ var AT_STEP_HIDDEN_SLOTS = {
   // torn down at finish, so TripDialer (which would render its idle "no trip"
   // card) is hidden rather than shown empty.
   // Trip Route is the same scope (pre-deploy / live planning surface).
-  // Live/pre-trip planning widgets (Trip Score, Forecast, Weather Timeline,
-  // Trip Insights) are hidden too — user request: they make no sense on a
-  // finished trip; the debrief state is a post-trip recap. My Notes is NOT
-  // hidden here anymore: it is in the at-complete profile so the finished
-  // wrap shows the trip's notes (user request).
-  'summary': ['slot-timer-at', 'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-score-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at']
+  // User request (2026-09): on the finished Summary step ONLY the full
+  // journal summary renders — every other movable slot is hidden (the
+  // Debrief/gear/notes/widgets all leave the step).
+  'summary': ['slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at', 'slot-debrief-at',
+    'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-trends-at', 'slot-lunar-at',
+    'slot-mission-tips-at', 'slot-near-events-at', 'slot-trip-route-at', 'slot-briefing-notes-at']
 };
 
 // Step → Right Inspector Panel auto-activation default
@@ -4979,6 +4993,18 @@ function atAllMovableSlots() {
       if (!seen[s[j]]) { seen[s[j]] = true; all.push(s[j]); }
     }
   }
+  // Hidden-list slots are still movable: a slot that only ever appears in a
+  // step's HIDDEN list (e.g. slot-debrief-at, which left the summary Focus
+  // list when the finished step became journal-only) must be demoted out of
+  // the Focus grid and display:none on every step — otherwise it stays in
+  // the template position and corrupts the Focus order of the other steps
+  // (user request 2026-09: Trip Prep leads the Focus grid).
+  for (var k3 in AT_STEP_HIDDEN_SLOTS) {
+    var h = AT_STEP_HIDDEN_SLOTS[k3] || [];
+    for (var hj = 0; hj < h.length; hj++) {
+      if (!seen[h[hj]]) { seen[h[hj]] = true; all.push(h[hj]); }
+    }
+  }
   return all;
 }
 
@@ -5061,10 +5087,22 @@ function atApplyStepWidgetLayout(canvas, step) {
     }
   }
 
-  // 5. Journal summary mode in Summary step
+  // 5. Journal summary mode in Summary step (user request 2026-09): the
+  //    finished trip's Focus section is the FULL Trip Journal summary
+  //    (mountJournalFull summary view — the same Trip Details surface Trip
+  //    History shows), NOT the compact jsc-card-root card. The archived
+  //    entry is passed so the recap renders the journal the user actually
+  //    wrote (the live td_active_trip_journal key is cleared at finish).
   if (activeStep === 'summary') {
     var jSlot = canvas.querySelector('#slot-journal-at');
-    if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
+    if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
+      try {
+        var _jfsTrip = atReadLatestArchivedTrip() || null;
+        var _jfsProps = { mode: 'summary', readOnly: true, summary: true };
+        if (_jfsTrip) _jfsProps.trip = _jfsTrip;
+        window.mountJournalFull(jSlot, _jfsProps);
+      } catch (_) {}
+    } else if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
       try { window.mountJournalWidget(jSlot, { mode: 'summary', readOnly: true }); } catch (_) {}
     }
   }
@@ -5521,6 +5559,10 @@ function atShowSocialShareCard() {
 }
 
 var _atMoreDocHandler = null;
+// Wrap-hub export menu document listeners (outside-click + Esc), removed in
+// globalUnmountActiveTripView so a view switch never leaks them.
+var _atWrapExportDocHandler = null;
+var _atWrapExportEscHandler = null;
 var _atPluginToggledUnsub = null;
 var _atNotesListenerWired = false; // notes:changed listener registered once (see atHydrateBriefingNotes)
 function atWireHeaderMore(canvas) {
@@ -7047,6 +7089,52 @@ function atCompleteActiveTrip() {
   if (!opened) atDefaultFinishMission();
 }
 
+// ── Wrap-hub data helpers ────────────────────────────────────────────
+// The finished trip's route waypoints (for the conditional GPX export).
+// Mirrors the Trip Route widget's "loaded route" detection on the live
+// draft (routeId + route.waypoints); the archived trip and its echoed
+// missionParams are checked too so an already-archived expedition can
+// still export its track. Returns [] when no route is loaded.
+function atWrapTripRouteWaypoints() {
+  var sources = [];
+  try {
+    var draft = atReadTripDraft();
+    if (draft) sources.push(draft);
+  } catch (_) {}
+  try {
+    var trip = atReadLatestArchivedTrip();
+    if (trip) { sources.push(trip); if (trip.missionParams) sources.push(trip.missionParams); }
+  } catch (_) {}
+  for (var i = 0; i < sources.length; i++) {
+    var s = sources[i];
+    if (!s) continue;
+    if (s.route && Array.isArray(s.route.waypoints) && s.route.waypoints.length) return s.route.waypoints;
+    if (s.routeId && Array.isArray(s.waypoints) && s.waypoints.length) return s.waypoints;
+  }
+  return [];
+}
+
+function atWrapHasRoute() {
+  return atWrapTripRouteWaypoints().length > 0;
+}
+
+// Earned / total milestone counts from the canonical AchievementRepository
+// (defensive: no repo in a test sandbox / pre-load → 0 / 0).
+function atWrapMilestoneStats() {
+  var earned = 0, total = 0;
+  try {
+    if (typeof window !== 'undefined' && window.AchievementRepository &&
+        typeof window.AchievementRepository.getAll === 'function') {
+      var all = window.AchievementRepository.getAll();
+      if (Array.isArray(all)) {
+        total = all.length;
+        for (var i = 0; i < all.length; i++) if (all[i] && all[i].earned) earned++;
+      }
+    }
+  } catch (_) {}
+  return { earned: earned, total: total };
+}
+
 function atHydrateWrapHub(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var wrapHub = canvas.querySelector('#at-wrap-hub');
@@ -7147,7 +7235,10 @@ function atHydrateWrapHub(canvas) {
   }
   if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', (dwReviewed || dwCount === 0) ? 'Verified ✓' : (dwCount > 0 ? (dwCount + ' unused items') : 'Review dead weight'));
 
-  // 2. Journal status
+  // 2. Journal status (user request 2026-09): the card body must say how
+  // many entries + how complete the log is ("3 entries · 62%") instead of
+  // the generic "Add trail note" — same status line as the hero chip
+  // (atJournalStatusText), so the two surfaces never diverge.
   var hasNotes = atHasJournalEntry();
   var badgeJournal = wrapHub.querySelector('#at-wrap-badge-journal');
   if (journalOn && cardJournal && badgeJournal) {
@@ -7162,19 +7253,46 @@ function atHydrateWrapHub(canvas) {
       badgeJournal.textContent = '✍️ Notes';
     }
   }
-  if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', hasNotes ? 'Notes logged ✓' : 'Add trail note');
+  if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', atJournalStatusText());
 
   // 3. Milestones & Badges (plugin-gated: hidden + not counted when the
-  // achievements plugin is disabled — the wrap card links to the summary
-  // where the records/badges surface lives).
+  // achievements plugin is disabled). User request 2026-09: the card must
+  // say whether the user actually completed any milestone ("3 of 12
+  // unlocked") and only counts as DONE once at least one badge is earned —
+  // so the progress number maps 1:1 to the ✓ badges shown on the cards.
+  var badgeBadgeEl = wrapHub.querySelector('#at-wrap-badge-badges');
   if (achievementsOn) {
-    readyCount++;
-    atSetBind(canvas, 'at-wrap-badge-count', 'Expedition Records');
+    var ms = atWrapMilestoneStats();
+    if (ms.total > 0) {
+      atSetBind(canvas, 'at-wrap-badge-count', ms.earned + ' of ' + ms.total + ' unlocked');
+    } else {
+      atSetBind(canvas, 'at-wrap-badge-count', 'No milestones yet');
+    }
+    if (ms.earned > 0) {
+      readyCount++;
+      if (badgeCard) badgeCard.className = 'at-wrap-card status-done';
+      if (badgeBadgeEl) {
+        badgeBadgeEl.className = 'at-wrap-card-badge emerald';
+        badgeBadgeEl.textContent = '✓ ' + ms.earned + ' earned';
+      }
+    } else if (badgeBadgeEl) {
+      badgeBadgeEl.className = 'at-wrap-card-badge blue';
+      badgeBadgeEl.textContent = '✨ Milestones';
+    }
   }
 
-  // 4. Share & Export
+  // 4. Share & Export — always available (capability, not a task). The
+  // GPX option only shows when the trip has a loaded route (user request:
+  // "export GPX should only appear if we have a loaded route").
+  var gpxExportItem = wrapHub.querySelector('#at-wrap-export-gpx');
+  if (gpxExportItem && gpxExportItem.style) {
+    gpxExportItem.style.display = atWrapHasRoute() ? '' : 'none';
+  }
   readyCount++;
-  atSetBind(canvas, 'at-wrap-progress-text', readyCount + ' / ' + totalCount + ' Ready');
+  // "tasks done" (user request): the old "N / M Ready" didn't say WHICH
+  // cards were ready — the per-card ✓ badges now answer that, and this
+  // label spells out that the number counts completed wrap tasks.
+  atSetBind(canvas, 'at-wrap-progress-text', readyCount + ' / ' + totalCount + ' tasks done');
   var progressFill = wrapHub.querySelector('#at-wrap-progress-fill');
   if (progressFill && progressFill.style) {
     progressFill.style.width = Math.round((readyCount / totalCount) * 100) + '%';
@@ -7231,14 +7349,18 @@ function atWireWrapHub(canvas) {
     } catch (_) {}
   });
 
-  // Share & Export card → the SAME print-isolated summary PDF the Trip
-  // Details drawer's Export PDF button produces (user request: one way to
-  // present/export the summary — the wrap card previously used a second,
-  // legacy PDF implementation). Opening the drawer mounts the canonical
-  // JF_PRINT_CSS + summary content; window.print() then isolates exactly
-  // the summary. The legacy PDF service remains ONLY as a fallback when the
-  // drawer can't mount (headless / missing surfaces), so the CTA never dies.
+  // Share & Export card → a small export MENU (user request 2026-09): PDF
+  // Report, GPX Track (route only), and a Social Card image. Previously the
+  // card went straight to PDF and GPX/Card were listed but never wired.
   var exportCard = wrapHub.querySelector('#at-wrap-card-export');
+  var exportPopover = wrapHub.querySelector('#at-wrap-export-popover');
+
+  // PDF Report — the SAME print-isolated summary PDF the Trip Details
+  // drawer's Export PDF button produces (one way to present/export the
+  // summary). Opening the drawer mounts the canonical JF_PRINT_CSS + summary
+  // content; window.print() then isolates exactly the summary. The legacy
+  // PDF service remains ONLY as a fallback when the drawer can't mount
+  // (headless / missing surfaces), so the CTA never dies.
   function _wrapExportPdf(ev) {
     try {
       var openedDrawer = atOpenWrapSummaryDetails();
@@ -7262,14 +7384,165 @@ function atWireWrapHub(canvas) {
       }
     } catch (_) {}
   }
-  if (exportCard) {
-    exportCard.addEventListener('click', function (ev) { _wrapExportPdf(ev); });
-    exportCard.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        ev.preventDefault();
-        _wrapExportPdf(ev);
+
+  // GPX Track — only reachable when the trip has a loaded route. Builds the
+  // GPX from the shared mapLeaflet builder and downloads it via the shared
+  // text-download helper (no local XML / blob code duplicated here).
+  function _wrapExportGpx() {
+    var done = false;
+    try {
+      var wps = atWrapTripRouteWaypoints();
+      if (!wps.length) {
+        try { if (typeof window.globalShowToast === 'function') window.globalShowToast('No route loaded to export.', 'warn'); } catch (_) {}
+        return;
       }
+      var mapL = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+      if (mapL && typeof mapL.buildGpx === 'function' && typeof mapL.downloadTextFile === 'function') {
+        var trip = atReadLatestArchivedTrip() || atReadTripDraft() || {};
+        var gName = trip.name || trip.title || trip.origin || 'UL Trip Route';
+        var gpx = mapL.buildGpx({ name: gName, waypoints: wps });
+        if (gpx) {
+          var fName = String(gName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip';
+          mapL.downloadTextFile({ filename: fName + '.gpx', text: gpx });
+          try { if (typeof window.globalShowToast === 'function') window.globalShowToast('📍 GPX track exported.', 'success'); } catch (_) {}
+          done = true;
+        }
+      }
+    } catch (_) {}
+    if (!done) {
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('GPX export unavailable.', 'warn'); } catch (_) {}
+    }
+  }
+
+  // Social Card — a shareable PNG summary image drawn to a canvas (no
+  // external screenshot dependency). Trip name, emoji, and the key stats
+  // are painted onto a branded card and downloaded as "<trip>-card.png".
+  function _wrapExportCard() {
+    var done = false;
+    try {
+      if (typeof document === 'undefined') return;
+      var trip = atReadLatestArchivedTrip() || atReadTripDraft() || {};
+      var name = trip.name || trip.title || trip.origin || 'Expedition';
+      var canvas = document.createElement('canvas');
+      canvas.width = 1080; canvas.height = 1350;
+      var ctx = canvas.getContext && canvas.getContext('2d');
+      if (!ctx) return;
+      var dist = (trip.distance != null ? trip.distance : (trip.missionParams && trip.missionParams.distance)) || '—';
+      var days = trip.durationDays || (trip.missionParams && trip.missionParams.durationDays)
+        || (trip.missionParams && trip.missionParams.duration) || '—';
+      var ascent = trip.ascent != null ? trip.ascent : (trip.missionParams && (trip.missionParams.ascent || trip.missionParams.elevationGain));
+      ascent = (ascent != null) ? ascent : '—';
+      var startDate = trip.startDate || (trip.missionParams && trip.missionParams.startDate) || '';
+      if (startDate) { try { startDate = String(startDate).slice(0, 10); } catch (_) {} }
+
+      // Background
+      var g = ctx.createLinearGradient(0, 0, 0, 1350);
+      g.addColorStop(0, '#0f172a'); g.addColorStop(0.55, '#16224a'); g.addColorStop(1, '#0b1024');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1350);
+      // Accent ring
+      ctx.strokeStyle = 'rgba(16,185,129,0.55)'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(540, 340, 130, 0, Math.PI * 2); ctx.stroke();
+      // Emoji
+      ctx.font = '110px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(trip.icon || '🏆', 540, 330);
+      // Title
+      ctx.fillStyle = '#10b981'; ctx.font = '700 44px sans-serif';
+      ctx.fillText('Expedition Complete', 540, 560);
+      // Trip name
+      ctx.fillStyle = '#ffffff'; ctx.font = '800 72px sans-serif';
+      ctx.fillText(String(name).slice(0, 22), 540, 650);
+      // Date line
+      ctx.fillStyle = '#94a3b8'; ctx.font = '500 34px sans-serif';
+      ctx.fillText(startDate ? 'Finished ' + startDate : '', 540, 720);
+      // Stats row
+      var stats = [
+        { lbl: 'Distance', val: String(dist) + ' km' },
+        { lbl: 'Days', val: String(days) },
+        { lbl: 'Ascent', val: String(ascent) + ' m' }
+      ];
+      var sx = 180, sy = 900;
+      for (var i = 0; i < stats.length; i++) {
+        ctx.fillStyle = 'rgba(148,163,184,0.9)'; ctx.font = '600 32px sans-serif';
+        ctx.fillText(stats[i].lbl, sx, sy);
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 46px sans-serif';
+        ctx.fillText(stats[i].val, sx, sy + 64);
+        sx += 360;
+      }
+      // Footer
+      ctx.fillStyle = 'rgba(148,163,184,0.6)'; ctx.font = '500 30px sans-serif';
+      ctx.fillText('UL Trip Planner', 540, 1240);
+
+      var url = canvas.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '-card.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('🖼️ Social card saved.', 'success'); } catch (_) {}
+      done = true;
+    } catch (_) {}
+    if (!done) {
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Social card export unavailable.', 'warn'); } catch (_) {}
+    }
+  }
+
+  // ── Export menu open / close ──
+  function _closeWrapExportMenu() {
+    if (!exportPopover) return;
+    exportPopover.hidden = true;
+    if (exportCard) exportCard.setAttribute('aria-expanded', 'false');
+  }
+  function _openWrapExportMenu() {
+    if (!exportPopover) return;
+    exportPopover.hidden = false;
+    if (exportCard) exportCard.setAttribute('aria-expanded', 'true');
+    if (typeof exportPopover.querySelectorAll === 'function') {
+      var first = exportPopover.querySelector('[data-at-wrap-export]:not([style*="display: none"])');
+      if (first && typeof first.focus === 'function') { try { first.focus(); } catch (_) {} }
+    }
+  }
+  function _toggleWrapExportMenu(ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (!exportPopover) return;
+    if (exportPopover.hidden) _openWrapExportMenu(); else _closeWrapExportMenu();
+  }
+
+  if (exportCard && exportPopover) {
+    exportCard.addEventListener('click', _toggleWrapExportMenu);
+    exportCard.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _toggleWrapExportMenu(ev); }
     });
+    // Menu items dispatch their export action.
+    if (typeof exportPopover.querySelectorAll === 'function') {
+      var exportItems = exportPopover.querySelectorAll('[data-at-wrap-export]');
+      for (var ei = 0; ei < exportItems.length; ei++) {
+        (function (item) {
+          item.addEventListener('click', function (ev) {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            _closeWrapExportMenu();
+            var kind = item.getAttribute('data-at-wrap-export');
+            if (kind === 'pdf') _wrapExportPdf(ev);
+            else if (kind === 'gpx') _wrapExportGpx();
+            else if (kind === 'card') _wrapExportCard();
+          });
+        })(exportItems[ei]);
+      }
+    }
+    // Outside click + Esc close (cleaned up in globalUnmountActiveTripView).
+    var _atWrapExportOutside = function (e) {
+      if (!exportPopover || exportPopover.hidden) return;
+      if (exportCard && exportCard.contains(e.target)) return;
+      if (exportPopover.contains(e.target)) return;
+      _closeWrapExportMenu();
+    };
+    var _atWrapExportEsc = function (e) {
+      if (e.key === 'Escape' && exportPopover && !exportPopover.hidden) _closeWrapExportMenu();
+    };
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('click', _atWrapExportOutside);
+      document.addEventListener('keydown', _atWrapExportEsc);
+      _atWrapExportDocHandler = _atWrapExportOutside;
+      _atWrapExportEscHandler = _atWrapExportEsc;
+    }
   }
 
   // User request: "View Full Summary" opens the SAME Trip Details modal
@@ -9193,6 +9466,43 @@ function atJournalEntryCount() {
   return 0;
 }
 
+// Journal completion % across the trip's journal days (user request): the
+// hero Journal chip shows how filled-out the log is, not just the entry
+// count. Mirrors JournalService.countSectionsNeedingAttention (10 sections)
+// per day and averages the per-day completion. Returns null when there is
+// no journal state / no days, so callers can fall back to count-only text.
+function atJournalCompletionPct() {
+  try {
+    if (!(window.JournalService && typeof window.JournalService.readJournalState === 'function')) return null;
+    var state = window.JournalService.readJournalState() || {};
+    var days = state.days && typeof state.days === 'object' ? state.days : {};
+    var keys = Object.keys(days);
+    if (keys.length === 0) return null;
+    var sum = 0;
+    var total = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var day = days[keys[i]] || {};
+      var pending = (typeof window.JournalService.countSectionsNeedingAttention === 'function')
+        ? window.JournalService.countSectionsNeedingAttention(day)
+        : 10;
+      var pct = Math.max(0, Math.min(100, Math.round(((10 - pending) / 10) * 100)));
+      sum += pct;
+      total++;
+    }
+    return total > 0 ? Math.round(sum / total) : null;
+  } catch (_) { return null; }
+}
+
+// Combined hero chip status line: entry count + completion %. Kept in one
+// helper so the initial hydration and the live badge sync never diverge.
+function atJournalStatusText() {
+  var count = atJournalEntryCount();
+  if (!count) return 'No trail notes yet';
+  var base = count + (count === 1 ? ' entry' : ' entries');
+  var pct = atJournalCompletionPct();
+  return (pct == null) ? base : base + ' · ' + pct + '%';
+}
+
 function atGearToolStatus() {
   var ratio = atGearPackedRatio();
   var counts = atGearPackCounts();
@@ -9258,7 +9568,7 @@ function atHydrateHeroTools(canvas) {
   // Journal chip subtitle (user request): the chip now carries a live status
   // line under the name, mirroring the Gear chip — entry count once notes are
   // logged, else the same nudge its aria-label carries.
-  if (journalText) journalText.textContent = journalCount ? journalCount + (journalCount === 1 ? ' entry' : ' entries') : 'No trail notes yet';
+  if (journalText) journalText.textContent = atJournalStatusText();
   if (gear && gear.classList) {
     gear.classList.toggle('tool-warn', gearState.missing > 0);
     gear.classList.toggle('tool-ready', gearState.missing === 0 && gearState.packed > 0);
@@ -10011,8 +10321,10 @@ function atHydrateHeroJournaled(canvas) {
   var text = '';
   if (atIsPluginEnabled('journal')) {
     try {
-      var count = atJournalEntryCount();
-      if (count > 0) text = count + (count === 1 ? ' entry' : ' entries');
+      // The hero STAT stays hidden until the trip is journaled; the tool
+      // chip's "No trail notes yet" nudge is its own element. So only
+      // entries produce a status line here (count + completion %).
+      if (atJournalEntryCount() > 0) text = atJournalStatusText();
     } catch (_) {}
   }
   atHydrateHeroStat(canvas, 'journal', text);
@@ -10147,6 +10459,15 @@ function globalUnmountActiveTripView() {
   if (_atMoreDocHandler) {
     document.removeEventListener('click', _atMoreDocHandler);
     _atMoreDocHandler = null;
+  }
+  // Remove the wrap-hub export menu document listeners (outside-click/Esc).
+  if (_atWrapExportDocHandler) {
+    document.removeEventListener('click', _atWrapExportDocHandler);
+    _atWrapExportDocHandler = null;
+  }
+  if (_atWrapExportEscHandler) {
+    document.removeEventListener('keydown', _atWrapExportEscHandler);
+    _atWrapExportEscHandler = null;
   }
   // Unregister the plugin:toggled listener to avoid leaking across view transitions.
   if (_atPluginToggledUnsub) {
@@ -10716,7 +11037,15 @@ function atReviewHazards() {
       var normKey = rawTitle.replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
       if (seenKeys[normKey]) continue;
       seenKeys[normKey] = true;
-      var entry = { name: rawTitle, emoji: adv.icon || (adv.severity === 'high' ? '🚩' : '⚠️'), sub: adv.sub || '' };
+      // title/sub ride SEPARATELY so the shared confirm dialog highlights
+      // each hazard's title (bold) with its detail as a muted caption;
+      // name keeps the merged "title · sub" line for legacy dialog paths.
+      var entry = {
+        name: rawTitle + (adv.sub ? ' · ' + adv.sub : ''),
+        title: rawTitle,
+        sub: adv.sub || '',
+        emoji: adv.icon || (adv.severity === 'high' ? '🚩' : '⚠️')
+      };
       if (adv.severity === 'high') highItems.push(entry);
       else medItems.push(entry);
     }
@@ -10790,14 +11119,14 @@ function atReviewHazards() {
   items = [];
   try {
     var _gRow = atGearPackCautionText();
-    if (_gRow) items.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, emoji: '\uD83C\uDF92' });
+    if (_gRow) items.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, title: 'Gear pack not confirmed', sub: _gRow.text, emoji: '\uD83C\uDF92' });
   } catch (_) {}
   items = items.concat(
     highItems.map(function (h) { return { name: h.name + (h.sub ? ' \u00B7 ' + h.sub : ''), emoji: h.emoji }; }),
     medItems.map(function (m) { return { name: m.name + (m.sub ? ' \u00B7 ' + m.sub : ''), emoji: m.emoji }; })
   );
   if (!items.length) {
-    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, emoji: '\uD83D\uDEA9' }; });
+    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, title: title, emoji: '\uD83D\uDEA9' }; });
   }
   var shown = atShowConfirmDialog({
     title: _atT('at.score.dialog.title', 'Review serious hazards'),
@@ -11139,6 +11468,29 @@ function globalDeployMission() {
 //     lastApiResult.
 // When a pre-built entry is passed it is used VERBATIM (timestamp and any
 // sort keys included); otherwise the standard entry is constructed.
+// Local mirror of the Pitch widget's _computePitchScore formula (PitchWidget
+// exposes window._computePitchScore when mounted; this fallback keeps the
+// archive snapshot identical when the widget isn't loaded at finish time).
+// Inputs: { temp, windSpeed, rain, moonIllum } — same shape the planner
+// passes. Kept in lock-step with src/views/widgets/PitchWidget.mjs.
+function atLocalPitchScore(d) {
+  d = d || {};
+  var score = 100;
+  if (d.windSpeed > 25) score -= Math.min(30, (d.windSpeed - 25) * 2);
+  else if (d.windSpeed > 15) score -= 8;
+  if (d.rain > 50) score -= 20;
+  else if (d.rain > 30) score -= 10;
+  else if (d.rain > 15) score -= 4;
+  if (d.moonIllum != null && d.moonIllum > 85) score -= 12;
+  else if (d.moonIllum != null && d.moonIllum > 65) score -= 5;
+  if (d.temp < 0) score -= 15;
+  else if (d.temp < 5) score -= 8;
+  if (d.temp > 36) score -= 22;
+  else if (d.temp > 32) score -= 14;
+  else if (d.temp > 28) score -= 7;
+  return Math.max(15, Math.min(100, Math.round(score)));
+}
+
 function atComposeArchiveEntry(draftOrEntry, result) {
   try {
     var logEntry = null;
@@ -11260,6 +11612,102 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         };
       }
     } catch (_) { /* lunar snapshot is best-effort */ }
+    // Pitch Guide snapshot (user request): persist the campsite-quality
+    // score + the contributing weather factors + the planner's recommended
+    // departure, so Trip Details' Pitch Guide card renders for every
+    // finished trip (the Pitch widget computes it live from live weather;
+    // the archive needs its own copy before teardown). Uses the SAME
+    // _computePitchScore seam the planner uses, with a local mirror of the
+    // widget's formula as fallback when the widget isn't mounted at finish.
+    try {
+      if (atIsPluginEnabled('pitch')) {
+        var _pSrc = (logEntry.missionParams && typeof logEntry.missionParams === 'object')
+          ? logEntry.missionParams : logEntry;
+        var _pWx = (_pSrc.weather && (_pSrc.weather.current || _pSrc.weather)) || {};
+        // Weather snapshot may not ride in missionParams — fall back to the
+        // same live weather bridge the score + pitch surfaces read
+        // (window.__tdWeatherService), so the pitch snapshot still forms.
+        if (!('temp' in _pWx) && !('wind' in _pWx) && !('rain' in _pWx)) {
+          try {
+            if (typeof window !== 'undefined' && window.__tdWeatherService &&
+                typeof window.__tdWeatherService.getWeatherData === 'function') {
+              var _pLive = window.__tdWeatherService.getWeatherData(_pSrc.origin || 'Current Location', false, 'live');
+              if (_pLive && _pLive.current && typeof _pLive.current === 'object') _pWx = _pLive.current;
+            }
+          } catch (_) { /* bridge unavailable — keep captured snapshot */ }
+        }
+        var _pTemp = (typeof _pWx.temp === 'number') ? _pWx.temp : null;
+        var _pWind = (typeof _pWx.wind === 'number') ? _pWx.wind
+          : ((typeof _pWx.windSpeed === 'number') ? _pWx.windSpeed : null);
+        var _pRain = (typeof _pWx.rain === 'number') ? _pWx.rain
+          : ((typeof _pWx.precip === 'number') ? _pWx.precip : null);
+        var _pMoon = (logEntry.lunarPhase && typeof logEntry.lunarPhase.illumination === 'number')
+          ? logEntry.lunarPhase.illumination : null;
+        if (_pTemp != null || _pWind != null || _pRain != null || _pMoon != null) {
+          var _pScore = null;
+          if (typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
+            try { _pScore = window._computePitchScore({ temp: _pTemp, windSpeed: _pWind, rain: _pRain, moonIllum: _pMoon }); } catch (_) {}
+          }
+          if (_pScore == null) _pScore = atLocalPitchScore({ temp: _pTemp, windSpeed: _pWind, rain: _pRain, moonIllum: _pMoon });
+          var _pDepart = null;
+          try {
+            if (typeof window !== 'undefined' && typeof window.tdRecommendedStartInfo === 'function') {
+              var _rec = window.tdRecommendedStartInfo(_pSrc);
+              if (_rec && _rec.iso) _pDepart = _rec.iso;
+            }
+          } catch (_) { /* recommendation is best-effort */ }
+          logEntry.pitch = {
+            score: _pScore,
+            temp: _pTemp, wind: _pWind, rain: _pRain, moonIllum: _pMoon,
+            recommendedDeparture: _pDepart
+          };
+        }
+      }
+    } catch (_) { /* pitch snapshot is best-effort */ }
+    // Celestial Outlook snapshot (user request): persist the astro events
+    // that fall inside the trip's window, read synchronously from the
+    // canonical AppCache getAstroEventsData payload (the same cached data
+    // the Near Events widget renders), so Trip Details' Celestial Outlook
+    // card shows THIS trip's events. Best-effort: no cached payload for the
+    // trip location → no snapshot (never fabricated).
+    try {
+      if (atIsPluginEnabled('celestial')) {
+        var _cSrc = (logEntry.missionParams && typeof logEntry.missionParams === 'object')
+          ? logEntry.missionParams : logEntry;
+        var _cLat = (typeof _cSrc.originLat === 'number') ? _cSrc.originLat
+          : (_cSrc.originObj && typeof _cSrc.originObj.lat === 'number' ? _cSrc.originObj.lat : null);
+        var _cLon = (typeof _cSrc.originLon === 'number') ? _cSrc.originLon
+          : (_cSrc.originObj && typeof _cSrc.originObj.lon === 'number' ? _cSrc.originObj.lon : null);
+        if (_cLat != null && _cLon != null && typeof window !== 'undefined' &&
+            window.AppCache && typeof window.AppCache.get === 'function') {
+          var _astro = window.AppCache.get('getAstroEventsData', {
+            lat: _cLat, lon: _cLon, name: _cSrc.origin || _cSrc.originName || ''
+          });
+          if (_astro && Array.isArray(_astro.events) && _astro.events.length) {
+            var _tStart = logEntry.startTs || (logEntry.missionParams && new Date(logEntry.missionParams.startDate).getTime()) || 0;
+            var _tEnd = logEntry.endTs || logEntry.completedAt || logEntry.timestamp || 0;
+            var _cel = [];
+            for (var _cei = 0; _cei < _astro.events.length; _cei++) {
+              var _cev = _astro.events[_cei] || {};
+              if (!_cev.name || !_cev.date) continue;
+              var _ceDate = new Date(_cev.date);
+              if (isNaN(_ceDate.getTime())) continue;
+              if (_tStart && _ceDate.getTime() < _tStart) continue;
+              if (_tEnd && _ceDate.getTime() > _tEnd) continue;
+              var _cemoji = '✨';
+              if (_cev.type === 'meteor') _cemoji = '🌠';
+              else if (_cev.type === 'eclipse') _cemoji = '🌑';
+              else if (_cev.type === 'neo') _cemoji = '☄️';
+              else if (_cev.type === 'planet') _cemoji = '🪐';
+              else if (_cev.type === 'moon') _cemoji = '🌙';
+              else if (_cev.type === 'sun') _cemoji = '☀️';
+              _cel.push({ name: _cev.name, date: _cev.date, type: _cev.type || '', icon: _cemoji });
+            }
+            if (_cel.length) logEntry.celestialEvents = _cel;
+          }
+        }
+      }
+    } catch (_) { /* celestial snapshot is best-effort */ }
     // Briefing extras: hazards/weather advisories the user was shown at
     // briefing time ride into the archive too (Trip Details briefing tab
     // reuses them; the live briefing object is torn down at finish).
@@ -11551,6 +11999,15 @@ function globalUpdateTripUI(canvas) {
           compact: true,
         });
         _atAppliedWidgetProfile = derivedProfile;
+      }
+      // Profile re-mount can overwrite the journal slot with the compact
+      // card — re-apply the FULL summary only on the finished summary step
+      // so the recap shows the Trip Details summary, not jsc-card-root
+      // (user request 2026-09). Guarded by the resolved step: an
+      // unconditional summary layout would demote weather/gear Focus
+      // widgets (Trip Prep etc.) on live steps.
+      if (atResolveActiveStep() === 'summary') {
+        try { atApplyStepWidgetLayout(canvas, 'summary'); } catch (_) {}
       }
     }
   } catch (_) { /* best-effort — never break a UI sync */ }

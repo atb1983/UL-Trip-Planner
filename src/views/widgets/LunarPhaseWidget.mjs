@@ -182,50 +182,23 @@
   }
 
   function estimateLunarPhase() {
-    // Simple lunar phase estimation based on date
-    // Returns { phase: string, illumination: number, nextPhase: string, nextDate: string }
+    // Single source of truth: LunarUtils (synodic-month model).
     try {
-      var now = new Date();
-      // ⚠ Keep the reference new-moon within a few months of today.
-      // Drift accumulates ~0.5 day/year from the 29.53-day approximation.
-      // Last updated: July 2026 — next due Jan 2027.
-      var knownNewMoon = new Date(2026, 6, 14, 13, 44, 0).getTime(); // Jul 14 2026 13:44 UTC
-      var lunarCycle = 29.53058867 * 86400000;
-      var daysSince = (now.getTime() - knownNewMoon) / 86400000;
-      var raw = ((daysSince % 29.53) + 29.53) % 29.53;
-      var phase = '';
-      // Sinusoidal illumination model — accurate to ±1% vs astronomical data.
-      // 0° = new moon (0%), 180° = full moon (100%), 360° = new moon again.
-      var angle = (raw / 29.53) * 2 * Math.PI;
-      var illum = Math.round((0.5 - 0.5 * Math.cos(angle)) * 100);
-      // Phase name from the 8 equal segments
-      if (raw < 1.845) { phase = 'new moon'; }
-      else if (raw < 5.535) { phase = 'waxing crescent'; }
-      else if (raw < 9.225) { phase = 'first quarter'; }
-      else if (raw < 12.915) { phase = 'waxing gibbous'; }
-      else if (raw < 16.605) { phase = 'full moon'; }
-      else if (raw < 20.295) { phase = 'waning gibbous'; }
-      else if (raw < 23.985) { phase = 'last quarter'; }
-      else { phase = 'waning crescent'; }
-
-      // Determine next phase transition (nearest future quarter)
-      var phases = ['new moon', 'first quarter', 'full moon', 'last quarter'];
-      var nextPhase = '';
-      var nextDays = Infinity;
-      for (var p = 0; p < phases.length; p++) {
-        var targetRaw = p * 7.3825;
-        var diff = ((targetRaw - raw) % 29.53 + 29.53) % 29.53;
-        if (diff < 0.5) diff += 29.53; // skip the current transition
-        if (diff < nextDays) {
-          nextDays = diff;
-          nextPhase = phases[p];
-        }
+      if (typeof window !== 'undefined' && window.LunarUtils && typeof window.LunarUtils.lunarFrac === 'function') {
+        var now = Date.now();
+        var frac = window.LunarUtils.lunarFrac(now);
+        var illum = window.LunarUtils.lunarIllum(frac);
+        var phase = window.LunarUtils.lunarPhaseName(frac);
+        var nextPhaseIdx = (Math.round(frac * 8) % 8 + 1) % 8;
+        var nextPhases = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+        var nextPhase = nextPhases[nextPhaseIdx];
+        var nextDate = new Date(now + 7.3825 * 86400000);
+        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        var nextStr = nextPhase + ' · ' + months[nextDate.getMonth()] + ' ' + nextDate.getDate();
+        return { phase: phase, illumination: illum, nextPhase: nextPhase, nextDate: nextStr };
       }
-      var nextDate = new Date(now.getTime() + nextDays * 86400000);
-      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      var nextStr = nextPhase + ' · ' + months[nextDate.getMonth()] + ' ' + nextDate.getDate();
-      return { phase: phase, illumination: illum, nextPhase: nextPhase, nextDate: nextStr };
-    } catch (_) { return null; }
+    } catch (_) {}
+    return null;
   }
 
   function _t(key, fallback) {

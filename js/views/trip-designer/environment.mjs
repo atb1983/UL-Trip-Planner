@@ -349,10 +349,15 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
     if (!state || !state.startDate || !wxRaw || typeof wxRaw !== 'object' ||
         !Array.isArray(wxRaw.days) || !wxRaw.days.length) return null;
     if (!tdEnvPayloadCoversSelected(state, wxRaw)) return null;
-    var start = new Date(state.startDate);
+    var previewDate = (typeof tdEnvPreviewDate === 'function' && tdEnvPreviewDate(state)) || state.startDate;
+    var start = new Date(previewDate);
     if (isNaN(start.getTime())) return null;
     var dur = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
     var dayCount = Math.max(1, Math.ceil(dur));
+    // When a specific day is selected in the day strip, show risks for that
+    // single day only — not the full trip duration.
+    var _previewExplicit = typeof _tdEnvPreviewDay !== 'undefined' && _tdEnvPreviewDay;
+    if (_previewExplicit) dayCount = 1;
     // Activity-aware heat/cold grading (user decision 2026-09): intense
     // effort drops the heat-SEVERE line (hike 34° / run 30°) and raises
     // the cold line. Wind/rain stay on the shared baselines. Falls back
@@ -378,6 +383,15 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
       if (dStr === startDateStr) { dayIdx = di; break; }
     }
     if (dayIdx < 0) dayIdx = 0; // payload day 0 = trip day (fetch-day trips)
+    // Never report risks for days already elapsed (user request): a trip
+    // whose start date falls before today — or a day-strip chip for a past
+    // day — must not surface weather hazards that can no longer affect the
+    // outing. Trip days are compared on the calendar date (DST-safe month
+    // overflow via the Date constructor), and the loop stays in trip-day
+    // order so the remaining rows read in order of appearance.
+    var todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    var baseDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
     var rows = [];
     var anyWindow = false;
     var sawHours = false;
@@ -385,6 +399,8 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
       rows.push({ icon: ico, label: String(text).replace(/<\/?b>/g, ''), severity: red ? 'high' : 'med' });
     };
     for (var k = 0; k < dayCount; k++) {
+      var tripDayMs = new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate() + k).getTime();
+      if (tripDayMs < todayStart.getTime()) continue; // past day — never show
       var day = wxRaw.days[dayIdx + k];
       if (!day || typeof day !== 'object') continue;
       var hours = Array.isArray(day.hourly) ? day.hourly : [];

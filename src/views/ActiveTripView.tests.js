@@ -8236,32 +8236,31 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(secIds().indexOf('slot-timer-at') !== -1 && secIds().indexOf('slot-elevation-at') !== -1,
     'trail step: timer/elevation demoted to Everything Else');
 
-  // SUMMARY step: debrief + today in Focus; the Trip Score widget and the
-  // Journal widget are demoted to Everything Else (user request: on the
-  // finished step Score reads as supporting context — the Debrief card owns
-  // the wrap recap; and slot-journal-at only appears once the trip is
-  // finished, as the read-only recap under Everything Else). The stepper
-  // click for summary is forward-skip-locked from the current Brief step,
-  // so the finished-step layout is pinned directly via
-  // atApplyStepWidgetLayout(canvas, 'summary').
+  // SUMMARY step (user request 2026-09): the finished trip's Focus section
+  // shows ONLY the full Trip Journal summary (mountJournalFull summary view)
+  // — the compact journal card (jsc-card-root) and every other widget are
+  // gone from the step. The stepper click for summary is
+  // forward-skip-locked from the current Brief step, so the finished-step
+  // layout is pinned directly via atApplyStepWidgetLayout(canvas, 'summary').
   clickStep('summary');
   tester.assert(shownPanels[shownPanels.length - 1] !== 'summary',
     'summary click from Brief is forward-locked (never opens the summary panel)');
   sandbox.window.atApplyStepWidgetLayout(canvas, 'summary');
   var sf = focusIds();
-  tester.assert(sf.indexOf('slot-debrief-at') !== -1 && sf.length === 1,
-    'summary step: Debrief alone in Focus (the debrief recap owns the wrap)');
-  // User request: the debrief state is a POST-TRIP recap — the live/pre-trip
-  // planning widgets (Trip Score, Forecast, Weather Timeline, Trip Insights)
-  // are hidden on the summary step, never shown as supporting context.
-  ['slot-score-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at'].forEach(function (id) {
+  tester.assert(sf.indexOf('slot-journal-at') !== -1 && sf.length === 1,
+    'summary step: full journal summary alone in Focus');
+  // User request: the debrief state is a POST-TRIP recap — every other
+  // widget leaves the summary step (no Debrief, no planning widgets, no
+  // GearPack/Notes/Journal compact card under Everything Else).
+  ['slot-debrief-at', 'slot-score-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
+   'slot-gearpack-at', 'slot-briefing-notes-at'].forEach(function (id) {
     tester.assert(slots[id].style.display === 'none',
-      'summary step: ' + id + ' display:none (no planning widgets in the debrief state)');
+      'summary step: ' + id + ' display:none (only the full journal summary renders)');
   });
-  tester.assert(secIds().indexOf('slot-journal-at') !== -1 && slots['slot-journal-at'].style.display !== 'none',
-    'summary step: Journal widget visible in Everything Else once finished');
-  tester.assert(secIds().indexOf('slot-briefing-notes-at') !== -1 && slots['slot-briefing-notes-at'].style.display !== 'none',
-    'summary step: My Notes widget visible on the debrief recap (user request)');
+  tester.assert(secIds().indexOf('slot-journal-at') === -1,
+    'summary step: journal slot is NOT in the secondary grid (it owns Focus)');
+  tester.assert(slots['slot-journal-at'].style.display !== 'none',
+    'summary step: journal slot visible in Focus');
 
   // START step: tapping the start stepper chip navigates to the activetrip
   // panel without launching or showing a dialog — the trip only starts when
@@ -10369,9 +10368,24 @@ tester.group('Group 36e — finish preview entry equals the archived entry', fun
     },
   };
   sb.window.globalIsPluginEnabled = function () { return true; };
+  // AppCache stub for the celestial snapshot: the canonical
+  // getAstroEventsData cache the Near Events widget renders. Two events
+  // fall inside the trip window (April → June 2026), one predates it.
+  sb.window.AppCache = {
+    get: function (method) {
+      if (method === 'getAstroEventsData') {
+        return { events: [
+          { name: 'Lyrid Meteor Shower', date: '2026-04-12', type: 'meteor' },
+          { name: 'June Eclipse', date: '2026-06-05', type: 'eclipse' },
+          { name: 'Old March Shower', date: '2026-03-02', type: 'meteor' }
+        ] };
+      }
+      return null;
+    }
+  };
   // Seed a realistic live trip: draft facts + per-day journal + quick notes.
   sb.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'mod', crew: 'solo', durationDays: 2, distance: 14.2, ascent: 820, tripName: 'Whitney Loop' }));
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', originLat: 36.7, originLon: -3.5, intensity: 'mod', crew: 'solo', durationDays: 2, distance: 14.2, ascent: 820, tripName: 'Whitney Loop' }));
   sb.window.localStorage.setItem('td_active_trip_journal',
     JSON.stringify({ version: 1, tripName: 'Whitney Loop', days: { D0: { moments: [{ text: 'Summit!', time: '10:00' }], notes: 'clear skies' }, D1: { moments: [] } } }));
   sb.window.localStorage.setItem('td_active_trip_journal_notes',
@@ -10392,6 +10406,22 @@ tester.group('Group 36e — finish preview entry equals the archived entry', fun
     'preview entry embeds the lunar phase snapshot (phase + illumination) — got ' + JSON.stringify(preview && preview.lunarPhase));
   tester.assert(preview && typeof preview.score === 'number' && preview.score >= 0 && preview.score <= 100,
     'preview entry snapshots the REAL trip score (got ' + (preview && preview.score) + ' — the finished page ring needs it persisted)');
+  // Pitch Guide snapshot (user request): the archive must persist the
+  // campsite-quality score + weather factors from the same live weather
+  // bridge, so Trip Details' Pitch card renders for every finished trip.
+  tester.assert(preview && preview.pitch && typeof preview.pitch.score === 'number',
+    'preview entry snapshots the pitch score (got ' + JSON.stringify(preview && preview.pitch) + ')');
+  // Celestial Outlook snapshot (user request): events inside the trip window
+  // are persisted; out-of-window events are not.
+  tester.assert(preview && Array.isArray(preview.celestialEvents) &&
+    preview.celestialEvents.some(function (e) { return e.name === 'Lyrid Meteor Shower'; }),
+    'preview entry persists the in-window celestial event (got ' + JSON.stringify(preview && preview.celestialEvents) + ')');
+  tester.assert(preview && Array.isArray(preview.celestialEvents) &&
+    preview.celestialEvents.some(function (e) { return e.name === 'June Eclipse'; }),
+    'preview entry persists the second in-window celestial event');
+  tester.assert(!preview || !preview.celestialEvents ||
+    !preview.celestialEvents.some(function (e) { return e.name === 'Old March Shower'; }),
+    'out-of-window celestial event is excluded from the snapshot');
 
   // Finish the trip — the archive must persist the SAME content the preview
   // composed (single source of truth for the summary).
@@ -10400,6 +10430,11 @@ tester.group('Group 36e — finish preview entry equals the archived entry', fun
   tester.assert(!!archived, 'finish archives a history entry');
   tester.assert(archived && archived.score === preview.score,
     'archived score matches the preview score (one score, one source)');
+  tester.assert(archived && archived.pitch && archived.pitch.score === preview.pitch.score,
+    'archived pitch snapshot matches the preview pitch (one snapshot, one source)');
+  tester.assert(archived && Array.isArray(archived.celestialEvents) &&
+    archived.celestialEvents.length === preview.celestialEvents.length,
+    'archived celestial events match the preview snapshot');
   function pick(e) {
     var o = {};
     ['title', 'activity', 'locationName', 'distance', 'ascent', 'durationDays'].forEach(function (k) {
@@ -12620,8 +12655,13 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assertEq(cards.journal.style.display, 'none', 'journal off → Trail Journal card hidden');
   tester.assert(cards.badges.style.display === '' && cards.export.style.display === '',
     'milestones + export cards stay visible');
-  tester.assertEq(binds['at-wrap-progress-text'], '2 / 2 Ready',
-    'progress counts only the visible cards (got "' + binds['at-wrap-progress-text'] + '")');
+  // gear + journal off → 2 visible cards (Milestones + Export). The
+  // sandbox has no AchievementRepository, so zero milestones earned → only
+  // Export counts as done → 1 / 2 (progress maps 1:1 to ✓ badges).
+  tester.assertEq(binds['at-wrap-progress-text'], '1 / 2 tasks done',
+    'progress counts only DONE cards (got "' + binds['at-wrap-progress-text'] + '")');
+  tester.assertEq(binds['at-wrap-badge-count'], 'No milestones yet',
+    'milestones card says when nothing is earned yet (got "' + binds['at-wrap-badge-count'] + '")');
 
   // User request: Milestones & Badges card is owned by the achievements
   // plugin — with it disabled the card hides and the progress counts only
@@ -12665,38 +12705,67 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     && achCards.export.style.display === '',
     'achievements off → gear, journal, export cards stay visible');
   // 3 visible cards, of which gear (0 dead weight → audited) and export are
-  // ready; journal shows "✍️ Notes" until an entry exists → 2 / 3.
-  tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 3 Ready',
-    'achievements off → Milestones dropped from the total; ready counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
+  // done; journal shows "✍️ Notes" until an entry exists → 2 / 3.
+  tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 3 tasks done',
+    'achievements off → Milestones dropped from the total; done counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
 
-  // Share & Export card (user request): opens the SAME print-isolated
-  // Trip Details drawer the summary's Export PDF button uses — ONE export
-  // implementation (the wrap card previously used a second, legacy PDF
-  // path). With an archived trip + inspector present, tapping opens the
-  // journal summary subpanel and schedules window.print(); the legacy
-  // globalDownloadTripSummary is only the no-archive fallback.
-  const exportClicks = [];
-  const exportCardEl = { addEventListener: function (t, fn) { if (t === 'click') exportClicks.push(fn); } };
-  const wireHub = {
-    getAttribute: function () { return null; },
-    setAttribute: function () {},
-    querySelector: function (sel) { if (sel === '#at-wrap-card-export') return exportCardEl; return null; },
-  };
+  // Share & Export card (user request 2026-09): tapping the card now opens
+  // a small export MENU (PDF Report / GPX Track / Social Card) instead of
+  // going straight to PDF. The PDF item routes to the SAME print-isolated
+  // Trip Details drawer the summary's Export PDF button uses — one export
+  // implementation; with no archived trip the legacy
+  // globalDownloadTripSummary fires (the CTA never dead-ends).
+  function makeExportHubMocks(sb) {
+    // Card + popover + items mock so atWireWrapHub wires the menu flow.
+    var exportClicks = [];
+    var exportCardEl = {
+      addEventListener: function (t, fn) { if (t === 'click') exportClicks.push(fn); },
+      setAttribute: function () {},
+      contains: function () { return false; },
+    };
+    var itemClicks = {};
+    function itemEl(kind) {
+      return {
+        getAttribute: function () { return kind; },
+        addEventListener: function (t, fn) { itemClicks[kind] = fn; },
+      };
+    }
+    var exportPopoverEl = {
+      hidden: true,
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return [itemEl('pdf'), itemEl('gpx'), itemEl('card')]; },
+      contains: function () { return false; },
+    };
+    var wireHub = {
+      getAttribute: function () { return null; },
+      setAttribute: function () {},
+      querySelector: function (sel) {
+        if (sel === '#at-wrap-card-export') return exportCardEl;
+        if (sel === '#at-wrap-export-popover') return exportPopoverEl;
+        return null;
+      },
+    };
+    sb.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub; return null; } });
+    return { exportClicks: exportClicks, itemClicks: itemClicks, popover: exportPopoverEl };
+  }
+
   sb2.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00' }));
   const pdfArgs = [];
   sb2.window.globalDownloadTripSummary = function (ev, draft) { pdfArgs.push({ ev: ev, draft: draft }); };
-  sb2.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub; return null; } });
-  tester.assert(exportClicks.length >= 1, 'export card click handler wired');
-  const fakeEv = { target: exportCardEl, preventDefault: function () {} };
-  // No archived trip in this sandbox → the drawer can't open → legacy PDF
-  // fallback fires (the CTA never dead-ends).
-  exportClicks[0](fakeEv);
-  tester.assert(pdfArgs.length === 1 && pdfArgs[0].ev === fakeEv
-    && pdfArgs[0].draft && pdfArgs[0].draft.origin === 'Sierra',
-    'no archived trip → export card falls back to globalDownloadTripSummary(ev, draft)');
+  const exp1 = makeExportHubMocks(sb2);
+  tester.assert(exp1.exportClicks.length >= 1, 'export card click handler wired');
+  const fakeEv = { target: exp1.exportClicks.length ? null : null, preventDefault: function () {} };
+  // Card click OPENS the menu (does not export directly).
+  exp1.exportClicks[0](fakeEv);
+  tester.assert(exp1.popover.hidden === false, 'export card click opens the export menu (not straight to PDF)');
+  // Choose PDF → no archived trip → legacy PDF fallback fires.
+  exp1.itemClicks['pdf']({ target: null, preventDefault: function () {} });
+  tester.assert(pdfArgs.length === 1 && pdfArgs[0].draft && pdfArgs[0].draft.origin === 'Sierra',
+    'PDF item with no archived trip falls back to globalDownloadTripSummary(ev, draft)');
+  tester.assert(exp1.popover.hidden === true, 'choosing an export closes the menu');
 
-  // With an ARCHIVED trip + inspector, the export card opens the journal
+  // With an ARCHIVED trip + inspector, the PDF item opens the journal
   // summary subpanel (drawer mount = the print-isolated summary) and only
   // then prints — globalDownloadTripSummary must NOT be invoked.
   const exportWin = makeDefaultSandboxWindow();
@@ -12707,25 +12776,68 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     openSubPanel: function (id, opts) { subPanelCalls.push({ id: id, opts: opts }); return true; },
   };
   const sb4 = runOrchestratorInSandbox(exportWin);
-  const printCalls = [];
-  sb4.window.print = function () { printCalls.push(1); };
+  sb4.window.print = function () {};
   const pdfArgs2 = [];
   sb4.window.globalDownloadTripSummary = function () { pdfArgs2.push(1); };
-  const exportClicks2 = [];
-  const exportCardEl2 = { addEventListener: function (t, fn) { if (t === 'click') exportClicks2.push(fn); } };
-  const wireHub2 = {
-    getAttribute: function () { return null; },
-    setAttribute: function () {},
-    querySelector: function (sel) { if (sel === '#at-wrap-card-export') return exportCardEl2; return null; },
-  };
-  sb4.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub2; return null; } });
-  exportClicks2[0]({ target: exportCardEl2, preventDefault: function () {} });
+  const exp2 = makeExportHubMocks(sb4);
+  exp2.exportClicks[0]({ target: null, preventDefault: function () {} });
+  exp2.itemClicks['pdf']({ target: null, preventDefault: function () {} });
   tester.assert(subPanelCalls.length === 1 && subPanelCalls[0].id === 'journal'
     && subPanelCalls[0].opts && subPanelCalls[0].opts.props
     && subPanelCalls[0].opts.props.mode === 'summary'
     && subPanelCalls[0].opts.props.readOnly === true,
-    'export card opens the Trip Details drawer (journal summary subpanel) — one export implementation');
+    'PDF item opens the Trip Details drawer (journal summary subpanel) — one export implementation');
   tester.assert(pdfArgs2.length === 0, 'drawer opened → legacy PDF service is NOT called');
+
+  // GPX item is gated on a loaded route: without one it calls the shared
+  // builder's guarded path and no download fires; with route waypoints in
+  // the draft it builds + downloads via window.mapLeaflet.
+  const gpxNoRoute = makeExportHubMocks(sb2);
+  sb2.window.mapLeaflet = {
+    buildGpx: function () { return null; },
+    downloadTextFile: function () {},
+  };
+  gpxNoRoute.itemClicks['gpx']({ target: null });
+  tester.assert(true, 'GPX without a route no-ops safely (no throw)');
+  const gpxWin = makeDefaultSandboxWindow();
+  gpxWin.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Trail', activity: 'hike', startDate: '2026-08-14T06:00', routeId: 'r1', route: { waypoints: [{ lat: 40.4, lon: -3.7, name: 'Start' }] } }));
+  const gpxDownloads = [];
+  const gpxBuilds = [];
+  gpxWin.mapLeaflet = {
+    buildGpx: function (opts) { gpxBuilds.push(opts); return '<gpx/>'; },
+    downloadTextFile: function (o) { gpxDownloads.push(o); },
+  };
+  const sbG = runOrchestratorInSandbox(gpxWin);
+  const expG = makeExportHubMocks(sbG);
+  expG.itemClicks['gpx']({ target: null });
+  tester.assert(gpxBuilds.length === 1 && gpxBuilds[0].waypoints.length === 1, 'GPX builds from the loaded route waypoints');
+  tester.assert(gpxDownloads.length === 1 && /[.]gpx$/.test(gpxDownloads[0].filename), 'GPX downloads a .gpx file');
+
+  // Social Card item draws a canvas and downloads a PNG (canvas stubbed).
+  // NOTE: the orchestrator sandbox reads document via __document__, so the
+  // canvas/<a> stub must live there (a bare `document` property is ignored).
+  const cardWin = makeDefaultSandboxWindow();
+  const anchorClicks = [];
+  cardWin.__document__ = {
+    createElement: function (tag) {
+      if (tag === 'canvas') return {
+        width: 0, height: 0,
+        getContext: function () { return { createLinearGradient: function () { return { addColorStop: function () {} }; }, fillRect: function () {}, beginPath: function () {}, arc: function () {}, stroke: function () {}, fillText: function () {} }; },
+        toDataURL: function () { return 'data:image/png;base64,AAA'; },
+      };
+      return { href: '', download: '', click: function () { anchorClicks.push(this); } };
+    },
+    body: { appendChild: function () {}, removeChild: function () {} },
+    addEventListener: function () {}, removeEventListener: function () {},
+  };
+  cardWin.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Summit', activity: 'hike', startDate: '2026-08-14T06:00' }));
+  const sbC = runOrchestratorInSandbox(cardWin);
+  const expC = makeExportHubMocks(sbC);
+  expC.itemClicks['card']({ target: null });
+  tester.assert(anchorClicks.length === 1 && /-card[.]png$/.test(anchorClicks[0].download),
+    'Social Card draws a canvas and downloads a PNG share card');
   // The print itself fires on a short timer (after the subpanel paints), so
   // assert the handler schedules window.print() statically: the export path
   // must route to the same print-isolated summary the drawer's Export PDF

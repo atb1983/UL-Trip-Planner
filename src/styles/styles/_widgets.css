@@ -1405,7 +1405,7 @@
    class on the SLOT (the grid item) while the menu is open, lifting the whole
    card above its siblings. Restored on close. */
 [data-widget].wam-open {
-    z-index: 100;
+    z-index: 1000;
 }
 
 .wam-trigger {
@@ -1476,23 +1476,29 @@
 
 /* ── Collapse/expand button REMOVED (Phase 131 PR-N). ── */
 
-/* Dropdown menu — glass surface positioned below the trigger */
+/* Dropdown menu — SOLID raised surface positioned below the trigger.
+   User request 2026-09: the previous alpha-glass surface
+   (var(--glass-strong) = rgba(7,10,19,0.75) + backdrop blur) read as
+   transparent over busy widget bodies — clicks looked like they landed on
+   the widget body, not the popover. The open menu now paints an opaque
+   surface (--surface-2 base + faint top highlight) so it always reads as
+   a distinct raised layer, and z-index is high enough to beat any in-card
+   content (the slot-lift rule above gets it above sibling cards). */
 .wam-menu {
     position: absolute;
     top: 36px;
     right: 6px;
-    z-index: 20;
+    z-index: 1000;
     min-width: 160px;
-    background: var(--glass-strong, rgba(7, 10, 19, 0.92));
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 30%), var(--surface-2, #0f1624);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: var(--radius-sm, 8px);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.05);
     padding: 4px;
     display: flex;
     flex-direction: column;
     gap: 1px;
+    pointer-events: auto;
 }
 
 .wam-menu[hidden] {

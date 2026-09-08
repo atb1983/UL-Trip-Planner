@@ -277,12 +277,18 @@
     props = props || {};
     slotEl.innerHTML = TEMPLATE;
     var draft = props.draft;
+    // CANONICAL single source of truth (user request): this panel is opened
+    // FROM the designer's env score card (tap-to-full), so it must resolve
+    // the SAME live designer state through the SAME tdEnvScoreDraft resolver
+    // the card uses — never a stale persisted draft with an old trip range.
+    // Falls back to the active-trip draft, then the designer's persisted
+    // draft, so the panel stays informative outside the designer too.
+    if (!draft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+      try { draft = window.tdEnvScoreDraft(); } catch (_) { draft = null; }
+    }
     if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
     }
-    // User request: the full panel must show a score even when there is
-    // no ACTIVE trip — fall back to the trip designer draft (same seam the
-    // dashboard ScoreWidget uses) so the panel stays informative.
     if (!draft && typeof window !== 'undefined' && window.localStorage) {
       try {
         var dRaw = window.localStorage.getItem('td_shell_designer_draft');

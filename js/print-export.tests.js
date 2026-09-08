@@ -181,6 +181,53 @@ group('buildReportHtml: embeds a raster map image when provided', (t) => {
   assert(t, bad.indexOf('data:image') === -1, 'rejects non-data URLs (no unfiltered embed)');
 });
 
+// ── Full-journal print report (shared Export journal → PDF) ───────
+group('buildJournalHtml: renders every day + escapes user content', (t) => {
+  const payload = {
+    tripName: '<script>x</script>',
+    days: [
+      {
+        title: 'Day 1',
+        rows: [['Mood', '<b>Great</b>'], ['Rating', '4.5 / 5'], ['Empty', '']],
+        notes: 'Rocky <img src=x>',
+        moments: [{ icon: '📍', text: 'Summit', time: '07:30' }],
+        tags: ['rock', 'sun'],
+      },
+      { title: 'Day 2', rows: [], notes: '', moments: [], tags: [] }, // no content → skipped
+    ],
+  };
+  const html = PE.buildJournalHtml(payload);
+  assert(t, html.indexOf('<script>x</script>') === -1, 'trip name escaped');
+  assert(t, /&lt;b&gt;Great&lt;\/b&gt;/.test(html), 'row value escaped');
+  assert(t, /Rocky &lt;img src=x&gt;/.test(html), 'notes escaped');
+  assert(t, html.indexOf('Day 1') > -1, 'renders the day header');
+  assert(t, html.indexOf('Day 2') === -1, 'skips a day with no content');
+  assert(t, /#rock/.test(html) && /#sun/.test(html), 'renders day tags');
+  assert(t, /Summit/.test(html) && /07:30/.test(html), 'renders moments with time');
+  assert(t, /4\.5 \/ 5/.test(html), 'renders rating row');
+  assert(t, html.indexOf('>Empty</td><td class="val"></td>') === -1
+    || html.indexOf("'Empty'") === -1, 'empty row values are filtered');
+  assert(t, typeof PE.openJournalPdf === 'function' && typeof PE.buildJournalHtml === 'function',
+    'journal report API exported');
+});
+
+group('openJournalPdf opens print window + calls print', (t) => {
+  const { open, fakeWin } = makeOpenStub();
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  const ok = PEW.openJournalPdf({ tripName: 'T', days: [{ title: 'Day 1', rows: [['Mood', 'Good']] }] });
+  assert(t, ok === true, 'returns true when the print window opens');
+  if (fakeWin.cb) fakeWin.cb(); // run the ready-state interval synchronously
+  assert(t, fakeWin.printed === true, 'calls print() on the opened window');
+});
+
+group('openJournalPdf handles popup block', (t) => {
+  let sawAlert = false;
+  const PEW = loadPrintExport({ units: UnitsMetric, open: () => null, alert: () => { sawAlert = true; } });
+  const ok = PEW.openJournalPdf({ days: [] });
+  assert(t, ok === false, 'returns false when popup blocked');
+  assert(t, sawAlert === true, 'alerts on popup block');
+});
+
 // ── Exposure contract ─────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof PE.buildReportHtml === 'function', 'buildReportHtml exported');

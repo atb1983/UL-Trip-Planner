@@ -1156,6 +1156,27 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               metaEl.textContent = '⚠ ' + _t('widget.forecastFull.noWeather', 'No forecast for this location');
             }
           }
+          // Hide 5-day forecast content when a waypoint (no data) is selected;
+          // show a placeholder message. Restore on base.
+          var dayShell = slotEl.querySelector('#fcf-day-shell');
+          var noForecastMsg = slotEl.querySelector('#fcf-no-forecast-msg');
+          if (id === 'base') {
+            if (dayShell) dayShell.removeAttribute('hidden');
+            if (noForecastMsg) noForecastMsg.setAttribute('hidden', '');
+          } else {
+            if (dayShell) dayShell.setAttribute('hidden', '');
+            if (!noForecastMsg) {
+              var stack = slotEl.querySelector('.fcf-stack');
+              if (stack) {
+                noForecastMsg = document.createElement('div');
+                noForecastMsg.id = 'fcf-no-forecast-msg';
+                noForecastMsg.className = 'fcf-empty';
+                noForecastMsg.innerHTML = '<p class="fcf-empty-text">⚠ ' + _esc(_t('widget.forecastFull.noWeather', 'No forecast for this location')) + '</p><p class="fcf-empty-text" style="font-weight:400;font-size:11px;color:var(--text-secondary,#94a3b8);">Forecast data is only available for your home location.</p>';
+                stack.appendChild(noForecastMsg);
+              }
+            }
+            if (noForecastMsg) noForecastMsg.removeAttribute('hidden');
+          }
         });
       })(locPills[pi]);
     }

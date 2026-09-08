@@ -31,6 +31,9 @@ test('JournalService schema & state management', async function (t) {
     assert.strictEqual(day.elevation, '');
     assert.strictEqual(day.sleep, '');
     assert.strictEqual(day.energy, '');
+    assert.strictEqual(day.nutritionCalories, '');
+    assert.strictEqual(day.nutritionProtein, '');
+    assert.strictEqual(day.nutritionFoodKg, '');
     assert.deepStrictEqual(day.moments, []);
     assert.deepStrictEqual(day.links, []);
     assert.deepStrictEqual(day.tags, []);
@@ -47,6 +50,9 @@ test('JournalService schema & state management', async function (t) {
           title: 'Pass Summit',
           weatherCondition: 'Rain',
           rating: '4.5',
+          nutritionCalories: '2400',
+          nutritionProtein: '80',
+          nutritionFoodKg: '1.2',
           moments: [{ icon: '⛰️', text: 'Summit', time: '12:00' }]
         }
       }
@@ -60,6 +66,9 @@ test('JournalService schema & state management', async function (t) {
     assert.strictEqual(migrated.days.D1.title, 'Pass Summit');
     assert.strictEqual(migrated.days.D1.actualCondition, 'Rain');
     assert.strictEqual(migrated.days.D1.rating, 4.5);
+    assert.strictEqual(migrated.days.D1.nutritionCalories, '2400', 'nutrition fields migrate through');
+    assert.strictEqual(migrated.days.D1.nutritionProtein, '80');
+    assert.strictEqual(migrated.days.D1.nutritionFoodKg, '1.2');
     assert.strictEqual(migrated.days.D1.moments.length, 1);
     assert.ok(migrated.days.D1.moments[0].id.startsWith('mom_'));
   });
@@ -79,6 +88,10 @@ test('JournalService schema & state management', async function (t) {
     partiallyFilled.rating = 4.0;
     partiallyFilled.distance = '10 km';
     assert.strictEqual(countSectionsNeedingAttention(partiallyFilled), 8);
+
+    var nutritionOnly = createEmptyDay('D0');
+    nutritionOnly.nutritionCalories = '2400';
+    assert.strictEqual(countSectionsNeedingAttention(nutritionOnly), 9, 'nutrition counts toward hydration section');
   });
 });
 
@@ -89,7 +102,7 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     readJournalState
   } = await import('./JournalService.mjs');
 
-  function makeWindow(draft, weatherDaily) {
+  function makeWindow(draft, weatherDaily, scenarioResult) {
     var store = {};
     if (draft !== undefined) store['td_shell_designer_draft'] = JSON.stringify(draft);
     return {
@@ -100,6 +113,12 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
       },
       __tdWeatherService: weatherDaily ? {
         getWeatherData: function () { return { daily: weatherDaily }; }
+      } : undefined,
+      // The sanctioned HydrationScenarioCalculator bridge (set by the
+      // Hydration & Nutrition tracker) — absent → draft-level fallbacks.
+      HydrationScenarioCalculator: scenarioResult ? {
+        tripDraftScenario: function (d) { return d || {}; },
+        calculate: function () { return scenarioResult; }
       } : undefined
     };
   }
@@ -125,7 +144,14 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
       { peak: { temp: 24, condition: 'Clear' }, cold: { temp: 10 }, actualHigh: 25, actualLow: 9 },
       { peak: { temp: 21, condition: 'Mixed' }, cold: { temp: 8 }, actualHigh: 22, actualLow: 7 },
       { peak: { temp: 19, condition: 'Rain' }, cold: { temp: 6 }, actualHigh: 20, actualLow: 5 }
-    ]);
+    ], {
+      totalWater: 3.2,
+      electrolytes: 6,
+      humanCalories: 2400,
+      totalCalories: 2400,
+      protein: 85,
+      foodKg: 1.15
+    });
     var state = hydrateJournalFromTrip(pristine());
     assert.strictEqual(state.tripName, 'Sierra Loop', 'tripName seeded from the draft');
     assert.strictEqual(state.tripDesc, 'Hike · Madrid, Spain · Sierra de Guadarrama',
@@ -137,9 +163,18 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     assert.strictEqual(state.days.D0.plannedWeight, '8', 'planned pack weight seeded (kg)');
     assert.strictEqual(state.days.D2.plannedWeight, '8', 'planned weight applied to every day');
     assert.strictEqual(state.days.D0.electrolytes, '2 tabs', 'electrolytes plan seeded');
+    assert.strictEqual(state.days.D0.waterConsumed, '3.2', 'water seeded from the Hydration & Nutrition plan (L/day)');
+    assert.strictEqual(state.days.D0.nutritionCalories, '2400', 'calories seeded from the nutrition plan');
+    assert.strictEqual(state.days.D0.nutritionProtein, '85', 'protein seeded from the nutrition plan');
+    assert.strictEqual(state.days.D0.nutritionFoodKg, '1.15', 'food weight seeded from the nutrition plan');
+    assert.strictEqual(state.days.D2.nutritionCalories, '2400', 'nutrition applied to every planned day');
     assert.strictEqual(state.days.D0.predictedMaxTemp, '25', 'day-1 predicted high from the forecast');
     assert.strictEqual(state.days.D0.predictedMinTemp, '9', 'day-1 predicted low from the forecast');
     assert.strictEqual(state.days.D1.predictedCondition, 'Mixed', 'day-2 predicted condition');
+    assert.strictEqual(state.days.D0.actualCondition, 'Clear', 'forecast prefills the actual weather row');
+    assert.strictEqual(state.days.D0.actualMaxTemp, '25', 'forecast prefills actual high');
+    assert.strictEqual(state.days.D0.actualMinTemp, '9', 'forecast prefills actual low');
+    assert.strictEqual(state.days.D1.actualCondition, 'Mixed', 'per-day forecast prefills each day actuals');
     assert.match(state.days.D0.hydrationNotes, /4\.4 L\/day target/, 'hydration plan summary on day 1');
 
     // 2. Non-pristine journal (user data) → untouched.

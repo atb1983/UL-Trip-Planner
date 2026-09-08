@@ -1,34 +1,8 @@
-All items completed.
-
-
-🌅 GOLDEN HOUR — SUNRISE
-Hey! Wanna try a 11km walk and snap soft warm light, mist over ridges near 38.9838? Autumn light is magic right now.  
-- (we need to indicate the best time for the sunrise
-- if 38.9838 is my location, we need to say ´your location´
-
-- <div class="ne-hero" data-mode="sun"><div class="ne-hero-scene" aria-hidden="true"><div class="ne-hero-stars"></div></div><span class="ne-medal" aria-hidden="true" style="">🌇</span><div class="ne-hero-body"><div class="ne-hero-tag">Next main event</div><div class="ne-hero-name" data-bind="ne-first-event">Sunset</div><div class="ne-hero-when" data-bind="ne-first-when"></div><div class="ne-visibility" data-bind="ne-visibility" style="display:none;"><span class="ne-visibility-label">Visibility</span><div class="ne-visibility-track"><div class="ne-visibility-fill" style="width:0%"></div></div><span class="ne-visibility-value">--%</span></div></div></div> we need to add the best time to see those events
-
-
-
-<div class="td-insp-head td-env-sun-toggle" id="td-env-sun-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-sun-body">
-    <div class="h">
-      <span class="emoji" data-bind="env-daylight-icon" aria-hidden="true">🌙</span>
-      <span class="title" data-bind="env-daylight-label" data-i18n="designer.env.daylight">Darkness left</span>
-    </div>
-    <span class="td-env-sun-val-col">
-      <span class="td-env-val" data-bind="env-daylight">8h 39m · until sunrise</span>
-      <span class="td-env-sub" data-bind="env-daylight-sub">≈ 12h 38m/day</span>
-    </span>
-    <span class="td-sec-chevron" aria-hidden="true">▾</span>
-  </div> 
-
-  too much text in the header, td-env-sun-val-col to the body
+class="trip-chip ha-stat"  should be moved to the id="dashboard-trip-chips"
 
 
 
 
-  lunpar phase widget says: 20% illuminated, skytimelien widget says Waning Crescent
-24% illuminated, id="td-env-lunar-body" says 28% illuminated.  we need 1 source of truth
 
 
 

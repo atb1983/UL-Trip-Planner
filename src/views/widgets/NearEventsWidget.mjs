@@ -335,14 +335,63 @@
     return { current: current, next: next };
   }
 
-  // Format an ISO time string as a short "HH:MM" display.
-  function _fmtShortTime(isoStr) {
-    if (!isoStr) return '';
+  // Parse a time value that may be a full ISO datetime OR a bare "HH:MM"
+  // clock string (the weather provider hands sun times as "HH:MM" on the
+  // same day as the payload, which `new Date('19:45')` cannot parse). For
+  // bare clock strings the time is anchored to the payload's date (or
+  // today) so golden-hour ±30min windows stay consistent.
+  function _parseTime(value, anchor) {
+    if (!value) return null;
     try {
-      var d = new Date(isoStr);
-      if (isNaN(d.getTime())) return '';
-      var h = d.getHours(); var m = d.getMinutes();
-      return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+      if (typeof value === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(value.trim())) {
+        var parts = value.trim().split(':');
+        var base = anchor ? new Date(anchor) : new Date();
+        if (isNaN(base.getTime())) base = new Date();
+        base.setHours(Number(parts[0]), Number(parts[1]), parts.length > 2 ? Number(parts[2]) : 0, 0);
+        return base;
+      }
+      var d = new Date(value);
+      if (isNaN(d.getTime())) return null;
+      return d;
+    } catch (_) { return null; }
+  }
+
+  // Format a time value as a short "HH:MM" display. Handles bare "HH:MM"
+  // clock strings as well as full ISO datetimes.
+  function _fmtShortTime(value) {
+    var d = _parseTime(value);
+    if (!d) return '';
+    var h = d.getHours(); var m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  // Friendly "when" label with the DATE (user request: hero + events were
+  // missing the date, only a bare time or "In X days"). Examples:
+  //   "Today · 05:32"   "Tomorrow · 18:04"   "Sep 12 · 22:00"
+  // opts.withTime controls whether the clock time is appended — daily sun
+  // events + astro events carry a real clock time; moon phases / seasonal
+  // markers are date-only (their Date objects have synthetic noon/midnight
+  // times that would be noise). Falls back to '' when unparseable.
+  function _fmtWhen(dateOrIso, opts) {
+    opts = opts || {};
+    if (!dateOrIso) return '';
+    try {
+      var d = (typeof dateOrIso === 'string') ? _parseTime(dateOrIso) : dateOrIso;
+      if (!d || isNaN(d.getTime())) return '';
+      var now = new Date();
+      var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      var diffDays = Math.round((day - today) / (1000 * 60 * 60 * 24));
+      var dayLbl;
+      if (diffDays === 0) dayLbl = _t('widget.nearEvents.today', 'Today');
+      else if (diffDays === 1) dayLbl = _t('widget.nearEvents.tomorrow', 'Tomorrow');
+      else dayLbl = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      var t = '';
+      if (opts.withTime) {
+        var h = d.getHours(); var m = d.getMinutes();
+        if (h !== 0 || m !== 0) t = ' · ' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+      }
+      return dayLbl + t;
     } catch (_) { return ''; }
   }
 
@@ -356,14 +405,13 @@
         emoji: '🌅',
         type: 'sun',
         urgency: 'today',
-        bestTime: sunriseTime
+        bestTime: sunriseTime,
+        when: _fmtWhen(sunrise, { withTime: true })
       });
       // Best golden hour window: ~30 min before sunrise until sunrise.
       var ghMorningStart = '';
-      try {
-        var sd = new Date(sunrise); sd.setMinutes(sd.getMinutes() - 30);
-        ghMorningStart = _fmtShortTime(sd.toISOString());
-      } catch (_) {}
+      var sd = _parseTime(sunrise);
+      if (sd) { sd.setMinutes(sd.getMinutes() - 30); ghMorningStart = _fmtShortTime(sd); }
       events.push({
         name: 'Golden Hour (morning)',
         time: sunrise,
@@ -371,16 +419,15 @@
         type: 'golden',
         urgency: 'today',
         bestTime: ghMorningStart ? ghMorningStart + '–' + _fmtShortTime(sunrise) : '',
-        desc: ghMorningStart ? ghMorningStart + '–' + _fmtShortTime(sunrise) : ''
+        desc: ghMorningStart ? ghMorningStart + '–' + _fmtShortTime(sunrise) : '',
+        when: _fmtWhen(sunrise, { withTime: true })
       });
     }
     if (sunset) {
       // Best golden hour window: sunset until ~30 min after sunset.
       var ghEveningEnd = '';
-      try {
-        var ed = new Date(sunset); ed.setMinutes(ed.getMinutes() + 30);
-        ghEveningEnd = _fmtShortTime(ed.toISOString());
-      } catch (_) {}
+      var ed = _parseTime(sunset);
+      if (ed) { ed.setMinutes(ed.getMinutes() + 30); ghEveningEnd = _fmtShortTime(ed); }
       events.push({
         name: 'Golden Hour (evening)',
         time: sunset,
@@ -388,7 +435,8 @@
         type: 'golden',
         urgency: 'today',
         bestTime: _fmtShortTime(sunset) + '–' + ghEveningEnd,
-        desc: _fmtShortTime(sunset) + '–' + ghEveningEnd
+        desc: _fmtShortTime(sunset) + '–' + ghEveningEnd,
+        when: _fmtWhen(sunset, { withTime: true })
       });
       var sunsetTime = _fmtShortTime(sunset);
       events.push({
@@ -397,7 +445,8 @@
         emoji: '🌇',
         type: 'sun',
         urgency: 'today',
-        bestTime: sunsetTime
+        bestTime: sunsetTime,
+        when: _fmtWhen(sunset, { withTime: true })
       });
     }
     return events;
@@ -406,8 +455,8 @@
   function formatTime(isoStr) {
     if (!isoStr) return null;
     try {
-      var d = new Date(isoStr);
-      if (isNaN(d.getTime())) return null;
+      var d = _parseTime(isoStr);
+      if (!d || isNaN(d.getTime())) return null;
       var h = d.getHours();
       var m = d.getMinutes();
       return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
@@ -818,7 +867,8 @@
           type: 'season',
           urgency: urgency,
           daysUntil: days,
-          desc: 'In ' + days + ' day' + (days !== 1 ? 's' : '')
+          desc: 'In ' + days + ' day' + (days !== 1 ? 's' : ''),
+          when: _fmtWhen(season.next.date, { withTime: false })
         });
       }
     }
@@ -912,7 +962,8 @@
             type: ev.type,
             urgency: urgency2,
             daysUntil: days2,
-            desc: days2 === 0 ? 'Today' : 'In ' + days2 + ' day' + (days2 !== 1 ? 's' : '')
+            desc: days2 === 0 ? 'Today' : 'In ' + days2 + ' day' + (days2 !== 1 ? 's' : ''),
+            when: _fmtWhen(ev.date, { withTime: true })
           });
         }
       }
@@ -939,7 +990,8 @@
           type: 'moon',
           urgency: meUrgency,
           daysUntil: meDays,
-          desc: meLabel
+          desc: meLabel,
+          when: _fmtWhen(me.date, { withTime: false })
         });
       }
 
@@ -1004,11 +1056,11 @@
       }
       var whenEls = slotEl.querySelectorAll('[data-bind="ne-first-when"]');
       for (var wi = 0; wi < whenEls.length; wi++) {
-        whenEls[wi].textContent = mainEvent ? (mainEvent.bestTime || mainEvent.desc || '') : '';
+        whenEls[wi].textContent = mainEvent ? (mainEvent.when || mainEvent.bestTime || mainEvent.desc || '') : '';
       }
       var miniWhenEls = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
       for (var mw = 0; mw < miniWhenEls.length; mw++) {
-        miniWhenEls[mw].textContent = mainEvent ? (mainEvent.bestTime || mainEvent.desc || '') : '';
+        miniWhenEls[mw].textContent = mainEvent ? (mainEvent.when || mainEvent.bestTime || mainEvent.desc || '') : '';
       }
 
       // Rotation state (user request): cycle through significance-ranked
@@ -1039,11 +1091,11 @@
           }
           var rotWhenEls = slotEl.querySelectorAll('[data-bind="ne-first-when"]');
           for (var rw = 0; rw < rotWhenEls.length; rw++) {
-            rotWhenEls[rw].textContent = rotEvent ? (rotEvent.bestTime || rotEvent.desc || '') : '';
+            rotWhenEls[rw].textContent = rotEvent ? (rotEvent.when || rotEvent.bestTime || rotEvent.desc || '') : '';
           }
           var rotMiniWhen = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
           for (var rmw = 0; rmw < rotMiniWhen.length; rmw++) {
-            rotMiniWhen[rmw].textContent = rotEvent ? (rotEvent.bestTime || rotEvent.desc || '') : '';
+            rotMiniWhen[rmw].textContent = rotEvent ? (rotEvent.when || rotEvent.bestTime || rotEvent.desc || '') : '';
           }
         }, 5000);
         slotEl.__neListeners.push({ el: slotEl, type: 'timer', fn: slotEl._neRotationTimer, timer: slotEl._neRotationTimer });
@@ -1097,7 +1149,7 @@
               '<div class="ne-next-body">' +
                 '<div class="ne-next-kicker">' + _esc(_t('widget.nearEvents.nextUp', 'Next up')) + '</div>' +
                 '<div class="ne-next-name" data-bind="ne-next-up-name">' + _esc(nextUp.name || '') + '</div>' +
-                '<div class="ne-next-when" data-bind="ne-next-up-when">' + _esc(nextUp.desc || '') + '</div>' +
+                '<div class="ne-next-when" data-bind="ne-next-up-when">' + _esc(nextUp.when || nextUp.desc || '') + '</div>' +
               '</div>' +
             '</div>';
           _wireNextThumbnail(listEl);
@@ -1136,8 +1188,18 @@
         var heroClickHandler = function (e) {
           // Don't interfere with observation target popovers or toggles.
           if (e.target.closest('.ne-obs-trigger') || e.target.closest('.ne-toggle-btn') || e.target.closest('.ne-obs-preset')) return;
+          // Stop propagation so the grid-level widget-click delegate (which
+          // also opens the Full panel on any non-interactive card tap) does
+          // not double-mount the panel for hero taps. The delegate still
+          // covers the rest of the widget body (mini preview, next-up row,
+          // observation section header) for the whole-card-open behavior.
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
           if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-            try { window.globalOpenWidgetFullPanel('NearEvents'); } catch (_) {}
+            try {
+              var cur = slotEl._neEvents && slotEl._neEvents.length
+                ? slotEl._neEvents[slotEl._neRotationIndex % slotEl._neEvents.length] : null;
+              window.globalOpenWidgetFullPanel('NearEvents', { selected: cur ? cur.name : '' });
+            } catch (_) {}
           }
         };
         heroEl.addEventListener('click', heroClickHandler);
@@ -1235,13 +1297,13 @@
             var nameEls = heroEl.querySelectorAll('[data-bind="ne-first-event"]');
             for (var ri = 0; ri < nameEls.length; ri++) nameEls[ri].textContent = ev.name || '--';
             var whenEls2 = heroEl.querySelectorAll('[data-bind="ne-first-when"]');
-            for (var rw = 0; rw < whenEls2.length; rw++) whenEls2[rw].textContent = ev.bestTime || ev.desc || '';
+            for (var rw = 0; rw < whenEls2.length; rw++) whenEls2[rw].textContent = ev.when || ev.bestTime || ev.desc || '';
             var miniV2 = slotEl.querySelector('[data-bind="ne-mini-visual"]');
             if (miniV2) { miniV2.setAttribute('data-mode', ev.type || 'default'); miniV2.textContent = ev.emoji || '🔭'; }
             var nameEls2 = slotEl.querySelectorAll('[data-bind="ne-first-event"]');
             for (var ri2 = 0; ri2 < nameEls2.length; ri2++) nameEls2[ri2].textContent = ev.name || '--';
             var miniW2 = slotEl.querySelectorAll('[data-bind="ne-mini-when"]');
-            for (var rw2 = 0; rw2 < miniW2.length; rw2++) miniW2[rw2].textContent = ev.bestTime || ev.desc || '';
+            for (var rw2 = 0; rw2 < miniW2.length; rw2++) miniW2[rw2].textContent = ev.when || ev.bestTime || ev.desc || '';
           }, 5000);
           slotEl.__neListeners.push({ el: window, type: '__ne_rotate', fn: function () {}, timer: _neRotateTimer });
         }
