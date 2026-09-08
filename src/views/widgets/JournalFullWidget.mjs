@@ -606,12 +606,64 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   return html;
 }
 
+// Pad a day-key list up to the trip's planned duration (user request
+// 2026-09): a multi-day trip must expose a tab for EVERY planned day, even
+// when the archive only carries logged keys. Continues the existing key
+// convention (D0-based live state, D1-based archived) from the highest
+// index seen.
+function _jfPadDayKeys(keys, planned) {
+  keys = keys || [];
+  var out = keys.slice();
+  var maxIdx = -1;
+  for (var i = 0; i < out.length; i++) {
+    var m = /^D(\d+)$/.exec(String(out[i]));
+    if (m) maxIdx = Math.max(maxIdx, parseInt(m[1], 10));
+  }
+  var next = maxIdx + 1;
+  while (out.length < planned) out.push('D' + (next++));
+  return out;
+}
+
+// Second-level day-tab row rendered directly BELOW the main Trip Details
+// tabs (user request 2026-09): All / D1 / D2 … so the user can read the
+// trip's info for each day. Keys are padded to the planned duration (a
+// 3-day trip with only D1 logged still exposes D2/D3). Rendered only when
+// there is more than one day. Active pill drives the briefing tab's
+// briefDay narrowing via the existing [data-jfd-bday] remount wiring.
+function _jfBriefDayTabsHtml(trip, mp, briefDay) {
+  mp = mp || {};
+  var keys = [];
+  if (trip) {
+    if (trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+      keys = Object.keys(trip.days);
+    } else if (Array.isArray(trip.days) && trip.days.length) {
+      for (var kdi = 0; kdi < trip.days.length; kdi++) keys.push('D' + (kdi + 1));
+    }
+  }
+  var planned = (mp && typeof mp.durationDays === 'number') ? Math.max(1, Math.round(mp.durationDays))
+    : ((trip && typeof trip.durationDays === 'number') ? Math.max(1, Math.round(trip.durationDays)) : 0);
+  if (planned > 0) keys = _jfPadDayKeys(keys, planned);
+  if (keys.length <= 1) return '';
+  var zero = _jfZeroBasedDayKeys(keys);
+  var active = (briefDay && briefDay !== '__all') ? briefDay : null;
+  var html = '<div class="jfs-day-pills jfc-brief-pills" role="group" aria-label="Trip day tabs">';
+  html += '<button type="button" class="jfs-pill-btn' + (!active ? ' active' : '') + '" data-jfd-bday="__all">All</button>';
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    html += '<button type="button" class="jfs-pill-btn' + (k === active ? ' active' : '') + '" data-jfd-bday="' + _esc(k) + '">' + _esc(_jfDayLabel(k, zero)) + '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
 function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   mp = mp || {};
   // Per-day tabs (user request 2026-09): the Briefing tab can be narrowed to
-  // ONE trip day via a day-pills row — the Forecast card then shows only that
-  // day's graded min/max, and Trip Facts gains that day's distance/duration +
-  // a per-day lunar phase. null (default) = all days (previous behaviour).
+  // ONE trip day via the day-tab row below the main tabs — the Forecast card
+  // then shows only that day's graded min/max, and a Day Detail card adds
+  // that day's distance/duration + a per-day lunar phase. null (default) =
+  // all days (previous behaviour). Keys are padded to the planned duration
+  // so a 3-day trip with only D1 logged still exposes D2/D3 tabs.
   var _briefDayKeys = [];
   if (trip) {
     if (trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
@@ -620,6 +672,9 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       for (var _bdki = 0; _bdki < trip.days.length; _bdki++) _briefDayKeys.push('D' + (_bdki + 1));
     }
   }
+  var _briefPlanned = (mp && typeof mp.durationDays === 'number') ? Math.max(1, Math.round(mp.durationDays))
+    : ((trip && typeof trip.durationDays === 'number') ? Math.max(1, Math.round(trip.durationDays)) : 0);
+  if (_briefPlanned > 0) _briefDayKeys = _jfPadDayKeys(_briefDayKeys, _briefPlanned);
   var _briefDayZero = _jfZeroBasedDayKeys(_briefDayKeys);
   if (briefDayKey && _briefDayKeys.indexOf(briefDayKey) === -1) briefDayKey = null;
   var _briefDayData = null;
@@ -646,8 +701,6 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
 
   var score = _jfTripScore(mp);
-  var scoreHtml = (score != null)
-    ? '<span class="jfd-chip jfd-chip-score" title="Trip score">🎯 ' + score + '</span>' : '';
 
   // Archived weather snapshot + advisories (fall back to a light derivation
   // mirroring BriefingPanel so a bare trip still gets a weather card).
@@ -751,29 +804,15 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   }
 
   var html = '';
-  // Day-pills row (per-day tabs, user request 2026-09): narrow the Briefing
-  // tab to ONE day — the forecast card then shows only that day, and a Day
-  // Detail card adds that day's distance/duration/lunar. "All" (default)
-  // keeps the full multi-day view.
-  if (_briefDayKeys.length > 1) {
-    var _bpills = '<div class="jfs-day-pills jfc-brief-pills" role="group" aria-label="Briefing day tabs">';
-    var _bAllAct = !briefDayKey ? ' active' : '';
-    _bpills += '<button type="button" class="jfs-pill-btn' + _bAllAct + '" data-jfd-bday="__all">All</button>';
-    for (var _pi = 0; _pi < _briefDayKeys.length; _pi++) {
-      var _pk = _briefDayKeys[_pi];
-      _bpills += '<button type="button" class="jfs-pill-btn' + (_pk === briefDayKey ? ' active' : '') + '" data-jfd-bday="' + _esc(_pk) + '">' + _esc(_jfDayLabel(_pk, _briefDayZero)) + '</button>';
-    }
-    _bpills += '</div>';
-    html += _bpills;
-  }
-  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 Trip Facts</span>' + scoreHtml + '</div>'
+  // Trip Facts is deliberately SLIM (user request 2026-09: don't repeat
+  // the summary data — the hero already carries route/distance/days/score
+  // as at-a-glance pills, so this card keeps only the facts the hero does
+  // not show: activity, region, crew, elevation, lunar.
+  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 Trip Facts</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">🏷️ Activity</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
-    + '<div class="jfd-row"><span class="jfd-lbl">📍 Route</span><span class="jfd-val">' + _esc([origin, dest].filter(Boolean).join(' → ') || '—') + '</span></div>'
     + (region ? '<div class="jfd-row"><span class="jfd-lbl">🗺️ Region</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
     + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
-    + '<div class="jfd-row"><span class="jfd-lbl">📏 Distance</span><span class="jfd-val">' + (dist != null ? dist + ' km' : '—') + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">⛰️ Elevation Gain</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
-    + '<div class="jfd-row"><span class="jfd-lbl">⏱️ Duration</span><span class="jfd-val">' + _esc(duration || '—') + '</span></div>'
     + lunarRow
     + '</div>';
 
@@ -856,7 +895,9 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
 
   // Trip Insight (insights plugin): the archived score + verdict, and the
   // SERIOUS (high-severity) hazards the user should still weigh. The score
-  // chip already sits on the Trip Facts card; this card explains it.
+  // already rides the hero; this card explains it + the hazards. The
+  // archived advisory list (logEntry.advisories — snapshot at finish) is
+  // the preferred source; older entries fall back to the weather snapshot.
   if (_briefPluginOn('insights')) {
     var _insScore = (trip && typeof trip.score === 'number' && isFinite(trip.score)) ? Math.round(trip.score) : score;
     var _insBody = '';
@@ -864,8 +905,14 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       var _verdict = _insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions');
       _insBody += '<div class="jfd-row"><span class="jfd-lbl">🎯 Trip Score</span><span class="jfd-val">' + _insScore + '/100 · ' + _esc(_verdict) + '</span></div>';
     }
+    var _archAdv = (trip && Array.isArray(trip.advisories) && trip.advisories.length) ? trip.advisories : null;
     var _serious = [];
-    if (advisories) {
+    if (_archAdv) {
+      for (var _aa = 0; _aa < _archAdv.length; _aa++) {
+        var _adA = _archAdv[_aa] || {};
+        if (_adA.severity === 'high' && (_adA.title || _adA.label)) _serious.push(_adA);
+      }
+    } else if (advisories) {
       for (var _sa = 0; _sa < advisories.length; _sa++) {
         var _ad = advisories[_sa] || {};
         if (_ad.severity === 'high' && (_ad.title || _ad.label)) _serious.push(_ad);
@@ -993,9 +1040,11 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
         + '<span class="jfc-day-range">' + _rngHtml + '</span>'
         + '</div>';
     }
-    if (!_fcCount && dayData) {
+    if (!_fcCount && dayData && !briefDayKey) {
       // No per-day archive → fall back to the active day's numbers so a
-      // single-day summary still shows the forecast it stored.
+      // single-day summary still shows the forecast it stored. When the
+      // user narrowed to a specific planned day with no logged numbers,
+      // stay honest (empty card) instead of showing another day's data.
       var _dd = dayData || {};
       var _condF = _dd.predictedCondition || _dd.actualCondition || _dd.weatherCondition || '';
       var _loF = (_dd.actualMinTemp != null && _dd.actualMinTemp !== '') ? _dd.actualMinTemp : _dd.predictedMinTemp;
@@ -1419,6 +1468,15 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // journal tab reuses the per-day sections below; briefing/gear tabs
       // render their own content instead.
       (isHistorical ? _jfTabBarHtml(activeTab, _jrnOn, _gearOn) : '') +
+      // Day-tab row below the main tabs (user request 2026-09): a
+      // second-level tab bar of the trip's available days — padded to the
+      // planned duration so a 3-day trip with only D1 logged still exposes
+      // D2/D3 — letting the user read each day's forecast/pitch/lunar/
+      // duration/distance. Shown only when there is more than one day and
+      // on the Briefing tab (Gear is whole-trip; the Journal tab carries
+      // its own per-day pills). Scopes via the briefDay prop (same wiring
+      // as the old in-content pills).
+      (isHistorical && activeTab === 'briefing' ? _jfBriefDayTabsHtml(trip, mp, props && props.briefDay) : '') +
       (isHistorical && activeTab !== 'journal'
         ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null))
         : (dayPillsHtml +

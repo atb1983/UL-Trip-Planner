@@ -432,6 +432,51 @@ async function runTests() {
     t.assert(d2Html.indexOf('data-jfd-bday="__all"') !== -1, 'an All pill returns to the full view');
   });
 
+  await tester.group('trip details: day-tab row renders below the main tabs for multi-day trips', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const multi = {
+      name: 'Granada Traverse',
+      missionParams: { origin: 'Granada', destination: 'Capileira', durationDays: 3 },
+      days: { D1: { predictedMinTemp: '4' }, D2: { predictedMinTemp: '6' }, D3: { predictedMinTemp: '8' } },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: multi, tab: 'briefing' });
+    const html = slot._innerHTML;
+    // The day tabs sit directly BELOW the main Briefing/Gear/Journal bar.
+    const tabsAt = html.indexOf('jfd-tabs');
+    const dayTabsAt = html.indexOf('jfc-brief-pills');
+    t.assert(tabsAt !== -1 && dayTabsAt !== -1 && dayTabsAt > tabsAt,
+      'day-tab row renders below the main tab bar');
+    t.assert(html.indexOf('data-jfd-bday="D3"') !== -1, 'every planned day gets a tab (padded to duration)');
+    // A single-day trip exposes no day tabs.
+    const single = { name: 'Quick Loop', missionParams: { origin: 'X', durationDays: 1 }, days: { D1: {} } };
+    const slot2 = buildMockSlot();
+    sb.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip: single, tab: 'briefing' });
+    t.assert(slot2._innerHTML.indexOf('jfc-brief-pills') === -1, 'single-day trip shows no day-tab row');
+  });
+
+  await tester.group('trip details: archived advisories feed the Trip Insight serious hazards', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // logEntry.advisories (snapshotted at finish) is the preferred source.
+    const trip = {
+      name: 'Sierra Loop',
+      missionParams: { origin: 'Granada' },
+      score: 72,
+      days: { D1: {}, D2: {} },
+      advisories: [
+        { title: 'High wind on the ridge', severity: 'high', icon: '🚩' },
+        { title: 'Isolated storms', severity: 'med', icon: '🌧️' },
+      ],
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('High wind on the ridge') !== -1, 'archived high-severity advisory renders');
+    t.assert(html.indexOf('Isolated storms') === -1, 'med-severity advisory is not shown as serious');
+  });
+
   await tester.group('trip details: past hazards render when archived (never fabricated)', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);
