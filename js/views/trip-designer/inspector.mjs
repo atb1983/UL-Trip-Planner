@@ -1081,21 +1081,6 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // Fade-in data rows when real weather for the selected location arrives.
   card.classList.toggle('td-env-loaded', hasReal && hasForLoc);
 
-  // Location tag + waypoint strip (user requirement): the header names the
-  // forecast location with a small pill (🏔️ Destination / ⛰️ Camp 2) when
-  // it is NOT the home origin, and the body shows a compact route readout —
-  // each stop with the primary destination highlighted. Location names come
-  // from the draft, so they are HTML-escaped here.
-  var locTagEl = card.querySelector('#td-env-loc-tag');
-  if (locTagEl && state) {
-    var selKey = tdEnvSelectedLocKey(state);
-    var selLbl = tdEnvSelectedLocLabel(state, selKey);
-    var locIco = selKey === 'destination' ? '🏔️' : (/^destination-\d+$/.test(selKey) ? '⛰️' : '📍');
-    var showTag = !!selLbl && selKey !== 'origin';
-    if (showTag) locTagEl.textContent = locIco + ' ' + selLbl;
-    else locTagEl.textContent = '';
-    locTagEl.hidden = !showTag;
-  }
   var wpStrip = card.querySelector('#td-env-waypoints');
   var wpList = card.querySelector('#td-env-waypoints-list');
   if (wpStrip && wpList && state) {
@@ -1124,6 +1109,160 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       wpList.innerHTML = '';
     }
   }
+
+  // ── Best-to-see meta rows (user request 2026-09) ───────────────────
+  // Sunrise/Sunset rows (sun card) + the lunar card each carry a compact
+  // "Best to see · HH:MM" line with a small clarity bar. The bar answers
+  // "how clear is the sky at that minute" = 100 − cloud cover %, read from
+  // the hourly slot of the payload covering the selected location (real or
+  // demo); the unified/day-level payload is the fallback so seasonal
+  // previews still read. Values are safe formatted numbers only — the
+  // meta is innerHTML of internally-generated markup.
+  var seeLabel = tdI18nText('designer.env.seeBest', 'Best to see');
+  var seeFromLabel = tdI18nText('designer.env.seeFrom', 'from');
+  var seePayload = (hasReal && hasForLoc) ? wx : wxDemo;
+  var _whSee = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+  var _dayKeyOf = function (d) {
+    var dt = (d instanceof Date && !isNaN(d.getTime())) ? d : new Date(d);
+    if (isNaN(dt.getTime())) return null;
+    if (_whSee && typeof _whSee.dateKeyOfDate === 'function') {
+      try { return _whSee.dateKeyOfDate(dt); } catch (_) {}
+    }
+    var mo = dt.getMonth() + 1;
+    var da = dt.getDate();
+    return dt.getFullYear() + '-' + (mo < 10 ? '0' : '') + mo + '-' + (da < 10 ? '0' : '') + da;
+  };
+  var _payloadDayFor = function (dayKey) {
+    if (!seePayload || typeof seePayload !== 'object' || !Array.isArray(seePayload.days)) return null;
+    for (var _pdi = 0; _pdi < seePayload.days.length; _pdi++) {
+      var _pd = seePayload.days[_pdi];
+      if (!_pd || typeof _pd !== 'object') continue;
+      var _k = null;
+      if (_whSee && typeof _whSee.dateKeyOfDate === 'function' && typeof _pd.dt === 'number') {
+        try { _k = _whSee.dateKeyOfDate(new Date(_pd.dt * 1000)); } catch (_) {}
+      }
+      if (!_k && _pd.date) _k = String(_pd.date).slice(0, 10);
+      if (!_k && typeof _pd.dt === 'number') _k = _dayKeyOf(new Date(_pd.dt * 1000));
+      if (_k === dayKey) return _pd;
+    }
+    return null;
+  };
+  var _cloudAtMinute = function (minute) {
+    if (!sun || !prevDate) return null;
+    var key = _dayKeyOf(new Date(prevDate));
+    if (key) {
+      var _day = _payloadDayFor(key);
+      if (_day && Array.isArray(_day.hourly)) {
+        var _bestC = null;
+        var _bestGap = null;
+        for (var _si = 0; _si < _day.hourly.length; _si++) {
+          var _slot = _day.hourly[_si];
+          if (!_slot || typeof _slot !== 'object') continue;
+          var _in = (_slot.slot && typeof _slot.slot === 'object') ? _slot.slot : _slot;
+          if (!_in || typeof _in !== 'object') continue;
+          var _whenMs = null;
+          if (_whSee && typeof _whSee.resolveSlotWhen === 'function') {
+            try { _whenMs = _whSee.resolveSlotWhen(_slot, key); } catch (_) { _whenMs = null; }
+          }
+          if (_whenMs == null && typeof _in.dt === 'number') _whenMs = _in.dt * 1000;
+          if (_whenMs == null && typeof _in.time === 'number') _whenMs = _in.time;
+          if (_whenMs == null) continue;
+          var _wd = new Date(_whenMs);
+          if (isNaN(_wd.getTime())) continue;
+          var _hm = _wd.getHours() * 60 + _wd.getMinutes();
+          var _gap = Math.abs(_hm - minute);
+          if (_bestGap != null && _gap >= _bestGap) continue;
+          var _cl = Number(_in.clouds);
+          if (!isFinite(_cl)) continue;
+          _bestC = _cl;
+          _bestGap = _gap;
+        }
+        if (_bestC != null) return _bestC;
+      }
+    }
+    // Unified/day-level fallback (demo + deterministic seasonal previews;
+    // live payloads without in-window hourly slots).
+    if (wxAll && typeof wxAll.clouds === 'number') return wxAll.clouds;
+    return null;
+  };
+  var _setSee = function (bind, minute, fromLabel) {
+    var el = q('[data-bind="' + bind + '"]');
+    if (!el) return;
+    if (minute == null) {
+      el.hidden = true;
+      el.innerHTML = '';
+      if (typeof el.removeAttribute === 'function') el.removeAttribute('title');
+      return;
+    }
+    var cloud = _cloudAtMinute(minute);
+    var score = (cloud == null) ? null : Math.max(0, Math.min(100, Math.round(100 - cloud)));
+    var band = (score == null) ? ''
+      : (score >= 85 ? 'excellent' : (score >= 65 ? 'good' : (score >= 40 ? 'moderate' : 'poor')));
+    var timeTxt = fmt(minute);
+    var html = '<span class="td-env-see-copy">' + esc(seeLabel) + ' · <b>'
+      + (fromLabel ? esc(fromLabel) + ' ' : '') + esc(timeTxt) + '</b></span>';
+    if (score != null) {
+      html += '<span class="td-env-see-track" aria-hidden="true"><span class="td-env-see-fill ' + band + '" style="width:' + score + '%"></span></span>'
+        + '<span class="td-env-see-val">' + score + '%</span>';
+    }
+    el.innerHTML = html;
+    el.hidden = false;
+    if (typeof el.setAttribute === 'function') {
+      if (cloud != null) {
+        el.setAttribute('title', tdI18nText('designer.env.seeTip', 'Cloud cover {c}% at {t}')
+          .replace('{c}', String(Math.round(cloud)))
+          .replace('{t}', timeTxt));
+      } else {
+        el.removeAttribute('title');
+      }
+    }
+  };
+  // Lunar row: only when the trip window actually holds a dark hour AND the
+  // moon is full-grade (≥92% illum — rises around dusk, visible all night),
+  // the meta names the first dark moment inside the window. Other phases are
+  // left to the copy line — we never fabricate a clock time we can't derive
+  // locally for a waning/quarter moon.
+  var _lunarSeeMin = null;
+  if (lunar && typeof lunar.illumination === 'number' && lunar.illumination >= 92 && sun && state && state.startDate) {
+    var _st = new Date(state.startDate);
+    if (!isNaN(_st.getTime())) {
+      var _stMin = _st.getHours() * 60 + _st.getMinutes();
+      var _durN = (typeof state.durationDays === 'number' && isFinite(state.durationDays)) ? state.durationDays : 1;
+      var _durCeil = Math.max(1, Math.ceil(_durN));
+      var _prev = new Date(prevDate);
+      var _sameDay = !isNaN(_prev.getTime()) &&
+        _prev.getFullYear() === _st.getFullYear() &&
+        _prev.getMonth() === _st.getMonth() &&
+        _prev.getDate() === _st.getDate();
+      if (_sameDay) {
+        if (_stMin >= sun.sunset) {
+          // Trip starts after dark — dark from minute 0 (e.g. a 21:02 start).
+          _lunarSeeMin = _stMin;
+        } else if (_durCeil >= 2) {
+          // Multi-day: the start-day evening + the full middle nights are in
+          // the window.
+          _lunarSeeMin = sun.sunset;
+        } else if (_durN < 1) {
+          // Quick trip starting before dark: in-window only when it still
+          // runs past that evening's sunset.
+          var _endAbs = _stMin + _durN * 1440;
+          if (Math.floor(_endAbs / 1440) >= 1 || (_endAbs % 1440) > sun.sunset) {
+            _lunarSeeMin = Math.max(_stMin, sun.sunset);
+          }
+        }
+        // A 1-day trip (duration = 1) ends at sunset − 30 — no night, so no
+        // lunar best-moment line.
+      } else if (!isNaN(_prev.getTime())) {
+        // Browsing a non-start day of a multi-day trip: evenings belong to
+        // the window for every day except the final one (ends at sunset−30).
+        var _startDay0 = new Date(_st.getFullYear(), _st.getMonth(), _st.getDate()).getTime();
+        var _prevDay0 = new Date(_prev.getFullYear(), _prev.getMonth(), _prev.getDate()).getTime();
+        var _lastDay0 = _startDay0 + (_durCeil - 1) * 86400000;
+        if (_prevDay0 >= _startDay0 && _prevDay0 < _lastDay0) _lunarSeeMin = sun.sunset;
+      }
+    }
+  }
+  _setSee('env-lunar-see', _lunarSeeMin, seeFromLabel);
 
   // v2: trip range, day strip, best times, freshness, demo badge,
   // location selector, risks, refresh.

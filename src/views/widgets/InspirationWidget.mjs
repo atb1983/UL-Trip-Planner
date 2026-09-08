@@ -41,7 +41,9 @@
      + '.insp-title{grid-column:1;margin:0}'
      + '.insp-sub{grid-column:1;margin:0}'
      + '.insp-chips{grid-column:1;margin-top:4px;margin-bottom:2px}'
-     + '.insp-cta-row{grid-column:1;display:flex;gap:8px;flex-wrap:wrap}'
+     // CTA row — right-aligned (user request): the ✏️ Create plan button
+    // sits flush right under the chips instead of hugging the left edge.
+    + '.insp-cta-row{grid-column:1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}'
     // Night-sky treatment for moon-themed ideas (full/new/quarter moon): a deep
     // indigo overlay + violet-tinted tag so the card reads as a stargazing moment.
     + '.insp-hero.insp-hero-night::after{background:linear-gradient(180deg,rgba(9,11,32,0.22) 0%,rgba(9,11,32,0.68) 50%,rgba(6,8,24,0.97) 100%)}'
@@ -61,6 +63,12 @@
     + '.insp-highlight-loc{color:var(--palette-purple,#a78bfa);font-weight:800}'
     + '.inspiration-travel-pill{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-weight:600}'
     + '.insp-cta-arrow{font-size:10px}'
+    // ✏️ Create plan CTA is GREEN (user request): the action invites the user
+    // to start building the plan, so it uses the success/commit palette
+    // instead of the generic cyan .ul-cta--solid. Scoped to the widget so
+    // other surfaces sharing .ul-cta keep their default tint.
+    + '.insp-widget #insp-widget-cta{background:linear-gradient(135deg,var(--success,#10b981),#059669);border:none;color:#fff;box-shadow:0 2px 8px rgba(16,185,129,0.28)}'
+    + '.insp-widget #insp-widget-cta:hover{filter:brightness(1.08);box-shadow:0 4px 14px rgba(16,185,129,0.42)}'
     + '.insp-retry-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 14px;font-size:9px;font-weight:800;border-radius:99px;border:1px solid rgba(255,255,255,0.12);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.15s ease}'
     + '.insp-retry-btn:hover{background:rgba(6,182,212,0.20);border-color:rgba(255,255,255,0.20);transform:translateY(-1px)}'
     + '.insp-loading{flex:1;border-radius:12px;background:linear-gradient(135deg,rgba(167,139,250,0.10),rgba(6,182,212,0.06)),#0f172a;min-height:124px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#94a3b8);position:relative;overflow:hidden}'
@@ -473,6 +481,48 @@
     return 'en';
   }
 
+  // Home coords (user_location_coords) for the 📍 chip label — used to
+  // detect when an idea's place IS the user's own base location.
+  function _homeCoords() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('user_location_coords');
+        if (raw && raw !== 'null') {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number') return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // 📍 chip label (user request 2026-09): a place that is really the user's
+  // own base location must read "Your location" — never a bare coordinate
+  // ("38.9838, -3.9305"). Coordinate-named places, the "Current Base"
+  // placeholder, or a place within ~0.5 km of the stored home coords all
+  // collapse to the same friendly label; real destinations keep their
+  // city-ish short name.
+  function _chipLocationLabel(place) {
+    if (!place || !place.name) return '';
+    var n = String(place.name);
+    var trimmed = n.trim();
+    if (/^\s*-?\d+\.?\d*\s*,\s*-?\d+\.?\d*\s*$/.test(trimmed) ||
+        trimmed === 'Current Base' || trimmed === 'Base') {
+      return 'Your location';
+    }
+    var hc = _homeCoords();
+    if (hc && place.lat != null && place.lon != null) {
+      var pLat = Number(place.lat);
+      var pLon = Number(place.lon);
+      if (isFinite(pLat) && isFinite(pLon) &&
+          Math.abs(pLat - hc.lat) < 0.005 && Math.abs(pLon - hc.lon) < 0.005) {
+        return 'Your location';
+      }
+    }
+    var short = n.split(',')[0].trim();
+    return short || n;
+  }
+
   function _t(key, fallback) {
     var value = fallback || key;
     try {
@@ -579,7 +629,7 @@
     }
 
     // Extract data for accent chips
-    var locName = choice.place ? (choice.place.name || '') : '';
+    var locName = choice.place ? _chipLocationLabel(choice.place) : '';
     var distMatch = rawText.match(/<span[^>]*class="insp-highlight-val"[^>]*>([^<]+)<\/span>/);
     var distVal = distMatch ? distMatch[1] : '';
 

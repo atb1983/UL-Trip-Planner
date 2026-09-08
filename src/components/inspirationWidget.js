@@ -63,6 +63,40 @@
     'Running 🏃': { label: "Run", icon: "🏃", distRange: [5, 30], speed: 8 }
   };
 
+  // ── Place → label helpers (user request 2026-09) ────────────────────────
+  // A "place" that is really the USER'S OWN BASE LOCATION must never read as
+  // a bare coordinate in the card copy ("near 38.9838, -3.9305"). Sources:
+  //   • a place whose name IS raw coordinates (e.g. "38.9838, -3.9305")
+  //   • the "Current Base"/"Base" placeholder for an un-named basecamp
+  //   • a place whose lat/lon sit within ~0.5km of the stored home coords
+  // Those render as "your location" (mid-sentence); a real destination keeps
+  // its short name (the city-ish text before the first comma).
+  function _inspirationIsCoordName(n) {
+    return /^\s*-?\d+\.?\d*\s*,\s*-?\d+\.?\d*\s*$/.test(String(n == null ? '' : n).trim());
+  }
+  function _inspirationIsUserBase(place, userLat, userLon) {
+    if (!place) return false;
+    const n = String(place.name == null ? '' : place.name).trim();
+    if (_inspirationIsCoordName(n)) return true;
+    if (n === 'Current Base' || n === 'Base') return true;
+    if (place.lat != null && place.lon != null && userLat != null && userLon != null) {
+      const pLat = Number(place.lat);
+      const pLon = Number(place.lon);
+      if (isFinite(pLat) && isFinite(pLon)) {
+        // ~0.5 km tolerance at typical latitudes — the basecamp itself.
+        if (Math.abs(pLat - Number(userLat)) < 0.005 && Math.abs(pLon - Number(userLon)) < 0.005) return true;
+      }
+    }
+    return false;
+  }
+  function _inspirationPlaceLabel(place, userLat, userLon) {
+    if (!place) return '';
+    const n = String(place.name == null ? '' : place.name);
+    if (_inspirationIsUserBase(place, userLat, userLon)) return 'your location';
+    const short = n.split(',')[0].trim();
+    return short || n;
+  }
+
   /**
    * Mood bar bootstrap — wires the 4 emoji buttons above the inspiration card.
    * Stores the choice in localStorage.insp_mood_pref and re-runs inspiration on click.
@@ -816,11 +850,12 @@
         const actType = 'Hiking 🏔️'; // Default activity for astro
         const act = ACTIVITY_PROPS[actType];
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+        const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
 
         selectionPool.push({
           badge: '🔥 CELESTIAL WINDOW', icon: '🌌', time: '1', activity: actType,
           img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=1200&q=80',
-          text: `Hey! Wanna try to view ${imminentAstro.name}? Let's plan a <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>!`,
+          text: `Hey! Wanna try to view ${imminentAstro.name}? Let's plan a <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${tLabel}</span>!`,
           place: target, weight: astroWeight, requiresNasa: true
         });
       }
@@ -833,6 +868,7 @@
       if (inspSettings.moon) {
         // Use a place if available, otherwise fall back to user's base location
         const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName, distAway: 0 };
+        const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
         const isNewMoon = moonPhase <= 0.08 || moonPhase >= 0.92;
         const isFullMoon = moonPhase >= 0.45 && moonPhase <= 0.55;
         const isQuarterMoon = (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78);
@@ -845,7 +881,7 @@
           selectionPool.push({
             badge: '🌑 NEW MOON — DARK SKY', icon: '🔭', time: '1', activity: actType,
             img: newMoonImgs[Math.floor(Math.random() * newMoonImgs.length)],
-            text: `Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
+            text: `Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${tLabel}</span>?`,
             place: target, weight: moonWeight, requiresNasa: true
           });
         } else if (isFullMoon) {
@@ -856,7 +892,7 @@
           selectionPool.push({
             badge: '🌕 FULL MOON — NIGHT HIKE', icon: '🌙', time: '1', activity: actType,
             img: fullMoonImgs[Math.floor(Math.random() * fullMoonImgs.length)],
-            text: `Hey! The full moon is perfect for a <span class="insp-highlight-val">${randomDist}km</span> night hike near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>! No headlamp needed.`,
+            text: `Hey! The full moon is perfect for a <span class="insp-highlight-val">${randomDist}km</span> night hike near <span class="insp-highlight-loc">${tLabel}</span>! No headlamp needed.`,
             place: target, weight: moonWeight, requiresNasa: true
           });
         } else if (isQuarterMoon) {
@@ -867,7 +903,7 @@
           selectionPool.push({
             badge: '🌓 QUARTER MOON — TWILIGHT RIDE', icon: '🚴', time: '1', activity: actType,
             img: quarterMoonImgs[Math.floor(Math.random() * quarterMoonImgs.length)],
-            text: `Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">${randomDist}km</span> ride near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>.`,
+            text: `Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">${randomDist}km</span> ride near <span class="insp-highlight-loc">${tLabel}</span>.`,
             place: target, weight: moonWeight, requiresNasa: true
           });
         }
@@ -885,12 +921,15 @@
         const act = ACTIVITY_PROPS[actType];
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
 
-        if (target) selectionPool.push({
-          badge: '🏹 RURAL AWARENESS', icon: '🟠', time: '2', activity: 'Hiking 🏔️',
-          img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
-          text: `Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">${randomDist}km</span> hike around <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? Just stay alert for active hunting.`,
-          place: target, weight: ruralWeight, requiresGeo: true
-        });
+        if (target) {
+          const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
+          selectionPool.push({
+            badge: '🏹 RURAL AWARENESS', icon: '🟠', time: '2', activity: 'Hiking 🏔️',
+            img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
+            text: `Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">${randomDist}km</span> hike around <span class="insp-highlight-loc">${tLabel}</span>? Just stay alert for active hunting.`,
+            place: target, weight: ruralWeight, requiresGeo: true
+          });
+        }
       }
 
       // --- Strategy C: Unexplored Frontier (Unique to Discovery Caches) ---
@@ -903,11 +942,12 @@
         const actType = 'Running 🏃'; // Default activity for frontier
         const act = ACTIVITY_PROPS[actType];
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+        const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
 
         selectionPool.push({
           badge: '🚀 NEW FRONTIER', icon: '🌍', time: '1', activity: actType,
           img: target.img || FALLBACK_IMAGES[0],
-          text: `Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">${randomDist}km</span> run near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
+          text: `Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">${randomDist}km</span> run near <span class="insp-highlight-loc">${tLabel}</span>?`,
           place: target, weight: frontierWeight, requiresGeo: true
         });
       }
@@ -940,11 +980,12 @@
         const maxKm = act.distRange[1];
         const randomDist = Math.floor(Math.random() * (maxKm - minKm + 1)) + minKm;
 
+        const pLabel = _inspirationPlaceLabel(randPlace, userLat, userLon);
         selectionPool.push({
           badge: isMountain ? '🏔️ MOUNTAIN MISSION' : '🌲 LOCAL EXPLORATION',
           icon: act.icon, time: '2', activity: selectedActivityType,
           img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-          text: `Hey! Do you wanna try to go for a ${act.label.toLowerCase()} of <span class="insp-highlight-val">${randomDist}km</span> near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>?`,
+          text: `Hey! Do you wanna try to go for a ${act.label.toLowerCase()} of <span class="insp-highlight-val">${randomDist}km</span> near <span class="insp-highlight-loc">${pLabel}</span>?`,
           place: randPlace,
           routeDist: randomDist,
           weight: activityWeight, requiresGeo: true
@@ -1001,12 +1042,19 @@
       const inGoldenPM = Math.abs(nowMinutes - sun.sunsetMinutes)  <= 60;          // ~1h before sunset
       const inBluePre  = (sun.sunriseMinutes - nowMinutes >= 0) && (sun.sunriseMinutes - nowMinutes <= 30);
       const inBluePost = (nowMinutes - sun.sunsetMinutes  >= 0) && (nowMinutes - sun.sunsetMinutes  <= 30);
+      function _fmtMin(m) {
+        var h = Math.floor(m / 60) % 12 || 12;
+        var mn = m % 60;
+        var ap = Math.floor(m / 60) >= 12 ? 'PM' : 'AM';
+        return h + ':' + (mn < 10 ? '0' : '') + mn + ' ' + ap;
+      }
       let motif = null;
-      if (inGoldenAM)      motif = { emoji: '\u{1F305}', badge: '\u{1F305} GOLDEN HOUR — SUNRISE', desc: 'soft warm light, mist over ridges' };
-      else if (inGoldenPM) motif = { emoji: '\u{1F307}', badge: '\u{1F307} GOLDEN HOUR — SUNSET',  desc: 'long shadows, golden east-facing ridges' };
-      else if (inBluePre)  motif = { emoji: '\u{1F30C}', badge: '\u{1F535} BLUE HOUR — DAWN',      desc: 'still-blue sky against sleepy city lights' };
-      else if (inBluePost) motif = { emoji: '\u{1F535}', badge: '\u{1F535} BLUE HOUR — DUSK',      desc: 'deep saturated sky — perfect for silhouettes' };
+      if (inGoldenAM)      motif = { emoji: '\u{1F305}', badge: '\u{1F305} GOLDEN HOUR — SUNRISE', desc: 'soft warm light, mist over ridges', bestTime: _fmtMin(sun.sunriseMinutes) };
+      else if (inGoldenPM) motif = { emoji: '\u{1F307}', badge: '\u{1F307} GOLDEN HOUR — SUNSET',  desc: 'long shadows, golden east-facing ridges', bestTime: _fmtMin(sun.sunsetMinutes) };
+      else if (inBluePre)  motif = { emoji: '\u{1F30C}', badge: '\u{1F535} BLUE HOUR — DAWN',      desc: 'still-blue sky against sleepy city lights', bestTime: _fmtMin(sun.sunriseMinutes) };
+      else if (inBluePost) motif = { emoji: '\u{1F535}', badge: '\u{1F535} BLUE HOUR — DUSK',      desc: 'deep saturated sky — perfect for silhouettes', bestTime: _fmtMin(sun.sunsetMinutes) };
       const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName };
+      const targetLabel = _inspirationPlaceLabel(target, userLat, userLon);
       if (motif && (inGoldenAM || inGoldenPM || inBluePre || inBluePost)) {
         // Right-now card: the user is literally inside a magic window today.
         const act = ACTIVITY_PROPS['Walk \u{1F6B6}'];
@@ -1014,7 +1062,7 @@
         selectionPool.push({
           badge: motif.badge, icon: motif.emoji, time: '1', activity: 'Walk \u{1F6B6}',
           img: magicImg,
-          text: `Hey! Wanna try a <span class="insp-highlight-val">${randomDist}km</span> walk and snap ${motif.desc} near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? ${seasonCap} light is magic right now.`,
+          text: `Hey! Wanna try a <span class="insp-highlight-val">${randomDist}km</span> walk and snap ${motif.desc} near <span class="insp-highlight-loc">${targetLabel}</span>? Best light around <span class="insp-highlight-val">${motif.bestTime}</span>. ${seasonCap} light is magic right now.`,
           place: target, weight: photoWeight, requiresGeo: true
         });
       } else if (places.length > 0) {
@@ -1036,7 +1084,7 @@
         selectionPool.push({
           badge: seasonMeta.badge, icon: seasonMeta.icon, time: '2', activity: 'Hiking \u{1F3D4}\u{FE0F}',
           img: seasonImgs[seasonWord],
-          text: `Hey! ${seasonCap} is in full swing — how about a <span class="insp-highlight-val">${randomDist}km</span> hike near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span> to ${seasonMeta.verb}?`,
+          text: `Hey! ${seasonCap} is in full swing — how about a <span class="insp-highlight-val">${randomDist}km</span> hike near <span class="insp-highlight-loc">${targetLabel}</span> to ${seasonMeta.verb}?`,
           place: target, weight: photoWeight * 0.6 // season card is softer when not time-aligned
         });
       }
@@ -1085,8 +1133,14 @@
             // read as a bare "waypoint1/waypoint2" prompt. The starting
             // waypoint is surfaced as a secondary detail so the idea stays
             // actionable (it carries the lat/lon we pin).
+            const _routeLbl = _inspirationPlaceLabel(
+              { name: routeName, lat: hasCoords ? wp0.lat : userLat, lon: hasCoords ? wp0.lon : userLon },
+              userLat, userLon);
+            const _startLbl = startName ? _inspirationPlaceLabel(
+              { name: startName, lat: hasCoords ? wp0.lat : userLat, lon: hasCoords ? wp0.lon : userLon },
+              userLat, userLon) : '';
             const _startSuffix = (startName && startName !== routeName)
-              ? ` — start at <span class="insp-highlight-loc">${String(startName).split(',')[0]}</span>`
+              ? ` — start at <span class="insp-highlight-loc">${_startLbl}</span>`
               : '';
             const target = {
               name: (wp0 && wp0.name) || routeName,
@@ -1098,7 +1152,7 @@
               time: String(srDays),
               activity: actKey,
               img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-              text: `Hey! Wanna revisit your <span class="insp-highlight-loc">${String(routeName).split(',')[0]}</span> route${_startSuffix}? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
+              text: `Hey! Wanna revisit your <span class="insp-highlight-loc">${_routeLbl}</span> route${_startSuffix}? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
               place: target, weight: savedRouteWeight, requiresGeo: false
             });
           }
@@ -1159,7 +1213,11 @@
 
       if (choice) {
         const travelDist = Math.round(choice.place.distAway || 0);
-        choice.fromTo = `FROM ${userLocName.split(',')[0].toUpperCase()} TO ${choice.place.name.split(',')[0].toUpperCase()}`;
+        // FROM/TO leg labels — never raw coordinates or the "Current Base"
+        // placeholder when the base/place IS the user's own location.
+        const fromLbl = _inspirationPlaceLabel({ name: userLocName, lat: userLat, lon: userLon }, userLat, userLon);
+        const toLbl = _inspirationPlaceLabel(choice.place, userLat, userLon);
+        choice.fromTo = `FROM ${String(fromLbl).toUpperCase()} TO ${String(toLbl).toUpperCase()}`;
 
         // Commute is estimated using car speed
         const commuteSpeed = 75;

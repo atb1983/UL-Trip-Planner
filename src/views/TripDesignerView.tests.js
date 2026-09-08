@@ -4760,6 +4760,59 @@ async function runTests() {
       'derive-state: complete live scratch still wins (got ' + (derivedLive && derivedLive.startDate) + ')');
   });
 
+  // Group 15b2c-2 — Quick Risks: past days never surface and the rows stay
+  // in order of appearance (user request). tdEnvWeatherRisks must skip trip
+  // days whose calendar date is before today, and keep the remaining rows
+  // in chronological trip-day order. Plus a static contract for the
+  // day-strip chip: the click re-renders with the state the CARD was
+  // rendered from (not the designer's global tdGetState) — the fix for the
+  // Briefing Conditions card flashing "Waiting for a start date" on day 2.
+  await tester.group('Conditions Preview: Quick Risks skip past days and keep appearance order', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // Trip started YESTERDAY, spans 3 days: yesterday (elapsed), today
+    // (heat wave), tomorrow (heavy rain). Payload anchored at yesterday.
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const t0 = todayStart.getTime();
+    const isoOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + 'T06:00';
+    };
+    const state = {
+      origin: 'Mock City',
+      startDate: isoOf(t0 - 86400000),
+      durationDays: 3,
+    };
+    const hour = function (ms, temp, rain, wind, hh) {
+      return { time: hh + ':00', slot: { temp: temp, rain: rain, wind: wind }, dt: Math.floor(ms / 1000) };
+    };
+    const wxRaw = {
+      temp: 20,
+      days: [
+        { dt: Math.floor((t0 - 86400000) / 1000), hourly: [hour(t0 - 86400000, 34, 0, 10, '12')] },
+        { dt: Math.floor(t0 / 1000), hourly: [hour(t0, 38, 0, 10, '14')] },
+        { dt: Math.floor((t0 + 86400000) / 1000), hourly: [hour(t0 + 86400000, 22, 75, 10, '16')] },
+      ],
+    };
+    const rows = sb.sandbox.tdEnvWeatherRisks(state, wxRaw);
+    t.assert(Array.isArray(rows) && rows.length === 2,
+      'past day (yesterday) contributes no risks (got ' + (Array.isArray(rows)
+        ? rows.length + ': ' + rows.map(function (r) { return r.label; }).join(' | ') : 'null') + ')');
+    t.assert(rows.length >= 1 && /Heatwave/.test(rows[0].label) && rows[0].severity === 'high',
+      'today heatwave is the FIRST risk (order of appearance)');
+    t.assert(rows.length >= 2 && /Heavy rain/.test(rows[1].label) && rows[1].severity === 'med',
+      'tomorrow heavy rain follows in appearance order');
+
+    // Static contract: the day-strip chip re-renders with the state the
+    // card was rendered from (briefing) — never only the designer global.
+    t.assert(/var s = state \|\| \(typeof tdGetState === 'function' \? tdGetState\(\) : null\);/.test(mjsSrc),
+      'day-strip click re-renders with the card-render state, not the designer global');
+  });
+
   // Group 15b2d — Banner temperature color grading (user request: the
   // banner temp "-8°C" never showed a color). The temp now carries
   // data-grad="temp" + a --gx value color (cold = blue, warm = amber/
@@ -5925,16 +5978,7 @@ async function runTests() {
     sb.sandbox.window.__tdForecastOrigin = undefined;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
 
-    // (a) Location tag: destination selected → pill names it; origin → hidden.
-    const locTag = sb.canvas.querySelector('#td-env-loc-tag');
-    t.assert(locTag && locTag.hidden === false && locTag.textContent === '🏔️ Yosemite',
-      'header shows the destination location tag (got "' + (locTag && locTag.textContent) + '")');
-    st.envForecastLoc = 'origin';
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(locTag && locTag.hidden === true,
-      'origin (home) forecast hides the location tag');
-
-    // (b) Waypoint strip: destination + waypoints render, primary highlighted.
+    // (a) Waypoint strip: destination + waypoints render, primary highlighted.
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
     const wpList = sb.canvas.querySelector('#td-env-waypoints-list');
@@ -9797,6 +9841,39 @@ async function runTests() {
       t.assert(toggleHdr.getAttribute('aria-expanded') === 'true',
         'expanded card syncs aria-expanded=true');
     }
+  });
+
+  await tester.group('Conditions Preview: tdEnvScoreDraft is the single score-draft source (live state first)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // No start date yet → no score draft (the env card stays hidden too).
+    st.startDate = '';
+    t.assert(sb.sandbox.tdEnvScoreDraft(st) === null,
+      'no start date → tdEnvScoreDraft returns null (range not set)');
+
+    // Complete live state → the normalized score draft with the trip range.
+    st.origin = '38.9839,-3.9298';
+    st.originName = 'My Location';
+    st.startDate = '2026-08-10T06:00';
+    st.durationDays = 3;
+    st.activity = 'hike';
+    st.forecastSource = 'live';
+    const d = sb.sandbox.tdEnvScoreDraft(st);
+    t.assert(d && d.startDate === '2026-08-10T06:00' && d.durationDays === 3,
+      'draft carries the LIVE trip range (startDate + durationDays)');
+    t.assert(d && d.activity === 'hike' && d.intensity === 'mod',
+      'draft normalizes activity + canonical intensity');
+    t.assert(d && typeof d.origin === 'string' && d.origin.length > 0,
+      'draft carries the origin label');
+    // The window bridge the score widgets call resolves the SAME shape from
+    // the SAME live state (single source of truth with the env score card).
+    const bridgeDraft = sb.sandbox.window.tdEnvScoreDraft ? sb.sandbox.window.tdEnvScoreDraft() : null;
+    t.assert(bridgeDraft && bridgeDraft.startDate === st.startDate && bridgeDraft.durationDays === st.durationDays,
+      'window.tdEnvScoreDraft() (widgets) resolves the same live-state draft as the card');
   });
 
   // Group 15b6 — No-forecast empty-strip copy (user report): after picking

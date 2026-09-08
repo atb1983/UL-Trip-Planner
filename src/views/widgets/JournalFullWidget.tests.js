@@ -210,6 +210,16 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1, 'renders summary view container');
     t.assert(slot._innerHTML.indexOf('drawer-hero-card') !== -1, 'renders hero photo card');
     t.assert(slot._innerHTML.indexOf('jfs-day-pills') !== -1, 'renders day pills');
+    // User request: live days are stored D0-first but shown 1-based — the
+    // first day pill reads "Day 1" while its data-day key stays "D0".
+    t.assert(slot._innerHTML.indexOf('data-jfs-day="D0"') !== -1
+      && slot._innerHTML.indexOf('>Day 1') !== -1
+      && slot._innerHTML.indexOf('Day 0') === -1,
+      'live D0-space day pills label 1-based (first day = Day 1) without renaming keys');
+    // User request: nutrition joins the hydration plan — the summary drawer
+    // carries a Nutrition row alongside the Hydration Log.
+    t.assert(slot._innerHTML.indexOf('🍽 Nutrition') !== -1,
+      'companion summary renders the Nutrition row');
     t.assert(slot._innerHTML.indexOf('Morale & Sleep') !== -1, 'renders Morale & Sleep section');
     t.assert(slot._innerHTML.indexOf('Movement & Trail') !== -1, 'renders Movement & Trail section');
     t.assert(slot._innerHTML.indexOf('Gear & Pack Delta') !== -1, 'renders Gear & Pack Delta section');
@@ -278,8 +288,12 @@ async function runTests() {
     t.assert(html.indexOf('dsc-chev') !== -1, 'section heads carry a chevron affordance');
     t.assert(html.indexOf('data-jfs-action="export-pdf"') !== -1,
       'Export PDF is available for a LIVE summary too (not only archived trips)');
-    t.assert(html.indexOf('data-jfs-action="share-summary"') !== -1,
-      'Share CTA renders on the summary');
+    // User request (2026-09): the standalone Export Journal + Share buttons
+    // were removed — Export PDF is the single export path.
+    t.assert(html.indexOf('data-jfs-action="share-summary"') === -1,
+      'Share CTA is REMOVED from the summary');
+    t.assert(html.indexOf('data-jfs-action="export-journal"') === -1,
+      'Export Journal button is REMOVED from the summary');
 
     // Archived trip + lunar snapshot embedded at finish → briefing tab shows it.
     const trip = {
@@ -307,6 +321,158 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Edit Trip Log') !== -1, 'renders Edit Trip Log header');
     t.assert(slot._innerHTML.indexOf('Save Changes') !== -1, 'renders Save Changes button');
     t.assert(slot._innerHTML.indexOf('Cancel') !== -1, 'renders Cancel button');
+  });
+
+  await tester.group('trip details audit: hero pills + per-plugin briefing sections', (t) => {
+    const sb = buildSandbox({
+      globals: {
+        globalIsPluginEnabled: function () { return true; },
+        atComputeLunarPhase: function () { return { phaseName: 'Waxing Gibbous', illumination: 82 }; },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    const trip = {
+      name: 'Sierra Loop',
+      activity: 'hike',
+      locationName: 'Sierra Nevada',
+      distance: 42,
+      score: 78,
+      missionParams: {
+        startDate: '2026-04-10T06:00',
+        origin: 'Granada',
+        destination: 'Capileira',
+        weather: {
+          current: { condition: 'Sunny', temp: 21, wind: 12, rain: 5 },
+          advisories: [
+            { icon: '🚩', label: 'Heatwave midday', severity: 'high' },
+            { icon: '💡', label: 'Morning breeze', severity: 'low' },
+          ],
+        },
+        celestialEvents: [{ name: 'Full Moon', date: '2026-04-13', icon: '🌕' }],
+        // Pitch snapshot persisted at finish → the Pitch Guide card renders it.
+        pitch: { score: 88, temp: 21, wind: 12, rain: 5, recommendedDeparture: '2026-04-10T07:30' },
+      },
+      days: {
+        D1: { predictedCondition: 'Sunny', predictedMinTemp: '4', predictedMaxTemp: '19' },
+        D2: { predictedCondition: 'Cloudy', predictedMinTemp: '6', predictedMaxTemp: '17' },
+      },
+    };
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
+    const html = slot._innerHTML;
+    // Hero pills: route, distance, days, score chips on the drawer hero.
+    t.assert(html.indexOf('drawer-hero-pills') !== -1, 'hero renders the pills row');
+    t.assert(html.indexOf('Granada → Capileira') !== -1, 'hero pill shows the route start → destination');
+    t.assert(html.indexOf('42 km') !== -1, 'hero pill shows the distance');
+    t.assert(html.indexOf('2 days') !== -1, 'hero pill shows the day count');
+    t.assert(html.indexOf('jfd-hero-pill-score') !== -1, 'hero pill shows the trip score');
+    // Trip Insight: score verdict + serious (high) hazard only.
+    t.assert(html.indexOf('Trip Insight') !== -1, 'insights section renders');
+    t.assert(html.indexOf('78/100') !== -1, 'trip insight shows the score');
+    t.assert(html.indexOf('Heatwave midday') !== -1, 'trip insight lists the serious hazard');
+    // Forecast by Day: per-day predicted min/max + condition.
+    t.assert(html.indexOf('Forecast by Day') !== -1, 'forecast section renders');
+    t.assert(html.indexOf('4° → 19°') !== -1, 'day 1 forecast shows the min → max range');
+    t.assert(html.indexOf('6° → 17°') !== -1, 'day 2 forecast shows the min → max range');
+    // Celestial Outlook: stored events render.
+    t.assert(html.indexOf('Celestial Outlook') !== -1, 'celestial section renders when events are stored');
+    t.assert(html.indexOf('Full Moon') !== -1, 'celestial section lists the stored event');
+    // Pitch Guide: the stored snapshot (score + recommended departure) renders.
+    t.assert(html.indexOf('Pitch Guide') !== -1, 'pitch section renders');
+    t.assert(html.indexOf('88/100') !== -1, 'pitch section shows the stored pitch score');
+    t.assert(html.indexOf('Best depart') !== -1, 'pitch section shows the recommended departure row');
+  });
+
+  await tester.group('Trip Details journal tab shows ALL logged values (crew chips, pitch, hydration, tags/notes)', (t) => {
+    // User request 2026-09: the Trip Details journal tab was missing a lot
+    // of the values the user actually logged — crew morale/notes, the pitch
+    // & camp rows, hydration/nutrition detail, and tags + non-photo links
+    // only lived in the editor. The summary journal tab must render them.
+    const trip = {
+      name: 'Sierra Traverse',
+      activity: 'hike',
+      locationName: 'Sierra Nevada',
+      missionParams: {
+        startDate: '2026-04-10T06:00',
+        origin: 'Granada',
+        destination: 'Capileira',
+        crew: '__self__,prt-1788764523760-5t1o',
+      },
+      days: {
+        D1: {
+          title: 'Day one on the ridge',
+          mood: 'Great',
+          rating: 5,
+          distance: 12,
+          elevation: 800,
+          movingTime: 4.5,
+          sleep: 7.5,
+          energy: 80,
+          crewMorale: 'Fired Up',
+          crewNotes: 'Everyone kept pace on the climb.',
+          waterConsumed: 2.5,
+          electrolytes: 3,
+          nutritionCalories: 2600,
+          nutritionProtein: 120,
+          nutritionFoodKg: 1.4,
+          actualWeight: 9.2,
+          weatherCondition: 'Clear',
+          actualMinTemp: 4,
+          actualMaxTemp: 19,
+          weatherNotes: 'Cold start, warmed up by noon.',
+          pitchGround: 'Comfortable',
+          pitchWind: 'Sheltered',
+          pitchNoise: 'Very quiet',
+          pitchSleep: 'Slept great',
+          pitchNotes: 'Best pitch of the trip.',
+          hydrationNotes: 'Spring at the col was reliable.',
+          gearNotes: 'Swapped rain shell for wind layer.',
+          tags: ['sunrise', 'ridge', 'wildlife'],
+          moments: [{ icon: '📍', time: '08:12', text: 'Reached the col' }],
+          notes: 'Long but rewarding day.',
+          links: [{ title: 'Route map', url: 'https://example.com/map' }],
+        },
+      },
+    };
+    const sb = buildSandbox({
+      globals: { globalIsPluginEnabled: function () { return true; } },
+    });
+    // appDataStore crew members resolve the raw ids to names.
+    sb.window.appDataStore = {
+      getCrewMembers: function () {
+        return [
+          { memberId: '__self__', name: 'You', emoji: 'Y' },
+          { memberId: 'prt-1788764523760-5t1o', name: 'Sam', emoji: 'S', bg: 'linear-gradient(135deg,#3b82f6,#0ea5e9)' },
+        ];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
+    const html = slot._innerHTML;
+    // Crew chips: raw ids resolve to names + avatars in the Briefing facts.
+    t.assert(html.indexOf('jfd-crew-chip') !== -1, 'crew renders as chips');
+    t.assert(html.indexOf('>You<') !== -1 && html.indexOf('>Sam<') !== -1,
+      'crew chips show member names, not raw ids (got ' + (html.match(/jfd-crew-chip[\s\S]{0,80}/g) || []).join(' | ') + ')');
+    t.assert(html.indexOf('__self__') === -1 && html.indexOf('prt-1788764523760-5t1o') === -1,
+      'no raw crew ids leak into Trip Details');
+    // Journal tab detail sections.
+    t.assert(html.indexOf('Pitch & Camp') !== -1, 'journal tab renders the Pitch & Camp section');
+    t.assert(html.indexOf('Ground Comfort') !== -1 && html.indexOf('Comfortable') !== -1,
+      'pitch ground comfort row shows the logged value');
+    t.assert(html.indexOf('Wind Shelter') !== -1 && html.indexOf('Sheltered') !== -1,
+      'pitch wind shelter row shows the logged value');
+    t.assert(html.indexOf('Best pitch of the trip.') !== -1, 'pitch notes render');
+    t.assert(html.indexOf('Hydration & Nutrition') !== -1, 'hydration detail card renders');
+    t.assert(html.indexOf('2.5 L') !== -1 && html.indexOf('3 tabs') !== -1 && html.indexOf('2600 kcal') !== -1,
+      'water/electrolytes/calories show their logged values');
+    t.assert(html.indexOf('Spring at the col was reliable.') !== -1, 'hydration notes render');
+    t.assert(html.indexOf('Everyone kept pace on the climb.') !== -1, 'crew notes render');
+    t.assert(html.indexOf('Tags & Links') !== -1, 'tags & links section renders');
+    t.assert(html.indexOf('#sunrise') !== -1 && html.indexOf('#wildlife') !== -1, 'logged tags render');
+    t.assert(html.indexOf('Route map') !== -1, 'non-photo link renders');
+    t.assert(html.indexOf('Swapped rain shell for wind layer.') !== -1, 'gear notes render');
+    t.assert(html.indexOf('Cold start, warmed up by noon.') !== -1, 'weather notes render');
   });
 
   await tester.group('registerIfReady: mounts the canonical journal panel as trip details', (t) => {
@@ -347,6 +513,12 @@ async function runTests() {
     registrations['journal'].mount(journalSlot, { mode: 'summary', readOnly: true, trip: mockTrip, tab: 'journal' });
     t.assert(journalSlot._innerHTML.indexOf('D1') !== -1 && journalSlot._innerHTML.indexOf('D3') !== -1,
       'day pills derive from the trip journal entries (D1..D3) on the Journal tab');
+    // Archived day lists are re-keyed D1-first: the first entry pill labels
+    // "Day 1" (1-based keys render as-is, not shifted again).
+    t.assert(journalSlot._innerHTML.indexOf('data-jfs-day="D1"') !== -1
+      && journalSlot._innerHTML.indexOf('>Day 1') !== -1
+      && journalSlot._innerHTML.indexOf('>Day 2') !== -1,
+      'archived D1-space day pills label 1-based without a double shift');
   });
 
   await tester.group('historical trip summary is truly read-only (Edit hidden, Copy/Close kept)', (t) => {

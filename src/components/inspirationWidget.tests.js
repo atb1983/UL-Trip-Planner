@@ -348,7 +348,84 @@ async function run() {
       'astro-only choice is a celestial idea');
   }
 
-  console.log('inspirationWidget.tests.js: capability, cache, and favourites-only season assertions passed');
+  {
+    // User request 2026-09: when an idea's target IS the user's own base
+    // location (stored as raw coordinates), the FULL MOON card must say
+    // "your location" — never "near 40.4". Single favourite at the user's
+    // own coords + moon phase 0.5 (full moon) + Math.random 0 → the only
+    // pool item (the full-moon idea) wins.
+    const h = createHarness({ locations: true, celestial: false, discovery: true });
+    const realRandom = Math.random;
+    Math.random = () => 0;
+    try {
+      h.values.insp_celestial = 'false';
+      h.values.insp_activities = 'false';
+      h.values.insp_discovery = 'false';
+      h.values.insp_savedRoutes = 'false';
+      delete h.values.insp_cache_favorites;
+      delete h.values.insp_cache_favorites_timestamp;
+      delete h.values.insp_cache_astro_v3;
+      delete h.values.insp_cache_astro_v3_timestamp;
+      // One favourite that is the user's own basecamp (coords + name coords).
+      h.values.td_favourite_places = JSON.stringify([
+        { id: 'home1', name: '40.4, -3.7', lat: 40.4, lon: -3.7, img: 'x' }
+      ]);
+
+      let emitted;
+      let threw = null;
+      try {
+        h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
+      } catch (e) { threw = e; }
+      await new Promise(r => setTimeout(r, 8)); // flush getInspirationData RPC + render
+      assert.ok(!threw, 'full-moon generation does not throw (' + (threw && threw.message) + ')');
+      assert.ok(emitted && emitted.badge && /FULL MOON/.test(String(emitted.badge)),
+        'coords-at-home favourite still yields the FULL MOON card');
+      assert.ok(emitted && String(emitted.text).indexOf('your location') !== -1,
+        'full-moon copy says "your location" when the target is the user\'s own basecamp');
+      assert.ok(emitted && String(emitted.text).indexOf('40.4') === -1,
+        'full-moon copy never leaks the raw coordinate when the target is the user\'s own basecamp');
+    } finally {
+      Math.random = realRandom;
+    }
+  }
+
+  {
+    // Saved routes starting at the user's own basecamp (unnamed waypoint /
+    // coordinate waypoint) must not leak a bare coordinate either — the
+    // route headline + start suffix fall back to "your location".
+    const h = createHarness({ locations: true, celestial: false, discovery: true });
+    const realRandom2 = Math.random;
+    Math.random = () => 0.99; // weighted selection lands on the LAST pool item (saved routes)
+    try {
+      h.values.insp_celestial = 'false';
+      h.values.insp_moon = 'false';
+      h.values.insp_activities = 'false';
+      h.values.insp_discovery = 'false';
+      h.values.insp_favorites = 'false';
+      h.values.td_saved_routes = JSON.stringify([
+        { id: 'r1', name: '', activity: 'hiking', distance: 12, duration: 3600,
+          waypoints: [{ name: '40.4, -3.7', lat: 40.4, lon: -3.7 }] }
+      ]);
+
+      let emitted;
+      let threw = null;
+      try {
+        h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
+      } catch (e) { threw = e; }
+      await new Promise(r => setTimeout(r, 8));
+      assert.ok(!threw, 'saved-route-at-home generation does not throw (' + (threw && threw.message) + ')');
+      assert.ok(emitted && emitted.badge && /SAVED ROUTE/.test(String(emitted.badge)),
+        'saved-route-at-home still yields the SAVED ROUTE card');
+      assert.ok(emitted && String(emitted.text).indexOf('your location') !== -1,
+        'saved-route copy says "your location" when it starts at the user\'s own basecamp');
+      assert.ok(emitted && String(emitted.text).indexOf('40.4') === -1,
+        'saved-route copy never leaks the raw coordinate for a home start');
+    } finally {
+      Math.random = realRandom2;
+    }
+  }
+
+  console.log('inspirationWidget.tests.js: capability, cache, favourites-only season + your-location assertions passed');
 }
 
 run().catch(error => {

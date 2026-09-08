@@ -287,6 +287,48 @@ async function runTests() {
     t.assert(second === false, 'second attach returns false (no-op)');
   });
 
+  // ─── 2b. Stripped guard + existing trigger never double-injects ──
+  // User report 2026-09: two ⋯ buttons. Callers strip the data-wam-wired
+  // guard (removeAttribute) to force re-injection after a re-render, but
+  // when the self-heal observer already re-injected a trigger, the next
+  // guardless attach must NOT add a second pair.
+  await tester.group('WidgetActionMenu: stripped guard + existing trigger never double-injects', function (t) {
+    function MutationObserver(cb) { this._cb = cb; }
+    MutationObserver.prototype.observe = function () {};
+    MutationObserver.prototype.disconnect = function () {};
+
+    var sb = buildSandbox();
+    sb.MutationObserver = MutationObserver;
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'NearEvents';
+    slot.isConnected = true;
+    var attached = sb.window.widgetActionMenu.attach(slot, 'NearEvents', 'celestial');
+    t.assert(attached === true, 'first attach succeeds');
+    var triggerCount1 = (slot._innerHTML.match(/wam-trigger/g) || []).length;
+    t.assert(triggerCount1 === 1, 'one trigger after first attach (got ' + triggerCount1 + ')');
+
+    // The re-render wipes innerHTML → heal observer re-injects ONE pair.
+    slot._innerHTML = '';
+    slot._inserted = [];
+    if (slot.__wamObserver && typeof slot.__wamObserver._cb === 'function') {
+      slot.__wamObserver._cb([], slot.__wamObserver);
+    }
+    var triggerCount2 = (slot._innerHTML.match(/wam-trigger/g) || []).length;
+    t.assert(triggerCount2 === 1, 'heal re-injects exactly one trigger (got ' + triggerCount2 + ')');
+
+    // Now the buggy caller: strips the guard and attaches AGAIN while the
+    // healed trigger is still in the DOM → must be a no-op (no second pair).
+    slot.removeAttribute('data-wam-wired');
+    var re = sb.window.widgetActionMenu.attach(slot, 'NearEvents', 'celestial');
+    t.assert(re === false, 'guardless attach with trigger present returns false');
+    var triggerCount3 = (slot._innerHTML.match(/wam-trigger/g) || []).length;
+    t.assert(triggerCount3 === 1, 'still exactly ONE trigger after guardless re-attach (got ' + triggerCount3 + ')');
+    var menuCount3 = (slot._innerHTML.match(/wam-menu/g) || []).length;
+    t.assert(menuCount3 === 1, 'still exactly ONE menu after guardless re-attach (got ' + menuCount3 + ')');
+  });
+
   // ─── 3. detach cleans up ─────────────────────────────────
   await tester.group('WidgetActionMenu: detach removes wiring', function (t) {
     var sb = buildSandbox();

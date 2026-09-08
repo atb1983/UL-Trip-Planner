@@ -209,6 +209,16 @@ globalThis.WHERE_TEMPLATE = `
         <span data-i18n="designer.where.addStop">Add stop</span>
       </button>
 
+      <!-- Straight-line route distance between the selected points
+           (user request): shown once ≥2 locations carry coordinates.
+           Filled by tdRefreshRouteDistance (no geocoding API needed —
+           haversine over the stored lat/lon). -->
+      <div class="td-route-dist" id="td-route-dist" hidden>
+        <span class="td-route-dist-ico" aria-hidden="true">📏</span>
+        <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
+        <span class="td-route-dist-legs" data-bind="td-route-dist-legs" aria-hidden="true"></span>
+      </div>
+
       </div><!-- /td-route-chain -->
       <div class="td-stops-hint" data-i18n="designer.where.stopsHint">Stops go between start and end point.</div>
 
@@ -389,15 +399,6 @@ globalThis.DETAILS_TEMPLATE = `
     </div>
   </section>
   `;
-globalThis.TRIGGERS_TEMPLATE = `
-  <div class="td-triggers-section" id="td-triggers-section" hidden>
-    <div class="td-triggers-header">
-      <span class="td-triggers-title" data-i18n="designer.triggers.title">Trip Features</span>
-      <span class="td-triggers-hint" data-i18n="designer.triggers.hint">Enabled by default based on trip type and plugins</span>
-    </div>
-    <div class="td-triggers-list" id="td-triggers-list" role="list"></div>
-  </div>
-  `;
 globalThis.MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map-card">
     <div class="td-insp-head">
       <div class="h">
@@ -546,11 +547,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
           <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc" data-bind="env-empty-desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
         </div>
       </div>
-      <!-- Location tag (moved out of the header — user request): a small
-           pill below the freshness dot naming the forecast location when
-           it is NOT the home origin (🏔️ Destination / ⛰️ Camp 2). Filled
-           by tdRefreshEnvironmentPreview; hidden for the origin (home). -->
-      <span class="td-env-loc-tag" id="td-env-loc-tag" hidden></span>
       <!-- Forecast-location chips (user request): a horizontal scrollable
            row of pills in route order — Start → waypoints → Destination —
            replacing the old dropdown. Tap a chip to switch the forecast
@@ -703,22 +699,21 @@ globalThis.SUN_PREVIEW_TEMPLATE = `
   <!-- Canonical collapsible header (user request: "td-env-sun-card needs
        a header and a collapsable/expandable toggle (canonical)"): the
        .td-insp-head is the role=button toggle (same pattern as the
-       Conditions card / Quick Risks) — the daylight VALUE stays in the
-       header so a collapsed card still reads the remaining time; the arc
-       + times body hides under .collapsed. All data-binds/ids preserved
-       for the render pipeline + CSS night selectors. -->
+       Conditions card / Quick Risks) — the header shows title + chevron,
+       the daylight value + arc/times body hide under .collapsed. All
+       data-binds/ids preserved for the render pipeline + CSS night selectors. -->
   <div class="td-insp-head td-env-sun-toggle" id="td-env-sun-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-sun-body">
     <div class="h">
       <span class="emoji" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
       <span class="title" data-bind="env-daylight-label" data-i18n="designer.env.daylight">Daylight left</span>
     </div>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
+  </div>
+  <div class="td-env-sun-body" id="td-env-sun-body">
     <span class="td-env-sun-val-col">
       <span class="td-env-val" data-bind="env-daylight">—</span>
       <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
     </span>
-    <span class="td-sec-chevron" aria-hidden="true">▾</span>
-  </div>
-  <div class="td-env-sun-body" id="td-env-sun-body">
     <div class="td-env-sun-path" id="td-env-sun-path">
       <!-- Night sky (revealed by .td-env-night): a starfield + lunar
            trajectory arc so a "time until sunrise" (dark) start shows the
@@ -729,8 +724,12 @@ globalThis.SUN_PREVIEW_TEMPLATE = `
       <span class="td-env-sun-marker" id="td-env-sun-marker" aria-hidden="true">☀️</span>
     </div>
     <div class="td-env-sun-times">
-      <span class="td-env-sun-time"><span aria-hidden="true">🌅</span><span data-i18n="designer.env.sunrise">Sunrise</span> <span class="td-env-sun-time-val" data-bind="env-sunrise">—</span></span>
-      <span class="td-env-sun-time"><span aria-hidden="true">🌇</span><span data-i18n="designer.env.sunset">Sunset</span> <span class="td-env-sun-time-val" data-bind="env-sunset">—</span></span>
+      <span class="td-env-sun-time">
+        <span class="td-env-sun-time-line"><span aria-hidden="true">🌅</span><span data-i18n="designer.env.sunrise">Sunrise</span> <span class="td-env-sun-time-val" data-bind="env-sunrise">—</span></span>
+      </span>
+      <span class="td-env-sun-time">
+        <span class="td-env-sun-time-line"><span aria-hidden="true">🌇</span><span data-i18n="designer.env.sunset">Sunset</span> <span class="td-env-sun-time-val" data-bind="env-sunset">—</span></span>
+      </span>
     </div>
   </div>
 </div>
@@ -759,6 +758,11 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
       </span>
     </div>
     <div class="td-env-lunar-copy" data-bind="env-lunar-copy">—</div>
+    <!-- Best-to-see line (user request 2026-09): shown only when the trip
+         window actually holds a dark, bright-moon night — the meta names
+         the first dark moment inside the window + a cloud-derived clarity
+         bar. Filled by tdRefreshEnvironmentPreview. -->
+    <div class="td-env-lunar-see" data-bind="env-lunar-see" hidden></div>
   </div>
 </div>
 `;
@@ -834,7 +838,6 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         WHO_TEMPLATE +
         WHEN_TEMPLATE +
         DETAILS_TEMPLATE +
-        TRIGGERS_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
             '<span class="td-sticky-label" data-i18n="designer.sticky.label">Your trip</span>' +

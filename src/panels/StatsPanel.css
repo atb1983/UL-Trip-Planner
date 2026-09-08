@@ -181,6 +181,7 @@
 .stats-progress-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
 
 /* ── Badge grid (3D Flow Cards) ─────────────────────────────────── */
+#achievements-grid-view { display: flex; flex-direction: column; gap: 12px; }
 .stats-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .stats-badge-card {
   position: relative;
@@ -269,6 +270,10 @@
 .stats-th-badges { width: 72px; text-align: center; }
 .stats-badge-cell { text-align: center; font-weight: 700; font-size: 12px; color: var(--accent, #06b6d4); }
 .stats-table th { font-size: 10px; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.7px; font-weight: 800; }
+.stats-table th.stats-th-sortable { cursor: pointer; user-select: none; transition: color .15s ease; white-space: nowrap; }
+.stats-table th.stats-th-sortable:hover { color: var(--text-primary, #f8fafc); }
+.stats-table th.stats-th-sortable:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px; border-radius: 4px; }
+.stats-table .stats-th-sort-ind { display: inline-block; min-width: 10px; margin-left: 3px; color: var(--accent, #06b6d4); font-size: 9px; letter-spacing: 0; }
 .stats-table tbody tr { transition: background .15s ease; }
 .stats-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
 .stats-row-drag {
@@ -1207,7 +1212,7 @@ tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
 .stats-condensed-top{
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
 }
 .stats-condensed-level{
   margin-left: auto;

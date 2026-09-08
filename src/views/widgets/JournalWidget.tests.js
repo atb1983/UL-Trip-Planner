@@ -130,6 +130,13 @@ async function runTests() {
     t.assert(html.indexOf('sec-7') !== -1, 'renders sec-7 weather');
     t.assert(html.indexOf('sec-8') !== -1, 'renders sec-8 gear delta');
     t.assert(html.indexOf('sec-9') !== -1, 'renders sec-9 hydration');
+    // User request: nutrition lives inside the Hydration & Springs card
+    // (calories / protein / food weight rows prefilled from the plan).
+    t.assert(html.indexOf('jw-calories-slider') !== -1
+      && html.indexOf('jw-protein-slider') !== -1
+      && html.indexOf('jw-food-slider') !== -1
+      && html.indexOf('Nutrition') !== -1,
+      'hydration card renders the nutrition rows');
   });
 
   await tester.group('mountJournalWidget: mode === summary renders compact read-only summary card', (t) => {
@@ -284,6 +291,30 @@ async function runTests() {
       'logged moments carry the best-effort location + date from trip context');
     t.assert(/moment-meta/.test(mjsSrc) && /_momentMetaHtml\(m\.location, m\.date\)/.test(mjsSrc),
       'moment rows render the location/date meta inline');
+  });
+
+  // User request: the purple Autofill must fill a blank day from the
+  // editor's OWN canonical pill options so the re-rendered day actually
+  // highlights the picked pill (the old code stored lowercase
+  // 'high'/'low'/'solid' crew morale, which no pill matched, and never
+  // picked a mood or cover photo).
+  await tester.group('JournalWidget.mjs: autofill picks canonical options (vibe/crew/weather/photo)', (t) => {
+    t.assert(/MOOD_OPTS\s*=\s*\['Great', 'Good', 'Okay', 'Tired'\]/.test(mjsSrc),
+      'autofill can choose a vibe from the same mood pills the editor renders');
+    t.assert(/CREW_OPTS\s*=\s*\['Fired Up', 'Solid Pace', 'Relaxed', 'Fatigued'\]/.test(mjsSrc),
+      'crew-morale autofill uses the canonical pill labels (no stale low/solid/high values)');
+    t.assert(!/crewMorale\s*=\s*moodHi\s*\?\s*'high'/.test(mjsSrc),
+      "lowercase crew-morale autofill ('high'/'low'/'solid') is gone");
+    t.assert(/WEATHER_OPTS\s*=\s*\['Clear', 'Mixed', 'Rain', 'Gusts'\]/.test(mjsSrc),
+      'weather autofill picks from the canonical condition pills');
+    t.assert(/JOURNAL_COVER_POOL/.test(mjsSrc) && /state\.tripPhotoUrl\s*=\s*_pickOne\(JOURNAL_COVER_POOL\)/.test(mjsSrc),
+      'autofill sets a random cover photo from the curated pool when none is set');
+    t.assert(/dayData\.mood\s*=\s*mood/.test(mjsSrc),
+      'autofill writes a picked vibe onto the day (pill highlights on remount)');
+    t.assert(/_pickOne\(\[?'?['\w\s']*\]?\)?/.test(mjsSrc),
+      'autofill draws varied picks through a shared _pickOne helper');
+    t.assert(/\/great\|epic\//.test(mjsSrc),
+      'energy/notes bands still branch on the picked mood');
   });
 
   const ok = tester.report();

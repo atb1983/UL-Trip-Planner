@@ -22,6 +22,8 @@
   function mountNearEventsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
+    var selectedEvent = String(props.selected || '');
+    slotEl._neSelected = selectedEvent;
 
     var html =
       '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
@@ -92,6 +94,7 @@
 
       if (weather) {
         if (weather.sunrise) {
+          var sunriseBest = goldenWindow(weather.sunrise, -30);
           events.push({
             name: 'Sunrise',
             emoji: '🌅',
@@ -99,11 +102,13 @@
             urgency: 'today',
             daysUntil: 0,
             time: formatTime(weather.sunrise),
-            desc: 'Morning sun rises',
-            detail: 'Sunrise at ' + formatTime(weather.sunrise) + '. Golden hour begins shortly after — ideal for photography and wildlife viewing.'
+            bestTime: sunriseBest,
+            desc: 'Morning sun rises' + (sunriseBest ? ' · Best light ' + sunriseBest : ''),
+            detail: 'Sunrise at ' + formatTime(weather.sunrise) + (sunriseBest ? '. Golden hour begins around ' + sunriseBest + ' — ideal for photography and wildlife viewing.' : '. Golden hour begins shortly after — ideal for photography and wildlife viewing.')
           });
         }
         if (weather.sunset) {
+          var sunsetBest = goldenWindow(weather.sunset, 30);
           events.push({
             name: 'Sunset',
             emoji: '🌇',
@@ -111,8 +116,36 @@
             urgency: 'today',
             daysUntil: 0,
             time: formatTime(weather.sunset),
-            desc: 'Evening sun sets',
-            detail: 'Sunset at ' + formatTime(weather.sunset) + '. Evening golden hour offers warm light for landscapes.'
+            bestTime: sunsetBest,
+            desc: 'Evening sun sets' + (sunsetBest ? ' · Best light ' + sunsetBest : ''),
+            detail: 'Sunset at ' + formatTime(weather.sunset) + (sunsetBest ? '. Evening golden hour runs ' + sunsetBest + ' — warm light for landscapes.' : '. Evening golden hour offers warm light for landscapes.')
+          });
+          // Golden hour (evening) row so the widget hero's "Golden Hour
+          // (evening)" card maps to a matching highlighted row here.
+          events.push({
+            name: 'Golden Hour (evening)',
+            emoji: '🌇',
+            type: 'golden',
+            urgency: 'today',
+            daysUntil: 0,
+            time: formatTime(weather.sunset),
+            bestTime: sunsetBest,
+            desc: 'Warm golden light' + (sunsetBest ? ' · Best ' + sunsetBest : ''),
+            detail: sunsetBest ? 'Best golden-hour window: ' + sunsetBest + '. Warm light for landscapes and portraits.' : 'Evening golden hour offers warm light for landscapes.'
+          });
+        }
+        if (weather.sunrise) {
+          var ghMornBest = goldenWindow(weather.sunrise, -30);
+          events.push({
+            name: 'Golden Hour (morning)',
+            emoji: '🌄',
+            type: 'golden',
+            urgency: 'today',
+            daysUntil: 0,
+            time: formatTime(weather.sunrise),
+            bestTime: ghMornBest,
+            desc: 'Morning golden light' + (ghMornBest ? ' · Best ' + ghMornBest : ''),
+            detail: ghMornBest ? 'Best golden-hour window: ' + ghMornBest + '. Ideal for photography and wildlife viewing.' : 'Golden hour begins shortly after sunrise.'
           });
         }
       }
@@ -235,12 +268,14 @@
                 '<span style="font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right;">' + visScore.score + '%</span>' +
               '</div>';
             }
-            html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
+            var isSel = selectedEvent && ev.name === selectedEvent;
+            html += '<div data-nef-row="' + _esc(ev.name) + '" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:' + (isSel ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isSel ? 'var(--accent,#06b6d4)' : 'var(--border-mockup,rgba(255,255,255,0.08))') + ';border-radius:10px;' + (isSel ? 'box-shadow:0 0 0 1px rgba(6,182,212,0.35), 0 0 18px rgba(6,182,212,0.18);' : '') + '">' +
               '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + ev.emoji + '</span>' +
               '<div style="flex:1;min-width:0;">' +
                 '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">' +
                   '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(ev.name) + '</span>' +
                   (ev.time ? '<span style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(ev.time) + '</span>' : '') +
+                  (ev.bestTime ? '<span style="font-size:9px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;">✨ ' + _esc(ev.bestTime) + '</span>' : '') +
                 '</div>' +
                 '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(ev.desc || '') + '</div>' +
                 (ev.detail ? '<div style="font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:2px;">' + _esc(ev.detail) + '</div>' : '') +
@@ -250,6 +285,14 @@
             '</div>';
           }
           listEl.innerHTML = html;
+          // Bring the selected event into view (user request: tapping an
+          // event opens the full panel with that event highlighted).
+          if (selectedEvent && listEl.querySelector) {
+            var selRow = listEl.querySelector('[data-nef-row="' + _esc(selectedEvent) + '"]');
+            if (selRow && typeof selRow.scrollIntoView === 'function') {
+              try { selRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+            }
+          }
         }
       }
 
@@ -397,17 +440,47 @@
     return Math.max(0, Math.ceil((target - now) / (1000 * 60 * 60 * 24)));
   }
 
-  function formatTime(isoStr) {
-    if (!isoStr) return null;
+  // Parse a time value that may be a full ISO datetime OR a bare "HH:MM"
+  // clock string (the weather provider hands sun times as "HH:MM").
+  function parseTime(value) {
+    if (!value) return null;
     try {
-      var d = new Date(isoStr);
+      if (typeof value === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(value.trim())) {
+        var parts = value.trim().split(':');
+        var base = new Date();
+        base.setHours(Number(parts[0]), Number(parts[1]), parts.length > 2 ? Number(parts[2]) : 0, 0);
+        return base;
+      }
+      var d = new Date(value);
       if (isNaN(d.getTime())) return null;
+      return d;
+    } catch (_) { return null; }
+  }
+
+  function formatTime(isoStr) {
+    var d = parseTime(isoStr);
+    if (!d) return null;
+    try {
       var h = d.getHours();
       var m = d.getMinutes();
       var ampm = h >= 12 ? 'PM' : 'AM';
       h = h % 12 || 12;
       return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
     } catch (_) { return null; }
+  }
+
+  // Best-light window for sun events: offset minutes around the sun time,
+  // rendered as "19:45 – 20:15 PM" when the anchor parses.
+  function goldenWindow(value, offsetMin) {
+    var d = parseTime(value);
+    if (!d) return '';
+    var s = new Date(d.getTime());
+    s.setMinutes(s.getMinutes() + offsetMin);
+    var e = new Date(d.getTime());
+    e.setMinutes(e.getMinutes() - offsetMin);
+    var lo = offsetMin < 0 ? s : d;
+    var hi = offsetMin < 0 ? d : e;
+    return formatTime(lo) + ' – ' + formatTime(hi);
   }
 
   // ── Category registry (priority + filter keys) — mirrors the widget ──

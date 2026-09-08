@@ -353,12 +353,14 @@
     // the widget showed 82 while the designer's conditions Trip Score card
     // showed 73 for the same trip — the designer's draft auto-save is a
     // no-op, so the saved draft can be stale vs the trip being edited).
-    // Same COMPLETENESS GATE as BriefingPanel._deriveState: the live state
-    // only wins when it is complete (origin AND startDate); otherwise fall
-    // through to the draft. When it wins, normalize the draft EXACTLY like
-    // the env score card does (same origin-label + canonical intensity
-    // seams) so both surfaces show the same atComputeTripScore number.
+    // CANONICAL single source of truth: the shared tdEnvScoreDraft resolver
+    // (trip-designer renderers) normalizes the SAME live designer state into
+    // the same input draft the env score card uses — live state wins when
+    // the range (startDate) is set; otherwise fall through to the draft.
     var draft = props.draft || null;
+    if (!draft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+      try { draft = window.tdEnvScoreDraft(); } catch (_) { draft = null; }
+    }
     if (!draft && typeof window !== 'undefined' && typeof window.tdGetState === 'function') {
       try {
         var live = window.tdGetState();

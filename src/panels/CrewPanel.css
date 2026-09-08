@@ -237,6 +237,7 @@
    FULL VIEW — FORM ELEMENTS
    ═══════════════════════════════════════════════════════════════════ */
 .cv2-form-field{margin-bottom:16px}
+#edit-weight-section .cv2-form-field{margin-bottom:4px}
 .cv2-form-label{font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px}
 .cv2-form-input{width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:12px 14px;color:var(--text-primary,#f8fafc);font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;transition:border-color 0.15s,box-shadow 0.15s}
 .cv2-form-input:focus{border-color:rgba(6,182,212,0.5);box-shadow:0 0 0 3px rgba(6,182,212,0.08)}
@@ -256,6 +257,7 @@
 .cv2-form-btn--secondary{border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8)}
 .cv2-form-btn--secondary:hover{background:rgba(255,255,255,0.10);color:var(--text-primary,#f8fafc)}
 .cv2-form-btn--primary:hover{box-shadow:0 4px 16px rgba(6,182,212,0.2)}
+#detail-edit-btn{width:auto;flex:1 1 0}
 .cv2-form-btn--danger{height:48px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:800;border:1px solid rgba(239,68,68,0.30);background:rgba(239,68,68,0.10);color:#fca5a5;cursor:pointer;font-family:inherit}
 .cv2-form-btn--danger:hover{background:rgba(239,68,68,0.18)}
 .cv2-form-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:18px;padding:4px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:14px}
@@ -645,8 +647,13 @@
   border-top:1px solid rgba(255,255,255,0.06);
   z-index:2
 }
-.cv2-detail-footer button{flex:0 0 auto}
-.cv2-detail-footer .cv2-plan-trip-btn{min-width:100px}
+/* User request (2026-09): footer actions split the full available width
+   equally — every direct button is flex:1 1 0 (min-width:0 so long
+   labels wrap instead of pushing peers out), so 2 buttons each take 50%
+   and 3 buttons each take ~33% of the footer's width. */
+.cv2-detail-footer > .cv2-form-btn,
+.cv2-detail-footer > button{flex:1 1 0;min-width:0;width:auto}
+.cv2-detail-footer .cv2-plan-trip-btn{min-width:0}
 
 /* ── Active toggle row inside detail view ────────────────────── */
 .cv2-detail-toggle-row{

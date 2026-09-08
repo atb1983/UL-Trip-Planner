@@ -631,3 +631,29 @@ function clickEvent(target) {
   }
   console.log('ModalsController.tests.js: create-trip discard gate (globalConfirmTripCreation) passed');
 }
+
+// ── Items with optional title/sub highlight the title (hazard dialog) ──
+// The serious-hazards review passes each hazard as { title, sub } so the
+// dialog renders the title as a bold heading and the detail as a muted
+// caption; title-less items (legacy callers) stay a single flat row.
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Review serious hazards',
+    message: 'Check these before starting.',
+    items: [
+      { title: 'Heatwave', sub: '39°C — midday exposure', emoji: '🚩' },
+      { name: 'Plain note' }
+    ],
+  });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+  const cardHtml = overlay.children[0] ? overlay.children[0]._innerHTML : '';
+  assert(cardHtml.indexOf('<span class="gconfirm-item-title">Heatwave</span>') !== -1,
+    'hazard title renders in the highlighted title span');
+  assert(cardHtml.indexOf('<span class="gconfirm-item-sub">39°C — midday exposure</span>') !== -1,
+    'hazard detail renders as the muted sub caption');
+  assert(cardHtml.indexOf('<div class="gconfirm-item">📦 Plain note</div>') !== -1,
+    'title-less items keep the legacy flat row');
+  console.log('ModalsController.tests.js: hazard items title/sub highlight contract passed');
+}

@@ -309,9 +309,15 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
 
     var card = slotEl.querySelector('#dw-skyline-card');
     if (card) {
-      card.addEventListener('click', function () {
-        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('skytime');
+      card.addEventListener('click', function (ev) {
+        var target = ev && ev.target;
+        var interactive = target && target.closest
+          ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]')
+          : null;
+        if (interactive) return;
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+          window.globalOpenWidgetFullPanel('Skyline');
         }
       });
     }

@@ -248,6 +248,32 @@
   }
   .dashboard-trip-chips[hidden] { display: none; }
 
+  /* Welcome-hero stat chips (km · home · last trip · completed): same
+     hover-reveal as the trip-summary row above — hidden at rest (the
+     #dw-chips-hint teaser takes their place), fading in while the hero
+     card is hovered/focused. Touch devices always show them. */
+  .dashboard-stat-chips {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: opacity 0.25s ease, max-height 0.3s ease;
+  }
+  .dashboard-hero-card:hover .dashboard-stat-chips,
+  .dashboard-hero-card:focus-within .dashboard-stat-chips {
+    opacity: 1;
+    max-height: 60px;
+  }
+  @media (hover: none) {
+    .dashboard-stat-chips {
+      opacity: 1;
+      max-height: 60px;
+    }
+  }
+  .dashboard-stat-chips[hidden] { display: none; }
+
   /* Merged hero pills (user request): date + duration and activity +
      distance render as ONE pill each (same .trip-chip-pair contract as
      the Active Trip hero). Compact chrome to match the dashboard pills. */

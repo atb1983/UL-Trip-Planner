@@ -337,8 +337,14 @@ globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
   pill.setAttribute('role', 'button');
   var stopLabel = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(idx));
   var removeStopLabel = tdResolveBadgeText('designer.where.stop.remove', 'Remove stop');
+  // WAYPOINT #N kicker (user request): a permanent index label at the
+  // LEFT of each stop pill, ahead of the place name, so route order is
+  // readable at a glance. {n} is substituted per pill + kept in sync by
+  // tdRenumberExtraDestinations when a stop is removed.
+  var wpLabel = tdResolveBadgeText('designer.where.waypoint', 'Waypoint {n}').replace('{n}', String(idx));
   pill.innerHTML =
     '<span class="td-pill-ico" aria-hidden="true">⚑</span>' +
+    '<span class="td-pill-wp">' + wpLabel + '</span>' +
     '<span class="td-pill-text">' + stopLabel + '</span>' +
     '<button type="button" class="td-pill-remove" aria-label="' + removeStopLabel + '" data-remove="' + destId + '">✕</button>' +
     '<span class="td-pill-arrow" aria-hidden="true">▸</span>' +
@@ -390,6 +396,8 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
     var num = i + 1;
     var textEl = pills[i].querySelector('.td-pill-text');
     if (textEl) textEl.textContent = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(num));
+    var wpEl = pills[i].querySelector('.td-pill-wp');
+    if (wpEl) wpEl.textContent = tdResolveBadgeText('designer.where.waypoint', 'Waypoint {n}').replace('{n}', String(num));
     pills[i].setAttribute('data-field', 'destination-' + num);
     var input = pills[i].querySelector('input[type="hidden"]');
     if (input) {
@@ -402,6 +410,12 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
     // so we only need to update the attribute — no onclick reassignment.
   }
   if (state) state.destinations = newDests;
+  // Re-render so the surviving pills show their NAMES again (not the
+  // renumber placeholders) and the route-distance strip follows the new
+  // stop list (user request: straight-line distance per leg + total).
+  if (typeof tdRenderLocationPills === 'function') {
+    try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
 };;
 
 globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {

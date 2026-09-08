@@ -274,6 +274,98 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
       }
     }
   }
+
+  // Keep the straight-line route-distance readout in sync with the pills.
+  if (typeof tdRefreshRouteDistance === 'function') {
+    try { tdRefreshRouteDistance(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
+};
+
+// Resolve coordinates for one trip location key ('origin', 'destination',
+// or 'destination-N'): stored numeric keyed coords, an object entry with
+// lat/lon, then a raw "lat, lon" string parse — or null when unknown.
+globalThis._tdDistPointCoords = function _tdDistPointCoords(state, key) {
+  if (!state) return null;
+  if (key === 'origin') return tdResolveOriginCoords(state);
+  var lat = state[key + 'Lat'];
+  var lon = state[key + 'Lon'];
+  if (typeof lat === 'number' && typeof lon === 'number') return { lat: lat, lon: lon };
+  var m = /^destination-(\d+)$/.exec(key);
+  if (m) {
+    var idx = parseInt(m[1], 10) - 1;
+    var entry = (state.destinations && state.destinations[idx]);
+    if (entry && typeof entry === 'object' && entry !== null
+        && isFinite(Number(entry.lat)) && isFinite(Number(entry.lon))) {
+      return { lat: Number(entry.lat), lon: Number(entry.lon) };
+    }
+  }
+  var val = key === 'destination' ? state.destination : ((state.destinations && state.destinations[idx]) || '');
+  if (typeof val === 'string' && val.length) {
+    var cm = val.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+    if (cm) {
+      var la = parseFloat(cm[1]);
+      var lo = parseFloat(cm[2]);
+      if (isFinite(la) && isFinite(lo)) return { lat: la, lon: lo };
+    }
+  }
+  return null;
+};
+
+// Compact km formatting: one decimal below 10 km, whole km from there on.
+globalThis._tdDistFmt = function _tdDistFmt(km) {
+  if (typeof km !== 'number' || !isFinite(km) || km < 0) return '';
+  if (km < 10) return String(Math.round(km * 10) / 10);
+  return String(Math.round(km));
+};
+
+// Straight-line (haversine) distance between the trip's selected points in
+// route order — origin → extra stops → end point. No geocoding/API: purely
+// the stored lat/lon pairs. Skips points without coordinates and duplicate
+// (≈0 km) picks, so the shown segments + total always represent real gaps
+// between known places (user request: segment + total, no API).
+globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function' || !state) return;
+  var strip = canvasEl.querySelector('#td-route-dist');
+  if (!strip) return;
+  var totalEl = canvasEl.querySelector('[data-bind="td-route-dist-total"]');
+  var legsEl = canvasEl.querySelector('[data-bind="td-route-dist-legs"]');
+  if (!totalEl) { strip.hidden = true; return; }
+
+  // Route-ordered points with known coordinates.
+  var pts = [];
+  var originC = _tdDistPointCoords(state, 'origin');
+  if (originC) pts.push({ lat: originC.lat, lon: originC.lon });
+  var extras = state.destinations || [];
+  for (var ei = 0; ei < extras.length; ei++) {
+    var sc = _tdDistPointCoords(state, 'destination-' + (ei + 1));
+    if (sc) pts.push({ lat: sc.lat, lon: sc.lon });
+  }
+  var destC = _tdDistPointCoords(state, 'destination');
+  if (destC) pts.push({ lat: destC.lat, lon: destC.lon });
+
+  if (pts.length < 2) { strip.hidden = true; return; }
+
+  var legs = [];
+  var prev = pts[0];
+  for (var pi = 1; pi < pts.length; pi++) {
+    var km = tdComputeHaversineDistance(prev.lat, prev.lon, pts[pi].lat, pts[pi].lon);
+    if (km < 0.05) continue; // duplicate/zero-length pick — skip the gap
+    legs.push(km);
+    prev = pts[pi];
+  }
+  if (!legs.length) { strip.hidden = true; return; }
+  var total = 0;
+  for (var li = 0; li < legs.length; li++) total += legs[li];
+
+  strip.hidden = false;
+  totalEl.textContent = tdResolveBadgeText('designer.where.distTotal', '≈ {km} km total')
+    .replace('{km}', _tdDistFmt(total));
+  if (legsEl) {
+    legsEl.textContent = legs.length > 1
+      ? legs.map(_tdDistFmt).join(' + ') + ' km'
+      : '';
+  }
+  strip.title = tdResolveBadgeText('designer.where.distHint', 'Straight-line distance between your selected points');
 };
 
 globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {

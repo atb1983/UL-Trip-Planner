@@ -290,7 +290,15 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
         // the trip's real start date (user request). The chip that matches
         // the preview day carries .active on the next render.
         globalThis._tdEnvPreviewDay = dayStr;
-        var s = tdGetState();
+        // Re-render with the state THIS card was rendered from, not the
+        // designer's global (user report: in the Briefing's Conditions
+        // Preview, pressing a day chip showed "Waiting for a start date"
+        // because tdGetState() is the designer's scratch state — which may
+        // lack a startDate — while the briefing card was rendered from its
+        // own draft-derived state). Falls back to tdGetState() only when no
+        // state was passed to the strip render.
+        var s = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+        if (!s) return;
         tdRefreshEnvironmentPreview(null, s, previewCard);
       });
     })(chip, dateStr);
@@ -912,6 +920,27 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
   list.innerHTML = html;
 };
 
+// Shared score-draft resolver (user request 2026-09): normalizes the
+// designer's LIVE state into the exact draft shape atComputeTripScore
+// expects — origin label + canonical effort + trip RANGE (startDate +
+// durationDays). Returns null when the range isn't set yet (no start date),
+// mirroring the env score card's visibility gate. Exposed on window so the
+// dashboard Score widget and the Score full panel resolve the SAME draft.
+globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
+  state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+  if (!state || !state.startDate) return null;
+  return {
+    origin: (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : (state.origin || ''),
+    startDate: state.startDate,
+    durationDays: state.durationDays || 1,
+    // Canonical effort derivation (custom-aware) so the activity-adjusted
+    // heat/cold ladders grade this trip right (user decision 2026-09).
+    intensity: (typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : (state.intensity || 'mod'),
+    activity: state.activity || 'hike',
+    forecastSource: state.forecastSource || 'live'
+  };
+};
+
 globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxRaw) {
   var scoreCard = card.querySelector('#td-env-score-card');
   if (!scoreCard) return;
@@ -984,16 +1013,14 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
     });
   }
 
-  var draft = {
-    origin: (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : (state.origin || ''),
-    startDate: state.startDate,
-    durationDays: state.durationDays || 1,
-    // Canonical effort derivation (custom-aware) so the activity-adjusted
-    // heat/cold ladders grade this trip right (user decision 2026-09).
-    intensity: (typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : (state.intensity || 'mod'),
-    activity: state.activity || 'hike',
-    forecastSource: state.forecastSource || 'live'
-  };
+  // CANONICAL single source of truth (user request): every surface that
+  // shows the trip score — this env score card, the dashboard Score widget,
+  // the Score full panel — builds its input draft through tdEnvScoreDraft
+  // from the SAME live designer state, then calls the SAME atComputeTripScore
+  // (range-aware: worst day of the trip window). The designer's draft
+  // auto-save is a no-op, so a persisted draft can be stale vs the trip
+  // being edited — live state first, everywhere.
+  var draft = tdEnvScoreDraft(state);
 
   var score = 85;
   var deductions = [];

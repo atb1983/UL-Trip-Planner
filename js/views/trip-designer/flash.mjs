@@ -382,7 +382,18 @@ globalThis.tdRefreshHeroChips = function tdRefreshHeroChips(canvasEl, state) {
           if (act) hintParts.push(act);
         }
         if (state.crew) {
-          var crewLabel = String(state.crew);
+          var crewIds = String(state.crew).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          var crewMembers = typeof tdReadCrewMembers === 'function' ? tdReadCrewMembers() : [];
+          var crewById = {};
+          for (var ci = 0; ci < crewMembers.length; ci++) {
+            var cid = (crewMembers[ci].memberId || crewMembers[ci].id || '').trim();
+            if (cid) crewById[cid] = crewMembers[ci];
+          }
+          var crewNames = crewIds.map(function (id) {
+            var cm = crewById[id];
+            return cm ? (cm.name || id) : id;
+          });
+          var crewLabel = crewNames.join(', ');
           hintParts.push(crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
         }
         if (relLabel) hintParts.push(relLabel);

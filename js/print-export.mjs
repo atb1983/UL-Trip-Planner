@@ -394,9 +394,125 @@
     }
   }
 
+  // ─────────────────────────────────────────────────────────────────────
+  // Full-journal print report (shared, reused by the Journal companion /
+  // editor / trip details export buttons). The caller maps each journal
+  // DAY into a display-only shape ({ title, rows: [[label, value], …],
+  // notes, moments: [{icon,text,time}], tags }) so this module stays
+  // unit- and surface-agnostic and every string is rendered escaped.
+  // ─────────────────────────────────────────────────────────────────────
+  function _journalStyles() {
+    return _buildStyles() + '\n' + [
+      '.dayblock { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin: 0 0 18px; page-break-inside: auto; }',
+      '.dayblock h2 { margin: 0 0 2px; color: #0f172a; }',
+      '.day-meta { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; margin-bottom: 10px; }',
+      '.moment-list { list-style: none; margin: 4px 0 0; padding: 0; }',
+      '.moment-list li { padding: 3px 0; border-bottom: 1px dashed #eef2f7; font-size: 12.5px; color: #1e293b; }',
+      '.day-note { margin: 10px 0 0; padding: 10px 14px; background: #f8fafc; border-left: 4px solid #0f766e; border-radius: 0 8px 8px 0; font-size: 12.5px; color: #334155; white-space: pre-wrap; }',
+      '.day-note-sub { border-left-color: #0284c7; font-size: 12px; margin-top: 6px; }',
+      '.tagrow { margin-top: 8px; }'
+    ].join('\n');
+  }
+
+  /**
+   * Build the standalone printable FULL-journal HTML document from a
+   * display-ready payload: { tripName, sub, days: [{ title, meta, rows,
+   * notes, moments, tags }] }. Escapes all user-controlled content.
+   */
+  function buildJournalHtml(journal) {
+    var j = journal || {};
+    var days = Array.isArray(j.days) ? j.days : [];
+    var title = _esc(j.tripName || _gt('print.journal.title', 'Trip Journal'));
+    var sub = _esc(j.sub || '');
+    var dayHtml = days.map(function (day) {
+      var rowsHtml = '';
+      if (day && Array.isArray(day.rows)) {
+        var present = day.rows.filter(function (r) {
+          return r && r[1] !== undefined && r[1] !== null && r[1] !== '';
+        });
+        if (present.length) {
+          rowsHtml = '<table class="kv">' + present.map(function (r) {
+            return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
+          }).join('') + '</table>';
+        }
+      }
+      var momentsHtml = '';
+      if (day && Array.isArray(day.moments) && day.moments.length) {
+        momentsHtml = '<ul class="moment-list">' + day.moments.map(function (m) {
+          var t = m && m.text ? String(m.text) : '';
+          var tm = m && m.time ? ' <span class="tag">' + _esc(String(m.time)) + '</span>' : '';
+          return '<li>' + _esc((m && m.icon) || '📍') + ' ' + _esc(t) + tm + '</li>';
+        }).join('') + '</ul>';
+      }
+      var noteHtml = (day && day.notes) ? '<div class="day-note">' + _esc(String(day.notes)) + '</div>' : '';
+      // Per-section notes (crew / gear / weather / hydration / pitch) render
+      // as labeled note blocks so nothing the user typed is lost in the PDF.
+      var extraNotesHtml = '';
+      if (day && Array.isArray(day.extraNotes)) {
+        extraNotesHtml = day.extraNotes.filter(function (en) {
+          return en && en[1] && String(en[1]).trim();
+        }).map(function (en) {
+          return '<div class="day-note day-note-sub"><b>' + _esc(String(en[0])) + ':</b> ' + _esc(String(en[1])) + '</div>';
+        }).join('');
+      }
+      var tagsHtml = (day && Array.isArray(day.tags) && day.tags.length)
+        ? '<div class="tagrow">' + day.tags.map(function (t) {
+          return '<span class="tag">#' + _esc(String(t)) + '</span>';
+        }).join(' ') + '</div>' : '';
+      if (!rowsHtml && !momentsHtml && !noteHtml && !tagsHtml && !extraNotesHtml) return '';
+      var dayTitle = _esc((day && day.title) || _gt('print.journal.day', 'Day'));
+      var dayMeta = _esc((day && day.meta) || '');
+      return '<div class="section dayblock">' +
+        '<h2>' + dayTitle + '</h2>' +
+        (dayMeta ? '<div class="day-meta">' + dayMeta + '</div>' : '') +
+        rowsHtml + momentsHtml + noteHtml + extraNotesHtml + tagsHtml +
+        '</div>';
+    }).join('');
+
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + title + '</title>',
+      '<style>' + _journalStyles() + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero">',
+      (sub ? '<div class="meta">' + sub + '</div>' : '<div class="meta">' + _gt('print.journal.sub', 'JOURNAL') + '</div>'),
+      '<h1>' + title + '</h1>',
+      '</div>',
+      dayHtml || '<p>No journal entries to export yet.</p>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  /**
+   * Open the print dialog for a full-journal report (browser Save-as-PDF).
+   * Returns true if a print window opened successfully.
+   */
+  function openJournalPdf(journal) {
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var w = window.open('', '_blank', 'width=860,height=1100');
+      if (!w) {
+        if (typeof console !== 'undefined') console.warn('[print-export] Popup blocked; cannot open journal print report.');
+        try {
+          if (window.alert) window.alert('Your browser blocked the print window. Allow pop-ups for this site, then try exporting again.');
+        } catch (_) {}
+        return false;
+      }
+      _writeAndPrint(w, buildJournalHtml(journal));
+      return true;
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openJournalPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
   var PrintExport = {
     openTripReport: openTripReport,
-    buildReportHtml: buildReportHtml
+    buildReportHtml: buildReportHtml,
+    openJournalPdf: openJournalPdf,
+    buildJournalHtml: buildJournalHtml
   };
 
   if (typeof window !== 'undefined') {

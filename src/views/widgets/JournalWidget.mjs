@@ -62,6 +62,9 @@ var I18N_DICT = {
     actual: 'Actual',
     water: 'Water',
     electrolytes: 'Electrolytes',
+    calories: 'Calories',
+    protein: 'Protein',
+    food: 'Food',
     sec1Toc: '2. Vibe & Rating',
     sec2Toc: '3. Activity',
     sec3Toc: '1. Moments',
@@ -109,6 +112,9 @@ var I18N_DICT = {
     actual: 'Real',
     water: 'Agua',
     electrolytes: 'Electrolitos',
+    calories: 'Calorías',
+    protein: 'Proteína',
+    food: 'Comida',
     sec1Toc: '2. Estado y Puntuación',
     sec2Toc: '3. Actividad',
     sec3Toc: '1. Momentos Clave',
@@ -152,6 +158,14 @@ function _generateId(prefix) {
   }
   prefix = prefix || 'id';
   return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7);
+}
+
+// Display label for a stored day key ("D0", "D1", …) — the journal shows
+// human 1-based day numbers, so D0 renders as "Day 1". Storage keys stay
+// untouched (they index state.days and trip archives).
+function _dayLabel(dayKey) {
+  var n = parseInt(String(dayKey || '').replace(/[^0-9]/g, ''), 10);
+  return (isNaN(n) ? String(dayKey || '') : 'Day ' + (n + 1));
 }
 
 function _createEmptyDay(dayKey, title) {
@@ -586,7 +600,7 @@ function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayD
     '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
       '<div style="display:flex; align-items:center; gap:8px;">' +
         '<span style="font-size:16px;">✏️</span>' +
-        '<strong style="font-size:13px; color:#fff;">Edit Day Log (' + _esc(activeDayKey) + ')</strong>' +
+        '<strong style="font-size:13px; color:#fff;">Edit Day Log (' + _esc(_dayLabel(activeDayKey)) + ')</strong>' +
       '</div>' +
       '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-jse-action="cancel" style="padding:2px 8px; font-size:11px;">✕ Cancel</button>' +
     '</div>' +
@@ -699,7 +713,7 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
     var distStr = _formatNumber(d.distance) != null ? _formatNumber(d.distance).toFixed(1) + 'k' : '--';
     var isAct = (k === activeDayKey);
     daysRowHtml += '<button type="button" class="jsc-day-chip ' + (isAct ? 'active' : '') + '" data-jsc-day="' + _esc(k) + '">' +
-      _esc(k) + ' <span class="km">' + _esc(distStr) + (isAct ? ' ★' : '') + '</span>' +
+      _esc(_dayLabel(k)) + ' <span class="km">' + _esc(distStr) + (isAct ? ' ★' : '') + '</span>' +
       '</button>';
   }
   daysRowHtml += '</div>';
@@ -716,7 +730,7 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
           '<div class="jsc-icon-badge">📓</div>' +
           '<div class="jsc-banner-titles">' +
             '<h3>' + _esc(tripName) + '</h3>' +
-            '<p>' + _esc(activeDayKey) + ' · Trip Summary</p>' +
+            '<p>' + _esc(_dayLabel(activeDayKey)) + ' · Trip Summary</p>' +
           '</div>' +
         '</div>' +
         '<div style="display:flex; align-items:center; gap:6px;">' +
@@ -980,6 +994,9 @@ function mountJournalWidget(slotEl, props) {
   var actualWeightNum = _formatNumber(dayData.actualWeight);
   var waterNum = _formatNumber(dayData.waterConsumed);
   var electroNum = _formatNumber(dayData.electrolytes);
+  var calNum = _formatNumber(dayData.nutritionCalories);
+  var protNum = _formatNumber(dayData.nutritionProtein);
+  var foodNum = _formatNumber(dayData.nutritionFoodKg);
 
   var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
 
@@ -1042,7 +1059,7 @@ function mountJournalWidget(slotEl, props) {
     '<div class="jw-mini-view">' +
       '<div class="jw-mini-top-row">' +
         '<span class="jw-mini-trip-title">' + _esc(state.tripName || title) + '</span>' +
-        '<span class="jw-mini-day-badge">' + _esc(activeDayKey) + ' Active</span>' +
+        '<span class="jw-mini-day-badge">' + _esc(_dayLabel(activeDayKey)) + ' Active</span>' +
       '</div>' +
       '<div class="jw-mini-stat-grid">' +
         '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.rating) + '</div><div class="jw-mini-stat-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + '</div></div>' +
@@ -1080,7 +1097,7 @@ function mountJournalWidget(slotEl, props) {
         '<!-- Top Day Nav Bar -->' +
         '<div class="jw-top-bar">' +
           '<div class="jw-topbar-left">' +
-            '<div class="jw-top-bar-title" id="active-day-display-title">📅 Active Day Log (' + _esc(activeDayKey) + ')</div>' +
+            '<div class="jw-top-bar-title" id="active-day-display-title">📅 Active Day Log (' + _esc(_dayLabel(activeDayKey)) + ')</div>' +
             autofillBtnHtml +
           '</div>' +
           '<div class="day-nav" id="jw-day-nav-container">';
@@ -1089,17 +1106,11 @@ function mountJournalWidget(slotEl, props) {
   if (dayKeys.indexOf('D0') === -1) dayKeys.unshift('D0');
   for (var dk = 0; dk < dayKeys.length; dk++) {
     var k = dayKeys[dk];
-    bodyHtml += '<button type="button" class="day-btn ' + (activeDayKey === k ? 'active' : '') + '" data-day="' + _esc(k) + '" aria-label="Day ' + _esc(k) + '">' + _esc(k) + '</button>';
+    bodyHtml += '<button type="button" class="day-btn ' + (activeDayKey === k ? 'active' : '') + '" data-day="' + _esc(k) + '" aria-label="' + _esc(_dayLabel(k)) + '">' + _esc(_dayLabel(k)) + '</button>';
   }
   bodyHtml += '<button type="button" class="day-btn" data-day="add" aria-label="Add Day">+</button>' +
           '</div>' +
           '</div>' +
-        '</div>' +
-
-        '<!-- One-Tap Quick Log Bar -->' +
-        '<div class="quick-log-bar">' +
-          '<span class="ql-lbl">' + _esc(dict.oneTapLog) + '</span>' +
-          '<div class="ql-chips" id="ql-chips-wrap">' + quickChipsHtml + '</div>' +
         '</div>' +
 
         '<!-- ── 1. Cyan: Key Trail Moments ── -->' +
@@ -1112,6 +1123,11 @@ function mountJournalWidget(slotEl, props) {
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
+            '<!-- One-Tap Quick Log Bar (inside the Trail Moments card) -->' +
+            '<div class="quick-log-bar">' +
+              '<span class="ql-lbl">' + _esc(dict.oneTapLog) + '</span>' +
+              '<div class="ql-chips" id="ql-chips-wrap">' + quickChipsHtml + '</div>' +
+            '</div>' +
             '<div id="moments-container">';
 
   if (moments.length === 0) {
@@ -1146,7 +1162,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">2</span><span class="icon">⚡</span><h3>' + _esc(dict.sec1Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (ratingVal > 0 ? 'done' : '') + '">' + (ratingVal > 0 ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + ((ratingVal > 0 || dayData.mood || dayData.sleep || dayData.energy) ? 'done' : '') + '">' + ((ratingVal > 0 || dayData.mood || dayData.sleep || dayData.energy) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1158,14 +1174,16 @@ function mountJournalWidget(slotEl, props) {
             '</div>' +
             '<div class="picker-row picker-row-row">' +
               '<span class="picker-lbl">' + _esc(dict.rating) + '</span>' +
-              '<div class="star-row" id="star-picker-grp" role="group" aria-label="Rating Stars">' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 star">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2" aria-label="2 stars">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3" aria-label="3 stars">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4" aria-label="4 stars">★</button>' +
-                '<button type="button" class="star-btn ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5" aria-label="5 stars">★</button>' +
+              '<div class="jw-star-ctl">' +
+                '<div class="star-row" id="star-picker-grp" role="group" aria-label="Rating Stars">' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 star">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2" aria-label="2 stars">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3" aria-label="3 stars">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4" aria-label="4 stars">★</button>' +
+                  '<button type="button" class="star-btn ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5" aria-label="5 stars">★</button>' +
+                '</div>' +
+                '<span class="slider-val jw-star-val" id="star-score-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) : _esc(dict.notSet)) + '</span>' +
               '</div>' +
-              '<span class="slider-val jw-star-val" id="star-score-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) : _esc(dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row" id="jw-sleep-row">' +
               '<span class="picker-lbl">' + _esc(dict.sleep) + '</span>' +
@@ -1194,7 +1212,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">3</span><span class="icon">🏃</span><h3>' + _esc(dict.sec2Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (distanceNum != null ? 'done' : '') + '">' + (distanceNum != null ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + ((distanceNum != null || elevationNum != null || movingNum != null) ? 'done' : '') + '">' + ((distanceNum != null || elevationNum != null || movingNum != null) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1386,7 +1404,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">9</span><span class="icon">💧</span><h3>' + _esc(dict.sec9Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + ((waterNum != null || electroNum != null || dayData.hydrationNotes) ? 'done' : '') + '" id="jw-hydration-badge">' + ((waterNum != null || electroNum != null || dayData.hydrationNotes) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + ((waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || dayData.hydrationNotes) ? 'done' : '') + '" id="jw-hydration-badge">' + ((waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || dayData.hydrationNotes) ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
@@ -1399,6 +1417,22 @@ function mountJournalWidget(slotEl, props) {
               '<span class="picker-lbl">' + _esc(dict.electrolytes) + '</span>' +
               '<input type="range" class="slider-ctl" id="jw-electrolytes-slider" min="0" max="10" step="1" value="' + (electroNum != null ? electroNum : 0) + '" aria-label="Electrolyte tabs" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.electrolytes, 'tabs', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="jw-nutrition-kicker">' + _esc(_tt('Nutrition', 'Nutrición')) + '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.calories) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-calories-slider" min="0" max="4000" step="50" value="' + (calNum != null ? calNum : 0) + '" aria-label="Calories kcal" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionCalories, 'kcal', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.protein) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-protein-slider" min="0" max="300" step="5" value="' + (protNum != null ? protNum : 0) + '" aria-label="Protein grams" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionProtein, 'g', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.food) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-food-slider" min="0" max="6" step="0.1" value="' + (foodNum != null ? foodNum : 0) + '" aria-label="Food weight kg" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionFoodKg, 'kg', dict.notSet)) + '</span>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n9" title="Add note" aria-label="Add note">+</button>' +
@@ -1464,7 +1498,45 @@ function mountJournalWidget(slotEl, props) {
   }
 
   var _cachedInspectorSlot = null;
+  // Live header-badge sync (user request: badges stayed on "Not set" after
+  // editing — sliders/pills/stars/notes updated the value labels but never
+  // recomputed the card's header badge). Runs through _notifyCompanionUpdate
+  // because every editor mutation funnels there. Mirroring the exact mount
+  // predicates keeps a fresh render == post-edit state. Count badges
+  // (moments/links) and the gear-delta head badge have their own live
+  // updaters, so those are left alone here.
+  function _syncCardBadges() {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    // Re-read the LIVE current day (state.activeDay may have changed since
+    // this closure captured dayData — e.g. a day switch remounts the widget
+    // and then notifies through this stale closure, so writing the captured
+    // dayData would stamp the WRONG day's values onto the new DOM).
+    var live = dayData;
+    try {
+      if (state && state.days && state.activeDay && state.days[state.activeDay]) {
+        live = state.days[state.activeDay];
+      }
+    } catch (_) {}
+    var setBadge = function (secKey, done) {
+      try {
+        var art = slotEl.querySelector('article.jcard[data-sec-key="' + secKey + '"]');
+        if (!art) return;
+        var badge = art.querySelector('.jcard-head .badge');
+        if (!badge) return;
+        badge.textContent = done ? dict.done : dict.notSet;
+        badge.className = 'badge ' + (done ? 'done' : '');
+      } catch (_) { /* cosmetic */ }
+    };
+    setBadge('vibe', !!(Number(live.rating) > 0 || live.mood || live.sleep || live.energy));
+    setBadge('activity', !!(_formatNumber(live.distance) != null || _formatNumber(live.elevation) != null || _formatNumber(live.movingTime) != null));
+    setBadge('crew', !!(live.crewMorale || live.crewNotes));
+    setBadge('story', !!((live.notes && String(live.notes).trim()) || (Array.isArray(live.tags) && live.tags.length > 0)));
+    setBadge('weather', !!(live.actualCondition || live.weatherNotes || live.actualMinTemp || live.actualMaxTemp));
+    setBadge('hydration', !!(_formatNumber(live.waterConsumed) != null || _formatNumber(live.electrolytes) != null || _formatNumber(live.nutritionCalories) != null || _formatNumber(live.nutritionProtein) != null || _formatNumber(live.nutritionFoodKg) != null || live.hydrationNotes));
+  }
+
   function _notifyCompanionUpdate() {
+    _syncCardBadges();
     if (typeof window !== 'undefined') {
       if (!_cachedInspectorSlot || !_cachedInspectorSlot.isConnected) {
         _cachedInspectorSlot = document.querySelector('#at-insp-journal, #at-canvas-inspector-journal, #slot-journal-side, #slot-journal-inspector');
@@ -1722,6 +1794,9 @@ function mountJournalWidget(slotEl, props) {
   // Section 9: Hydration Sliders
   _bindSlider('#jw-water-slider', 'waterConsumed', function (v) { return _formatUnit(v, 'L', dict.notSet); });
   _bindSlider('#jw-electrolytes-slider', 'electrolytes', function (v) { return _formatUnit(v, 'tabs', dict.notSet); });
+  _bindSlider('#jw-calories-slider', 'nutritionCalories', function (v) { return _formatUnit(v, 'kcal', dict.notSet); });
+  _bindSlider('#jw-protein-slider', 'nutritionProtein', function (v) { return _formatUnit(v, 'g', dict.notSet); });
+  _bindSlider('#jw-food-slider', 'nutritionFoodKg', function (v) { return _formatUnit(v, 'kg', dict.notSet); });
 
   // Story tags: add suggestion / remove chip + live badge + persistence.
   var tagsBox = slotEl.querySelector('#jw-tags-box');
@@ -1814,63 +1889,253 @@ function mountJournalWidget(slotEl, props) {
     });
   }
 
+  // Autofill option pools — canonical values that mirror the pill options
+  // rendered in the editor, so a filled day always re-mounts with the right
+  // pill highlighted (user request: autofill should pick a vibe, a crew
+  // morale, a random cover photo, tags, etc. instead of the same fixed
+  // defaults every run).
+  var MOOD_OPTS = ['Great', 'Good', 'Okay', 'Tired'];
+  var CREW_OPTS = ['Fired Up', 'Solid Pace', 'Relaxed', 'Fatigued'];
+  var WEATHER_OPTS = ['Clear', 'Mixed', 'Rain', 'Gusts'];
+  var EXTRA_TAG_POOL = ['sunrise', 'sunset', 'ridge', 'waterfall', 'wildlife', 'viewpoint', 'goldenhour', 'steepclimb', 'rivercrossing', 'campsite'];
+  // Plausible per-activity day metrics (km / m gain / moving hours) used to
+  // seed the Activity & Movement section from the trip draft. Ranges keep
+  // single days credible; the daily distance is derived from the planned
+  // activity + duration when the draft doesn't carry an exact estimate.
+  var ACTIVITY_METRICS = {
+    hike:      { km: [8, 22],    up: [400, 1200], hrs: [4, 8] },
+    walk:      { km: [5, 14],    up: [100, 500],  hrs: [2, 5] },
+    trek:      { km: [12, 26],   up: [600, 1400], hrs: [5, 9] },
+    backpack:  { km: [12, 26],   up: [500, 1300], hrs: [5, 9] },
+    cycle:     { km: [30, 90],   up: [300, 1200], hrs: [3, 7] },
+    bike:      { km: [30, 90],   up: [300, 1200], hrs: [3, 7] },
+    trail:     { km: [6, 18],    up: [200, 900],  hrs: [2, 6] },
+    run:       { km: [5, 16],    up: [100, 600],  hrs: [1, 3] },
+    mountaineer: { km: [6, 16],  up: [700, 1600], hrs: [5, 10] },
+    paddle:    { km: [8, 24],    up: [0, 60],     hrs: [3, 7] },
+    kayak:     { km: [8, 24],    up: [0, 60],     hrs: [3, 7] },
+    default:   { km: [6, 18],    up: [200, 800],  hrs: [3, 7] }
+  };
+  function _randBetween(min, max, roundTo) {
+    roundTo = roundTo || 1;
+    var raw = min + Math.random() * (max - min);
+    return Math.round(raw / roundTo) * roundTo;
+  }
+  function _pickOne(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
   // Purple robot Autofill: fills the rest of the day plausibly WITHOUT
-  // overwriting anything the user already entered or selected.
+  // overwriting anything the user already entered or selected. When a field
+  // is empty the pick comes from a varied but internally-consistent pool so
+  // two days never autofill to the identical clone. Sections the editor
+  // gates off (crew/pitch/sleep) are skipped when those plugins/rows are off.
   function _autofillJournalDay() {
     var draft = _readJournalTripDraft() || {};
-    var mood = String(dayData.mood || '').toLowerCase();
-    var moodHi = /great|good|epic/.test(mood);
-    var moodLow = /tired|rough|fatigued/.test(mood);
     var touched = [];
+    var act = String(draft.activity || dayData.terrain || '').toLowerCase();
 
+    // 1) Pick a trail vibe when the day has none (user request: autofill
+    //    chooses a mood). "Great/Good" days are the norm — "Okay/Tired"
+    //    only when the trip's own context suggests it.
+    var mood = String(dayData.mood || '');
+    if (!mood) {
+      var tough = /hike|trek|backpack|mountaineer|summit|climb/i.test(act) &&
+        (typeof draft.durationDays === 'number' && draft.durationDays >= 2);
+      if (tough) mood = _pickOne(['Good', 'Great', 'Good', 'Okay']);
+      else if (act) mood = _pickOne(['Great', 'Great', 'Good']);
+      else mood = _pickOne(MOOD_OPTS);
+      dayData.mood = mood;
+      touched.push(_tt('vibe', 'estado de ánimo'));
+    }
+    var moodL = mood.toLowerCase();
+    var moodHi = /great|epic/.test(moodL);
+    var moodMid = /good/.test(moodL);
+    var moodLow = /tired|rough|fatigued/.test(moodL);
+
+    // 2) Energy / sleep / rating bands that FOLLOW the picked vibe (the old
+    //    code hardcoded 70 / '7' / 4 for mood-less days and stale values for
+    //    the rest — a "Tired" day could keep 80 energy).
     if (!dayData.energy) {
-      if (mood) {
-        dayData.energy = moodHi ? 80 : (moodLow ? 45 : (mood === 'okay' ? 60 : 68));
-      } else {
-        dayData.energy = 70;
-      }
+      dayData.energy = moodLow ? String(_randBetween(30, 55, 5))
+        : (moodMid ? String(_randBetween(60, 75, 5))
+          : (moodHi ? String(_randBetween(75, 95, 5))
+            : String(_randBetween(50, 70, 5))));
       touched.push(dict.energy);
     }
     if (!dayData.sleep && _sleepOn) {
-      if (mood) {
-        dayData.sleep = moodHi ? '7' : (moodLow ? '5' : '6');
-      } else {
-        dayData.sleep = '7';
-      }
+      dayData.sleep = moodLow ? String(_randBetween(5, 6.5, 0.5))
+        : (moodMid ? String(_randBetween(6, 7.5, 0.5))
+          : String(_randBetween(7, 8.5, 0.5)));
       touched.push(dict.sleep);
     }
     if (!dayData.rating) {
-      if (mood) {
-        dayData.rating = moodHi ? 5 : (moodLow ? 2 : (mood === 'okay' ? 3 : 4));
-      } else {
-        dayData.rating = 4;
-      }
+      dayData.rating = moodLow ? 2
+        : (moodMid ? 4
+          : (moodHi ? 5
+            : (moodL === 'okay' ? 3 : 4)));
       touched.push(dict.rating);
     }
+
+    // 3) Activity & Movement. When the trip draft carries a planned distance
+    //    it is split across the planned days (the draft's distance is the
+    //    WHOLE route, but this journal entry is ONE day); without one, a
+    //    per-day band for the planned activity seeds the day. The editor
+    //    expects km.
+    var draftKm = null;
+    if (typeof draft.estimatedDistance === 'number' && isFinite(draft.estimatedDistance) && draft.estimatedDistance > 0) {
+      draftKm = draft.estimatedDistance;
+    } else if (typeof draft.distance === 'number' && isFinite(draft.distance) && draft.distance > 0) {
+      draftKm = draft.distance;
+    }
+    var plannedDays = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) ? Math.max(1, Math.round(draft.durationDays)) : 1;
+    if (draftKm != null && plannedDays > 1) draftKm = draftKm / plannedDays;
+    var metricKey = 'default';
+    var keys = Object.keys(ACTIVITY_METRICS);
+    for (var mk = 0; mk < keys.length; mk++) {
+      if (act.indexOf(keys[mk]) !== -1) { metricKey = keys[mk]; break; }
+    }
+    var met = ACTIVITY_METRICS[metricKey] || ACTIVITY_METRICS.default;
+    if (!dayData.distance) {
+      dayData.distance = draftKm != null && draftKm > 0
+        ? String(Math.round(draftKm * 10) / 10)
+        : String(_randBetween(met.km[0], met.km[1], 0.5));
+      touched.push(dict.distance);
+    }
+    if (!dayData.elevation) {
+      dayData.elevation = String(_randBetween(met.up[0], met.up[1], 50));
+      touched.push(dict.elevation);
+    }
+    if (!dayData.movingTime) {
+      var distH = parseFloat(String(dayData.distance)) || met.km[1];
+      var hrsLow = Math.max(1, Math.round(distH / 6));
+      var hrsHi = Math.min(12, Math.max(hrsLow + 1, Math.round(distH / 2.5)));
+      dayData.movingTime = String(_randBetween(hrsLow, hrsHi, 0.25));
+      touched.push(dict.moving);
+    }
+    if (!dayData.terrain) {
+      var terrainMap = [
+        [/paddle|kayak|canoe|raft|swim/, 'River / Lake'],
+        [/cycl|bike|mtb|gravel|spin/, 'Paved / Gravel'],
+        [/trail|walk/, 'Easy Trail'],
+        [/hike|trek|backpack|mountaineer|summit|climb|scrambl/, 'Mountain Trail'],
+        [/run|jog/, 'Trail / Dirt']
+      ];
+      for (var ti = 0; ti < terrainMap.length; ti++) {
+        if (terrainMap[ti][0].test(act)) { dayData.terrain = terrainMap[ti][1]; break; }
+      }
+    }
+
+    // 4) Story: a narrative that references the vibe (varied phrasing) plus
+    //    contextual tags from the suggestions + a touch of randomness.
     if (!dayData.notes) {
-      var rating = Number(dayData.rating) || 0;
       var name = state.tripName || draft.tripName || '';
       var head = name ? name + ' — ' : '';
-      if (rating >= 4 || moodHi) {
-        dayData.notes = head + _tt('A strong day out with good energy and solid trail flow.', 'Gran jornada, con buena energía y buen ritmo en el sendero.');
-      } else if (rating >= 2 || mood) {
-        dayData.notes = head + _tt('A steady day on trail; some stretches asked more than expected.', 'Un día constante; algunos tramos exigieron más de lo esperado.');
+      var notesPool;
+      if (moodLow) {
+        notesPool = [
+          _tt('A grinding day; the body asked for more than the trail gave. Pushed through and adjusted pace.', 'Día duro; el cuerpo pidió más de lo que el sendero dio. Aguante y ajusté el ritmo.'),
+          _tt('Low energy from the start — kept moving in short bursts and saved the legs for tomorrow.', 'Poca energía desde el inicio: avancé a ratos y guardé fuerzas para mañana.')
+        ];
+      } else if (moodL === 'okay') {
+        notesPool = [
+          _tt('A steady, unspectacular day on trail — solid mileage and no drama.', 'Un día estable sin sobresaltos: buen kilometraje y sin contratiempos.'),
+          _tt('Neither great nor bad — just a long, honest day of trail miles.', 'Ni genial ni malo: simplemente un día largo y honesto de sendero.')
+        ];
+      } else if (moodMid) {
+        notesPool = [
+          _tt('Good day out — clean trail flow, a few picture stops, and a rhythm that kept the miles easy.', 'Buen día: buen ritmo en el sendero, alguna parada para fotos y una cadencia que hizo fáciles los kilómetros.'),
+          _tt('Solid day with steady legs and great light through the afternoon.', 'Jornada sólida con piernas estables y una luz magnífica por la tarde.')
+        ];
       } else {
-        dayData.notes = head + _tt('A day on the trail.', 'Un día en el sendero.');
+        notesPool = [
+          _tt('A strong day — great energy, big views, and the kind of trail flow that makes the miles disappear.', 'Gran jornada: energía alta, vistas enormes y un ritmo que hizo volar los kilómetros.'),
+          _tt('One of those days where everything clicked — weather, legs, and the trail all cooperated.', 'De esos días en que todo encaja: el tiempo, las piernas y el sendero cooperaron.')
+        ];
       }
-      if (dayData.notes) touched.push(_tt('story narrative', 'narrativa'));
+      dayData.notes = head + _pickOne(notesPool);
+      touched.push(_tt('story narrative', 'narrativa'));
     }
     if ((!Array.isArray(dayData.tags) || dayData.tags.length === 0) && dayData.notes) {
       var sug = _journalTagSuggestions(dayData, draft);
-      if (sug.length > 0) { dayData.tags = sug.slice(0, 5); touched.push(_tt('tags', 'etiquetas')); }
+      // Sprinkle a couple of extra topical tags so two days don't get the
+      // exact same tag cloud, then cap at 5 and de-dupe.
+      var pool = sug.concat(EXTRA_TAG_POOL);
+      var want = Math.min(5, Math.max(3, pool.length));
+      var seen = {};
+      var tagsOut = [];
+      var guard = 0;
+      while (tagsOut.length < want && pool.length > 0 && guard < 30) {
+        guard++;
+        var pick = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        var key = String(pick || '').toLowerCase();
+        if (pick && !seen[key]) { seen[key] = 1; tagsOut.push(pick); }
+      }
+      dayData.tags = tagsOut;
+      touched.push(_tt('tags', 'etiquetas'));
     }
+
+    // 5) Cover photo (user request: autofill picks a random photo when the
+    //    journal has none). Honors a draft-planned photo first, then the
+    //    curated random pool (same pool as the 🎲 button).
+    if (!state.tripPhotoUrl && draft.coverPhotoUrl && /^https?:\/\//.test(String(draft.coverPhotoUrl))) {
+      state.tripPhotoUrl = draft.coverPhotoUrl;
+      touched.push(_tt('cover photo', 'foto de portada'));
+    } else if (!state.tripPhotoUrl && !draft.coverPhotoUrl) {
+      state.tripPhotoUrl = _pickOne(JOURNAL_COVER_POOL);
+      touched.push(_tt('cover photo', 'foto de portada'));
+    }
+
+    // 6) Trail moments — seed the timeline from the same context-aware
+    //    quick-log chips the user can tap, capped at two (user request:
+    //    autofill fills the day so the journal doesn't open empty). Only
+    //    when the user logged no moment yet, and only with a chip whose
+    //    context applies (activity / overnight / wet).
+    if (!Array.isArray(dayData.moments) || dayData.moments.length === 0) {
+      var chipPool = _journalQuickChips(draft, dayData);
+      var seedCount = Math.min(2, chipPool.length);
+      if (seedCount > 0) {
+        var shuffle = chipPool.slice();
+        for (var si = shuffle.length - 1; si > 0; si--) {
+          var sj = Math.floor(Math.random() * (si + 1));
+          var tmp = shuffle[si]; shuffle[si] = shuffle[sj]; shuffle[sj] = tmp;
+        }
+        var newMoments = [];
+        for (var ci = 0; ci < seedCount; ci++) {
+          var chip = shuffle[ci];
+          var ctx = _momentCtx(activeDayKey);
+          var d = new Date();
+          var hh = String(d.getHours()).padStart(2, '0');
+          var mm = String(d.getMinutes()).padStart(2, '0');
+          newMoments.push({
+            id: _generateId('mom'),
+            time: hh + ':' + mm,
+            icon: chip.icon || '📍',
+            text: chip.text,
+            location: ctx.location || '',
+            date: ctx.date || ''
+          });
+        }
+        dayData.moments = newMoments;
+        touched.push(dict.sec3Title);
+      }
+    }
+
+    // 7) Weather: prefer the actual forecast the planner seeded; otherwise a
+    //    canonical condition pill + temperature band consistent with it.
     if (!dayData.actualCondition) {
-      dayData.actualCondition = dayData.predictedCondition || 'Clear';
+      dayData.actualCondition = dayData.predictedCondition || _pickOne(WEATHER_OPTS);
       touched.push(dict.sec7Title);
     }
     if (!dayData.actualMinTemp || !dayData.actualMaxTemp) {
-      if (!dayData.actualMinTemp) dayData.actualMinTemp = dayData.predictedMinTemp != null ? dayData.predictedMinTemp : 10;
-      if (!dayData.actualMaxTemp) dayData.actualMaxTemp = dayData.predictedMaxTemp != null ? dayData.predictedMaxTemp : 22;
+      if (!dayData.actualMinTemp) {
+        dayData.actualMinTemp = dayData.predictedMinTemp != null ? dayData.predictedMinTemp
+          : String(_randBetween(4, 12, 1));
+      }
+      if (!dayData.actualMaxTemp) {
+        dayData.actualMaxTemp = dayData.predictedMaxTemp != null ? dayData.predictedMaxTemp
+          : String(_randBetween(16, 26, 1));
+      }
       if (touched.indexOf(dict.sec7Title) === -1) touched.push(dict.sec7Title);
     }
     if (!dayData.actualWeight) {
@@ -1887,50 +2152,93 @@ function mountJournalWidget(slotEl, props) {
     }
     var hydTouched = false;
     if (!dayData.waterConsumed) {
-      dayData.waterConsumed = String(draft.hydrationTarget || '2.5');
+      dayData.waterConsumed = draft.hydrationTarget != null ? String(draft.hydrationTarget)
+        : (moodHi || moodMid ? String(_randBetween(2, 3.5, 0.5)) : String(_randBetween(1.5, 2.5, 0.5)));
       hydTouched = true;
     }
     if (!dayData.electrolytes) {
-      dayData.electrolytes = String(draft.electrolytes || '1');
+      dayData.electrolytes = draft.electrolytes != null ? String(draft.electrolytes)
+        : (moodLow ? String(_randBetween(2, 4, 1)) : String(_randBetween(1, 3, 1)));
       hydTouched = true;
     }
     if (hydTouched) touched.push(dict.sec9Title);
 
+    // Nutrition (user request): same plan the Hydration & Nutrition widget
+    // computes — calories / protein / food weight per day — filled when the
+    // seeding step didn't run (older saved journal, no pristine seeding).
+    if (!dayData.nutritionCalories || !dayData.nutritionProtein || !dayData.nutritionFoodKg) {
+      try {
+        if (typeof window !== 'undefined' && window.HydrationScenarioCalculator &&
+            typeof window.HydrationScenarioCalculator.calculate === 'function') {
+          var hydIn = (typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function')
+            ? window.HydrationScenarioCalculator.tripDraftScenario(draft)
+            : draft;
+          var hydOut = window.HydrationScenarioCalculator.calculate(hydIn) || {};
+          var nutriTouched = false;
+          if (!dayData.nutritionCalories && (hydOut.humanCalories || hydOut.totalCalories)) {
+            var kcalV = Math.round(hydOut.humanCalories || hydOut.totalCalories);
+            if (kcalV > 0) { dayData.nutritionCalories = String(kcalV); nutriTouched = true; }
+          }
+          if (!dayData.nutritionProtein && hydOut.protein) {
+            dayData.nutritionProtein = String(hydOut.protein);
+            nutriTouched = true;
+          }
+          if (!dayData.nutritionFoodKg && hydOut.foodKg) {
+            dayData.nutritionFoodKg = String(Math.round(hydOut.foodKg * 100) / 100);
+            nutriTouched = true;
+          }
+          if (nutriTouched && touched.indexOf(dict.sec9Title) === -1) touched.push(dict.sec9Title);
+        }
+      } catch (_) {}
+    }
+
     if (_crewOn && !dayData.crewMorale) {
-      dayData.crewMorale = moodHi ? 'high' : (moodLow ? 'low' : 'solid');
+      dayData.crewMorale = moodLow ? _pickOne(['Relaxed', 'Fatigued'])
+        : (moodMid ? _pickOne(['Solid Pace', 'Relaxed'])
+          : (moodHi ? _pickOne(['Fired Up', 'Solid Pace']) : _pickOne(CREW_OPTS)));
       touched.push(dict.sec4Title);
     }
 
     if (_pitchOn && (!dayData.pitchGround || !dayData.pitchWind || !dayData.pitchNoise || !dayData.pitchSleep)) {
-      if (!dayData.pitchGround) dayData.pitchGround = 'Comfortable';
-      if (!dayData.pitchWind) dayData.pitchWind = 'Sheltered';
-      if (!dayData.pitchNoise) dayData.pitchNoise = 'Very quiet';
-      if (!dayData.pitchSleep) dayData.pitchSleep = 'Slept great';
+      // Draw each unanswered pitch row from its own canonical option set
+      // (PITCH_ROW_DEFS), with a mild tilt toward the "good night" picks.
+      for (var pr = 0; pr < PITCH_ROW_DEFS.length; pr++) {
+        var pf = PITCH_ROW_DEFS[pr].field;
+        if (dayData[pf]) continue;
+        var good = PITCH_ROW_DEFS[pr].options[0][0];
+        var rest = PITCH_ROW_DEFS[pr].options.slice(1).map(function (o) { return o[0]; });
+        dayData[pf] = Math.random() < 0.6 ? good : _pickOne(rest);
+      }
       touched.push(dict.sec10Title);
     }
 
     _saveState(state);
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
       try {
-        var toastMsg = '';
+        // Re-read the LIVE day (the closure's ratingVal/dayData may be stale
+        // after a remount) so the toast is honest. "Complete" mirrors the
+        // editor's completion gates — links stay optional.
+        var liveDay = state.days && state.days[state.activeDay] ? state.days[state.activeDay] : dayData;
+        var lRating = Number(liveDay.rating) || 0;
+        var lWater = _formatNumber(liveDay.waterConsumed);
+        var lElectro = _formatNumber(liveDay.electrolytes);
+        var dayIsComplete = !!(
+          lRating > 0 &&
+          _formatNumber(liveDay.distance) != null &&
+          Array.isArray(liveDay.moments) && liveDay.moments.length > 0 &&
+          (liveDay.crewMorale || !_crewOn) &&
+          liveDay.notes &&
+          liveDay.actualCondition &&
+          (lWater != null || lElectro != null || _formatNumber(liveDay.nutritionCalories) != null || liveDay.hydrationNotes)
+        );
+        var toastMsg;
         if (touched.length > 0) {
-          toastMsg = _tt('Autofilled: ', 'Autocompletado: ') + touched.join(', ');
+          if (dayIsComplete) {
+            toastMsg = _tt('Autofilled ✨ Day looks complete.', 'Autocompletado ✨ El día está completo.');
+          } else {
+            toastMsg = _tt('Autofilled: ', 'Autocompletado: ') + touched.join(', ');
+          }
         } else {
-          var jMoments = Array.isArray(dayData.moments) ? dayData.moments : [];
-          var jLinks = Array.isArray(dayData.links) ? dayData.links : [];
-          var distanceNum = dayData.distance != null ? Number(dayData.distance) : null;
-          var waterNum = _formatNumber(dayData.waterConsumed);
-          var electroNum = _formatNumber(dayData.electrolytes);
-          var dayIsComplete = !!(
-            ratingVal > 0 &&
-            distanceNum != null &&
-            jMoments.length > 0 &&
-            dayData.crewMorale &&
-            jLinks.length > 0 &&
-            dayData.notes &&
-            dayData.actualCondition &&
-            (waterNum != null || electroNum != null || dayData.hydrationNotes)
-          );
           toastMsg = dayIsComplete
             ? _tt('Day already looks complete ✨', 'Este día ya está completo ✨')
             : _tt('Nothing to autofill', 'Nada que autocompletar');

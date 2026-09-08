@@ -190,7 +190,7 @@
     + '.widget .w-h .wam-trigger{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
     + '.widget .w-h .w-meta + .wam-trigger{margin-left:8px}'
     + '.widget .w-h .widget-actions + .wam-trigger{margin-left:6px}'
-    + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.04) inset;backdrop-filter:blur(12px);z-index:100;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
+    + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:linear-gradient(180deg,rgba(255,255,255,0.04) 0%,rgba(255,255,255,0) 30%),var(--surface-2,#0f1624);border:1px solid rgba(255,255,255,0.14);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,0.6),inset 0 1px 1px rgba(255,255,255,0.05);pointer-events:auto;z-index:1000;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
     + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;line-height:1;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
     + '.wam-item:hover{background:rgba(6,182,212,0.1);color:var(--text-primary,#f8fafc)}'
     + '.wam-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-1px}'
@@ -517,6 +517,19 @@
     if (!slotEl || !widgetName) return false;
     // Prevent double-wiring
     if (slotEl.getAttribute(DATA_WIRED) === 'true') return false;
+    // User report 2026-09: widgets showed TWO ⋯ buttons. Several callers
+    // (ActiveTripView mount loop, NearEvents config regenerate, Dashboard
+    // deferred re-apply) strip the data-wam-wired guard with
+    // removeAttribute('data-wam-wired') to force re-injection after a
+    // re-render wipe. If the self-heal observer already re-injected a
+    // trigger in the meantime, the stripped guard alone lets this attach
+    // inject a SECOND trigger + menu next to the first. A trigger already
+    // in the DOM means the menu is present — never double-inject. Re-set
+    // the guard so the wired state stays consistent.
+    if (slotEl.querySelector('.' + MENU_TRIGGER_CLASS)) {
+      slotEl.setAttribute(DATA_WIRED, 'true');
+      return false;
+    }
 
     // Build locale-aware menu
     var locale = detectLocale();

@@ -51,6 +51,9 @@ function createEmptyDay(dayKey, title) {
     electrolytes: '',
     springsFound: '',
     hydrationNotes: '',
+    nutritionCalories: '',
+    nutritionProtein: '',
+    nutritionFoodKg: '',
     plannedWeight: '',
     actualWeight: '',
     gearDelta: '',
@@ -121,6 +124,9 @@ function migrateJournalState(raw) {
     empty.electrolytes = src.electrolytes || '';
     empty.springsFound = src.springsFound || '';
     empty.hydrationNotes = src.hydrationNotes || '';
+    empty.nutritionCalories = src.nutritionCalories || '';
+    empty.nutritionProtein = src.nutritionProtein || '';
+    empty.nutritionFoodKg = src.nutritionFoodKg || '';
     empty.plannedWeight = src.plannedWeight || '';
     empty.actualWeight = src.actualWeight || '';
     empty.gearDelta = src.gearDelta || '';
@@ -203,6 +209,7 @@ function _isJournalPristine(state) {
       day.crewMorale || day.crewNotes || day.distance || day.elevation ||
       day.movingTime || day.avgPace || day.terrain || day.waterConsumed ||
       day.electrolytes || day.springsFound || day.hydrationNotes ||
+      day.nutritionCalories || day.nutritionProtein || day.nutritionFoodKg ||
       day.plannedWeight || day.actualWeight || day.gearDelta || day.gearNotes ||
       day.predictedCondition || day.predictedMinTemp || day.predictedMaxTemp ||
       day.actualCondition || day.actualMinTemp || day.actualMaxTemp ||
@@ -315,6 +322,23 @@ function hydrateJournalFromTrip(state) {
     var hasStart = !isNaN(startMs);
     // Fetch the forecast exactly ONCE and index into it per day — calling
     // the weather service per day would multiply provider work/log lines.
+    // Hydration & nutrition plan from the same single-source-of-truth
+    // HydrationScenario service the Hydration & Nutrition widget uses
+    // (window.HydrationScenarioCalculator — the sanctioned bridge). The
+    // result carries per-day totalWater (L), electrolytes (tabs), calories,
+    // protein and food weight, so the journal's day can open pre-filled
+    // with the plan the user already built. Absent bridge → graceful skip
+    // (draft-level values below still apply).
+    var hydPlan = null;
+    try {
+      if (typeof window !== 'undefined' && window.HydrationScenarioCalculator &&
+          typeof window.HydrationScenarioCalculator.calculate === 'function') {
+        var scIn = (typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function')
+          ? window.HydrationScenarioCalculator.tripDraftScenario(draft)
+          : draft;
+        hydPlan = window.HydrationScenarioCalculator.calculate(scIn) || null;
+      }
+    } catch (_) { hydPlan = null; }
     var daily = _journalDailyForecast(draft);
     for (var d = 0; d < count; d++) {
       var key = 'D' + d;
@@ -331,15 +355,42 @@ function hydrateJournalFromTrip(state) {
       if (!day.plannedWeight && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
         day.plannedWeight = String(draft.packWeight);
       }
-      // Hydration plan pieces that map 1:1 onto journal fields.
+      // Hydration plan pieces that map 1:1 onto journal fields. The plan
+      // carries per-day totals (L / tabs / kcal / g / kg) — prefill the
+      // day so the section opens with the widget's numbers.
+      if (!day.waterConsumed && hydPlan && hydPlan.totalWater) {
+        day.waterConsumed = String(Math.round(hydPlan.totalWater * 10) / 10);
+      } else if (!day.waterConsumed && typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
+        day.waterConsumed = String(Math.round(draft.hydrationTarget * 10) / 10);
+      }
       if (!day.electrolytes && draft.electrolytes) {
         day.electrolytes = String(draft.electrolytes);
+      } else if (!day.electrolytes && hydPlan && hydPlan.electrolytes) {
+        day.electrolytes = String(hydPlan.electrolytes);
+      }
+      if (hydPlan) {
+        if (!day.nutritionCalories && (hydPlan.humanCalories || hydPlan.totalCalories)) {
+          var kcal = Math.round(hydPlan.humanCalories || hydPlan.totalCalories);
+          if (kcal > 0) day.nutritionCalories = String(kcal);
+        }
+        if (!day.nutritionProtein && hydPlan.protein) {
+          day.nutritionProtein = String(hydPlan.protein);
+        }
+        if (!day.nutritionFoodKg && hydPlan.foodKg) {
+          day.nutritionFoodKg = String(Math.round(hydPlan.foodKg * 100) / 100);
+        }
       }
       var fc = (daily && Array.isArray(daily)) ? _journalForecastFromDaily(daily[d] || daily[0]) : null;
       if (fc) {
         if (!day.predictedCondition && fc.condition) day.predictedCondition = fc.condition;
         if (!day.predictedMinTemp && fc.minTemp) day.predictedMinTemp = fc.minTemp;
         if (!day.predictedMaxTemp && fc.maxTemp) day.predictedMaxTemp = fc.maxTemp;
+        // Forecast prefill (user request): seed the ACTUAL weather rows from
+        // the forecast too, so the Weather section opens with the plan's
+        // numbers the user can correct after the trip.
+        if (!day.actualCondition && fc.condition) day.actualCondition = fc.condition;
+        if (!day.actualMinTemp && fc.minTemp) day.actualMinTemp = fc.minTemp;
+        if (!day.actualMaxTemp && fc.maxTemp) day.actualMaxTemp = fc.maxTemp;
       }
       days[key] = day;
     }
@@ -422,7 +473,7 @@ function countSectionsNeedingAttention(dayData) {
   if (!dayData.moments || dayData.moments.length === 0) pending++;
   if (!dayData.crewMorale && !dayData.crewNotes) pending++;
   if (!dayData.distance && !dayData.elevation && !dayData.movingTime) pending++;
-  if (!dayData.waterConsumed && !dayData.electrolytes) pending++;
+  if (!dayData.waterConsumed && !dayData.electrolytes && !dayData.nutritionCalories) pending++;
   if (!dayData.actualWeight && !dayData.gearNotes) pending++;
   if (!dayData.actualCondition && !dayData.weatherNotes) pending++;
   if (!dayData.links || dayData.links.length === 0) pending++;

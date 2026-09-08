@@ -497,6 +497,47 @@ async function runTests() {
     assert(true, 'mount does not crash when a category is disabled via localStorage');
   }
 
+  // Date/time labels (user request 2026-09): every event carries a friendly
+  // "when" label ("Today · 05:32", "Sep 12 · 22:00") and the hero / mini /
+  // next-up bind sites prefer it over the bare time / "In X days" text.
+  {
+    assert(/function _fmtWhen\(dateOrIso, opts\)/.test(mjsSrc),
+      '_fmtWhen helper exists for friendly date+time labels');
+    assert(/when: _fmtWhen\(sunrise, \{ withTime: true \}\)/.test(mjsSrc) &&
+      /when: _fmtWhen\(sunset, \{ withTime: true \}\)/.test(mjsSrc),
+      'sun/golden events carry a when label with the clock time');
+    assert(/when: _fmtWhen\(ev\.date, \{ withTime: true \}\)/.test(mjsSrc),
+      'astro events carry a when label with the clock time');
+    assert(/when: _fmtWhen\(season\.next\.date, \{ withTime: false \}\)/.test(mjsSrc) &&
+      /when: _fmtWhen\(me\.date, \{ withTime: false \}\)/.test(mjsSrc),
+      'season/moon events carry a date-only when label');
+    assert(/mainEvent\.when \|\| mainEvent\.bestTime \|\| mainEvent\.desc/.test(mjsSrc),
+      'hero when-line prefers the date+time when label');
+    assert(/nextUp\.when \|\| nextUp\.desc/.test(mjsSrc),
+      'next-up row shows the date+time when label');
+  }
+
+  // User request 2026-09: the weather provider hands sun times as bare
+  // "HH:MM" clock strings ("19:45"), which `new Date('19:45')` cannot
+  // parse — so the hero + golden-hour windows showed "–". The formatters
+  // must parse bare clock strings as well as full ISO datetimes.
+  {
+    assert(/function _parseTime\(value, anchor\)/.test(mjsSrc),
+      '_parseTime helper exists for ISO + bare HH:MM clock strings');
+    assert(/\^\\d\{1,2\}:\\d\{2\}\(:\\d\{2\}\)\?\$/.test(mjsSrc),
+      '_parseTime recognizes bare HH:MM(:SS) clock strings');
+    assert(/function _fmtShortTime\(value\)/.test(mjsSrc) &&
+      /var d = _parseTime\(value\);/.test(mjsSrc),
+      '_fmtShortTime delegates to _parseTime so HH:MM strings format');
+    assert(/function formatTime\(isoStr\)/.test(mjsSrc) &&
+      /_parseTime\(isoStr\)/.test(mjsSrc),
+      'formatTime delegates to _parseTime so HH:MM strings format');
+    assert(!/\) \* 1000 \* 60 \* 60 \* 24\).*sunset/.test(mjsSrc) &&
+      /ghMorningStart = _fmtShortTime\(sd\);/.test(mjsSrc) &&
+      /ghEveningEnd = _fmtShortTime\(ed\);/.test(mjsSrc),
+      'golden-hour windows parse sun times via _parseTime (no raw new Date)');
+  }
+
   console.log('\nNearEventsWidget.mjs: static source check (no ESM, window-attached)');
   console.log('mount renders widget markup');
   console.log('unmount clears the slot');

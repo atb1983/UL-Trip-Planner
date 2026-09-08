@@ -237,6 +237,41 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221212', 'deduction total set');
   });
 
+  await tester.group('single source of truth: live designer state wins over the stale persisted draft', (t) => {
+    // User request: the Score panel is opened FROM the designer's env score
+    // card (tap-to-full), so it must resolve the SAME live designer state
+    // through tdEnvScoreDraft — never a stale td_shell_designer_draft with
+    // an old trip range. Here the persisted draft carries a DIFFERENT range
+    // (start 2026-03-01) than the live state (2026-08-10); the panel must
+    // score the LIVE range.
+    const seen = {};
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Old Trip', startDate: '2026-03-01T06:00', durationDays: 9 }; },
+      // atComputeWeatherScore is the alias of atComputeTripScore in prod —
+      // both honor the draft, so stub them consistently here.
+      atComputeWeatherScore: function(draft) {
+        return draft && draft.startDate === '2026-08-10T06:00' ? 62 : 15;
+      },
+      atComputeTripScore: function(draft) {
+        seen.draft = draft;
+        return { score: draft && draft.startDate === '2026-08-10T06:00' ? 62 : 15, deductions: [] };
+      },
+      localStorage: {
+        // Stale persisted designer draft — must NOT win over live state.
+        'td_shell_designer_draft': '{"origin":"Persisted","startDate":"2026-03-01T06:00","durationDays":1}'
+      }
+    });
+    sb.sandbox.window.tdEnvScoreDraft = function () {
+      return { origin: 'Live Sierra', startDate: '2026-08-10T06:00', durationDays: 3, intensity: 'mod', activity: 'hike', forecastSource: 'live' };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(seen.draft && seen.draft.startDate === '2026-08-10T06:00',
+      'panel scores the LIVE designer range, not the stale persisted range');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '62', 'panel shows the live-range score (62)');
+  });
+
   await tester.group('no draft anywhere: stays in the empty state', (t) => {
     const sb = buildSandbox({ atReadTripDraft: function() { return null; } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

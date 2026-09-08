@@ -46,6 +46,7 @@
   // the profile panel uses (user request). Kept at module scope so the
   // type-switch re-render and save path can read/destroy the active instance.
   var _crewWeightApi = null;
+  var _crewPetWeightApi = null;
 
   var PET_SIZES = ['small', 'medium', 'large'];
   var PET_WEIGHT_PRESETS = { small: 8, medium: 25, large: 50 };
@@ -211,6 +212,30 @@
     return '<div class="cv2-form-field">' + pickerHtml + '</div>';
   }
 
+  function _buildWeightControlPet(weightKg) {
+    var w = (parseFloat(weightKg) > 0) ? parseFloat(weightKg) : 25;
+    var label = '<label class="cv2-form-label">' + _t('panel.crew.size', 'Size') + '</label>';
+    var pickerHtml = label;
+    if (typeof window !== 'undefined' && typeof window.globalGetTripWeightPickerHtml === 'function') {
+      try {
+        pickerHtml = label + window.globalGetTripWeightPickerHtml({
+          prefix: 'crew-edit-pet',
+          unitSystem: 'kg',
+          value: w,
+          min: 1, max: 100,
+          hidePresets: true, hideFooter: true, hideLabel: true,
+          label: _t('panel.crew.size', 'Size')
+        });
+      } catch (_) { pickerHtml = label; }
+    }
+    if (!pickerHtml || pickerHtml === label) {
+      pickerHtml = label
+        + '<span id="edit-pet-weight-val" class="cv2-edit-weight-val">' + w.toFixed(1) + ' kg</span>'
+        + '<input type="range" id="edit-pet-size-slider" min="1" max="100" value="' + w + '" step="0.5" class="cv2-form-slider cv2-form-slider--purple">';
+    }
+    return pickerHtml;
+  }
+
   function _destroyCrewWeightPicker() {
     try {
       if (typeof window !== 'undefined' && typeof window.globalDestroyTripWeightPicker === 'function') {
@@ -218,6 +243,15 @@
       }
     } catch (_) {}
     _crewWeightApi = null;
+  }
+
+  function _destroyCrewPetWeightPicker() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalDestroyTripWeightPicker === 'function') {
+        window.globalDestroyTripWeightPicker('crew-edit-pet');
+      }
+    } catch (_) {}
+    _crewPetWeightApi = null;
   }
 
   function _readCrewWeightKg() {
@@ -230,6 +264,18 @@
     var sl = document.getElementById('edit-weight');
     var v2 = sl ? parseFloat(sl.value) : NaN;
     return (!isNaN(v2) && v2 > 0) ? v2 : 75;
+  }
+
+  function _readCrewPetWeightKg() {
+    try {
+      if (_crewPetWeightApi && typeof _crewPetWeightApi.getValue === 'function') {
+        var v = Number(_crewPetWeightApi.getValue());
+        if (!isNaN(v) && v > 0) return v;
+      }
+    } catch (_) {}
+    var sl = document.getElementById('edit-pet-size-slider');
+    var v2 = sl ? parseFloat(sl.value) : NaN;
+    return (!isNaN(v2) && v2 > 0) ? v2 : 25;
   }
 
   // Pet size is stored as an enum value ('small'|'medium'|'large'); display
@@ -550,7 +596,6 @@
 
   function _buildAddCard() {
     return '<div class="cv2-add-card" data-action="add-menu" role="button" tabindex="0" aria-label="' + _t('panel.crew.addMember', 'Add Member') + '" title="' + _t('panel.crew.addMember', 'Add Member') + '">' +
-      '<div class="cv2-add-card-ico" aria-hidden="true">＋</div>' +
       '<div class="cv2-add-card-title">' + _t('panel.crew.addMember', 'Add Member') + '</div>' +
       '<div class="cv2-add-card-btns">' +
         '<button class="cv2-add-btn" data-action="add-human" type="button">' +
@@ -798,10 +843,15 @@
 
       // Role — pill + popover with presets
       '<div class="cv2-form-field">' +
-        '<label class="cv2-form-label">' + (isPet ? _t('panel.crew.species', 'Species') : _t('panel.crew.role', 'Role')) + '</label>' +
+        '<label class="cv2-form-label">' + _t('panel.crew.role', 'Role') + '</label>' +
         '<div class="cv2-role-edit-wrap">' +
           '<button id="cv2-role-pill" class="cv2-role-pill" type="button">' +
-            '<span id="edit-role-display">' + _esc(m.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer'))) + '</span>' +
+            '<span id="edit-role-display">' + (function () {
+              var _roleName = m.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer'));
+              var _presets = isPet ? ROLE_PRESETS.partner : ROLE_PRESETS.explorer;
+              var _found = (_presets || []).find(function (r) { return r.name === _roleName; });
+              return _found ? '<span class="cv2-role-chip-icon">' + _found.icon + '</span> ' + _esc(_roleName) : _esc(_roleName);
+            })() + '</span>' +
             '<span class="cv2-role-chevron">▾</span>' +
           '</button>' +
           // Popover with role presets
@@ -822,25 +872,17 @@
       // Weight — hidden for pets (size slider covers body weight), shown for humans.
       // Uses the canonical fine-tune picker (twt-steppers), same as the profile
       // panel (user request); falls back to the legacy slider if not loaded.
-      '<div id="edit-weight-section"' + (isPet ? ' class="cv2-hidden"' : '') + _buildWeightControl(m.weight || 75) +
+      '<div id="edit-weight-section"' + (isPet ? ' class="cv2-hidden"' : '') + '>' + _buildWeightControl(m.weight || 75) +
       '</div>' +
 
       // Pet Size — shown directly for pets, hidden for humans
       '<div id="edit-pet-section" class="cv2-edit-pet-section' + (isPet ? '' : ' cv2-hidden') + '">' +
-        '<label class="cv2-form-label pp-mb8" >' + _t('panel.crew.size', 'Size') + ': <span id="edit-pet-weight-val" class="cv2-edit-weight-val">' + ((isPet ? m.weight : 25) || 25).toFixed(1) + ' kg</span></label>' +
-        '<div class="cv2-pet-chips" id="edit-pet-size">' +
-          PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" type="button">' + _petSizeLabel(s) + '</button>'; }).join('') +
-        '</div>' +
-        '<input type="range" id="edit-pet-size-slider" min="1" max="100" value="' + ((isPet ? m.weight : 25) || 25) + '" step="0.5" class="cv2-form-slider cv2-form-slider--purple cv2-pet-slider">' +
+        '<div class="cv2-form-field">' + _buildWeightControlPet(m.weight || 25) + '</div>' +
       '</div>' +
 
-      // Notes — section toggle
+      // Notes
       '<div id="edit-notes-section">' +
-        '<button class="cv2-section-toggle" data-edit-toggle="edit-notes-body" type="button">' +
-          '<span>' + _t('panel.crew.notes', 'Notes') + '</span>' +
-          '<span class="cv2-toggle-arrow">›</span>' +
-        '</button>' +
-        '<div id="edit-notes-body" class="cv2-edit-collapsible collapsed">' +
+        '<div id="edit-notes-body">' +
           '<div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.notes', 'Notes') + '</label>' +
             '<textarea id="edit-notes" rows="2" placeholder="' + _t('panel.crew.notesPlaceholder', 'Dietary needs, gear sharing, favorites...') + '" class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
         '</div>' +
@@ -1150,15 +1192,11 @@
         // the human weight over (clamped to the pet range) instead of
         // silently resetting it.
         var rawHumanWeight = _readCrewWeightKg();
-        var rawPetWeight = parseFloat((document.getElementById('edit-pet-size-slider') || {}).value);
+        var rawPetWeight = _readCrewPetWeightKg();
         var currentWeight = currentType === 'partner'
           ? Math.min(100, Math.max(1, isNaN(rawPetWeight) ? rawHumanWeight : rawPetWeight))
           : Math.min(300, Math.max(1, rawHumanWeight));
         var currentNotes = (document.getElementById('edit-notes') || {}).value || '';
-        // Preserve the Notes collapsible state across the re-render so a
-        // type switch doesn't silently collapse an open section.
-        var notesBodyEl = document.getElementById('edit-notes-body');
-        var notesExpanded = !!(notesBodyEl && !notesBodyEl.classList.contains('collapsed'));
         var selEmoji = document.querySelector('.cv2-emoji-sel');
         var currentEmoji = targetIsPet ? '🐕' : '👤';
         // Reset the role to a random TARGET-type preset on switch (user
@@ -1197,40 +1235,9 @@
           subpanelContent.innerHTML = newHtml;
           var scrollEl = subpanelContent.querySelector('.cv2-form-scroll') || subpanelContent;
           if (scrollEl && typeof scrollEl.scrollTop === 'number') scrollEl.scrollTop = prevScroll;
-          // Restore the Notes collapsible state on the fresh form.
-          if (notesExpanded) {
-            var newNotes = subpanelContent.querySelector('#edit-notes-body');
-            if (newNotes) {
-              newNotes.classList.remove('collapsed');
-              newNotes.classList.add('expanded');
-              var notesArrow = subpanelContent.querySelector('.cv2-section-toggle .cv2-toggle-arrow');
-              if (notesArrow) notesArrow.classList.add('open');
-            }
-          }
           _wireEditForm(tmpMember, returnToDetail);
           var chosenBtn = subpanelContent.querySelector('[data-edit-type="' + currentType + '"]');
           if (chosenBtn && typeof chosenBtn.focus === 'function') chosenBtn.focus();
-        }
-      });
-    }
-
-    // Toggle collapsible sections (notes, pet size)
-    var toggles = document.querySelectorAll('[data-edit-toggle]');
-    for (var t = 0; t < toggles.length; t++) {
-      toggles[t].addEventListener('click', function () {
-        var targetId = this.getAttribute('data-edit-toggle');
-        var target = document.getElementById(targetId);
-        if (!target) return;
-        var isCollapsed = target.classList.contains('collapsed');
-        target.classList.toggle('collapsed', !isCollapsed);
-        target.classList.toggle('expanded', isCollapsed);
-        var arrow = this.querySelector('.cv2-toggle-arrow');
-        if (arrow) arrow.classList.toggle('open', isCollapsed);
-        if (isCollapsed && targetId === 'edit-notes-body') {
-          setTimeout(function () {
-            var input = document.getElementById('edit-notes');
-            if (input) input.focus();
-          }, 150);
         }
       });
     }
@@ -1373,12 +1380,15 @@
         document.addEventListener('keydown', _roleEscHandler);
         // Select a role chip → update display + hidden input + close
         var roleChips = rolePopover.querySelectorAll('.cv2-role-chip');
+        var _allRoles = (ROLE_PRESETS.explorer || []).concat(ROLE_PRESETS.partner || []);
         for (var rc = 0; rc < roleChips.length; rc++) {
           roleChips[rc].addEventListener('click', function () {
             var role = this.getAttribute('data-role');
             for (var rci = 0; rci < roleChips.length; rci++) roleChips[rci].classList.remove('cv2-role-chip--sel');
             this.classList.add('cv2-role-chip--sel');
-            if (roleDisplay) roleDisplay.textContent = role;
+            var _matchedRole = _allRoles.find(function (r) { return r.name === role; });
+            var _iconHtml = _matchedRole ? '<span class="cv2-role-chip-icon">' + _matchedRole.icon + '</span> ' : '';
+            if (roleDisplay) roleDisplay.innerHTML = _iconHtml + _esc(role);
             if (roleInput) { roleInput.value = role; }
             rolePopover.classList.remove('open');
           });
@@ -1386,7 +1396,10 @@
         // Typing in custom input updates the pill display
         if (roleInput) {
           roleInput.addEventListener('input', function () {
-            if (roleDisplay) roleDisplay.textContent = this.value.trim() || (currentType === 'partner' ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer'));
+            var _val = this.value.trim();
+            var _matchedCustom = _allRoles.find(function (r) { return r.name === _val; });
+            var _iconHtml2 = _matchedCustom ? '<span class="cv2-role-chip-icon">' + _matchedCustom.icon + '</span> ' : '';
+            if (roleDisplay) roleDisplay.innerHTML = _iconHtml2 + _esc(_val || (currentType === 'partner' ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')));
             // Deselect any selected chip
             for (var rci2 = 0; rci2 < roleChips.length; rci2++) roleChips[rci2].classList.remove('cv2-role-chip--sel');
           });
@@ -1462,37 +1475,25 @@
       });
     }
 
-    // Pet size slider — continuous kg range + pill presets
-    var petSlider = document.getElementById('edit-pet-size-slider');
-    var petChips = document.querySelectorAll('.cv2-pet-chip');
-    var petWeightVal = document.getElementById('edit-pet-weight-val');
-    if (petSlider && petChips.length) {
-      function _updateNearestPill(weight) {
-        var nearestIdx = 1;
-        var nearestDiff = Infinity;
-        var pVals = [PET_WEIGHT_PRESETS.small, PET_WEIGHT_PRESETS.medium, PET_WEIGHT_PRESETS.large];
-        for (var p = 0; p < pVals.length; p++) {
-          var diff = Math.abs(weight - pVals[p]);
-          if (diff < nearestDiff) { nearestDiff = diff; nearestIdx = p; }
-        }
-        for (var pj = 0; pj < petChips.length; pj++) petChips[pj].classList.toggle('active', pj === nearestIdx);
-      }
-      petSlider.addEventListener('input', function () {
-        var val = parseFloat(this.value) || 25;
-        if (petWeightVal) petWeightVal.textContent = val.toFixed(1) + ' kg';
-        _updateNearestPill(val);
-      });
-      // Initial sync
-      _updateNearestPill(parseFloat(petSlider.value) || 25);
-      for (var pc = 0; pc < petChips.length; pc++) {
-        petChips[pc].addEventListener('click', function () {
-          var size = this.getAttribute('data-size');
-          var w = PET_WEIGHT_PRESETS[size] || 25;
-          if (petSlider) petSlider.value = w;
-          if (petWeightVal) petWeightVal.textContent = w.toFixed(1) + ' kg';
-          for (var pj = 0; pj < petChips.length; pj++) petChips[pj].classList.toggle('active', pj === PET_SIZES.indexOf(size));
+    // Pet weight — same twt-steppers picker as human, 1–100 kg range.
+    _destroyCrewPetWeightPicker();
+    if (currentType === 'partner' && typeof window !== 'undefined' && typeof window.globalInitTripWeightPicker === 'function') {
+      try {
+        _crewPetWeightApi = window.globalInitTripWeightPicker('crew-edit-pet', {}, {
+          unitSystem: 'kg',
+          value: _readCrewPetWeightKg(),
+          min: 1, max: 100,
+          hidePresets: true, hideFooter: true, hideLabel: true,
+          label: _t('panel.crew.size', 'Size')
         });
-      }
+      } catch (_) { _crewPetWeightApi = null; }
+    }
+    var petSlider = document.getElementById('edit-pet-size-slider');
+    var petWeightVal = document.getElementById('edit-pet-weight-val');
+    if (petSlider && petWeightVal) {
+      petSlider.addEventListener('input', function () {
+        petWeightVal.textContent = parseFloat(this.value).toFixed(1) + ' kg';
+      });
     }
 
     // Cancel — discard form changes and dismiss the edit overlay. When
@@ -1506,6 +1507,7 @@
     if (cancelBtn) {
       cancelBtn.addEventListener('click', function () {
         _destroyCrewWeightPicker();
+        _destroyCrewPetWeightPicker();
         if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
           window.globalRightInspector.closeSubPanel();
         } else if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
@@ -1541,14 +1543,11 @@
           imgUrl: imgEl ? _assetUrl(imgEl.value) : '',
           weight: (function () {
             if (currentType === 'partner') {
-              var pv = parseFloat((document.getElementById('edit-pet-size-slider') || {}).value);
-              var petW = isNaN(pv) ? 25 : pv;
-              // petSize is derived from weight via _derivePetSize() in the saved object
-              return petW;
+              return _readCrewPetWeightKg();
             }
             return _readCrewWeightKg();
           })(),
-          petSize: currentType === 'partner' ? _derivePetSize(parseFloat((document.getElementById('edit-pet-size-slider') || {}).value) || 25) : '',
+          petSize: currentType === 'partner' ? _derivePetSize(_readCrewPetWeightKg()) : '',
           notes: notesEl ? notesEl.value.trim() : '',
           isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true),
           sortOrder: editSortOrder != null ? editSortOrder : _allMembers.length

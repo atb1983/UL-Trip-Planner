@@ -141,6 +141,30 @@ function _jfMomentMeta(m) {
   return '<span class="moment-meta">' + (location ? '📍 ' + _esc(location) + (date ? ' · ' : '') : '') + (date ? '📅 ' + _esc(date) : '') + '</span>';
 }
 
+// Display label for a stored day key. The journal shows human 1-based day
+// numbers, and the codebase keeps TWO key spaces: the live editor stores
+// days as "D0", "D1", … (first day = D0 → "Day 1"), while archived trips
+// are re-keyed 1-based ("D1", "D2", … → "Day 1", "Day 2"). Pass
+// zeroBased=true for the live D0 space, false for archived D1 keys.
+function _jfDayLabel(dayKey, zeroBased) {
+  var s = String(dayKey || '');
+  var n = parseInt(s.replace(/[^0-9]/g, ''), 10);
+  if (isNaN(n)) return s;
+  if (zeroBased == null) zeroBased = /^D0(\D|$)/.test(s);
+  return 'Day ' + (zeroBased ? n + 1 : n);
+}
+
+// Detect the day-key space of an enumerated day list: live D0-based keys
+// contain a "D0" entry; archived D1-based lists never do. Empty lists
+// default to the live D0 space (the editor's own default day).
+function _jfZeroBasedDayKeys(keys) {
+  keys = keys || [];
+  for (var i = 0; i < keys.length; i++) {
+    if (/^D0(\D|$)/.test(String(keys[i]))) return true;
+  }
+  return keys.length === 0;
+}
+
 // Ordering mirrors the editor (moments first) and respects plugin gates so
 // the companion pills always match the sections actually rendered.
 function _evaluateSectionsStatus(dayData, gearOn) {
@@ -153,7 +177,7 @@ function _evaluateSectionsStatus(dayData, gearOn) {
   var dS = !!((dayData.notes && dayData.notes.trim().length > 0) || (Array.isArray(dayData.tags) && dayData.tags.length > 0));
   var dW = !!(dayData.actualCondition || dayData.weatherNotes || _formatNumber(dayData.actualMinTemp) != null || _formatNumber(dayData.actualMaxTemp) != null);
   var dG = gearOn !== false && !!(_formatNumber(dayData.plannedWeight) != null || _formatNumber(dayData.actualWeight) != null || dayData.gearNotes);
-  var dH = !!(_formatNumber(dayData.waterConsumed) != null || _formatNumber(dayData.electrolytes) != null || dayData.hydrationNotes);
+  var dH = !!(_formatNumber(dayData.waterConsumed) != null || _formatNumber(dayData.electrolytes) != null || _formatNumber(dayData.nutritionCalories) != null || _formatNumber(dayData.nutritionProtein) != null || _formatNumber(dayData.nutritionFoodKg) != null || dayData.hydrationNotes);
   var dP = !!(dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep);
 
   var items = [
@@ -182,6 +206,9 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   var movingNum = _formatNumber(dayData.movingTime);
   var waterNum = _formatNumber(dayData.waterConsumed);
   var electroNum = _formatNumber(dayData.electrolytes);
+  var calNum = _formatNumber(dayData.nutritionCalories);
+  var protNum = _formatNumber(dayData.nutritionProtein);
+  var foodNum = _formatNumber(dayData.nutritionFoodKg);
   var plannedWt = _formatNumber(dayData.plannedWeight);
   var actualWt = _formatNumber(dayData.actualWeight);
   var moodStr = dayData.mood || '';
@@ -267,6 +294,20 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
         '</div>' +
         '<div class="jfe-grid">' +
           '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Calories (kcal)</label>' +
+            '<input type="number" class="jfe-input" name="nutritionCalories" min="0" step="50" value="' + _numVal(calNum) + '" placeholder="2400" />' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Protein (g)</label>' +
+            '<input type="number" class="jfe-input" name="nutritionProtein" min="0" step="5" value="' + _numVal(protNum) + '" placeholder="70" />' +
+          '</div>' +
+          '<div class="jfe-field-group">' +
+            '<label class="jfe-label">Food weight (kg)</label>' +
+            '<input type="number" class="jfe-input" name="nutritionFoodKg" min="0" step="0.1" value="' + _numVal(foodNum) + '" placeholder="1.2" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="jfe-grid">' +
+          '<div class="jfe-field-group">' +
             '<label class="jfe-label">Weather Condition</label>' +
             '<input type="text" class="jfe-input" name="weatherCondition" value="' + _esc(weatherCond) + '" placeholder="Clear, Rain" />' +
           '</div>' +
@@ -326,12 +367,16 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
     });
   }
 
-  // Wire Export Journal
+  // Wire Export Journal — full-journal PDF via the shared print feature
+  // (js/print-export.mjs), with the legacy per-day text download as the
+  // fallback when the print window can't open.
   var editExportBtn = slotEl.querySelector('#jf-export-btn');
   if (editExportBtn && editExportBtn.addEventListener) {
     editExportBtn.addEventListener('click', function () {
-      var text = _exportJournalTextFull(state, activeDayKey);
-      _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
+      if (!_jfExportJournalPdf(state, null)) {
+        var text = _exportJournalTextFull(state, activeDayKey);
+        _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
+      }
     });
   }
 
@@ -360,6 +405,9 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
       dayData.actualWeight = _num('actualWeight', actualWt);
       dayData.waterConsumed = _num('waterConsumed', waterNum);
       dayData.electrolytes = _num('electrolytes', electroNum);
+      dayData.nutritionCalories = _num('nutritionCalories', calNum);
+      dayData.nutritionProtein = _num('nutritionProtein', protNum);
+      dayData.nutritionFoodKg = _num('nutritionFoodKg', foodNum);
       dayData.weatherCondition = formData.get('weatherCondition') || weatherCond;
       dayData.actualCondition = formData.get('weatherCondition') || weatherCond;
       dayData.actualMaxTemp = _num('actualMaxTemp', _formatNumber(maxTemp));
@@ -410,6 +458,70 @@ function _jfCoordLabel(value) {
   var lon = parseFloat(m[2]);
   if (isNaN(lat) || isNaN(lon)) return '';
   return lat.toFixed(2) + ', ' + lon.toFixed(2);
+}
+
+// Resolve a trip's crew field (comma-separated member IDs, e.g.
+// "__self__,prt-1788764523760-5t1o") into display chips with real names
+// + avatar initials/emojis. Falls back to the raw value when members can't
+// be read (offline / old archive) so the crew row never vanishes.
+function _jfCrewChips(crewVal) {
+  var out = { chips: '', count: 0 };
+  if (!crewVal) return out;
+  var ids = String(crewVal).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!ids.length) return out;
+  var members = [];
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore && typeof window.appDataStore.getCrewMembers === 'function') {
+      members = window.appDataStore.getCrewMembers() || [];
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      var rawExp = window.localStorage.getItem('crew_explorers_list');
+      if (rawExp) { var e = JSON.parse(rawExp); if (Array.isArray(e)) members = members.concat(e); }
+      var rawPrt = window.localStorage.getItem('crew_partners_list');
+      if (rawPrt) { var p = JSON.parse(rawPrt); if (Array.isArray(p)) members = members.concat(p); }
+    }
+  } catch (_) {}
+  var byId = {};
+  for (var mi = 0; mi < members.length; mi++) {
+    var m = members[mi] || {};
+    var mid = String(m.memberId || m.id || '').trim();
+    if (mid) byId[mid] = m;
+  }
+  var chips = '';
+  var unique = {};
+  for (var ci = 0; ci < ids.length; ci++) {
+    var id = ids[ci];
+    var mem = byId[id];
+    var name = (mem && mem.name) ? String(mem.name).trim()
+      : (id === '__self__' ? _jfTT('You', 'Tú') : id);
+    if (unique[name]) continue;
+    unique[name] = 1;
+    var avatar = (mem && (mem.emoji || mem.avatar)) ? String(mem.emoji || mem.avatar) : String(name).charAt(0).toUpperCase();
+    var bg = (mem && mem.bg) ? String(mem.bg) : '';
+    chips += '<span class="jfd-crew-chip"' + (bg ? ' style="--crew-bg:' + _esc(bg) + ';"' : '') + '>' +
+      '<span class="jfd-crew-ava" aria-hidden="true">' + _esc(avatar) + '</span>' +
+      '<span>' + _esc(name) + '</span>' +
+      '</span>';
+  }
+  out.chips = chips;
+  out.count = ids.length;
+  return out;
+}
+
+function _jfTT(en, es) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    try { return window.globalT(en) || en; } catch (_) {}
+  }
+  try {
+    if (typeof window !== 'undefined' && window.i18nDict) {
+      var key = 'jf.crew.you';
+      if (window.i18nDict[key]) {
+        var loc = detectLocale();
+        var v = window.i18nDict[key][loc] || window.i18nDict[key].en;
+        if (v) return v;
+      }
+    }
+  } catch (_) {}
+  return en;
 }
 
 function _jfFormatDateTime(val, withTime) {
@@ -500,6 +612,7 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
   var region = mp.region || trip.region || '';
   var activity = mp.activity || trip.activity || '';
   var crew = mp.crew || trip.crew || '';
+  var crewInfo = _jfCrewChips(crew);
   var dist = (trip && (typeof trip.distance === 'number' ? trip.distance : (typeof trip.km === 'number' ? trip.km : null))) || null;
   if (dist === null && typeof mp.distanceKm === 'number') dist = mp.distanceKm;
   var elev = (trip && (typeof trip.elevation === 'number' ? trip.elevation : (typeof trip.elevationGain === 'number' ? trip.elevationGain : null))) || null;
@@ -622,7 +735,7 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
     + '<div class="jfd-row"><span class="jfd-lbl">🏷️ Activity</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">📍 Route</span><span class="jfd-val">' + _esc([origin, dest].filter(Boolean).join(' → ') || '—') + '</span></div>'
     + (region ? '<div class="jfd-row"><span class="jfd-lbl">🗺️ Region</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
-    + (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : '')
+    + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
     + '<div class="jfd-row"><span class="jfd-lbl">📏 Distance</span><span class="jfd-val">' + (dist != null ? dist + ' km' : '—') + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">⛰️ Elevation Gain</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
     + '<div class="jfd-row"><span class="jfd-lbl">⏱️ Duration</span><span class="jfd-val">' + _esc(duration || '—') + '</span></div>'
@@ -653,6 +766,189 @@ function _jfBuildBriefingTab(trip, mp, dayData) {
   if (linkHtml) {
     html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🔗 Links</span><span class="jfd-chip">' + linkCount + '</span></div>'
       + '<div class="jfd-link-list">' + linkHtml + '</div></div>';
+  }
+
+  // ── Per-plugin collapsible sections (user request 2026-09) ────────────
+  // The briefing tab is the Trip Details home for each plugin's data. These
+  // cards are gated by the owning plugin and by REAL data (a card with no
+  // content never renders), and use the same dsc-head/dsc-body collapse
+  // affordance as the journal-tab sections (wired by _jfWireSummary).
+  var _briefPluginOn = function (id) { try { return _jfPluginEnabled(id); } catch (_) { return false; } };
+  var _collapsibleCard = function (cls, title, chip, bodyHtml) {
+    if (!bodyHtml) return '';
+    return '<div class="drawer-section-card ' + cls + ' jfs-collapsible">'
+      + '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">'
+      + '<span class="dsc-title ' + cls + '">' + title + '</span>'
+      + '<span class="dsc-head-right"><span style="font-size:10px;color:var(--text-muted);">' + chip + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>'
+      + '</button>'
+      + '<div class="dsc-body">' + bodyHtml + '</div></div>';
+  };
+
+  // Trip Insight (insights plugin): the archived score + verdict, and the
+  // SERIOUS (high-severity) hazards the user should still weigh. The score
+  // chip already sits on the Trip Facts card; this card explains it.
+  if (_briefPluginOn('insights')) {
+    var _insScore = (trip && typeof trip.score === 'number' && isFinite(trip.score)) ? Math.round(trip.score) : score;
+    var _insBody = '';
+    if (_insScore != null) {
+      var _verdict = _insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions');
+      _insBody += '<div class="jfd-row"><span class="jfd-lbl">🎯 Trip Score</span><span class="jfd-val">' + _insScore + '/100 · ' + _esc(_verdict) + '</span></div>';
+    }
+    var _serious = [];
+    if (advisories) {
+      for (var _sa = 0; _sa < advisories.length; _sa++) {
+        var _ad = advisories[_sa] || {};
+        if (_ad.severity === 'high' && (_ad.title || _ad.label)) _serious.push(_ad);
+      }
+    }
+    if (_serious.length) {
+      var _serHtml = '';
+      for (var _si = 0; _si < _serious.length; _si++) {
+        var _s = _serious[_si];
+        _serHtml += '<div class="jfd-adv jfd-adv-high"><span class="jfd-adv-ico">🚩</span><span>' + _esc(_s.label || _s.title || '') + '</span></div>';
+      }
+      _insBody += '<div class="jfd-adv-list" style="margin-top:4px;">' + _serHtml + '</div>';
+    } else if (_insBody) {
+      _insBody += '<div class="jfd-row"><span class="jfd-lbl">🚩 Serious hazards</span><span class="jfd-val">None flagged</span></div>';
+    }
+    html += _collapsibleCard('insight', '🚩 Trip Insight', _insScore != null ? _insScore + '/100' : 'Overview', _insBody);
+  }
+
+  // Forecast by Day (weather plugin): the predicted (and actual, once
+  // logged) min/max + condition per trip day, from the archived per-day
+  // journal state — the plan's numbers the user logged against.
+  if (_briefPluginOn('weather')) {
+    var _fcKeys = [];
+    if (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+      _fcKeys = Object.keys(trip.days);
+    } else if (trip && Array.isArray(trip.days)) {
+      for (var _fd = 0; _fd < trip.days.length; _fd++) _fcKeys.push('D' + (_fd + 1));
+    }
+    var _fcZero = _jfZeroBasedDayKeys(_fcKeys);
+    var _fcBody = '';
+    var _fcCount = 0;
+    for (var _fk = 0; _fk < _fcKeys.length; _fk++) {
+      var _dk = _fcKeys[_fk];
+      var _fday = (trip && trip.days && typeof trip.days === 'object') ? trip.days[_dk] : null;
+      if (!_fday || typeof _fday !== 'object') _fday = {};
+      var _pLo = _fday.predictedMinTemp, _pHi = _fday.predictedMaxTemp;
+      var _pCond = _fday.predictedCondition;
+      var _aLo = _fday.actualMinTemp, _aHi = _fday.actualMaxTemp;
+      var _aCond = _fday.actualCondition;
+      if (!_pLo && !_pHi && !_aLo && !_aHi && !_pCond && !_aCond) continue;
+      var _parts = [];
+      if (_pCond || _aCond || _aLo || _aHi) {
+        var _pRange = '';
+        if (_aLo || _aHi) _pRange = (_aLo ? _aLo + '°' : '--') + ' → ' + (_aHi ? _aHi + '°' : '--');
+        else if (_pLo || _pHi) _pRange = (_pLo ? _pLo + '°' : '--') + ' → ' + (_pHi ? _pHi + '°' : '--');
+        _parts.push(_esc(_pCond || _aCond || ''));
+        if (_pRange) _parts.push('<b>' + _esc(_pRange) + '</b>');
+        if (_aLo || _aHi) _parts.push('logged');
+      } else if (_pLo || _pHi) {
+        _parts.push('<b>' + _esc((_pLo ? _pLo + '°' : '--') + ' → ' + (_pHi ? _pHi + '°' : '--')) + '</b>');
+      }
+      if (!_parts.length) continue;
+      _fcCount++;
+      _fcBody += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfDayLabel(_dk, _fcZero)) + '</span><span class="jfd-val">' + _parts.join(' · ') + '</span></div>';
+    }
+    if (!_fcCount && dayData) {
+      // No per-day archive → fall back to the active day's numbers so a
+      // single-day summary still shows the forecast it stored.
+      var _dd = dayData || {};
+      var _cond = _dd.predictedCondition || _dd.actualCondition || _dd.weatherCondition || '';
+      var _lo = _dd.predictedMinTemp || _dd.actualMinTemp;
+      var _hi = _dd.predictedMaxTemp || _dd.actualMaxTemp;
+      if (_cond || _lo || _hi) {
+        _fcCount = 1;
+        var _rng = '';
+        if (_lo || _hi) _rng = (_lo ? _lo + '°' : '--') + ' → ' + (_hi ? _hi + '°' : '--');
+        _fcBody += '<div class="jfd-row"><span class="jfd-lbl">Day 1</span><span class="jfd-val">' + _esc(_cond || '') + (_rng ? ' · <b>' + _esc(_rng) + '</b>' : '') + '</span></div>';
+      }
+    }
+    html += _collapsibleCard('forecast', '🌤️ Forecast by Day', _fcCount ? (_fcCount + (_fcCount === 1 ? ' day' : ' days')) : 'Forecast', _fcBody);
+  }
+
+  // Pitch Guide (pitch plugin): prefers the archived pitch snapshot
+  // (score + weather factors + recommended departure, persisted at finish);
+  // falls back to deriving the score from the captured weather snapshot
+  // (same _computePitchScore seam the planner uses). Hidden when no data.
+  if (_briefPluginOn('pitch')) {
+    var _pitchBody = '';
+    var _pSnap = trip.pitch || mp.pitch || null;
+    var _pTmp = null, _pWind = null, _pRain = null, _pScore = null, _pDepart = null;
+    if (_pSnap && typeof _pSnap === 'object') {
+      _pScore = (typeof _pSnap.score === 'number') ? _pSnap.score : null;
+      _pTmp = (typeof _pSnap.temp === 'number') ? _pSnap.temp : null;
+      _pWind = (typeof _pSnap.wind === 'number') ? _pSnap.wind : null;
+      _pRain = (typeof _pSnap.rain === 'number') ? _pSnap.rain : null;
+      _pDepart = _pSnap.recommendedDeparture || null;
+    }
+    try {
+      if (_pTmp == null && _pWind == null && _pRain == null) {
+        var _pW = w && w.current ? w.current : w;
+        _pTmp = typeof _pW.temp === 'number' ? _pW.temp : null;
+        _pWind = typeof _pW.wind === 'number' ? _pW.wind : (typeof _pW.windSpeed === 'number' ? _pW.windSpeed : null);
+        _pRain = typeof _pW.rain === 'number' ? _pW.rain : (typeof _pW.precip === 'number' ? _pW.precip : null);
+      }
+      if (_pScore == null && (_pTmp != null || _pWind != null || _pRain != null)) {
+        if (typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
+          try { _pScore = window._computePitchScore({ temp: _pTmp, windSpeed: _pWind, rain: _pRain }); } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    if (_pScore != null || _pTmp != null || _pWind != null || _pRain != null || _pDepart) {
+      if (_pScore != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">⛺ Pitch Score</span><span class="jfd-val">' + _pScore + '/100</span></div>';
+      if (_pDepart) {
+        _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">🧭 Best depart</span><span class="jfd-val">' + _esc(_jfFormatDateTime(_pDepart, true)) + '</span></div>';
+      }
+      if (_pWind != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">💨 Wind</span><span class="jfd-val">' + _pWind + ' km/h</span></div>';
+      if (_pRain != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">🌧️ Rain</span><span class="jfd-val">' + _pRain + '%</span></div>';
+      if (_pTmp != null) _pitchBody += '<div class="jfd-row"><span class="jfd-lbl">🌡️ Temp</span><span class="jfd-val">' + _pTmp + '°C</span></div>';
+    }
+    html += _collapsibleCard('pitch', '⛺ Pitch Guide', 'Campsite quality', _pitchBody);
+  }
+
+  // Achievements (achievements plugin): the badges the user actually earned
+  // (canonical AchievementRepository.getAll → earned flag).
+  if (_briefPluginOn('achievements')) {
+    var _earned = [];
+    try {
+      if (typeof window !== 'undefined' && window.AchievementRepository &&
+          typeof window.AchievementRepository.getAll === 'function') {
+        var _allB = window.AchievementRepository.getAll();
+        if (Array.isArray(_allB)) {
+          for (var _bi = 0; _bi < _allB.length; _bi++) {
+            var _b = _allB[_bi] || {};
+            if (_b.earned) _earned.push(_b);
+          }
+        }
+      }
+    } catch (_) {}
+    if (_earned.length) {
+      var _achBody = '';
+      for (var _ei = 0; _ei < _earned.length; _ei++) {
+        var _be = _earned[_ei];
+        _achBody += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_be.icon || '🎖️') + ' ' + _esc(_be.name || _be.title || 'Badge') + '</span><span class="jfd-val">✓</span></div>';
+      }
+      html += _collapsibleCard('achievements', '🎖️ Achievements', _earned.length + ' earned', _achBody);
+    }
+  }
+
+  // Celestial Outlook (celestial plugin): events stored for the trip's
+  // range (sun/moon/meteor events snapshot). Only rendered when the archive
+  // actually carries them — never fabricated.
+  if (_briefPluginOn('celestial')) {
+    var _celEvents = mp.celestialEvents || trip.celestialEvents || mp.astroEvents || trip.astroEvents || null;
+    if (Array.isArray(_celEvents) && _celEvents.length) {
+      var _celBody = '';
+      for (var _ci = 0; _ci < _celEvents.length; _ci++) {
+        var _ce = _celEvents[_ci] || {};
+        var _cn = _ce.name || _ce.title || '';
+        if (!_cn) continue;
+        _celBody += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_ce.icon || '🔭') + ' ' + _esc(_cn) + '</span><span class="jfd-val">' + _esc(_ce.date || _ce.when || _ce.time || '') + '</span></div>';
+      }
+      html += _collapsibleCard('celestial', '🔭 Celestial Outlook', _celEvents.length + ' events', _celBody);
+    }
   }
 
   return html;
@@ -786,6 +1082,10 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var elevNum = (trip && typeof trip.elevation === 'number') ? trip.elevation : ((trip && typeof trip.elevationGain === 'number') ? trip.elevationGain : _formatNumber(dayData.elevation));
   var movingNum = (trip && typeof trip.duration === 'number') ? trip.duration : ((trip && typeof trip.movingTime === 'number') ? trip.movingTime : _formatNumber(dayData.movingTime));
   var waterNum = _formatNumber(dayData.waterConsumed);
+  var electroNum = _formatNumber(dayData.electrolytes);
+  var calNum = _formatNumber(dayData.nutritionCalories);
+  var protNum = _formatNumber(dayData.nutritionProtein);
+  var foodNum = _formatNumber(dayData.nutritionFoodKg);
   var deltaVal = _calculateDelta(dayData.plannedWeight || (trip && trip.baseWeight), dayData.actualWeight || (trip && trip.packWeight));
   var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
   var links = Array.isArray(dayData.links) ? dayData.links : [];
@@ -836,6 +1136,8 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     if (trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
       tripDayKeys = Object.keys(trip.days);
     } else if (Array.isArray(trip.days) && trip.days.length) {
+      // Archived day lists are re-keyed 1-based ("D1".."Dn") — distinct
+      // from the live editor's D0-based keys; labels handle each space.
       tripDayKeys = trip.days.map(function (_, di) { return 'D' + (di + 1); });
     } else if (Array.isArray(trip.journalEntries) && trip.journalEntries.length) {
       tripDayKeys = trip.journalEntries.map(function (_, di) { return 'D' + (di + 1); });
@@ -845,13 +1147,28 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   }
   var dayKeys = (tripDayKeys && tripDayKeys.length) ? tripDayKeys : Object.keys(state.days || {}).sort();
   if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
+  var dayKeysZeroBased = _jfZeroBasedDayKeys(dayKeys);
+
+  // Hero pills (user request 2026-09): at-a-glance chips on the Trip
+  // Details hero — route, distance, days, score — so the drawer reads the
+  // trip's key facts before opening any section. Route falls back through
+  // origin→destination, the location name, and the activity label.
+  var heroPillsRow = '';
+  var _heroPills = '';
+  var _heroRoute = [mp.origin, mp.destination].filter(Boolean).join(' \u2192 ')
+    || (trip && (trip.locationName || trip.activity)) || mp.cityInput || '';
+  if (_heroRoute) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-route">📍 ' + _esc(String(_heroRoute).slice(0, 30)) + '</span>';
+  if (distNum != null && distNum !== '' && !isNaN(Number(distNum))) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(distNum)) + ' km</span>';
+  if (dayKeys.length > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + dayKeys.length + (dayKeys.length === 1 ? ' day' : ' days') + '</span>';
+  if (scoreVal != null) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-score">🎯 ' + _esc(String(scoreVal)) + '</span>';
+  if (_heroPills) heroPillsRow = '<div class="drawer-hero-pills">' + _heroPills + '</div>';
 
   var dayPillsHtml = '<div class="jfs-day-pills">';
   for (var i = 0; i < dayKeys.length; i++) {
     var k = dayKeys[i];
     var isAct = (k === activeDayKey);
     dayPillsHtml += '<button type="button" class="jfs-pill-btn ' + (isAct ? 'active' : '') + '" data-jfs-day="' + _esc(k) + '">' +
-      _esc(k) + (isAct ? ' ★' : '') +
+      _esc(_jfDayLabel(k, dayKeysZeroBased)) + (isAct ? ' ★' : '') +
       '</button>';
   }
   dayPillsHtml += '</div>';
@@ -912,8 +1229,9 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<div class="drawer-hero-text">' +
           '<div>' +
             '<h4>' + _esc(tripName) + '</h4>' +
-            '<p>' + _esc(activeDayKey) + ' · Read-Only Summary</p>' +
+            '<p>' + _esc(_jfDayLabel(activeDayKey, dayKeysZeroBased)) + ' · Read-Only Summary</p>' +
             tripDateLine +
+            heroPillsRow +
           '</div>' +
           '<div class="drawer-hero-badges">' +
             (scoreVal != null ? '<span class="jfd-hero-score">🎯 ' + scoreVal + '</span>' : '') +
@@ -979,6 +1297,20 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 
       (photosGridHtml ? ('<!-- Section: Field Photos --><div class="drawer-section-card photos jfs-collapsible"><button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true"><span class="dsc-title photos">📸 Field Photos</span><span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + links.length + ' Captured</span><span class="dsc-chev" aria-hidden="true">▾</span></span></button><div class="dsc-body">' + photosGridHtml + '</div></div>') : '') +
 
+      // Crew morale + notes (adventureTeam plugin, mirrors the editor's
+      // Section 4 so Trip Details shows what was actually logged).
+      ((dayData.crewMorale || dayData.crewNotes) ? ('<!-- Section: Crew -->' +
+      '<div class="drawer-section-card crew jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title crew">🤝 Crew & Team</span>' +
+          '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + _esc(dayData.crewMorale || '') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        (dayData.crewMorale ? '<div class="dsc-row"><span class="dsc-lbl">🔥 Crew Morale</span><span class="dsc-val">' + _esc(dayData.crewMorale) + '</span></div>' : '') +
+        (dayData.crewNotes ? '<div class="dsc-note">' + _esc(dayData.crewNotes) + '</div>' : '') +
+        '</div>' +
+      '</div>') : '') +
+
       (_gearOn ? ('<!-- Section: Gear Reality Check -->' +
       '<div class="drawer-section-card gear jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
@@ -988,7 +1320,9 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<div class="dsc-body">' +
         '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' · ' + electroNum + ' tabs' : '') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🍽 Nutrition</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</span></div>' +
+        (dayData.gearNotes ? '<div class="dsc-note">' + _esc(dayData.gearNotes) + '</div>' : '') +
         '</div>' +
       '</div>') : '') +
 
@@ -999,8 +1333,64 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
           '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : '--') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
-        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || dayData.actualCondition || '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' + (dayData.actualMinTemp ? _esc(dayData.actualMinTemp) + '°C' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">☀️ Day High</span><span class="dsc-val">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : '--') + '</span></div>' +
+        (dayData.weatherNotes ? '<div class="dsc-note">' + _esc(dayData.weatherNotes) + '</div>' : '') +
+        '</div>' +
+      '</div>') : '') +
+
+      // Pitch & Camp Comfort (pitch plugin, mirrors the editor's Section 10)
+      // so Trip Details shows the campsite rows + night notes the user
+      // logged — this was previously only visible in the live editor.
+      ((_jfPluginEnabled('pitch') && (dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep || dayData.pitchNotes)) ? ('<!-- Section: Pitch & Camp -->' +
+      '<div class="drawer-section-card pitch jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title pitch">⛺ Pitch & Camp</span>' +
+          '<span class="dsc-head-right"><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        '<div class="dsc-row"><span class="dsc-lbl">⛺ Ground Comfort</span><span class="dsc-val">' + _esc(dayData.pitchGround || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🌲 Wind Shelter</span><span class="dsc-val">' + _esc(dayData.pitchWind || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔕 Night Noise</span><span class="dsc-val">' + _esc(dayData.pitchNoise || '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">😴 Night Sleep</span><span class="dsc-val">' + _esc(dayData.pitchSleep || '--') + '</span></div>' +
+        (dayData.pitchNotes ? '<div class="dsc-note">' + _esc(dayData.pitchNotes) + '</div>' : '') +
+        '</div>' +
+      '</div>') : '') +
+
+      // Hydration & Nutrition detail card (mirrors editor Section 9) —
+      // shown once any hydration/nutrition value OR its notes exist.
+      ((waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || dayData.hydrationNotes) ? ('<!-- Section: Hydration & Nutrition -->' +
+      '<div class="drawer-section-card hydration jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title hydration">💧 Hydration & Nutrition</span>' +
+          '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + (calNum != null ? calNum + ' kcal' : (waterNum != null ? waterNum + ' L' : '')) + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        '<div class="dsc-row"><span class="dsc-lbl">🥤 Water</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🧂 Electrolytes</span><span class="dsc-val">' + (electroNum != null ? electroNum + ' tabs' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔥 Calories</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">💪 Protein</span><span class="dsc-val">' + (protNum != null ? protNum + ' g' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🍞 Food Weight</span><span class="dsc-val">' + (foodNum != null ? foodNum + ' kg' : '--') + '</span></div>' +
+        (dayData.hydrationNotes ? '<div class="dsc-note">' + _esc(dayData.hydrationNotes) + '</div>' : '') +
+        '</div>' +
+      '</div>') : '') +
+
+      // Tags + non-photo links (Section 5 Links + Section 6 story tags) so
+      // nothing the user logged is invisible in Trip Details.
+      (((Array.isArray(dayData.tags) && dayData.tags.length) || links.length > photoLinks.length) ? ('<!-- Section: Tags & Links -->' +
+      '<div class="drawer-section-card tagslinks jfs-collapsible">' +
+        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+          '<span class="dsc-title tagslinks">🏷️ Tags & Links</span>' +
+          '<span class="dsc-head-right"><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+        '</button>' +
+        '<div class="dsc-body">' +
+        ((Array.isArray(dayData.tags) && dayData.tags.length) ? '<div class="dsc-tagrow">' + dayData.tags.map(function (t) { return '<span class="dsc-tag">#' + _esc(String(t)) + '</span>'; }).join(' ') + '</div>' : '') +
+        (links.length > photoLinks.length ? '<div class="dsc-linkrow">' + links.filter(function (lk) { return !_isImageUrl(lk.url || lk); }).map(function (lk) {
+          var lurl = _jfSafeUrl(typeof lk === 'string' ? lk : (lk && lk.url));
+          if (!lurl) return '';
+          return '<a class="jfd-link" href="' + _esc(lurl) + '" target="_blank" rel="noopener noreferrer">' + _esc(typeof lk === 'string' ? lk : (lk.title || lurl)) + ' ↗</a>';
+        }).join('') : '') +
         '</div>' +
       '</div>') : '') +
 
@@ -1012,12 +1402,12 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '<div class="jf-actions">' +
         (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-journal">📤 Export Journal</button>' +
-        // Export PDF + Share work for EVERY summary state (user request: the
-        // same export affordances the archived trip had now apply to live
+        // Export PDF works for EVERY summary state (user request: the same
+        // export affordance the archived trip had now applies to live
         // summaries + the finish preview). Delete stays history-only.
+        // The standalone Export Journal + Share buttons were removed
+        // (user request 2026-09) — Export PDF is the single export path.
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="share-summary">📤 Share</button>' +
         (isHistorical ? '<button type="button" class="jf-btn jf-btn-danger" data-jfs-action="delete-trip">🗑️ Delete Trip</button>' : '') +
       '</div>' +
     '</div>' +
@@ -1143,43 +1533,6 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
           window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
         }
       } catch (_) {}
-    });
-  }
-
-  // Share — Web Share API when available (mobile), else the same text
-  // summary Copy uses, via the clipboard.
-  var shareBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="share-summary"]') : null;
-  if (shareBtn && shareBtn.addEventListener) {
-    shareBtn.addEventListener('click', function () {
-      var text = '🏔️ ' + tripName + ' — ' + activeDayKey + ' Summary\n' +
-        '• Distance: ' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '\n' +
-        '• Morale: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Not set') + '\n' +
-        '• Pack Delta: ' + (deltaVal || 'On Plan') + '\n' +
-        (notes ? '• Notes: ' + notes : '');
-      function _done() {
-        if (shareBtn) shareBtn.textContent = '✓ Shared!';
-        setTimeout(function () { if (shareBtn) shareBtn.textContent = '📤 Share'; }, 2000);
-      }
-      if (typeof navigator !== 'undefined' && navigator.share && typeof navigator.share === 'function') {
-        navigator.share({ title: tripName || 'Trip Summary', text: text }).then(_done, function () {});
-      } else if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(text).then(_done, function () {});
-      } else {
-        try {
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Sharing not available here.', 'error');
-          }
-        } catch (_) {}
-      }
-    });
-  }
-
-  // Export Journal — downloads text file
-  var expJournalBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="export-journal"]') : null;
-  if (expJournalBtn && expJournalBtn.addEventListener) {
-    expJournalBtn.addEventListener('click', function () {
-      var text = _exportJournalTextFull(state, activeDayKey);
-      _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
     });
   }
 
@@ -1323,6 +1676,9 @@ function mountJournalFull(slotEl, props) {
   var movingNum = _formatNumber(dayData.movingTime);
   var waterNum = _formatNumber(dayData.waterConsumed);
   var electroNum = _formatNumber(dayData.electrolytes);
+  var calNum = _formatNumber(dayData.nutritionCalories);
+  var protNum = _formatNumber(dayData.nutritionProtein);
+  var foodNum = _formatNumber(dayData.nutritionFoodKg);
   var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
 
   var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
@@ -1343,7 +1699,7 @@ function mountJournalFull(slotEl, props) {
         '<span class="jf-badge ' + (status.completedCount === status.total ? 'success' : (status.completedCount > 0 ? '' : 'warning')) + '">' +
           status.completedCount + '/' + status.total + ' logged' +
         '</span>' +
-        '<span class="jf-badge">' + _esc(activeDayKey) + '</span>' +
+        '<span class="jf-badge">' + _esc(_jfDayLabel(activeDayKey, _jfZeroBasedDayKeys(Object.keys(state.days || {})))) + '</span>' +
       '</div>' +
     '</div>' +
 
@@ -1379,6 +1735,7 @@ function mountJournalFull(slotEl, props) {
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Distance & Elev</div><div class="jf-stat-val green">' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '</div></div>' +
       (_gearOn !== false ? '<div class="jf-stat-card"><div class="jf-stat-lbl">Gear Delta</div><div class="jf-stat-val ' + (deltaVal ? 'amber' : '') + '">' + (deltaVal ? '⚠️ ' + deltaVal : 'On Plan') + '</div></div>' : '') +
       '<div class="jf-stat-card"><div class="jf-stat-lbl">Hydration</div><div class="jf-stat-val green">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' (' + electroNum + ' tabs)' : '') + '</div></div>' +
+      '<div class="jf-stat-card"><div class="jf-stat-lbl">Nutrition</div><div class="jf-stat-val orange">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</div></div>' +
     '</div>' +
 
     '<!-- Recent Moments Feed -->' +
@@ -1487,15 +1844,144 @@ function mountJournalFull(slotEl, props) {
       });
     }
 
-    // Export journal as a text file download.
+    // Export journal — full-journal PDF via the shared print feature
+    // (js/print-export.mjs); text download stays as the fallback.
     var exportBtn = slotEl.querySelector('#jf-export-btn');
     if (exportBtn && exportBtn.addEventListener) {
       exportBtn.addEventListener('click', function () {
-        var text = _exportJournalTextFull(state, activeDayKey);
-        _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
+        if (!_jfExportJournalPdf(state, null)) {
+          var text = _exportJournalTextFull(state, activeDayKey);
+          _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
+        }
       });
     }
   }
+}
+
+// Build the display-ready FULL-journal payload for the shared print-export
+// feature (PrintExport.openJournalPdf): every day that holds any content,
+// mapped to { title, rows, notes, moments, tags } with the widget's own
+// unit formatters. Archived Trip Details pass trip.days (props.trip); the
+// live journal surfaces pass the journal state.
+function _jfJournalDayTitle(key) {
+  var m = /^D(\d+)$/.exec(String(key || ''));
+  if (m) return 'Day ' + (parseInt(m[1], 10) + 1);
+  var n = /^day[-_]?(\d+)$/i.exec(String(key || ''));
+  if (n) return 'Day ' + n[1];
+  return String(key || 'Day');
+}
+
+function _jfJournalPdfPayload(state, trip) {
+  var daysSrc = null;
+  var nameSrc = '';
+  if (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+    daysSrc = trip.days;
+    nameSrc = String(trip.name || trip.title || trip.activity || trip.locationName || '');
+  } else if (state && state.days && typeof state.days === 'object') {
+    daysSrc = state.days;
+    nameSrc = String((state && state.tripName) || '');
+  }
+  var tripName = nameSrc || (state && state.tripName) || 'Trip Journal';
+  var keys = [];
+  if (daysSrc) {
+    keys = Object.keys(daysSrc);
+    keys.sort(function (a, b) {
+      var na = parseInt(String(a).replace(/^D/, ''), 10);
+      var nb = parseInt(String(b).replace(/^D/, ''), 10);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return String(a) < String(b) ? -1 : (String(a) > String(b) ? 1 : 0);
+    });
+  }
+  var days = [];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    var d = (daysSrc && daysSrc[k]) || {};
+    if (typeof d !== 'object' || d === null) d = {};
+    var rows = [];
+    if (d.title) rows.push(['Title', String(d.title)]);
+    if (d.mood) rows.push(['Mood', String(d.mood)]);
+    var rt = _formatNumber(d.rating);
+    if (rt !== null) rows.push(['Rating', rt.toFixed(1) + ' / 5']);
+    var dv = _formatUnit(d.distance, 'km', '');
+    if (dv) rows.push(['Distance', dv]);
+    var ev = _formatElevation(d.elevation, '');
+    if (ev) rows.push(['Elevation', ev]);
+    var mv = _formatTime(d.movingTime, '');
+    if (mv) rows.push(['Moving time', mv]);
+    var sv = _formatUnit(d.sleep, 'h', '');
+    if (sv) rows.push(['Sleep', sv]);
+    var nv = _formatUnit(d.energy, '%', '');
+    if (nv) rows.push(['Energy', nv]);
+    if (d.crewMorale) rows.push(['Crew morale', String(d.crewMorale)]);
+    var wv = _formatUnit(d.waterConsumed, 'L', '');
+    if (wv) rows.push(['Water', wv]);
+    var xv = _formatUnit(d.electrolytes, 'tabs', '');
+    if (xv) rows.push(['Electrolytes', xv]);
+    var cv = _formatUnit(d.nutritionCalories, 'kcal', '');
+    if (cv) rows.push(['Calories', cv]);
+    var ptn = _formatUnit(d.nutritionProtein, 'g', '');
+    if (ptn) rows.push(['Protein', ptn]);
+    var fdv = _formatUnit(d.nutritionFoodKg, 'kg', '');
+    if (fdv) rows.push(['Food weight', fdv]);
+    var pv = _formatUnit(d.actualWeight != null ? d.actualWeight : d.actualPackWeight, 'kg', '');
+    if (pv) rows.push(['Pack weight', pv]);
+    var cond = d.weatherCondition || d.actualCondition;
+    if (cond) rows.push(['Conditions', String(cond)]);
+    var tLo = _formatUnit(d.actualMinTemp, '°C', '');
+    if (tLo) rows.push(['Night low', tLo]);
+    var tHi = _formatUnit(d.actualMaxTemp, '°C', '');
+    if (tHi) rows.push(['Day high', tHi]);
+    if (d.pitchGround) rows.push(['Ground comfort', String(d.pitchGround)]);
+    if (d.pitchWind) rows.push(['Wind shelter', String(d.pitchWind)]);
+    if (d.pitchNoise) rows.push(['Night noise', String(d.pitchNoise)]);
+    if (d.pitchSleep) rows.push(['Night sleep', String(d.pitchSleep)]);
+    var notes = d.notes ? String(d.notes) : '';
+    var moments = Array.isArray(d.moments) ? d.moments : [];
+    var tags = Array.isArray(d.tags) ? d.tags : [];
+    var extraNotes = [];
+    if (d.crewNotes) extraNotes.push(['Crew notes', String(d.crewNotes)]);
+    if (d.gearNotes) extraNotes.push(['Gear notes', String(d.gearNotes)]);
+    if (d.weatherNotes) extraNotes.push(['Weather notes', String(d.weatherNotes)]);
+    if (d.hydrationNotes) extraNotes.push(['Hydration notes', String(d.hydrationNotes)]);
+    if (d.pitchNotes) extraNotes.push(['Pitch notes', String(d.pitchNotes)]);
+    if (!rows.length && !notes && !moments.length && !tags.length && !extraNotes.length) continue;
+    days.push({
+      title: _jfJournalDayTitle(k),
+      meta: '',
+      rows: rows,
+      notes: notes,
+      moments: moments,
+      tags: tags,
+      extraNotes: extraNotes
+    });
+  }
+  return {
+    tripName: tripName,
+    sub: days.length + ' day' + (days.length === 1 ? '' : 's'),
+    days: days
+  };
+}
+
+// Export the FULL journal through the shared print-to-PDF feature. Returns
+// true when the print window opened; false means the caller should fall
+// back to the per-day text download.
+function _jfExportJournalPdf(state, trip) {
+  var payload = _jfJournalPdfPayload(state, trip);
+  if (typeof window !== 'undefined' && window.PrintExport
+      && typeof window.PrintExport.openJournalPdf === 'function') {
+    try {
+      var opened = window.PrintExport.openJournalPdf(payload);
+      if (opened) {
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
+          }
+        } catch (_) {}
+        return true;
+      }
+    } catch (_) { /* fall back to the text download */ }
+  }
+  return false;
 }
 
 function _exportJournalTextFull(state, activeDayKey) {
