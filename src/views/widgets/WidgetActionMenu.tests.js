@@ -629,6 +629,18 @@ async function runTests() {
     t.assert(menu._hidden === true, 'menu hidden after close');
   });
 
+  await tester.group('WidgetActionMenu: menu-background clicks never leak to card open handlers', function (t) {
+    // User request (2026-09): clicking the ⋯ menu (item OR the gutter between
+    // items) opened the widget's full panel instead of acting on the menu.
+    // The menu must stop propagation for EVERY click on its own surface —
+    // including clicks that miss a [data-wam-action] item (menu padding),
+    // so card-level delegated "tap to open full panel" handlers never fire.
+    t.assert(/if \(!item\) \{[^}]*e\.stopPropagation\(\);[^}]*return;/.test(MENU_SRC),
+      'onMenuClick stops propagation even when the click misses a menu item');
+    t.assert(/var onMenuClick = function \(e\) \{[\s\S]*?e\.stopPropagation\(\);/.test(MENU_SRC),
+      'onMenuClick stops propagation on every menu click');
+  });
+
   // ── Final report ──────────────────────────────────────────
   var passed = tester.report();
   if (!passed) process.exit(1);

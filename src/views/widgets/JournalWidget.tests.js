@@ -319,6 +319,17 @@ async function runTests() {
       'autofill draws varied picks through a shared _pickOne helper');
     t.assert(/\/great\|epic\//.test(mjsSrc),
       'energy/notes bands still branch on the picked mood');
+    // User request: autofill must fill the Pitch Guide rows (ground/wind/
+    // noise/sleep) from the editor's own PITCH_ROW_DEFS when the pitch
+    // plugin is on, and prefer the forecast's predicted weather over random.
+    t.assert(/_pitchOn && \(!dayData\.pitchGround \|\| !dayData\.pitchWind \|\| !dayData\.pitchNoise \|\| !dayData\.pitchSleep\)/.test(mjsSrc),
+      'autofill fills the Pitch Guide section when the pitch plugin is on');
+    t.assert(/PITCH_ROW_DEFS\[pr\]\.field/.test(mjsSrc),
+      'autofill pitch rows come from the canonical PITCH_ROW_DEFS');
+    t.assert(/dayData\.actualCondition = dayData\.predictedCondition \|\| _pickOne\(WEATHER_OPTS\)/.test(mjsSrc),
+      'autofill weather prefers the forecast-seeded predicted condition');
+    t.assert(/dayData\.actualMinTemp = dayData\.predictedMinTemp != null \? dayData\.predictedMinTemp/.test(mjsSrc),
+      'autofill temps prefer the forecast-seeded predicted min/max');
   });
 
   const ok = tester.report();

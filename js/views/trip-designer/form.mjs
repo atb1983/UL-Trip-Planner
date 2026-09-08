@@ -230,7 +230,10 @@ globalThis.tdClearForm = function tdClearForm(canvasEl) {
   // by Reset — it is a user preference, not trip state).
   tdRenderCustomActivityOpt(canvasEl);
 
-  // Reset crew — re-render with NOTHING selected (blank Who).
+  // Reset crew — re-render with NOTHING selected (blank Who) and forget the
+  // session-persisted selection (user request: persistence survives until
+  // the user clicks reset).
+  if (typeof _tdClearPersistedCrew === 'function') _tdClearPersistedCrew();
   if (typeof tdRenderCrewMembers === 'function') {
     tdRenderCrewMembers(canvasEl, { noAutoSeed: true });
   }

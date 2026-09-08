@@ -649,7 +649,14 @@
     // Menu item click: dispatch action
     var onMenuClick = function (e) {
       var item = e.target.closest('[data-wam-action]');
-      if (!item) return;
+      if (!item) {
+        // Clicks on the menu's own surface (gutter/padding between items)
+        // must never leak to card-level "open full panel" handlers — the
+        // menu owns every click inside it (user request: tapping the ⋯ menu
+        // opened the widget's full panel instead of acting on the menu).
+        e.stopPropagation();
+        return;
+      }
       e.stopPropagation();
 
       var action = item.getAttribute('data-wam-action');

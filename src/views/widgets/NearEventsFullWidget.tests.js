@@ -2,8 +2,10 @@
  * NearEventsFullWidget.tests.js — celestial-outlook button coverage.
  *
  * The full panel must render an "Open Celestial Outlook" button that routes
- * through the shared globalOpenWidgetFullPanel resolver (the same route
- * TripDialer/hero links use).
+ * through globalShowPanel('celestial') — the shared panel registry →
+ * CelestialOutlookPanel.getContent() → globalShowSharedModal (modal view).
+ * It also covers the dedupe (no duplicated day labels) and the per-event
+ * calendar / reminder actions.
  *
  * Run: node src/views/widgets/NearEventsFullWidget.tests.js
  */
@@ -115,17 +117,17 @@ function runModule(winGlobals) {
     t.assert(slot._innerHTML.indexOf('Open Celestial Outlook') !== -1, 'button label present (EN fallback)');
   });
 
-  await tester.group('button click opens the Celestial full panel via the shared resolver', (t) => {
+  await tester.group('button click opens the Celestial outlook as a modal full-panel view', (t) => {
     let opened = null;
     const ctx = runModule({
-      globalOpenWidgetFullPanel(name) { opened = name; return true; }
+      globalShowPanel(name) { opened = name; }
     });
     const slot = buildSlot();
     ctx.mountNearEventsFull(slot, {});
     const clickFn = slot.__listeners.click;
     t.assert(typeof clickFn === 'function', 'click listener wired');
     clickFn({});
-    t.assert(opened === 'Celestial', 'globalOpenWidgetFullPanel("Celestial") invoked');
+    t.assert(opened === 'celestial', 'globalShowPanel("celestial") invoked (modal shared-modal route)');
   });
 
   await tester.group('selected event is highlighted in the list (tap-through contract)', (t) => {
@@ -172,6 +174,31 @@ function runModule(winGlobals) {
       const html = slot.__listEl._innerHTML;
       t.assert(html.indexOf('rgba(6,182,212,0.14)') === -1, 'no row carries the highlight background when nothing is selected');
       t.assert(html.indexOf('data-nef-row="Sunrise"') !== -1, 'rows still render with their data-nef-row keys');
+      resolve();
+    }, 5));
+  });
+
+  await tester.group('event rows dedupe the day label and carry calendar/reminder actions', (t) => {
+    const ctx = runModule({
+      API: { rpc() { return Promise.resolve({}); } },
+      cachedRpc(method) {
+        if (method === 'getCurrentWeather') {
+          return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+        }
+        return Promise.resolve({ events: [] });
+      }
+    });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, {});
+    return new Promise((resolve) => setTimeout(() => {
+      const html = slot.__listEl._innerHTML;
+      // Sunrise keeps its descriptive line (it carries best-light info)…
+      t.assert(html.indexOf('Morning sun rises') !== -1, 'sun rows keep their informative desc');
+      // …but a bare day label is never duplicated next to the day badge.
+      t.assert(!/In \d+ day/.test(html), 'no duplicated "In N days" day label under a row');
+      t.assert(html.indexOf('data-nef-ics="1"') !== -1, 'each row renders an Add to calendar button');
+      t.assert(html.indexOf('data-nef-remind="1"') !== -1, 'each row renders a Remind me button');
+      t.assert(html.indexOf('data-nef-idx=') !== -1, 'rows carry a stable data-nef-idx for action binding');
       resolve();
     }, 5));
   });
