@@ -211,6 +211,44 @@ group('buildJournalHtml: renders every day + escapes user content', (t) => {
     'journal report API exported');
 });
 
+group('buildJournalHtml: renders trip header extras (name/desc/photo/tags/pitch)', (t) => {
+  const payload = {
+    tripName: 'Sierra Loop',
+    desc: 'A three-day high route with exposed ridges.',
+    photo: 'https://images.unsplash.com/photo-abc?w=700',
+    tags: ['alpine', 'loop'],
+    pitch: { score: 88, wind: 6, rain: 10, temp: 25, depart: '2026-08-10T17:30' },
+    days: [{ title: 'Day 1', rows: [['Mood', 'Good']] }],
+  };
+  const html = PE.buildJournalHtml(payload);
+  assert(t, html.indexOf('Sierra Loop') > -1, 'trip name renders in the header');
+  assert(t, html.indexOf('A three-day high route with exposed ridges.') > -1, 'trip description renders');
+  assert(t, /<img class="report-photo" src="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo renders as an img with the URL');
+  assert(t, /Cover photo: <a href="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo link renders with rel noopener');
+  assert(t, html.indexOf('rel="noopener noreferrer"') > -1, 'cover link is noopener noreferrer');
+  assert(t, /#alpine/.test(html) && /#loop/.test(html), 'trip tags render');
+  assert(t, /Pitch &amp; Camp Comfort/.test(html), 'pitch & camp section renders');
+  assert(t, /88\/100/.test(html), 'pitch score renders');
+  assert(t, /2026-08-10T17:30/.test(html), 'best-depart renders');
+  assert(t, /25\u00B0C/.test(html), 'pitch temp renders with the degree sign');
+});
+
+group('buildJournalHtml: unsafe cover-photo URLs are dropped (no img injection)', (t) => {
+  const mk = (photo) => PE.buildJournalHtml({ tripName: 'T', photo, days: [{ title: 'D', rows: [] }] });
+  const safe = mk('https://img.example.com/x.jpg');
+  assert(t, /report-photo"/.test(safe), 'http(s) photo still renders');
+  const jsUrl = mk('javascript:alert(1)');
+  assert(t, jsUrl.indexOf('javascript:') === -1 && jsUrl.indexOf('report-photo"') === -1, 'javascript: URL never renders as img');
+  const dataUrl = mk('data:text/html;base64,PHNjcmlwdD4=');
+  assert(t, dataUrl.indexOf('report-photo"') === -1, 'data: URL never renders as img');
+  const protoLess = mk('//evil.example.com/x.png');
+  assert(t, protoLess.indexOf('report-photo"') === -1, 'protocol-less URL never renders as img');
+  const noPhoto = mk('');
+  assert(t, noPhoto.indexOf('<img class="report-photo"') === -1, 'empty photo renders no img at all');
+  const xssDesc = PE.buildJournalHtml({ tripName: 'T', desc: '<script>alert(1)</script>', days: [] });
+  assert(t, xssDesc.indexOf('<script>') === -1 && xssDesc.indexOf('&lt;script&gt;') > -1, 'description escaped');
+});
+
 group('openJournalPdf opens print window + calls print', (t) => {
   const { open, fakeWin } = makeOpenStub();
   const PEW = loadPrintExport({ units: UnitsMetric, open });

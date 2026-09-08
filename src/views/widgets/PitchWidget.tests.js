@@ -487,6 +487,29 @@ async function runTests() {
       'no hourly rows: 38° peak still heat-dings to 78 (got ' + JSON.stringify(scores) + ')');
   });
 
+  await tester.group('no duplicate collapse toggle in the header (WAM menu owns Collapse/Expand)', (t) => {
+    // User request: the pitch card rendered BOTH the BaseWidget collapse
+    // chevron (.widget-actions .widget-collapse-toggle) AND the WAM ⋯ menu
+    // toggle — duplicated chrome. The chevron must be gone from this widget
+    // only; the ⋯ menu keeps the Collapse/Expand action.
+    const src = mjsSrc;
+    t.assert(/collapsible\s*:\s*true/.test(src) === false,
+      'no collapsible:true option in the BaseWidget.header call (chevron not injected)');
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._innerHTML.indexOf('widget-collapse-toggle') === -1,
+      'mounted header renders NO .widget-collapse-toggle');
+    t.assert(slot._innerHTML.indexOf('w-title') > -1 && slot._innerHTML.indexOf('Pitch Guide') > -1,
+      'header title still renders');
+    t.assert(slot._innerHTML.indexOf('widget-action-btn') === -1,
+      'no widget-action-btn chrome remains in the pitch card');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }

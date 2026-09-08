@@ -1064,6 +1064,41 @@ async function runTests() {
       'notes:changed listener is wired while the panel is open');
   });
 
+  await tester.group('quick log became a card in the briefing column above My Notes (no tab)', (t) => {
+    // User request: atf-pane-quicklog was a second TAB hiding the journal
+    // quick-log behind a click; it is now a card in the Briefing pane,
+    // directly ABOVE the My Notes host. The Quick Log tab button is gone
+    // and the completion ring + moments + add-moment input render inline.
+    const journalState = JSON.stringify({
+      tripName: 'Sierra Loop',
+      activeDay: 'D0',
+      days: { D0: { moments: [{ icon: '📍', text: 'River crossing', time: '09:15' }] } },
+    });
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_journal': journalState,
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot._els['.atf-notes-host'] = { innerHTML: '' };
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-pane-quicklog') === -1,
+      'the quick-log TAB PANE is gone');
+    t.assert(html.indexOf('data-atf-tab="quicklog"') === -1,
+      'the Quick Log tab button is gone');
+    t.assert(html.indexOf('Quick Log') !== -1 && html.indexOf('Day Readiness') !== -1,
+      'quick-log card renders with the completion ring');
+    t.assert(html.indexOf('River crossing') !== -1 && html.indexOf('atf-ql-input') !== -1,
+      'moments + add-moment input render in the card');
+    t.assert(html.indexOf('atf-ql-open-journal') !== -1,
+      'Open Full Journal CTA still present in the card');
+    t.assert(html.indexOf('atf-notes-host') > html.indexOf('Quick Log'),
+      'quick-log card renders ABOVE the My Notes host');
+  });
+
   await tester.group('live conditions card: sun chips + hourly trip-window strip + notes host on ACTIVE trips', (t) => {
     // User request: the atf-widget must be useful on trail — the Live
     // Conditions card gains a daylight strip (real sunriseRaw/sunsetRaw) and

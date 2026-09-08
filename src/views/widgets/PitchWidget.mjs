@@ -650,11 +650,13 @@
     }
 
     var metaHtml = '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;' + (demoReason === 'api-key' ? 'cursor:pointer;' : '') + '"' + badgeCtaAttrs + '>' + badgeTxt + '</span>';
+    // No `collapsible` chevron (user request): the WAM ⋯ menu already owns
+    // the Collapse/Expand toggle, so a second collapse button in the header
+    // was duplicated chrome.
     var headerHtml = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {
       titleId: 'pitch-widget-title',
       metaHtml: metaHtml,
-      i18nKey: 'widget.title.pitchGuide',
-      collapsible: true
+      i18nKey: 'widget.title.pitchGuide'
     });
 
     if (!hasLiveData) {
