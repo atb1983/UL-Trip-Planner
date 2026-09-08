@@ -154,7 +154,7 @@ group('openTripReport opens print window + calls print', (t) => {
   const PEW = loadPrintExport({ units: UnitsMetric, open });
   const ok = PEW.openTripReport(liveMission);
   assert(t, ok === true, 'returns true when print window opens');
-  if (fakeWin.cb) fakeWin.cb(); // run the ready-state interval synchronously
+  if (fakeWin.cb) { fakeWin.cb(); fakeWin.cb(); } // ready-state beats (settle beat then fire)
   assert(t, fakeWin.printed === true, 'calls print() on the opened window');
 });
 
@@ -254,7 +254,7 @@ group('openJournalPdf opens print window + calls print', (t) => {
   const PEW = loadPrintExport({ units: UnitsMetric, open });
   const ok = PEW.openJournalPdf({ tripName: 'T', days: [{ title: 'Day 1', rows: [['Mood', 'Good']] }] });
   assert(t, ok === true, 'returns true when the print window opens');
-  if (fakeWin.cb) fakeWin.cb(); // run the ready-state interval synchronously
+  if (fakeWin.cb) { fakeWin.cb(); fakeWin.cb(); } // ready-state beats (settle beat then fire)
   assert(t, fakeWin.printed === true, 'calls print() on the opened window');
 });
 

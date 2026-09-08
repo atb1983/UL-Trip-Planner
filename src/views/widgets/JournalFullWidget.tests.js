@@ -370,17 +370,33 @@ async function runTests() {
     t.assert(html.indexOf('Trip Insight') !== -1, 'insights section renders');
     t.assert(html.indexOf('78/100') !== -1, 'trip insight shows the score');
     t.assert(html.indexOf('Heatwave midday') !== -1, 'trip insight lists the serious hazard');
-    // Forecast by Day: per-day predicted min/max + condition.
+    // Forecast by Day: per-day predicted min/max + condition with color
+    // grading + icons (user request). Each day renders two graded chips
+    // (low → high), a condition icon, and the actual/logged tag semantics.
     t.assert(html.indexOf('Forecast by Day') !== -1, 'forecast section renders');
-    t.assert(html.indexOf('4° → 19°') !== -1, 'day 1 forecast shows the min → max range');
-    t.assert(html.indexOf('6° → 17°') !== -1, 'day 2 forecast shows the min → max range');
+    t.assert(html.indexOf('jfc-day-row') !== -1, 'each forecast day is a structured row');
+    t.assert(html.indexOf('4°') !== -1 && html.indexOf('19°') !== -1 && html.indexOf('jfc-temp-arrow') !== -1,
+      'day 1 shows the graded 4° → 19° min/max range');
+    t.assert(html.indexOf('6°') !== -1 && html.indexOf('17°') !== -1,
+      'day 2 shows the graded 6° → 17° min/max range');
+    t.assert(html.indexOf('☀️') !== -1 && html.indexOf('Sunny') !== -1, 'day 1 condition carries the sunny icon');
+    t.assert(html.indexOf('☁️') !== -1 && html.indexOf('Cloudy') !== -1, 'day 2 condition carries the cloudy icon');
+    t.assert(html.indexOf('jfc-temp-chip') !== -1 && html.indexOf('style="color:rgb(') !== -1,
+      'temperature chips are colour-graded per degree');
     // Celestial Outlook: stored events render.
     t.assert(html.indexOf('Celestial Outlook') !== -1, 'celestial section renders when events are stored');
     t.assert(html.indexOf('Full Moon') !== -1, 'celestial section lists the stored event');
-    // Pitch Guide: the stored snapshot (score + recommended departure) renders.
+    // Pitch Guide: condensed two-line summary — score + best-depart chips on
+    // line one, weather factors in ONE chip row (user request).
     t.assert(html.indexOf('Pitch Guide') !== -1, 'pitch section renders');
-    t.assert(html.indexOf('88/100') !== -1, 'pitch section shows the stored pitch score');
-    t.assert(html.indexOf('Best depart') !== -1, 'pitch section shows the recommended departure row');
+    t.assert(html.indexOf('jfc-pitch-score') !== -1 && html.indexOf('/100') !== -1 && html.indexOf('88') !== -1,
+      'pitch summary shows the stored score chip');
+    t.assert(html.indexOf('Best depart') !== -1 && html.indexOf('jfc-pitch-depart') !== -1,
+      'pitch summary shows the recommended-departure chip');
+    t.assert(html.indexOf('jfc-cond-row') !== -1 && html.indexOf('jfc-cond-chip') !== -1,
+      'pitch weather factors are condensed to one chip row');
+    t.assert(html.indexOf('⛺ Pitch Score</span>') === -1 && html.indexOf('Pitch Score') === -1,
+      'the old separate pitch rows are gone (condensed summary)');
   });
 
   await tester.group('trip details audit: achievements + route waypoints + weather card render archived values', (t) => {

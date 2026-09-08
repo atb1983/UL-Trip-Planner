@@ -333,24 +333,41 @@
    * Returns true if a print window opened successfully.
    */
   // Write the report into the opened print window and trigger print once the
-  // document is laid out.
+  // document is fully laid out. The print dialog snapshots the page at the
+  // moment window.print() fires, so firing too early — before the DOM is
+  // complete, images are decoded, or fonts settle — is what produced the
+  // occasional BLANK PDF (user report, trip summary export). We wait for
+  // readyState 'complete', every <img> to finish decoding, plus one extra
+  // settle beat, capped so a slow asset can never hang the flow.
   function _writeAndPrint(w, html) {
     w.document.open();
     w.document.write(html);
     w.document.close();
-    // Wait for fonts/layout to settle before printing.
     var tries = 0;
+    var fired = false;
     var iv = w.setInterval(function () {
       tries++;
-      if (tries > 10) { if (w) w.clearInterval(iv); return; }
+      if (tries > 25) { _fire(); return; }
       try {
-        if (w.document.readyState === 'complete') {
-          w.clearInterval(iv);
-          w.focus();
-          w.print();
+        var doc = w.document;
+        if (!doc || doc.readyState !== 'complete') return;
+        var imgs = doc.images || [];
+        for (var i = 0; i < imgs.length; i++) {
+          if (imgs[i] && !imgs[i].complete) return; // still decoding
         }
-      } catch (_) { if (w) w.clearInterval(iv); }
-    }, 120);
+        // One extra beat after assets resolve so fonts/layout settle before
+        // the print snapshot is taken.
+        if (!doc.__printExportSettled) { doc.__printExportSettled = true; return; }
+        _fire();
+      } catch (_) { _fire(); }
+    }, 150);
+    function _fire() {
+      if (fired || !w) return;
+      fired = true;
+      try { w.clearInterval(iv); } catch (_) {}
+      try { w.focus(); } catch (_) {}
+      try { w.print(); } catch (_) {}
+    }
   }
 
   /**
