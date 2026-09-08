@@ -3407,8 +3407,30 @@ function _atBriefingT(key, fallback) {
     // canvas slot (slot-briefing-notes-at) is owned by the canonical
     // NotesWidget mount inside the Everything Else grid, so we never write
     // legacy markup there (would clobber the widget card).
+    // Briefing audit (user request): the Notes widget card and this side
+    // section render the SAME td_notes — with both on screen the data is
+    // duplicated. When the canonical Notes widget is actually visible in the
+    // AT grids, the side panel YIELDS to it (nothing renders here); the
+    // side copy only appears when the widget is hidden or disabled.
     var sideHost = document.getElementById('at-side-briefing-content');
-    if (sideHost) { sideHost.innerHTML = html; _wireBriefingNotesToggle(sideHost); _wireBriefingNoteExpand(sideHost); }
+    var notesWidgetVisible = false;
+    try {
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        var notesSlot = document.getElementById('slot-briefing-notes-at');
+        if (notesSlot && (!notesSlot.style || notesSlot.style.display !== 'none')) {
+          // The canonical Notes widget card carries the .nt-widget chrome
+          // root — only a REAL mounted card counts as covering the notes
+          // (an empty/never-mounted slot must not suppress the side copy).
+          var slotHtml = (typeof notesSlot.innerHTML === 'string') ? notesSlot.innerHTML : '';
+          notesWidgetVisible = slotHtml.indexOf('nt-widget') !== -1;
+        }
+      }
+    } catch (_) { /* best-effort */ }
+    if (sideHost && !notesWidgetVisible) {
+      sideHost.innerHTML = html;
+      _wireBriefingNotesToggle(sideHost);
+      _wireBriefingNoteExpand(sideHost);
+    }
     return html;
   }
 
