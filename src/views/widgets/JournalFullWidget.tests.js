@@ -621,6 +621,83 @@ async function runTests() {
       'live summary keeps the Edit affordances');
   });
 
+  await tester.group('Export Journal PDF payload carries the trip name/desc/photo/tags/pitch', (t) => {
+    // User request: the full-journal PDF export was missing the trip's own
+    // name, description, cover photo link, tags and the pitch & camp
+    // snapshot. The payload must map them from the archived trip (and the
+    // live journal state) so the print-export header can render them.
+    let captured = null;
+    const trip = {
+      title: 'Sierra Loop',
+      desc: 'A three-day high route with exposed ridges.',
+      photoUrl: 'https://images.unsplash.com/photo-abc?w=700',
+      tags: ['alpine'],
+      pitch: { score: 88, wind: 6, rain: 10, temp: 25, recommendedDeparture: '2026-08-10T17:30' },
+      days: {
+        D0: { mood: 'Great', notes: 'Summit day', moments: [{ icon: '📍', text: 'Top', time: '07:30' }], tags: ['ridge'] },
+        D1: { mood: 'Tired' },
+      },
+    };
+    const sb = buildSandbox({
+      localStorage: {},
+      globals: {
+        PrintExport: {
+          openJournalPdf: function (payload) { captured = payload; return true; },
+        },
+        globalShowToast: function () {},
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: trip });
+    // Historical Trip Details: the single Export PDF action routes through
+    // the shared full-journal feature with the archived trip attached.
+    slot._listeners['[data-jfs-action="export-pdf"]:click']();
+    t.assert(captured !== null, 'PrintExport.openJournalPdf was called with the payload');
+    if (captured) {
+      t.assert(captured.tripName === 'Sierra Loop',
+        'payload carries the trip name (got ' + captured.tripName + ')');
+      t.assert(captured.desc === 'A three-day high route with exposed ridges.',
+        'payload carries the trip description');
+      t.assert(captured.photo === 'https://images.unsplash.com/photo-abc?w=700',
+        'payload carries the cover photo link');
+      t.assert(Array.isArray(captured.tags) && captured.tags.indexOf('alpine') !== -1,
+        'payload carries trip-level tags');
+      t.assert(captured.pitch && captured.pitch.score === 88 && captured.pitch.depart === '2026-08-10T17:30',
+        'payload carries the pitch & camp snapshot (score + best depart)');
+      t.assert(captured.pitch.wind === 6 && captured.pitch.rain === 10 && captured.pitch.temp === 25,
+        'payload carries the pitch factors (wind/rain/temp)');
+      t.assert(captured.days.length === 2, 'payload maps both journal days');
+    }
+    // Live journal state fallback: tripName/tripDesc/tripPhotoUrl map too
+    // (the live summary's Export PDF routes through the same feature).
+    let capturedLive = null;
+    const sb2 = buildSandbox({
+      localStorage: {
+        td_active_trip_journal: JSON.stringify({
+          tripName: 'Evening Loop', tripDesc: 'Quick after-work loop', tripPhotoUrl: 'https://img.example.com/e.jpg',
+          activeDay: 'D0', days: { D0: { mood: 'Chill' } },
+        }),
+      },
+      globals: {
+        PrintExport: {
+          openJournalPdf: function (payload) { capturedLive = payload; return true; },
+        },
+        globalShowToast: function () {},
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2);
+    const slot2 = buildMockSlot();
+    sb2.window.mountJournalFull(slot2, { mode: 'summary' });
+    slot2._listeners['[data-jfs-action="export-pdf"]:click']();
+    t.assert(capturedLive && capturedLive.tripName === 'Evening Loop',
+      'live state maps tripName into the payload');
+    t.assert(capturedLive && capturedLive.desc === 'Quick after-work loop',
+      'live state maps tripDesc into the payload');
+    t.assert(capturedLive && capturedLive.photo === 'https://img.example.com/e.jpg',
+      'live state maps tripPhotoUrl into the payload');
+  });
+
   await tester.group('trip details: Export PDF + Delete Trip actions (history right panel)', (t) => {
     const trip = { name: 'Old Ridge', km: 9, elevationGain: 300, timestamp: 1700000000000, title: 'Old Ridge' };
     const history = JSON.stringify([trip]);

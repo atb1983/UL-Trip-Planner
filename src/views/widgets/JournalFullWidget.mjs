@@ -373,7 +373,9 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   var editExportBtn = slotEl.querySelector('#jf-export-btn');
   if (editExportBtn && editExportBtn.addEventListener) {
     editExportBtn.addEventListener('click', function () {
-      if (!_jfExportJournalPdf(state, null)) {
+      // Pass the archived trip through when present so the PDF header can
+      // carry its real name / description / cover photo / tags / pitch.
+      if (!_jfExportJournalPdf(state, props && (props.trip || props.tripObj || null))) {
         var text = _exportJournalTextFull(state, activeDayKey);
         _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
       }
@@ -1519,20 +1521,27 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   if (copyBtn && copyBtn.addEventListener) copyBtn.addEventListener('click', handleCopy);
   if (copyHeaderBtn && copyHeaderBtn.addEventListener) copyHeaderBtn.addEventListener('click', handleCopy);
 
-  // Export PDF — print-isolated summary via the browser's Save-as-PDF.
-  // Available for every summary state (live summary, archived Trip Details,
-  // finish preview): the print CSS isolates the summary card either way.
+  // Export PDF — the SINGLE export path for every summary state (live
+  // summary, archived Trip Details, finish preview). Routes through the
+  // shared full-journal print feature so the document carries EVERYTHING
+  // the user entered: trip name, description, cover photo link, tags and
+  // the pitch & camp snapshot (user request) plus all days/moments/notes.
+  // Falls back to printing the visible summary card when the shared
+  // feature isn't available.
   var pdfBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="export-pdf"]') : null;
   if (pdfBtn && pdfBtn.addEventListener) {
     pdfBtn.addEventListener('click', function () {
-      try { window.print(); } catch (_) {}
-      // Confirmation feedback so the tap isn't silent (the actual PDF save
-      // happens in the browser's print dialog).
-      try {
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
-        }
-      } catch (_) {}
+      var exported = _jfExportJournalPdf(state, trip);
+      if (!exported) {
+        try { window.print(); } catch (_) {}
+        // Confirmation feedback so the tap isn't silent (the actual PDF save
+        // happens in the browser's print dialog).
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info');
+          }
+        } catch (_) {}
+      }
     });
   }
 
@@ -1849,7 +1858,9 @@ function mountJournalFull(slotEl, props) {
     var exportBtn = slotEl.querySelector('#jf-export-btn');
     if (exportBtn && exportBtn.addEventListener) {
       exportBtn.addEventListener('click', function () {
-        if (!_jfExportJournalPdf(state, null)) {
+        // Pass the archived trip through when present so the PDF header can
+        // carry its real name / description / cover photo / tags / pitch.
+        if (!_jfExportJournalPdf(state, trip)) {
           var text = _exportJournalTextFull(state, activeDayKey);
           _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
         }
@@ -1874,14 +1885,41 @@ function _jfJournalDayTitle(key) {
 function _jfJournalPdfPayload(state, trip) {
   var daysSrc = null;
   var nameSrc = '';
+  var mp = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : (trip || {});
   if (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
     daysSrc = trip.days;
-    nameSrc = String(trip.name || trip.title || trip.activity || trip.locationName || '');
+    // Archived entries store the user's name in title/name (journal tripName
+    // wins at archive time); fall back to activity / place label.
+    nameSrc = String(trip.title || trip.name || trip.activity || trip.locationName || mp.activity || '');
   } else if (state && state.days && typeof state.days === 'object') {
     daysSrc = state.days;
     nameSrc = String((state && state.tripName) || '');
   }
-  var tripName = nameSrc || (state && state.tripName) || 'Trip Journal';
+  // Trip-level metadata for the PDF header (user request): the real trip
+  // name, its description, the cover photo link, trip tags, and the pitch &
+  // camp snapshot (archived trip.pitch / missionParams.pitch — score +
+  // factors + recommended departure). Live journal state carries
+  // tripName/tripDesc/tripPhotoUrl; per-day tags are aggregated when no
+  // trip-level tag list exists.
+  var tripName = nameSrc || (state && state.tripName) || (trip && (trip.title || trip.name || trip.activity)) || 'Trip Journal';
+  var tripDesc = (trip && (trip.desc || trip.description)) || (state && state.tripDesc) || '';
+  var tripPhoto = (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || (state && state.tripPhotoUrl) || '';
+  var tripTags = [];
+  if (trip && Array.isArray(trip.tags)) tripTags = trip.tags.slice();
+  if (state && Array.isArray(state.tripTags)) tripTags = tripTags.concat(state.tripTags);
+  var pitchSnap = (trip && trip.pitch && typeof trip.pitch === 'object') ? trip.pitch
+    : (mp.pitch && typeof mp.pitch === 'object' ? mp.pitch : null);
+  var pitch = null;
+  if (pitchSnap) {
+    var pScore = (typeof pitchSnap.score === 'number') ? pitchSnap.score : null;
+    var pTmp = (typeof pitchSnap.temp === 'number') ? pitchSnap.temp : null;
+    var pWind = (typeof pitchSnap.wind === 'number') ? pitchSnap.wind : null;
+    var pRain = (typeof pitchSnap.rain === 'number') ? pitchSnap.rain : null;
+    var pDepart = pitchSnap.recommendedDeparture || pitchSnap.bestDeparture || null;
+    if (pScore != null || pTmp != null || pWind != null || pRain != null || pDepart) {
+      pitch = { score: pScore, temp: pTmp, wind: pWind, rain: pRain, depart: pDepart };
+    }
+  }
   var keys = [];
   if (daysSrc) {
     keys = Object.keys(daysSrc);
@@ -1955,10 +1993,27 @@ function _jfJournalPdfPayload(state, trip) {
       extraNotes: extraNotes
     });
   }
+  // Aggregate unique per-day tags when no trip-level tag list exists, so
+  // the PDF header still shows the tags the user applied across days.
+  var allTags = tripTags.slice();
+  if (!allTags.length) {
+    var seen = {};
+    for (var ti = 0; ti < days.length; ti++) {
+      var dTags = days[ti].tags || [];
+      for (var tj = 0; tj < dTags.length; tj++) {
+        var tg = String(dTags[tj]).trim();
+        if (tg && !seen[tg]) { seen[tg] = true; allTags.push(tg); }
+      }
+    }
+  }
   return {
     tripName: tripName,
     sub: days.length + ' day' + (days.length === 1 ? '' : 's'),
-    days: days
+    days: days,
+    desc: tripDesc,
+    photo: tripPhoto,
+    tags: allTags,
+    pitch: pitch
   };
 }
 

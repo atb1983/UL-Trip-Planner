@@ -410,7 +410,18 @@
       '.moment-list li { padding: 3px 0; border-bottom: 1px dashed #eef2f7; font-size: 12.5px; color: #1e293b; }',
       '.day-note { margin: 10px 0 0; padding: 10px 14px; background: #f8fafc; border-left: 4px solid #0f766e; border-radius: 0 8px 8px 0; font-size: 12.5px; color: #334155; white-space: pre-wrap; }',
       '.day-note-sub { border-left-color: #0284c7; font-size: 12px; margin-top: 6px; }',
-      '.tagrow { margin-top: 8px; }'
+      '.tagrow { margin-top: 8px; }',
+      // Trip header extras (user request): the PDF header carries the real
+      // trip name, description, cover photo link, tags and pitch snapshot.
+      '.report-photo { border-radius: 10px; margin: 0 0 12px; max-width: 100%; max-height: 220px; height: auto; object-fit: cover; border: 1px solid rgba(255,255,255,0.18); }',
+      '.report-photo-url { font-size: 10.5px; color: #94a3b8; word-break: break-all; margin: 4px 0 0; }',
+      '.report-photo-url a { color: #7dd3fc; }',
+      '.report-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: #e2e8f0; max-width: 72ch; white-space: pre-wrap; }',
+      '.pitchblock { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.32); }',
+      '.pitchblock .pitch-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #6ee7b7; font-weight: 800; margin-bottom: 6px; }',
+      '.pitchblock table.kv td { border-bottom-color: rgba(255,255,255,0.08); }',
+      '.pitchblock table.kv td.lbl { color: #a5b4fc; }',
+      '.pitchblock table.kv td.val { color: #f1f5f9; }'
     ].join('\n');
   }
 
@@ -419,11 +430,52 @@
    * display-ready payload: { tripName, sub, days: [{ title, meta, rows,
    * notes, moments, tags }] }. Escapes all user-controlled content.
    */
+  // Only http(s) URLs may be rendered as an <img> src / href — anything
+  // else (javascript:, data:, file:, protocol-less) is dropped (AGENTS §3.6
+  // output boundaries: validate URL protocols on user-controlled values).
+  // Regex check keeps the module dependency-free for the vm test harness.
+  function _safeHttpUrl(url) {
+    if (typeof url !== 'string') return '';
+    var s = url.trim();
+    if (!s) return '';
+    return /^https?:\/\//i.test(s) ? s : '';
+  }
+
   function buildJournalHtml(journal) {
     var j = journal || {};
     var days = Array.isArray(j.days) ? j.days : [];
     var title = _esc(j.tripName || _gt('print.journal.title', 'Trip Journal'));
     var sub = _esc(j.sub || '');
+    // Trip header extras (user request): cover photo (validated http(s)
+    // link, rendered as <img> + the URL), description, tags, and the pitch
+    // & camp comfort snapshot. Everything user-derived is escaped.
+    var heroPhoto = '';
+    var photoUrl = _safeHttpUrl(j.photo);
+    if (photoUrl) {
+      heroPhoto = '<img class="report-photo" src="' + _esc(photoUrl) + '" alt="' + _esc(j.tripName || 'Trip cover photo') + '" />' +
+        '<div class="report-photo-url">' + _gt('print.journal.cover', 'Cover photo') + ': <a href="' + _esc(photoUrl) + '" rel="noopener noreferrer" target="_blank">' + _esc(photoUrl) + '</a></div>';
+    }
+    var heroDesc = (j.desc && String(j.desc).trim()) ? '<div class="report-desc">' + _esc(String(j.desc)) + '</div>' : '';
+    var heroTags = '';
+    if (Array.isArray(j.tags) && j.tags.length) {
+      heroTags = '<div class="tagrow" style="margin-top:10px;">' + j.tags.map(function (t) {
+        return '<span class="tag">#' + _esc(String(t)) + '</span>';
+      }).join(' ') + '</div>';
+    }
+    var heroPitch = '';
+    var p = j.pitch;
+    if (p && (p.score != null || p.depart || p.wind != null || p.rain != null || p.temp != null)) {
+      var pitchRows = [];
+      if (p.score != null) pitchRows.push(['Pitch score', String(p.score) + '/100']);
+      if (p.depart) pitchRows.push(['Best depart', String(p.depart)]);
+      if (p.wind != null) pitchRows.push(['Wind', String(p.wind) + ' km/h']);
+      if (p.rain != null) pitchRows.push(['Rain', String(p.rain) + '%']);
+      if (p.temp != null) pitchRows.push(['Temp', String(p.temp) + '\u00B0C']);
+      heroPitch = '<div class="pitchblock"><div class="pitch-title">\u26FA Pitch &amp; Camp Comfort</div>' +
+        '<table class="kv">' + pitchRows.map(function (r) {
+          return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
+        }).join('') + '</table></div>';
+    }
     var dayHtml = days.map(function (day) {
       var rowsHtml = '';
       if (day && Array.isArray(day.rows)) {
@@ -477,8 +529,10 @@
       '<div class="report">',
       '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero">',
+      heroPhoto,
       (sub ? '<div class="meta">' + sub + '</div>' : '<div class="meta">' + _gt('print.journal.sub', 'JOURNAL') + '</div>'),
       '<h1>' + title + '</h1>',
+      heroDesc, heroTags, heroPitch,
       '</div>',
       dayHtml || '<p>No journal entries to export yet.</p>',
       '</div><\/body><\/html>'
