@@ -877,6 +877,24 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
   rowState.keys[0]({ key: ' ', stopPropagation: function () {}, preventDefault: function () {} });
   tester.assert(rowState.expanded === true && rowState.aria === 'true',
     'Space key expands the note (keyboard support)');
+
+  // Briefing audit (user request): the canonical Notes widget card and this
+  // side section render the SAME td_notes — with both visible the data is
+  // duplicated. When the Notes widget card is actually mounted in the
+  // Everything Else grid, the side panel YIELDS (no notes markup); it only
+  // renders when the widget is absent/hidden.
+  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
+  const notesSlotStub = h.sandbox.document.getElementById('slot-briefing-notes-at');
+  const sideStub = h.sandbox.document.getElementById('at-side-briefing-content');
+  notesSlotStub.innerHTML = '<div class="widget nt-widget"><span class="w-title">My Notes</span></div>';
+  sideStub.innerHTML = '';
+  h.sandbox.window.atHydrateBriefingNotes();
+  tester.assert(sideStub.innerHTML.indexOf('at-brief-notes') === -1,
+    'mounted Notes widget card suppresses the duplicate side-panel notes');
+  notesSlotStub.innerHTML = '';
+  h.sandbox.window.atHydrateBriefingNotes();
+  tester.assert(sideStub.innerHTML.indexOf('at-brief-notes') !== -1,
+    'empty slot → side-panel notes render as the fallback');
 });
 
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
