@@ -57,7 +57,7 @@ const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), '
 
 // Interactive selector used by BaseWidget._headerInteractive (keep in sync
 // with BaseWidget.mjs if that list ever changes).
-const INTERACTIVE_SEL = 'button, a, input, select, textarea, label, .wam-trigger, [role="button"], [role="switch"], [role="menuitem"], .widget-collapse-toggle, [data-gp-action]';
+const INTERACTIVE_SEL = 'button, a, input, select, textarea, label, .wam-trigger, .wam-menu, [role="button"], [role="switch"], [role="menuitem"], .widget-collapse-toggle, [data-gp-action]';
 
 function makeFakeEl(opts) {
   opts = opts || {};
@@ -250,6 +250,36 @@ async function runTests() {
     t.assert(h.calls.stateChanges.length === 0, 'interactive header control does NOT toggle collapse');
     t.assert(h.calls.openFull === 0, 'slot open-full handler still skips the interactive control');
     t.assert(res.stopped === false, 'interactive control click is NOT swallowed (its own handler may act)');
+  });
+
+  await tester.group('⋯ action-menu popover clicks never collapse the widget', async (t) => {
+    // Regression (2026-09): the ⋯ menu is positioned INSIDE .w-h (its
+    // containing block), so clicking the popover's background/padding
+    // between items used to match the header tap and toggle the widget —
+    // "I clicked a menu option but the widget body reacted instead". The
+    // whole popover must be treated as an interactive control: no collapse,
+    // no open-full, and propagation must NOT be swallowed so the menu's own
+    // handlers keep owning the click.
+    const h = buildHarness();
+    h.loadWidget();
+    // The .wam-menu div itself (a click on the 4px padding / gutter).
+    const menuBg = makeFakeEl({ classes: ['wam-menu'], parent: h.els.header, interactive: true });
+    const resBg = h.dispatchClick(menuBg);
+    t.assert(h.calls.stateChanges.length === 0,
+      'menu popover background click does NOT toggle the widget collapse');
+    t.assert(h.calls.openFull === 0,
+      'menu popover background click does NOT open the full panel');
+    t.assert(resBg.stopped === false,
+      'menu popover click is NOT swallowed (the WAM menu handlers keep owning it)');
+
+    // A menu ITEM (role=menuitem button) — already interactive — stays safe.
+    const menuItem = makeFakeEl({ classes: ['wam-item'], parent: menuBg, interactive: true, attrs: { 'data-wam-action': 'toggle' } });
+    h.calls.stateChanges.length = 0;
+    const resItem = h.dispatchClick(menuItem);
+    t.assert(h.calls.stateChanges.length === 0,
+      'menu item click does NOT toggle the widget via the header delegate');
+    t.assert(resItem.stopped === false,
+      'menu item click is NOT swallowed (the WAM onMenuClick handler may act)');
   });
 
   await tester.group('body taps still open the full panel (unchanged behavior)', async (t) => {

@@ -241,8 +241,28 @@
   function _parseStamp(raw) {
     if (!raw) return null;
     try {
-      var d = new Date(isNaN(Number(raw)) ? raw : Number(raw));
-      return isNaN(d.getTime()) ? null : d;
+      // Epoch ms OR the legacy en-GB locale string ("DD/MM/YYYY HH:MM" —
+      // the retired globalExecuteMissionReady writer). Legacy locale strings
+      // must be parsed DAY-FIRST or a US-locale browser reads "06/09/2026"
+      // as June 9 and the timeline shows a wildly wrong elapsed (user
+      // report: "Started 30d 0h 0m" after a server restart).
+      // ActiveTripView's boot heal rewrites legacy stamps to epoch ms; this
+      // is the defensive fallback for already-archived trips.
+      var s = String(raw).trim();
+      if (s === '') return null;
+      if (/^\d+$/.test(s)) {
+        var n = Number(s);
+        if (!isFinite(n)) return null;
+        var nd = new Date(n);
+        return isNaN(nd.getTime()) ? null : nd;
+      }
+      var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+      if (m) {
+        var d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+        return isNaN(d.getTime()) ? null : d;
+      }
+      var parsed = new Date(s);
+      return isNaN(parsed.getTime()) ? null : parsed;
     } catch (_) { return null; }
   }
 

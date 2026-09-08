@@ -80,14 +80,30 @@
     return (distKm / hours).toFixed(1) + ' km/h';
   }
 
-  // Epoch ms OR locale string — the deploy stamp is stored as a string of
-  // epoch ms (String(Date.now())), which new Date(str) cannot parse on its
-  // own (Date.parse("1712345678901") → NaN).
+  // Epoch ms OR the legacy en-GB locale string ("DD/MM/YYYY HH:MM" — the
+  // retired globalExecuteMissionReady writer). The deploy stamp is stored as
+  // epoch ms (String(Date.now())) which new Date(str) cannot parse on its
+  // own (Date.parse("1712345678901") → NaN); legacy locale strings must be
+  // parsed DAY-FIRST or a US-locale browser reads "06/09/2026" as June 9
+  // and the clock shows a wildly wrong elapsed (user report: "Started 30d
+  // 0h 0m" after a server restart). ActiveTripView's boot heal rewrites
+  // legacy stamps to epoch ms; this parser is the defensive fallback.
   function toMs(raw) {
     if (raw == null) return null;
     try {
-      var d = new Date(isNaN(Number(raw)) ? raw : Number(raw));
-      return isNaN(d.getTime()) ? null : d.getTime();
+      var s = String(raw).trim();
+      if (s === '') return null;
+      if (/^\d+$/.test(s)) {
+        var n = Number(s);
+        return isFinite(n) ? n : null;
+      }
+      var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+      if (m) {
+        var d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+        return isNaN(d.getTime()) ? null : d.getTime();
+      }
+      var parsed = new Date(s);
+      return isNaN(parsed.getTime()) ? null : parsed.getTime();
     } catch (_) {}
     return null;
   }

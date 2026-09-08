@@ -538,6 +538,72 @@ async function runTests() {
       'golden-hour windows parse sun times via _parseTime (no raw new Date)');
   }
 
+  // Behavioral regression (2026-09): clicking the card BODY opens the
+  // NearEventsFull inspector panel on the right via the shared
+  // globalOpenWidgetFullPanel resolver, passing the currently-shown hero
+  // event as `selected` so the full panel highlights it.
+  {
+    var homeLoc2 = { lat: 40.41, lon: -3.70, name: 'Madrid' };
+    let opened = null;
+    const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb2.sandbox.window.appDataStore = {
+      getHomeLocation: function () { return homeLoc2; }
+    };
+    sb2.sandbox.window.API = { rpc: function () {} };
+    sb2.sandbox.window.cachedRpc = function (method) {
+      if (method === 'getCurrentWeather') {
+        return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+      }
+      return Promise.resolve({ events: [] });
+    };
+    sb2.sandbox.window.cachedRpc.getCachePolicies = function () {
+      return { getCurrentWeather: { ttl: 21600 }, getAstroEventsData: { ttl: 43200 } };
+    };
+    sb2.sandbox.window.globalOpenWidgetFullPanel = function (name, props) {
+      opened = { name: name, props: props || {} };
+      return true;
+    };
+    // Rotation timer stub — the module guards on typeof window.setInterval
+    // being a function; a fake id keeps the interval from ever firing.
+    sb2.sandbox.window.setInterval = function () { return 0; };
+    sb2.sandbox.window.clearInterval = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+
+    function tick2() { return new Promise(function (res) { setTimeout(res, 5); }); }
+
+    // Slot mock with a hero element that records its listeners (the hero
+    // click handler wires only when querySelector('.ne-hero') resolves).
+    const slot2 = buildMockSlot();
+    const heroListeners = {};
+    const hero = {
+      setAttribute: function () {},
+      querySelector: function (sel) { if (sel === '.ne-medal') return { textContent: '' }; return null; },
+      getBoundingClientRect: function () { return { left: 0, top: 0, width: 120, height: 70 }; },
+      addEventListener: function (type, fn) { heroListeners[type] = fn; },
+      closest: function () { return null; }
+    };
+    const origQuery = slot2.querySelector;
+    slot2.querySelector = function (sel) {
+      if (sel === '.ne-hero') return hero;
+      return origQuery.call(this, sel);
+    };
+    slot2.__neListeners = [];
+
+    sb2.sandbox.window.mountNearEventsWidget(slot2);
+    await tick2();
+
+    const heroClick = heroListeners.click;
+    assert(typeof heroClick === 'function', 'hero click handler is wired after the async render');
+    heroClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
+    assert(opened !== null && opened.name === 'NearEvents',
+      'card body click opens the NearEvents full panel via globalOpenWidgetFullPanel');
+    assert(opened !== null && typeof opened.props.selected === 'string' && opened.props.selected !== '',
+      'the currently-shown hero event name is passed as the selected prop');
+    assert(slot2._neEvents && slot2._neEvents.length > 0 &&
+      opened.props.selected === slot2._neEvents[slot2._neRotationIndex % slot2._neEvents.length].name,
+      'selected matches the event currently shown in the hero (rotation index)');
+  }
+
   console.log('\nNearEventsWidget.mjs: static source check (no ESM, window-attached)');
   console.log('mount renders widget markup');
   console.log('unmount clears the slot');

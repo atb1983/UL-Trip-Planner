@@ -320,4 +320,26 @@ function makeSandbox(store, catalogue) {
     'saveOrder triggers server sync for td_widget_order');
 }
 
+// ── 12. Every dashboard grid slot is canonical (save/load round-trip) ──
+// Regression (2026-09): slot-trip-dialer + slot-notes were real dashboard
+// slots (catalogue + DW_ALL_SLOTS) but missing from CANONICAL_IDS — so
+// WidgetPersistence dropped them on BOTH save and load, meaning the ⋯
+// menu's Hide action and the Widgets-panel dash toggle silently no-op'd
+// for those widgets (the arrange never saw the override).
+{
+  const store = makeStore();
+  const win = makeSandbox(store, []);
+
+  for (const slotId of ['slot-trip-dialer', 'slot-notes']) {
+    assert(win.WidgetIds.isCanonicalId(slotId), slotId + ' is a canonical dashboard slot');
+    win.WidgetPersistence.save({ [slotId]: false });
+    const afterSave = JSON.parse(store.getItem('td_widget_visibility'));
+    assert(afterSave[slotId] === false, slotId + ' survives the save round-trip');
+    const vis = win.WidgetPersistence.load();
+    assert(vis[slotId] === false, slotId + ' survives the load round-trip (arrange sees the hide)');
+    win.WidgetPersistence.save({ [slotId]: true });
+    assert(win.WidgetPersistence.load()[slotId] === true, slotId + ' can be re-shown');
+  }
+}
+
 console.log('ids.tests.js: canonical WidgetPersistence adapter contracts passed');

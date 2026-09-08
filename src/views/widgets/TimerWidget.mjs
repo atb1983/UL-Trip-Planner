@@ -155,13 +155,38 @@
     return (distKm / hours).toFixed(1) + ' km/h';
   }
 
+  // Parse the mission stamps as epoch ms OR the legacy en-GB locale string
+  // ("DD/MM/YYYY HH:MM" — the retired globalExecuteMissionReady writer).
+  // Legacy locale strings must be parsed DAY-FIRST or a US-locale browser
+  // reads "06/09/2026" as June 9 and the clock shows a wildly wrong elapsed
+  // (user report: "Started 30d 0h 0m" after a server restart).
+  // ActiveTripView's boot heal rewrites legacy stamps to epoch ms; this is
+  // the defensive fallback for direct/mid-session reads.
+  function parseStampMs(raw) {
+    if (!raw) return null;
+    try {
+      var s = String(raw).trim();
+      if (s === '') return null;
+      if (/^\d+$/.test(s)) {
+        var n = Number(s);
+        return isFinite(n) ? n : null;
+      }
+      var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+      if (m) {
+        var d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+        return isNaN(d.getTime()) ? null : d.getTime();
+      }
+      var parsed = new Date(s);
+      return isNaN(parsed.getTime()) ? null : parsed.getTime();
+    } catch (_) {}
+    return null;
+  }
+
   function readDeployedMs() {
     try {
       var raw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
         (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
-      if (!raw) return null;
-      var d = new Date(isNaN(Number(raw)) ? raw : Number(raw));
-      return isNaN(d.getTime()) ? null : d.getTime();
+      return parseStampMs(raw);
     } catch (_) {}
     return null;
   }
@@ -170,9 +195,7 @@
     try {
       var raw = (typeof window !== 'undefined' && window.mission_completed_at) ||
         (window.localStorage && window.localStorage.getItem('mission_completed_at'));
-      if (!raw) return null;
-      var d = new Date(isNaN(Number(raw)) ? raw : Number(raw));
-      return isNaN(d.getTime()) ? null : d.getTime();
+      return parseStampMs(raw);
     } catch (_) {}
     return null;
   }

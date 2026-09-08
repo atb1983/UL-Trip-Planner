@@ -41,9 +41,20 @@
           '<div style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:6px;">Observation targets</div>' +
           '<div id="nef-obs-list" style="display:flex;flex-direction:column;gap:6px;"></div>' +
         '</div>' +
+        '<button type="button" id="nef-open-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:9px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);border-radius:10px;color:var(--accent,#06b6d4);font-family:\'Inter\',sans-serif;font-size:10.5px;font-weight:800;letter-spacing:0.4px;cursor:pointer;transition:background .15s ease;" aria-label="Open full celestial outlook">🔭 ' + _esc(_t('widget.nearEvents.openCelestial', 'Open Celestial Outlook')) + ' →</button>' +
       '</div>';
 
     slotEl.innerHTML = html;
+
+    // Open the full Celestial Outlook panel (shared resolver route).
+    var openCelestialBtn = slotEl.querySelector ? slotEl.querySelector('#nef-open-celestial') : null;
+    if (openCelestialBtn && openCelestialBtn.addEventListener) {
+      openCelestialBtn.addEventListener('click', function () {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+          try { window.globalOpenWidgetFullPanel('Celestial'); } catch (_) {}
+        }
+      });
+    }
 
     var events = [];
     var now = new Date();

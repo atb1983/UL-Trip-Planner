@@ -176,7 +176,20 @@
     } catch (_) { return []; }
   }
 
-  function getPlaces() {
+  // getPlaces(opts) — optional per-source plugin gates (user request 2026-09:
+  // surfaces must not show ideas owned by plugins that are unavailable).
+  //   opts.gates = { discovery, locations, map }
+  // Defaults to ALL sources on, so the compact widget's existing call sites
+  // are unchanged; the Inspiration Full panel passes the live plugin gates.
+  //   - favourites (appDataStore + td_favourite_places) → `locations`
+  //   - td_discovery_places → `discovery`
+  //   - td_saved_places → `map`
+  function getPlaces(opts) {
+    opts = opts || {};
+    var gates = opts.gates || {};
+    var gDiscovery = gates.discovery !== false;
+    var gLocations = gates.locations !== false;
+    var gMap = gates.map !== false;
     var merged = [];
     var seen = {};
     var source;
@@ -223,15 +236,15 @@
     }
     // Priority: appDataStore (canonical) > td_favourite_places > td_discovery_places > td_saved_places.
     try {
-      if (typeof window !== 'undefined' && window.appDataStore &&
+      if (gLocations && typeof window !== 'undefined' && window.appDataStore &&
           typeof window.appDataStore.getFavourites === 'function') {
         source = window.appDataStore.getFavourites();
         if (Array.isArray(source) && source.length > 0) pushAll(source);
       }
     } catch (_) {}
-    pushAll(_readPlacesByKey('td_favourite_places'));
-    pushAll(_readPlacesByKey('td_discovery_places'), 30);
-    pushAll(_readPlacesByKey('td_saved_places'));
+    if (gLocations) pushAll(_readPlacesByKey('td_favourite_places'));
+    if (gDiscovery) pushAll(_readPlacesByKey('td_discovery_places'), 30);
+    if (gMap) pushAll(_readPlacesByKey('td_saved_places'));
     return merged;
   }
 
@@ -824,4 +837,15 @@
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountInspirationWidget, refreshInspirationWidget, unmountInspirationWidget };
+// getPlaces/pickFeatured/formatPlace are exported for the Inspiration Full panel
+// so both surfaces render the SAME real favourites/discovery data.
+export {
+  mountInspirationWidget,
+  refreshInspirationWidget,
+  unmountInspirationWidget,
+  getPlaces,
+  pickFeatured,
+  formatPlace,
+  getSavedRoutes,
+  formatRoute
+};

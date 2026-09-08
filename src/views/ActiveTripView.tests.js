@@ -7763,6 +7763,144 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     }
   });
 
+// ─── Group 31-B: deploy-stamp canonicalization (legacy locale-string heal) ─
+// Root cause (user report: an active trip read "Started 30d 0h 0m" after a
+// server restart): legacy writers (retired globalExecuteMissionReady + the
+// atSyncMissionLockState creation fallback) stored mission_deployed_at as an
+// en-GB locale string ("06/09/2026 14:02"). new Date(string) is
+// LOCALE-DEPENDENT — a US-locale browser parses "06/09/2026" as June 9 and
+// every timer computes a wildly wrong elapsed after a reload. The heal
+// rewrites parseable legacy strings to canonical epoch ms at boot so every
+// consumer (hero timer, elapsed, timer widgets, completed-trip summary)
+// sees an unambiguous number; unparseable stamps are preserved verbatim
+// (the trip stays active; surfaces show the honest fallback).
+
+tester.group('Group 31-B — atParseDeployStamp handles epoch ms + legacy en-GB locale strings, atCanonicalizeDeployStamps self-heals storage', function () {
+  var fs = require('fs');
+  var path = require('path');
+  var src = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+
+  // (a) Both helpers exist.
+  tester.assert(/function\s+atParseDeployStamp\s*\(\s*raw\s*\)/.test(src), 'atParseDeployStamp(raw) function declaration exists');
+  tester.assert(/function\s+atCanonicalizeDeployStamps\s*\(\s*\)/.test(src), 'atCanonicalizeDeployStamps() function declaration exists');
+
+  // (b) Boot + sync wiring: the heal runs from atInit (every boot, dashboard
+  // sessions included) and from the top of atSyncMissionLockState (before
+  // the reload-safe guard) so no surface can read a legacy stamp.
+  tester.assert(/atCanonicalizeDeployStamps\s*\(\s*\)/.test(src),
+    'atCanonicalizeDeployStamps() is called somewhere in the module');
+  var initSrc = src.match(/function\s+atInit\s*\(\s*\)\s*\{([\s\S]*?)\n\}/);
+  tester.assert(initSrc && /atCanonicalizeDeployStamps\s*\(\s*\)/.test(initSrc[1]),
+    'atInit calls atCanonicalizeDeployStamps() (boot heal on every surface)');
+  var syncSrc = src.match(/function\s+atSyncMissionLockState\s*\(\s*mode\s*\)\s*\{([\s\S]*?)\n\}/);
+  tester.assert(syncSrc && /atCanonicalizeDeployStamps\s*\(\s*\)/.test(syncSrc[1]),
+    'atSyncMissionLockState calls atCanonicalizeDeployStamps() before the deployed branch');
+
+  // (c) Runtime sandbox — extract + execute both helpers standalone.
+  var vm = require('vm');
+  function extractFn(name) {
+    var re = new RegExp('function\\s+' + name + '\\s*\\([\\s\\S]*?\\n\\}');
+    var m = src.match(re);
+    return m ? m[0] : null;
+  }
+  var parseSrc = extractFn('atParseDeployStamp');
+  var healSrc = extractFn('atCanonicalizeDeployStamps');
+  tester.assert(parseSrc && healSrc, 'extracted both helper functions');
+  if (parseSrc && healSrc) {
+    var sandbox = (function () {
+      var store = {};
+      return {
+        localStorage: {
+          getItem: function (k) { return k in store ? store[k] : null; },
+          setItem: function (k, v) { store[k] = String(v); },
+          removeItem: function (k) { delete store[k]; }
+        },
+        console: { warn: function () {}, error: function () {} },
+        Date: Date,
+        JSON: JSON,
+        String: String,
+        Number: Number,
+        isFinite: isFinite,
+        isNaN: isNaN,
+        parseInt: parseInt,
+        parseFloat: parseFloat,
+        RegExp: RegExp,
+        Error: Error,
+        lastApiResult: null
+      };
+    })();
+    vm.createContext(sandbox);
+    vm.runInContext(
+      'var window = globalThis;\n' + parseSrc + '\n' + healSrc +
+      '\n;globalThis.atParseDeployStamp = atParseDeployStamp;' +
+      '\n;globalThis.atCanonicalizeDeployStamps = atCanonicalizeDeployStamps;' +
+      '\n;var AT_CONFIRM_STATE_KEY = \'td_active_trip_confirm_state\';',
+      sandbox
+    );
+
+    // Parser: epoch ms string → the same ms.
+    var epochMs = Date.now() - 2 * 86400000;
+    tester.assert(sandbox.atParseDeployStamp(String(epochMs)) === epochMs, 'epoch-ms string parses to itself');
+    // Parser: legacy en-GB locale string "DD/MM/YYYY HH:MM" → day-first
+    // (Sep 6, NOT June 9 in a US-locale browser).
+    var legacyMs = sandbox.atParseDeployStamp('06/09/2026 14:02');
+    var legacyDate = new Date(legacyMs);
+    tester.assert(legacyMs != null && legacyDate.getMonth() === 8 && legacyDate.getDate() === 6 && legacyDate.getFullYear() === 2026,
+      'legacy en-GB string parses DAY-FIRST as Sep 6 2026 (got ' + (legacyDate ? legacyDate.toString() : legacyMs) + ')');
+    tester.assert(legacyDate.getHours() === 14 && legacyDate.getMinutes() === 2, 'legacy string keeps the HH:MM time part');
+    // Parser: date-only legacy string (no time part) still resolves.
+    var dateOnly = sandbox.atParseDeployStamp('07/08/2026');
+    var dateOnlyD = new Date(dateOnly);
+    tester.assert(dateOnly != null && dateOnlyD.getMonth() === 7 && dateOnlyD.getDate() === 7, 'date-only legacy string parses day-first (Aug 7)');
+    // Parser: ISO strings via Date.parse fallback.
+    var isoMs = sandbox.atParseDeployStamp('2026-09-06T14:02:00');
+    tester.assert(isoMs != null && !isNaN(isoMs), 'ISO datetime parses via Date.parse fallback');
+    // Parser: garbage / empty → null (never crashes, never fabricates).
+    tester.assert(sandbox.atParseDeployStamp('not-a-date') === null, 'garbage stamp returns null');
+    tester.assert(sandbox.atParseDeployStamp('') === null, 'empty stamp returns null');
+    tester.assert(sandbox.atParseDeployStamp(null) === null, 'null stamp returns null');
+
+    // Heal: legacy locale string → rewritten to epoch ms in storage.
+    sandbox.localStorage.setItem('mission_deployed_at', '06/09/2026 14:02');
+    sandbox.atCanonicalizeDeployStamps();
+    var healedRaw = sandbox.localStorage.getItem('mission_deployed_at');
+    tester.assert(/^\d+$/.test(healedRaw || ''), 'legacy deploy stamp rewritten to epoch ms (got ' + healedRaw + ')');
+    var healedD = new Date(Number(healedRaw));
+    tester.assert(healedD.getMonth() === 8 && healedD.getDate() === 6, 'healed stamp is Sep 6 2026, not June 9');
+
+    // Heal: valid epoch-ms stamp untouched.
+    sandbox.localStorage.setItem('mission_deployed_at', String(epochMs));
+    sandbox.atCanonicalizeDeployStamps();
+    tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === String(epochMs), 'epoch-ms stamp is never rewritten');
+
+    // Heal: garbage stamp preserved (trip stays active; no fabricated time).
+    sandbox.localStorage.setItem('mission_deployed_at', 'not-a-date');
+    sandbox.atCanonicalizeDeployStamps();
+    tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === 'not-a-date', 'unparseable stamp is preserved, not deleted');
+
+    // Heal: completed-trip confirm-state copies rewritten too.
+    sandbox.localStorage.setItem('mission_deployed_at', '');
+    sandbox.localStorage.removeItem('mission_deployed_at');
+    sandbox.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+      tripState: 'complete',
+      mission_deployed_at: '06/09/2026 14:02',
+      mission_completed_at: '07/09/2026 14:02'
+    }));
+    sandbox.atCanonicalizeDeployStamps();
+    var cs = JSON.parse(sandbox.localStorage.getItem('td_active_trip_confirm_state'));
+    tester.assert(/^\d+$/.test(String(cs.mission_deployed_at)) && /^\d+$/.test(String(cs.mission_completed_at)),
+      'confirm-state stamp copies healed to epoch ms');
+  }
+
+  // (d) The hero timer + elapsed read through the parser (source contract).
+  var heroSrc = src.match(/function\s+atHydrateHeroTimer\s*\(\s*canvas\s*\)\s*\{([\s\S]*?)\n\}/);
+  tester.assert(heroSrc && /atParseDeployStamp\s*\(\s*_deployedRaw\s*\)/.test(heroSrc[1]),
+    'atHydrateHeroTimer parses the deploy stamp through atParseDeployStamp');
+  var elapsedSrc = src.match(/function\s+atElapsedSinceDeploy\s*\(\s*\)\s*\{([\s\S]*?)\n\}/);
+  tester.assert(elapsedSrc && /atParseDeployStamp\s*\(\s*raw\s*\)/.test(elapsedSrc[1]),
+    'atElapsedSinceDeploy parses through atParseDeployStamp');
+});
+
 // ─── Group 33: globalArrangeActiveTripWidgets (⚙️ Customize reuse) ────
 // The shared Customize popover (DashboardCustomizeMenu.mjs) resolves the
 // ov-* grids when the Active Trip is mounted; this arrange fn applies the

@@ -155,7 +155,13 @@
   var _headerCollapseInstalled = false;
   function _headerInteractive(target) {
     if (!target || typeof target.closest !== 'function') return null;
-    return target.closest('button, a, input, select, textarea, label, .wam-trigger, [role="button"], [role="switch"], [role="menuitem"], .widget-collapse-toggle, [data-gp-action]');
+    // .wam-menu is the ⋯ action-menu popover: it lives INSIDE .w-h (the
+    // header is its containing block) but is NOT a header tap — a click on
+    // the menu's padding/gutter between items must never collapse the
+    // widget (the menu's own handlers own every click inside it). Without
+    // this exclusion the capture delegate treated menu-background clicks as
+    // header taps and toggled the widget while the popover stayed open.
+    return target.closest('button, a, input, select, textarea, label, .wam-trigger, .wam-menu, [role="button"], [role="switch"], [role="menuitem"], .widget-collapse-toggle, [data-gp-action]');
   }
   function _widgetStateName(widgetEl) {
     if (!widgetEl) return null;
