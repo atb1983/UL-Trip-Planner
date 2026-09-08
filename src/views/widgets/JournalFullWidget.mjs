@@ -2052,7 +2052,7 @@ function mountJournalFull(slotEl, props) {
       exportBtn.addEventListener('click', function () {
         // Pass the archived trip through when present so the PDF header can
         // carry its real name / description / cover photo / tags / pitch.
-        if (!_jfExportJournalPdf(state, trip)) {
+        if (!_jfExportJournalPdf(state, _histTrip)) {
           var text = _exportJournalTextFull(state, activeDayKey);
           _downloadTextBlob(text, 'journal-' + _esc(activeDayKey) + '.txt');
         }
