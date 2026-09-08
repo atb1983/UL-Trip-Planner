@@ -834,12 +834,21 @@
     var door = body.querySelector('[data-pg-door]');
     if (range) range.value = rot;
     if (angle) angle.textContent = rot + '° (' + _windDirName(rot) + ')';
-    if (tent) tent.style.transform = 'translate(200, 155) rotate(' + rot + ')';
+    // SVG-native attribute transform (like the initial markup): CSS
+    // transforms on SVG children rotate around the viewBox centre because
+    // no transform-box/origin is set, so a style.transform would swing the
+    // tent off the anchor. Clear any stale inline style that would
+    // override the attribute.
+    if (tent) {
+      tent.setAttribute('transform', 'translate(200, 155) rotate(' + rot + ')');
+      if (tent.style) tent.style.transform = '';
+    }
     if (door) {
       var radDoor = (rot - 90) * Math.PI / 180;
       var doorX = 200 + Math.cos(radDoor) * 55;
       var doorY = 155 + Math.sin(radDoor) * 55;
-      door.style.transform = 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')';
+      door.setAttribute('transform', 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')');
+      if (door.style) door.style.transform = '';
     }
   }
 

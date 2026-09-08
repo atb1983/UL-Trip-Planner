@@ -1601,19 +1601,33 @@ function _pgSetTentRotation(slotEl, deg) {
   var anchor = _pgTentAnchor();
 
   var tent = slotEl.querySelector('#pgInteractiveTent');
-  if (tent) tent.style.transform = 'translate(' + anchor.x + ', ' + anchor.y + ') rotate(' + _activeRotation + ')';
+  // SVG-native attribute transforms (like the initial markup + the sun/
+  // moon/shadow movers): CSS transforms on SVG children rotate around the
+  // viewBox centre because no transform-box/origin is set, so style.
+  // transform would swing the tent off its anchor. Clear any stale inline
+  // style that would override the attribute.
+  if (tent) {
+    tent.setAttribute('transform', 'translate(' + anchor.x + ', ' + anchor.y + ') rotate(' + _activeRotation + ')');
+    if (tent.style) tent.style.transform = '';
+  }
 
   var radDoor = (_activeRotation - 90) * Math.PI / 180;
   var doorX = anchor.x + Math.cos(radDoor) * 85;
   var doorY = anchor.y + Math.sin(radDoor) * 85;
   var doorAnnot = slotEl.querySelector('#pgAnnotDoor');
-  if (doorAnnot) doorAnnot.style.transform = 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')';
+  if (doorAnnot) {
+    doorAnnot.setAttribute('transform', 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')');
+    if (doorAnnot.style) doorAnnot.style.transform = '';
+  }
 
   var radWind = (_activeRotation + 90) * Math.PI / 180;
   var windX = anchor.x + Math.cos(radWind) * 85;
   var windY = anchor.y + Math.sin(radWind) * 85;
   var windAnnot = slotEl.querySelector('#pgAnnotWindward');
-  if (windAnnot) windAnnot.style.transform = 'translate(' + windX.toFixed(1) + ', ' + windY.toFixed(1) + ')';
+  if (windAnnot) {
+    windAnnot.setAttribute('transform', 'translate(' + windX.toFixed(1) + ', ' + windY.toFixed(1) + ')');
+    if (windAnnot.style) windAnnot.style.transform = '';
+  }
 
   var slider = slotEl.querySelector('#pgAngleSlider');
   if (slider) slider.value = _activeRotation;

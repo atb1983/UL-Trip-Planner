@@ -621,6 +621,39 @@ async function runTests() {
       'live summary keeps the Edit affordances');
   });
 
+  await tester.group('canvas summary mount (props.summary): no drawer chrome, no Logged badge, honest day count', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    // The ActiveTrip summary step passes summary: true — drawer-only chrome
+    // (header Copy/Close, footer Delete Trip) must not appear on the canvas.
+    const canvasSlot = buildMockSlot();
+    sb.window.mountJournalFull(canvasSlot, {
+      mode: 'summary', readOnly: true, summary: true,
+      trip: { title: 'Sierra Loop', missionParams: { durationDays: 3 }, days: { D1: { distance: 9 } } },
+    });
+    const html = canvasSlot._innerHTML;
+    t.assert(html.indexOf('data-jfs-action="copy"') === -1 && html.indexOf('data-jfs-action="close"') === -1,
+      'canvas summary hides the drawer header actions (Copy/Close)');
+    t.assert(html.indexOf('data-jfs-action="delete-trip"') === -1 && html.indexOf('Delete Trip') === -1,
+      'canvas summary hides Delete Trip (history-details only)');
+    t.assert(html.indexOf('Logged ✓') === -1 && html.indexOf('Logged') === -1,
+      'Logged badge removed from the summary hero');
+    t.assert(html.indexOf('🗓️ 3 days') !== -1,
+      'day pill reports the planned 3-day duration, not the single logged day');
+
+    // Same archived trip inside the history detail drawer keeps the drawer
+    // chrome + Delete (history-only surface).
+    const drawerSlot = buildMockSlot();
+    sb.window.mountJournalFull(drawerSlot, {
+      mode: 'summary', readOnly: true,
+      trip: { title: 'Sierra Loop', missionParams: { durationDays: 3 }, days: { D1: { distance: 9 } } },
+    });
+    t.assert(drawerSlot._innerHTML.indexOf('data-jfs-action="copy"') !== -1
+      && drawerSlot._innerHTML.indexOf('data-jfs-action="delete-trip"') !== -1,
+      'drawer mount keeps Copy + Delete Trip');
+  });
+
   await tester.group('Export Journal PDF payload carries the trip name/desc/photo/tags/pitch', (t) => {
     // User request: the full-journal PDF export was missing the trip's own
     // name, description, cover photo link, tags and the pitch & camp

@@ -1058,18 +1058,18 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
 
-    <!-- Bottom Wrap Hub Footer with Tips and Summary / Return to Dashboard CTAs -->
+    <!-- Bottom Wrap Hub Footer (user request: the duplicate "View Full
+         Summary" secondary CTA is removed — every wrap card + the
+         per-card actions already open their detail surface, and the
+         journal/summary view is one card away). -->
     <div class="at-wrap-hub-footer">
       <div class="at-wrap-footer-left">
         <span class="at-wrap-footer-icon" aria-hidden="true">💡</span>
         <div class="at-wrap-footer-hint">
-          <strong>Tip:</strong> Complete optional wrap tasks above or proceed directly to review your full summary.
+          <strong>Tip:</strong> Complete the optional wrap tasks above, then return to your dashboard.
         </div>
       </div>
       <div class="at-wrap-footer-actions">
-        <button type="button" class="at-wrap-btn-secondary" id="at-wrap-btn-summary" data-at-wrap-action="summary" aria-label="View Full Summary">
-          📊 View Full Summary
-        </button>
         <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" aria-label="Return to Dashboard">
           🏠 Return to Dashboard →
         </button>
@@ -5309,8 +5309,14 @@ function atSyncSectionEmptyStates(canvas) {
 function _atSlotHasWidgetVisible(slot) {
   if (!slot || !slot.style || slot.style.display === 'none') return false;
   var widgetEl = (typeof slot.querySelector === 'function') ? slot.querySelector(':scope > .widget') : null;
-  if (!widgetEl) return false;
-  return !widgetEl.style || widgetEl.style.display !== 'none';
+  if (widgetEl) return !widgetEl.style || widgetEl.style.display !== 'none';
+  // Finished-trip Summary step: the full Trip Journal summary (jf-card,
+  // mounted via mountJournalFull) renders DIRECTLY into slot-journal-at
+  // without the generic .widget chrome. A visible journal summary is
+  // content — the section must not claim to be empty underneath it
+  // (user report: ov-focus-empty showed while the summary was on screen).
+  var jfCard = (typeof slot.querySelector === 'function') ? slot.querySelector(':scope > .jf-card') : null;
+  return !!jfCard && (!jfCard.style || jfCard.style.display !== 'none');
 }
 
 // i18nKey must match a 'dashboard.canvas.filter.*' entry in the view dict
@@ -7361,7 +7367,7 @@ function atHydrateWrapHub(canvas) {
     }
     if (ms.earned > 0) {
       readyCount++;
-      if (badgeCard) badgeCard.className = 'at-wrap-card status-done';
+      if (cardBadges) cardBadges.className = 'at-wrap-card status-done';
       if (badgeBadgeEl) {
         badgeBadgeEl.className = 'at-wrap-card-badge emerald';
         badgeBadgeEl.textContent = '✓ ' + ms.earned + ' earned';
@@ -7418,8 +7424,15 @@ function atWireWrapHub(canvas) {
     } catch (_) {}
   });
 
+  // Journal card (finished trip): the LIVE journal surface has already
+  // been archived at finish, so globalShowPanel('journal') renders blank
+  // (user report: "after I completed the trip … the journal appears blank,
+  // all data lost"). Route the card to the archived trip's journal (same
+  // Trip Details opener as View Full Summary) so the entries the user
+  // logged during the trip are actually shown.
   wireAction('#at-wrap-card-journal', function () {
     try {
+      if (atOpenWrapSummaryDetails()) return;
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
     } catch (_) {}
   });
@@ -7635,13 +7648,6 @@ function atWireWrapHub(canvas) {
       _atWrapExportEscHandler = _atWrapExportEsc;
     }
   }
-
-  // User request: "View Full Summary" opens the SAME Trip Details modal
-  // Trip History shows for the finished trip (journal summary subpanel via
-  // atOpenWrapSummaryDetails), not the pre-trip inspector summary panel.
-  wireAction('#at-wrap-btn-summary', function () {
-    try { atOpenWrapSummaryDetails(); } catch (_) {}
-  });
 
   wireAction('#at-wrap-btn-dashboard', function () {
     try {
@@ -9652,7 +9658,6 @@ function atHydrateHeroTools(canvas) {
   if (gear && gear.style) gear.style.display = gearOn ? '' : 'none';
   if (journal && journal.style) journal.style.display = journalOn ? '' : 'none';
   var gearState = atGearToolStatus();
-  var journalCount = atJournalEntryCount();
   var gearText = canvas.querySelector('[data-bind="at-hero-gear-status"]');
   var journalText = canvas.querySelector('[data-bind="at-hero-journal-status"]');
   if (gearText) gearText.textContent = gearState.text;
@@ -9675,9 +9680,11 @@ function atHydrateHeroTools(canvas) {
     // — the #sc-journal CSS rule outranks tool-warn/ready/open, so we do
     // NOT toggle those classes here (they'd be dead). The live state is
     // carried by aria-label / aria-expanded for screen readers only.
-    journal.setAttribute('aria-label', journalCount
-      ? 'Open Journal. ' + journalCount + (journalCount === 1 ? ' entry.' : ' entries.')
-      : 'Open Journal. No trail notes yet.');
+    // The accessible name + tooltip mirror the VISIBLE status line (entry
+    // count · completion %, or the empty nudge) so screen readers and
+    // hover text never disagree with the chip (user request: the chip shows
+    // "4 entries · 34%" but title/aria-label still read "4 entries.").
+    journal.setAttribute('aria-label', 'Open Journal. ' + atJournalStatusText() + '.');
     journal.title = journal.getAttribute('aria-label');
     journal.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-journal-panel') ? 'true' : 'false');
   }

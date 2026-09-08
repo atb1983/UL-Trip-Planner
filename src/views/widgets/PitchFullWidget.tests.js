@@ -643,6 +643,17 @@ async function runTests() {
       'auto-open keeps aria-expanded in sync');
   });
 
+  await tester.group('rotation slider updates the canvas via SVG-native attributes', (t) => {
+    t.assert(/tent\.setAttribute\('transform', 'translate\(200, 155\) rotate\(' \+ rot/.test(mjsSrc),
+      'tent rotation applied as an SVG transform attribute (pivots at the anchor, not the viewBox centre)');
+    t.assert(/tent\.style\.transform = ''/.test(mjsSrc),
+      'stale inline CSS transform cleared so it cannot override the attribute');
+    t.assert(/door\.setAttribute\('transform', 'translate\(' \+ doorX\.toFixed\(1\)/.test(mjsSrc),
+      'door annotation transform updated as an SVG attribute');
+    t.assert(/door\.style\.transform = ''/.test(mjsSrc),
+      'door stale inline transform cleared');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({
       weatherService: { getWeatherData: function() { return liveWeather(); } }

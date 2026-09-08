@@ -1062,6 +1062,12 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   // truly read-only: hide the Edit affordances — the trip is already
   // logged and its journal state is not the live trip's to mutate.
   var isHistorical = !!(props.trip || props.tripObj);
+  // Canvas mount (ActiveTrip summary step) vs drawer mount: the summary
+  // rendered directly on the canvas must not offer drawer-only chrome
+  // (Copy/Close in the header, Delete Trip in the footer) — those only make
+  // sense inside the inspector/history detail surface. The ActiveTrip view
+  // signals this with props.summary = true.
+  var _onCanvas = !!(props && props.summary === true);
   // Archived trips carry their per-day journal in trip.days — prefer that
   // day's entry over the (possibly empty or other-trip) live journal state
   // so Trip Details shows the notes/moments/links the user actually wrote.
@@ -1150,6 +1156,14 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var dayKeys = (tripDayKeys && tripDayKeys.length) ? tripDayKeys : Object.keys(state.days || {}).sort();
   if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
   var dayKeysZeroBased = _jfZeroBasedDayKeys(dayKeys);
+  // Day count for the hero pill + Days tile (user report: the summary said
+  // "1 day" always). dayKeys only counts journal days that exist so far — a
+  // planned multi-day trip that has only logged D1 would under-report.
+  // Floor it at the trip's planned duration when that is available.
+  var _durVal = (mp && typeof mp.durationDays === 'number') ? mp.durationDays
+    : ((trip && typeof trip.durationDays === 'number') ? trip.durationDays : 0);
+  var _plannedDays = _durVal > 0 ? Math.max(1, Math.round(_durVal)) : 0;
+  var _jfDayCount = Math.max(dayKeys.length, _plannedDays);
 
   // Hero pills (user request 2026-09): at-a-glance chips on the Trip
   // Details hero — route, distance, days, score — so the drawer reads the
@@ -1161,7 +1175,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     || (trip && (trip.locationName || trip.activity)) || mp.cityInput || '';
   if (_heroRoute) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-route">📍 ' + _esc(String(_heroRoute).slice(0, 30)) + '</span>';
   if (distNum != null && distNum !== '' && !isNaN(Number(distNum))) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(distNum)) + ' km</span>';
-  if (dayKeys.length > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + dayKeys.length + (dayKeys.length === 1 ? ' day' : ' days') + '</span>';
+  if (_jfDayCount > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + _jfDayCount + (_jfDayCount === 1 ? ' day' : ' days') + '</span>';
   if (scoreVal != null) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-score">🎯 ' + _esc(String(scoreVal)) + '</span>';
   if (_heroPills) heroPillsRow = '<div class="drawer-hero-pills">' + _heroPills + '</div>';
 
@@ -1217,11 +1231,11 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<span class="icon">📓</span>' +
         '<h3>Trip Summary</h3>' +
       '</div>' +
-      '<div class="drawer-actions">' +
+      (_onCanvas ? '' : '<div class="drawer-actions">' +
         (isHistorical ? '' : '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>') +
         '<button type="button" class="drawer-btn" data-jfs-action="copy" title="Copy Summary">📋 Copy</button>' +
         '<button type="button" class="drawer-btn" data-jfs-action="close" title="Close Panel">✕</button>' +
-      '</div>' +
+      '</div>') +
     '</div>' +
 
     '<div class="drawer-content">' +
@@ -1237,7 +1251,6 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
           '</div>' +
           '<div class="drawer-hero-badges">' +
             (scoreVal != null ? '<span class="jfd-hero-score">🎯 ' + scoreVal + '</span>' : '') +
-            '<span style="font-size:10px; font-weight:700; color:var(--accent-green,#10b981); background:rgba(16,185,129,0.2); padding:2px 7px; border-radius:99px; border:1px solid rgba(16,185,129,0.4);">Logged ✓</span>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1257,7 +1270,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">📏</span><span class="jfs-stat-val">' + (distNum != null ? distNum + ' km' : '--') + '</span><span class="jfs-stat-lbl">Distance</span></div>' +
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⛰️</span><span class="jfs-stat-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span><span class="jfs-stat-lbl">Ascent</span></div>' +
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⏱️</span><span class="jfs-stat-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span><span class="jfs-stat-lbl">Pace</span></div>' +
-        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">🗓️</span><span class="jfs-stat-val">' + dayKeys.length + '</span><span class="jfs-stat-lbl">Days</span></div>' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">🗓️</span><span class="jfs-stat-val">' + _jfDayCount + '</span><span class="jfs-stat-lbl">Days</span></div>' +
       '</div>' +
 
       '<!-- Section: Highlights & Moments -->' +
@@ -1410,7 +1423,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         // The standalone Export Journal + Share buttons were removed
         // (user request 2026-09) — Export PDF is the single export path.
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
-        (isHistorical ? '<button type="button" class="jf-btn jf-btn-danger" data-jfs-action="delete-trip">🗑️ Delete Trip</button>' : '') +
+        ((isHistorical && !_onCanvas) ? '<button type="button" class="jf-btn jf-btn-danger" data-jfs-action="delete-trip">🗑️ Delete Trip</button>' : '') +
       '</div>' +
     '</div>' +
   '</div>';

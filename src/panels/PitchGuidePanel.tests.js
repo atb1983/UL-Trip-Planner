@@ -36,6 +36,12 @@ assert.match(panelSrc, /_pgComputePitchScore/, 'canonical pitch scorer used');
 assert.match(panelSrc, /window\.pitchGuideOpenFullPanel\s*=/, 'full-modal opener attached to window');
 assert.match(panelSrc, /window\.pitchGuideCloseFullPanel\s*=/, 'full-modal closer attached to window');
 assert.match(panelSrc, /pitchGuideOpenFullPanel\(slotEl, props\)/, 'pitchGuideOpenFullPanel defined');
+assert.match(panelSrc, /tent\.setAttribute\('transform', 'translate\('\s*\+\s*anchor\.x/, 'tent rotation applied as an SVG transform attribute (pivots at anchor, not viewBox centre)');
+assert.match(panelSrc, /tent\.style\.transform = ''/, 'stale inline tent transform cleared so CSS cannot override the attribute');
+assert.match(panelSrc, /doorAnnot\.setAttribute\('transform'/, 'door annotation moves via SVG transform attribute');
+assert.match(panelSrc, /doorAnnot\.style\.transform = ''/, 'stale inline door transform cleared');
+assert.match(panelSrc, /windAnnot\.setAttribute\('transform'/, 'windward annotation moves via SVG transform attribute');
+assert.match(panelSrc, /windAnnot\.style\.transform = ''/, 'stale inline windward transform cleared');
 
 // 2. CSS checks
 assert.match(cssSrc, /\.pg-full-modal/, 'full-screen modal class defined in CSS');
