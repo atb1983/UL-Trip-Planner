@@ -4574,6 +4574,21 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
   tester.assert(modalOpts.items && modalOpts.items.length >= 1
     && modalOpts.items[0].emoji === '🚩',
     'dialog items carry the severity icon (high → 🚩)');
+  // Title/sub ride SEPARATELY (user request: highlight each hazard title;
+  // the dialog renders title as bold + sub as a muted caption). The old
+  // build merged "title · sub" into name and then appended the sub a SECOND
+  // time — the repeated-info report. Every item with a title must keep the
+  // name identical to the title (no merged sub), carry the sub separately,
+  // and never re-append the sub in the name.
+  const titleItems = (modalOpts.items || []).filter(function (i) { return i.title; });
+  tester.assert(titleItems.length > 0,
+    'dialog items carry a highlighted title field (got: ' + JSON.stringify((modalOpts.items || []).map(function (i) { return { t: i.title, n: i.name, s: i.sub }; })) + ')');
+  tester.assert(titleItems.every(function (i) { return i.name === i.title; }),
+    'dialog item name equals the title (no merged title · sub line)');
+  tester.assert(titleItems.every(function (i) { return !i.sub || i.name.indexOf(i.sub) === -1; }),
+    'dialog item name never re-appends the sub it already carries');
+  tester.assert(titleItems.some(function (i) { return i.severity === 'high'; }),
+    'dialog items carry the severity tier for the HIGH/MED badge');
   tester.assertEq(modalOpts.confirmLabel, 'Acknowledge & Continue',
     'accept button reads Acknowledge & Continue');
   // Fire the real accept action.

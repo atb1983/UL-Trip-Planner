@@ -802,11 +802,23 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       }
     });
   }
-  // User request: the button opens the FULL lunar phase panel DIRECTLY —
-  // the LunarPhaseFull widget (phase, illumination, rise/set, visibility,
-  // night-hike advisories) — in a FULL MODAL view (user report 2026-09:
-  // not the right inspector panel — the modal gives the forecast the room
-  // it needs). PitchGuide-style fixed overlay: role=dialog, aria-modal,
+  // Open lunar forecast button (user request 2026-09): opens the FULL
+  // lunar phase view — the LunarPhaseFull widget (phase, illumination,
+  // rise/set, visibility, night-hike advisories) — in a FULL MODAL view.
+  // The modal owns its own focus trap + Escape; when the modal/widget
+  // path is unavailable (no DOM body / no widget registry), the click
+  // falls back to the rail lunar panel so the action never dead-ends.
+  var lunarOpenEl = q('#td-env-lunar-open');
+  if (lunarOpenEl && !lunarOpenEl._wired) {
+    lunarOpenEl._wired = true;
+    lunarOpenEl.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (!tdOpenLunarFullModal() && typeof window !== 'undefined' &&
+          typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('lunar');
+      }
+    });
+  }
   // Weather availability + demo strategy (docs/widget-readiness-demo-strategy.md):
   // the weather plugin and the OpenWeather key must both be present for live
   // weather. Caller-supplied data (RPC result / cache / home prefill) is

@@ -657,3 +657,34 @@ function clickEvent(target) {
     'title-less items keep the legacy flat row');
   console.log('ModalsController.tests.js: hazard items title/sub highlight contract passed');
 }
+
+// ── Hazard items carry the severity tier badge + per-hazard time chip ──
+// The serious-hazards dialog passes { severity, time } so each row shows
+// the HIGH/MED badge (accent) and the hazard's date/time as a compact chip
+// — the highlighted-title contract from above stays intact (user request:
+// readable hazard list with date+time per hazard).
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Review serious hazards',
+    message: 'Check these before starting.',
+    items: [
+      { title: 'Heatwave', sub: 'Pack extra water', severity: 'high', time: 'Wed Sep 6 14:00', emoji: '🚩' },
+      { title: 'Breezy', sub: 'Wind shell', severity: 'med', time: '', emoji: '🍃' },
+    ],
+  });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+  const cardHtml = overlay.children[0] ? overlay.children[0]._innerHTML : '';
+  assert(cardHtml.indexOf('<span class="gconfirm-item-sev high">HIGH</span>') !== -1,
+    'high hazard renders the HIGH tier badge');
+  assert(cardHtml.indexOf('<span class="gconfirm-item-sev med">MED</span>') !== -1,
+    'med hazard renders the MED tier badge');
+  assert(cardHtml.indexOf('<span class="gconfirm-item-time">🕐 Wed Sep 6 14:00</span>') !== -1,
+    'hazard with a known when renders the time chip');
+  assert(cardHtml.indexOf('gconfirm-item-time') !== -1 && cardHtml.indexOf('🕐 Breezy') === -1,
+    'hazard without a when omits the time chip');
+  assert(cardHtml.indexOf('<span class="gconfirm-item-title">Heatwave</span>') !== -1,
+    'tier badge + time chip keep the highlighted title');
+  console.log('ModalsController.tests.js: hazard severity badge + time chip contract passed');
+}

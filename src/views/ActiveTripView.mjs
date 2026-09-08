@@ -11181,10 +11181,24 @@ function atReviewHazards() {
       // title/sub ride SEPARATELY so the shared confirm dialog highlights
       // each hazard's title (bold) with its detail as a muted caption;
       // name keeps the merged "title · sub" line for legacy dialog paths.
+      // time: per-hazard when (user request) — resolved from the advisory's
+      // whenMs/dateKey through the canonical WeatherHazards labeler when the
+      // data knows one (out-of-window notes carry it); empty otherwise, so
+      // the dialog never fabricates a moment.
+      var _advTime = '';
+      try {
+        if (typeof window !== 'undefined' && window.WeatherHazards &&
+            typeof window.WeatherHazards.hazardTimeLabel === 'function' &&
+            (adv.whenMs != null || adv.dateKey || adv.dateISO)) {
+          _advTime = String(window.WeatherHazards.hazardTimeLabel(adv) || '');
+        }
+      } catch (_) { /* time resolution is best-effort */ }
       var entry = {
         name: rawTitle + (adv.sub ? ' · ' + adv.sub : ''),
         title: rawTitle,
         sub: adv.sub || '',
+        time: _advTime,
+        severity: adv.severity || 'med',
         emoji: adv.icon || (adv.severity === 'high' ? '🚩' : '⚠️')
       };
       if (adv.severity === 'high') highItems.push(entry);
@@ -11262,12 +11276,24 @@ function atReviewHazards() {
     var _gRow = atGearPackCautionText();
     if (_gRow) items.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, title: 'Gear pack not confirmed', sub: _gRow.text, emoji: '\uD83C\uDF92' });
   } catch (_) {}
-  items = items.concat(
-    highItems.map(function (h) { return { name: h.name + (h.sub ? ' \u00B7 ' + h.sub : ''), emoji: h.emoji }; }),
-    medItems.map(function (m) { return { name: m.name + (m.sub ? ' \u00B7 ' + m.sub : ''), emoji: m.emoji }; })
-  );
+  // Each hazard rides as { title, sub, severity, time } — NOT a pre-merged
+  // "title · sub" name with the sub appended a SECOND time (user report: the
+  // dialog repeated the sub line and never highlighted the title). The
+  // shared confirm dialog renders title as the bold heading and sub as the
+  // muted caption; severity + time feed the tier badge and the time chip.
+  var toItem = function (h) {
+    return {
+      name: h.title || h.name,
+      title: h.title || h.name,
+      sub: h.sub || '',
+      severity: h.severity || 'med',
+      time: h.time || '',
+      emoji: h.emoji || (h.severity === 'high' ? '\uD83D\uDEA9' : '\u26A0\uFE0F')
+    };
+  };
+  items = items.concat(highItems.map(toItem), medItems.map(toItem));
   if (!items.length) {
-    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, title: title, emoji: '\uD83D\uDEA9' }; });
+    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, title: title, sub: '', severity: 'high', time: '', emoji: '\uD83D\uDEA9' }; });
   }
   var shown = atShowConfirmDialog({
     title: _atT('at.score.dialog.title', 'Review serious hazards'),

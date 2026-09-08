@@ -781,6 +781,12 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
          the first dark moment inside the window + a cloud-derived clarity
          bar. Filled by tdRefreshEnvironmentPreview. -->
     <div class="td-env-lunar-see" data-bind="env-lunar-see" hidden></div>
+    <!-- Open full lunar forecast (user request 2026-09): opens the
+         LunarPhaseFull widget in a full modal view (tdOpenLunarFullModal);
+         when the modal/widget path is unavailable the wiring falls back to
+         the rail panel (globalShowPanel('lunar')). Wired once per element
+         in tdRefreshEnvironmentPreview. -->
+    <button type="button" class="td-env-lunar-open" id="td-env-lunar-open" data-i18n="designer.env.lunar.open" aria-label="Open lunar forecast" aria-controls="td-lunar-modal">🔭 <span data-i18n="designer.env.lunar.open">Open lunar forecast</span></button>
   </div>
 </div>
 `;
