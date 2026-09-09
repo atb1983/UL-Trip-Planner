@@ -5115,21 +5115,21 @@
     color: #6ee7b7;
   }
 
-  /* Mockup v2 telemetry capsule (.telemetry-capsule): pill chrome for
-     the offline chip + weather + timer cluster. */
+  /* Telemetry capsule — 2-column grid: weather cell (2 lines) | timer cell (2 lines) */
   .ha-telemetry-capsule {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto 1px auto;
     align-items: center;
-    gap: 12px;
+    gap: 0;
     grid-column: 3;
     grid-row: 1 / 3;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 12px;
-    padding: 6px 14px;
+    padding: 8px 14px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
     transition: all 0.2s ease;
-    position: relative; /* demo/API-key badge overlays the top-right corner */
+    position: relative;
   }
   /* Mockup v2 offline chip (📶 OFFLINE READY): green pulse pill shown
      only while the trip is LIVE (atHydrateHeroTimer toggles it). */
@@ -5156,9 +5156,20 @@
   }
   .ha-telemetry-sep {
     width: 1px;
-    height: 22px;
+    height: 100%;
+    min-height: 32px;
     background: rgba(255, 255, 255, 0.14);
-    flex-shrink: 0;
+    align-self: stretch;
+  }
+  /* Telemetry cells — each cell stacks its content vertically (2 lines) */
+  .ha-tel-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 10px;
+  }
+  .ha-tel-cell.ha-tel-timer {
+    align-items: flex-start;
   }
   .ha-telemetry-capsule .ha-wx {
     background: transparent;
@@ -5179,15 +5190,10 @@
     transform: none;
   }
 
-  /* Compact mockup telemetry row: keep weather + timer on one horizontal
-     line. The detailed description stays in the briefing; the warning
-     chips are weather-safety (NOT insights-gated — user request) so they
-     show right here in the hero whenever live weather detects hazards,
-     wrapping to a second line when there are several. */
+  /* Compact telemetry: weather cell line 1 = current temp, line 2 = hi/lo. */
   .ha-telemetry-capsule {
-    flex-wrap: wrap;
     min-width: 0;
-    gap: 10px;
+    gap: 0;
     padding: 6px 12px;
     white-space: normal;
   }
@@ -5205,43 +5211,61 @@
     align-items: baseline;
     gap: 4px;
   }
-  .ha-telemetry-capsule .ha-wx .wx-temp {
-    font-size: 12px;
-  }
-  .ha-telemetry-capsule .ha-wx .wx-temp .lo {
-    font-size: 10px;
+  .ha-telemetry-capsule .ha-wx .wx-temp-now {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 16px;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+    white-space: nowrap;
   }
   .ha-telemetry-capsule .ha-wx .wx-desc {
     display: none;
   }
-  /* Hero hazards: the compact warning bell (🚨/⚠️ + advisory-count badge)
-     renders inline with the temperature — bell-only since 2026-09 (the
-     per-advisory chip spans were dropped from the hero capsule; the bell
-     tooltip names all advisories). Insights-independent — identical with
-     the Trip Insights plugin on or off (atHydrateHeroWeather derives them
-     straight from live weather). Empty when weather is
-     confirmed/acknowledged. */
+  /* Hi/lo row — line 2 of the weather cell */
+  .wx-hilo {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 1;
+    padding-left: 22px; /* align under the temp, past the icon */
+  }
+  .wx-hilo .wx-hi {
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+  }
+  .wx-hilo .wx-lo {
+    font-weight: 400;
+    color: var(--text-secondary, #94a3b8);
+  }
+  /* Timer cell — line 1 = sub label, line 2 = timer value */
+  .ha-tel-timer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    line-height: 1;
+  }
+  .ha-telemetry-capsule .ha-timer-sub {
+    font-size: 8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-tertiary, #64748b);
+  }
+  .ha-telemetry-capsule .ha-timer {
+    font-family: 'Sora', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+  }
+  /* Hero hazards */
   .ha-telemetry-capsule .ha-wx .wx-warn {
     display: inline-flex;
     align-items: center;
     gap: 3px;
     margin-left: 2px;
     flex-wrap: wrap;
-  }
-  .ha-telemetry-capsule .ha-telemetry-sep {
-    height: 16px;
-  }
-  .ha-telemetry-capsule .ha-timer-stack {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 6px;
-    line-height: 1;
-  }
-  .ha-telemetry-capsule .ha-timer-sub {
-    font-size: 8px;
-  }
-  .ha-telemetry-capsule .ha-timer {
-    font-size: 12px;
   }
   /* Demo / API-key badge: user request — overlay pinned to the TOP-RIGHT
      corner of the telemetry capsule (floats above the capsule chrome like
@@ -5285,15 +5309,6 @@
     white-space: nowrap;
   }
 
-  /* Hero temp color grading (user request 2026-09): same scale + colors as
-     the forecast day cards (window.forecastTempGrade) — freezing ≤0 · cold
-     ≤10 · mild ≤20 · warm ≤30 · hot >30. Applied by atHydrateHeroWeather to
-     the whole .wx-temp readout (temp + low). */
-  .ha-wx .wx-temp.at-grade-freezing { color: #7dd3fc; }
-  .ha-wx .wx-temp.at-grade-cold { color: #60a5fa; }
-  .ha-wx .wx-temp.at-grade-mild { color: #2dd4bf; }
-  .ha-wx .wx-temp.at-grade-warm { color: #fbbf24; }
-  .ha-wx .wx-temp.at-grade-hot { color: #f87171; }
   .ha-wx .wx-desc {
     font-size: 11px;
     color: var(--text-secondary, #94a3b8);

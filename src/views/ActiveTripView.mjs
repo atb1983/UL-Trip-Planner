@@ -786,24 +786,31 @@ var AT_HERO_TEMPLATE = `
        stay on one row like the mockup; detailed warnings remain in briefing
        surfaces. -->
   <div class="ha-telemetry-capsule">
-      <!-- Compact weather block: condition icon + hi/lo temperatures.
-           Hydrated by atHydrateHeroWeather; click opens the briefing. -->
-      <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
-        <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
-        <div class="wx-main">
-          <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°</span></div>
-          <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
-          <div class="wx-warn" id="at-hero-wx-warn"></div>
+      <!-- Cell 1: Weather — two lines.
+           Line 1: current temperature (big).
+           Line 2: daily hi/lo with canonical color grading. -->
+      <div class="ha-tel-cell ha-tel-wx">
+        <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
+          <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
+          <div class="wx-main">
+            <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp">--°C</div>
+            <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
+            <div class="wx-warn" id="at-hero-wx-warn"></div>
+          </div>
+        </div>
+        <div class="wx-hilo">
+          <span class="wx-hi" data-bind="at-header-wx-hi">--°</span>
+          <span class="wx-lo" data-bind="at-header-wx-lo">--°</span>
         </div>
       </div>
       <div class="ha-telemetry-sep" aria-hidden="true"></div>
-      <!-- Hero timer stack: context label ("Starts in" / "Elapsed since
-           deploy") BEFORE the countdown/countup value — matches the mockup
-           "Starts in 14h" reading order (user request). -->
-      <span class="ha-timer-stack">
+      <!-- Cell 2: Timer — two lines.
+           Line 1: context label ("Starts in" / "Elapsed since deploy").
+           Line 2: countdown / countup value. -->
+      <div class="ha-tel-cell ha-tel-timer">
         <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
         <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
-      </span>
+      </div>
       <!-- Demo / API-key badge: hydrated by atHydrateHeroWeather with the
            canonical plugin-demo-badge when the weather plugin has no
            OpenWeather key (same strategy as the Gear Pack / Forecast cards —
@@ -9872,6 +9879,7 @@ function atHydrateHeroWeather(canvas, draft) {
   var icon = wxIcons[intensity] || '⛅';
   var desc = 'Weather data unavailable';
   var lo = null;
+  var hi = null;
   var chips = [];
 
   if (hasLive) {
@@ -9894,6 +9902,17 @@ function atHydrateHeroWeather(canvas, draft) {
     }
     if (lo == null && cur.lo != null) lo = Math.round(cur.lo);
     if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
+
+    // High: same chain as the focus weather card (tempMax / daily[0].tempMax).
+    hi = cur.tempMax != null ? Math.round(cur.tempMax)
+      : ((wData.daily && wData.daily[0] && wData.daily[0].tempMax != null)
+        ? Math.round(wData.daily[0].tempMax) : null);
+    if (hi == null && wData.days && wData.days[0]) {
+      if (wData.days[0].actualHigh != null) hi = Math.round(wData.days[0].actualHigh);
+      else if (wData.days[0].hot && wData.days[0].hot.temp != null) hi = Math.round(wData.days[0].hot.temp);
+    }
+    if (hi == null && cur.hi != null) hi = Math.round(cur.hi);
+    if (hi == null && temp != null) hi = temp + 4;
 
     var feelRaw = window.parseFeel(cur.feel, NaN);
     var feel = isNaN(feelRaw) ? null : Math.round(feelRaw);
@@ -9966,26 +9985,29 @@ function atHydrateHeroWeather(canvas, draft) {
     scoreEl.style.display = atIsPluginEnabled('insights') ? '' : 'none';
   }
 
-  var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp') : null;
+  var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now') : null;
   if (wxTempEl && wxTempEl.style) {
     wxTempEl.style.display = wxPluginOn ? '' : 'none';
   }
 
   atSetBind(canvas, 'at-header-wx-icon', icon);
-  atSetBind(canvas, 'at-header-wx-temp', temp);
-  atSetBind(canvas, 'at-header-wx-lo', lo);
-  // Color-grade the hero temp (user request): same scale + colors as the
-  // forecast day cards (window.forecastTempGrade — freezing ≤0 · cold ≤10
-  // · mild ≤20 · warm ≤30 · hot >30). Cosmetic only — never blocks
-  // hydration, and a missing Forecast module falls back to the neutral
-  // grade. Applied to the whole .wx-temp readout (temp + low).
+  atSetBind(canvas, 'at-header-wx-temp', temp + '°C');
+  atSetBind(canvas, 'at-header-wx-lo', lo != null ? lo + '°' : '--°');
+  atSetBind(canvas, 'at-header-wx-hi', hi != null ? hi + '°' : '--°');
+
+  // Color-grade the hero temp + hi/lo with universal grading (GearKit).
   try {
-    var tempGradeFn = (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function')
-      ? window.forecastTempGrade : null;
-    var tempGrade = tempGradeFn ? tempGradeFn(temp) : 'mild';
-    if (wxTempEl && wxTempEl.classList) {
-      wxTempEl.classList.remove('at-grade-freezing', 'at-grade-cold', 'at-grade-mild', 'at-grade-warm', 'at-grade-hot');
-      wxTempEl.classList.add('at-grade-' + tempGrade);
+    var tcFn = (typeof window !== 'undefined' && window.GearKit && typeof window.GearKit.tempColorForDisplay === 'function')
+      ? window.GearKit.tempColorForDisplay : null;
+    if (tcFn) {
+      // Current temp color
+      if (wxTempEl) wxTempEl.style.color = tcFn(temp);
+      // Hi color
+      var hiEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-hi') : null;
+      if (hiEl) hiEl.style.color = tcFn(hi);
+      // Lo color
+      var loEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-lo') : null;
+      if (loEl) loEl.style.color = tcFn(lo);
     }
   } catch (_) { /* cosmetic — never block hydration */ }
   atSetBind(canvas, 'at-header-wx-desc', wxPluginOn ? desc : 'Conditions overview');
