@@ -1164,18 +1164,18 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   tester.assert(!/\.ha-row2 \{[\s\S]*?grid-column: 2 \/ 4;/.test(cssSrc)
     && !/\.ha-row2 \{[\s\S]*?grid-column: 2 \/ 3;/.test(cssSrc),
     'chip row never spans into the telemetry/score columns (no capsule overlap)');
-  // Mockup parity: telemetry is a compact pill — weather icon + hi/lo
-  // temperatures, separator, and timer context/value stay inline; the
-  // verbose description stays hidden. The WARNING chips are weather-safety
-  // (NOT insights-gated — user request), so they render in the capsule
-  // whenever live weather detects hazards, wrapping to a second line when
-  // there are several.
-  tester.assert(/\.ha-telemetry-capsule \{[\s\S]*?flex-wrap: wrap;/.test(cssSrc)
-    && /\.ha-telemetry-capsule \.ha-timer-stack \{[\s\S]*?flex-direction: row;/.test(cssSrc),
-    'telemetry capsule wraps only when hazards spill (timer stays inline)');
+  // Mockup parity: telemetry capsule is a 2-column grid — weather cell
+  // (current temp on line 1, hi/lo on line 2) and timer cell (sub label
+  // on line 1, timer value on line 2), separated by a vertical divider.
+  tester.assert(/\.ha-telemetry-capsule \{[\s\S]*?display: grid;/.test(cssSrc)
+    && /\.ha-tel-cell \{[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/.test(cssSrc),
+    'telemetry capsule uses a 2-column grid with stacked cells');
   tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-desc \{[\s\S]*?display: none;/.test(cssSrc)
     && /\.ha-telemetry-capsule \.ha-wx \.wx-warn \{[\s\S]*?display: inline-flex;/.test(cssSrc),
     'telemetry row hides the verbose description but shows the hazard chips');
+  tester.assert(/\.wx-hilo \{[\s\S]*?display: flex;/.test(cssSrc)
+    && /\.wx-hi \{/.test(cssSrc) && /\.wx-lo \{/.test(cssSrc),
+    'hi/lo row exists with individual color targets');
   // Row 1 wraps on narrower canvases so the wide block never overflows.
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
     'hero row 1 wraps at the ≤1080 breakpoint');

@@ -499,8 +499,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '25/100',
-      'safety row reflects the night penalty (100 − 15×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '85/100',
+      'safety row reflects the night penalty (100 − 15, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
     const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
     t.assert(rows.indexOf('Night safety') !== -1, 'Night safety deduction row listed');
     t.assert(rows.indexOf('deep-night/pre-dawn visibility') !== -1, 'deduction explains the darkness');
@@ -619,8 +619,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '0/100',
-      'safety row sums Night safety + No headlamp (100 − 25×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '75/100',
+      'safety row sums Night safety + No headlamp (100 − 25, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
     const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
     t.assert(rows.indexOf('No headlamp') !== -1 && rows.indexOf('Night safety') !== -1,
       'both deductions listed under Why the score dropped');
@@ -653,8 +653,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '50/100',
-      'safety row sums Tick + Hunting season (100 − 10×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '90/100',
+      'safety row sums Tick + Hunting season (100 − 10, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-s1"'] === '87/100',
       'weather bar counts only wind (100 − 6×2.2 ≈ 87, got ' + slot._textByFingerprint['data-bind="at-insp-score-s1"'] + ')');
     const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
@@ -686,8 +686,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '75/100',
-      'safety row folds in the tick deduction (−5×5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-s4"'] === '95/100',
+      'safety row folds in the tick deduction (−5, got ' + slot._textByFingerprint['data-bind="at-insp-score-s4"'] + ')');
   });
 
   await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
@@ -811,12 +811,12 @@ async function runTests() {
     // Hydration reason: heat math.
     const hx = slot._textByFingerprint['#at-insp-score-reason-h'] || '';
     t.assert(hx.indexOf('raises fluid demand') !== -1 && hx.indexOf('→') !== -1, 'hydration reason explains the heat math');
-    // Category values are color-graded by their own score: Safety 25/100
-    // (night −15) is red, Hydration 75/100 (heat −5) is amber, Weather
+    // Category values are color-graded by their own score: Safety 85/100
+    // (night −15) is green, Hydration 75/100 (heat −5) is amber, Weather
     // 87/100 (wind −6) is green.
     const vColor = (bind) => slot._nodesByFp[bind] && slot._nodesByFp[bind].style.color;
-    t.assert(vColor('data-bind="at-insp-score-s4"') === 'var(--critical,#ef4444)',
-      'Safety 25/100 graded red (got ' + vColor('data-bind="at-insp-score-s4"') + ')');
+    t.assert(vColor('data-bind="at-insp-score-s4"') === 'var(--success,#10b981)',
+      'Safety 85/100 graded green (got ' + vColor('data-bind="at-insp-score-s4"') + ')');
     t.assert(vColor('data-bind="at-insp-score-s5"') === 'var(--warning,#f59e0b)',
       'Hydration 75/100 graded amber (got ' + vColor('data-bind="at-insp-score-s5"') + ')');
     t.assert(vColor('data-bind="at-insp-score-s1"') === 'var(--success,#10b981)',

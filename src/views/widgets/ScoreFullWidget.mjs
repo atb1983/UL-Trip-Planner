@@ -499,7 +499,7 @@
       weatherPct = Math.max(0, 100 - Math.round(catSums.weather * 2.2));
       gearPct = Math.max(0, 100 - Math.round(catSums.gear * 4));
       routePct = routePenVal != null ? Math.max(0, 100 - Math.round(routePenVal * 5)) : (hasRouteData ? 100 : null);
-      safetyPct = safetyCanScore === false ? null : Math.max(0, 100 - Math.round(safetyPenVal * 5));
+      safetyPct = safetyCanScore === false ? null : Math.max(0, 100 - safetyPenVal);
       hydroPct = hydCanScore === false ? null : Math.max(0, 100 - Math.round(hydPenVal * 5));
     } else {
       // No live-weather deductions (intensity-heuristic path): keep the
@@ -510,7 +510,7 @@
       gearPct = Math.max(0, 100 - Math.round(ded * 0.15));
       routePct = routePenVal != null ? Math.max(0, 100 - Math.round(routePenVal * 5)) : (hasRouteData ? 100 : null);
       if (safetyCanScore === false) safetyPct = null;
-      else if (safetyHelperPresent) safetyPct = Math.max(0, 100 - Math.round(safetyPenVal * 5));
+      else if (safetyHelperPresent) safetyPct = Math.max(0, 100 - safetyPenVal);
       else safetyPct = Math.max(0, 100 - Math.round(ded * 0.15));
       if (hydCanScore === false) hydroPct = null;
       else if (hydHelperPresent) hydroPct = Math.max(0, 100 - Math.round(hydPenVal * 5));
