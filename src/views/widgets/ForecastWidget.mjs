@@ -797,14 +797,36 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         var hazChipEl = slotEl.querySelector('[data-bind="fc-haz-chip"]');
         if (hazChipEl) {
           if (hazCount > 0 && !isDemoWidget) {
+            // Build a detailed tooltip listing each hazard with time + description
+            var allHazards = [];
+            if (heroHaz && heroHaz.hazards) {
+              for (var hi = 0; hi < heroHaz.hazards.length; hi++) {
+                var h = heroHaz.hazards[hi];
+                allHazards.push((h.time ? h.time + ' · ' : '') + String(h.text || '').replace(/<[^>]+>/g, ''));
+              }
+            }
+            if (allHazards.length === 0 && Array.isArray(weather.days)) {
+              for (var dj = 1; dj < weather.days.length; dj++) {
+                try {
+                  var dHaz2 = forecastDayHazard(weather.days[dj]);
+                  if (dHaz2 && dHaz2.hazards) {
+                    var dayLabel = (weather.days[dj] && weather.days[dj].dateLabel) || '';
+                    for (var dk = 0; dk < dHaz2.hazards.length; dk++) {
+                      var hz = dHaz2.hazards[dk];
+                      allHazards.push((dayLabel ? dayLabel + ' ' : '') + (hz.time ? hz.time + ' · ' : '') + String(hz.text || '').replace(/<[^>]+>/g, ''));
+                    }
+                  }
+                } catch (_) {}
+              }
+            }
+            var hazDetail = allHazards.length > 0 ? allHazards.join('\n') : hazCount + ' hazard' + (hazCount > 1 ? 's' : '') + ' detected';
             var hazLabel = hazCount + ' hazard' + (hazCount > 1 ? 's' : '') + ' detected';
             if (hazChipEl.classList && hazChipEl.classList.add) {
               if (hazChipEl.classList.remove) hazChipEl.classList.remove('yellow', 'red');
               hazChipEl.classList.add('wt-haz-chip', 'show', hazSev);
             }
             hazChipEl.className = 'wt-haz-chip show ' + hazSev;
-            hazChipEl.setAttribute('title', hazLabel);
-            hazChipEl.setAttribute('role', 'img');
+            hazChipEl.setAttribute('title', hazDetail);
             hazChipEl.setAttribute('aria-label', hazLabel);
             hazChipEl.textContent = '⚠️ ' + hazCount;
             if (hazChipEl.removeAttribute) hazChipEl.removeAttribute('hidden');
