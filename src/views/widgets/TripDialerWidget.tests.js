@@ -3437,6 +3437,44 @@ async function runTests() {
       'explicit props.span=1 beats the persisted pref');
   });
 
+  await tester.group('collapsed mini state renders a preview, not a blank body (user request)', (t) => {
+    // WidgetActionMenu collapse → WidgetRegistry.setWidgetState('mini') hides
+    // every wrapper child except .w-h and .widget-mini-preview. Trip Dialer
+    // must ship a .widget-mini-preview so the collapsed card is not blank.
+    t.assert(mjsSrc.indexOf('class="widget-mini-preview tp-mini-preview"') !== -1,
+      'template renders a .widget-mini-preview element (collapse hook)');
+    t.assert(/tp-widget-shell\[data-widget-state="mini"\]\{gap:2px\}/.test(mjsSrc),
+      'mini state tightens the shell gap so the preview hugs the header');
+
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {},
+      getItem: function (k) { return this._store[k] || null; },
+      setItem: function (k, v) { this._store[k] = String(v); },
+      removeItem: function (k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Active-Trip surface, prep phase with a draft: preview names phase.
+    const slotAt = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slotAt, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: new Date(Date.now() + 3 * 86400000).toISOString(), durationDays: 2 },
+    });
+    t.assert(slotAt._innerHTML.indexOf('widget-mini-preview tp-mini-preview') !== -1,
+      'prep mount includes the mini-preview container');
+    t.assert(slotAt._innerHTML.indexOf('% READY') !== -1 && slotAt._innerHTML.indexOf('d left') !== -1,
+      'prep mini-preview shows readiness % + countdown (not blank)');
+
+    // Dashboard surface: preview shows the actionable/all-set summary.
+    const slotDash = buildMockSlot('slot-trip-dialer');
+    sb.sandbox.window.mountTripDialerWidget(slotDash, { draft: null });
+    t.assert(slotDash._innerHTML.indexOf('widget-mini-preview tp-mini-preview') !== -1,
+      'dashboard mount includes the mini-preview container');
+    t.assert(slotDash._innerHTML.indexOf('tp-mp-ico') !== -1 && slotDash._innerHTML.indexOf('✨') !== -1,
+      'dashboard mini-preview carries the summary icon + text (no blank body)');
+  });
+
   return tester.report();
 }
 

@@ -853,11 +853,81 @@
 
   function unmount() { }
 
+  // Standalone Emergency Contact editor (user request): opens the emergency
+  // name/phone form as a right-inspector SUB-PANEL without mounting the whole
+  // Profile panel as the base — so a caller sitting on top of another sheet
+  // (e.g. the Trip Dialer dashboard widget) can drill straight into the
+  // emergency form and return to its own sheet when the sub-panel closes.
+  // Shares the exact form HTML + save wiring of the in-panel editor above.
+  // onSaved() fires after a successful save (after the sub-panel closes) so
+  // the caller can refresh its own view of the contact.
+  function openEmergencyEditor(onSaved) {
+    var p = _readProfile();
+    if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      var emHtml = '<div class="sp-detail-wrap">'
+        + '<div class="sp-detail-hero">'
+        + '<div class="sp-detail-ico">🚨</div>'
+        + '<div>'
+        + '<div class="sp-detail-name">' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
+        + '</div>'
+        + '</div>'
+        + '<div class="sp-detail-body">'
+        + '<div class="prof-edit-field"><label for="prof-em-name">' + _t('panel.profile.emergencyName', 'Contact name') + '</label><input type="text" id="prof-em-name" value="' + _esc(p.emergencyName) + '" class="prof-edit-input" placeholder="Maria" autocomplete="off"></div>'
+        + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="+34 600 123 456" autocomplete="off"></div>'
+        + '<div class="prof-edit-field"><label for="prof-em-phone" class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</label></div>'
+        + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
+        + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+        + '</div>'
+        + '</div>';
+      window.globalRightInspector.openSubPanel('profile-emergency', {
+        title: _t('panel.profile.emergency', 'Emergency Contact'),
+        icon: '🚨',
+        props: { html: emHtml }
+      });
+      setTimeout(function () {
+        var nameInput = document.getElementById('prof-em-name');
+        if (nameInput) nameInput.focus();
+        var saveBtn = document.getElementById('prof-em-save');
+        if (saveBtn) {
+          saveBtn.addEventListener('click', function () {
+            var newName = (document.getElementById('prof-em-name') || {}).value || '';
+            var newPhone = (document.getElementById('prof-em-phone') || {}).value || '';
+            if (!newName.trim() && !newPhone.trim()) {
+              var errEl = document.getElementById('prof-em-error');
+              if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.emergencyRequired', 'Enter a contact name or phone'); errEl.style.display = 'block'; }
+              return;
+            }
+            try {
+              saveBtn.disabled = true;
+              saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
+              _saveProfile({ emergencyName: newName.trim(), emergencyPhone: newPhone.trim() });
+              try {
+                if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+                  window.globalRightInspector.closeSubPanel();
+                }
+              } catch (_) {}
+              if (typeof onSaved === 'function') onSaved();
+            } catch (_) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = '💾 ' + _t('panel.common.save', 'Save');
+            }
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('🚨 ' + _t('panel.profile.emergencySaved', 'Emergency contact saved'), 'success');
+            }
+          });
+        }
+      }, 60);
+    } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast('⚠️ ' + _t('panel.profile.editUnavailable', 'Edit panel unavailable'), 'error');
+    }
+  }
+
   var ProfilePanel = {
     mount: mount,
     unmount: unmount,
     refresh: mount,
-    getContent: function (props) { return _buildHtml(props); }
+    getContent: function (props) { return _buildHtml(props); },
+    openEmergencyEditor: openEmergencyEditor
   };
 
   if (typeof window !== 'undefined') {

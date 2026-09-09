@@ -1497,6 +1497,20 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
   if (!widgetName || typeof window === 'undefined') return false;
   extraProps = extraProps || {};
 
+  // Surface context (user request): the full panel must respect the surface
+  // it was opened from. On the Active Trip canvas (shell mode 'deployed')
+  // the Trip Dialer full panel is the mission/readiness inspector; the
+  // dashboard gets the app-level logic hub. Previously hardcoded to
+  // 'dashboard', so opening the panel from the AT canvas showed dashboard
+  // logic in the right panel (user report: "if we are in the active trip we
+  // only should show active trip related tabs and content").
+  var surfaceProp = 'dashboard';
+  try {
+    if (window.globalShellMode && window.globalShellMode.currentMode === 'deployed') {
+      surfaceProp = 'active';
+    }
+  } catch (_) {}
+
   // ── Step 1: known dedicated inspector panels ────────────────
   var PANEL_MAP = {
     'Weather': 'weather',
@@ -1518,7 +1532,7 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
       typeof window.globalRightInspector.mountPanel === 'function') {
     var registered = window.globalRightInspector.getPanel(panelId);
     if (registered) {
-      return window.globalRightInspector.mountPanel(panelId, Object.assign({ surface: 'dashboard' }, extraProps));
+      return window.globalRightInspector.mountPanel(panelId, Object.assign({ surface: surfaceProp }, extraProps));
     }
   }
 
@@ -1544,7 +1558,7 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
           }
         });
       }
-      return window.globalRightInspector.mountPanel(fullName, Object.assign({ surface: 'dashboard' }, extraProps));
+      return window.globalRightInspector.mountPanel(fullName, Object.assign({ surface: surfaceProp }, extraProps));
     }
   }
 
@@ -1563,7 +1577,7 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
         }
       });
     }
-    return window.globalRightInspector.mountPanel(fullName, Object.assign({ surface: 'dashboard' }, extraProps));
+    return window.globalRightInspector.mountPanel(fullName, Object.assign({ surface: surfaceProp }, extraProps));
   }
 
   return false;

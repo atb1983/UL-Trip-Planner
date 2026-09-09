@@ -1214,6 +1214,18 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
 // Shows upcoming weather changes in the next 60–120 minutes based on
 // hourly forecast data. Alerts for rain, extreme heat, high winds, or
 // temperature drops.
+
+// Human-friendly "minutes ahead" label (user request): raw minute counts
+// like ~403 min are hard to read, so 60+ minute windows read as hours +
+// minutes ("~6h 43m"). Under an hour stays "~45 min".
+globalThis.tdFormatMinsAhead = function tdFormatMinsAhead(mins) {
+  mins = Math.round(Number(mins) || 0);
+  if (mins < 60) return mins + ' min';
+  var h = Math.floor(mins / 60);
+  var m = mins % 60;
+  return h + 'h' + (m ? ' ' + m + 'm' : '');
+};
+
 globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
   var nowcastEl = card.querySelector('#td-nowcast');
   if (!nowcastEl) return;
@@ -1260,7 +1272,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       alerts.push({
         type: 'rain',
         icon: '🌧️',
-        msg: 'Rain likely in ~' + minsAhead + ' min',
+        msg: 'Rain likely in ~' + tdFormatMinsAhead(minsAhead),
         detail: slot.rain + '% chance · ' + (slot.condition || ''),
         severity: slot.rain > 70 ? 'high' : 'med'
       });
@@ -1271,7 +1283,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       alerts.push({
         type: 'heat',
         icon: '🌡️',
-        msg: 'Heat spike to ' + Math.round(slot.temp) + '°C in ~' + minsAhead + ' min',
+        msg: 'Heat spike to ' + Math.round(slot.temp) + '°C in ~' + tdFormatMinsAhead(minsAhead),
         detail: 'Feels like ' + (slot.feel || slot.temp + '°C'),
         severity: 'high'
       });
@@ -1282,7 +1294,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       alerts.push({
         type: 'wind',
         icon: '💨',
-        msg: 'Strong winds (' + Math.round(slot.wind) + ' km/h) in ~' + minsAhead + ' min',
+        msg: 'Strong winds (' + Math.round(slot.wind) + ' km/h) in ~' + tdFormatMinsAhead(minsAhead),
         detail: slot.condition || '',
         severity: slot.wind >= 50 ? 'high' : 'med'
       });
@@ -1293,7 +1305,7 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       alerts.push({
         type: 'cold',
         icon: '❄️',
-        msg: 'Temperature dropping to ' + Math.round(slot.temp) + '°C in ~' + minsAhead + ' min',
+        msg: 'Temperature dropping to ' + Math.round(slot.temp) + '°C in ~' + tdFormatMinsAhead(minsAhead),
         detail: 'Down ' + Math.round(current.temp - slot.temp) + '° from now',
         severity: 'med'
       });
