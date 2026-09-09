@@ -43,14 +43,20 @@ var FULL_CSS = ''
   + '.tp-full-badge.tp-badge-warn{background:rgba(245,158,11,0.15);border-color:rgba(245,158,11,0.35);color:var(--text-warning,#fbbf24)}'
   + '.tp-full-badges{display:flex;align-items:center;gap:6px;flex-shrink:0}'
   + '.tp-full-surface{font-family:JetBrains Mono,monospace;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;padding:3px 8px;border-radius:99px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:var(--accent-cyan,#22d3ee);white-space:nowrap}'
-  + '.tp-full-tabs{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.08));padding-bottom:8px;margin-bottom:4px;overflow-x:auto}'
+  + '.tp-full-tabs{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.08));padding-bottom:6px;margin-bottom:4px;overflow-x:auto}'
   + '.tp-full-tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-size:11.5px;font-weight:700;padding:6px 4px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all 0.15s ease}'
   + '.tp-full-tab:hover{color:#fff}'
   + '.tp-full-tab.active{color:var(--accent-cyan,#22d3ee);border-bottom-color:var(--accent,#06b6d4)}'
   + '.tp-full-box{background:rgba(255,255,255,0.025);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}'
   + '.tp-full-box.highlight{border-color:rgba(6,182,212,0.3);background:linear-gradient(145deg,rgba(6,182,212,0.05) 0%,rgba(0,0,0,0.3) 100%)}'
   + '.tp-full-box-head{font-family:Sora,sans-serif;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px;color:var(--accent-cyan,#22d3ee);display:flex;align-items:center;justify-content:space-between;gap:8px}'
-  + '.tp-full-box-head .tp-mono{font-family:JetBrains Mono,monospace;font-size:10px;color:var(--accent-cyan,#22d3ee);letter-spacing:0}'
+  + '.tp-full-box-head .tp-mono{font-family:JetBrains Mono,monospace;font-size:10px;color:var(--accent-cyan,#22d3ee);letter-spacing:0;display:inline-flex;align-items:center;gap:5px}'
+  // Live-data dot: a real circle (not a text glyph) so it stays perfectly
+  // centered against the mono label regardless of font metrics (user
+  // request: the ● was off-center).
+  + '.tp-live-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 5px rgba(16,185,129,0.5);flex-shrink:0}'
+  + '.tp-live-live{color:var(--accent-cyan,#22d3ee)}'
+  + '.tp-live-muted{color:var(--text-muted,#64748b);font-weight:700}'
   + '.tp-full-telemetry-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}'
   + '.tp-full-tele-card{background:rgba(0,0,0,0.35);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:2px;cursor:pointer;transition:all 0.15s ease;text-align:left;font-family:inherit;color:inherit;margin:0}'
   + '.tp-full-tele-card:hover{background:rgba(255,255,255,0.06);border-color:var(--border-medium,rgba(255,255,255,0.18));transform:translateY(-1px)}'
@@ -62,10 +68,15 @@ var FULL_CSS = ''
   + '.tp-full-tele-sub{font-size:9.5px;color:var(--text-muted,#64748b);font-family:JetBrains Mono,monospace}'
   + '.tp-full-list{display:flex;flex-direction:column;gap:7px}'
   + '.tp-full-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));transition:border-color 0.15s ease}'
-  + '.tp-full-item.na{opacity:.55}'
+  + '.tp-full-item.na{opacity:.95;border-style:dashed;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.07)}'
   + '.tp-full-item-act{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));width:100%;box-sizing:border-box;text-align:left;font-family:inherit;color:inherit;cursor:pointer;transition:border-color 0.15s ease;margin:0}'
   + '.tp-full-item-act:hover{border-color:var(--accent,#06b6d4);background:rgba(255,255,255,0.04)}'
   + '.tp-full-item-act:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.tp-full-item-act.na{cursor:pointer}'
+  + '.tp-full-item-act.na:hover{border-color:var(--warning,#f59e0b);background:rgba(245,158,11,0.12)}'
+  + '.tp-full-item-act.na:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
+  + '.tp-full-item-na-tag{font-family:JetBrains Mono,monospace;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-warning,#fbbf24);border:1px solid rgba(245,158,11,0.4);border-radius:99px;padding:2px 6px;margin-top:4px;display:inline-block}'
+  + '.tp-full-item-na-arrow{margin-left:auto;align-self:center;color:var(--text-warning,#fbbf24);font-size:12px;flex-shrink:0}'
   + '.tp-full-row-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}'
   + '.tp-full-go{flex-shrink:0;font-size:12px;color:var(--accent-cyan,#22d3ee);align-self:center;margin-left:4px}'
   + '.tp-full-check{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--border-strong,rgba(255,255,255,0.25));display:inline-flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;color:transparent;flex-shrink:0;margin-top:1px;background:transparent;font-family:inherit}'
@@ -1129,10 +1140,17 @@ function _dashboardReadinessHtml(locale, rows) {
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
     if (r.na) {
-      items += '<div class="tp-full-item na">'
+      // Disabled-plugin readiness rows are TAPPABLE: they open the
+      // Preferences modal on the Extensions section and flash the owning
+      // plugin tile, so the user can re-enable it without hunting (user
+      // request). The row keeps the muted na look but gains the dashed
+      // amber border + Enable tag so it reads as actionable, not dead.
+      items += '<button type="button" class="tp-full-item tp-full-item-act na" data-tp-readiness-na-act="' + r.key + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.enableAria', 'Enable: {title} (opens Preferences)', { title: r.title })) + '">'
         + '<span class="tp-full-check" aria-hidden="true">–</span>'
-        + '<div class="tp-full-row-main"><div class="tp-full-item-title">' + r.icon + ' ' + _esc(r.title) + '</div>'
-        + '<div class="tp-full-item-desc">' + _esc(r.desc) + '</div></div></div>';
+        + '<span class="tp-full-row-main"><span class="tp-full-item-title">' + r.icon + ' ' + _esc(r.title) + '</span>'
+        + '<span class="tp-full-item-desc">' + _esc(r.desc) + '</span>'
+        + '<span class="tp-full-item-na-tag">' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.enableTag', 'Enable')) + '</span></span>'
+        + '<span class="tp-full-item-na-arrow" aria-hidden="true">→</span></button>';
       continue;
     }
     applicable++;
@@ -1165,7 +1183,7 @@ function _dashboardAchievementsHtml(locale) {
           var b = badges[i] || {};
           if (b.earned === true || b.unlocked === true || b.completed === true || b.date != null) {
             earned++;
-            if (earnedNames.length < 3) earnedNames.push(String(b.name || b.title || 'Badge'));
+            earnedNames.push(String(b.name || b.title || 'Badge'));
           }
         }
       }
@@ -1180,7 +1198,7 @@ function _dashboardAchievementsHtml(locale) {
           total = parsed.length;
           for (var k = 0; k < parsed.length; k++) {
             var a = parsed[k];
-            if (a && (a.unlocked === true || a.completed === true || a.date)) { earned++; if (earnedNames.length < 3) earnedNames.push(String(a.name || a.title || 'Badge')); }
+            if (a && (a.unlocked === true || a.completed === true || a.date)) { earned++; earnedNames.push(String(a.name || a.title || 'Badge')); }
           }
         } else if (parsed && typeof parsed === 'object') {
           total = Object.keys(parsed).length; earned = total;
@@ -1282,16 +1300,21 @@ function _wireDashboardRules(slotEl) {
 
 // Direct Dashboard Actions (mockup §Quick Launch & Plugin Bridges): a 2×2
 // grid of 1-tap ghost buttons — New Trip Plan / Import GPX Route / Manage
-// Closet / Rules Engine — each drilling into its canonical surface.
+// Closet / Rules Engine — each drilling into its canonical surface. The
+// grid is plugin-aware: Manage Closet needs gearManager, Import GPX needs
+// the map plugin — those buttons are omitted when the owning plugin is
+// disabled so the grid never offers a dead tap target (user request).
 function _dashboardActionsHtml(locale) {
+  var gearOn = _isPluginEnabled('gearManager');
+  var mapOn = _isPluginEnabled('map');
   return '<div class="tp-full-box" data-dashboard-view="actions">'
     + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.actDashHead', '⚡ Direct Dashboard Actions') + '</span>'
     + '<span class="tp-mono">' + _t(locale, 'dashboard.widget.tripDialerFull.actOneTapSeams', '1-Tap Seams') + '</span></div>'
     + '<div class="tp-full-action-grid">'
     + '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="new-trip">' + _t(locale, 'dashboard.widget.tripDialerFull.actNewTrip', '➕ New Trip Plan') + '</button>'
-    + '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="import">' + _t(locale, 'dashboard.widget.tripDialerFull.actImportGpx', '📁 Import GPX Route') + '</button>'
-    + '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="closet">' + _t(locale, 'dashboard.widget.tripDialerFull.actManageCloset', '🎒 Manage Closet') + '</button>'
-    + '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="rules">' + _t(locale, 'dashboard.widget.tripDialerFull.actRulesEngine', '⚙️ Rules Engine') + '</button>'
+    + (mapOn ? '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="import">' + _t(locale, 'dashboard.widget.tripDialerFull.actImportGpx', '📁 Import GPX Route') + '</button>' : '')
+    + (gearOn ? '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="closet">' + _t(locale, 'dashboard.widget.tripDialerFull.actManageCloset', '🎒 Manage Closet') + '</button>' : '')
+    + (gearOn ? '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="rules">' + _t(locale, 'dashboard.widget.tripDialerFull.actRulesEngine', '⚙️ Rules Engine') + '</button>' : '')
     + '</div></div>';
 }
 
@@ -1370,6 +1393,43 @@ function _runReadinessAction(key) {
   } catch (_) { /* best-effort drill-down */ }
 }
 
+// Disabled-plugin readiness row → Preferences modal on the Extensions
+// section, flashing the owning plugin tile so the user can re-enable it
+// without hunting (user request). Uses the same canonical seam as the
+// advisor 'plugins_discover' rule; the flash reuses the PreferencesPanel's
+// existing .plugin-jump-flash affordance on [data-plugin-card].
+function _runReadinessNaAction(key) {
+  if (typeof window === 'undefined') return;
+  var pluginId = key === 'gear' ? 'gearManager' : (key === 'routes' ? 'map' : null);
+  try {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('plugins');
+    } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
+    } else if (typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('preferences');
+    }
+  } catch (_) { /* best-effort */ }
+  // Flash the matching plugin tile once the Preferences modal mounts
+  // (it renders async). Best-effort; the flash is cosmetic only.
+  if (!pluginId || typeof document === 'undefined' || typeof setTimeout !== 'function') return;
+  try {
+    setTimeout(function () {
+      var tile = document.querySelector('[data-plugin-card="' + pluginId + '"]');
+      if (!tile) return;
+      if (typeof tile.scrollIntoView === 'function') {
+        try { tile.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      }
+      if (tile.classList) {
+        tile.classList.add('plugin-jump-flash');
+        setTimeout(function () {
+          try { tile.classList.remove('plugin-jump-flash'); } catch (_) {}
+        }, 2200);
+      }
+    }, 160);
+  } catch (_) { /* best-effort */ }
+}
+
 function _wireDashboardReadiness(slotEl) {
   if (!slotEl) return;
   var rows = slotEl.querySelectorAll('[data-tp-readiness-act]');
@@ -1379,6 +1439,13 @@ function _wireDashboardReadiness(slotEl) {
       _runReadinessAction(b.getAttribute('data-tp-readiness-act'));
     });
   })(rows[i]);
+  var naRows = slotEl.querySelectorAll('[data-tp-readiness-na-act]');
+  for (var j = 0; j < naRows.length; j++) (function (b) {
+    b.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      _runReadinessNaAction(b.getAttribute('data-tp-readiness-na-act'));
+    });
+  })(naRows[j]);
 }
 
 function _wireDashboardAdvisor(slotEl, props) {
@@ -1433,7 +1500,7 @@ function mountTripDialerDashboard(slotEl, props) {
   if (!tabs || !body) return;
 
   var dashboardHtml = '<div class="tp-full-box highlight" data-dashboard-view="logic">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.teleHead', '📡 App Telemetry & Foundation') + '</span><span class="tp-mono">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLive', '● LIVE LOCAL CACHE') + '</span></div>'
+    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.teleHead', '📡 App Telemetry & Foundation') + '</span><span class="tp-mono"><span class="tp-live-dot" aria-hidden="true"></span><span class="tp-live-live">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveLive', 'LIVE') + '</span> <span class="tp-live-muted">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveMuted', 'LOCAL CACHE') + '</span></span></div>'
     + '<div class="tp-full-telemetry-grid">'
     + '<button type="button" class="tp-full-tele-card" data-tp-tele-act="home"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleHome', '📍 Home Base') + '</span><span class="tp-full-tele-dot' + (home ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _esc(home || _t(locale, 'dashboard.widget.tripDialerFull.teleNotSet', 'Not Set')) + '</div><div class="tp-full-tele-sub">' + (home ? _t(locale, 'dashboard.widget.tripDialerFull.teleHomeSet', 'Location configured') : _t(locale, 'dashboard.widget.tripDialerFull.teleHomeMissing', 'No base location')) + '</div></button>'
     + (gearEnabled ? '<button type="button" class="tp-full-tele-card" data-tp-tele-act="closet"><div class="tp-full-tele-top"><span class="tp-full-tele-label">' + _t(locale, 'dashboard.widget.tripDialerFull.teleGear', '🎒 Gear Closet') + '</span><span class="tp-full-tele-dot' + (gear ? '' : ' warn') + '"></span></div><div class="tp-full-tele-val">' + _t(locale, 'dashboard.widget.tripDialerFull.teleGearItems', '{n} Items', { n: gear }) + '</div><div class="tp-full-tele-sub">' + (gear ? _t(locale, 'dashboard.widget.tripDialerFull.teleGearSynced', 'Catalog synced') : _t(locale, 'dashboard.widget.tripDialerFull.teleGearEmpty', 'Empty closet')) + '</div></button>' : '')
@@ -1443,12 +1510,22 @@ function mountTripDialerDashboard(slotEl, props) {
     + _dashboardAdvisorHtml(locale, draft)
     + _dashboardActionsHtml(locale);
   var contact = _readEmergencyContact();
-  var readiness = _dashboardReadinessHtml(locale, _dashboardReadinessRows(locale, home, gear, routes, contact));
+  // Order the readiness checklist by enabled: active (non-n/a) foundations
+  // first, disabled-plugin rows pushed to the bottom so the actionable state
+  // reads top-down (user request).
+  var readinessRows = _dashboardReadinessRows(locale, home, gear, routes, contact);
+  readinessRows = readinessRows.filter(function (r) { return !r.na; }).concat(readinessRows.filter(function (r) { return r.na; }));
+  var readiness = _dashboardReadinessHtml(locale, readinessRows);
   var readinessHtml = '<div class="tp-full-box highlight" data-dashboard-view="readiness"><div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.readinessHead', '🛡️ System Readiness & Data Gaps') + '</span><span class="tp-mono">' + readiness.done + ' / ' + readiness.applicable + '</span></div><div class="tp-full-list">' + readiness.items + '</div></div>';
-  var achHtml = _dashboardAchievementsHtml(locale);
-  var rulesList = _cachedRuleList();
-  var rulesHtml = _dashboardRulesHtml(locale, rulesList);
-  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', (rulesList.length ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: rulesList.length }) : '0 Active'), false) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabDebug', '🧪 Debug Suggestions'), 'debug', '', false) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
+  // Knowledge & Achievements is an achievements-plugin surface — hidden when
+  // the plugin is off (user request).
+  var achHtml = _isPluginEnabled('achievements') ? _dashboardAchievementsHtml(locale) : '';
+  // Logic Rules is a gearManager (Gear Optimizer) surface — its tab + box
+  // only exist when the plugin is enabled (user request).
+  var rulesOn = _isPluginEnabled('gearManager');
+  var rulesList = rulesOn ? _cachedRuleList() : [];
+  var rulesHtml = rulesOn ? _dashboardRulesHtml(locale, rulesList) : '';
+  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', (rulesList.length ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: rulesList.length }) : '0 Active'), false) : '') + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabDebug', '🧪 Debug Suggestions'), 'debug', '', false) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
   body.innerHTML = dashboardHtml + readinessHtml + achHtml + rulesHtml + _dashboardDebugHtml(locale, draft);
   setBind(slotEl, 'tp-full-title', _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'));
   setBind(slotEl, 'at-insp-trip-dialer-surface', 'DASHBOARD');
@@ -1462,6 +1539,28 @@ function mountTripDialerDashboard(slotEl, props) {
   };
   var dashboardTabs = slotEl.querySelectorAll('[data-dashboard-tab]');
   for (var i = 0; i < dashboardTabs.length; i++) (function (tabEl) { tabEl.addEventListener('click', function () { var tab = tabEl.getAttribute('data-dashboard-tab'); if (tab === 'active') return showDashboard(tab); for (var j = 0; j < dashboardTabs.length; j++) dashboardTabs[j].classList.toggle('active', dashboardTabs[j] === tabEl); showDashboard(tab); }); })(dashboardTabs[i]);
+  // The header health badge doubles as a shortcut: tapping it jumps to the
+  // Readiness & Gaps tab so "how do I complete the rest?" is one tap away
+  // (user request). Keyboard-operable (role=button + Enter/Space).
+  if (badge) {
+    try {
+      badge.setAttribute('role', 'button');
+      badge.setAttribute('tabindex', '0');
+      badge.setAttribute('aria-label', _t(locale, 'dashboard.widget.tripDialerFull.badgeReadinessAria', 'Open readiness & gaps'));
+    } catch (_) {}
+    badge.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      for (var k = 0; k < dashboardTabs.length; k++) dashboardTabs[k].classList.toggle('active', dashboardTabs[k].getAttribute('data-dashboard-tab') === 'readiness');
+      showDashboard('readiness');
+    });
+    badge.addEventListener('keydown', function (ev) {
+      if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+        if (ev.preventDefault) ev.preventDefault();
+        for (var m = 0; m < dashboardTabs.length; m++) dashboardTabs[m].classList.toggle('active', dashboardTabs[m].getAttribute('data-dashboard-tab') === 'readiness');
+        showDashboard('readiness');
+      }
+    });
+  }
   showDashboard('logic');
   _wireDashboardAdvisor(slotEl, props);
   _wireDashboardActions(slotEl);

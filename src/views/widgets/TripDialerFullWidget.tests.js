@@ -61,6 +61,7 @@ function buildMockSlot() {
     _textByFingerprint: {},
     _classesByFingerprint: {},
     _actNodes: [],
+    _naActNodes: [],
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) {
       this._innerHTML = String(v); this._textByFingerprint = {}; this._classesByFingerprint = {};
@@ -70,6 +71,13 @@ function buildMockSlot() {
       let m;
       while ((m = re.exec(this._innerHTML)) !== null) {
         this._actNodes.push(this._mkActNode(m[1]));
+      }
+      // Re-scan for disabled-plugin Enable rows (data-tp-readiness-na-act).
+      this._naActNodes = [];
+      const naRe = /data-tp-readiness-na-act="([^"]+)"/g;
+      let nm;
+      while ((nm = naRe.exec(this._innerHTML)) !== null) {
+        this._naActNodes.push(this._mkNaActNode(nm[1]));
       }
     },
     addEventListener(type, fn) {
@@ -101,6 +109,7 @@ function buildMockSlot() {
     },
     querySelectorAll(selector) {
       if (selector === '.tp-full-item-act') return this._actNodes.slice();
+      if (selector === '[data-tp-readiness-na-act]') return this._naActNodes.slice();
       return [];
     },
     _mkNode(fp) {
@@ -134,6 +143,12 @@ function buildMockSlot() {
       const self = this;
       const node = this._mkNode('data-tp-full-act="' + act + '"');
       node.getAttribute = function (name) { return name === 'data-tp-full-act' ? act : null; };
+      return node;
+    },
+    _mkNaActNode(act) {
+      const self = this;
+      const node = this._mkNode('data-tp-readiness-na-act="' + act + '"');
+      node.getAttribute = function (name) { return name === 'data-tp-readiness-na-act' ? act : null; };
       return node;
     },
   };
@@ -325,16 +340,32 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('No badges earned yet'), 'no repository → achievements empty state (never fabricated)');
 
     // (b) Fresh state → undone rows are drill-down buttons (Fix aria);
-    //     disabled plugin rows render as n/a and are excluded from the count.
+    //     disabled plugin rows render as TAPPABLE Enable buttons (they open
+    //     the Preferences modal on the owning plugin, per user request) and
+    //     are excluded from the count. No resolving-surface drill-down
+    //     (data-tp-readiness-act) — the enable path is the only action.
     const lsB = { _store: { plugin_gearManager: 'false' }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
     const sbB = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsB } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
     t.assert(/aria-label="Fix: /.test(slotB._innerHTML), 'undone readiness rows carry the Fix: {title} aria');
-    t.assert(slotB._innerHTML.includes('tp-full-item na') && slotB._innerHTML.includes('data-tp-readiness-act="gear"') === false,
-      'disabled gearManager → gear row renders n/a (no drill-down button)');
+    t.assert(slotB._innerHTML.includes('data-tp-readiness-na-act="gear"') && slotB._innerHTML.includes('data-tp-readiness-act="gear"') === false,
+      'disabled gearManager → gear row renders as an Enable button (na-act, no resolving-surface drill-down)');
+    t.assert(slotB._innerHTML.includes('tp-full-item-act na') && slotB._innerHTML.includes('Enable'),
+      'disabled gearManager → gear row carries the actionable na style + Enable tag');
     t.assert(slotB._innerHTML.includes('>1 / 4<'), 'n/a rows excluded from the readiness count (rules baseline only = 1 / 4)');
+    // Clicking the disabled gear row opens the Preferences modal (plugins
+    // section) — the canonical enable seam.
+    const openedPrefs = [];
+    const sbB2 = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsB, window: { globalOpenPreferencesModal: function (s) { openedPrefs.push(s); } } } });
+    vm.runInContext(stripEsm(mjsSrc), sbB2.sandbox);
+    const slotB2 = buildMockSlot();
+    sbB2.sandbox.window.mountTripDialerFull(slotB2, { surface: 'dashboard' });
+    const naNodes = slotB2.querySelectorAll('[data-tp-readiness-na-act]');
+    t.assert(naNodes.length >= 1, 'disabled plugin rows expose a tappable na-act node');
+    (naNodes[0]._clickHandlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    t.assert(openedPrefs.includes('plugins'), 'clicking a disabled readiness row opens the Preferences plugins section');
 
     // (c) AchievementRepository seam → earned badge names + count meta render.
     const lsC = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
@@ -374,6 +405,120 @@ async function runTests() {
     // not a static text line.
     t.assert(!slot._innerHTML.includes('New trip planning, route import, Gear Closet, and Logic Rules are ready'),
       'static placeholder text replaced by the action grid');
+  });
+
+  await tester.group('dashboard plugin-aware surfaces hide when their owning plugin is off (user request)', (t) => {
+    // (a) gearManager off → Logic Rules tab + box + Manage Closet / Rules
+    //     Engine action buttons all disappear; achievements box still shows
+    //     (achievements plugin still on).
+    const lsA = { _store: { plugin_gearManager: 'false' }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripDialerFull(slotA, { surface: 'dashboard' });
+    t.assert(!slotA._innerHTML.includes('data-dashboard-tab="rules"'), 'gearManager off → Logic Rules tab is omitted');
+    t.assert(!slotA._innerHTML.includes('data-dashboard-view="rules"'), 'gearManager off → Logic Rules box is omitted');
+    t.assert(!slotA._innerHTML.includes('data-tp-dash-act="closet"'), 'gearManager off → Manage Closet action is omitted');
+    t.assert(!slotA._innerHTML.includes('data-tp-dash-act="rules"'), 'gearManager off → Rules Engine action is omitted');
+    t.assert(slotA._innerHTML.includes('data-dashboard-view="actions"') && slotA._innerHTML.includes('data-tp-dash-act="new-trip"'),
+      'gearManager off → actions grid still renders with the plugin-free actions');
+    t.assert(slotA._innerHTML.includes('Knowledge &amp; Achievements'), 'achievements box stays when only gearManager is off');
+
+    // (b) map off → Import GPX action hidden; readiness route row becomes a
+    //     tappable Enable button; telemetry routes card hidden.
+    const lsB = { _store: { plugin_map: 'false' }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbB = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsB } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripDialerFull(slotB, { surface: 'dashboard' });
+    t.assert(!slotB._innerHTML.includes('data-tp-dash-act="import"'), 'map off → Import GPX action is omitted');
+    t.assert(slotB._innerHTML.includes('data-tp-readiness-na-act="routes"'), 'map off → routes readiness row renders as an Enable button');
+    t.assert(!slotB._innerHTML.includes('data-tp-tele-act="routes"'), 'map off → Saved Routes telemetry card is omitted');
+
+    // (c) achievements off → Knowledge & Achievements box hidden.
+    const lsC = { _store: { plugin_achievements: 'false' }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbC = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsC } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripDialerFull(slotC, { surface: 'dashboard' });
+    t.assert(!slotC._innerHTML.includes('Knowledge &amp; Achievements'), 'achievements off → Knowledge & Achievements box is omitted');
+    t.assert(!slotC._innerHTML.includes('class="tp-full-ach-list"'), 'achievements off → no achievement rows render');
+
+    // (d) all plugins on → Logic Rules tab + all four action buttons render.
+    const sbD = buildSandbox({ overrides: { i18nDict: {} } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountTripDialerFull(slotD, { surface: 'dashboard' });
+    t.assert(slotD._innerHTML.includes('data-dashboard-tab="rules"'), 'plugins on → Logic Rules tab renders');
+    t.assert(slotD._innerHTML.includes('data-tp-dash-act="import"') && slotD._innerHTML.includes('data-tp-dash-act="closet"'),
+      'plugins on → Import GPX + Manage Closet actions render');
+  });
+
+  await tester.group('dashboard achievements list shows ALL earned badges (no 3-row cap, user request)', (t) => {
+    const ls = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: ls, window: {
+      AchievementRepository: {
+        getAll: function () {
+          return [
+            { name: 'First Steps', earned: true },
+            { name: 'Multi-Day', earned: true },
+            { name: 'Pathfinder', earned: true },
+            { name: 'Ultralight Pioneer', earned: true },
+            { name: 'Leave No Trace 100km', earned: false },
+          ];
+        },
+      },
+    } } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+    t.assert(slot._innerHTML.includes('Ultralight Pioneer'), '4th earned badge renders (previous 3-row cap removed)');
+    t.assert(slot._innerHTML.includes('>4 / 5 Badges<'), 'meta reflects the full earned count (4 / 5)');
+    const rows = (slot._innerHTML.match(/class="tp-full-ach-row"/g) || []).length;
+    t.assert(rows === 4, 'all earned badges render as rows (got ' + rows + ', want 4)');
+    t.assert(!slot._innerHTML.includes('Leave No Trace 100km'), 'not-yet-earned badges still excluded');
+  });
+
+  await tester.group('dashboard readiness list orders enabled rows before disabled-plugin rows (user request)', (t) => {
+    const ls = { _store: { plugin_gearManager: 'false', plugin_map: 'false' }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: ls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+    const h = slot._innerHTML;
+    const firstNa = h.indexOf('data-tp-readiness-na-act');
+    t.assert(firstNa !== -1, 'disabled rows render in the readiness list');
+    // Enabled rows (home / sos / rules) must appear BEFORE the first na row.
+    t.assert(h.indexOf('data-tp-readiness-act="home"') < firstNa
+      && h.indexOf('data-tp-readiness-act="sos"') < firstNa
+      && h.indexOf('data-tp-readiness-act="rules"') < firstNa,
+      'enabled foundations (home/sos/rules) sort before disabled-plugin rows');
+  });
+
+  await tester.group('dashboard header badge opens the Readiness & Gaps tab (user request)', (t) => {
+    const ls = { _store: { plugin_gearManager: 'false' }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: ls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerDashboard(slot, { surface: 'dashboard' });
+    const badge = slot.querySelector('.tp-full-badge');
+    t.assert(badge && Array.isArray(badge._clickHandlers.click) && badge._clickHandlers.click.length > 0,
+      'health badge is wired as a clickable shortcut');
+    // The keydown handler (Enter/Space) is also wired so the badge is
+    // keyboard-operable (role=button semantics).
+    t.assert(badge && Array.isArray(badge._clickHandlers.keydown) && badge._clickHandlers.keydown.length > 0,
+      'health badge wires a keyboard handler for Enter/Space');
+  });
+
+  await tester.group('dashboard telemetry LIVE LOCAL CACHE label renders a centered dot + muted LOCAL CACHE (user request)', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerDashboard(slot, { surface: 'dashboard' });
+    t.assert(slot._innerHTML.includes('tp-live-dot'), 'live-data dot renders as a dedicated centered span');
+    t.assert(slot._innerHTML.includes('tp-live-live') && slot._innerHTML.includes('tp-live-muted'),
+      'LIVE and LOCAL CACHE render as separate highlighted/muted spans');
+    t.assert(/tp-live-dot\{[^}]*border-radius:50%/.test(mjsSrc), 'dot CSS uses a real circle (vertically centered, not a text glyph)');
   });
 
   await tester.group('dashboard Logic Rules renders live rule cards from the tuner caches (mockup §Logic Rules)', (t) => {
