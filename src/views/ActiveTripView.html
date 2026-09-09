@@ -6737,6 +6737,13 @@
     position: relative; /* anchors the export popover under the export card */
     animation: atWrapFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
+  /* The wrap hub is a flex container, so the UA default [hidden]{display:none}
+     is overridden by display:flex — without an explicit rule the "hidden"
+     attribute silently fails and the Expedition Finished strip shows on an
+     ACTIVE trip (user report). This keeps hidden authoritative. */
+  .at-wrap-hub[hidden] {
+    display: none;
+  }
   /* Share & Export menu (user request 2026-09): PDF / GPX / Social Card.
      Positioned under the export card; each row carries an icon, a title,
      and a muted hint so the user knows what each export produces. */
