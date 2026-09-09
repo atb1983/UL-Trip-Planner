@@ -3,7 +3,12 @@ our openweather api should allow us to us Geocoding API, Air Pollution API, and 
 
 
 
-
+DONE (env pill apply day + dialog parity, 2026-09-09):
+ - The Recommended start/return pills now apply the ISO via tdApplyStartISO
+   (day-aware: "05:59 · tomorrow" lands on tomorrow, not the stale day) and
+   open the SAME gconfirm dialog the weather timeline uses
+   (globalShowConfirmDialogV2) with the smart-formatted ISO — see the
+   "standard confirm dialog for apply-start flows" entry below.
 
 if today is 21:44 I click on :
 <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time — tomorrow">
