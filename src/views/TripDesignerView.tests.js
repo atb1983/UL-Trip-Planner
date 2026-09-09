@@ -10047,6 +10047,84 @@ async function runTests() {
   // forecast location IS already picked (start point / dropdown), the only
   // missing step is the fetch, so the copy drives straight to Refresh
   // ("Hit Refresh to fetch conditions for My Location."); the
+  // User report: the conditions sidebar's Trip Score stayed on the OLD
+  // score after trip values changed. The card must re-derive the draft from
+  // LIVE designer state on every refresh (never a cached/one-shot draft),
+  // so the canonical scorer receives the NEW range/intensity/activity and
+  // the rendered badge follows.
+  await tester.group('Conditions Preview: score re-renders from live state after value changes', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    sb.sandbox.window.localStorage.removeItem('plugin_insights');
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 21, wind: 9, condition: 'Clear', isDemo: false, _fetchedAt: Date.now(),
+      days: [
+        { dt: Math.floor(Date.now() / 1000) - 86400, start: { temp: 12, wind: 8, rain: 10 }, peak: { temp: 21, wind: 9, rain: 5 }, cold: { temp: 9, wind: 7, rain: 0 } },
+        { dt: Math.floor(Date.now() / 1000), start: { temp: 13, wind: 40, rain: 10 }, peak: { temp: 24, wind: 45, rain: 5 }, cold: { temp: 10, wind: 38, rain: 0 } },
+        { dt: Math.floor(Date.now() / 1000) + 86400, start: { temp: 14, wind: 8, rain: 10 }, peak: { temp: 22, wind: 9, rain: 5 }, cold: { temp: 11, wind: 7, rain: 0 } },
+      ],
+    };
+    sb.sandbox.window.__tdForecastOrigin = '38.9839,-3.9298';
+    const received = [];
+    // Controllable canonical scorer: wind penalty on the trip's windowed
+    // days, so a window change must change the score.
+    sb.sandbox.window.atComputeTripScore = function (draft) {
+      received.push(draft);
+      const d = draft || {};
+      const startMs = new Date(d.startDate).getTime();
+      const dur = Math.max(1, Math.round(Number(d.durationDays)) || 1);
+      const endMs = startMs + dur * 86400000;
+      const days = sb.sandbox.window.__tdLastWeatherData.days || [];
+      let worstWind = 0;
+      for (let i = 0; i < days.length; i++) {
+        const ms = (days[i].dt || 0) * 1000;
+        if (ms >= startMs && ms < endMs) {
+          const s = days[i].start || {}; const p = days[i].peak || {}; const c = days[i].cold || {};
+          worstWind = Math.max(worstWind, s.wind || 0, p.wind || 0, c.wind || 0);
+        }
+      }
+      const pen = worstWind >= 30 ? Math.round((worstWind - 25) * 1.2) : 0;
+      return { score: Math.max(0, 100 - pen), hasLiveWeather: true, deductions: pen ? [{ icon: '💨', label: 'Wind impact', val: pen, pct: 100 }] : [] };
+    };
+    st.origin = '38.9839,-3.9298';
+    st.originLat = 38.9839;
+    st.originLon = -3.9298;
+    st.originName = 'My Location';
+    st.startDate = new Date(Date.now()).toISOString().slice(0, 16);
+    st.durationDays = 1;
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.forecastSource = 'live';
+
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const badge = sb.canvas.querySelector('#td-env-score-badge');
+    const num = sb.canvas.querySelector('#td-env-score-num');
+    const before = num ? num.textContent : null;
+    t.assert(received.length === 1, 'canonical scorer called once on the first render');
+    t.assert(received[0] && received[0].startDate === st.startDate && received[0].durationDays === 1 && received[0].activity === 'hike',
+      'first draft carries the LIVE trip values (got ' + JSON.stringify(received[0]) + ')');
+    t.assert(before && /^\d+$/.test(before), 'score rendered (got "' + before + '")');
+
+    // Change the trip values (windy day falls OUT of the window by moving
+    // the start date forward) and re-render.
+    st.startDate = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 16);
+    st.durationDays = 2;
+    st.activity = 'walk';
+    st.intensity = 'low';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(received.length === 2, 'canonical scorer re-invoked on the value change');
+    t.assert(received[1] && received[1].startDate === st.startDate && received[1].durationDays === 2 && received[1].activity === 'walk',
+      'second draft carries the NEW live trip values (got ' + JSON.stringify(received[1]) + ')');
+    const after = num ? num.textContent : null;
+    t.assert(after && before !== after,
+      'score badge follows the new window (before ' + before + ' → after ' + after + ')');
+    t.assert(badge && badge.textContent === after + '/100',
+      'badge text tracks the new score (got ' + (badge && badge.textContent) + ')');
+  });
+
   // pick-a-location instruction is reserved for the truly empty case (and
   // then without a dangling "for ." suffix).
   await tester.group('Conditions Preview: no-forecast strip copy respects a picked location', (t) => {

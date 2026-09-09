@@ -365,9 +365,16 @@ function _brTripDialerReadiness(draft, gear) {
 }
 
 function _brHazardsNeedAck() {
+  // Source-of-truth parity with TripDialerWidget.readCtaHazardMode (user
+  // report: the dialer read 100% ready while the companion card still said
+  // "Review serious hazards"): atHazardsNeedAcknowledgement reads the LIVE
+  // confirm state, so when it is available it is used EXCLUSIVELY. The DOM
+  // warn-red CTA fallback only applies when the AT view isn't mounted —
+  // OR-ing a stale warn-red class on top of a fresh function=false is what
+  // made the two surfaces disagree after the user acknowledged the hazards.
   try {
     if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function') {
-      if (window.atHazardsNeedAcknowledgement()) return true;
+      return !!window.atHazardsNeedAcknowledgement();
     }
   } catch (_) {}
   try {

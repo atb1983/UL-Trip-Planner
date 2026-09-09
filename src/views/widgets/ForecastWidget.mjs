@@ -211,6 +211,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '[data-widget="Forecast"] .widget{padding:12px 14px}'
     // Keep the collapsed mini state flush (overrides the compact padding).
     + '[data-widget="Forecast"] .widget[data-widget-state="mini"]{padding:10px 14px}'
+    // ⋯ trigger right-justify (user request, THIS widget only): the header
+    // ships BOTH a .w-meta badge and .widget-actions (mode switcher), so the
+    // shared trigger margin-left:auto splits the free space with the badge's
+    // own auto margin and floats the badge mid-header. A fixed gap keeps the
+    // trigger flush against the actions at the far-right edge, with the
+    // badge absorbing the leading free space (same pattern as the shared
+    // .w-meta + .widget-actions rule).
+    + '[data-widget="Forecast"] .widget .w-h .wam-trigger{margin-left:6px}'
     + '@media (prefers-reduced-motion:reduce){.fc-hero-ico,.fc-hero-ico:hover,.fc-day-emoji,.fc-day-emoji:hover{animation:none!important}.fc-day-card{transition:none!important}.fc-hero,.fc-day-rain{transition:none!important}}';
 
   function _esc(s) {
