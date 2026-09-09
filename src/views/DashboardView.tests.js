@@ -906,24 +906,25 @@ async function runTests() {
       'START here badge stays hidden while an active trip is in progress');
   });
 
-  // User request: the dashboard hero mirrors the Active Trip hero's live
-  // telemetry capsule (weather + trip timer) while a trip is in progress.
-  // The capsule reuses the EXACT AT markup + IDs so the shared AT hydrators
-  // (window.atHydrateHeroWeather / atHydrateHeroTimer / atWireHeroWeather)
-  // can drive it scoped to the capsule element. Hidden with no active trip.
-  await tester.group('Hero telemetry capsule: shown + AT-hydrated with an active trip, hidden without', (t) => {
-    // Static: the hero template carries the capsule + AT contract IDs.
-    t.assert(/<div class="ha-telemetry-capsule" hidden>/.test(mjsSrc),
-      'hero template carries the capsule, hidden by default');
-    t.assert(/id="at-hero-weather"/.test(mjsSrc) && /id="at-hero-timer"/.test(mjsSrc),
-      'capsule reuses the AT IDs (at-hero-weather / at-hero-timer) so the shared hydrators work');
-    t.assert(/class="ha-telemetry-capsule" hidden[\s\S]*?dashboard-btn-resume-trip/.test(mjsSrc),
-      'capsule sits LEFT of the resume-trip button (user request)');
-    t.assert(/\.dashboard-hero-card \.ha-telemetry-capsule/.test(htmlSrc),
-      'dashboard CSS adapts the capsule to the hero flex rail');
-    t.assert(/\.dashboard-hero-card \.ha-telemetry-capsule\[hidden\]/.test(htmlSrc),
-      'dashboard CSS re-asserts [hidden] (capsule base sets display:flex)');
+  // User request (2026-09): the telemetry capsule (weather + trip timer)
+  // is REMOVED from the dashboard hero — it belongs to the Active Trip
+  // view only. The dashboard must not render the capsule markup, reference
+  // its AT IDs, call the AT hydrators, or style it.
+  await tester.group('Hero telemetry capsule: absent from the dashboard (Active Trip only)', (t) => {
+    // Static: no capsule markup / AT hero IDs / hydrator calls / CSS in the
+    // dashboard sources.
+    t.assert(mjsSrc.indexOf('ha-telemetry-capsule') === -1,
+      'hero template does not carry the telemetry capsule');
+    t.assert(mjsSrc.indexOf('at-hero-weather') === -1 && mjsSrc.indexOf('at-hero-timer') === -1,
+      'dashboard no longer reuses the AT hero IDs');
+    t.assert(mjsSrc.indexOf('atHydrateHeroWeather') === -1
+      && mjsSrc.indexOf('atHydrateHeroTimer') === -1
+      && mjsSrc.indexOf('atWireHeroWeather') === -1,
+      'dashboard never invokes the AT hero hydrators');
+    t.assert(htmlSrc.indexOf('ha-telemetry-capsule') === -1,
+      'dashboard CSS has no telemetry-capsule rules');
 
+    // Runtime: mounting with an active trip neither shows nor hydrates a capsule.
     const runMount = (opts) => {
       const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
       const calls = { weather: 0, timer: 0, wire: 0 };
@@ -938,22 +939,11 @@ async function runTests() {
       return { sb, calls };
     };
 
-    // No active trip → capsule hidden, no hydrator calls.
-    let ctx = runMount({ draft: null });
-    let capsule = ctx.sb.canvas.querySelector('.ha-telemetry-capsule');
-    t.assert(capsule !== null, 'capsule element is present in the hero');
-    t.assert(capsule.hidden === true, 'no active trip → capsule stays hidden');
+    const ctx = runMount({ draft: { origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T06:00' } });
+    const capsule = ctx.sb.canvas.querySelector('.ha-telemetry-capsule');
+    t.assert(capsule === null, 'no capsule element in the hero even with an active trip');
     t.assert(ctx.calls.weather === 0 && ctx.calls.timer === 0 && ctx.calls.wire === 0,
-      'no active trip → AT hydrators are not invoked');
-
-    // Active trip → capsule shown + hydrators invoked (scoped to the capsule).
-    ctx = runMount({ draft: { origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T06:00' } });
-    capsule = ctx.sb.canvas.querySelector('.ha-telemetry-capsule');
-    t.assert(capsule !== null, 'capsule element is present in the hero (active trip)');
-    t.assert(capsule.hidden === false, 'active trip → capsule shown');
-    t.assert(ctx.calls.weather === 1, 'active trip → atHydrateHeroWeather called once');
-    t.assert(ctx.calls.timer === 1, 'active trip → atHydrateHeroTimer called once');
-    t.assert(ctx.calls.wire === 1, 'active trip → atWireHeroWeather called once (weather opens the briefing)');
+      'AT hydrators are never invoked by the dashboard');
   });
 
   // Regression (user report): the dashboard hero's compact chips hint
@@ -996,11 +986,10 @@ async function runTests() {
     t.assert(activeTripHint.hidden === false, 'active trip → hint shown once hydrated');
   });
 
-  // Regression: the capsule timer must TICK on the dashboard. It was
-  // hydrated ONCE — after a reload the elapsed value froze while the AT
-  // view's own 1s interval kept running there (user report: "close the
-  // app and open it again, the timer doesn't work anymore").
-  await tester.group('Hero telemetry capsule timer ticks every second (reload regression)', async (t) => {
+  // Regression: the capsule timer was removed from the dashboard hero
+  // (user request: the active trip hero owns the capsule). The dashboard
+  // no longer hydrates atHydrateHeroTimer.
+  await tester.group('Hero telemetry capsule: removed from dashboard hero', async (t) => {
     const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
     let timerCalls = 0;
     sb.sandbox.window.atHydrateHeroTimer = function () { timerCalls++; };
@@ -1010,9 +999,9 @@ async function runTests() {
       JSON.stringify({ origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T06:00' }));
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
-    t.assert(timerCalls === 1, 'initial hydrate runs once at mount');
+    t.assert(timerCalls === 0, 'dashboard does not hydrate the capsule timer');
     await new Promise((res) => setTimeout(res, 1150));
-    t.assert(timerCalls >= 2, 'capsule timer keeps ticking after 1s (got ' + timerCalls + ' calls)');
+    t.assert(timerCalls === 0, 'dashboard still does not hydrate the capsule timer after delay');
   });
 
   // Group 7d — Plan New Trip with an active trip must discard the FULL

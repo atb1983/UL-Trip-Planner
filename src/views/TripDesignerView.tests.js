@@ -4860,6 +4860,19 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
+    sb.sandbox.window.GearKit = {
+      tempColorForDisplay: function (t) {
+        if (typeof t !== 'number' || !isFinite(t)) return '#fff';
+        if (t <= 0) return '#93c5fd';
+        if (t <= 8) return '#67e8f9';
+        if (t < 15) return '#6ee7b7';
+        if (t <= 30) return '#ffffff';
+        if (t <= 34) return '#facc15';
+        if (t <= 36) return '#fb923c';
+        if (t <= 38) return '#ef4444';
+        return '#dc2626';
+      },
+    };
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     st.origin = 'Mock City';
@@ -4880,9 +4893,22 @@ async function runTests() {
       'cold demo temp carries data-grad="temp" (got ' + (tempEl && tempEl.getAttribute('data-grad')) + ')');
     t.assert(tempEl && tempEl._style['--gx'] === '#93c5fd',
       'sub-zero temp graded blue (got ' + (tempEl && tempEl._style['--gx']) + ')');
-    // Warm single-day (31°C from the real-payload fixture above) → orange.
+    // Warm single-day (31°C from the real-payload fixture above) → yellow.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb2);
+    sb2.sandbox.window.GearKit = {
+      tempColorForDisplay: function (t) {
+        if (typeof t !== 'number' || !isFinite(t)) return '#fff';
+        if (t <= 0) return '#93c5fd';
+        if (t <= 8) return '#67e8f9';
+        if (t < 15) return '#6ee7b7';
+        if (t <= 30) return '#ffffff';
+        if (t <= 34) return '#facc15';
+        if (t <= 36) return '#fb923c';
+        if (t <= 38) return '#ef4444';
+        return '#dc2626';
+      },
+    };
     sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
     const st2 = sb2.sandbox.window.__tripDesignerState;
     st2.startDate = '2026-08-14T06:00';
@@ -4890,8 +4916,8 @@ async function runTests() {
     sb2.sandbox.tdRefreshEnvironmentPreview(sb2.canvas, st2);
     const tempEl2 = sb2.canvas.querySelector('[data-bind="env-temp-now"]');
     t.assert(tempEl2 && tempEl2.getAttribute('data-grad') === 'temp'
-      && tempEl2._style['--gx'] === '#fb923c',
-      '31°C graded orange (got ' + (tempEl2 && tempEl2._style['--gx']) + ')');
+      && tempEl2._style['--gx'] === '#facc15',
+      '31°C graded yellow (got ' + (tempEl2 && tempEl2._style['--gx']) + ')');
     // No data at all (no payload, no demo seam, no start date) → grading
     // cleared so no stale color sits on the dash.
     sb2.sandbox.window.__tdLastWeatherData = null;

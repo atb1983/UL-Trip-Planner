@@ -2581,6 +2581,14 @@ if (typeof window !== 'undefined') {
     _openJournalEditModal(slot, modalProps, modalProps.opener);
     return true;
   };
+  // Shared PDF export helpers (user request): the active trip export and
+  // any other surface can reuse the SAME journal/gear/pitch PDF builders
+  // instead of duplicating the payload assembly. These are consumed by
+  // src/utils/GlobalPdf.html → globalDownloadTripSummary.
+  window._jfJournalPdfPayload = _jfJournalPdfPayload;
+  window._jfPackMission = _jfPackMission;
+  window._jfExportTripPackPdf = _jfExportTripPackPdf;
+  window._jfExportJournalPdf = _jfExportJournalPdf;
 
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
     window.WidgetRegistry.register('JournalFull', {

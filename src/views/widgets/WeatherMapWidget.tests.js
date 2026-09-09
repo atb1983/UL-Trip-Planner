@@ -253,20 +253,21 @@ async function runTests() {
     t.assert(fullSrc.indexOf('weatherMapTileUrl(layerId, \'{z}\', \'{x}\', \'{y}\')') !== -1, 'full widget uses the shared URL builder');
   });
 
-  await tester.group('No OpenWeather key → API-key CTA (compact + full)', async (t) => {
+  await tester.group('No OpenWeather key → Demo mode (compact + full)', async (t) => {
     const sb1 = buildSandbox({ keyAvailable: false, storage: { user_location_coords: JSON.stringify({ lat: 38.9, lon: -3.9 }), user_location_name: 'Sierra' } });
     evalWidget(sb1.sandbox, widgetSrc, 'WeatherMapWidget.mjs');
     const slot = buildMockSlot();
     sb1.sandbox.window.mountWeatherMapWidget(slot, {});
     t.assert(slot._innerHTML.indexOf('wm-key-cta-btn') !== -1, 'compact renders the key CTA button');
-    t.assert(slot._innerHTML.indexOf('id="wm-map-host"') === -1, 'compact does not render a map without a key');
+    t.assert(slot._innerHTML.indexOf('id="wm-map-host"') !== -1, 'compact still renders the base map without a key');
+    t.assert(slot._innerHTML.indexOf('id="wm-open-full"') !== -1, 'compact still renders the open-full button in demo mode');
 
-    const sb2 = buildSandbox({ keyAvailable: false });
+    const sb2 = buildSandbox({ keyAvailable: false, storage: { user_location_coords: JSON.stringify({ lat: 38.9, lon: -3.9 }), user_location_name: 'Sierra' } });
     evalWidget(sb2.sandbox, fullSrc, 'WeatherMapFullWidget.mjs');
     const fslot = buildMockSlot();
     sb2.sandbox.window.mountWeatherMapFull(fslot, {});
     t.assert(fslot._innerHTML.indexOf('wmf-key-cta-btn') !== -1, 'full renders the key CTA button');
-    t.assert(fslot._innerHTML.indexOf('id="wmf-map-host"') === -1, 'full does not render a map without a key');
+    t.assert(fslot._innerHTML.indexOf('id="wmf-map-host"') !== -1, 'full still renders the base map without a key');
   });
 
   await tester.group('Key + no coordinates → empty state', async (t) => {

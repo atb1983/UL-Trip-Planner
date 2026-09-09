@@ -183,6 +183,14 @@
     m.terrainRating = j.terrainRating || '';
     m.navRating = j.navigationRating || '';
     m.gear = _normalizeGear(mission);
+    m.deductions = Array.isArray(mission.deductions) ? mission.deductions : [];
+    m.pitchBlend = mission.pitchBlend || null;
+    m.advisories = Array.isArray(mission.advisories) ? mission.advisories : [];
+    m.confirmState = mission.confirmState || null;
+    m.confirmedAt = mission.confirmedAt || '';
+    m.deployedAt = mission.deployedAt || '';
+    m.completedAt = mission.completedAt || '';
+    m.waypoints = Array.isArray(mission.waypoints) ? mission.waypoints : [];
     return m;
   }
 
@@ -315,6 +323,64 @@
     return blocks.join('');
   }
 
+  function _renderScoreBreakdown(m) {
+    if (!m.score && (!Array.isArray(m.deductions) || !m.deductions.length)) return '';
+    var html = '';
+    if (m.score != null) {
+      html += '<div class="kv-table"><table class="kv"><tr><td class="lbl">Overall score</td><td class="val">' + _esc(String(m.score)) + ' / 100</td></tr></table></div>';
+    }
+    if (m.pitchBlend) {
+      html += '<div class="kv-table"><table class="kv"><tr><td class="lbl">Weather base</td><td class="val">' + _esc(String(m.pitchBlend.weather)) + '</td></tr>';
+      html += '<tr><td class="lbl">Campsite blend</td><td class="val">' + _esc(String(m.pitchBlend.pitch)) + ' (weight ' + _esc(String(Math.round((m.pitchBlend.weight || 0) * 100))) + '%)</td></tr></table></div>';
+    }
+    if (Array.isArray(m.deductions) && m.deductions.length) {
+      html += '<div class="deductions"><div class="ded-title">Deductions</div><table class="kv"><tbody>';
+      m.deductions.forEach(function (d) {
+        html += '<tr><td class="lbl">' + _esc(d.icon || '') + ' ' + _esc(d.label || '') + '</td><td class="val">−' + _esc(String(d.val)) + '</td></tr>';
+        if (d.why) html += '<tr><td class="lbl" style="color:#64748b;font-weight:400;">' + _esc(d.why) + '</td><td></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    return html;
+  }
+
+  function _renderAdvisories(advisories) {
+    if (!Array.isArray(advisories) || !advisories.length) return '';
+    var rows = advisories.map(function (a) {
+      var title = _esc(a.title || a.label || 'Advisory');
+      var sub = a.sub || a.why || '';
+      var sev = String(a.severity || '').toLowerCase();
+      var cls = /high|serious|red/.test(sev) ? 'adv-row adv-high' : (/med|amber|yellow/.test(sev) ? 'adv-row adv-med' : 'adv-row');
+      return '<div class="' + cls + '"><div class="adv-title">' + title + '</div>' + (sub ? '<div class="adv-sub">' + _esc(sub) + '</div>' : '') + '</div>';
+    }).join('');
+    return '<div class="advisories">' + rows + '</div>';
+  }
+
+  function _renderTimeline(m) {
+    var rows = [];
+    if (m.startDate) rows.push({ lbl: 'Start', val: _dateLabel(m.startDate) });
+    if (m.confirmedAt) rows.push({ lbl: 'Weather confirmed', val: _dateLabel(m.confirmedAt) });
+    if (m.deployedAt) rows.push({ lbl: 'Deployed', val: _dateLabel(m.deployedAt) });
+    if (m.completedAt) rows.push({ lbl: 'Completed', val: _dateLabel(m.completedAt) });
+    if (!rows.length) return '';
+    var tbody = rows.map(function (r) {
+      return '<tr><td class="lbl">' + _esc(r.lbl) + '</td><td class="val">' + _esc(r.val) + '</td></tr>';
+    }).join('');
+    return '<div class="kv-table"><table class="kv"><tbody>' + tbody + '</tbody></table></div>';
+  }
+
+  function _renderWaypoints(waypoints) {
+    if (!Array.isArray(waypoints) || !waypoints.length) return '';
+    var rows = waypoints.map(function (wp, i) {
+      var name = _esc(wp.name || wp.title || ('Stop ' + (i + 1)));
+      var lat = (wp.lat != null || wp.latitude != null) ? String(wp.lat || wp.latitude) : '';
+      var lon = (wp.lon != null || wp.longitude != null) ? String(wp.lon || wp.longitude) : '';
+      var coord = lat && lon ? lat + ', ' + lon : '';
+      return '<div class="wp-row"><span class="wp-name">' + name + '</span>' + (coord ? '<span class="wp-coord">' + _esc(coord) + '</span>' : '') + '</div>';
+    }).join('');
+    return '<div class="waypoints">' + rows + '</div>';
+  }
+
   function _buildStyles() {
     return [
       '@page { margin: 12mm 14mm; }',
@@ -413,6 +479,25 @@
       '.pitchblock table.kv td.lbl { color: #059669; }',
       '.pitchblock table.kv td.val { color: #065f46; }',
 
+      /* ── Score breakdown ── */
+      '.deductions { margin-top: 12px; }',
+      '.ded-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #92400e; margin-bottom: 8px; }',
+
+      /* ── Advisories ── */
+      '.advisories { display: flex; flex-direction: column; gap: 8px; }',
+      '.adv-row { padding: 10px 12px; border-radius: 10px; border: 1px solid #e2e8f0; }',
+      '.adv-row.adv-high { background: #fef2f2; border-color: #fecaca; }',
+      '.adv-row.adv-med { background: #fffbeb; border-color: #fde68a; }',
+      '.adv-title { font-weight: 700; color: #7f1d1d; font-size: 12.5px; }',
+      '.adv-row.adv-med .adv-title { color: #78350f; }',
+      '.adv-sub { font-size: 11px; color: #64748b; margin-top: 4px; }',
+
+      /* ── Waypoints ── */
+      '.waypoints { display: flex; flex-direction: column; gap: 6px; }',
+      '.wp-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }',
+      '.wp-name { font-weight: 700; color: #1e293b; }',
+      '.wp-coord { font-size: 11px; color: #64748b; font-family: ui-monospace, Menlo, monospace; }',
+
       /* ── Footer ── */
       '.report-footer { margin-top: 32px; padding-top: 16px; border-top: 2px solid #e2e8f0; text-align: center; font-size: 10px; color: #94a3b8; }',
       '.report-footer .footer-brand { font-weight: 800; color: #0f766e; }',
@@ -482,7 +567,15 @@
       : '';
 
     var statCards = _statCardsHtml(m);
+    var scoreHtml = _renderScoreBreakdown(m);
+    var advisoryHtml = _renderAdvisories(m.advisories);
+    var timelineHtml = _renderTimeline(m);
+    var waypointsHtml = _renderWaypoints(m.waypoints);
     var sections = mapHtml;
+    if (scoreHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📊</span><h2>Trip Score</h2></div>' + scoreHtml + '</div>';
+    if (timelineHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🕒</span><h2>Timeline</h2></div>' + timelineHtml + '</div>';
+    if (advisoryHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🚩</span><h2>Advisories</h2></div>' + advisoryHtml + '</div>';
+    if (waypointsHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📍</span><h2>Route</h2></div>' + waypointsHtml + '</div>';
     if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🌤️</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';

@@ -259,8 +259,10 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('Dashboard Logic'), 'dashboard surface exposes Dashboard Logic tab');
     t.assert(slot._innerHTML.includes('App Telemetry & Foundation'), 'dashboard surface renders app telemetry');
     t.assert(!slot._innerHTML.includes('Mission Navigator &amp; Readiness'), 'dashboard surface does not render active-trip title');
-    t.assert(slot._innerHTML.includes('Debug Suggestions'), 'dashboard surface exposes temporary debug tab');
-    t.assert(slot._innerHTML.includes('data-dashboard-view="debug"'), 'debug view is rendered in the dashboard widget');
+    // The temporary Debug Suggestions tab was removed per user request
+    // (2026-09) — the Proactive Advisor is the real suggestions surface.
+    t.assert(!slot._innerHTML.includes('Debug Suggestions'), 'temporary debug tab is removed');
+    t.assert(!slot._innerHTML.includes('data-dashboard-view="debug"'), 'debug view is not rendered in the dashboard widget');
   });
 
   await tester.group('dashboard telemetry hides disabled plugin surfaces', (t) => {
@@ -299,8 +301,6 @@ async function runTests() {
     // Dismissal isolation: the dashboard advisor uses the dashboard key,
     // never the Active-Trip td_guide_dismissed_suggestions key.
     t.assert(/td_guide_dashboard_dismissed/.test(mjsSrc), 'advisor dismiss reads/writes the dashboard dismissal key');
-    // Debug tab stays intact (user request: keep it).
-    t.assert(slot._innerHTML.includes('data-dashboard-view="debug"'), 'Debug Suggestions tab remains');
   });
 
   await tester.group('dashboard Proactive Advisor empty + restore states', (t) => {
@@ -327,30 +327,9 @@ async function runTests() {
     t.assert(slotB._innerHTML.includes('You have dismissed 1 suggestion'), 'dismissed + empty feed → restore copy renders');
   });
 
-  await tester.group('dashboard Suggestion Debug lists ALL eligible rules, not just the draft card (user request)', (t) => {
-    // The engine collapses to ONLY draft_in_progress while a draft exists
-    // (spec §12.4, right for the grid). The Debug surface passes opts.all so
-    // it sees the full eligible feed.
-    const ls = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
-    const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: ls } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    let lastOpts = null;
-    sb.sandbox.window.buildTripDialerDashboardSuggestions = function (locale, draft, opts) {
-      lastOpts = opts;
-      return { sugs: [
-        { cls: '', icon: '🧭', id: 'tp-dash-sug-draft', rule: 'draft_in_progress', title: 'Trip Dialer', html: 'Continue planning.', actionCls: 'tp-btn-action', actionLabel: 'Continue', actionId: 'tp-dash-act-draft', dismissId: 'tp-dash-dsm-draft', weight: 50, dashRule: true, pluginId: 'system', action: 'Continue Planning' },
-        { cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home', rule: 'no_home_location', title: 'Trip Dialer', html: 'No home location is set.', actionCls: 'tp-btn-action tp-btn-warn', actionLabel: '📍 Set Home', actionId: 'tp-dash-act-home', dismissId: 'tp-dash-dsm-home', weight: 100, dashRule: true, pluginId: 'geolocation', action: 'Set Home' },
-        { cls: 'tp-sug-warn', icon: '🎒', id: 'tp-dash-sug-gear', rule: 'gear_closet_empty', title: 'Trip Dialer', html: 'Closet empty.', actionCls: 'tp-btn-action tp-btn-warn', actionLabel: '🎒 Add Items', actionId: 'tp-dash-act-gear', dismissId: 'tp-dash-dsm-gear', weight: 90, dashRule: true, pluginId: 'gearManager', action: 'Add Items' },
-      ], total: 3 };
-    };
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
-    t.assert(lastOpts && lastOpts.all === true, 'debug seam requests the FULL feed (opts.all=true)');
-    t.assert(slot._innerHTML.includes('draft_in_progress') && slot._innerHTML.includes('no_home_location') && slot._innerHTML.includes('gear_closet_empty'),
-      'debug list renders EVERY eligible rule, not just the draft card');
-    t.assert(slot._innerHTML.includes('tp-full-debug-group') && slot._innerHTML.includes('geolocation') && slot._innerHTML.includes('gearManager'),
-      'debug list groups rules by owning plugin');
-  });
+  // The temporary Suggestion Debug tab + its tests were removed per user
+  // request (2026-09): the Proactive Advisor is the real suggestions surface.
+
 
   await tester.group('dashboard System Readiness & Data Gaps renders a live checklist (mockup §Readiness)', (t) => {
     // (a) Fully populated → all 5 foundations done, 5 / 5 badge, ✓ checks.
