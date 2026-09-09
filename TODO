@@ -26,13 +26,19 @@ RecommendedTue, Sep 8 at 06:00
 
 
 Trip Dialer
- - audit fonts, style so it matches better our app
+ - audit fonts, style so it matches better our app (checkpoint: both widgets
+   already use the app stack — Sora headings, JetBrains Mono numerics, Inter
+   body; no Outfit remains. Remaining polish needs a visual/browser pass.)
 
- - class="tp-full-tab" is pushed downards, see agents.md
-- this is pushed downwards <button type="button" class="tp-full-restore" id="tp-full-advisor-restore">Restore (3)</button>
 -trip dialer widget mini  version shows a blank widget body
 
 - make this type of confirm dialog when applying start date standard so I can reuse it
+
+DONE (Trip Dialer full widget chrome, 2026-09-09):
+ - tp-full-tab + tp-full-restore buttons now neutralize the legacy
+   _forms.css leak (width:100%;padding:20px;margin-top) via
+   width:auto/margin:0/box-sizing — they no longer get pushed downwards
+   (AGENTS.md §5.2; same pattern as tp-full-tele-card)
 
 DONE (Trip Dialer compact widget telemetry, 2026-09-09):
  - Suggestion Debug list shows ALL eligible rules: buildDashboardSuggestions

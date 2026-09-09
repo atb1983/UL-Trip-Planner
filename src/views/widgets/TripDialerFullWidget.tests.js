@@ -204,6 +204,14 @@ async function runTests() {
     // tp-full-box components) instead of touching edge-to-edge.
     t.assert(/\.tp-full-box\{[^}]*margin-bottom:12px\}/.test(mjsSrc),
       'tp-full-box carries margin-bottom:12px so stacked sections do not collide');
+    // Tab + restore are <button>s; they must neutralize the legacy unscoped
+    // _forms.css leak (width:100%;padding:20px;margin-top:10px/25px) or they
+    // get pushed downwards (user report). Regression guard for the
+    // width:auto/margin:0/box-sizing reset.
+    t.assert(/\.tp-full-tab\{[^}]*width:auto[^}]*margin:0[^}]*box-sizing:border-box\}/.test(mjsSrc),
+      'tp-full-tab neutralizes the _forms.css button leak (width:auto;margin:0;box-sizing)');
+    t.assert(/\.tp-full-restore\{[^}]*width:auto[^}]*margin:0[^}]*box-sizing:border-box\}/.test(mjsSrc),
+      'tp-full-restore neutralizes the _forms.css button leak (width:auto;margin:0;box-sizing)');
     // Set Home / home-base drill-down must open the canonical set-location
     // panel in the right inspector (regression: it called
     // globalShowPanel('location'), an unregistered id, so the action
@@ -310,6 +318,31 @@ async function runTests() {
     t.assert(slotB._innerHTML.includes('id="tp-full-advisor-restore"'), 'dismissed suggestion → Restore button renders');
     t.assert(!slotB._innerHTML.includes('data-tp-advisor-dismiss="no_home_location"'), 'dismissed suggestion is filtered out of the feed');
     t.assert(slotB._innerHTML.includes('You have dismissed 1 suggestion'), 'dismissed + empty feed → restore copy renders');
+  });
+
+  await tester.group('dashboard Suggestion Debug lists ALL eligible rules, not just the draft card (user request)', (t) => {
+    // The engine collapses to ONLY draft_in_progress while a draft exists
+    // (spec §12.4, right for the grid). The Debug surface passes opts.all so
+    // it sees the full eligible feed.
+    const ls = { _store: {}, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sb = buildSandbox({ overrides: { i18nDict: {}, localStorage: ls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    let lastOpts = null;
+    sb.sandbox.window.buildTripDialerDashboardSuggestions = function (locale, draft, opts) {
+      lastOpts = opts;
+      return { sugs: [
+        { cls: '', icon: '🧭', id: 'tp-dash-sug-draft', rule: 'draft_in_progress', title: 'Trip Dialer', html: 'Continue planning.', actionCls: 'tp-btn-action', actionLabel: 'Continue', actionId: 'tp-dash-act-draft', dismissId: 'tp-dash-dsm-draft', weight: 50, dashRule: true, pluginId: 'system', action: 'Continue Planning' },
+        { cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home', rule: 'no_home_location', title: 'Trip Dialer', html: 'No home location is set.', actionCls: 'tp-btn-action tp-btn-warn', actionLabel: '📍 Set Home', actionId: 'tp-dash-act-home', dismissId: 'tp-dash-dsm-home', weight: 100, dashRule: true, pluginId: 'geolocation', action: 'Set Home' },
+        { cls: 'tp-sug-warn', icon: '🎒', id: 'tp-dash-sug-gear', rule: 'gear_closet_empty', title: 'Trip Dialer', html: 'Closet empty.', actionCls: 'tp-btn-action tp-btn-warn', actionLabel: '🎒 Add Items', actionId: 'tp-dash-act-gear', dismissId: 'tp-dash-dsm-gear', weight: 90, dashRule: true, pluginId: 'gearManager', action: 'Add Items' },
+      ], total: 3 };
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, { surface: 'dashboard' });
+    t.assert(lastOpts && lastOpts.all === true, 'debug seam requests the FULL feed (opts.all=true)');
+    t.assert(slot._innerHTML.includes('draft_in_progress') && slot._innerHTML.includes('no_home_location') && slot._innerHTML.includes('gear_closet_empty'),
+      'debug list renders EVERY eligible rule, not just the draft card');
+    t.assert(slot._innerHTML.includes('tp-full-debug-group') && slot._innerHTML.includes('geolocation') && slot._innerHTML.includes('gearManager'),
+      'debug list groups rules by owning plugin');
   });
 
   await tester.group('dashboard System Readiness & Data Gaps renders a live checklist (mockup §Readiness)', (t) => {
