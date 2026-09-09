@@ -2025,7 +2025,7 @@ function mountJournalFull(slotEl, props) {
   // journal surfaces stay focused on logging (Copy stays as the share
   // affordance).
   html += '<!-- Companion Actions -->' +
-    '<div class="jf-actions">' +
+    '<div class="jf-actions jf-actions-row">' +
       '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy Day Log Summary</button>' +
       '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button>' +
     '</div>' +

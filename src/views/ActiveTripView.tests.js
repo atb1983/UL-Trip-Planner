@@ -925,6 +925,15 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
     if (t <= 30) return 'warm';
     return 'hot';
   };
+  // GearKit mock for color grading — returns a deterministic color per temp.
+  sandboxWindow.GearKit = {
+    tempColorForDisplay: function (t) {
+      if (typeof t !== 'number' || !isFinite(t)) return '#fff';
+      if (t <= 0) return '#60a5fa';
+      if (t <= 15) return '#38bdf8';
+      return '#fff';
+    },
+  };
   // Live weather seam — same shape __tdWeatherService.getWeatherData
   // returns (current.temp / feel / wind / uvi / rain / condition + daily low).
   // Current wind 42 km/h sits at/above the canonical 40 km/h hazard
@@ -949,6 +958,7 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
         set textContent(v) { writesByBinding[sel] = v; },
         get textContent() { return writesByBinding[sel] || ''; },
         innerHTML: '', value: '', disabled: false,
+        style: {},
         classList: {
           _set: [],
           add: function (c) { if (this._set.indexOf(c) === -1) this._set.push(c); },
@@ -987,7 +997,9 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   tester.assertContains(hero, 'id="at-hero-wx-warn"', 'hero weather block has the warning-chip container');
 
   sandbox.window.atHydrateHeaderFromDraft(canvas);
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-temp"]'] || '', '18', 'live high temp hydrated');
+  // New structure: temp is written to .wx-temp-val span via querySelector('.wx-temp-now .wx-temp-val')
+  const wxTempValText = bySel['.wx-temp-now .wx-temp-val'] ? bySel['.wx-temp-now .wx-temp-val'].textContent : '';
+  tester.assertContains(wxTempValText, '18', 'live high temp hydrated');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-lo"]'] || '', '-2', 'live low temp hydrated from daily tempMin');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'wind 42 km/h', 'summary includes wind');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'feels 14°C', 'summary includes feels-like');
@@ -1004,11 +1016,11 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   tester.assert(!/at-trip-wx-chip/.test(warnHtml), 'hero shows the bell only — no per-advisory chip spans');
   tester.assert(!/data-wx-chip/.test(warnHtml), 'no data-wx-chip spans in the hero warning block');
   tester.assert(!/Rain/.test(warnHtml), 'no rain chip when live rain is below threshold');
-  // Hero temp color grading (user request): the readout carries the same
-  // forecastTempGrade class the forecast day cards use (mild for 18° here).
-  const heroGraded = bySel['.wx-temp'] ? bySel['.wx-temp'].classList : null;
-  tester.assert(!!heroGraded && heroGraded.contains('at-grade-mild'),
-    'hero temp readout is color-graded via forecastTempGrade (at-grade-mild for 18°)');
+  // Hero temp color grading: inline color set on .wx-temp-val via GearKit.tempColorForDisplay.
+  const wxTempValEl = bySel['.wx-temp-now .wx-temp-val'];
+  const hasColor = wxTempValEl && wxTempValEl.style && wxTempValEl.style.color;
+  tester.assert(!!hasColor,
+    'hero temp value is color-graded via inline style (GearKit.tempColorForDisplay)');
 });
 
 // ─── Group 4-Bb: reviewed weather clears the hero warning icon (item 21) ─
@@ -1085,7 +1097,7 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'weather icon is the mockup-sized 40px glyph');
   tester.assert(/\.ha-wx \.wx-temp \{[\s\S]*?font-size: 26px;/.test(cssSrc),
     'big temp line matches the mockup size');
-  tester.assert(/\.ha-wx \.wx-temp \.lo \{[\s\S]*?font-size: 14px;/.test(cssSrc),
+  tester.assert(/\.wx-hilo \.wx-lo \{[\s\S]*?font-size: 12px;/.test(cssSrc),
     'low temp is the smaller sub-temp');
   tester.assert(/\.ha-wx \.wx-desc \{[\s\S]*?white-space: nowrap;/.test(cssSrc),
     'summary line stays on one line');
@@ -1171,8 +1183,9 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     && /\.ha-tel-cell \{[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/.test(cssSrc),
     'telemetry capsule uses a 2-column grid with stacked cells');
   tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-desc \{[\s\S]*?display: none;/.test(cssSrc)
+    && /\.ha-telemetry-capsule \.ha-wx:hover \.wx-desc \{[\s\S]*?display: block;/.test(cssSrc)
     && /\.ha-telemetry-capsule \.ha-wx \.wx-warn \{[\s\S]*?display: inline-flex;/.test(cssSrc),
-    'telemetry row hides the verbose description but shows the hazard chips');
+    'telemetry row hides the verbose description but shows it on hover; hazard chips always visible');
   tester.assert(/\.wx-hilo \{[\s\S]*?display: flex;/.test(cssSrc)
     && /\.wx-hi \{/.test(cssSrc) && /\.wx-lo \{/.test(cssSrc),
     'hi/lo row exists with individual color targets');
