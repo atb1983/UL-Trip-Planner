@@ -87,7 +87,7 @@ test('current Phase 142 banner count matches EXPECTED.phase142Banner (1)', async
   assert.equal(banners, 1, `current banners: ${banners}; if this deviates the audit must be updated`);
 });
 
-test('current charcount is within EXPECTED range (20000 - 560000)', async () => {
+test('current charcount is within EXPECTED range (20000 - 600000)', async () => {
   // 2026-08: the bound was stale at 394K while the audit script had already
   // moved to 407K (the test was not synced). Raised to 419K for the same
   // legitimate expansion as the audit's own cap (hydration i18n keys + 26
@@ -98,10 +98,12 @@ test('current charcount is within EXPECTED range (20000 - 560000)', async () => 
   // locales). Raised again 500K → 560K (2026-09): the trip-score/hazards/
   // designer-env + insights advisory translation passes (at.hazard.*,
   // at.score.*, designer.env.*, widget.score.*, widget.insights.adv.*,
-  // EN+ES) — the test tracks the audit script's cap.
+  // EN+ES). Raised again 560K → 600K (2026-09): the Wrap Hub i18n pass
+  // (wrapHub.*) + shared Near Events hazard-card toast kit
+  // (widget.nearEvents.*) — the test tracks the audit script's cap.
   const { readFile } = await import('node:fs/promises');
   const src = await readFile('js/i18n-dict.mjs', 'utf-8');
-  assert.ok(src.length >= 20_000 && src.length <= 560_000,
+  assert.ok(src.length >= 20_000 && src.length <= 600_000,
     `charcount = ${src.length} (out of bounds)`);
 });
 

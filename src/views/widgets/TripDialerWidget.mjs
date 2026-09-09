@@ -179,6 +179,16 @@ var TP_CSS = ''
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
   + '.tp-metric-item strong{font-family:Sora,sans-serif;font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  // Collapsed mini-preview (user request: the mini widget showed a BLANK
+  // body — WidgetActionMenu's collapse hides every wrapper child except
+  // .w-h and .widget-mini-preview, and Trip Dialer shipped neither). The
+  // generic .widget-mini-preview chrome (flex, ellipsis, padding) applies;
+  // these rules make the summary mono + scannable. The shell gap is
+  // tightened in mini so the preview hugs the header.
+  + '.tp-mini-preview{font-family:JetBrains Mono,monospace;font-size:10px;font-weight:700;letter-spacing:0.2px;color:var(--text-secondary,#94a3b8)}'
+  + '.tp-mini-preview .tp-mp-ico{flex-shrink:0;font-size:13px;line-height:1}'
+  + '.tp-mini-preview .tp-mp-pct{color:var(--text-primary,#f8fafc);font-weight:800}'
+  + '.tp-widget-shell[data-widget-state="mini"]{gap:2px}'
   // Wrap stats row
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
@@ -1511,6 +1521,16 @@ function _openFullPanel() {
 function buildDashboardSuggestions(locale, draft, opts) {
   var sugs = [];
   var push = function (s) { sugs.push(s); };
+  // A blocking data-gap (home/gear/favs/routes/profile/tips) means the
+  // dashboard is NOT fully configured — the all_set_ready "plan your next
+  // trip" card must stay silent while setup gaps exist (the gap cards are
+  // the right suggestions there). Info-tier cards (achievements, celestial,
+  // plugins_discover) and the onboarding fillers (api_key, appearance) do
+  // NOT block it: once the foundations are configured, all_set_ready is
+  // ALWAYS counted alongside them (user request: the Proactive Advisor
+  // showed 2 items but there were 3 — the all_set card was suppressed by
+  // the old sugs.length===0 gate).
+  var blockingGap = false;
 
   // draft_in_progress (Tier 3, priority 50, system): when a draft exists the
   // dashboard dialer collapses to ONLY this card (spec §12.4) so the grid is
@@ -1546,6 +1566,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (isPluginEnabled('geolocation') && !isDashboardSuggestionDismissed('no_home_location')) {
     var home = readHomeLocation();
     if (!home) {
+      blockingGap = true;
       push({
         cls: 'tp-sug-warn', icon: '📍', id: 'tp-dash-sug-home',
         title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
@@ -1561,6 +1582,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // gear_closet_empty (Tier 2, 90, gearManager).
   if (isPluginEnabled('gearManager') && !isDashboardSuggestionDismissed('gear_closet_empty')) {
     if (readGearItemCount() === 0) {
+      blockingGap = true;
       push({
         cls: 'tp-sug-warn', icon: '🎒', id: 'tp-dash-sug-gear',
         title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
@@ -1577,6 +1599,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // favourites_empty (Tier 2, 88, locations).
   if (isPluginEnabled('locations') && !isDashboardSuggestionDismissed('favourites_empty')) {
     if (readFavouritesCount() === 0) {
+      blockingGap = true;
       push({
         cls: '', icon: '🌟', id: 'tp-dash-sug-fav',
         title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
@@ -1592,6 +1615,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // no_saved_routes (Tier 2, 85, map).
   if (isPluginEnabled('map') && !isDashboardSuggestionDismissed('no_saved_routes')) {
     if (readSavedRoutesCount() === 0) {
+      blockingGap = true;
       push({
         cls: '', icon: '🗺️', id: 'tp-dash-sug-routes',
         title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
@@ -1611,6 +1635,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (!isDashboardSuggestionDismissed('profile_incomplete')) {
     var profile = readProfileIncomplete();
     if (profile.noName || profile.noAvatar) {
+      blockingGap = true;
       var profHtml = (profile.noName && profile.noAvatar)
         ? _t(locale, 'dashboard.widget.tripDialerDash.profileIncompleteBoth',
             'Add your name and a profile photo to personalize your dashboard.')
@@ -1633,6 +1658,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // tips_not_started (Tier 3, 70, tips).
   if (isPluginEnabled('tips') && !isDashboardSuggestionDismissed('tips_not_started')) {
     if (readTipsViewed() === 0) {
+      blockingGap = true;
       push({
         cls: '', icon: '💡', id: 'tp-dash-sug-tips',
         title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
@@ -1720,8 +1746,8 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // active_trip_inprogress (user report): an ACTIVE trip is under way, so the
   // dashboard must NEVER fall through to "plan your next adventure". It
   // surfaces the live trip instead and outranks all_set_ready + the onboarding
-  // fillers. Fires only when no data-gap / discovery rule claimed the feed.
-  if (sugs.length === 0 && !isDashboardSuggestionDismissed('active_trip_inprogress')
+  // fillers. Fires whenever the dashboard is configured (no blocking gap).
+  if (!blockingGap && !isDashboardSuggestionDismissed('active_trip_inprogress')
       && hasActiveTripInProgress()) {
     push({
       cls: 'tp-sug-succ', icon: '🎯', id: 'tp-dash-sug-active-trip',
@@ -1744,8 +1770,9 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // api_key_missing (fill): a key-requiring plugin is on but its provider
   // key isn't configured, so that surface runs on demo data. Common right
   // after signup — connecting the key flips live data on. Opens the
-  // API-keys section of Preferences.
-  if (sugs.length === 0 && !isDashboardSuggestionDismissed('api_key_missing')) {
+  // API-keys section of Preferences. Fires on a configured dashboard
+  // (no blocking gap) alongside the info/all-set cards.
+  if (!blockingGap && !isDashboardSuggestionDismissed('api_key_missing')) {
     var missingKey = readMissingApiKeyPlugin();
     if (missingKey) {
       push({
@@ -1763,8 +1790,9 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // appearance_personalize (fill, system): the theme/tint has never been
   // touched. Personalization nudge for a brand-new dashboard so it doesn't
   // feel "finished" before anything is configured (user request) — the user
-  // can set a color tint, backdrop, or leave it as-is and dismiss.
-  if (sugs.length === 0 && !isDashboardSuggestionDismissed('appearance_personalize')) {
+  // can set a color tint, backdrop, or leave it as-is and dismiss. Fires on
+  // a configured dashboard (no blocking gap) alongside the info/all-set cards.
+  if (!blockingGap && !isDashboardSuggestionDismissed('appearance_personalize')) {
     if (readAppearanceUntouched()) {
       push({
         cls: 'tp-tint-slate', icon: '🎨', id: 'tp-dash-sug-appearance',
@@ -1778,16 +1806,67 @@ function buildDashboardSuggestions(locale, draft, opts) {
     }
   }
 
+  // weather_planning_window (dynamic, weather): live weather at the user's
+  // base (home location, or the draft origin when a draft exists) shows a
+  // clear window within the next 2-48h → suggest planning the trip start
+  // then (user request: the dialer should point at good weather windows).
+  // Data-gated: only fires with LIVE (non-demo) data — nextGoodWeatherWindow
+  // returns null for demo payloads, so the card never fabricates a window.
+  if (!blockingGap && !hasActiveTripInProgress()
+      && !isDashboardSuggestionDismissed('weather_planning_window')
+      && isPluginEnabled('weather')) {
+    try {
+      var homeLoc = readHomeLocation();
+      var wOrigin = (draft && draft.origin) || (homeLoc && homeLoc.name) || null;
+      if (wOrigin) {
+        var wWin = readWeatherData({ origin: wOrigin, forecastSource: 'live' });
+        var winOff = nextGoodWeatherWindow(wWin, { minHours: 2, maxHours: 48 });
+        if (winOff != null) {
+          push({
+            cls: 'tp-sug-succ', icon: '⏱️', id: 'tp-dash-sug-weather-window',
+            title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+            html: _t(locale, 'dashboard.widget.tripDialerDash.weatherWindow',
+              'Clear weather window in ~{h}h — ideal for planning your trip start.', { h: winOff }),
+            actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actWeatherWindow', '⏱️ Plan in the Window'), actionId: 'tp-dash-act-weather-window',
+            dismissId: 'tp-dash-dsm-weather-window', rule: 'weather_planning_window',
+            weight: 45, dashRule: true, pluginId: 'weather', action: 'Plan in the Window'
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // trip_history (dynamic, system): the user has completed trips in the
+  // archive → suggest reviewing them / planning the next one from what
+  // worked (user request: history should feed the dialer). Data-gated:
+  // only fires when td_trip_history (or the trips count) is > 0.
+  if (!blockingGap && !hasActiveTripInProgress()
+      && !isDashboardSuggestionDismissed('trip_history')) {
+    var tripCount = readTripCount();
+    if (tripCount > 0) {
+      push({
+        cls: 'tp-tint-slate', icon: '📜', id: 'tp-dash-sug-history',
+        title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+        html: _t(locale, 'dashboard.widget.tripDialerDash.tripHistory',
+          'You\u2019ve completed {n} trip(s) — revisit them or plan your next adventure.', { n: tripCount }),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actTripHistory', '📜 View Trip History'), actionId: 'tp-dash-act-history',
+        dismissId: 'tp-dash-dsm-history', rule: 'trip_history',
+        weight: 35, dashRule: true, pluginId: 'system', action: 'View Trip History'
+      });
+    }
+  }
+
   // all_set_ready (Tier 0, forward action): when the dashboard is fully
-  // configured — no draft (that early-returns above), no data gap, no
-  // disabled plugins worth surfacing — the dialer must still offer a useful
-  // next step instead of a passive dead-end. Every other rule above leaves
-  // sugs empty in that state (home set, gear non-empty, routes + favourites
-  // saved, plugins on), so this fires when nothing else did and turns the
-  // former "All set" sentiment into an actionable Plan New Trip card (user
-  // request: the dashboard dialer looked "out of ideas"). One-tap trips the
-  // shell into the Trip Designer.
-  if (sugs.length === 0 && !isDashboardSuggestionDismissed('all_set_ready')) {
+  // configured — no draft (that early-returns above), no data-gap (the
+  // blockingGap flag is false), no active trip — the dialer must still offer
+  // a useful next step instead of a passive dead-end. ALWAYS counted on a
+  // configured dashboard, even alongside info cards (achievements,
+  // celestial) and the onboarding fillers (user request: the Proactive
+  // Advisor showed 2 items but there were 3 — all_set_ready was suppressed
+  // by the old sugs.length===0 gate). One-tap trips the shell into the Trip
+  // Designer.
+  if (!blockingGap && !hasActiveTripInProgress()
+      && !isDashboardSuggestionDismissed('all_set_ready')) {
     push({
       cls: 'tp-sug-succ', icon: '🧭', id: 'tp-dash-sug-ready',
       title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
@@ -2951,6 +3030,34 @@ function mountTripDialerWidget(slotEl, props) {
       + '</button>';
   }
 
+  // ── Mini-preview (collapsed state, user request) ────────────────
+  // WidgetActionMenu's collapse calls WidgetRegistry.setWidgetState('mini'),
+  // which hides every wrapper child except .w-h and .widget-mini-preview —
+  // with no preview the collapsed card showed a BLANK body under the
+  // header. One phase-aware summary line fills that slot (surface-aware:
+  // the dashboard shows its action/all-set count, the Active Trip the
+  // lifecycle state).
+  var miniPreviewHtml = '';
+  if (surface === 'dashboard') {
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">✨</span>'
+      + (sugs.length > 0
+        ? _t(locale, 'dashboard.widget.tripDialerDash.miniActions', '{n} action(s) available', { n: sugs.length })
+        : _t(locale, 'dashboard.widget.tripDialerDash.miniAllSet', 'All set on the dashboard'));
+  } else if (phase === 'idle') {
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">✨</span>'
+      + _t(locale, 'dashboard.widget.tripDialer.miniIdle', 'No draft — open Trip Designer');
+  } else if (phase === 'prep') {
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🥾</span>'
+      + '<span class="tp-mp-pct">' + readiness.pct + '% ' + _t(locale, 'dashboard.widget.tripDialer.dialReady', 'READY') + '</span>'
+      + (departs && departs !== '—' ? ' · ' + departs : '');
+  } else if (phase === 'active') {
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🥾</span>'
+      + _t(locale, 'dashboard.widget.tripDialer.miniActive', 'On track · Day 1 Live');
+  } else { // wrap
+    miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">🏆</span>'
+      + _t(locale, 'dashboard.widget.tripDialer.miniWrap', 'Trip complete');
+  }
+
   // ── Assemble template ──
   var tmpl = '<style>' + TP_CSS + '</style>'
     + '<div class="widget trip-dialer-widget tp-widget-shell ' + spanClass + (surface === 'dashboard' ? ' tp-widget-shell--dash' : '') + '" role="region" aria-labelledby="tp-title">'
@@ -2960,6 +3067,7 @@ function mountTripDialerWidget(slotEl, props) {
     + '<button type="button" class="td-span-toggle" id="tp-span-toggle" aria-pressed="' + (span === 2 ? 'true' : 'false') + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.' + (span === 2 ? 'spanToggleCompact' : 'spanToggleWide'), span === 2 ? 'Switch to compact layout' : 'Switch to wide layout')) + '">' + (span === 2 ? '⤡' : '⤢') + '</button>'
     + dialHtml
     + '</div>'
+    + '<div class="widget-mini-preview tp-mini-preview" id="tp-mini-preview">' + miniPreviewHtml + '</div>'
     + '<div class="tp-body">'
     + '<div style="display:flex;flex-direction:column;gap:6px;">' + sugHtml + whatsNextHtml + '</div>'
     + trackerHtml
@@ -3594,6 +3702,31 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dash-dsm-ready', function () { dismissDashboardSuggestionId('all_set_ready'); mountTripDialerWidget(slotEl, props); });
+
+  // weather_planning_window Plan in the Window → the Trip Designer (the same
+  // forward seam as all_set_ready — the user plans the trip for the clear
+  // window the card points at).
+  wireById('tp-dash-act-weather-window', function () {
+    dismissDashboardSuggestionId('weather_planning_window');
+    openTripDesigner();
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-weather-window', function () { dismissDashboardSuggestionId('weather_planning_window'); mountTripDialerWidget(slotEl, props); });
+
+  // trip_history View Trip History → the canonical Trip History surface
+  // (WidgetRegistry TripHistory, aliased globalShowPanel('history')).
+  wireById('tp-dash-act-history', function () {
+    dismissDashboardSuggestionId('trip_history');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('history');
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('TripHistory');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-history', function () { dismissDashboardSuggestionId('trip_history'); mountTripDialerWidget(slotEl, props); });
 
   // active_trip_inprogress View Active Trip → mount the Active Trip canvas
   // (shell mode 'deployed', the same way a started trip is shown), so the

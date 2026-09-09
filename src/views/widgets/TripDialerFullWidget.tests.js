@@ -670,6 +670,33 @@ async function runTests() {
       'crew desc reflects the configured emergency contact');
   });
 
+  await tester.group('prep with a past start datetime: badge + banner + 1-tap actions (user request)', (t) => {
+    const pastIso = new Date(Date.now() - 2 * 86400000).toISOString();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: pastIso }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerFull(slot, {});
+    const badge = slot.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(badge && badge.textContent === '⏰ Start passed',
+      'past start → badge reads ⏰ Start passed (not % Ready)');
+    t.assert(badge && badge.classList.contains('tp-badge-warn'),
+      'past start → badge carries the amber warn tint');
+    t.assert(slot._innerHTML.includes('Departure Time Passed'),
+      'past start → warning banner renders above the radar');
+    t.assert(slot._innerHTML.includes('tp-full-act-edit-date') && slot._innerHTML.includes('tp-full-act-set-now'),
+      'banner carries Edit Date + Set to Now 1-tap actions');
+    t.assert(slot.querySelector('#tp-full-act-set-now') && slot.querySelector('#tp-full-act-edit-date'),
+      'both banner buttons render');
+  });
+
   await tester.group('undone pillars are actionable buttons that drill into the resolving surface', (t) => {
     const lsMock = {
       _store: {
@@ -888,6 +915,13 @@ async function runTests() {
     const acts = slot._actNodes.map(function (n) { return n.getAttribute('data-tp-full-act'); });
     t.assert(acts.filter(function (a) { return a === 'map'; }).length === 2,
       'Mid Camp + Summit are actionable navigate rows (map drill-down)');
+    // Live trips show ONLY active-trip content (user request: the right
+    // panel must not keep showing dashboard logic while on the trail).
+    t.assert(!slot._innerHTML.includes('Foundation &amp; Dashboard Telemetry')
+      && !slot._innerHTML.includes('data-tp-tele-act="closet"'),
+      'live trip hides the Foundation & Dashboard Telemetry box (active-trip only content)');
+    t.assert(!slot._innerHTML.includes('Proactive Advisor Controls'),
+      'live trip hides the advisor controls box (pre-deploy surface only)');
   });
 
   await tester.group('restore button clears dismissed suggestions and re-renders', (t) => {

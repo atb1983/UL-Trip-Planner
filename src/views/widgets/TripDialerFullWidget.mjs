@@ -92,6 +92,13 @@ var FULL_CSS = ''
   + '.tp-full-restore:hover{text-decoration:underline}'
   + '.tp-full-restore:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.tp-full-body-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;display:flex;flex-direction:column;gap:4px}'
+  // Start-passed warning banner (user request): a prominent amber alert when
+  // the trip start datetime is in the past — 1-tap Edit Date / Set to Now.
+  // Buttons reuse .tp-full-sug-btn chrome (which already neutralizes the
+  // legacy _forms.css button leak with width:auto/margin:0).
+  + '.tp-full-start-passed{border-color:rgba(245,158,11,0.4);background:linear-gradient(145deg,rgba(245,158,11,0.10) 0%,rgba(0,0,0,0.3) 100%)}'
+  + '.tp-full-start-passed .tp-full-box-head{color:var(--text-warning,#fbbf24)}'
+  + '.tp-full-sp-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}'
   // Proactive Dashboard Advisor suggestion cards (trip_dialer_full_widget_mockup
   // §SECTION 2): tag chip + heading + dismiss + body + 1/2 action buttons. Tint
   // follows the rule's severity (warn/red/succ/slate); the base card is cyan.
@@ -560,6 +567,42 @@ function _runFullAction(act) {
   } catch (_) { /* best-effort drill-down */ }
 }
 
+// Set the draft start to the current time (1-tap from the start-passed
+// banner) — mirrors the compact TripDialerWidget's setStartDateToNow: writes
+// startDate/startTime (+5 min so the trip isn't ALREADY past by the time it
+// saves), keeps both draft keys in sync, fixes any past-start flags and
+// refreshes the AT view.
+function _setStartToNow() {
+  if (typeof window === 'undefined') return;
+  try {
+    var now = new Date(Date.now() + 5 * 60 * 1000);
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+    var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    if (window.localStorage) {
+      var draftKey = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var r = window.localStorage.getItem(draftKey);
+      var dObj = r ? JSON.parse(r) : {};
+      dObj.startDate = nowIso;
+      dObj.startTime = timeStr;
+      dObj.startSource = 'now';
+      window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+      if (draftKey !== 'td_shell_designer_draft') {
+        window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
+      }
+    }
+  } catch (_) {}
+  try {
+    if (typeof window.tdFixPastStart === 'function') window.tdFixPastStart();
+  } catch (_) {}
+  try {
+    if (typeof window.globalRefreshActiveTripView === 'function') window.globalRefreshActiveTripView();
+  } catch (_) {}
+  try {
+    if (typeof window.showToast === 'function') window.showToast('Start time set to now (' + timeStr + ')');
+  } catch (_) {}
+}
+
 function mountTripDialerFull(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
@@ -585,6 +628,11 @@ function mountTripDialerFull(slotEl, props) {
       else phase = 'prep';
     } catch (_) { phase = 'prep'; }
   }
+  // Start-time-passed (user request): the AT surface must be aware when the
+  // trip's start datetime is in the past — the badge flags it, a warning
+  // banner offers 1-tap Update Start / Set to Now, and the route pillar
+  // counts as NOT done. Same parse the compact widget uses.
+  var startPassed = _isStartPassed(draft);
   var gc = _readGearChecklist();
   var isGearDone = gc.total > 0 && gc.packed === gc.total;
   var shared = _sharedReadiness(draft, _fullWeatherData(draft), gc);
@@ -601,7 +649,6 @@ function mountTripDialerFull(slotEl, props) {
     var gearOn = _isPluginEnabled('gearManager');
     var pitchOn = _isPluginEnabled('pitch');
     var hasRoute = !!(draft && (draft.origin || draft.destination));
-    var startPassed = _isStartPassed(draft);
     var wData = _fullWeatherData(draft);
     var wind = _fullPeakWind(wData);
     var hazNeedAck = _hazardsNeedAck();
@@ -780,11 +827,56 @@ function mountTripDialerFull(slotEl, props) {
       : _t(locale, 'dashboard.widget.tripDialerFull.advisorRunning', 'All active rule engines are running. Suggestions adapt dynamically to live weather, gear checklist, and trip progress.'))
     + '</div></div>';
 
+  // Start-passed warning banner (user request): when the trip start is in
+  // the past, surface it as a prominent alert with 1-tap Update Date / Set
+  // to Now actions (mirrors the compact widget's start_time_passed
+  // suggestion). Rendered above the radar, always visible.
+  var startPassedBanner = '';
+  if (phase === 'prep' && startPassed) {
+    startPassedBanner = '<div class="tp-full-box tp-full-start-passed" role="alert">'
+      + '<div class="tp-full-box-head"><span>⏰ ' + _t(locale, 'dashboard.widget.tripDialerFull.startPassedHead', 'Departure Time Passed') + '</span></div>'
+      + '<div class="tp-full-body-text">' + _t(locale, 'dashboard.widget.tripDialerFull.startPassedMsg', 'Your trip start is in the past. Update the start time to continue planning.') + '</div>'
+      + '<div class="tp-full-sp-actions">'
+      + '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" id="tp-full-act-edit-date">🗓️ ' + _t(locale, 'dashboard.widget.tripDialerFull.actEditDate', 'Edit Date') + '</button>'
+      + '<button type="button" class="tp-full-sug-btn tp-full-sug-btn-warn" id="tp-full-act-set-now">⚡ ' + _t(locale, 'dashboard.widget.tripDialerFull.actSetNow', 'Set to Now') + '</button>'
+      + '</div>'
+      + '</div>';
+  }
+
   var bodyEl = slotEl.querySelector('#at-insp-trip-dialer-body');
-  if (bodyEl) bodyEl.innerHTML = section1Html + sectionDashboardHtml + section2Html;
+  // A LIVE trip renders ONLY live trail content — the Foundation &
+  // Dashboard Telemetry + Proactive Advisor boxes are pre-deploy planning
+  // noise once the trip is on the trail (user request: "if we are in the
+  // active trip we only should show active trip related tabs and content").
+  // Pre-deploy (prep) and finished (wrap) keep them: the user still fills
+  // closet/routes/favourites from the AT canvas before starting, and the
+  // wrap review compares carried gear against the closet.
+  if (bodyEl) bodyEl.innerHTML = startPassedBanner + section1Html + (phase === 'active' ? '' : sectionDashboardHtml + section2Html);
+
+  // Start-passed banner actions: Edit Date → Trip Designer (same seam as the
+  // route pillar drill-down); Set to Now → rewrite the draft start to the
+  // current time (mirrors the compact widget's setStartDateToNow) and
+  // refresh the panel + AT view.
+  var editDateBtn = slotEl.querySelector('#tp-full-act-edit-date');
+  if (editDateBtn) {
+    editDateBtn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      _runFullAction('route');
+    });
+  }
+  var setNowBtn = slotEl.querySelector('#tp-full-act-set-now');
+  if (setNowBtn) {
+    setNowBtn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      _setStartToNow();
+      mountTripDialerFull(slotEl, props);
+    });
+  }
 
   var badgeText = phase === 'prep'
-    ? _t(locale, 'dashboard.widget.tripDialerFull.readyPct', pct + '% Ready', { pct: pct })
+    ? (startPassed
+      ? _t(locale, 'dashboard.widget.tripDialerFull.startPassedBadge', '⏰ Start passed')
+      : _t(locale, 'dashboard.widget.tripDialerFull.readyPct', pct + '% Ready', { pct: pct }))
     : (phase === 'active'
       ? _t(locale, 'dashboard.widget.tripDialerFull.onTrail', '🟢 On Trail')
       : _t(locale, 'dashboard.widget.tripDialerFull.complete', '✅ Complete'));
@@ -792,7 +884,7 @@ function mountTripDialerFull(slotEl, props) {
   setBind(slotEl, 'at-insp-trip-dialer-badge', badgeText);
   var badge = slotEl.querySelector('.tp-full-badge');
   if (badge && badge.classList) {
-    if (phase === 'prep' && pct < 100) badge.classList.add('tp-badge-warn');
+    if ((phase === 'prep' && pct < 100) || (phase === 'prep' && startPassed)) badge.classList.add('tp-badge-warn');
   }
 
   // Wire Tab Switches
@@ -946,6 +1038,8 @@ function _advisorMeta(sug) {
     nearby_celestial_event: { tag: 'CELESTIAL',       heading: 'Stargazing Window' },
     plugins_discover:       { tag: 'PLUGINS',         heading: 'Plugins Switched Off' },
     active_trip_inprogress: { tag: 'ACTIVE TRIP',     heading: 'Trip is Live' },
+    weather_planning_window: { tag: 'WEATHER WINDOW', heading: 'Clear Weather Window' },
+    trip_history:           { tag: 'TRIP HISTORY',    heading: 'Past Trips' },
     all_set_ready:          { tag: 'ALL SET',         heading: 'Ready for Your Next Trip' }
   }[sug.rule];
   if (meta) {
@@ -1077,6 +1171,22 @@ function _runDashboardAdvisorAction(rule, slotEl, props) {
       if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('plugins');
       else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
       else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('preferences');
+    } else if (rule === 'weather_planning_window') {
+      // Plan in the Window → the Trip Designer (same forward seam as
+      // all_set_ready — the card points at a clear window to start in).
+      if (typeof document !== 'undefined') {
+        var btn = document.getElementById('at-btn-back-designer');
+        if (btn && typeof btn.click === 'function') { btn.click(); return; }
+      }
+      window.__tdEditActivePending = true;
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+      } else if (typeof window.globalReturnToDesigner === 'function') {
+        window.globalReturnToDesigner();
+      }
+    } else if (rule === 'trip_history') {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('history');
+      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('TripHistory');
     }
   } catch (_) { /* best-effort drill-down */ }
   mountTripDialerDashboard(slotEl, props);
@@ -1366,6 +1476,20 @@ function _runReadinessAction(key) {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('saved-routes');
       else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('SavedRoutes');
     } else if (key === 'sos') {
+      // Open the Emergency Contact editor as a SUB-PANEL over the current
+      // sheet (the Trip Dialer), not by replacing the whole inspector with
+      // the Profile panel (user request: closing the emergency panel used to
+      // dismiss the trip dialer sheet underneath). ProfilePanel.openEmergency-
+      // Editor opens the exact same form without mounting a base panel, so
+      // the trip dialer stays mounted below and closing the sub-panel
+      // returns to it. Falls back to the old profile-mount path when the
+      // seam isn't loaded.
+      if (window.ProfilePanel && typeof window.ProfilePanel.openEmergencyEditor === 'function') {
+        try {
+          window.ProfilePanel.openEmergencyEditor();
+          return;
+        } catch (_) {}
+      }
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
         try { if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return; } catch (_) {}
       }
