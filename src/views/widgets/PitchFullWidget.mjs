@@ -1034,6 +1034,18 @@
   }
 
   // ─── Mount ──────────────────────────────────────────────────────
+  // Mark the Pitch Guide as SHOWN for this trip (td_pitch_guide_shown —
+  // consumed by atComposeArchiveEntry + the PDF export): the composed PDF
+  // only includes the Pitch & Camp Comfort page when the user actually
+  // opened the guide (user report: it always exported a pitch section).
+  function _pfMarkShown() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('td_pitch_guide_shown', '1');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
   function mountPitchFull(slotEl) {
     if (!slotEl) return;
     var pfDraft = (typeof window !== 'undefined' && window.atReadTripDraft) ? window.atReadTripDraft() : null;
@@ -1041,6 +1053,7 @@
       if (typeof slotEl === 'object' && slotEl && typeof slotEl.innerHTML === 'string') slotEl.innerHTML = '';
       return;
     }
+    _pfMarkShown();
     var body = typeof slotEl.querySelector === 'function' ? slotEl.querySelector('#at-insp-pitch-body') : null;
     if (!body) body = slotEl;
     if (typeof body === 'object' && body && typeof body.innerHTML === 'string') {
@@ -1065,6 +1078,7 @@
       if (typeof bodyEl === 'object' && bodyEl && typeof bodyEl.innerHTML === 'string') bodyEl.innerHTML = '';
       return;
     }
+    _pfMarkShown();
     if (typeof bodyEl === 'object' && bodyEl && typeof bodyEl.innerHTML === 'string') {
       bodyEl.innerHTML = _renderSkeleton();
     }

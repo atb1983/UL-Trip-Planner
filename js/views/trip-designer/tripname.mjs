@@ -131,5 +131,11 @@ globalThis.tdAutoGenerateTripName = function tdAutoGenerateTripName(canvasEl, st
 
   nameInput.value = generatedName;
   state.tripName = generatedName;
+  // Mark the name as AUTO-GENERATED (placeholder, not the user's name) so
+  // consumers — the trip archive + PDF export — can skip it and fall back
+  // to the real name / activity / place (user report: the export titled
+  // itself "Leisurely Walk Weekend"). Cleared as soon as the user types
+  // (tdWireDetails input handler).
+  state.tripNameAuto = true;
   globalThis.tdAutoTripName = generatedName;
 };;

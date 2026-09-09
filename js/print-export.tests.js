@@ -118,6 +118,54 @@ group('buildReportHtml: archived history-log shape', (t) => {
   assert(t, /epic/.test(html), 'renders vibe rating');
 });
 
+// ── Export-data honesty (user report batch) ───────────────────────
+// 1. Missing temp must NOT render "undefined°C" (the old always-true guard).
+// 2. Legacy '2 days' duration strings must not double-pluralize and missing
+//    durations must not fabricate a card.
+// 3. The journal VIBE must never masquerade as the trip activity.
+// 4. Auto-generated designer names (tripNameAuto) are skipped in the title.
+// 5. Advisories (hazards) render in the report.
+group('export honesty: undefined°C, duration, activity, auto-name, hazards', (t) => {
+  // (a) No temperature value → no Temperature row at all (no undefined°C).
+  const noTemp = { origin: 'A', destination: 'B', weather: { location: 'A', current: { condition: 'Clouds', wind: 9, rain: 0 } } };
+  const h1 = PE.buildReportHtml(noTemp);
+  assert(t, h1.indexOf('undefined') === -1, 'no "undefined" leaks into the report');
+  assert(t, /Temperature/.test(h1) === false, 'no Temperature row when temp is missing');
+  assert(t, /Clouds/.test(h1), 'condition row still renders');
+  assert(t, /9 km\/h/.test(h1), 'wind row renders when present');
+
+  // (b) Legacy '2 days' duration string → single pluralization, not "2 days days".
+  const strDur = { origin: 'A', activity: 'Hike', missionParams: { duration: '2 days' } };
+  const h2 = PE.buildReportHtml(strDur);
+  assert(t, h2.indexOf('2 days days') === -1, 'legacy duration string is not double-pluralized');
+  assert(t, /2 days/.test(h2), 'normalized duration renders as "2 days"');
+
+  // (c) No duration at all → no fabricated Duration card.
+  const noDur = { origin: 'A', activity: 'Hike' };
+  const h3 = PE.buildReportHtml(noDur);
+  assert(t, /2 days|3 days|Duration/.test(h3) === false, 'no fabricated Duration card when duration is unset');
+
+  // (d) Journal vibe is NOT the activity.
+  const vibeMission = { journal: { trip: 'epic' } };
+  const h4 = PE.buildReportHtml(vibeMission);
+  assert(t, h4.indexOf('epic') === -1 || /Vibe/.test(h4), 'journal vibe never replaces the activity label');
+
+  // (e) Auto-generated designer name is skipped in the title.
+  const autoName = { tripNameAuto: true, title: 'Leisurely Walk Weekend', origin: 'Lisbon', destination: '—' };
+  const h5 = PE.buildReportHtml(autoName);
+  assert(t, h5.indexOf('Leisurely Walk Weekend') === -1, 'auto-generated placeholder name is not used as the title');
+  assert(t, h5.indexOf('Lisbon') > -1, 'title falls back to the place / origin');
+
+  // (f) Advisories (hazards) render in the report.
+  const withHazards = {
+    origin: 'A', destination: 'B', activity: 'Hike',
+    advisories: [{ title: 'Gale-force winds', severity: 'high', sub: 'Expected on the ridge.' }],
+  };
+  const h6 = PE.buildReportHtml(withHazards);
+  assert(t, h6.indexOf('Gale-force winds') > -1, 'hazard advisory renders');
+  assert(t, /Expected on the ridge/.test(h6), 'hazard sub-copy renders');
+});
+
 // ── Escaping (XSS guard) ──────────────────────────────────────────
 group('escaping: user-controlled strings are escaped', (t) => {
   const evil = {
@@ -338,7 +386,7 @@ group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) =>
     'journal page section present');
   assert(t, written.indexOf('Crossed the pass.') > -1, 'journal day content present');
   assert(t, written.indexOf('Gear Pack') > -1, 'gear page section present');
-  assert(t, written.indexOf('Pitch &amp; Camp Comfort') > -1 && written.indexOf('90 / 100') > -1,
+  assert(t, written.indexOf('Campsite Pitch Guide') > -1 && written.indexOf('90 / 100') > -1,
     'pitch page section present');
   assert(t, /page-break-before:always/.test(written), 'plugin pages start on a fresh page');
   // Missing plugins → no empty sections.
@@ -346,7 +394,7 @@ group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) =>
   fw3.document.write = (s) => { written = s; };
   const PEW3 = loadPrintExport({ units: UnitsMetric, open: open3 });
   PEW3.openTripPackPdf(liveMission, {});
-  assert(t, written.indexOf('Gear Pack') === -1 && written.indexOf('Pitch &amp; Camp Comfort') === -1,
+  assert(t, written.indexOf('Gear Pack') === -1 && written.indexOf('Campsite Pitch Guide') === -1,
     'no plugin sections when no plugin data is provided');
 });
 

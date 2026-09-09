@@ -1657,6 +1657,15 @@ function pitchGuidePanelMount(slotEl, props) {
     slotEl.innerHTML = '';
     return;
   }
+  // Mark the Pitch Guide as SHOWN for this trip (td_pitch_guide_shown):
+  // the composed PDF only exports the Pitch & Camp Comfort page when the
+  // guide was actually opened during the trip (user report). Consumed +
+  // cleared by atComposeArchiveEntry at finish.
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem('td_pitch_guide_shown', '1');
+    }
+  } catch (_) { /* best-effort */ }
 
   var days = _pgGetItineraryDays();
   if (!days.hasLive || !days.length) {

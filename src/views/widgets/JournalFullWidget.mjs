@@ -2273,11 +2273,33 @@ function _jfJournalPdfPayload(state, trip) {
 // Build the display-ready mission object for the composed trip-pack PDF
 // (summary stats + per-plugin pages). Prefers the archived trip when present
 // (its real distance/ascent/days/totalList), else the live journal state.
+// Normalize a trip duration into a positive number of days (numeric draft
+// shape OR the legacy '2 days' label shape) so the composed PDF never
+// renders a double-pluralized or fabricated duration (user report: the
+// export always said '2 days' even when the trip had no explicit value).
+function _jfToDaysNumber(v) {
+  if (v === undefined || v === null || v === '') return null;
+  var n = Number(v);
+  if (isFinite(n) && n > 0) return n;
+  var m = String(v).match(/^\s*(\d+(?:\.\d+)?)/);
+  if (m) {
+    n = Number(m[1]);
+    if (isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+
 function _jfPackMission(state, trip) {
   var mp = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : (trip || {});
   var jState = state || {};
-  var name = (trip && (trip.title || trip.name)) || jState.tripName || mp.activity || '';
-  var origin = (trip && trip.origin) || mp.origin || mp.cityInput || jState.tripName || '';
+  // The designer auto-generates placeholder names ("Leisurely Walk
+  // Weekend") when the user never types one — the tripNameAuto marker lets
+  // the PDF skip them and fall through to the real name / activity / place
+  // (user report: the export titled itself with the made-up adjective
+  // phrase instead of the trip's name or the right activity).
+  var autoNamed = (trip && trip.tripNameAuto === true) || (jState.tripNameAuto === true);
+  var name = (!autoNamed && (trip && (trip.title || trip.name))) || (!autoNamed && jState.tripName) || mp.activity || '';
+  var origin = (trip && trip.origin) || mp.origin || mp.cityInput || '';
   var destination = (trip && trip.destination) || mp.destination || '';
   var distance = (trip && (trip.distance != null ? trip.distance : trip.tripDistance)) != null
     ? (trip.distance != null ? trip.distance : trip.tripDistance)
@@ -2285,15 +2307,24 @@ function _jfPackMission(state, trip) {
   var ascent = (trip && (trip.ascent != null ? trip.ascent : trip.elevationGain)) != null
     ? (trip.ascent != null ? trip.ascent : trip.elevationGain)
     : (mp.ascent != null ? mp.ascent : null);
-  var days = (trip && (trip.durationDays != null ? trip.durationDays : trip.duration)) != null
-    ? (trip.durationDays != null ? trip.durationDays : trip.duration)
-    : (mp.durationDays != null ? mp.durationDays : null);
+  var days = _jfToDaysNumber(trip && (trip.durationDays != null ? trip.durationDays : trip.duration));
+  if (days == null) days = _jfToDaysNumber(mp.durationDays);
+  if (days == null) days = _jfToDaysNumber(mp.duration);
   var totalList = (trip && Array.isArray(trip.totalList) && trip.totalList.length)
     ? trip.totalList
     : (Array.isArray(mp.totalList) && mp.totalList.length ? mp.totalList : null);
   var weather = (trip && trip.weather) || mp.weather || null;
   var pitchSnap = (trip && trip.pitch && typeof trip.pitch === 'object') ? trip.pitch
     : (mp.pitch && typeof mp.pitch === 'object' ? mp.pitch : null);
+  // Hazards/advisories + score deductions ride into the composed PDF so the
+  // export NEVER loses the trip's hazards (user report: "we are not
+  // exporting hazards!"). The archived entry carries them (see
+  // atComposeArchiveEntry); the live report fallback carries them from
+  // atBuildExportReport.
+  var advisories = (trip && Array.isArray(trip.advisories)) ? trip.advisories
+    : (Array.isArray(mp.advisories) ? mp.advisories : null);
+  var deductions = (trip && Array.isArray(trip.deductions)) ? trip.deductions
+    : (Array.isArray(mp.deductions) ? mp.deductions : null);
   return {
     title: name,
     name: name,
@@ -2307,6 +2338,8 @@ function _jfPackMission(state, trip) {
     totalList: totalList,
     weather: weather,
     pitch: pitchSnap,
+    advisories: advisories,
+    deductions: deductions,
     photoUrl: (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || jState.tripPhotoUrl || '',
     desc: (trip && (trip.desc || trip.description)) || jState.tripDesc || '',
     tags: (trip && Array.isArray(trip.tags)) ? trip.tags : (Array.isArray(jState.tripTags) ? jState.tripTags : null),

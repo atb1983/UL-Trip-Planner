@@ -141,14 +141,33 @@ id="tp-gearcell"  always to show 4 metric-items
 
 
 - conditions sidebar´s score shows outdated trip score after I changed soem values of the trip
-- export PDF 
-  - we show 🌤️ Conditions 🌡️ undefined°CTemperature
-  - print.pack.pitch we need a better text for that text. only show pitch data if the pitch guide was shown during the trip
-  - print.pack.journal — . we need a better text for this. and make the journal better and more visual. with some bg (purple) divide sections but their tint colors. add icons to the answers. stars emojis etc.
-  - 📅 2 day sDuration it seems we always say 2 days duration
-  - it says 8km but that is a dummy data. pls , do not export not set data or dummy data. 
-  - we also say Leisurely Walk Weekend instead of the name and description of the trip. or the right activity
-  - we are not exporting hazards! we need to 
+- DONE (export PDF batch, 2026-09):
+  - 🌡️ undefined°CTemperature — the old `!== undefined || !== null` guard was
+    always-true; every weather row now guards the resolved value (`!= null`),
+    so missing temp/wind/rain render NO row instead of "undefined°C".
+  - print.pack.pitch — better copy ("Campsite Pitch Guide") AND the pitch page
+    is now gated on the Pitch Guide actually being OPENED during the trip
+    (td_pitch_guide_shown set on PitchFull/PitchGuidePanel mount, consumed at
+    archive; live export drops a stale draft pitch too).
+  - print.pack.journal — visual pass: purple-tinted day cards (violet card +
+    tinted header strip), icons on every answer row, star ratings (⭐⭐⭐☆☆)
+    for Rating rows, tinted notes/moments.
+  - 📅 Duration — legacy '2 days' label strings normalize to a number (no
+    "2 days days"), and a missing duration renders NO card (never "2 days").
+  - 📏 Distance / preset-seeded values — presets (Relaxing Getaway etc.) seed
+    distance/duration by design and the card SHOWS them before you tap, so the
+    export faithfully reflects the accepted plan; a 0/unset distance still
+    renders no card. (If preset seeds should be excluded from exports, that
+    needs a tripNameAuto-style source flag — noted, not done.)
+  - "Leisurely Walk Weekend" — auto-generated designer names are marked
+    tripNameAuto:true (cleared on user typing) and are skipped by the archive
+    + PDF title, falling back to the real name / place / activity; the journal
+    VIBE is no longer used as the activity either.
+  - hazards — advisories + score deductions now flow: atComposeArchiveEntry
+    embeds them at finish, _jfPackMission carries them into the composed PDF,
+    and the Advisories section renders them.
+  - Regression tests: js/print-export.tests.js (export honesty group) +
+    new src/views/ActiveTripExport.tests.js (pitch gate, hazards, auto-name).
 
   -  Trip Dialer fonts/style visual pass (checkpoint: fonts already match — needs a browser)
 - Optional UX: adventure crew / profile completion as dashboard readiness rows

@@ -78,6 +78,23 @@
     return String(value);
   }
 
+  // Normalize a trip duration into a positive NUMBER of days. Accepts the
+  // numeric draft shape (durationDays: 2) AND the legacy label shape
+  // (missionParams.duration: '2 days' / '36h') so the report never renders
+  // "2 days days" or a fabricated default when the value is a string. Null
+  // when no usable value exists — callers skip the card entirely.
+  function _toDaysNumber(v) {
+    if (v === undefined || v === null || v === '') return null;
+    var n = Number(v);
+    if (isFinite(n) && n > 0) return n;
+    var m = String(v).match(/^\s*(\d+(?:\.\d+)?)/);
+    if (m) {
+      n = Number(m[1]);
+      if (isFinite(n) && n > 0) return n;
+    }
+    return null;
+  }
+
   function _units() {
     try { return window.Units || null; } catch (_) { return null; }
   }
@@ -131,14 +148,31 @@
     var j = mission.journal || mission;
 
     var m = {};
-    m.title = j.title || mission.title || mp.locationLabel || mp.origin || mp.destination || 'Trip Report';
-    m.activity = mission.activity || mp.activity || j.trip || 'Adventure';
+    // The designer's AUTO-GENERATED trip name ("Leisurely Walk Weekend") is
+    // a placeholder, not the user's name — when the trip carries the
+    // tripNameAuto marker, skip it and fall through to the real name /
+    // location / activity (user report: the PDF title read as a made-up
+    // adjective phrase instead of the trip name / description / activity).
+    // The marker can ride on the mission itself (report fallback) or the
+    // pack mission; j === mission when no journal object exists, so guard
+    // j.title too.
+    var _autoNamed = mission.tripNameAuto === true || mp.tripNameAuto === true;
+    var _realTitle = _autoNamed ? '' : (mission.title || mp.title || '');
+    m.title = (_autoNamed ? '' : j.title) || _realTitle || mp.locationLabel || mp.origin || mp.destination || 'Trip Report';
+    // The journal VIBE (j.trip) is a mood label, never a trip activity —
+    // using it as the activity fallback made reports read "Leisurely Walk
+    // Weekend" as the activity (user report).
+    m.activity = mission.activity || mp.activity || 'Adventure';
     m.origin = mission.origin || mp.origin || (mp.weather && mp.weather.location) || '—';
     m.destination = mission.destination || mp.destination || '—';
     m.location = (mp.weather && mp.weather.location) || '—';
     m.crew = mission.crew || mp.crew || 'solo';
     m.intensity = mission.intensity || mp.intensity || '';
-    m.durationDays = mission.durationDays || mp.durationDays || mp.duration || '';
+    // Duration: normalize the numeric + legacy-label shapes; never
+    // fabricate a value ("2 days" showed up for trips without one).
+    m.durationDays = _toDaysNumber(mission.durationDays);
+    if (m.durationDays == null) m.durationDays = _toDaysNumber(mp.durationDays);
+    if (m.durationDays == null) m.durationDays = _toDaysNumber(mp.duration);
     m.startDate = mission.startDate || mp.startDate || mp.timestamp;
     m.distance = (mission.distance != null) ? mission.distance
       : (mp.distance != null) ? mp.distance
@@ -270,11 +304,17 @@
       items.push('<div class="wx-item"><span class="wx-ico">' + ico + '</span><div class="wx-info"><span class="wx-val">' + _esc(val) + '</span><span class="wx-lbl">' + lbl + '</span></div></div>');
     }
     if (cond) addItem(wxIco, cond, 'Condition');
-    if (cur.temp !== undefined || cur.temp !== null) addItem('🌡️', cur.temp + (w.tempUnit || '°C'), 'Temperature');
-    if (cur.hi !== undefined && cur.hi !== null) addItem('🔺', cur.hi + '°', 'High');
-    if (cur.lo !== undefined && cur.lo !== null) addItem('🔻', cur.lo + '°', 'Low');
-    if (cur.wind !== undefined || w.wind !== undefined) addItem('💨', (cur.wind != null ? cur.wind : w.wind) + ' km/h', 'Wind');
-    if (cur.rain !== undefined || w.rain !== undefined) addItem('🌧️', (cur.rain != null ? cur.rain : w.rain) + '%', 'Rain chance');
+    // Every value is guarded with `!= null` on the RESOLVED value — the old
+    // `!== undefined || !== null` guard is always-true and rendered
+    // "undefined°C" whenever temp was missing (user report: the Conditions
+    // section showed '🌡️ undefined°C Temperature').
+    if (cur.temp != null) addItem('🌡️', cur.temp + (w.tempUnit || '°C'), 'Temperature');
+    if (cur.hi != null) addItem('🔺', cur.hi + '°', 'High');
+    if (cur.lo != null) addItem('🔻', cur.lo + '°', 'Low');
+    var windV = cur.wind != null ? cur.wind : w.wind;
+    if (windV != null) addItem('💨', windV + ' km/h', 'Wind');
+    var rainV = cur.rain != null ? cur.rain : w.rain;
+    if (rainV != null) addItem('🌧️', rainV + '%', 'Rain chance');
     if (m.location && m.location !== '—') addItem('📍', m.location, 'Location');
     return items.length ? '<div class="weather-card"><div class="weather-grid">' + items.join('') + '</div></div>' : '';
   }
@@ -736,14 +776,26 @@
   // ─────────────────────────────────────────────────────────────────────
   function _journalStyles() {
     return _buildStyles() + '\n' + [
-      '.dayblock { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin: 0 0 18px; page-break-inside: auto; background: #fff; }',
-      '.dayblock h2 { margin: 0 0 2px; color: #0f172a; display: flex; align-items: center; gap: 6px; }',
-      '.dayblock h2::before { content: "📅"; }',
-      '.day-meta { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; margin-bottom: 10px; }',
+      // Purple-tinted day cards (user request): the journal reads as one
+      // cohesive visual section — soft violet card, tinted header strip,
+      // and tinted kv rows instead of the plain white/teal treatment.
+      '.dayblock { border: 1px solid #ddd6fe; border-radius: 14px; padding: 0 0 14px; margin: 0 0 20px; page-break-inside: auto; background: #faf8ff; overflow: hidden; }',
+      '.day-head { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: linear-gradient(90deg, #ede9fe 0%, #f5f3ff 100%); border-bottom: 2px solid #ddd6fe; }',
+      '.day-head h2 { margin: 0; color: #4c1d95; font-size: 14px; font-weight: 800; letter-spacing: 0.2px; }',
+      '.day-head .day-head-ico { font-size: 16px; line-height: 1; }',
+      '.dayblock > table.kv { margin: 6px 14px; width: calc(100% - 28px); }',
+      '.dayblock > .moment-list { margin: 6px 16px 0; }',
+      '.dayblock > .tagrow { margin: 10px 16px 0; }',
+      '.dayblock .day-head .day-meta { margin: 0 0 0 auto; font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: #7c3aed; background: rgba(255,255,255,0.7); border-radius: 999px; padding: 3px 10px; }',
+      '.jrnl-kv td { border-bottom-color: #ede9fe; }',
+      '.jrnl-kv td.lbl { color: #6d28d9; }',
+      '.jrnl-kv td.val { color: #312e81; font-weight: 700; }',
+      '.jrnl-kv .row-ico { display: inline-block; width: 18px; text-align: center; margin-right: 4px; }',
+      '.jrnl-kv .row-num { font-size: 10.5px; color: #7c3aed; font-weight: 600; margin-left: 6px; }',
       '.moment-list { list-style: none; margin: 4px 0 0; padding: 0; }',
-      '.moment-list li { padding: 4px 0; border-bottom: 1px dashed #eef2f7; font-size: 12.5px; color: #1e293b; display: flex; align-items: center; gap: 6px; }',
-      '.day-note { margin: 10px 0 0; padding: 10px 14px; background: #f0fdfa; border-left: 4px solid #14b8a6; border-radius: 0 10px 10px 0; font-size: 12.5px; color: #334155; white-space: pre-wrap; }',
-      '.day-note-sub { border-left-color: #0ea5e9; font-size: 12px; margin-top: 6px; background: #f0f9ff; }',
+      '.moment-list li { padding: 4px 0; border-bottom: 1px dashed #e9e4fb; font-size: 12.5px; color: #312e81; display: flex; align-items: center; gap: 6px; }',
+      '.day-note { margin: 10px 14px 0; padding: 10px 14px; background: #f3e8ff; border-left: 4px solid #a855f7; border-radius: 0 10px 10px 0; font-size: 12.5px; color: #4a1d96; white-space: pre-wrap; }',
+      '.day-note-sub { border-left-color: #818cf8; font-size: 12px; margin-top: 6px; background: #eef2ff; }',
       '.tagrow { margin-top: 8px; }',
       '.report-photo { display: block; border-radius: 12px; margin: 0 0 14px; max-width: 100%; max-height: 240px; height: auto; object-fit: cover; border: 2px solid rgba(255,255,255,0.15); box-shadow: 0 6px 20px rgba(0,0,0,0.25); }',
       '.report-photo-url { font-size: 10.5px; color: #94a3b8; word-break: break-all; margin: 4px 0 0; }',
@@ -880,6 +932,42 @@
       }).join('') + '</table></div>';
   }
 
+  // Small icon per journal row label so the day cards scan at a glance
+  // (user request: the journal PDF should be visual — icons on the answers).
+  function _rowIcon(label) {
+    var l = String(label || '').toLowerCase();
+    if (/title/.test(l)) return '🏷️';
+    if (/mood/.test(l)) return '🎭';
+    if (/rating/.test(l)) return '⭐';
+    if (/distance/.test(l)) return '📏';
+    if (/elevation/.test(l)) return '⛰️';
+    if (/moving time|pace/.test(l)) return '⏱️';
+    if (/sleep/.test(l)) return '😴';
+    if (/energy/.test(l)) return '⚡';
+    if (/morale/.test(l)) return '🤝';
+    if (/water|electrolyte/.test(l)) return '💧';
+    if (/calorie|protein|food/.test(l)) return '🍎';
+    if (/weight|pack/.test(l)) return '🎒';
+    if (/condition/.test(l)) return '🌤️';
+    if (/temp|low|high/.test(l)) return '🌡️';
+    if (/ground/.test(l)) return '🏕️';
+    if (/wind|shelter/.test(l)) return '💨';
+    if (/noise/.test(l)) return '🔇';
+    if (/notes/.test(l)) return '📝';
+    return '•';
+  }
+
+  // Rating rows (0-5) render as filled/empty stars so the answer reads
+  // visually, not as a bare number (user request: "stars emojis").
+  function _starRow(value) {
+    var n = Number(String(value).replace(/[^\d.\-]/g, ''));
+    if (!isFinite(n) || n <= 0) return _esc(String(value));
+    var filled = Math.max(0, Math.min(5, Math.round(n)));
+    var stars = '';
+    for (var i = 0; i < 5; i++) stars += i < filled ? '⭐' : '☆';
+    return stars + ' <span class="row-num">' + _esc(String(value)) + '</span>';
+  }
+
   // Per-day journal blocks — shared by the standalone journal PDF and the
   // composed trip-pack export (ONE renderer for journal day content).
   function _journalDayBlocksHtml(days) {
@@ -891,8 +979,10 @@
           return r && r[1] !== undefined && r[1] !== null && r[1] !== '';
         });
         if (present.length) {
-          rowsHtml = '<table class="kv">' + present.map(function (r) {
-            return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
+          rowsHtml = '<table class="kv jrnl-kv">' + present.map(function (r) {
+            var isRating = /rating/.test(String(r[0] || '').toLowerCase());
+            var valHtml = isRating ? _starRow(r[1]) : _esc(String(r[1]));
+            return '<tr><td class="lbl"><span class="row-ico" aria-hidden="true">' + _rowIcon(r[0]) + '</span>' + _esc(String(r[0])) + '</td><td class="val">' + valHtml + '</td></tr>';
           }).join('') + '</table>';
         }
       }
@@ -923,8 +1013,9 @@
       var dayTitle = _esc((day && day.title) || _gt('print.journal.day', 'Day'));
       var dayMeta = _esc((day && day.meta) || '');
       return '<div class="section dayblock">' +
-        '<h2>' + dayTitle + '</h2>' +
-        (dayMeta ? '<div class="day-meta">' + dayMeta + '</div>' : '') +
+        '<div class="day-head"><span class="day-head-ico" aria-hidden="true">📅</span><h2>' + dayTitle + '</h2>' +
+        (dayMeta ? '<span class="day-meta">' + dayMeta + '</span>' : '') +
+        '</div>' +
         rowsHtml + momentsHtml + noteHtml + extraNotesHtml + tagsHtml +
         '</div>';
     }).join('');
@@ -1074,7 +1165,7 @@
       var gearBody = _gearPageBody(pack.gear);
       if (gearBody) pluginSections.push({ title: _gt('print.pack.gear', 'Gear Pack'), html: gearBody });
       var pitchBody = _pitchPageBody(pack.pitch);
-      if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Pitch & Camp Comfort'), html: pitchBody });
+      if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
       return openTripReport(mission, pluginSections);
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openTripPackPdf failed:', e && e.message); } catch (_) {}
