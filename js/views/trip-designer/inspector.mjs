@@ -1304,6 +1304,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   tdEnvRenderLocationSelector(card, state);
   tdEnvRenderRisks(card, state, wx);
   if (typeof tdEnvRenderTripScore === 'function') tdEnvRenderTripScore(card, state, wx);
+  if (typeof tdEnvRenderNowcast === 'function') tdEnvRenderNowcast(card, wx);
   tdWireEnvRefresh(card);
 };
 

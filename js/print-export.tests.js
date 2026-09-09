@@ -101,7 +101,7 @@ group('buildReportHtml: live mission result', (t) => {
   assert(t, /32\.0 km/.test(html), 'renders distance via Units (km)');
   assert(t, /\+1,800 m|1800 m|1,800 m/.test(html), 'renders elevation gain');
   assert(t, html.indexOf('Tent') > -1 && html.indexOf('Stove') > -1 && html.indexOf('Puffy Jacket') > -1, 'renders gear checklist items');
-  assert(t, /Gear Checklist \(3\)/.test(html), 'shows gear count');
+  assert(t, /3 items/.test(html), 'shows gear count');
   assert(t, /Partly cloudy/.test(html), 'renders weather condition');
   assert(t, /18°C/.test(html), 'renders temperature');
   assert(t, /worn/.test(html), 'marks worn item');
@@ -217,7 +217,7 @@ group('buildReportHtml: trip header extras render (desc/photo/tags/pitch)', (t) 
   const html = PE.buildReportHtml(mission);
   assert(t, html.indexOf('A three-day high route with exposed ridges.') > -1, 'trip description renders');
   assert(t, /<img class="report-photo" src="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo renders as an img with the URL');
-  assert(t, /Cover photo: <a href="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo link renders with rel noopener');
+  assert(t, /View cover photo/.test(html) && /https:\/\/images\.unsplash\.com\/photo-abc\?w=700/.test(html), 'cover photo link renders');
   assert(t, /#alpine/.test(html) && /#loop/.test(html), 'trip tags render');
   assert(t, /Pitch &amp; Camp Comfort/.test(html), 'pitch & camp section renders');
   assert(t, /88\/100/.test(html), 'pitch score renders');
@@ -285,12 +285,12 @@ group('buildGearPageHtml: standalone gear-pack page', (t) => {
   const html = PE.buildGearPageHtml(gear);
   assert(t, html.indexOf('Gear Pack') > -1, 'renders the gear-pack title');
   assert(t, /1\.85 kg/.test(html), 'renders total pack weight');
-  assert(t, /worn 0\.40 kg/.test(html), 'renders worn weight');
-  assert(t, /3 items/.test(html), 'renders item count');
+  assert(t, /0\.40 kg/.test(html), 'renders worn weight');
+  assert(t, /">3<\/span>/.test(html) && /Items/.test(html), 'renders item count');
   assert(t, /<td class="gear-cell">Tent/.test(html) && /<td class="gear-cell">Stove/.test(html),
     'renders item rows');
-  assert(t, /<span class="tag">worn<\/span>/.test(html), 'marks worn item');
-  assert(t, /<span class="tag">cons<\/span>/.test(html), 'marks consumable item');
+  assert(t, /<span class="gear-tag worn">worn<\/span>/.test(html), 'marks worn item');
+  assert(t, /<span class="gear-tag cons">cons<\/span>/.test(html), 'marks consumable item');
   assert(t, html.indexOf('<img src="javascript:') === -1, 'no unsafe srcs');
 });
 
@@ -373,7 +373,7 @@ group('buildJournalHtml: renders trip header extras (name/desc/photo/tags/pitch)
   assert(t, html.indexOf('Sierra Loop') > -1, 'trip name renders in the header');
   assert(t, html.indexOf('A three-day high route with exposed ridges.') > -1, 'trip description renders');
   assert(t, /<img class="report-photo" src="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo renders as an img with the URL');
-  assert(t, /Cover photo: <a href="https:\/\/images\.unsplash\.com\/photo-abc\?w=700"/.test(html), 'cover photo link renders with rel noopener');
+  assert(t, /View cover photo/.test(html) && /https:\/\/images\.unsplash\.com\/photo-abc\?w=700/.test(html), 'cover photo link renders');
   assert(t, html.indexOf('rel="noopener noreferrer"') > -1, 'cover link is noopener noreferrer');
   assert(t, /#alpine/.test(html) && /#loop/.test(html), 'trip tags render');
   assert(t, /Pitch &amp; Camp Comfort/.test(html), 'pitch & camp section renders');

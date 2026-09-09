@@ -967,6 +967,57 @@
     margin-top: 6px;
   }
   .td-env-actions[hidden] { display: none; }
+  /* Nowcast row — next 60–120 min weather changes at a glance */
+  .td-nowcast {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
+    background: linear-gradient(135deg, rgba(59,130,246,0.08) 0%, rgba(14,165,233,0.05) 100%);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .td-nowcast[hidden] { display: none; }
+  .td-nowcast-ico {
+    font-size: 16px;
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .td-nowcast-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .td-nowcast-msg {
+    font-weight: 600;
+    color: var(--text-primary, #1e293b);
+  }
+  .td-nowcast-detail {
+    font-size: 10px;
+    color: var(--text-secondary, #64748b);
+  }
+  /* Nowcast severity variants */
+  .td-nowcast.td-nowcast--rain {
+    background: linear-gradient(135deg, rgba(14,165,233,0.1) 0%, rgba(59,130,246,0.08) 100%);
+    border-color: rgba(14,165,233,0.3);
+  }
+  .td-nowcast.td-nowcast--heat {
+    background: linear-gradient(135deg, rgba(249,115,22,0.1) 0%, rgba(239,68,68,0.08) 100%);
+    border-color: rgba(249,115,22,0.3);
+  }
+  .td-nowcast.td-nowcast--wind {
+    background: linear-gradient(135deg, rgba(168,85,247,0.1) 0%, rgba(139,92,246,0.08) 100%);
+    border-color: rgba(168,85,247,0.3);
+  }
+  .td-nowcast.td-nowcast--cold {
+    background: linear-gradient(135deg, rgba(34,211,238,0.1) 0%, rgba(6,182,212,0.08) 100%);
+    border-color: rgba(34,211,238,0.3);
+  }
   .td-env-pill {
     display: inline-flex;
     align-items: center;

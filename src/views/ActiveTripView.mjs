@@ -786,15 +786,27 @@ var AT_HERO_TEMPLATE = `
        stay on one row like the mockup; detailed warnings remain in briefing
        surfaces. -->
   <div class="ha-telemetry-capsule">
+      <!-- Moon phase indicator: shown only during dark hours (sunset–sunrise).
+           Displays a real moon-phase SVG glyph computed from LunarUtils. -->
+      <div class="ha-tel-moon" id="at-hero-moon" data-bind="at-hero-moon" aria-hidden="true" style="display:none;">
+        <svg class="moon-svg" viewBox="0 0 100 100" width="28" height="28">
+          <defs>
+            <clipPath id="moon-clip"><circle cx="50" cy="50" r="48"/></clipPath>
+          </defs>
+          <circle cx="50" cy="50" r="48" fill="#e2e8f0"/>
+          <circle class="moon-shadow" cx="50" cy="50" r="48" fill="#0f172a" clip-path="url(#moon-clip)"/>
+        </svg>
+        <span class="moon-label" data-bind="at-hero-moon-label"></span>
+      </div>
       <!-- Cell 1: Weather — two lines.
            Line 1: current temperature (big).
            Line 2: daily hi/lo with canonical color grading. -->
       <div class="ha-tel-cell ha-tel-wx">
         <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
           <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
-          <div class="wx-main">
-            <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp">--°C</div>
-            <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
+           <div class="wx-main">
+             <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag">Now</span> <span class="wx-temp-val">--°C</span></div>
+             <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
             <div class="wx-warn" id="at-hero-wx-warn"></div>
           </div>
         </div>
@@ -2269,6 +2281,34 @@ function atPrimeTripWeather() {
 // "HH:MM" strings), so both surfaces read the same camp hour.
 function _atMinutesOfDay(date) {
   try { return date.getHours() * 60 + date.getMinutes(); } catch (_) { return -1; }
+}
+
+// Parse a sunrise/sunset value (epoch seconds, "HH:MM" string, or Date) to
+// epoch ms for the given reference day. Returns null when unparseable.
+function _parseTimeToMs(val, refMs) {
+  if (!val) return null;
+  try {
+    if (typeof val === 'number') {
+      // Epoch seconds (e.g. OpenWeather sunset: 1725000000)
+      if (val > 1e9) return val * 1000;
+      // Minutes-of-day (e.g. 1140 = 19:00)
+      var ref = new Date(refMs);
+      var h = Math.floor(val / 60);
+      var m = val % 60;
+      ref.setHours(h, m, 0, 0);
+      return ref.getTime();
+    }
+    if (typeof val === 'string' && val.indexOf(':') !== -1) {
+      var parts = val.split(':').map(Number);
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        var refDate = new Date(refMs);
+        refDate.setHours(parts[0], parts[1], 0, 0);
+        return refDate.getTime();
+      }
+    }
+    if (val instanceof Date) return val.getTime();
+  } catch (_) {}
+  return null;
 }
 
 // Sunset minute-of-day for a forecast day row; null when no sun data.
@@ -9992,7 +10032,12 @@ function atHydrateHeroWeather(canvas, draft) {
   }
 
   atSetBind(canvas, 'at-header-wx-icon', icon);
-  atSetBind(canvas, 'at-header-wx-temp', 'Now ' + temp + '°C');
+  var wxTempValEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now .wx-temp-val') : null;
+  if (wxTempValEl) {
+    wxTempValEl.textContent = temp + '°C';
+  } else {
+    atSetBind(canvas, 'at-header-wx-temp', 'Now ' + temp + '°C');
+  }
   atSetBind(canvas, 'at-header-wx-lo', lo != null ? lo + '°' : '--°');
   atSetBind(canvas, 'at-header-wx-hi', hi != null ? hi + '°' : '--°');
 
@@ -10001,8 +10046,10 @@ function atHydrateHeroWeather(canvas, draft) {
     var tcFn = (typeof window !== 'undefined' && window.GearKit && typeof window.GearKit.tempColorForDisplay === 'function')
       ? window.GearKit.tempColorForDisplay : null;
     if (tcFn) {
-      // Current temp color
-      if (wxTempEl) wxTempEl.style.color = tcFn(temp);
+      // Current temp color — target the value span, not the whole container
+      var wxTempValEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now .wx-temp-val') : null;
+      if (wxTempValEl) wxTempValEl.style.color = tcFn(temp);
+      else if (wxTempEl) wxTempEl.style.color = tcFn(temp);
       // Hi color
       var hiEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-hi') : null;
       if (hiEl) hiEl.style.color = tcFn(hi);
@@ -10024,6 +10071,59 @@ function atHydrateHeroWeather(canvas, draft) {
   if (demoEl && typeof demoEl.innerHTML !== 'undefined') {
     demoEl.innerHTML = wxPluginOn ? atWeatherDemoBadge() : '';
   }
+
+  // Moon phase indicator: show only during dark hours (between sunset and
+  // sunrise). Uses the real moon fraction from LunarUtils and an SVG shadow
+  // offset to render the current phase.
+  try {
+    var moonEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-moon') : null;
+    var moonLabelEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('[data-bind="at-hero-moon-label"]') : null;
+    var moonShadowEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.moon-shadow') : null;
+    if (moonEl) {
+      var isDark = false;
+      var moonPhase = 0;
+      var moonPhaseName = '';
+      // Get sunset/sunrise from weather data
+      if (wData && wData.current) {
+        var sunRise = wData.current.sunrise;
+        var sunSet = wData.current.sunset;
+        var now = Date.now();
+        // Parse sunrise/sunset times
+        var riseMs = _parseTimeToMs(sunRise, now);
+        var setMs = _parseTimeToMs(sunSet, now);
+        if (riseMs && setMs) {
+          // Dark hours: after sunset OR before sunrise
+          if (setMs > riseMs) {
+            isDark = now > setMs || now < riseMs;
+          } else {
+            // Sunset is before sunrise (e.g., polar regions or crossing midnight)
+            isDark = now > setMs && now < riseMs;
+          }
+        }
+      }
+      // Calculate moon phase
+      var luFn = (typeof window !== 'undefined' && window.LunarUtils && typeof window.LunarUtils.lunarFrac === 'function')
+        ? window.LunarUtils.lunarFrac : null;
+      var luNameFn = (typeof window !== 'undefined' && window.LunarUtils && typeof window.LunarUtils.lunarPhaseName === 'function')
+        ? window.LunarUtils.lunarPhaseName : null;
+      if (luFn) {
+        moonPhase = luFn(Date.now());
+        moonPhaseName = luNameFn ? luNameFn(moonPhase) : '';
+      }
+      if (isDark && moonShadowEl) {
+        // Render moon phase via SVG shadow offset
+        // Phase 0 (new moon) = fully shadowed, 0.5 (full) = no shadow
+        var shadowOffset = (0.5 - Math.abs(moonPhase - 0.5)) * 96;
+        var isWaxing = moonPhase < 0.5;
+        moonShadowEl.setAttribute('cx', isWaxing ? (50 + shadowOffset) : (50 - shadowOffset));
+        moonEl.style.display = '';
+        if (moonLabelEl) moonLabelEl.textContent = moonPhaseName;
+      } else if (moonEl) {
+        moonEl.style.display = 'none';
+      }
+    }
+  } catch (_) { /* cosmetic — never block hydration */ }
+
   var warnEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-wx-warn') : null;
   if (warnEl && typeof warnEl.innerHTML !== 'undefined') {
     // Item 21: once the weather step is REVIEWED (CONFIRM WEATHER BRIEFING
