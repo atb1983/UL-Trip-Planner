@@ -174,9 +174,30 @@ id="tp-gearcell"  always to show 4 metric-items
 
 
 
-- <div class="ov-timer-stat" id="ov-stat-pace" style=""><span class="ts-ico" aria-hidden="true">⏱️</span><span class="ts-k">Pace</span><span class="ts-v" data-bind="ov-timer-pace">407.5 km/h</span></div> we need to suggest the pace but we can´t make up a pace! . based on the distacne and the time available we could suggest a time but that is (take into account wather conditions, type of activity and intensity and available time (including breaks or sleep if it´s multiday trip)) . if distance is not avaialbe we cannot suggest a pace
-- <div class="ov-timer-stat" id="ov-stat-daylight" style=""><span class="ts-ico" aria-hidden="true">🌇</span><span class="ts-k">Daylight left</span><span class="ts-v" data-bind="ov-timer-daylight">Sunset passed</span></div> in this case we should show the time until sunrise
+- DONE (timer stats, 2026-09): Pace + Daylight stats in TimerWidget/TimerFullWidget
+  - ⏱️ Pace — no more elapsed-seconds "407.5 km/h" (that read absurd right
+    after deploy). Now a SUGGESTED plan pace: distance ÷ realistic moving
+    time (activity/intensity/weather-adjusted, ~10min break per hour, 8h
+    sleep per night on multi-day trips). No distance → row hidden, never
+    fabricated.
+  - 🌇 Daylight — after sunset the stat counts DOWN to the next sunrise
+    ("Sunrise in 7h 12m") instead of dead-ending on "Sunset passed";
+    falls back to "Sunset passed" only when sunrise is unknown.
+  - Tests: updated pace assertions (4.3 km/h suggestion) + new regression
+    groups (sunset→sunrise countdown, sane-pace guard).
 - near event. do not past events
+
+
+- DONE (timer stats, 2026-09): Pace + Daylight stats in TimerWidget/TimerFullWidget
+  - ⏱️ Pace — no more elapsed-seconds "407.5 km/h" (that read absurd right
+    after deploy). Now a SUGGESTED plan pace: distance ÷ realistic moving
+    time (activity/intensity/weather-adjusted, ~10min break per hour, 8h
+    sleep per night on multi-day trips). No distance → row hidden, never
+    fabricated.
+  - 🌇 Daylight — after sunset the stat counts DOWN to the next sunrise
+    ("Sunrise in 7h 12m") instead of dead-ending on "Sunset passed";
+    falls back to "Sunset passed" only when sunrise is unknown.
+  - Regression tests in TimerWidget.tests.js + TimerFullWidget.tests.js.
 
 - data-atf-cond-slot=" apply the canonical color grading for temperature, wind, rain, snow, and other conditions. This will help users quickly assess the severity of the conditions at a glance. Use a consistent color scheme across all widgets and panels to maintain visual coherence.. it says <div class="atf-cond-cell"><div class="lbl">Rain</div><div class="val">0%</div></div> but here it says that it is raining <span class="atf-cond-copy">🌧️ Rain · Feels <span class="atf-cond-feel warm">26°C</span></span>
 

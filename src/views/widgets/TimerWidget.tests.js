@@ -129,7 +129,7 @@ async function runTests() {
       'no fabricated day-dots/progress markup or bindings remain');
     t.assert(/ov-timer-stats/.test(mjsSrc), 'real stat rows template present');
     t.assert(/sunsetMs|__tdLastWeatherData/.test(mjsSrc), 'daylight reads the shared weather seam');
-    t.assert(/draft\.distance|formatPace/.test(mjsSrc), 'pace reads the real draft distance');
+    t.assert(/draft\.distance|suggestPace/.test(mjsSrc), 'pace reads the real draft distance');
   });
 
   await tester.group('mount renders timer card markup', (t) => {
@@ -163,13 +163,60 @@ async function runTests() {
       'sub text is "Elapsed since deployment"');
     t.assert(slot._textByFingerprint['data-bind="ov-state-badge"'] === 'Live',
       'state badge reads Live');
-    // 6 km ÷ 2h = 3.0 km/h — real pace from draft distance.
-    t.assert(slot._textByFingerprint['data-bind="ov-timer-pace"'] === '3.0 km/h',
-      'pace computed from draft distance ÷ elapsed (got "' + slot._textByFingerprint['data-bind="ov-timer-pace"'] + '")');
+    // 6 km hike → 5.0 km/h base + breaks ≈ 4.3 km/h — SUGGESTED pace from
+    // draft distance (never elapsed ÷ distance: that read an absurd "speed
+    // so far" right after deploy — user report).
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-pace"'] === '4.3 km/h',
+      'pace is the plan suggestion from draft distance (got "' + slot._textByFingerprint['data-bind="ov-timer-pace"'] + '")');
     // Sunset is 1.5h out; a sub-second mount delay can floor the minute
     // count (1h30m → 1h29m), so accept the 1h2x–1h30 range.
     t.assert(/^1h (2[0-9]|30)m left$/.test(slot._textByFingerprint['data-bind="ov-timer-daylight"'] || ''),
       'daylight remaining from weather sunset (got "' + slot._textByFingerprint['data-bind="ov-timer-daylight"'] + '")');
+    sb.sandbox.window.unmountTimerWidget(slot);
+  });
+
+  await tester.group('sunset passed: daylight counts to next sunrise (not dead-end)', (t) => {
+    const deployTime = Date.now() - 7200000; // 2h ago
+    // Sunset already passed ~30m ago; sunrise is ~7h out (plus a 90s
+    // buffer so a sub-second mount delay can't floor the minute count).
+    const sunset = (Date.now() - 1800000) / 1000;
+    const sunrise = (Date.now() + 7 * 3600000 + 90000) / 1000;
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        'mission_deployed_at': String(deployTime),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Test', distance: 6 }),
+      },
+      weather: { days: [{ sunsetRaw: sunset, sunriseRaw: sunrise }], location: 'Test' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerWidget(slot);
+    t.assert(/^Sunrise in 7h \dm$/.test(slot._textByFingerprint['data-bind="ov-timer-daylight"'] || ''),
+      'daylight counts to next sunrise after sunset (got "' + slot._textByFingerprint['data-bind="ov-timer-daylight"'] + '")');
+    t.assert((slot._textByFingerprint['data-bind="ov-timer-daylight"'] || '').indexOf('Sunset passed') === -1,
+      'no dead-end "Sunset passed" label when sunrise is known');
+    sb.sandbox.window.unmountTimerWidget(slot);
+  });
+
+  await tester.group('pace stays a sane suggestion (never absurd elapsed speed)', (t) => {
+    // Deployed 5 minutes ago with a 40 km draft — the old elapsed÷distance
+    // formula read ~480 km/h here (user report). The suggestion must be a
+    // realistic plan pace instead.
+    const deployTime = Date.now() - 300000; // 5m ago
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        'mission_deployed_at': String(deployTime),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Test', distance: 40 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerWidget(slot);
+    const pace = slot._textByFingerprint['data-bind="ov-timer-pace"'] || '';
+    t.assert(/^\d{1,2}(\.\d)? km\/h$/.test(pace) && parseFloat(pace) < 30,
+      'pace is a realistic plan suggestion, not elapsed speed (got "' + pace + '")');
     sb.sandbox.window.unmountTimerWidget(slot);
   });
 
