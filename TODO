@@ -28,11 +28,16 @@ RecommendedTue, Sep 8 at 06:00
 Trip Dialer
  - audit fonts, style so it matches better our app (checkpoint: both widgets
    already use the app stack — Sora headings, JetBrains Mono numerics, Inter
-   body; no Outfit remains. Remaining polish needs a visual/browser pass.)
+   body; no Outfit remains. Remaining polish needs a visual/browser pass.) -trip dialer widget mini  version shows a blank widget body
 
--trip dialer widget mini  version shows a blank widget body
-
-- make this type of confirm dialog when applying start date standard so I can reuse it
+DONE (standard confirm dialog for apply-start flows, 2026-09-09):
+ - Recommended start/return pills (Trip Designer env card) + the weather
+   timeline's Apply buttons both open the shared globalShowConfirmDialogV2
+   (ModalsController) instead of bespoke confirm markup — the gconfirm card
+   is now the single reusable surface
+ - Apply is date-aware: the timeline button carries data-wt-date and the
+   recommended ISO resolves on that day ("06:00 · tomorrow" lands on
+   tomorrow), and the env pill dialog shows the smart-formatted ISO
 
 DONE (Trip Dialer full widget chrome, 2026-09-09):
  - tp-full-tab + tp-full-restore buttons now neutralize the legacy

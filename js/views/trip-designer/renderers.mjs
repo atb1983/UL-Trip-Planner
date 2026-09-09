@@ -878,14 +878,15 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
         var confirmTitle = isDepart
           ? tdResolveBadgeText('designer.env.confirmDepartTitle', 'Apply recommended start time?')
           : tdResolveBadgeText('designer.env.confirmArriveTitle', 'Apply recommended return time?');
+        var formattedIso = (typeof tdFormatDateSmart === 'function') ? tdFormatDateSmart(iso) : iso;
         var confirmMsg = isDepart
           ? tdResolveBadgeText('designer.env.confirmDepartMsg', 'Set your trip start to {time}? The departure countdown and all conditions will update.')
           : tdResolveBadgeText('designer.env.confirmArriveMsg', 'Set your trip return to {time}? The arrival estimate and all conditions will update.');
         window.globalShowConfirmDialogV2({
           title: confirmTitle,
-          message: confirmMsg.replace('{time}', cleanTime),
+          message: confirmMsg.replace('{time}', formattedIso),
           confirmLabel: tdResolveBadgeText('designer.env.confirmApply', 'Apply'),
-          cancelLabel: tdResolveBadgeText('designer.action.cancel', 'Cancel'),
+          cancelLabel: tdResolveBadgeText('designer.env.cancel', 'Cancel'),
           type: 'info',
           onConfirm: applyTime
         });
