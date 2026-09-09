@@ -114,6 +114,11 @@ function runOrchestratorInSandbox(customWindow) {
   // atSyncTripChips hydrates the row through it.
   const chipsSrc = fs.readFileSync(__dirname + '/../components/TripSummaryChips.mjs', 'utf8');
   vm.runInContext(stripEsm(chipsSrc), sandbox);
+  // Canonical SkyDataService (single source of truth for lunar phase + sun
+  // times) loads BEFORE ActiveTripView.mjs the same way the app shell does:
+  // atComputeLunarPhase delegates to window.SkyDataService.computeMoonPhaseForDate.
+  const skySrc = fs.readFileSync(__dirname + '/../services/SkyDataService.mjs', 'utf8');
+  vm.runInContext(stripEsm(skySrc), sandbox);
   vm.runInContext(cleaned, sandbox);
   return sandbox;
 }
@@ -6530,21 +6535,21 @@ tester.group('Group 24-D9 — plugin toggle re-applies AT canvas + rail (no remo
     'weather toggle on: hero score ring visible again');
 });
 
-// ─── Group 24-D6: footer Review Warnings button → Insights + flash ─────
-// User request: when warnings exist the footer shows a Review Warnings
-// button that opens the Trip Insights & Warnings full panel (WidgetRegistry
-// 'InsightsFull' via globalOpenWidgetFullPanel — 'advisory' was never a
-// registered panel id), scrolls to the Insights widget and flashes it for
-// a few seconds (globalScrollToInsights owns the scroll + highlight).
-tester.group('Group 24-D6 — Review Warnings button opens Insights + flashes the widget', function () {
+// ─── Group 24-D6: footer Review Warnings button → hazards dialog ───────
+// User request (2026-09): when warnings exist the footer shows a Review
+// Warnings button that opens the SAME serious-hazards review dialog used
+// by red (high) hazards — both tiers in one list — instead of opening the
+// Insights full panel. The Insights scroll + flash survives only as the
+// fallback when the dialog cannot open (atReviewHazards throws).
+tester.group('Group 24-D6 — Review Warnings button opens the hazards review dialog', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   const panels = [];
-  // Severity is captured: MED (orange) with no HIGH advisories, RED when
-  // HIGH advisories exist (user request: severity-colored pulse).
   const scrollCalls = [];
+  const dialogs = [];
   sandbox.window.globalOpenWidgetFullPanel = function (p) { panels.push(p); };
   sandbox.window.globalScrollToInsights = function (sev) { scrollCalls.push(sev); };
+  sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogs.push(opts); };
   const btn = {
     _attrs: {}, _handlers: {},
     getAttribute: function (k) { return this._attrs[k] || null; },
@@ -6557,25 +6562,44 @@ tester.group('Group 24-D6 — Review Warnings button opens Insights + flashes th
   sandbox.window.atWireFooterWarnBtn(canvas);
   tester.assert(btn._attrs['data-wired-footer-warn'] !== undefined,
     'Review Warnings button wired once');
-  // Click → opens the Insights full panel + scrolls/flashes the widget.
+  // Click → opens the hazards review dialog (no separate Insights flash).
   btn._handlers.click();
-  tester.assert(panels.indexOf('Insights') !== -1,
-    'Review Warnings click opens the Insights full panel (got ' + JSON.stringify(panels) + ')');
-  tester.assert(scrollCalls.length === 1 && scrollCalls[0] === 'med',
-    'click scrolls + flashes with MED/orange severity (no HIGH advisories)');
+  tester.assert(dialogs.length === 1 && /hazards/i.test(dialogs[0].title),
+    'Review Warnings click opens the serious-hazards review dialog (got ' + (dialogs[0] && dialogs[0].title) + ')');
+  tester.assert(scrollCalls.length === 0 && panels.length === 0,
+    'dialog-first: the Insights panel + flash are NOT triggered');
   // Keyboard: Enter triggers the same action.
   btn._handlers.keydown({ key: 'Enter', preventDefault: function () {} });
-  tester.assert(scrollCalls.length === 2 && scrollCalls[1] === 'med',
-    'Enter on the button scrolls + flashes too (MED severity)');
+  tester.assert(dialogs.length === 2, 'Enter on the button opens the dialog too');
   // Double-wire guard: re-wiring must not stack a second handler.
   sandbox.window.atWireFooterWarnBtn(canvas);
   btn._handlers.click();
-  tester.assert(scrollCalls.length === 3, 're-wire is a no-op (guard) — scroll count ' + scrollCalls.length);
-  // HIGH advisories present → the flash gets the RED severity.
-  sandbox.atWeatherWarningCounts = function () { return { high: 2, med: 1 }; };
-  btn._handlers.click();
-  tester.assert(scrollCalls.length === 4 && scrollCalls[3] === 'high',
-    'HIGH advisories → red severity passed to the flash');
+  tester.assert(dialogs.length === 3, 're-wire is a no-op (guard) — dialog count ' + dialogs.length);
+  // Fallback contract: when the dialog cannot open, the button falls back
+  // to the Insights panel + severity-colored flash (MED orange / RED high).
+  const fbWin = makeDefaultSandboxWindow();
+  const fbSandbox = runOrchestratorInSandbox(fbWin);
+  fbSandbox.window.globalOpenWidgetFullPanel = function (p) { panels.push(p); };
+  fbSandbox.window.globalScrollToInsights = function (sev) { scrollCalls.push(sev); };
+  // atReviewHazards is called as a bare identifier inside goWarnings, so it
+  // resolves on the sandbox context global (sb), not sb.window.
+  fbSandbox.atReviewHazards = function () { throw new Error('dialog unavailable'); };
+  fbSandbox.atWeatherWarningCounts = function () { return { high: 0, med: 1 }; };
+  const fbBtn = {
+    _attrs: {}, _handlers: {},
+    getAttribute: function (k) { return this._attrs[k] || null; },
+    setAttribute: function (k, v) { this._attrs[k] = String(v); },
+    addEventListener: function (ev, fn) { this._handlers[ev] = fn; },
+  };
+  fbSandbox.window.atWireFooterWarnBtn({ querySelector: function (sel) { return sel === '#at-footer-warn-btn' ? fbBtn : null; } });
+  fbBtn._handlers.click();
+  tester.assert(panels.indexOf('Insights') !== -1 && scrollCalls.length === 1 && scrollCalls[0] === 'med',
+    'dialog unavailable → falls back to Insights panel + MED flash');
+  // HIGH advisories → the fallback flash gets the RED severity.
+  fbSandbox.atWeatherWarningCounts = function () { return { high: 2, med: 1 }; };
+  fbBtn._handlers.click();
+  tester.assert(scrollCalls.length === 2 && scrollCalls[1] === 'high',
+    'HIGH advisories → red severity passed to the fallback flash');
 });
 
 // ─── Group 24-D6b: the flash itself — pulses the mounted Insights WIDGET
@@ -11487,6 +11511,15 @@ tester.group('Group 40b2 — review dialog shows red high + yellow med with per-
   function openDialog(win) {
     const captured = [];
     win.globalShowConfirmDialogV2 = function (opts) { captured.push(opts); };
+    // The score block needs a displayed ring value (the dialog anchors to
+    // #at-ov-score-num — see Group 40b3). Seed one so the score assertions
+    // below are meaningful without adding live weather (which would change
+    // the seasonal advisory list this group's tier assertions rely on).
+    const numEl = { textContent: '71' };
+    win.__document__ = {
+      getElementById: function (id) { return id === 'shell-canvas' ? { querySelector: function (sel) { return sel === '#at-ov-score-num' ? numEl : null; } } : null; },
+      querySelector: function (sel) { return sel === '#at-ov-score-num' ? numEl : null; },
+    };
     const sb = runOrchestratorInSandbox(win);
     sb.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
@@ -11592,6 +11625,55 @@ tester.group('Group 40b3 — review-dialog score matches the displayed hero ring
     'no ring + pure-heuristic read → dialog omits the score block instead of fabricating a verdict (got ' + ((optsC && optsC.messageHtml) || '').slice(0, 120) + ')');
 });
 
+// ─── Group 40b4: review dialog groups multi-day hazards by trip day ────
+// User request: when hazards span multiple trip days the review dialog
+// should read day-by-day (📅 headers) instead of a flat window-wide pile,
+// and each in-window hazard carries the day that triggered it.
+tester.group('Group 40b4 — multi-day hazards group under per-day headers', function () {
+  function openDialog(win, days) {
+    const captured = [];
+    win.globalShowConfirmDialogV2 = function (opts) { captured.push(opts); };
+    win.__tdWeatherService = {
+      getWeatherData: function () {
+        return { current: { temp: 20, wind: 5, rain: 0, uvi: 2 }, days: days };
+      },
+    };
+    const sb = runOrchestratorInSandbox(win);
+    sb.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-09-10T06:00', intensity: 'high', crew: 'solo', durationDays: 3 }));
+    sb.window.atReviewHazards();
+    return captured.length ? captured[0] : null;
+  }
+  const day = function (d, peak) {
+    return { dt: Math.floor(new Date(2026, 8, d, 12).getTime() / 1000), peak: peak, cold: { temp: 5 } };
+  };
+  // Day 1: high winds (45) · Day 2: heavy rain (80) · Day 3: high UV (9).
+  const opts = openDialog(makeDefaultSandboxWindow(), [
+    day(10, { wind: 45, rain: 20, uvi: 3 }),
+    day(11, { wind: 10, rain: 80, uvi: 3 }),
+    day(12, { wind: 12, rain: 20, uvi: 9 }),
+  ]);
+  tester.assert(!!opts && Array.isArray(opts.items) && opts.items.length >= 6,
+    'multi-day dialog carries grouped items (got ' + (opts && opts.items ? opts.items.length : 'none') + ')');
+  const headers = opts.items.filter(function (it) { return it.dayHeader; });
+  tester.assert(headers.length >= 2,
+    'hazards spanning multiple days get day headers (got ' + headers.length + ' → ' + headers.map(function (h) { return h.dayHeader; }).join(', ') + ')');
+  const firstWind = opts.items.filter(function (it) { return /High winds/.test(it.title || ''); });
+  tester.assert(firstWind.length === 1 && firstWind[0].dayKey === '2026-09-10',
+    'wind hazard attributed to its peak day (got ' + (firstWind[0] && firstWind[0].dayKey) + ')');
+  const firstRain = opts.items.filter(function (it) { return /Rain likely/.test(it.title || ''); });
+  tester.assert(firstRain.length === 1 && firstRain[0].dayKey === '2026-09-11',
+    'rain hazard attributed to its peak day (got ' + (firstRain[0] && firstRain[0].dayKey) + ')');
+  const firstUv = opts.items.filter(function (it) { return /High UV/.test(it.title || ''); });
+  tester.assert(firstUv.length === 1 && firstUv[0].dayKey === '2026-09-12',
+    'UV hazard attributed to its peak day (got ' + (firstUv[0] && firstUv[0].dayKey) + ')');
+  // Ordering: headers precede the hazards of their day.
+  const windIdx = opts.items.indexOf(firstWind[0]);
+  const rainIdx = opts.items.indexOf(firstRain[0]);
+  tester.assert(windIdx < rainIdx, 'day 1 hazard lists before day 2 hazard');
+});
+
+// ─── Group 40c: triggers list hides weather conditions when the weather plugin is off ─────
 tester.group('Group 40c — triggers list hides weather conditions when the weather plugin is off', function () {
   // User request: the ✨ Triggers popover must not mention weather/forecast
   // data when the weather plugin is disabled — the item is gated on the
