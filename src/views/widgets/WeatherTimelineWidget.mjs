@@ -1356,7 +1356,7 @@ function _renderMiniNextRows(events, offset, dayLabel) {
     // times are locked — see _wtTimesLocked), and _applyRecommendedTime
     // guards the write as a second layer.
     var applyBtn = (!_wtTimesLocked() && (e.pin === 'depart' || e.pin === 'return'))
-      ? '<button type="button" class="mn-next-apply" data-wt-apply="' + _esc(e.pin) + '" data-wt-time="' + _esc(e.time) + '" data-wt-day="' + _esc(lbl) + '" data-wt-reason="' + _esc(e.sub || '') + '" aria-label="' + _esc(_t('weatherTimeline.applyAria', 'Apply') + ' ' + e.title + ' ' + e.time) + '">'
+      ? '<button type="button" class="mn-next-apply" data-wt-apply="' + _esc(e.pin) + '" data-wt-time="' + _esc(e.time) + '" data-wt-date="' + _esc((e && e.date) ? String(e.date).replace(/^Quick\s*·\s*/i, '').trim().slice(0, 10) : '') + '" data-wt-day="' + _esc(lbl) + '" data-wt-reason="' + _esc(e.sub || '') + '" aria-label="' + _esc(_t('weatherTimeline.applyAria', 'Apply') + ' ' + e.title + ' ' + e.time) + '">'
         + _esc(_t('weatherTimeline.applyLabel', 'Apply'))
         + '</button>'
       : '';
@@ -1437,8 +1437,8 @@ function _fmtDelta(min) {
   return m + 'm';
 }
 
-function _confirmApplyRecommended(slotEl, kind, time, dayLabel, reason) {
-  var apply = function () { _applyRecommendedTime(slotEl, kind, time); };
+function _confirmApplyRecommended(slotEl, kind, time, dayLabel, reason, dateStr) {
+  var apply = function () { _applyRecommendedTime(slotEl, kind, time, dateStr); };
   var vars = { time: time };
   var title = kind === 'return'
     ? _wtI18n('weatherTimeline.applyReturnTitle', 'Apply recommended return?', vars)
@@ -1458,7 +1458,7 @@ function _confirmApplyRecommended(slotEl, kind, time, dayLabel, reason) {
       if (rawD) { try { draft = JSON.parse(rawD) || null; } catch (_) {} }
     }
   } catch (_) {}
-  var recIso = _withTripTime(draft && draft.startDate, time);
+  var recIso = (dateStr ? (dateStr + 'T' + time) : _withTripTime(draft && draft.startDate, time));
   var recFull = _fmtTripDateTime(recIso) || (dayLabel ? dayLabel + ' at ' + time : time);
   var recBold = '<b style="color:var(--accent,#06b6d4);">' + _esc(recFull) + '</b>';
   var introPlain = kind === 'return'
@@ -1555,7 +1555,7 @@ function _confirmApplyRecommended(slotEl, kind, time, dayLabel, reason) {
   apply();
 }
 
-function _applyRecommendedTime(slotEl, kind, time) {
+function _applyRecommendedTime(slotEl, kind, time, dateStr) {
   // Locked once the trip is in motion (see _wtTimesLocked): a started or
   // completed trip must never be silently re-timed from a history widget.
   if (_wtTimesLocked()) return;
@@ -1569,22 +1569,25 @@ function _applyRecommendedTime(slotEl, kind, time) {
     var p = String(time || '').split(':');
     var tMin = (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1] || '0', 10) || 0);
     if (kind === 'depart') {
-      // Set the start time on the existing start date (keep the day). The
-      // draft stores LOCAL wall-clock time ("YYYY-MM-DDTHH:MM", no Z) —
-      // same convention as TripDesignerView's tdFormatDateToISO — so the
-      // T(HH:MM) readers (quickWindow, the hero, the briefing) see the
-      // clock the user picked.
-      var base = draft.startDate ? new Date(draft.startDate) : new Date();
-      if (isNaN(base.getTime())) base = new Date();
+      // Use the button's actual event date when provided (the recommendation
+      // may be for a different calendar day than the current draft start —
+      // e.g. "06:00 · tomorrow"). Fall back to the existing start date only
+      // when no date was rendered on the button.
+      var baseDate = dateStr || (draft.startDate ? String(draft.startDate).slice(0, 10) : '');
+      if (!baseDate) {
+        var fb = new Date();
+        if (!isNaN(fb.getTime())) {
+          baseDate = fb.getFullYear() + '-' + String(fb.getMonth() + 1).padStart(2, '0') + '-' + String(fb.getDate()).padStart(2, '0');
+        }
+      }
+      if (!baseDate) return;
+      var hh = parseInt(p[0], 10) || 0;
+      var mm = parseInt(p[1] || '0', 10) || 0;
+      var localStart = new Date(baseDate + 'T' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
       var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
-      var localStart = new Date(base.getFullYear(), base.getMonth(), base.getDate(),
-        parseInt(p[0], 10) || 0, parseInt(p[1] || '0', 10) || 0, 0);
       draft.startDate = localStart.getFullYear() + '-' + pad2(localStart.getMonth() + 1) + '-'
         + pad2(localStart.getDate()) + 'T' + pad2(localStart.getHours()) + ':' + pad2(localStart.getMinutes());
     } else if (kind === 'return') {
-      // Recompute durationDays so the trip returns at the recommended time.
-      // Sub-day trips: durationDays = (return − start) / 24h. Multi-day:
-      // keep the integer day count and only adjust the fractional tail.
       var depMin = _draftStartMin(draft);
       if (depMin < 0) return;
       var diff = tMin - depMin;
@@ -1607,8 +1610,6 @@ function _applyRecommendedTime(slotEl, kind, time) {
         kind === 'return' ? 'Trip return set to ' + time : 'Trip start set to ' + time,
         { time: time }));
     }
-    // Re-render this widget from the updated draft + refresh the Active
-    // Trip chrome so the hero / countdown / briefing all agree.
     if (slotEl && typeof refreshWeatherTimelineWidget === 'function') {
       try { refreshWeatherTimelineWidget(slotEl); } catch (_) {}
     }
@@ -1651,7 +1652,7 @@ function _allDaysEvents(multiDayData) {
       out.push({
         time: e.time, ico: e.ico, title: e.title, sub: e.sub,
         pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val,
-        dayLabel: dayLabel, dayKey: k
+        dayLabel: dayLabel, dayKey: k, date: d.date
       });
     }
   }
@@ -1698,11 +1699,12 @@ function _wireMiniNext(slotEl, multiDayData, currentDay) {
       if (!btn) return;
       var kind = btn.getAttribute && btn.getAttribute('data-wt-apply');
       var time = btn.getAttribute && btn.getAttribute('data-wt-time');
+      var dateStr = btn.getAttribute && btn.getAttribute('data-wt-date');
       if (!kind || !time) return;
       var day = btn.getAttribute && btn.getAttribute('data-wt-day');
       var reason = btn.getAttribute && btn.getAttribute('data-wt-reason');
       if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-      _confirmApplyRecommended(slotEl, kind, time, day, reason);
+      _confirmApplyRecommended(slotEl, kind, time, day, reason, dateStr);
     });
   }
   var up = slotEl.querySelector('.mn-next-up');
