@@ -552,6 +552,16 @@ function _runFullAction(act) {
       } else if (typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('logicrules');
       }
+    } else if (act === 'home') {
+      // Home Base telemetry card: open the canonical set-location panel in
+      // the right inspector (same entry point the no_home_location readiness
+      // rule uses — 'set-location' is the registered panel id; the old
+      // 'location' id was unregistered and silently did nothing).
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('set-location'); } catch (_) {}
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('set-location');
+      }
     }
   } catch (_) { /* best-effort drill-down */ }
 }

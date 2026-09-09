@@ -220,6 +220,13 @@ async function runTests() {
     // route); the 'location' id must never be referenced again.
     t.assert(/mountPanel\('set-location'\)/.test(mjsSrc),
       'home-base drill-down mounts the set-location panel (dashboard action + readiness)');
+    // The Home Base TELEMETRY CARD routes through _runFullAction('home');
+    // it must land on the same canonical set-location panel (regression:
+    // the action had no branch, so the card was a dead button styled like a
+    // live one).
+    t.assert(/act === 'home'/.test(mjsSrc)
+      && /act === 'home'[\s\S]{0,600}mountPanel\('set-location'\)/.test(mjsSrc),
+      '_runFullAction(\'home\') mounts the set-location panel (telemetry card drill-down)');
     t.assert(mjsSrc.indexOf("globalShowPanel('location')") === -1
       && mjsSrc.indexOf("globalOpenWidgetFullPanel('Location')") === -1,
       'no stale \'location\' panel id remains in the home-base drill-downs');
