@@ -3974,6 +3974,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecastFull.toastIcsSaved': 'Calendar event downloaded',
     'widget.forecastFull.toastIcsFailed': 'Failed to create calendar event',
     'widget.forecastFull.toastNoTime': 'Hazard time unavailable — try another day',
+    'widget.forecastFull.openWeather': 'View on OpenWeather',
+    'widget.forecastFull.openWeatherAria': 'View full forecast on OpenWeather',
 
     // i18n-gap PR: auth + landing + trip-designer + panels (EN+ES)
     'auth.confirm.label': 'Confirm new password',
@@ -8519,6 +8521,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecastFull.toastIcsSaved': 'Evento de calendario descargado',
     'widget.forecastFull.toastIcsFailed': 'No se pudo crear el evento de calendario',
     'widget.forecastFull.toastNoTime': 'Hora del peligro no disponible — prueba otro día',
+    'widget.forecastFull.openWeather': 'Ver en OpenWeather',
+    'widget.forecastFull.openWeatherAria': 'Ver pronóstico completo en OpenWeather',
 
     // i18n-gap PR: auth + landing + trip-designer + panels (EN+ES)
     'auth.confirm.label': 'Confirmar nueva contraseña',

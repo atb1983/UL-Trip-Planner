@@ -69,6 +69,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-refresh-btn{margin:0;padding:0;box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:17px;font-weight:700;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
     + '.fcf-refresh-btn:hover{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
     + '.fcf-refresh-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    // ── "View on OpenWeather" footer link ──
+    + '.fcf-ow-link{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;margin:4px 0 0;border:1px solid rgba(148,163,184,0.18);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:10.5px;font-weight:700;text-decoration:none;cursor:pointer;transition:all 0.18s ease;}'
+    + '.fcf-ow-link:hover{color:var(--text-primary,#f8fafc);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
+    + '.fcf-ow-link:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    + '.fcf-ow-link svg{width:14px;height:14px;flex-shrink:0;}'
     // ── Section headings (5-day window, hazards, module heads) ──
     + '.fcf-sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
     + '.fcf-sec-head .fcf-sec-title,.fcf-module-title{margin:0;font-family:var(--font-heading,Sora);font-weight:800;font-size:11.5px;letter-spacing:0.02em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
@@ -1119,8 +1124,22 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
     // The day tabs are the single forecast navigation state. Keep the
     // current reading compact and render only the selected day's detail.
+    var owUrl = '';
+    if (homeLocation && typeof homeLocation.lat === 'number' &&
+        (typeof homeLocation.lon === 'number' || typeof homeLocation.lng === 'number')) {
+      var owLon = typeof homeLocation.lon === 'number' ? homeLocation.lon : homeLocation.lng;
+      owUrl = 'https://openweathermap.org/weathermap?basemap=map&cities=true&layer=temperature&lat=' +
+        encodeURIComponent(homeLocation.lat) + '&lon=' + encodeURIComponent(owLon) + '&zoom=10';
+    }
+    var owLinkHtml = owUrl
+      ? '<a class="fcf-ow-link" href="' + _esc(owUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + _esc(_t('widget.forecastFull.openWeatherAria', 'View forecast on OpenWeather')) + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' +
+          _esc(_t('widget.forecastFull.openWeather', 'View on OpenWeather')) +
+        '</a>'
+      : '';
     var body = '<div class="fcf-stack">' +
       _buildLocationBar(homeLocation, slotEl.__fcfSelectedLoc) + _buildDayTabs(wx) + _buildDayDetails(wx) +
+      owLinkHtml +
       '</div>';
 
     slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' +
