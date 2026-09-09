@@ -102,7 +102,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-day-trip .fc-day-name{color:var(--success,#10b981)}'
     + '.fc-day-card.fc-day-today.fc-day-trip{border-color:rgba(16,185,129,0.5);background:linear-gradient(180deg,rgba(6,182,212,0.10),rgba(16,185,129,0.10))}'
     + '.fc-trip-chip{display:inline-flex;align-items:center;gap:2px;margin-top:1px;font-size:7px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--success,#10b981)}'
-    + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}.fc-grade-warn{color:#fbbf24}.fc-grade-severe{color:#f87171}'
+    + '.fc-grade-freezing{color:#93c5fd}.fc-grade-cold{color:#67e8f9}.fc-grade-mild{color:#6ee7b7}.fc-grade-warm{color:#ffffff}.fc-grade-hot{color:#facc15}.fc-grade-warn{color:#fb923c}.fc-grade-severe{color:#ef4444}.fc-grade-extreme{color:#dc2626}'
     + '@keyframes fcHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'
     + '@keyframes fcHeroPulse{0%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}50%{transform:scale(1.18);filter:drop-shadow(0 0 22px rgba(6,182,212,0.6))}100%{transform:scale(1);filter:drop-shadow(0 0 12px rgba(6,182,212,0.35))}}'
     + '@keyframes fcDayBreathe{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(6,182,212,0.2))}50%{transform:scale(1.04);filter:drop-shadow(0 0 7px rgba(6,182,212,0.35))}}'
@@ -150,7 +150,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // Severity grading for the Today telemetry values: the compound selector
     // outranks the base .fc-today-tel-card .tel-val color (same pattern as
     // the day-card fc-grade-* classes, which are defined later in the sheet).
-    + '.fc-today-tel-card .tel-val.fc-grade-freezing{color:#7dd3fc}.fc-today-tel-card .tel-val.fc-grade-cold{color:#60a5fa}.fc-today-tel-card .tel-val.fc-grade-mild{color:#2dd4bf}.fc-today-tel-card .tel-val.fc-grade-warm{color:#fbbf24}.fc-today-tel-card .tel-val.fc-grade-hot{color:#f87171}.fc-today-tel-card .tel-val.fc-grade-warn{color:#fbbf24}.fc-today-tel-card .tel-val.fc-grade-severe{color:#f87171}'
+    + '.fc-today-tel-card .tel-val.fc-grade-freezing{color:#93c5fd}.fc-today-tel-card .tel-val.fc-grade-cold{color:#67e8f9}.fc-today-tel-card .tel-val.fc-grade-mild{color:#6ee7b7}.fc-today-tel-card .tel-val.fc-grade-warm{color:#ffffff}.fc-today-tel-card .tel-val.fc-grade-hot{color:#facc15}.fc-today-tel-card .tel-val.fc-grade-warn{color:#fb923c}.fc-today-tel-card .tel-val.fc-grade-severe{color:#ef4444}.fc-today-tel-card .tel-val.fc-grade-extreme{color:#dc2626}'
     + '.fc-today-hourly{display:flex;flex-direction:column;gap:5px;margin-bottom:4px;}'
     + '.fc-hourly-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--font-mono,monospace);font-weight:800;font-size:9px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;padding:0 2px;}'
     // Fold toggle (user request): the title row folds the hourly strip away,
@@ -300,10 +300,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function _tempGradeClass(t) {
     if (typeof t !== 'number' || !isFinite(t)) return 'mild';
     if (t <= 0) return 'freezing';
-    if (t <= 10) return 'cold';
-    if (t <= 20) return 'mild';
+    if (t <= 8) return 'cold';
+    if (t <= 14) return 'mild';
     if (t <= 30) return 'warm';
-    return 'hot';
+    if (t <= 34) return 'hot';
+    if (t <= 36) return 'warn';
+    if (t <= 38) return 'severe';
+    return 'extreme';
   }
 
   // Severity grading for the Today telemetry values (teal = good,
