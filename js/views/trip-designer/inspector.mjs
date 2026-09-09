@@ -938,17 +938,13 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     if (h == null) return null;
     return h > 80 ? '#38bdf8' : '#7dd3fc';
   };
-  // Temperature color grading (user request: the banner temp was never
-  // color-graded): cold = blue, cool = cyan, mild = green, warm = amber,
-  // hot = orange, scorching = red — same grading language as the tiles.
+  // Universal temperature color grading — delegates to GearKit.tempColorForDisplay
+  // (15–30 °C white; above 30 °C yellow→orange→red→deep-red; below 15 °C cool-side).
   var tempColor = function (t) {
     if (t == null) return null;
-    if (t <= 0) return '#93c5fd';
-    if (t <= 8) return '#67e8f9';
-    if (t <= 16) return '#6ee7b7';
-    if (t <= 24) return '#fcd34d';
-    if (t <= 32) return '#fb923c';
-    return '#f87171';
+    return (window.GearKit && window.GearKit.tempColorForDisplay)
+      ? window.GearKit.tempColorForDisplay(t)
+      : '#ffffff';
   };
   var na = tdI18nText('designer.env.rain.na', 'n/a');
   // Compact compass label for the wind tile (user report: the "· 100°"

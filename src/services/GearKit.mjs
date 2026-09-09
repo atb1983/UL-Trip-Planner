@@ -151,6 +151,23 @@ function bandForTemp(temp) {
   return 'gt18';
 }
 
+// Universal temperature color for display (text / chip coloring).
+// Mid-range (15–30 °C) is neutral white; above 30 °C ramps through
+// yellow → orange → red → deep red; below 15 °C keeps the existing
+// cool-side grading (blue → cyan → green).
+function tempColorForDisplay(temp) {
+  var t = Number(temp);
+  if (isNaN(t)) return '#ffffff';
+  if (t <= 0)  return '#93c5fd'; // blue — cold
+  if (t <= 8)  return '#67e8f9'; // cyan — cool
+  if (t < 15)  return '#6ee7b7'; // green — mild
+  if (t <= 30) return '#ffffff'; // white — comfortable
+  if (t <= 34) return '#facc15'; // yellow — warm
+  if (t <= 36) return '#fb923c'; // orange — hot
+  if (t <= 38) return '#ef4444'; // red — very hot
+  return '#dc2626';              // deep red — extreme
+}
+
 // ═══ Activity vocabulary — tints, names, sub-labels, icons ══════════════
 // ONE source for everything the surfaces render per activity: the icon, the
 // human label, the short css class, the TINT color (activity badge / axis
@@ -653,6 +670,7 @@ var GearKit = {
   tempByKey: tempByKey,
   tempGradient: tempGradient,
   bandForTemp: bandForTemp,
+  tempColorForDisplay: tempColorForDisplay,
   normWeather: normWeather,
   requiredLayersForBand: requiredLayersForBand,
   suggestFor: suggestFor,

@@ -14,13 +14,15 @@
 window.globalColorUtils = {
   getWeatherMetricStyle(type, value, thresholds, palette) {
     const numValue = (typeof value === 'string') ? parseFloat(value.replace('°C', '')) : value;
-    if (isNaN(numValue) || !thresholds || !palette) return { color: 'inherit', fontWeight: 'normal' };
+    if (isNaN(numValue)) return { color: 'inherit', fontWeight: 'normal' };
 
     if (type === 'temp' || type === 'feel') {
-      if (numValue <= thresholds.THERMAL_CRITICAL_LOW) return { color: palette.BLUE_MAIN, fontWeight: '900' };
-      if (numValue < thresholds.THERMAL_ADVISORY_LOW) return { color: palette.BLUE_LIGHT, fontWeight: 'normal' };
-      if (numValue >= thresholds.THERMAL_CRITICAL_HIGH) return { color: palette.RED, fontWeight: '900' };
-      if (numValue >= thresholds.RADIANT_HEAT_TEMP) return { color: palette.GOLD, fontWeight: 'normal' };
+      // Universal temperature color grading via GearKit
+      const color = (window.GearKit && window.GearKit.tempColorForDisplay)
+        ? window.GearKit.tempColorForDisplay(numValue)
+        : '#ffffff';
+      const fontWeight = (numValue <= 0 || numValue >= 38) ? '900' : 'normal';
+      return { color, fontWeight };
     }
     return { color: 'inherit', fontWeight: 'normal' };
   }

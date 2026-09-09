@@ -96,6 +96,31 @@ function run() {
   assert.equal(k.bandForTemp(18), 'range15_18', '18°C → 15–18 band (top edge)');
   assert.equal(k.bandForTemp(25), 'gt18', '25°C → gt18');
 
+  // ── tempColorForDisplay: universal display color grading ─────────────
+  // Cool side: blue → cyan → green below 15°C
+  assert.equal(k.tempColorForDisplay(-5), '#93c5fd', 'deep cold → blue');
+  assert.equal(k.tempColorForDisplay(0), '#93c5fd', 'freezing → blue');
+  assert.equal(k.tempColorForDisplay(4), '#67e8f9', 'cool → cyan');
+  assert.equal(k.tempColorForDisplay(8), '#67e8f9', '8°C → cyan (top edge)');
+  assert.equal(k.tempColorForDisplay(10), '#6ee7b7', 'mild → green');
+  assert.equal(k.tempColorForDisplay(14), '#6ee7b7', '14°C → green (just below white)');
+  // Mid range: white
+  assert.equal(k.tempColorForDisplay(15), '#ffffff', '15°C → white (start of mid)');
+  assert.equal(k.tempColorForDisplay(22), '#ffffff', '22°C → white');
+  assert.equal(k.tempColorForDisplay(30), '#ffffff', '30°C → white (top edge)');
+  // Warm side: yellow → orange → red → deep red
+  assert.equal(k.tempColorForDisplay(31), '#facc15', '31°C → yellow');
+  assert.equal(k.tempColorForDisplay(34), '#facc15', '34°C → yellow (top edge)');
+  assert.equal(k.tempColorForDisplay(35), '#fb923c', '35°C → orange');
+  assert.equal(k.tempColorForDisplay(36), '#fb923c', '36°C → orange (top edge)');
+  assert.equal(k.tempColorForDisplay(37), '#ef4444', '37°C → red');
+  assert.equal(k.tempColorForDisplay(38), '#ef4444', '38°C → red (top edge)');
+  assert.equal(k.tempColorForDisplay(40), '#dc2626', '40°C → deep red');
+  assert.equal(k.tempColorForDisplay(50), '#dc2626', 'extreme heat → deep red');
+  // Edge cases
+  assert.equal(k.tempColorForDisplay(NaN), '#ffffff', 'NaN → white fallback');
+  assert.equal(k.tempColorForDisplay('hot'), '#ffffff', 'non-numeric → white fallback');
+
   // ── normWeather: one canonical token from BOTH surfaces' raw inputs ──
   // The optimizer passes its dropdown token; the pack passes the forecast's
   // rain % (+ cold low). Both must resolve to the SAME token so the
