@@ -44,7 +44,12 @@ var FULL_CSS = ''
   + '.tp-full-badges{display:flex;align-items:center;gap:6px;flex-shrink:0}'
   + '.tp-full-surface{font-family:JetBrains Mono,monospace;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;padding:3px 8px;border-radius:99px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:var(--accent-cyan,#22d3ee);white-space:nowrap}'
   + '.tp-full-tabs{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.08));padding-bottom:6px;margin-bottom:4px;overflow-x:auto}'
-  + '.tp-full-tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-size:11.5px;font-weight:700;padding:6px 4px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all 0.15s ease}'
+  // Tab + restore are <button>s — neutralize the legacy unscoped _forms.css
+  // leak (`input, select, button { width:100%; padding:20px; margin-top:10px }
+  // ` and `button { margin-top:25px }`) the same way .tp-full-tele-card does
+  // (AGENTS.md §5.2 / user report: tp-full-tab + tp-full-restore were pushed
+  // downwards). width:auto/margin:0/box-sizing keep them in-flow.
+  + '.tp-full-tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-size:11.5px;font-weight:700;padding:6px 4px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all 0.15s ease;width:auto;margin:0;box-sizing:border-box}'
   + '.tp-full-tab:hover{color:#fff}'
   + '.tp-full-tab.active{color:var(--accent-cyan,#22d3ee);border-bottom-color:var(--accent,#06b6d4)}'
   + '.tp-full-box{background:rgba(255,255,255,0.025);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}'
@@ -83,7 +88,7 @@ var FULL_CSS = ''
   + '.tp-full-item.done .tp-full-check{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
   + '.tp-full-item-title{font-size:11.5px;font-weight:700;color:#fff}'
   + '.tp-full-item-desc{font-size:10.5px;color:var(--text-secondary,#94a3b8);margin-top:1px;line-height:1.35}'
-  + '.tp-full-restore{background:transparent;border:none;color:var(--accent-cyan,#22d3ee);font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;padding:2px 4px;border-radius:4px}'
+  + '.tp-full-restore{background:transparent;border:none;color:var(--accent-cyan,#22d3ee);font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box}'
   + '.tp-full-restore:hover{text-decoration:underline}'
   + '.tp-full-restore:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.tp-full-body-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;display:flex;flex-direction:column;gap:4px}'
@@ -867,10 +872,12 @@ function _dashboardState() {
 function _dashboardSuggestionsForDebug(locale, draft) {
   // The dashboard widget owns the canonical rule engine. Calling its exposed
   // builder is intentionally temporary debug plumbing; no duplicate rules
-  // are maintained here.
+  // are maintained here. opts.all skips the spec §12.4 draft-collapse so the
+  // Debug list shows EVERY eligible suggestion, not just the one the grid
+  // surfaces (user request: the list showed a single draft_in_progress row).
   try {
     if (typeof window.buildTripDialerDashboardSuggestions === 'function') {
-      return window.buildTripDialerDashboardSuggestions(locale, draft).sugs || [];
+      return window.buildTripDialerDashboardSuggestions(locale, draft, { all: true }).sugs || [];
     }
   } catch (_) {}
   return [];
