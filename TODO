@@ -1,12 +1,8 @@
 
 our openweather api should allow us to us Geocoding API, Air Pollution API, and Weather maps API - Current, Daily forecast for 16 days API
 
-weather map says api key required over the map.
-
-remove <article class="jcard expandable tint-11-red" id="sec-11" data-sec-key="hazards"><div class="jcard-head" role="button" tabindex="0" aria-expanded="true"><div class="jcard-head-left"><span class="sec-num">11</span><span class="icon">🚩</span><h3>Hazards Encountered</h3></div><span class="badge " id="jw-hazards-badge">Not set</span><span class="chevron" aria-hidden="true">▾</span></div><div class="jcard-body"><div class="jw-hazard-chips" id="jw-hazard-chips"><button type="button" class="jw-hazard-chip" data-hazard-preset="Lightning" aria-pressed="false"><span class="pill-emo" aria-hidden="true">⚡</span>Lightning</button><button type="button" class="jw-hazard-chip" data-hazard-preset="River crossing" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🌊</span>River crossing</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Ice &amp; snow" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🧊</span>Ice &amp; snow</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Rockfall" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🪨</span>Rockfall</button><button type="button" class="jw-hazard-chip" data-hazard-preset="High winds" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🌪️</span>High winds</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Heat" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🥵</span>Heat</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Exposure" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🧗</span>Exposure</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Wildlife" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🐍</span>Wildlife</button><button type="button" class="jw-hazard-chip" data-hazard-preset="No water" aria-pressed="false"><span class="pill-emo" aria-hidden="true">💧</span>No water</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Insects" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🦟</span>Insects</button></div><div id="jw-hazards-list"><div id="jw-hazards-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No hazards logged. Tap a chip above or add your own.</div></div><div class="jw-custom-moment-bar"><input type="text" id="custom-hazard-input" class="jw-custom-moment-input" placeholder="Hazard (e.g. lightning, river crossing, ice)..."><button type="button" id="custom-hazard-add-btn" class="jw-custom-moment-btn">+ Add</button></div></div><button type="button" class="note-toggle-btn" data-note="n11" title="Add note" aria-label="Add note">+</button><div class="note-drawer" id="n11"><textarea id="jw-hazards-notes" placeholder="Hazard details / how you handled it…"></textarea></div></article>
 
 
-remove <button type="button" class="day-btn" data-day="add" aria-label="Add Day">+</button>
 
 
 if today is 21:44 I click on :
@@ -29,4 +25,36 @@ RecommendedTue, Sep 8 at 06:00
 
 
 
+Trip Dialer
+ - audit fonts, style so it matches better our app
 
+ - class="tp-full-tab" is pushed downards, see agents.md
+- this is pushed downwards <button type="button" class="tp-full-restore" id="tp-full-advisor-restore">Restore (3)</button>
+-  this list is incomplete <div class="tp-full-box" data-dashboard-view="debug" style="display: flex;"><div class="tp-full-box-head"><span>🧪 Suggestion Debug</span><span class="tp-mono">TEMPORARY</span></div><div class="tp-full-body-text">All currently eligible dashboard suggestions, grouped by owning plugin.</div><div class="tp-full-debug-list"><div class="tp-full-debug-group"><div class="tp-full-debug-plugin">system</div><div class="tp-full-debug-row"><span class="tp-full-debug-title">🧭 draft_in_progress</span><span>You have a trip draft in progress. Continue planning when you’re ready.</span><br><span class="tp-full-debug-action">Action: Continue Planning</span></div></div></div></div> we need all of them it is showing just 1.
+-trip dialer widget mini  version shows a blank widget body
+
+- trip dialer widget 
+<button type="button" class="tp-metric-item tp-metric-btn tp-metric-wide" id="tp-metric-weather" title="Open weather forecast" aria-label="Open weather forecast"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> Conditions</span><strong class="tp-cell-val" data-bind="tp-weather">Clouds</strong></button> convert it to a class="tp-metric-item"
+id="tp-gearcell"  always to show 4 metric-items 
+
+
+
+- make this type of confirm dialog when applying start date standard so I can reuse it
+
+DONE (Trip Dialer dashboard widget, 2026-09-09):
+ - badge tap opens the Readiness & Gaps tab (keyboard-operable, role=button)
+ - readiness list ordered by enabled (non-na foundations first)
+ - disabled (n/a) readiness rows are highlighted + tappable → Preferences modal
+   (Extensions) with the owning plugin tile flashed (gearManager / map)
+ - Logic Rules tab + box only render when the gearManager plugin is enabled
+ - Knowledge & Achievements box shows ALL earned badges (3-row cap removed)
+   and only renders when the achievements plugin is enabled
+ - Direct Dashboard Actions is plugin-aware: Manage Closet / Rules Engine
+   hidden when gearManager off, Import GPX hidden when map off
+ - LIVE LOCAL CACHE: dot is a real centered circle; LOCAL CACHE is grayed <div class="gconfirm-card" role="alertdialog" aria-modal="true" aria-labelledby="gconfirm-title" aria-describedby="gconfirm-msg" style="--gconfirm-type: #06b6d4; --gconfirm-glow: rgba(6, 182, 212, 0.15); --gconfirm-grad: linear-gradient(135deg, #06b6d4 0%, #0369a1 100%); --gconfirm-icon-bg: rgba(6, 182, 212, 0.15); --gconfirm-icon-border: rgba(6, 182, 212, 0.4); --gconfirm-icon-color: #22d3ee; --gconfirm-shadow: rgba(6, 182, 212, 0.4); border-color: rgba(6, 182, 212, 0.45);"><div class="gconfirm-icon" aria-hidden="true">ℹ️</div><h3 class="gconfirm-title" id="gconfirm-title">Apply recommended start?</h3><p class="gconfirm-message" id="gconfirm-msg"></p><div style="display:flex;flex-direction:column;gap:10px;text-align:left;"><p style="margin:0;font-size:13px;line-height:1.6;color:var(--text-primary,#e2e8f0);">Set the trip start to <b style="color:var(--accent,#06b6d4);">Wed, Sep 9 at 11:04</b>?</p><div style="display:flex;flex-direction:column;gap:6px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(148,163,184,0.08);border:1px solid rgba(148,163,184,0.16);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);">Your start</span><span style="font-size:13px;font-weight:700;color:var(--text-primary,#e2e8f0);">Wed, Sep 9 at 11:10</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.30);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--accent,#06b6d4);">Recommended</span><span style="font-size:13px;font-weight:800;color:var(--accent,#06b6d4);">Wed, Sep 9 at 11:04</span></div></div><div style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-secondary,#94a3b8);"><span aria-hidden="true">⏱️</span><span>6m earlier</span></div><div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:9px;background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.22);"><span aria-hidden="true" style="font-size:13px;line-height:1.5;">💡</span><span style="font-size:12px;line-height:1.55;color:var(--text-secondary,#94a3b8);">Start as soon as you are ready — the ideal window has passed.</span></div></div><p></p><div class="gconfirm-actions"><button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">Cancel</button><button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">Apply</button></div></div> . i.e. "<button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">11:09</span>
+        </span>
+      </button>" should use it and 
