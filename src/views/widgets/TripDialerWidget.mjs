@@ -179,12 +179,6 @@ var TP_CSS = ''
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
   + '.tp-metric-item strong{font-family:Sora,sans-serif;font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
-  // Tappable metric (weather → Forecast full panel). Neutralizes the legacy
-  // _forms.css button leak (width:100%;margin-top:10px;padding:20px) the same
-  // way .tp-btn-dismiss does.
-  + '.tp-metric-btn{background:transparent;border:none;cursor:pointer;padding:0;margin:0;width:auto;box-sizing:border-box;font-family:inherit}'
-  + '.tp-metric-btn:hover strong{color:var(--accent,#06b6d4)}'
-  + '.tp-metric-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;border-radius:4px}'
   // Wrap stats row
   + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
   + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
@@ -283,20 +277,29 @@ var TP_CSS = ''
   + '.tp-rslot.is-rec .tp-rslot-bar-wrap{box-shadow:inset 0 0 0 1.5px var(--success,#10b981);background:rgba(16,185,129,0.12)}'
   + '.tp-rslot.is-rec .tp-rslot-hour{color:var(--text-success,#34d399);font-weight:800}'
   + '.tp-rslot-hour{font-size:8px;font-weight:700;color:var(--text-muted,#64748b);font-family:JetBrains Mono,monospace;line-height:1}'
-  // V2 prep telemetry strip: 2x2 grid of metric cells (Start Hour, Gear,
-  // Camp Wind, Emergency SOS) with the weather tap-cell spanning full width
-  // (mockup telemetry strip).
+  // V2 prep telemetry strip (trip_dialer_v2_mockup): 2x2 grid of metric
+  // cells (Start Hour, Gear, Camp Wind, Emergency SOS). The grid ALWAYS
+  // renders exactly 4 cells — when a plugin is off its slot is filled with an
+  // always-available trip fact (Gear Packed → Duration, Camp Wind →
+  // Distance), and when even that fact is missing the cell shows a neutral —
+  // so the 2×2 never has a hole (user request).
   + '.tp-metrics.tp-metrics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:stretch;padding:6px}'
   // V2 telemetry cells (mockup tele-cell): icon + title label LEFT, value
-  // RIGHT, with is-warn / is-succ state coloring on the value. The weather
-  // row spans the full grid width as the live-conditions cell.
+  // RIGHT, with is-warn / is-succ state coloring on the value.
   + '.tp-metrics-grid .tp-metric-item{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;padding:5px 8px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;min-width:0}'
   + '.tp-cell-lbl{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   + '.tp-cell-val{font-family:JetBrains Mono,monospace;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap}'
   + '.tp-cell-val.is-warn{color:var(--text-warning,#fbbf24)}'
   + '.tp-cell-val.is-succ{color:var(--text-success,#34d399)}'
-  + '.tp-metrics-grid .tp-metric-btn.tp-metric-wide{grid-column:1 / -1;justify-content:center;padding:6px 8px;background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.18)}'
-  + '.tp-metrics-grid .tp-metric-btn.tp-metric-wide:hover strong{color:var(--accent,#22d3ee)}'
+  // Live-conditions row (user request): the 🌤️ Conditions metric is a
+  // regular tp-metric-item cell — its own full-width row BELOW the 4-cell
+  // grid (mockup parity: the strip stays a clean 2×2, the conditions line
+  // reads as the live strip). Still tappable → Forecast full panel. The
+  // selector also neutralizes the legacy _forms.css button leak
+  // (width:100%;padding:20px;margin-top) so the row stays in-flow.
+  + '.tp-tracker-box > .tp-metric-item{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:0;padding:5px 8px;font-size:10px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;box-sizing:border-box;font-family:inherit;cursor:pointer;color:var(--text-secondary,#94a3b8);text-align:left}'
+  + '.tp-tracker-box > .tp-metric-item:hover strong{color:var(--accent,#22d3ee)}'
+  + '.tp-tracker-box > .tp-metric-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
   // "What's next?" hint inside the prep tracker (user request)
   // Color rule (task): this surface is about APP FLOW, not a plugin or a
   // hazard, so it stays color-neutral by default — a calm slate wash with no
@@ -1468,13 +1471,16 @@ function _openFullPanel() {
 // than the active trip"). Rules are strictly plugin-gated + data-gated, and
 // dismissal lives under its own key (td_guide_dashboard_dismissed).
 // Returns { sugs: [], total: n } so the mount can reuse the shared carousel.
-function buildDashboardSuggestions(locale, draft) {
+function buildDashboardSuggestions(locale, draft, opts) {
   var sugs = [];
   var push = function (s) { sugs.push(s); };
 
   // draft_in_progress (Tier 3, priority 50, system): when a draft exists the
   // dashboard dialer collapses to ONLY this card (spec §12.4) so the grid is
   // never cluttered with both "continue planning" and onboarding suggestions.
+  // The debug surface passes opts.all=true to see the FULL eligible feed
+  // (user request: the Suggestion Debug list showed just 1 while a draft was
+  // in progress) — the grid collapse stays the default.
   var draftHere = null;
   try {
     if (typeof window !== 'undefined' && typeof window.globalGetDesignerDraft === 'function') {
@@ -1494,7 +1500,9 @@ function buildDashboardSuggestions(locale, draft) {
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
       weight: 50, dashRule: true, pluginId: 'system', action: 'Continue Planning'
     });
-    return { sugs: sugs, total: sugs.length };
+    if (!(opts && opts.all)) {
+      return { sugs: sugs, total: sugs.length };
+    }
   }
 
   // no_home_location (Tier 1, 100, geolocation): no home base configured.
@@ -2701,19 +2709,18 @@ function mountTripDialerWidget(slotEl, props) {
   // V2 tele-cell (mockup): icon + title label left, value right with an
   // is-warn / is-succ state color. Gear is green when fully packed, amber
   // when items remain; the cell only renders when gearManager is on.
-  // 4-cell fill (user request): the prep metrics grid always shows FOUR
-  // useful cells — when a plugin is off, its slot is filled with an
-  // always-available trip fact from the draft instead of leaving a hole
-  // (Gear Packed → Duration, Camp Wind → Distance).
+  // 4-cell fill (user request): the prep metrics grid ALWAYS shows FOUR
+  // cells — when a plugin is off, its slot is filled with an always-
+  // available trip fact from the draft (Gear Packed → Duration, Camp Wind
+  // → Distance); when even that fact is missing the cell still renders with
+  // a neutral — so the 2×2 grid never has a hole.
   var gearMetricHtml = '';
   if (isPluginEnabled('gearManager')) {
     var gearState = needsAttention > 0 ? 'is-warn' : 'is-succ';
     gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleGearPacked', 'Gear Packed') + '</span><strong class="tp-cell-val ' + gearState + '" data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
   } else {
     var durTxt = formatTripDuration(draft && draft.durationDays);
-    if (durTxt) {
-      gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏱️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDuration', 'Duration') + '</span><strong class="tp-cell-val">' + durTxt + '</strong></div>';
-    }
+    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">⏱️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDuration', 'Duration') + '</span><strong class="tp-cell-val">' + (durTxt || '—') + '</strong></div>';
   }
   var trackerHtml = '';
   if (surface === 'dashboard') {
@@ -2732,14 +2739,15 @@ function mountTripDialerWidget(slotEl, props) {
     var weatherTxt = wData
       ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded'))
       : '—';
-    // 🌤️ weather metric is tappable → Forecast full panel, but only when the
-    // weather plugin is on (fails closed otherwise — no dead tap target). In
-    // the V2 grid it spans the full width as the live-conditions row. With
-    // weather OFF the row is omitted entirely — the grid stays a clean 2×2
-    // of the four compact cells (no dead "Conditions —" cell).
+    // 🌤️ weather metric is a regular tp-metric-item (its own full-width
+    // row below the 4-cell grid — user request), tappable → Forecast full
+    // panel, but only when the weather plugin is on (fails closed otherwise
+    // — no dead tap target). With weather OFF the row is omitted entirely —
+    // the grid stays a clean 2×2 of the four compact cells (no dead
+    // "Conditions —" cell).
     var weatherMetricHtml = '';
     if (isPluginEnabled('weather')) {
-      weatherMetricHtml = '<button type="button" class="tp-metric-item tp-metric-btn tp-metric-wide" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
+      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
     }
     // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
     // weather service's peak wind (— when absent, never fabricated);
@@ -2757,7 +2765,8 @@ function mountTripDialerWidget(slotEl, props) {
     // only renders when pitch is enabled, mirroring the gear cell gate
     // (user report: 🏕️ Camp Wind showed with the pitch plugin disabled).
     // When pitch is off, the slot shows the trip's planned DISTANCE instead
-    // (4-cell fill, user request).
+    // (4-cell fill, user request); when even distance is missing the cell
+    // still renders with a neutral — so the 2×2 grid never has a hole.
     var windMetricHtml = '';
     if (isPluginEnabled('pitch')) {
       var windVal = (function () {
@@ -2769,9 +2778,7 @@ function mountTripDialerWidget(slotEl, props) {
       windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>';
     } else {
       var distTxt = formatTripDistance(draft && draft.distance);
-      if (distTxt) {
-        windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📏</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDistance', 'Distance') + '</span><strong class="tp-cell-val">' + distTxt + '</strong></div>';
-      }
+      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📏</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDistance', 'Distance') + '</span><strong class="tp-cell-val">' + (distTxt || '—') + '</strong></div>';
     }
     trackerHtml = '<div class="tp-tracker-box">'
       + '<div class="tp-metrics tp-metrics-grid" id="tp-gearcell">'
@@ -2779,8 +2786,8 @@ function mountTripDialerWidget(slotEl, props) {
       + gearMetricHtml
       + windMetricHtml
       + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📡</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></div>'
-      + weatherMetricHtml
       + '</div>'
+      + weatherMetricHtml
       + '</div>';
   } else if (phase === 'active') {
     // V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) —

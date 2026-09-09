@@ -30,16 +30,20 @@ Trip Dialer
 
  - class="tp-full-tab" is pushed downards, see agents.md
 - this is pushed downwards <button type="button" class="tp-full-restore" id="tp-full-advisor-restore">Restore (3)</button>
--  this list is incomplete <div class="tp-full-box" data-dashboard-view="debug" style="display: flex;"><div class="tp-full-box-head"><span>🧪 Suggestion Debug</span><span class="tp-mono">TEMPORARY</span></div><div class="tp-full-body-text">All currently eligible dashboard suggestions, grouped by owning plugin.</div><div class="tp-full-debug-list"><div class="tp-full-debug-group"><div class="tp-full-debug-plugin">system</div><div class="tp-full-debug-row"><span class="tp-full-debug-title">🧭 draft_in_progress</span><span>You have a trip draft in progress. Continue planning when you’re ready.</span><br><span class="tp-full-debug-action">Action: Continue Planning</span></div></div></div></div> we need all of them it is showing just 1.
 -trip dialer widget mini  version shows a blank widget body
 
-- trip dialer widget 
-<button type="button" class="tp-metric-item tp-metric-btn tp-metric-wide" id="tp-metric-weather" title="Open weather forecast" aria-label="Open weather forecast"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> Conditions</span><strong class="tp-cell-val" data-bind="tp-weather">Clouds</strong></button> convert it to a class="tp-metric-item"
-id="tp-gearcell"  always to show 4 metric-items 
-
-
-
 - make this type of confirm dialog when applying start date standard so I can reuse it
+
+DONE (Trip Dialer compact widget telemetry, 2026-09-09):
+ - Suggestion Debug list shows ALL eligible rules: buildDashboardSuggestions
+   takes opts.all=true to skip the §12.4 draft-collapse (the debug surface
+   passes it; the grid default stays collapsed to the draft card)
+ - 🌤️ Conditions is a regular tp-metric-item (its own full-width row below
+   the 4-cell grid, still tappable → Forecast full panel); the wide-button
+   tp-metric-btn/tp-metric-wide styling is retired
+ - #tp-gearcell ALWAYS renders 4 metric cells — Gear Packed → Duration and
+   Camp Wind → Distance fallbacks now render even when the fact is missing
+   (neutral —), so the 2×2 grid never has a hole
 
 DONE (Trip Dialer dashboard widget, 2026-09-09):
  - badge tap opens the Readiness & Gaps tab (keyboard-operable, role=button)

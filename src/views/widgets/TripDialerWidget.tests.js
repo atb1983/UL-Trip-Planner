@@ -539,8 +539,8 @@ async function runTests() {
       && slotPitch.querySelector('[data-bind="tp-sos"]') !== null,
       'pitch off: Start Hour + SOS cells still render');
 
-    // (c) Weather off → the wide 🌤️ Conditions row is omitted entirely (no
-    //     dead "Conditions —" cell); the four compact cells stay intact.
+    // (c) Weather off → the 🌤️ Conditions row is omitted entirely (no dead
+    //     "Conditions —" cell); the four compact cells stay intact.
     const sbWx = buildSandbox({ overrides: {
       i18nDict: i18n,
       localStorage: {
@@ -558,10 +558,59 @@ async function runTests() {
     });
     t.assert(slotWx.querySelector('#tp-metric-weather') === null
       && slotWx._innerHTML.indexOf('data-bind="tp-weather"') === -1,
-      'weather off: wide Conditions row is omitted (no dead cell)');
+      'weather off: Conditions row is omitted (no dead cell)');
     t.assert(slotWx.querySelector('[data-bind="tp-departs"]') !== null
       && slotWx.querySelector('[data-bind="tp-sos"]') !== null,
       'weather off: compact cells still render');
+  });
+
+  await tester.group('prep telemetry grid always renders 4 metric cells (no holes)', (t) => {
+    const i18n = minimalI18nDict();
+    function countGridCells(slot) {
+      // Count the compact grid cells only: every cell is a
+      // <div class="tp-metric-item">, while the Conditions row below the
+      // grid is a <button class="tp-metric-item"> (different element), so
+      // div-only counting keeps the weather row out of the grid tally.
+      var seg = slot._innerHTML.slice(slot._innerHTML.indexOf('id="tp-gearcell"'));
+      // The grid node ends at the weather row (sibling) or tracker close.
+      var cut = seg.indexOf('id="tp-metric-weather"');
+      var tail = seg.indexOf('class="tp-tracker-box"');
+      var stop = (cut !== -1 && (tail === -1 || cut < tail)) ? cut : (tail !== -1 ? tail : seg.length);
+      var node = seg.slice(0, stop);
+      var count = 0, idx = 0;
+      while ((idx = node.indexOf('<div class="tp-metric-item">', idx)) !== -1) { count++; idx += '<div class="tp-metric-item">'.length; }
+      return count;
+    }
+
+    // All plugins on → exactly 4 compact cells (Start, Gear, Wind, SOS).
+    const sbOn = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
+    const slotOn = buildMockSlot();
+    sbOn.sandbox.window.mountTripDialerWidget(slotOn, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: new Date(Date.now() + 5 * 86400000).toISOString(), durationDays: 3, distance: 12 },
+    });
+    t.assert(countGridCells(slotOn) === 4,
+      'all plugins on: grid shows exactly 4 metric cells (got ' + countGridCells(slotOn) + ')');
+
+    // All plugins off AND no duration/distance facts → the fallback cells
+    // still render with a neutral — (no holes in the 2×2).
+    const sbOff = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
+      getItem: function (key) {
+        if (key === 'plugin_gearManager' || key === 'plugin_pitch' || key === 'plugin_weather') return 'false';
+        return null;
+      },
+      setItem: function () {}, removeItem: function () {},
+    } } });
+    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
+    const slotOff = buildMockSlot();
+    sbOff.sandbox.window.mountTripDialerWidget(slotOff, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome' },
+    });
+    t.assert(countGridCells(slotOff) === 4,
+      'all plugins off, no fallback facts: grid still shows 4 metric cells (got ' + countGridCells(slotOff) + ')');
+    t.assert(slotOff._innerHTML.indexOf('data-bind="tp-gearcheck"') === -1 &&
+      slotOff._innerHTML.indexOf('data-bind="tp-wind"') === -1,
+      'plugins off: gear/wind plugin cells are replaced by fallback cells');
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {
@@ -1252,8 +1301,9 @@ async function runTests() {
       'weather metric renders as a button when the weather plugin is on');
     t.assert(slot._innerHTML.includes('Thunderstorm'),
       'weather metric shows the live condition');
-    t.assert(slot._innerHTML.indexOf('tp-metric-btn') !== -1,
-      'weather metric carries the tappable .tp-metric-btn style');
+    t.assert(slot._innerHTML.indexOf('tp-metric-btn') === -1 &&
+      slot._innerHTML.indexOf('tp-metric-wide') === -1,
+      'weather metric is a regular tp-metric-item (no wide-button classes)');
     (metricBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     t.assert(sb.sandbox.window._openedFullPanels.indexOf('Forecast') !== -1,
       'tapping the weather metric opens the Forecast full panel');
@@ -2808,12 +2858,26 @@ async function runTests() {
     t.assert(dashC2._innerHTML.indexOf('id="tp-dash-sug-home"') !== -1,
       'dashboard: the trip-bound dismissal key cannot silence dashboard rules (§12.5 isolation)');
 
+    // (f) opts.all=true bypasses the §12.4 draft-collapse so the Suggestion
+    //     Debug surface can list EVERY eligible rule (user request: the debug
+    //     list showed just the draft card). The grid default stays collapsed.
+    const sbOptsAll = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock() } });
+    vm.runInContext(stripEsm(mjsSrc), sbOptsAll.sandbox);
+    const full = sbOptsAll.sandbox.window.buildTripDialerDashboardSuggestions('en', { origin: 'Yosemite', destination: 'Half Dome' }, { all: true });
+    const rulesOptsAll = (full.sugs || []).map(function (s) { return s.rule; });
+    t.assert(rulesOptsAll.indexOf('draft_in_progress') !== -1, 'opts.all → draft card still included');
+    t.assert(rulesOptsAll.length > 1, 'opts.all → feed is NOT collapsed to the draft card (got ' + rulesOptsAll.length + ' rule(s))');
+    const collapsed = sbOptsAll.sandbox.window.buildTripDialerDashboardSuggestions('en', { origin: 'Yosemite', destination: 'Half Dome' });
+    t.assert(collapsed.total === 1 && collapsed.sugs[0].rule === 'draft_in_progress',
+      'no opts → grid default keeps the §12.4 collapse (draft only)');
+
     // (d) All rules satisfied, nothing else to suggest → the §12 all_set_ready
     //     forward-action card renders in the feed (a Plan New Trip card that
     //     replaces the old passive "All set" hint — the dashboard never looks
     //     "out of ideas" when it is fully configured, user request).
     const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       user_location_name: 'Lisbon',
+      user_location_coords: JSON.stringify({ lat: 38.7223, lon: -9.1393 }),
       td_gear_closet: JSON.stringify([{ name: 'Tent' }]),
       td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
       td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
@@ -3024,6 +3088,7 @@ async function runTests() {
     //     (atDeriveTripState()==='active') and suppresses all_set_ready.
     const sbG = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       user_location_name: 'Lisbon',
+      user_location_coords: JSON.stringify({ lat: 38.7223, lon: -9.1393 }),
       td_gear_closet: JSON.stringify([{ name: 'Tent' }]),
       td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
       td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
@@ -3051,6 +3116,7 @@ async function runTests() {
     //     all_set_ready next-adventure card returns (no active trip to track).
     const sbG2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock({
       user_location_name: 'Lisbon',
+      user_location_coords: JSON.stringify({ lat: 38.7223, lon: -9.1393 }),
       td_gear_closet: JSON.stringify([{ name: 'Tent' }]),
       td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
       td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
