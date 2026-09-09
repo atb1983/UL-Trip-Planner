@@ -75,6 +75,7 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           originLat: (typeof state.originLat === 'number') ? state.originLat : null,
           originLon: (typeof state.originLon === 'number') ? state.originLon : null,
           tripName: state.tripName || '',
+          tripNameAuto: state.tripNameAuto === true,
           notes: state.notes || '',
           destination: state.destination || '',
           destinationName: state.destinationName || '',
@@ -608,6 +609,9 @@ globalThis.tdWireDetails = function tdWireDetails(canvasEl) {
       // User typed a name → auto-naming is allowed again (Reset suppression ends).
       globalThis.tdAutoNameDisabled = false;
       state.tripName = nameInput.value.trim();
+      // Explicit user intent — the archive + PDF export may treat this as
+      // the real trip name (unlike the auto-generated placeholder).
+      state.tripNameAuto = false;
       tdScheduleInspectorRefresh(canvasEl);
     });
   }

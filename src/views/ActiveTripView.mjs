@@ -11950,6 +11950,40 @@ function atLocalPitchScore(d) {
   return Math.max(15, Math.min(100, Math.round(score)));
 }
 
+// ── Pitch Guide "shown during this trip" marker ────────────────────────
+// The PDF export only includes a Pitch & Camp Comfort page when the user
+// actually OPENED the Pitch Guide during the trip (user report: the PDF
+// always exported a fabricated pitch section). PitchFullWidget /
+// PitchGuidePanel set the marker on mount; the archive consumes + clears it
+// at finish so the flag never leaks across trips. Plain localStorage write
+// (no window global) — documented owner: ActiveTripView archive + export.
+var AT_PITCH_SHOWN_KEY = 'td_pitch_guide_shown';
+
+function atMarkPitchGuideShown() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(AT_PITCH_SHOWN_KEY, '1');
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+function atPitchGuideShown() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(AT_PITCH_SHOWN_KEY) === '1';
+    }
+  } catch (_) {}
+  return false;
+}
+
+function atClearPitchGuideShown() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(AT_PITCH_SHOWN_KEY);
+    }
+  } catch (_) {}
+}
+
 function atComposeArchiveEntry(draftOrEntry, result) {
   try {
     var logEntry = null;
@@ -11993,8 +12027,12 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       // The user's own trip name (draft.tripName — the designer's "Name
       // this trip" field) is authoritative for the archived title: a
       // coords-only / activity-less trip otherwise shows raw coordinates
-      // in Trip History even though the user named it (user report).
-      var _title = _archFirst(_facts.tripName, _facts.name) || _placeLabel;
+      // in Trip History even though the user named it (user report). The
+      // AUTO-GENERATED placeholder (tripNameAuto — e.g. "Leisurely Walk
+      // Weekend") is NOT a user name: skip it so the archive (and the PDF
+      // export) falls through to the place / activity instead of exporting
+      // the made-up adjective phrase (user report).
+      var _title = _archFirst(_facts.tripNameAuto ? undefined : _facts.tripName, _facts.name) || _placeLabel;
       if (_place.isCoords && missionParams.activity && !_facts.tripName) _title = String(missionParams.activity);
       if (!_title) _title = String(missionParams.activity || 'Trip');
       logEntry = {
@@ -12078,8 +12116,19 @@ function atComposeArchiveEntry(draftOrEntry, result) {
     // the archive needs its own copy before teardown). Uses the SAME
     // _computePitchScore seam the planner uses, with a local mirror of the
     // widget's formula as fallback when the widget isn't mounted at finish.
+    // GATED on the user actually OPENING the Pitch Guide during the trip
+    // (td_pitch_guide_shown — set by PitchFullWidget/PitchGuidePanel on
+    // mount): a trip where the guide was never shown exports no fabricated
+    // pitch page (user report: the PDF always included a pitch section).
+    // The flag is per-trip: consumed (and cleared) here at archive time.
     try {
-      if (atIsPluginEnabled('pitch')) {
+      var _pitchShown = false;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          _pitchShown = window.localStorage.getItem('td_pitch_guide_shown') === '1';
+        }
+      } catch (_) {}
+      if (atIsPluginEnabled('pitch') && _pitchShown) {
         var _pSrc = (logEntry.missionParams && typeof logEntry.missionParams === 'object')
           ? logEntry.missionParams : logEntry;
         var _pWx = (_pSrc.weather && (_pSrc.weather.current || _pSrc.weather)) || {};
@@ -12122,7 +12171,35 @@ function atComposeArchiveEntry(draftOrEntry, result) {
           };
         }
       }
+      // Consume the per-trip pitch-shown marker so the NEXT trip starts
+      // fresh (never leaks across trips).
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.removeItem('td_pitch_guide_shown');
+        }
+      } catch (_) {}
     } catch (_) { /* pitch snapshot is best-effort */ }
+    // Hazard/advisory snapshot (user request: the PDF must export the
+    // trip's hazards). atBuildExportReport derives advisories for the LIVE
+    // trip, but the finished-trip archive is the source for history
+    // exports — capture the derived advisories + score deductions here so
+    // they survive teardown (Trip Details + the composed PDF render them).
+    try {
+      if (!Array.isArray(logEntry.advisories) || !logEntry.advisories.length) {
+        var _advDraft = draft || (logEntry.missionParams && typeof logEntry.missionParams === 'object' ? logEntry.missionParams : logEntry);
+        var _adv = atDeriveAdvisories(_advDraft);
+        if (Array.isArray(_adv) && _adv.length) logEntry.advisories = _adv;
+      }
+      if (!Array.isArray(logEntry.deductions) || !logEntry.deductions.length) {
+        var _dedDraft = draft || (logEntry.missionParams && typeof logEntry.missionParams === 'object' ? logEntry.missionParams : logEntry);
+        try {
+          var _scoreRes = atComputeTripScore(_dedDraft);
+          if (_scoreRes && Array.isArray(_scoreRes.deductions) && _scoreRes.deductions.length) {
+            logEntry.deductions = _scoreRes.deductions.slice(0, 12);
+          }
+        } catch (_) {}
+      }
+    } catch (_) { /* advisory snapshot is best-effort */ }
     // Celestial Outlook snapshot (user request): persist the astro events
     // that fall inside the trip's window, read synchronously from the
     // canonical AppCache getAstroEventsData payload (the same cached data
@@ -12283,6 +12360,10 @@ function atClearActiveTripState(keepConfirmState) {
     for (var ki = 0; ki < keys.length; ki++) {
       try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
     }
+    // Per-trip Pitch Guide "shown" marker (td_pitch_guide_shown) is
+    // consumed at archive time; teardown without archiving (discard /
+    // pre-deploy cancel) clears it so it never leaks into the next trip.
+    try { window.localStorage.removeItem(AT_PITCH_SHOWN_KEY); } catch (_) {}
     // Null the in-memory legacy cache so HydrationService / lastApiResult
     // consumers can't resurrect the previous trip after a teardown.
     try { window.lastApiResult = null; } catch (_) {}
@@ -13514,7 +13595,14 @@ if (typeof window !== 'undefined') {
       } else if (typeof window !== 'undefined' && window.Storage && window.Storage.mission && typeof window.Storage.mission.getPitchSnapshot === 'function') {
         pitchSnap = window.Storage.mission.getPitchSnapshot();
       }
-      if (pitchSnap) report.pitch = pitchSnap;
+      // Gate the pitch snapshot on the guide actually being OPENED during
+      // this trip (same td_pitch_guide_shown flag the archive consumes): a
+      // trip that never showed the Pitch Guide exports no pitch block
+      // (user report: the PDF always included one). The draft clone may
+      // carry a pitch object already — drop it when the guide was never
+      // shown so a stale/borrowed snapshot can't leak into the export.
+      if (pitchSnap && atPitchGuideShown()) report.pitch = pitchSnap;
+      else delete report.pitch;
     } catch (_) {}
     try {
       var routeWps = null;
@@ -13569,6 +13657,11 @@ if (typeof window !== 'undefined') {
   // Full Summary CTA + the Active Trip panel's Open Trip Summary shortcut.
   window.atOpenWrapSummaryDetails = atOpenWrapSummaryDetails;
   window.atReadLatestArchivedTrip = atReadLatestArchivedTrip;
+  // Pitch-guide-shown marker (PDF pitch-page gating): exposed so the pitch
+  // surfaces (PitchFullWidget / PitchGuidePanel) mark the trip on mount.
+  window.atMarkPitchGuideShown = atMarkPitchGuideShown;
+  window.atPitchGuideShown = atPitchGuideShown;
+  window.atClearPitchGuideShown = atClearPitchGuideShown;
   // Deprecated pre-deploy trip (user request): stale start-time warning.
   window.atPreDeployDeprecated = atPreDeployDeprecated;
   window.atUpdateDeprecatedBanner = atUpdateDeprecatedBanner;
