@@ -36,6 +36,9 @@
    */
   var METHOD_PLUGIN_MAP = {
     getCurrentWeather:   'weather',
+    getWeatherForecast:  'weather',
+    getAirPollution:     'weather',
+    getDailyForecast16:  'weather',
     reverseGeocode:      'locations',
     getAstroEventsData:  'celestial',
     getLunarForecastData:'celestial',

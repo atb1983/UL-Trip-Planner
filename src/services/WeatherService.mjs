@@ -636,6 +636,29 @@ export class WeatherService {
   getProvider() {
     return this._provider;
   }
+
+  /**
+   * OWM Air Pollution API passthrough. Returns the provider's
+   * { aqi, category, dt, components } payload, or null when the provider
+   * doesn't implement it / the upstream call fails.
+   */
+  airPollution(lat, lon) {
+    if (this._provider && typeof this._provider.airPollution === 'function') {
+      return this._provider.airPollution(lat, lon);
+    }
+    return null;
+  }
+
+  /**
+   * OWM 16-day daily forecast passthrough. Returns the provider's
+   * { list, city } payload, or null when unsupported / the call fails.
+   */
+  dailyForecast16(lat, lon) {
+    if (this._provider && typeof this._provider.dailyForecast16 === 'function') {
+      return this._provider.dailyForecast16(lat, lon);
+    }
+    return null;
+  }
 }
 
 // ─── Server-side mirror (MIGRATED_FILES exports already land on

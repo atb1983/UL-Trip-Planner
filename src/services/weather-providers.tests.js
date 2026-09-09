@@ -307,6 +307,148 @@ async function runTests() {
     t.assert(ifaceSrc.includes('@typedef'), 'IWeatherProvider.mjs has @typedef declarations');
   });
 
+  // ─── 10. OpenWeatherMapProvider capability expansion: geocodeDirect / airPollution / dailyForecast16 ──
+  // The provider now resolves OWM's Geocoding (geo/1.0/direct), Air
+  // Pollution (data/2.5/air_pollution) and 16-day daily forecast
+  // (data/2.5/forecast/daily) endpoints through the same key seam. These
+  // tests exercise the enabled path with a canned httpFetch (OWM-shaped
+  // JSON payloads) and the disabled short-circuit.
+  await tester.group('OpenWeatherMapProvider: OWM capability methods (geocodeDirect / airPollution / dailyForecast16)', (t) => {
+    function makeResponse(status, body) {
+      return {
+        getResponseCode: () => status,
+        getContentText: () => JSON.stringify(body),
+      };
+    }
+    function buildKeyedSandbox(responder) {
+      const sb = buildSandbox();
+      // Load the combined source FIRST, then install the keyed stubs: the
+      // provider files declare top-level `function getApiKey`/`httpFetch`
+      // helpers that delegate to globalThis at CALL time, and in the vm
+      // context those declarations clobber any pre-load globals — so the
+      // stubs must be set after runInContext to survive.
+      vm.runInContext(combined, sb);
+      sb.getApiKey = () => 'test-owm-key';
+      sb.httpFetch = (url) => responder(url);
+      return sb;
+    }
+
+    // ── geocodeDirect: resolves via geo/1.0/direct ──
+    {
+      const sb = buildKeyedSandbox((url) => {
+        t.assert(url.includes('api.openweathermap.org/geo/1.0/direct'), 'geocodeDirect hits OWM geo/1.0/direct (got: ' + url.slice(0, 60) + '…)');
+        t.assert(url.includes('q=Madrid'), 'query is URL-encoded in the request');
+        return makeResponse(200, [{ name: 'Madrid', lat: 40.4168, lon: -3.7038, country: 'ES' }]);
+      });
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      const result = provider.geocodeDirect('Madrid');
+      t.assert(result && result.lat === 40.4168 && result.lon === -3.7038, 'geocodeDirect returns lat/lon from OWM');
+      t.assert(result.name === 'Madrid' && result.country === 'ES', 'geocodeDirect carries name + country');
+    }
+
+    // ── geocodeDirect: empty result → null ──
+    {
+      const sb = buildKeyedSandbox(() => makeResponse(200, []));
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      t.assert(provider.geocodeDirect('Atlantis') === null, 'geocodeDirect returns null on empty OWM results');
+    }
+
+    // ── geocode: prefers OWM direct when a key exists ──
+    {
+      let nominatimCalled = false;
+      const sb = buildKeyedSandbox((url) => {
+        if (url.includes('geo/1.0/direct')) {
+          return makeResponse(200, [{ name: 'Ciudad Real', lat: 38.9861, lon: -3.9292, country: 'ES' }]);
+        }
+        nominatimCalled = true;
+        return makeResponse(200, []);
+      });
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      const result = provider.geocode('Ciudad Real');
+      t.assert(result && result.lat === 38.9861 && result.lon === -3.9292, 'geocode prefers OWM direct when key configured');
+      t.assert(nominatimCalled === false, 'Nominatim is NOT called when OWM direct resolves');
+    }
+
+    // ── geocode: falls back to Nominatim when OWM direct misses ──
+    {
+      const sb = buildKeyedSandbox((url) => {
+        if (url.includes('geo/1.0/direct')) return makeResponse(200, []);
+        return makeResponse(200, [{ lat: '40.4168', lon: '-3.7038', display_name: 'Madrid, Spain' }]);
+      });
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      const result = provider.geocode('Madrid');
+      t.assert(result && result.lat === 40.4168 && result.lon === -3.7038, 'geocode falls back to Nominatim when OWM direct misses');
+    }
+
+    // ── airPollution: normalized payload ──
+    {
+      const sb = buildKeyedSandbox((url) => {
+        t.assert(url.includes('data/2.5/air_pollution'), 'airPollution hits data/2.5/air_pollution');
+        return makeResponse(200, {
+          list: [{
+            dt: 1700000000,
+            main: { aqi: 2 },
+            components: { co: 201.94, no2: 0.77, o3: 68.87, so2: 0.64, pm2_5: 0.5, pm10: 0.54 },
+          }],
+        });
+      });
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      const result = provider.airPollution(40.4168, -3.7038);
+      t.assert(result && result.aqi === 2, 'airPollution returns aqi (got ' + JSON.stringify(result) + ')');
+      t.assert(result.category === 'Fair', 'airPollution maps aqi 2 → Fair (got "' + (result && result.category) + '")');
+      t.assert(result.components && result.components.pm2_5 === 0.5, 'airPollution carries components');
+    }
+
+    // ── airPollution: disabled → null ──
+    {
+      const sb = buildSandbox(); // no key → disabled
+      vm.runInContext(combined, sb);
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      t.assert(provider.airPollution(40.41, -3.70) === null, 'airPollution returns null when disabled');
+    }
+
+    // ── dailyForecast16: normalized 16-day list ──
+    {
+      const sb = buildKeyedSandbox((url) => {
+        t.assert(url.includes('data/2.5/forecast/daily'), 'dailyForecast16 hits data/2.5/forecast/daily');
+        t.assert(url.includes('cnt=16'), 'dailyForecast16 requests cnt=16');
+        const list = Array.from({ length: 16 }, (_, i) => ({
+          dt: 1700000000 + i * 86400,
+          temp: { day: 20 + i, min: 12 + i, max: 26 + i },
+          weather: [{ main: i % 2 === 0 ? 'Clear' : 'Clouds' }],
+          pop: 0.2,
+          uvi: 5.1,
+          speed: 4.2,
+        }));
+        return makeResponse(200, { list, city: { name: 'Madrid', country: 'ES' } });
+      });
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      const result = provider.dailyForecast16(40.4168, -3.7038);
+      t.assert(result && Array.isArray(result.list) && result.list.length === 16, 'dailyForecast16 returns 16 days (got ' + (result && result.list && result.list.length) + ')');
+      t.assert(result.city === 'Madrid, ES', 'dailyForecast16 carries city label');
+      const first = result.list[0];
+      t.assert(first.tempMin === 12 && first.tempMax === 26, 'dailyForecast16 normalizes tempMin/tempMax');
+      t.assert(first.condition === 'Clear' && first.pop === 20, 'dailyForecast16 normalizes condition + pop%');
+      t.assert(first.uvi === 5.1 && first.wind === 15, 'dailyForecast16 carries uvi + wind km/h');
+    }
+
+    // ── dailyForecast16: disabled → null ──
+    {
+      const sb = buildSandbox(); // no key → disabled
+      vm.runInContext(combined, sb);
+      const { OpenWeatherMapProvider } = sb;
+      const provider = new OpenWeatherMapProvider();
+      t.assert(provider.dailyForecast16(40.41, -3.70) === null, 'dailyForecast16 returns null when disabled');
+    }
+  });
+
   // ─── 10. Runtime contract: subclassing BaseWeatherProvider works ───────────
   await tester.group('runtime contract: subclassing BaseWeatherProvider + overriding fetch works', (t) => {
     const sb = buildSandbox();

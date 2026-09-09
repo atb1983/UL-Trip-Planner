@@ -188,6 +188,16 @@ const getAstroEventsData = locationModeArgs;
 const getCurrentWeather = locationModeArgs;
 // ForecastWidget RPC — returns full normalized weather data including days array.
 const getWeatherForecast = locationModeArgs;
+// OpenWeather capability expansion: air pollution + 16-day daily forecast.
+// Both take a (lat, lon) coordinate pair; the server resolves the user's
+// key through the WeatherService seam. Numbers are bounded to real-world
+// coordinate ranges so garbage tuples fail fast.
+const latLonArgs = z.tuple([
+  z.number().finite().min(-90).max(90),
+  z.number().finite().min(-180).max(180),
+]);
+const getAirPollution = latLonArgs;
+const getDailyForecast16 = latLonArgs;
 // PR-A1: `addAstroEventToCalendar` de-allowlisted — its only client was
 // src/views/TripMainView.html (removed as a dormant result-view chain) and
 // the method had no server-side implementation (status: missing).
@@ -391,6 +401,8 @@ const rpcSchemas = {
   getAstroEventsData,
   getCurrentWeather,
   getWeatherForecast,
+  getAirPollution,
+  getDailyForecast16,
   getLunarForecastData,
 
   // ── inspiration card + dialog openers (Phase 8) ────────────────────

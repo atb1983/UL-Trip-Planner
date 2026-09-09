@@ -104,8 +104,16 @@ const vm = require('vm');
     bus6.emitRpcData('getCurrentWeather', { temp: 22 });
     ok(rpcSeen.length === 1 && rpcSeen[0].method === 'getCurrentWeather' && rpcSeen[0].data.temp === 22,
       'emitRpcData emits data:updated with { method, data } for the mapped plugin');
+    bus6.emitRpcData('getWeatherForecast', { days: 5 });
+    bus6.emitRpcData('getAirPollution', { aqi: 2 });
+    bus6.emitRpcData('getDailyForecast16', { days: 16 });
+    ok(rpcSeen.length === 4
+      && rpcSeen[1].method === 'getWeatherForecast'
+      && rpcSeen[2].method === 'getAirPollution'
+      && rpcSeen[3].method === 'getDailyForecast16',
+      'weather capability RPC methods all map to the weather plugin');
     bus6.emitRpcData('unknownMethod', {});
-    ok(rpcSeen.length === 1, 'emitRpcData is a no-op for unmapped methods');
+    ok(rpcSeen.length === 4, 'emitRpcData is a no-op for unmapped methods');
 
     // getPluginForMethod.
     ok(bus6.getPluginForMethod('getAstroEventsData') === 'celestial', 'getPluginForMethod maps known methods');

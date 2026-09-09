@@ -97,3 +97,27 @@ test('forceRefresh bypasses the cache for an otherwise-identical call', () => {
   WeatherInteractor.getWeatherData(loc, true, 'live', 'day', 0, 'gt18', 'clear');
   assert.equal(getFetches(), 2, 'forceRefresh must re-fetch despite an identical prior call');
 });
+
+test('WeatherService.airPollution / dailyForecast16 passthrough to the provider', () => {
+  const air = { aqi: 2, category: 'Fair', components: {} };
+  const daily = { list: [{ dt: 1 }], city: 'X' };
+  let airCalls = 0;
+  let dailyCalls = 0;
+  const provider = {
+    disabled: false,
+    fetch() { return null; },
+    airPollution(lat, lon) { airCalls++; return { ...air, lat, lon }; },
+    dailyForecast16(lat, lon) { dailyCalls++; return { ...daily, lat, lon }; },
+  };
+  const svc = new WeatherService(provider);
+  const airResult = svc.airPollution(40.4, -3.7);
+  assert.equal(airResult.aqi, 2);
+  assert.equal(airCalls, 1);
+  const dailyResult = svc.dailyForecast16(40.4, -3.7);
+  assert.equal(dailyResult.city, 'X');
+  assert.equal(dailyCalls, 1);
+  // Providers without the capability return null (graceful, not a crash).
+  const basic = new WeatherService({ disabled: false, fetch() { return null; } });
+  assert.equal(basic.airPollution(1, 2), null);
+  assert.equal(basic.dailyForecast16(1, 2), null);
+});

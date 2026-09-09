@@ -143,6 +143,11 @@ const RPC_METHODS_REQUIRING_PROVIDER_KEYS = new Set([
   'getGearData',
   'getCurrentWeather',
   'getWeatherForecast',
+  // OpenWeather capability expansion: air pollution + 16-day daily
+  // forecast resolve the user's OWM key through the same ALS store the
+  // weather fetches use (getApiKey reads it per request).
+  'getAirPollution',
+  'getDailyForecast16',
   'getAstroEventsData',
   'getInspirationData',
   'reverseGeocode',

@@ -63,6 +63,29 @@ const _geocodeCache = createTtlCache();
 // reverse-geocode strings keyed by lat/lon) to avoid type collisions.
 const _forwardGeocodeCache = createTtlCache();
 
+// OWM Geocoding API (geo/1.0/direct) cache — same key shape as the
+// Nominatim forward cache; separate instance so the two backends never
+// collide on value shape (OWM returns {lat, lon, name, country}).
+const _owmGeocodeCache = createTtlCache();
+
+// Air Pollution API (data/2.5/air_pollution) cache — keyed by rounded
+// lat/lon, short TTL (air quality shifts through the day).
+const _airPollutionCache = createTtlCache();
+
+// 16-day daily forecast cache — keyed by rounded lat/lon; forecasts
+// refresh several times a day upstream, so a modest TTL is safe.
+const _daily16Cache = createTtlCache();
+
+// OWM Air Pollution API uses the 1-5 European Air Quality Index scale:
+// 1 Good · 2 Fair · 3 Moderate · 4 Poor · 5 Very Poor.
+const AIR_QUALITY_CATEGORIES = {
+  1: 'Good',
+  2: 'Fair',
+  3: 'Moderate',
+  4: 'Poor',
+  5: 'Very Poor',
+};
+
 /**
  * OpenWeatherMapProvider — concrete IWeatherProvider implementation.
  * Calls the OpenWeatherMap 2.5 API for current + forecast, plus the
@@ -107,10 +130,157 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   /**
+   * geocodeDirect(name) — forward geocode a location name to coordinates
+   * using OWM's Geocoding API (geo/1.0/direct). This is the OWM-native
+   * replacement for the Nominatim fallback: when the user has configured
+   * an OpenWeather key, geocode() prefers this endpoint (same provider,
+   * no third-party rate limits). Returns null when disabled, unmatched,
+   * or the network request fails.
+   */
+  geocodeDirect(name) {
+    if (!name || typeof name !== 'string' || name.trim().length < 1) {
+      return null;
+    }
+    const trimmed = name.trim();
+    if (this.disabled) {
+      globalThis._Logger?.info('[GEOCODE-OWM] geocodeDirect skipped (no API key)');
+      return null;
+    }
+    const cacheKey = 'owm_' + trimmed.toLowerCase().replace(/\s+/g, ' ');
+    const cached = _owmGeocodeCache.get(cacheKey);
+    if (cached) {
+      globalThis._Logger?.info('[GEOCODE-OWM] direct cache hit for "' + trimmed + '" -> lat=' + cached.lat + ' lon=' + cached.lon);
+      return cached;
+    }
+    globalThis._Logger?.info('[GEOCODE-OWM] direct cache miss for "' + trimmed + '", calling geo/1.0/direct...');
+    try {
+      const url = `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(trimmed)}&limit=1&appid=${this.apiKey}`;
+      const response = httpFetch(url, { muteHttpExceptions: true });
+      if (response.getResponseCode() === 200) {
+        const results = JSON.parse(response.getContentText());
+        if (Array.isArray(results) && results.length > 0) {
+          const first = results[0];
+          const lat = parseFloat(first.lat);
+          const lon = parseFloat(first.lon);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            const result = {
+              lat,
+              lon,
+              name: typeof first.name === 'string' ? first.name : '',
+              country: typeof first.country === 'string' ? first.country : '',
+            };
+            _owmGeocodeCache.put(cacheKey, result, 21600); // 6-hour TTL — place coords don't change
+            globalThis._Logger?.info('[GEOCODE-OWM] direct resolved "' + trimmed + '" -> lat=' + lat + ' lon=' + lon + ' (' + result.name + ', ' + result.country + ')');
+            return result;
+          }
+        }
+      }
+      globalThis._Logger?.info('[GEOCODE-OWM] direct returned no results for "' + trimmed + '"');
+    } catch (e) {
+      console.warn('[GEOCODE-OWM] geocodeDirect failed for "' + trimmed + '":', e.message || e);
+    }
+    return null;
+  }
+
+  /**
+   * airPollution(lat, lon) — OWM Air Pollution API (data/2.5/air_pollution).
+   * Returns { aqi, category, dt, components } with aqi 1-5 (OWM/EAQI scale)
+   * and the component parts-per-billion/µg/m³ readings, or null when
+   * disabled / the upstream call fails. Cached 30 minutes.
+   */
+  airPollution(lat, lon) {
+    if (this.disabled) {
+      globalThis._Logger?.info('[AIRPOLL-OWM] skipped (no API key)');
+      return null;
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const cacheKey = 'air_' + lat.toFixed(3) + '_' + lon.toFixed(3);
+    const cached = _airPollutionCache.get(cacheKey);
+    if (cached) return cached;
+    try {
+      const url = `https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&appid=${this.apiKey}`;
+      const response = httpFetch(url, { muteHttpExceptions: true });
+      if (response.getResponseCode() === 200) {
+        const data = JSON.parse(response.getContentText());
+        const entry = data && Array.isArray(data.list) && data.list[0];
+        const main = entry && entry.main;
+        const aqi = main && typeof main.aqi === 'number' ? Math.round(main.aqi) : null;
+        if (aqi !== null && aqi >= 1 && aqi <= 5) {
+          const result = {
+            aqi,
+            category: AIR_QUALITY_CATEGORIES[aqi] || 'Unknown',
+            dt: entry.dt || null,
+            components: (entry && entry.components && typeof entry.components === 'object')
+              ? { ...entry.components } : {},
+          };
+          _airPollutionCache.put(cacheKey, result, 1800); // 30-min TTL
+          globalThis._Logger?.info('[AIRPOLL-OWM] aqi=' + aqi + ' (' + result.category + ') @ ' + lat.toFixed(3) + ',' + lon.toFixed(3));
+          return result;
+        }
+      }
+      globalThis._Logger?.info('[AIRPOLL-OWM] no air-quality data for ' + lat.toFixed(3) + ',' + lon.toFixed(3));
+    } catch (e) {
+      console.warn('[AIRPOLL-OWM] air pollution fetch failed:', e.message || e);
+    }
+    return null;
+  }
+
+  /**
+   * dailyForecast16(lat, lon) — OWM Daily Forecast 16 days
+   * (data/2.5/forecast/daily?cnt=16). Returns
+   * { list: [{ dt, tempMin, tempMax, condition, pop, uvi, wind }], city }
+   * or null when disabled / the upstream call fails. Cached 1 hour.
+   */
+  dailyForecast16(lat, lon) {
+    if (this.disabled) {
+      globalThis._Logger?.info('[DAILY16-OWM] skipped (no API key)');
+      return null;
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const cacheKey = 'd16_' + lat.toFixed(3) + '_' + lon.toFixed(3);
+    const cached = _daily16Cache.get(cacheKey);
+    if (cached) return cached;
+    try {
+      const url = `https://api.openweathermap.org/data/2.5/forecast/daily?lat=${lat}&lon=${lon}&cnt=16&appid=${this.apiKey}&units=metric`;
+      const response = httpFetch(url, { muteHttpExceptions: true });
+      if (response.getResponseCode() === 200) {
+        const data = JSON.parse(response.getContentText());
+        const rawList = data && Array.isArray(data.list) ? data.list : [];
+        const list = rawList
+          .filter((d) => d && typeof d.dt === 'number')
+          .map((d) => ({
+            dt: d.dt,
+            tempMin: d.temp && typeof d.temp.min === 'number' ? Math.round(d.temp.min) : null,
+            tempMax: d.temp && typeof d.temp.max === 'number' ? Math.round(d.temp.max) : null,
+            condition: d.weather && d.weather[0] ? (d.weather[0].main || '') : '',
+            pop: typeof d.pop === 'number' ? Math.round(d.pop * 100) : 0,
+            uvi: typeof d.uvi === 'number' ? d.uvi : null,
+            wind: d.speed != null ? Math.round(d.speed * 3.6) : null,
+          }));
+        const result = {
+          list,
+          city: (data.city && typeof data.city.name === 'string')
+            ? (data.city.country ? data.city.name + ', ' + data.city.country : data.city.name)
+            : '',
+        };
+        _daily16Cache.put(cacheKey, result, 3600); // 1-hour TTL
+        globalThis._Logger?.info('[DAILY16-OWM] ' + list.length + ' days @ ' + lat.toFixed(3) + ',' + lon.toFixed(3));
+        return result;
+      }
+      globalThis._Logger?.info('[DAILY16-OWM] no daily data for ' + lat.toFixed(3) + ',' + lon.toFixed(3));
+    } catch (e) {
+      console.warn('[DAILY16-OWM] daily forecast fetch failed:', e.message || e);
+    }
+    return null;
+  }
+
+  /**
    * geocode(name) — forward geocode a location name to {lat, lon} coordinates.
-   * Uses Nominatim (OpenStreetMap) as the geocoding backend. Called by the
-   * server-side validateLocation RPC handler to resolve user-typed names.
-   * Returns null when no match is found or the network request fails.
+   * Prefers OWM's Geocoding API (geo/1.0/direct) when an OpenWeather key is
+   * configured, falling back to Nominatim (OpenStreetMap) for keyless
+   * operation. Called by the server-side validateLocation RPC handler to
+   * resolve user-typed names. Returns null when no match is found or the
+   * network request fails.
    */
   geocode(name) {
     if (!name || typeof name !== 'string' || name.trim().length < 1) {
@@ -126,6 +296,17 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
       globalThis._Logger?.info('[GEOCODE-OWM] cache hit for "' + cacheKey + '" -> lat=' + cached.lat + ' lon=' + cached.lon);
       return cached;
     }
+
+    // OWM-native forward geocoding first (same provider as the weather
+    // fetch, no Nominatim rate-limit dependency). Only the {lat, lon} pair
+    // is returned so callers keep the pre-existing contract.
+    const direct = this.geocodeDirect(trimmed);
+    if (direct && Number.isFinite(direct.lat) && Number.isFinite(direct.lon)) {
+      const result = { lat: direct.lat, lon: direct.lon };
+      _forwardGeocodeCache.put(cacheKey, result, 21600);
+      return result;
+    }
+
     globalThis._Logger?.info('[GEOCODE-OWM] cache miss for "' + cacheKey + '", calling Nominatim...');
     try {
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=json&limit=1`;
