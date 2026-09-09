@@ -825,15 +825,6 @@ var AT_HERO_TEMPLATE = `
               <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
              <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
-      <!-- Destination subtitle: shown when draft.destination is set. -->
-      <div class="ha-dest" id="at-hero-dest" hidden>
-        <span class="ha-dest-ico" aria-hidden="true">📍</span>
-        <span data-bind="at-hero-dest">Destination</span>
-      </div>
-      <!-- One-line description: shown when draft.desc / draft.description is set. -->
-      <div class="ha-desc" id="at-hero-desc" hidden>
-        <span data-bind="at-hero-desc">Trip description</span>
-      </div>
     </div>
         <div class="wx-hilo">
           <span class="wx-hi" data-bind="at-header-wx-hi">--°</span>
@@ -844,7 +835,7 @@ var AT_HERO_TEMPLATE = `
       <!-- Cell 2: Timer — two lines.
            Line 1: context label ("Starts in" / "Elapsed since deploy").
            Line 2: countdown / countup value. -->
-      <div class="ha-tel-cell ha-tel-timer">
+      <div class="ha-tel-cell ha-tel-timer ha-timer-stack">
         <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
         <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
       </div>

@@ -5187,10 +5187,14 @@
     color: #6ee7b7;
   }
 
-  /* Telemetry capsule — 2-column grid: weather cell (2 lines) | timer cell (2 lines) */
+  /* Telemetry capsule — 2-cell grid: weather cell (2 lines) | timer cell (2 lines).
+     The moon phase indicator is a THIRD grid child that appears only during
+     dark hours, so the template reserves a leading auto column for it —
+     without it, the 3-column layout would push the timer onto a second row
+     whenever the moon showed (user report: hero telemetry jumped at night). */
    .ha-telemetry-capsule {
      display: grid;
-     grid-template-columns: auto 1px auto;
+     grid-template-columns: auto auto 1px auto;
      align-items: center;
      gap: 0;
      grid-column: 3;
@@ -5203,6 +5207,22 @@
      transition: all 0.2s ease;
      position: relative;
      overflow: visible;
+   }
+   .ha-telemetry-capsule .ha-tel-moon {
+     grid-column: 1;
+     grid-row: 1 / 3;
+   }
+   .ha-telemetry-capsule .ha-tel-wx {
+     grid-column: 2;
+     grid-row: 1 / 3;
+   }
+   .ha-telemetry-capsule .ha-telemetry-sep {
+     grid-column: 3;
+     grid-row: 1 / 3;
+   }
+   .ha-telemetry-capsule .ha-tel-timer {
+     grid-column: 4;
+     grid-row: 1 / 3;
    }
   /* Mockup v2 offline chip (📶 OFFLINE READY): green pulse pill shown
      only while the trip is LIVE (atHydrateHeroTimer toggles it). */
@@ -5254,7 +5274,7 @@
     background: transparent;
     border: none;
     box-shadow: none;
-    padding: 0;
+    padding: 0 10px;
   }
   .ha-telemetry-capsule:hover .ha-wx {
     background: transparent;
@@ -5331,6 +5351,14 @@
   .ha-telemetry-capsule .ha-wx:focus-visible .wx-desc {
     display: block;
     animation: fadeIn 0.2s ease;
+  }
+  /* Touch devices have no hover, so the hover-reveal weather summary was
+     invisible there — always show it (same pattern as the hero chip row). */
+  @media (hover: none) {
+    .ha-telemetry-capsule .ha-wx .wx-desc {
+      display: block;
+      animation: none;
+    }
   }
   @keyframes fadeIn {
     from { opacity: 0; transform: translateY(-2px); }
