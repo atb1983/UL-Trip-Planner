@@ -141,18 +141,68 @@
     return isNaN(ms) ? null : ms;
   }
 
-  function formatDaylight(msLeft) {
-    if (msLeft <= 0) return 'Sunset passed';
-    var mins = Math.floor(msLeft / 60000);
-    var h = Math.floor(mins / 60);
-    var m = mins % 60;
-    return h + 'h ' + m + 'm left';
+  // Today's sunrise in epoch ms (same parsing seam as sunsetMs) — used to
+  // keep the Daylight stat meaningful after the sun has set (user report:
+  // it dead-ended on "Sunset passed" instead of showing the next sunrise).
+  function sunriseMs() {
+    var wx = readWeather();
+    if (!wx) return null;
+    var raw = null;
+    var d0 = (Array.isArray(wx.days) && wx.days[0] && typeof wx.days[0] === 'object') ? wx.days[0] : null;
+    if (d0 && d0.sunriseRaw != null) raw = d0.sunriseRaw;
+    else if (d0 && d0.sunrise != null) raw = d0.sunrise;
+    else if (wx.sunrise != null) raw = wx.sunrise;
+    if (raw == null) return null;
+    if (typeof raw === 'number') return raw * 1000;
+    var ms = Date.parse(String(raw));
+    return isNaN(ms) ? null : ms;
   }
 
-  function formatPace(distKm, seconds) {
-    var hours = seconds / 3600;
-    if (!(distKm > 0) || hours <= 0) return null;
-    return (distKm / hours).toFixed(1) + ' km/h';
+  function formatDaylight(msLeft) {
+    if (msLeft > 0) {
+      var mins = Math.floor(msLeft / 60000);
+      var h = Math.floor(mins / 60);
+      var m = mins % 60;
+      return h + 'h ' + m + 'm left';
+    }
+    // Sunset passed (user report): count down to the NEXT sunrise instead
+    // of dead-ending on "Sunset passed".
+    var sr = sunriseMs();
+    if (sr == null) return 'Sunset passed';
+    var mins2 = Math.floor((sr - Date.now()) / 60000);
+    if (mins2 <= 0) return 'Sunrise passed';
+    return 'Sunrise in ' + Math.floor(mins2 / 60) + 'h ' + (mins2 % 60) + 'm';
+  }
+
+  // SUGGESTED pace (user report: elapsed-seconds derived an absurd
+  // "407.5 km/h" minutes after deploy). Honest plan suggestion: distance ÷
+  // realistic moving time — activity/intensity/weather-adjusted, with a
+  // ~10 min break per moving hour and 8h sleep per night on multi-day
+  // trips. Never fabricated: no distance → null (row hidden).
+  function suggestPace(distKm, draft) {
+    if (!(distKm > 0)) return null;
+    var act = String((draft && draft.activity) || 'hike').toLowerCase();
+    var speed = ({ walk: 4.5, hike: 5.0, run: 10, cycle: 15, custom: 4.5 })[act] || 5.0;
+    var intensity = String((draft && draft.intensity) || 'mod');
+    if (intensity === 'high') speed *= 0.9;
+    else if (intensity === 'low') speed *= 1.05;
+    try {
+      var wx = readWeather();
+      if (wx) {
+        var cur = (wx.current && typeof wx.current === 'object') ? wx.current : wx;
+        if (Number(cur.rain) >= 60 || Number(cur.wind) >= 25) speed *= 0.85;
+      }
+    } catch (_) {}
+    var movingHours = distKm / speed;
+    var breaksHours = movingHours * (10 / 60); // ~10 min break per hour
+    var nights = 0;
+    try {
+      var dur = Number((draft && draft.durationDays) || 1);
+      if (isFinite(dur) && dur > 1) nights = Math.max(0, Math.ceil(dur) - 1);
+    } catch (_) {}
+    var totalHours = movingHours + breaksHours + nights * 8;
+    if (!(totalHours > 0)) return null;
+    return (distKm / totalHours).toFixed(1) + ' km/h';
   }
 
   // Parse the mission stamps as epoch ms OR the legacy en-GB locale string
@@ -215,16 +265,11 @@
     var pace = null;
     var daylight = null;
     if (state === 'active' || state === 'complete') {
-      var deployedMs = readDeployedMs();
-      var elapsedSecs = null;
-      if (deployedMs != null && state === 'active') {
-        elapsedSecs = Math.max(0, Math.floor((Date.now() - deployedMs) / 1000));
-      } else if (deployedMs != null && state === 'complete') {
-        var completedMs = readCompletedMs();
-        if (completedMs != null) elapsedSecs = Math.max(0, Math.floor((completedMs - deployedMs) / 1000));
-      }
-      if (elapsedSecs != null && elapsedSecs > 0 && draft && draft.distance != null) {
-        pace = formatPace(Number(draft.distance), elapsedSecs);
+      // Pace is a PLAN suggestion (distance ÷ realistic moving time), not
+      // elapsed ÷ distance — elapsed only produced absurd "speed so far"
+      // values right after deploy (user report: 407.5 km/h).
+      if (draft && draft.distance != null) {
+        pace = suggestPace(Number(draft.distance), draft);
       }
       if (state === 'active') {
         var sun = sunsetMs();

@@ -165,9 +165,11 @@ async function runTests() {
       'badge reads Live (got "' + slot._textByFingerprint['data-bind="at-insp-timer-badge"'] + '")');
     t.assert(/^\d{2}:\d{2}:\d{2}$/.test(slot._textByFingerprint['data-bind="at-insp-timer-clock"']),
       'clock is the elapsed countup');
-    // 6 km ÷ 2h = 3.0 km/h.
-    t.assert(slot._textByFingerprint['data-bind="at-insp-timer-pace"'] === '3.0 km/h',
-      'pace computed from draft distance ÷ elapsed (got "' + slot._textByFingerprint['data-bind="at-insp-timer-pace"'] + '")');
+    // 6 km hike → 5.0 km/h base + breaks ≈ 4.3 km/h — SUGGESTED pace from
+    // draft distance (never elapsed ÷ distance: that read an absurd "speed
+    // so far" right after deploy — user report).
+    t.assert(slot._textByFingerprint['data-bind="at-insp-timer-pace"'] === '4.3 km/h',
+      'pace is the plan suggestion from draft distance (got "' + slot._textByFingerprint['data-bind="at-insp-timer-pace"'] + '")');
     // Sunset is 1.5h out; a sub-second mount delay can floor the minute
     // count (1h30m → 1h29m), so accept the 1h2x–1h30 range.
     t.assert(/^1h (2[0-9]|30)m left$/.test(slot._textByFingerprint['data-bind="at-insp-timer-daylight"'] || ''),
