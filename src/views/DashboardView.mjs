@@ -426,6 +426,10 @@ var HERO_TEMPLATE = `
            before DashboardView.mjs in the shell) can drive it scoped to this
            element. Hidden unless an active trip is present. Sits LEFT of the
            resume-trip button (user request). -->
+      <div class="ha-telemetry-capsule" hidden>
+        <div class="ha-tel-cell ha-tel-wx"><div id="at-hero-weather"></div></div>
+        <div class="ha-tel-cell ha-tel-timer"><span id="at-hero-timer"></span></div>
+      </div>
       <div class="dashboard-hero-actions">
         <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 aria-label="Resume your active trip">
@@ -2693,6 +2697,14 @@ function globalMountDashboardView(canvasEl, props) {
   if (atActive) {
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan a new trip — your active trip will be discarded'); }
     if (isEl(resumeCta)) resumeCta.hidden = false;
+    // Show telemetry capsule + hydrate with shared AT hydrators.
+    var capsule = heroRoot.querySelector('.ha-telemetry-capsule');
+    if (capsule) {
+      capsule.hidden = false;
+      try { if (typeof window.atHydrateHeroWeather === 'function') window.atHydrateHeroWeather(capsule); } catch (_) {}
+      try { if (typeof window.atHydrateHeroTimer === 'function') window.atHydrateHeroTimer(capsule); } catch (_) {}
+      try { if (typeof window.atWireHeroWeather === 'function') window.atWireHeroWeather(capsule); } catch (_) {}
+    }
     _setWarn(true);
     window.globalClearDashboardStartHere();
   } else {
@@ -2701,6 +2713,9 @@ function globalMountDashboardView(canvasEl, props) {
     // use the same primary CTA. The greeting copy already differentiates.
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan new trip — opens Trip Designer'); }
     if (isEl(resumeCta)) resumeCta.hidden = true;
+    // Hide telemetry capsule when no active trip.
+    var capsuleOff = heroRoot.querySelector('.ha-telemetry-capsule');
+    if (capsuleOff) capsuleOff.hidden = true;
     _setWarn(false);
     window.globalArmDashboardStartHere();
   }
@@ -2818,30 +2833,25 @@ function globalMountDashboardView(canvasEl, props) {
           if (typeof window.globalShowConfirmDialogV2 === 'function') {
             var tripLabel = '';
             if (atDraft) {
-              var parts = [];
-              if (atDraft.activity) parts.push(atDraft.activity);
-              if (atDraft.origin) parts.push(atDraft.origin);
-              tripLabel = parts.join(' · ') || _dialogT('dashboard.dialog.newTrip.activeTrip', 'your active trip');
+              tripLabel = atDraft.origin || atDraft.originName || '';
+              if (!tripLabel) tripLabel = atDraft.activity || '';
+              if (!tripLabel) tripLabel = _dialogT('dashboard.dialog.newTrip.activeTrip', 'your active trip');
             } else {
               tripLabel = _dialogT('dashboard.dialog.newTrip.activeTrip', 'your active trip');
             }
-            var newTripTitle = '⚠️ ' + _dialogT('dashboard.dialog.newTrip.title', 'Start a new trip?');
+            var newTripTitle = _dialogT('dashboard.dialog.newTrip.title', 'Start a new trip?');
             var bodyTemplate = _dialogT(
               'dashboard.dialog.newTrip.body',
               'This will discard {trip}. Your progress, route, and plan for this trip will be lost. Continue anyway?'
             );
-            var tripNameHtml = '<strong style="color:#f59e0b;">' + tripLabel.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</strong>';
-            var bodyHtml = bodyTemplate.replace('{trip}', tripNameHtml);
-            window.globalShowConfirmDialogV2({
-              title: newTripTitle,
-              messageHtml: bodyHtml,
-              confirmLabel: _dialogT('dashboard.dialog.newTrip.continue', 'Continue anyway'),
-              cancelLabel: _dialogT('dashboard.dialog.newTrip.cancel', 'Cancel'),
-              onConfirm: function () { discardActiveTrip(); startNewTrip(); },
-              iconHtml: '⚠️',
-              confirmBtnBg: '#ef4444',
-              type: 'danger'
-            });
+            var bodyText = bodyTemplate.replace('{trip}', tripLabel);
+            window.globalShowConfirmDialogV2(
+              newTripTitle,
+              bodyText,
+              _dialogT('dashboard.dialog.newTrip.continue', 'Continue anyway'),
+              _dialogT('dashboard.dialog.newTrip.cancel', 'Cancel'),
+              function () { discardActiveTrip(); startNewTrip(); }
+            );
             return;
           }
         } catch (_) { /* fall through to direct start if dialog unavailable */ }

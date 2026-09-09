@@ -788,8 +788,8 @@ var AT_HERO_TEMPLATE = `
   <div class="ha-telemetry-capsule">
       <!-- Moon phase indicator: shown only during dark hours (sunset–sunrise).
            Displays a real moon-phase SVG glyph computed from LunarUtils. -->
-      <div class="ha-tel-moon" id="at-hero-moon" data-bind="at-hero-moon" aria-hidden="true" style="display:none;">
-        <svg class="moon-svg" viewBox="0 0 100 100" width="28" height="28">
+      <div class="ha-tel-moon" id="at-hero-moon" data-bind="at-hero-moon" style="display:none;" aria-label="Moon phase">
+        <svg class="moon-svg" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true">
           <defs>
             <clipPath id="moon-clip"><circle cx="50" cy="50" r="48"/></clipPath>
           </defs>
@@ -805,10 +805,10 @@ var AT_HERO_TEMPLATE = `
         <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
           <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
            <div class="wx-main">
-             <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag">Now</span> <span class="wx-temp-val">--°C</span></div>
-             <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
-            <div class="wx-warn" id="at-hero-wx-warn"></div>
-          </div>
+              <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag">Now</span> <span class="wx-temp-val">--°C</span></div>
+              <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
+             <div class="wx-warn" id="at-hero-wx-warn"></div>
+           </div>
         </div>
         <div class="wx-hilo">
           <span class="wx-hi" data-bind="at-header-wx-hi">--°</span>

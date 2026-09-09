@@ -294,10 +294,21 @@ function makeMockNode(canvas, fingerprint) {
     const tagEndIdx = html.indexOf('>', fpIdx);
     if (tagEndIdx !== -1) {
       const tagContent = html.substring(fpIdx, tagEndIdx);
+      // Capture name="value" and name='value' attributes.
       const re = /([a-z0-9-]+)=["']?([^"'\s>]+)["']?/gi;
       let match;
       while ((match = re.exec(tagContent)) !== null) {
         attrs[match[1].toLowerCase()] = match[2];
+      }
+      // Capture standalone boolean attributes (e.g. hidden, disabled).
+      // Split tag content by whitespace, find tokens that are bare words
+      // (no = sign) and aren't the tag name itself.
+      var tokens = tagContent.split(/\s+/);
+      for (var ti = 0; ti < tokens.length; ti++) {
+        var tok = tokens[ti].toLowerCase().replace(/["'<>]/g, '');
+        if (tok && tok.indexOf('=') === -1 && tok !== '' && !(tok in attrs) && /^[a-z0-9-]+$/.test(tok)) {
+          attrs[tok] = '';
+        }
       }
     }
   }
@@ -376,6 +387,12 @@ function makeMockNode(canvas, fingerprint) {
       this._patchAttr(name, value);
     },
     getAttribute(name) { return this._attrs[name] || null; },
+    // Reflect the HTML hidden attribute as a boolean property (browser convention).
+    get hidden() { return this._attrs['hidden'] === '' || this._attrs['hidden'] === 'true' || this._attrs['hidden'] === 'hidden'; },
+    set hidden(v) {
+      if (v) { this._attrs['hidden'] = ''; this._patchAttr('hidden', ''); }
+      else if ('hidden' in this._attrs) { delete this._attrs['hidden']; this._removeAttr('hidden'); }
+    },
     _patchText(v) {
       const html = canvas._innerHTML;
       const fpIdx = html.indexOf(this._fingerprint);
@@ -409,6 +426,18 @@ function makeMockNode(canvas, fingerprint) {
       } else {
         newOpeningTag = openingTag + ' ' + name + '="' + value + '"';
       }
+      canvas._innerHTML = html.substring(0, fpIdx) + newOpeningTag + html.substring(tagEndIdx);
+    },
+    _removeAttr(name) {
+      const html = canvas._innerHTML;
+      const fpIdx = html.indexOf(this._fingerprint);
+      if (fpIdx === -1) return;
+      const tagEndIdx = html.indexOf('>', fpIdx);
+      if (tagEndIdx === -1) return;
+      const openingTag = html.substring(fpIdx, tagEndIdx);
+      const dqRe = new RegExp('\\s*' + name + '\\s*=\\s*"[^"]*"');
+      const sqRe = new RegExp("\\s*" + name + "\\s*=\\s*'[^']*'");
+      let newOpeningTag = openingTag.replace(dqRe, '').replace(sqRe, '');
       canvas._innerHTML = html.substring(0, fpIdx) + newOpeningTag + html.substring(tagEndIdx);
     },
     // Mock classList for .contains() checks.

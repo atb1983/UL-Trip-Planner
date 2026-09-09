@@ -1742,6 +1742,21 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   margin-top: 12px;
 }
 
+/* Companion action row (Copy Day Log Summary + Export journal): keep the
+   two buttons side by side on one horizontal line even at narrow inspector
+   widths — same shared-row behavior as .jfe-actions. The export pill gets
+   flex:1 so both pills grow evenly instead of wrapping. */
+.jf-actions.jf-actions-row {
+  flex-wrap: nowrap;
+}
+
+.jf-actions-row .jf-btn,
+.jf-actions-row .jf-export-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+
 /* Canonical pill chrome for the journal action buttons: surface +
    accent treatment (like the shared .ul-cta system), compact enough to
    sit in a horizontal action row yet ≥44px tall for touch targets. */

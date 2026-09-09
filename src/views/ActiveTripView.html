@@ -5116,21 +5116,22 @@
   }
 
   /* Telemetry capsule — 2-column grid: weather cell (2 lines) | timer cell (2 lines) */
-  .ha-telemetry-capsule {
-    display: grid;
-    grid-template-columns: auto 1px auto;
-    align-items: center;
-    gap: 0;
-    grid-column: 3;
-    grid-row: 1 / 3;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    padding: 8px 14px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-    transition: all 0.2s ease;
-    position: relative;
-  }
+   .ha-telemetry-capsule {
+     display: grid;
+     grid-template-columns: auto 1px auto;
+     align-items: center;
+     gap: 0;
+     grid-column: 3;
+     grid-row: 1 / 3;
+     background: rgba(255, 255, 255, 0.05);
+     border: 1px solid rgba(255, 255, 255, 0.12);
+     border-radius: 12px;
+     padding: 8px 14px;
+     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+     transition: all 0.2s ease;
+     position: relative;
+     overflow: visible;
+   }
   /* Mockup v2 offline chip (📶 OFFLINE READY): green pulse pill shown
      only while the trip is LIVE (atHydrateHeroTimer toggles it). */
   .offline-chip {
@@ -5245,13 +5246,23 @@
     font-weight: 850;
     font-size: 16px;
     line-height: 1;
+    transition: color 0.3s ease;
   }
   @keyframes fc-now-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
   }
-  .ha-telemetry-capsule .ha-wx .wx-desc {
-    display: none;
+   .ha-telemetry-capsule .ha-wx .wx-desc {
+     display: none;
+  }
+  .ha-telemetry-capsule .ha-wx:hover .wx-desc,
+  .ha-telemetry-capsule .ha-wx:focus-visible .wx-desc {
+    display: block;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-2px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   /* Hi/lo row — line 2 of the weather cell */
   .wx-hilo {
@@ -5310,6 +5321,7 @@
     font-size: 13px;
     font-weight: 700;
     color: var(--text-primary, #f8fafc);
+    transition: color 0.3s ease;
   }
   /* Hero hazards */
   .ha-telemetry-capsule .ha-wx .wx-warn {
@@ -5331,6 +5343,13 @@
     max-width: 110px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  @media (max-width: 400px) {
+    .ha-telemetry-capsule #at-hero-wx-demo {
+      position: static;
+      margin-top: 6px;
+      max-width: none;
+    }
   }
 
   /* Hero weather block — mockup .trip-weather port: condition icon +

@@ -1,22 +1,10 @@
 
-Review serious hazards dialgo shows
-we lack of style or css and we repeat information. the title could be bold or accent so it is asier to read. and we should include the date and time of those hazards.  we need to take into account multiple days hazards too and display them in this dialog in a nicer way
-
-🌡️ Extreme heat 36°C · High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade. · High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.
-🥵 Hot day — up to 34°C · Stay hydrated, use sun protection, plan activity for cooler hours. · Stay hydrated, use sun protection, plan activity for cooler hours.
-🌬️ Strong winds 27 km/h · Wind-blocking layers recommended. Secure tent with extra stakes. · Wind-blocking layers recommended. Secure tent with extra stakes.
-🕷️ Tick season is active · Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass. · Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.
-
-id"at-hero-weather" we need to show now and max and min temp
-
-
 our openweather api should allow us to us Geocoding API, Air Pollution API, and Weather maps API - Current, Daily forecast for 16 days API
 
 weather map says api key required over the map.
 
 remove <article class="jcard expandable tint-11-red" id="sec-11" data-sec-key="hazards"><div class="jcard-head" role="button" tabindex="0" aria-expanded="true"><div class="jcard-head-left"><span class="sec-num">11</span><span class="icon">🚩</span><h3>Hazards Encountered</h3></div><span class="badge " id="jw-hazards-badge">Not set</span><span class="chevron" aria-hidden="true">▾</span></div><div class="jcard-body"><div class="jw-hazard-chips" id="jw-hazard-chips"><button type="button" class="jw-hazard-chip" data-hazard-preset="Lightning" aria-pressed="false"><span class="pill-emo" aria-hidden="true">⚡</span>Lightning</button><button type="button" class="jw-hazard-chip" data-hazard-preset="River crossing" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🌊</span>River crossing</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Ice &amp; snow" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🧊</span>Ice &amp; snow</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Rockfall" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🪨</span>Rockfall</button><button type="button" class="jw-hazard-chip" data-hazard-preset="High winds" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🌪️</span>High winds</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Heat" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🥵</span>Heat</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Exposure" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🧗</span>Exposure</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Wildlife" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🐍</span>Wildlife</button><button type="button" class="jw-hazard-chip" data-hazard-preset="No water" aria-pressed="false"><span class="pill-emo" aria-hidden="true">💧</span>No water</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Insects" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🦟</span>Insects</button></div><div id="jw-hazards-list"><div id="jw-hazards-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No hazards logged. Tap a chip above or add your own.</div></div><div class="jw-custom-moment-bar"><input type="text" id="custom-hazard-input" class="jw-custom-moment-input" placeholder="Hazard (e.g. lightning, river crossing, ice)..."><button type="button" id="custom-hazard-add-btn" class="jw-custom-moment-btn">+ Add</button></div></div><button type="button" class="note-toggle-btn" data-note="n11" title="Add note" aria-label="Add note">+</button><div class="note-drawer" id="n11"><textarea id="jw-hazards-notes" placeholder="Hazard details / how you handled it…"></textarea></div></article>
 
-put hte buttons side by side horizontally <div class="jf-actions"><button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy Day Log Summary</button><button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button></div>
 
 remove <button type="button" class="day-btn" data-day="add" aria-label="Add Day">+</button>
 
@@ -35,3 +23,10 @@ if today is 21:44 I click on :
 
       also we have the same issue here <button type="button" class="mn-next-apply" data-wt-apply="depart" data-wt-time="06:00" data-wt-day="D2 · Wed" data-wt-reason="Start window opens — beat the midday heat &amp; storms." aria-label="Apply Recommended depart 06:00">Apply</button> but I see Your startTue, Sep 8 at 21:45
 RecommendedTue, Sep 8 at 06:00
+
+
+
+
+
+
+

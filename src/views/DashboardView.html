@@ -389,6 +389,16 @@
     }
   }
 
+  .dashboard-hero-card .ha-telemetry-capsule {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .dashboard-hero-card .ha-telemetry-capsule[hidden] {
+    display: none;
+  }
+
   /* "START here" attention (plan state, no active trip): the primary Plan
      New Trip CTA glows amber for a few seconds after the hero renders —
      same pattern as the Trip Designer's Quick Presets gate hint. JS adds
