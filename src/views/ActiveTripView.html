@@ -5218,6 +5218,37 @@
     color: var(--text-primary, #f8fafc);
     line-height: 1;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .fc-hero-now-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 6px rgba(34,197,94,0.6);
+    animation: fc-now-pulse 2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .fc-hero-now-tag {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #94a3b8;
+    line-height: 1;
+  }
+  .wx-temp-val {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 16px;
+    line-height: 1;
+  }
+  @keyframes fc-now-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
   }
   .ha-telemetry-capsule .ha-wx .wx-desc {
     display: none;
@@ -5238,6 +5269,27 @@
   .wx-hilo .wx-lo {
     font-weight: 400;
     color: var(--text-secondary, #94a3b8);
+  }
+  /* Moon phase indicator — shown only during dark hours (sunset–sunrise) */
+  .ha-tel-moon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 0 8px;
+    border-right: 1px solid var(--border-subtle, rgba(255,255,255,0.1));
+    margin-right: 8px;
+  }
+  .ha-tel-moon .moon-svg {
+    filter: drop-shadow(0 0 4px rgba(226,232,240,0.3));
+  }
+  .ha-tel-moon .moon-label {
+    font-size: 7px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-tertiary, #94a3b8);
+    white-space: nowrap;
   }
   /* Timer cell — line 1 = sub label, line 2 = timer value */
   .ha-tel-timer {

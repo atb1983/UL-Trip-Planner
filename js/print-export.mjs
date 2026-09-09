@@ -186,6 +186,48 @@
     return m;
   }
 
+  function _weatherIcon(cond) {
+    var c = String(cond || '').toLowerCase();
+    if (/thunder|storm/.test(c)) return '⛈️';
+    if (/rain|drizzle|shower/.test(c)) return '🌧️';
+    if (/snow|sleet|blizzard|flur/.test(c)) return '❄️';
+    if (/fog|mist|haze|overcast/.test(c)) return '🌫️';
+    if (/cloud|partly/.test(c)) return '⛅';
+    if (/sun|clear|bright|fair/.test(c)) return '☀️';
+    if (/wind|gust/.test(c)) return '💨';
+    if (/night|dark/.test(c)) return '🌙';
+    return '🌤️';
+  }
+
+  function _gearCatIcon(cat) {
+    var c = String(cat || '').toLowerCase();
+    if (/sleep|bag|pad|pillow/.test(c)) return '🛏️';
+    if (/shelter|tent|tarp|hammock/.test(c)) return '⛺';
+    if (/pack|bag/.test(c)) return '🎒';
+    if (/cloth|apparel|jacket|pant/.test(c)) return '👕';
+    if (/food|cook|kitchen|stove/.test(c)) return '🍳';
+    if (/water|filter|hydration/.test(c)) return '💧';
+    if (/nav|map|compass|gps/.test(c)) return '🧭';
+    if (/light|headlamp|torch/.test(c)) return '🔦';
+    if (/first|aid|med|safety/.test(c)) return '🩹';
+    if (/tool|knife|repair/.test(c)) return '🔧';
+    return '📦';
+  }
+
+  function _activityIcon(act) {
+    var a = String(act || '').toLowerCase();
+    if (/hik|trek|walk/.test(a)) return '🥾';
+    if (/climb|mount|alp/.test(a)) return '🧗';
+    if (/camp/.test(a)) return '⛺';
+    if (/cicl|bike|cycl/.test(a)) return '🚴';
+    if (/run|trail/.test(a)) return '🏃';
+    if (/canoe|kayak|paddl/.test(a)) return '🛶';
+    if (/ski|snow/.test(a)) return '⛷️';
+    if (/fish/.test(a)) return '🎣';
+    if (/travel|trip|adventure/.test(a)) return '✈️';
+    return '🏔️';
+  }
+
   function _dateLabel(v) {
     if (!v) return '—';
     try {
@@ -195,99 +237,197 @@
     } catch (_) { return _esc(v); }
   }
 
+  function _statCardsHtml(m) {
+    var cards = [];
+    if (m.durationDays) cards.push({ ico: '📅', val: _esc(String(m.durationDays)) + (m.durationDays === 1 ? ' day' : ' days'), lbl: 'Duration' });
+    if (m.distance) cards.push({ ico: '📏', val: _fmtDistance(m.distance, true), lbl: 'Distance' });
+    if (m.ascent) cards.push({ ico: '⬆️', val: _fmtElevation(m.ascent), lbl: 'Elevation Gain' });
+    if (m.weight) cards.push({ ico: '🎒', val: _esc(String(m.weight)) + ' kg', lbl: 'Pack Weight' });
+    if (m.ulTarget) cards.push({ ico: '🎯', val: _esc(String(m.ulTarget)) + ' kg', lbl: 'UL Target' });
+    if (m.crew) cards.push({ ico: '👥', val: _esc(String(m.crew)), lbl: 'Crew' });
+    if (!cards.length) return '';
+    return '<div class="stat-row">' + cards.map(function (c) {
+      return '<div class="stat-card"><span class="stat-ico">' + c.ico + '</span><div class="stat-info"><span class="stat-val">' + c.val + '</span><span class="stat-lbl">' + c.lbl + '</span></div></div>';
+    }).join('') + '</div>';
+  }
+
   function _weatherRow(m) {
     var w = m.weather || {};
     var cur = w.current || w.now || {};
-    var rows = [];
-    function add(label, value) {
-      if (value === undefined || value === null || value === '') return;
-      rows.push('<tr><td class="lbl">' + label + '</td><td class="val">' + _esc(value) + '</td></tr>');
+    var cond = cur.condition || w.condition || cur.sky || '';
+    var wxIco = _weatherIcon(cond);
+    var items = [];
+    function addItem(ico, val, lbl) {
+      if (val === undefined || val === null || val === '') return;
+      items.push('<div class="wx-item"><span class="wx-ico">' + ico + '</span><div class="wx-info"><span class="wx-val">' + _esc(val) + '</span><span class="wx-lbl">' + lbl + '</span></div></div>');
     }
-    add('Condition', cur.condition || w.condition || cur.sky);
-    if (cur.temp !== undefined || cur.temp !== null) add('Temperature', cur.temp + (w.tempUnit || '°C'));
-    if (cur.hi !== undefined && cur.hi !== null) add('High / Low', cur.hi + '° / ' + (cur.lo != null ? cur.lo : '—') + '°');
-    else if (cur.lo !== undefined && cur.lo !== null) add('Low', cur.lo + '°');
-    if (cur.wind !== undefined || w.wind !== undefined) add('Wind', (cur.wind != null ? cur.wind : w.wind) + ' km/h');
-    if (cur.rain !== undefined || w.rain !== undefined) add('Rain chance', (cur.rain != null ? cur.rain : w.rain) + '%');
-    if (m.location && m.location !== '—') add('Location', m.location);
-    return rows.length ? '<table class="kv">' + rows.join('') + '</table>' : '';
+    if (cond) addItem(wxIco, cond, 'Condition');
+    if (cur.temp !== undefined || cur.temp !== null) addItem('🌡️', cur.temp + (w.tempUnit || '°C'), 'Temperature');
+    if (cur.hi !== undefined && cur.hi !== null) addItem('🔺', cur.hi + '°', 'High');
+    if (cur.lo !== undefined && cur.lo !== null) addItem('🔻', cur.lo + '°', 'Low');
+    if (cur.wind !== undefined || w.wind !== undefined) addItem('💨', (cur.wind != null ? cur.wind : w.wind) + ' km/h', 'Wind');
+    if (cur.rain !== undefined || w.rain !== undefined) addItem('🌧️', (cur.rain != null ? cur.rain : w.rain) + '%', 'Rain chance');
+    if (m.location && m.location !== '—') addItem('📍', m.location, 'Location');
+    return items.length ? '<div class="weather-card"><div class="weather-grid">' + items.join('') + '</div></div>' : '';
   }
 
   function _renderGear(items) {
     if (!items || items.length === 0) return '';
     var grouped = {};
+    var totalWeight = 0;
     items.forEach(function (it) {
       var cat = (it && (it.category || it.categoryType || 'other')) || 'other';
       if (!grouped[cat]) grouped[cat] = [];
       grouped[cat].push(it);
+      if (it && it.weight != null) totalWeight += it.weight;
     });
     var cats = Object.keys(grouped);
-    return '<table class="gear">' + cats.map(function (cat) {
-      var rows = grouped[cat].map(function (it) {
-        var worn = it.isWorn ? ' <span class="tag">worn</span>' : '';
-        var consumable = it.isConsumable ? ' <span class="tag">cons</span>' : '';
+    var html = '<div class="gear-wrap"><table class="gear">' + cats.map(function (cat) {
+      var catRows = grouped[cat].map(function (it) {
+        var worn = it.isWorn ? ' <span class="gear-tag worn">worn</span>' : '';
+        var consumable = it.isConsumable ? ' <span class="gear-tag cons">cons</span>' : '';
         var wt = it.weight != null ? it.weight.toFixed(2) + ' kg' : '';
         return '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + worn + consumable +
           '</td><td class="gear-wt">' + _esc(wt) + '</td></tr>';
       }).join('');
-      return '<tr class="cat" colspan="2"><td colspan="2">' + _esc(cat) + '</td></tr>' + rows;
+      return '<tr class="cat"><td colspan="2">' + _gearCatIcon(cat) + ' ' + _esc(cat) + '</td></tr>' + catRows;
     }).join('') + '</table>';
+    html += '<div class="gear-total"><span>Total Weight</span><span>' + totalWeight.toFixed(2) + ' kg</span></div></div>';
+    return html;
   }
 
   function _renderNarrative(m) {
     var blocks = [];
-    if (m.overallReflection) blocks.push('<div class="narr"><h3>Reflection</h3><p>' + _esc(m.overallReflection) + '</p></div>');
+    if (m.overallReflection) {
+      blocks.push('<div class="narr"><h3>📝 Reflection</h3><p>' + _esc(m.overallReflection) + '</p></div>');
+    }
     var ratings = [];
-    if (m.tripVibe) ratings.push(['Vibe', m.tripVibe]);
-    if (m.comfort) ratings.push(['Comfort', m.comfort]);
-    if (m.gearRating) ratings.push(['Gear', m.gearRating]);
-    if (m.terrainRating) ratings.push(['Terrain', m.terrainRating]);
-    if (m.navRating) ratings.push(['Navigation', m.navRating]);
+    if (m.tripVibe) ratings.push({ ico: '✨', lbl: 'Vibe', val: m.tripVibe });
+    if (m.comfort) ratings.push({ ico: '😴', lbl: 'Comfort', val: m.comfort });
+    if (m.gearRating) ratings.push({ ico: '🎒', lbl: 'Gear', val: m.gearRating });
+    if (m.terrainRating) ratings.push({ ico: '⛰️', lbl: 'Terrain', val: m.terrainRating });
+    if (m.navRating) ratings.push({ ico: '🧭', lbl: 'Navigation', val: m.navRating });
     if (ratings.length) {
-      blocks.push('<table class="kv">' + ratings.map(function (r) {
-        return '<tr><td class="lbl">' + _esc(r[0]) + '</td><td class="val">' + _esc(r[1]) + '</td></tr>';
-      }).join('') + '</table>');
+      blocks.push('<div class="ratings-grid">' + ratings.map(function (r) {
+        return '<div class="rating-card"><div class="rat-ico">' + r.ico + '</div><div class="rat-lbl">' + _esc(r.lbl) + '</div><div class="rat-val">' + _esc(r.val) + '</div></div>';
+      }).join('') + '</div>');
     }
     return blocks.join('');
   }
 
   function _buildStyles() {
     return [
-      '@page { margin: 14mm 16mm; }',
-      'body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1a202c; margin: 0; line-height: 1.5; font-size: 13px; }',
-      '.report { max-width: 900px; margin: 0 auto; }',
-      '.hero { border-radius: 14px; overflow: hidden; color: #fff; background: linear-gradient(140deg,#0f172a 0%,#1e293b 60%,#164e63 100%); padding: 28px 30px; margin-bottom: 22px; }',
-      '.hero h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.3px; line-height: 1.2; }',
-      '.hero .meta { font-size: 12px; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.6px; color:#cbd5e1; }',
-      '.hero .score { margin-top: 14px; }',
-      '.hero .score b { font-size: 30px; color:#7dd3fc; }',
-      '.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }',
-      '.chip { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); padding: 6px 12px; border-radius: 999px; font-size: 12px; }',
-      '.section { margin-top: 26px; }',
-      '.section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; color: #0f766e; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; margin: 0 0 12px; }',
+      '@page { margin: 12mm 14mm; }',
+      '* { box-sizing: border-box; }',
+      'body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; margin: 0; line-height: 1.55; font-size: 12.5px; background: #f8fafc; }',
+      '.report { max-width: 860px; margin: 0 auto; padding: 20px; }',
+
+      /* ── Hero ── */
+      '.hero { position: relative; border-radius: 18px; overflow: hidden; color: #fff; background: linear-gradient(135deg, #0f172a 0%, #1e293b 40%, #134e4a 75%, #0f766e 100%); padding: 32px 34px 28px; margin-bottom: 24px; box-shadow: 0 12px 40px rgba(15,23,42,0.35); }',
+      '.hero::before { content: ""; position: absolute; top: -60px; right: -60px; width: 200px; height: 200px; background: radial-gradient(circle, rgba(20,184,166,0.25) 0%, transparent 70%); border-radius: 50%; }',
+      '.hero::after { content: ""; position: absolute; bottom: -40px; left: 30%; width: 160px; height: 160px; background: radial-gradient(circle, rgba(125,211,252,0.15) 0%, transparent 70%); border-radius: 50%; }',
+      '.hero-activity { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-radius: 999px; padding: 4px 12px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #5eead4; margin-bottom: 12px; }',
+      '.hero h1 { margin: 0 0 8px; font-size: 28px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.15; text-shadow: 0 2px 8px rgba(0,0,0,0.3); position: relative; z-index: 1; }',
+      '.hero .meta { font-size: 11px; opacity: 0.8; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; position: relative; z-index: 1; }',
+      '.hero .meta span { margin: 0 6px; }',
+      '.hero-desc { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: #e2e8f0; max-width: 68ch; white-space: pre-wrap; position: relative; z-index: 1; }',
+
+      /* ── Score badge ── */
+      '.score-badge { display: inline-flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.1); border: 2px solid rgba(125,211,252,0.4); border-radius: 14px; padding: 10px 18px; margin-top: 16px; position: relative; z-index: 1; }',
+      '.score-badge .score-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; margin-bottom: 2px; }',
+      '.score-badge .score-val { font-size: 32px; font-weight: 800; color: #7dd3fc; line-height: 1; }',
+      '.score-badge .score-max { font-size: 13px; color: #64748b; margin-left: 2px; }',
+
+      /* ── Stat cards ── */
+      '.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 18px; position: relative; z-index: 1; }',
+      '.stat-card { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 8px 12px; }',
+      '.stat-card .stat-ico { font-size: 18px; line-height: 1; }',
+      '.stat-card .stat-info { display: flex; flex-direction: column; }',
+      '.stat-card .stat-val { font-size: 14px; font-weight: 800; color: #f1f5f9; line-height: 1.2; }',
+      '.stat-card .stat-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: #94a3b8; }',
+
+      /* ── Chips ── */
+      '.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; position: relative; z-index: 1; }',
+      '.chip { display: inline-flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #e2e8f0; }',
+
+      /* ── Tags ── */
+      '.tagrow { margin-top: 10px; position: relative; z-index: 1; }',
+      '.tag { display: inline-block; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; background: rgba(20,184,166,0.2); color: #5eead4; border: 1px solid rgba(20,184,166,0.3); border-radius: 6px; padding: 2px 8px; margin: 2px 3px; }',
+
+      /* ── Photo ── */
+      '.report-photo { display: block; border-radius: 12px; margin: 0 0 8px; max-width: 100%; max-height: 240px; height: auto; object-fit: cover; border: 2px solid rgba(255,255,255,0.15); box-shadow: 0 6px 20px rgba(0,0,0,0.25); position: relative; z-index: 1; }',
+      '.report-photo-url { font-size: 10px; color: #94a3b8; margin-bottom: 12px; position: relative; z-index: 1; }',
+      '.report-photo-url a { color: #7dd3fc; text-decoration: none; }',
+      '.report-photo-url a:hover { text-decoration: underline; }',
+
+      /* ── Sections ── */
+      '.section { margin-top: 28px; page-break-inside: avoid; }',
+      '.section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0; }',
+      '.section-head .sec-ico { font-size: 18px; line-height: 1; }',
+      '.section-head h2 { margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #0f766e; }',
+      '.section-head .sec-count { font-size: 10px; font-weight: 700; color: #94a3b8; background: #f1f5f9; border-radius: 999px; padding: 2px 8px; margin-left: auto; }',
+
+      /* ── Weather card ── */
+      '.weather-card { background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 1px solid #bae6fd; border-radius: 12px; padding: 14px 16px; }',
+      '.weather-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }',
+      '.wx-item { display: flex; align-items: center; gap: 8px; }',
+      '.wx-item .wx-ico { font-size: 20px; }',
+      '.wx-item .wx-info { display: flex; flex-direction: column; }',
+      '.wx-item .wx-val { font-size: 14px; font-weight: 700; color: #0c4a6e; }',
+      '.wx-item .wx-lbl { font-size: 10px; color: #0369a1; }',
+
+      /* ── Key-value table ── */
       'table.kv { width: 100%; border-collapse: collapse; }',
-      'table.kv td { padding: 6px 8px; border-bottom: 1px solid #eef2f7; font-size: 13px; }',
+      'table.kv td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; }',
       'table.kv td.lbl { color: #64748b; font-weight: 600; width: 38%; vertical-align: top; }',
-      'table.kv td.val { font-weight: 700; text-align: right; }',
+      'table.kv td.val { font-weight: 700; text-align: right; color: #1e293b; }',
+
+      /* ── Gear table ── */
+      '.gear-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }',
       'table.gear { width: 100%; border-collapse: collapse; }',
-      'table.gear tr.cat { background: #f1f5f9; }',
-      'table.gear tr.cat td { font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 0.6px; color: #475569; padding: 7px 8px; }',
-      'table.gear td { padding: 5px 8px; border-bottom: 1px solid #eef2f7; font-size: 12.5px; }',
-      'table.gear td.gear-wt { text-align: right; font-family: ui-monospace, Menlo, monospace; color: #64748b; }',
-      '.tag { font-size: 9px; text-transform: uppercase; letter-spacing: 0.4px; background: #eef2ff; color: #4338ca; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }',
-      '.tagrow { margin-top: 8px; }',
-      '.report-photo { border-radius: 10px; margin: 0 0 12px; max-width: 100%; max-height: 220px; height: auto; object-fit: cover; border: 1px solid rgba(255,255,255,0.18); }',
-      '.report-photo-url { font-size: 10.5px; color: #94a3b8; word-break: break-all; margin: 4px 0 0; }',
-      '.report-photo-url a { color: #7dd3fc; }',
-      '.report-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: #e2e8f0; max-width: 72ch; white-space: pre-wrap; }',
-      '.pitchblock { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.32); }',
-      '.pitchblock .pitch-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #6ee7b7; font-weight: 800; margin-bottom: 6px; }',
-      '.pitchblock table.kv td { border-bottom-color: rgba(255,255,255,0.08); }',
-      '.pitchblock table.kv td.lbl { color: #a5b4fc; }',
-      '.pitchblock table.kv td.val { color: #f1f5f9; }',
-      '.narr p { background: #f8fafc; border-left: 4px solid #0f766e; padding: 12px 14px; border-radius: 0 8px 8px 0; margin: 0; font-style: italic; color: #334155; }',
-      '@media print { .no-print { display: none !important; } }',
-      '.notice { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: 10px; padding: 10px 14px; font-size: 12px; margin-bottom: 20px; }'
+      'table.gear tr.cat { background: linear-gradient(90deg, #f0fdf4 0%, #f8fafc 100%); }',
+      'table.gear tr.cat td { font-weight: 800; text-transform: uppercase; font-size: 10px; letter-spacing: 0.7px; color: #047857; padding: 8px 12px; border-bottom: 2px solid #d1fae5; }',
+      'table.gear td { padding: 7px 12px; border-bottom: 1px solid #f1f5f9; font-size: 12px; }',
+      'table.gear td.gear-cell { color: #334155; }',
+      'table.gear td.gear-wt { text-align: right; font-family: ui-monospace, Menlo, monospace; font-weight: 600; color: #64748b; font-size: 11px; }',
+      'table.gear tr:last-child td { border-bottom: none; }',
+      '.gear-tag { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; background: #dbeafe; color: #1d4ed8; border-radius: 4px; padding: 1px 5px; margin-left: 5px; vertical-align: middle; }',
+      '.gear-tag.worn { background: #fef3c7; color: #92400e; }',
+      '.gear-tag.cons { background: #ede9fe; color: #6d28d9; }',
+      '.gear-total { display: flex; justify-content: space-between; padding: 10px 12px; background: #f8fafc; border-top: 2px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #475569; }',
+
+      /* ── Narrative / journal ── */
+      '.narr { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; }',
+      '.narr h3 { margin: 0 0 10px; font-size: 12px; font-weight: 700; color: #0f766e; text-transform: uppercase; letter-spacing: 0.6px; }',
+      '.narr p { background: linear-gradient(90deg, #f0fdfa 0%, #f8fafc 100%); border-left: 4px solid #14b8a6; padding: 12px 14px; border-radius: 0 10px 10px 0; margin: 0 0 10px; font-style: italic; color: #334155; line-height: 1.6; }',
+      '.ratings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }',
+      '.rating-card { display: flex; flex-direction: column; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 8px; text-align: center; }',
+      '.rating-card .rat-ico { font-size: 20px; margin-bottom: 4px; }',
+      '.rating-card .rat-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; }',
+      '.rating-card .rat-val { font-size: 13px; font-weight: 800; color: #0f766e; margin-top: 2px; }',
+
+      /* ── Pitch block ── */
+      '.pitchblock { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%); border: 1px solid #a7f3d0; }',
+      '.pitchblock .pitch-title { display: flex; align-items: center; gap: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #047857; font-weight: 800; margin-bottom: 8px; }',
+      '.pitchblock table.kv td { border-bottom-color: rgba(16,185,129,0.12); }',
+      '.pitchblock table.kv td.lbl { color: #059669; }',
+      '.pitchblock table.kv td.val { color: #065f46; }',
+
+      /* ── Footer ── */
+      '.report-footer { margin-top: 32px; padding-top: 16px; border-top: 2px solid #e2e8f0; text-align: center; font-size: 10px; color: #94a3b8; }',
+      '.report-footer .footer-brand { font-weight: 800; color: #0f766e; }',
+
+      /* ── Notice ── */
+      '.notice { background: linear-gradient(135deg, #fef3c7 0%, #fef9c3 100%); border: 1px solid #fbbf24; color: #92400e; border-radius: 12px; padding: 12px 16px; font-size: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }',
+      '.notice b { color: #78350f; }',
+
+      '@media print {',
+      '  .no-print { display: none !important; }',
+      '  body { background: #fff; }',
+      '  .report { padding: 0; }',
+      '  .hero { box-shadow: none; }',
+      '  .hero::before, .hero::after { display: none; }',
+      '}'
     ].join('\n');
   }
 
@@ -321,75 +461,62 @@
     var weatherHtml = _weatherRow(m);
     var narrativeHtml = hasJournal ? _renderNarrative(m) : '';
 
-    // Trip header extras (user request): cover photo (validated http(s) URL,
-    // rendered as <img> + the URL), description, tags, and the pitch & camp
-    // comfort snapshot — mirroring what buildJournalHtml already renders so
-    // the trip report carries everything the user entered. All user-derived
-    // values are escaped.
     var heroPhoto = '';
     var heroPhotoUrl = _safeHttpUrl(m.photoUrl);
     if (heroPhotoUrl) {
       heroPhoto = '<img class="report-photo" src="' + _esc(heroPhotoUrl) + '" alt="' + _esc(m.title) + '" />' +
-        '<div class="report-photo-url">' + _gt('print.journal.cover', 'Cover photo') + ': <a href="' + _esc(heroPhotoUrl) + '" rel="noopener noreferrer" target="_blank">' + _esc(heroPhotoUrl) + '</a></div>';
+        '<div class="report-photo-url"><a href="' + _esc(heroPhotoUrl) + '" rel="noopener noreferrer" target="_blank">📷 View cover photo</a></div>';
     }
-    var heroDesc = (m.desc && String(m.desc).trim()) ? '<div class="report-desc">' + _esc(String(m.desc)) + '</div>' : '';
+    var heroDesc = (m.desc && String(m.desc).trim()) ? '<div class="hero-desc">' + _esc(String(m.desc)) + '</div>' : '';
     var heroTags = '';
     if (Array.isArray(m.tags) && m.tags.length) {
-      heroTags = '<div class="tagrow" style="margin-top:10px;">' + m.tags.map(function (t) {
+      heroTags = '<div class="tagrow">' + m.tags.map(function (t) {
         return '<span class="tag">#' + _esc(String(t)) + '</span>';
       }).join(' ') + '</div>';
     }
     var heroPitch = _pitchBlockHtml(m.pitch);
 
-    // Raster area map when the shared renderer produced an image (trip records
-    // that carry waypoints/route coords). mapDataUrl is only ever produced by
-    // mapLeaflet.renderPdfMapImage, so it's a validated data: URL — never
-    // interpolates user input.
     var mapHtml = (mapDataUrl && /^data:image\/png;base64,/.test(mapDataUrl))
-      ? '<div class="section"><h2>' + _gt('print.map.title', 'Route Area Map') + '</h2>' +
-        '<img src="' + mapDataUrl + '" alt="' + _gt('print.map.alt', 'Route area map') + '" style="width:100%;height:auto;border:1px solid #cbd5e1;border-radius:8px;"/></div>'
+      ? '<div class="section"><div class="section-head"><span class="sec-ico">🗺️</span><h2>' + _gt('print.map.title', 'Route Area Map') + '</h2></div>' +
+        '<img src="' + mapDataUrl + '" alt="' + _gt('print.map.alt', 'Route area map') + '" style="width:100%;height:auto;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.1);"/></div>'
       : '';
+
+    var statCards = _statCardsHtml(m);
     var sections = mapHtml;
-    if (weatherHtml) sections += '<div class="section"><h2>Conditions</h2>' + weatherHtml + '</div>';
-    if (narrativeHtml) sections += '<div class="section"><h2>Journal</h2>' + narrativeHtml + '</div>';
-    if (gearHtml) sections += '<div class="section"><h2>Gear Checklist (' + m.gear.length + ')</h2>' + gearHtml + '</div>';
-    // Plugin pages (user request 2026-09): the trip summary export composes
-    // the summary stats page plus ONE page per plugin that was used during
-    // the trip (journal, gear pack, pitch). Each page reuses the SAME
-    // renderer as that plugin's own export so every plugin has a single
-    // source of truth for its PDF. Sections start on a fresh page.
+    if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🌤️</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
+    if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
+    if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';
     if (Array.isArray(pluginSections)) {
       for (var ps = 0; ps < pluginSections.length; ps++) {
         var sec = pluginSections[ps];
         if (!sec || !sec.html) continue;
         sections += '<div class="section plugin-page" style="page-break-before:always;">' +
-          (sec.title ? '<h2>' + _esc(sec.title) + '</h2>' : '') +
+          (sec.title ? '<div class="section-head"><h2>' + _esc(sec.title) + '</h2></div>' : '') +
           sec.html +
           '</div>';
       }
     }
+
+    var activityIco = _activityIcon(m.activity);
+
     return [
       '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
       '<title>' + title + '</title>',
       '<style>' + _buildStyles() + '</style>',
-      // NB: the `\/` escapes keep the literal closing-tag substrings out of
-      // the source text — the SOT config inliner injects script blocks at the
-      // FIRST closing head/body tag occurrence, and this template lives inside
-      // the module block which precedes the document's real closing head tag.
-      // A literal tag here would split the module script (runtime value is
-      // unchanged: `\/` is just `/`).
       '<\/head><body>',
       '<div class="report">',
-      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="notice no-print">📸 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero">',
       heroPhoto,
-      '<div class="meta">' + (metaParts.join(' &nbsp;•&nbsp; ')) + '</div>',
+      '<div class="hero-activity">' + activityIco + ' ' + activityLabel + '</div>',
+      '<div class="meta">' + (metaParts.join(' <span>•</span> ')) + '</div>',
       '<h1>' + title + '</h1>',
       heroDesc, heroTags, heroPitch,
-      (m.score != null ? '<div class="score">Trip Score <b>' + _esc(String(m.score)) + '</b>/100</div>' : ''),
-      (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : ''),
+      (m.score != null ? '<div class="score-badge"><div class="score-label">Trip Score</div><div><span class="score-val">' + _esc(String(m.score)) + '</span><span class="score-max">/100</span></div></div>' : ''),
+      statCards,
       '</div>',
       sections || '<p>No trip data available to render. Resolve data before exporting.</p>',
+      '<div class="report-footer"><span class="footer-brand">UL Trip Planner</span> • Generated ' + _dateLabel(new Date()) + '</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -516,25 +643,24 @@
   // ─────────────────────────────────────────────────────────────────────
   function _journalStyles() {
     return _buildStyles() + '\n' + [
-      '.dayblock { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin: 0 0 18px; page-break-inside: auto; }',
-      '.dayblock h2 { margin: 0 0 2px; color: #0f172a; }',
+      '.dayblock { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin: 0 0 18px; page-break-inside: auto; background: #fff; }',
+      '.dayblock h2 { margin: 0 0 2px; color: #0f172a; display: flex; align-items: center; gap: 6px; }',
+      '.dayblock h2::before { content: "📅"; }',
       '.day-meta { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; margin-bottom: 10px; }',
       '.moment-list { list-style: none; margin: 4px 0 0; padding: 0; }',
-      '.moment-list li { padding: 3px 0; border-bottom: 1px dashed #eef2f7; font-size: 12.5px; color: #1e293b; }',
-      '.day-note { margin: 10px 0 0; padding: 10px 14px; background: #f8fafc; border-left: 4px solid #0f766e; border-radius: 0 8px 8px 0; font-size: 12.5px; color: #334155; white-space: pre-wrap; }',
-      '.day-note-sub { border-left-color: #0284c7; font-size: 12px; margin-top: 6px; }',
+      '.moment-list li { padding: 4px 0; border-bottom: 1px dashed #eef2f7; font-size: 12.5px; color: #1e293b; display: flex; align-items: center; gap: 6px; }',
+      '.day-note { margin: 10px 0 0; padding: 10px 14px; background: #f0fdfa; border-left: 4px solid #14b8a6; border-radius: 0 10px 10px 0; font-size: 12.5px; color: #334155; white-space: pre-wrap; }',
+      '.day-note-sub { border-left-color: #0ea5e9; font-size: 12px; margin-top: 6px; background: #f0f9ff; }',
       '.tagrow { margin-top: 8px; }',
-      // Trip header extras (user request): the PDF header carries the real
-      // trip name, description, cover photo link, tags and pitch snapshot.
-      '.report-photo { border-radius: 10px; margin: 0 0 12px; max-width: 100%; max-height: 220px; height: auto; object-fit: cover; border: 1px solid rgba(255,255,255,0.18); }',
+      '.report-photo { display: block; border-radius: 12px; margin: 0 0 14px; max-width: 100%; max-height: 240px; height: auto; object-fit: cover; border: 2px solid rgba(255,255,255,0.15); box-shadow: 0 6px 20px rgba(0,0,0,0.25); }',
       '.report-photo-url { font-size: 10.5px; color: #94a3b8; word-break: break-all; margin: 4px 0 0; }',
       '.report-photo-url a { color: #7dd3fc; }',
-      '.report-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: #e2e8f0; max-width: 72ch; white-space: pre-wrap; }',
-      '.pitchblock { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.32); }',
-      '.pitchblock .pitch-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #6ee7b7; font-weight: 800; margin-bottom: 6px; }',
-      '.pitchblock table.kv td { border-bottom-color: rgba(255,255,255,0.08); }',
-      '.pitchblock table.kv td.lbl { color: #a5b4fc; }',
-      '.pitchblock table.kv td.val { color: #f1f5f9; }'
+      '.hero-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: #e2e8f0; max-width: 68ch; white-space: pre-wrap; }',
+      '.pitchblock { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%); border: 1px solid #a7f3d0; }',
+      '.pitchblock .pitch-title { display: flex; align-items: center; gap: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #047857; font-weight: 800; margin-bottom: 8px; }',
+      '.pitchblock table.kv td { border-bottom-color: rgba(16,185,129,0.12); }',
+      '.pitchblock table.kv td.lbl { color: #059669; }',
+      '.pitchblock table.kv td.val { color: #065f46; }'
     ].join('\n');
   }
 
@@ -564,23 +690,23 @@
     });
     var rows = '';
     Object.keys(grouped).forEach(function (cat) {
-      rows += '<tr class="cat"><td colspan="2">' + _esc(cat) + '</td></tr>';
+      rows += '<tr class="cat"><td colspan="2">' + _gearCatIcon(cat) + ' ' + _esc(cat) + '</td></tr>';
       grouped[cat].forEach(function (it) {
         var tags = '';
-        if (it.isWorn) tags += ' <span class="tag">worn</span>';
-        if (it.isConsumable) tags += ' <span class="tag">cons</span>';
-        if (it.isPacked === false) tags += ' <span class="tag">not packed</span>';
+        if (it.isWorn) tags += ' <span class="gear-tag worn">worn</span>';
+        if (it.isConsumable) tags += ' <span class="gear-tag cons">cons</span>';
+        if (it.isPacked === false) tags += ' <span class="gear-tag">not packed</span>';
         var wt = Number(it.weight) || 0;
         rows += '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + tags +
           '</td><td class="gear-wt">' + _esc(wt ? wt.toFixed(2) + ' kg' : '') + '</td></tr>';
       });
     });
-    return '<div class="chips" style="margin-bottom:12px;">' +
-      '<span class="chip">🎒 ' + _esc(totalG ? totalG.toFixed(2) + ' kg' : '—') + '</span>' +
-      (wornG > 0 ? '<span class="chip">worn ' + _esc(wornG.toFixed(2)) + ' kg</span>' : '') +
-      '<span class="chip">' + gear.length + ' items</span>' +
+    return '<div class="stat-row" style="margin-bottom:14px;">' +
+      '<div class="stat-card" style="background:#f0fdf4;border-color:#bbf7d0;"><span class="stat-ico">🎒</span><div class="stat-info"><span class="stat-val" style="color:#065f46;">' + _esc(totalG ? totalG.toFixed(2) + ' kg' : '—') + '</span><span class="stat-lbl" style="color:#047857;">Total Weight</span></div></div>' +
+      (wornG > 0 ? '<div class="stat-card" style="background:#fef3c7;border-color:#fde68a;"><span class="stat-ico">👕</span><div class="stat-info"><span class="stat-val" style="color:#92400e;">' + _esc(wornG.toFixed(2)) + ' kg</span><span class="stat-lbl" style="color:#b45309;">Worn Weight</span></div></div>' : '') +
+      '<div class="stat-card" style="background:#eff6ff;border-color:#bfdbfe;"><span class="stat-ico">📦</span><div class="stat-info"><span class="stat-val" style="color:#1e40af;">' + gear.length + '</span><span class="stat-lbl" style="color:#2563eb;">Items</span></div></div>' +
       '</div>' +
-      '<table class="gear">' + rows + '</table>';
+      '<div class="gear-wrap"><table class="gear">' + rows + '</table></div>';
   }
 
   // Pitch guide page body: score + best camp/depart + weather factors.
@@ -628,16 +754,16 @@
     var photoUrl = _safeHttpUrl(j.photo);
     if (photoUrl) {
       heroPhoto = '<img class="report-photo" src="' + _esc(photoUrl) + '" alt="' + _esc(j.tripName || 'Trip cover photo') + '" />' +
-        '<div class="report-photo-url">' + _gt('print.journal.cover', 'Cover photo') + ': <a href="' + _esc(photoUrl) + '" rel="noopener noreferrer" target="_blank">' + _esc(photoUrl) + '</a></div>';
+        '<div class="report-photo-url"><a href="' + _esc(photoUrl) + '" rel="noopener noreferrer" target="_blank">📷 View cover photo</a></div>';
     }
     return heroPhoto;
   }
   function _journalHeroAfterTitleHtml(j) {
     j = j || {};
-    var heroDesc = (j.desc && String(j.desc).trim()) ? '<div class="report-desc">' + _esc(String(j.desc)) + '</div>' : '';
+    var heroDesc = (j.desc && String(j.desc).trim()) ? '<div class="hero-desc">' + _esc(String(j.desc)) + '</div>' : '';
     var heroTags = '';
     if (Array.isArray(j.tags) && j.tags.length) {
-      heroTags = '<div class="tagrow" style="margin-top:10px;">' + j.tags.map(function (t) {
+      heroTags = '<div class="tagrow">' + j.tags.map(function (t) {
         return '<span class="tag">#' + _esc(String(t)) + '</span>';
       }).join(' ') + '</div>';
     }
@@ -654,8 +780,8 @@
     if (p.camp) pitchRows.push(['Best camp', String(p.camp)]);
     if (p.wind != null) pitchRows.push(['Wind', String(p.wind) + ' km/h']);
     if (p.rain != null) pitchRows.push(['Rain', String(p.rain) + '%']);
-    if (p.temp != null) pitchRows.push(['Temp', String(p.temp) + '\u00B0C']);
-    return '<div class="pitchblock"><div class="pitch-title">\u26FA Pitch &amp; Camp Comfort</div>' +
+    if (p.temp != null) pitchRows.push(['Temperature', String(p.temp) + '\u00B0C']);
+    return '<div class="pitchblock"><div class="pitch-title">⛺ Pitch &amp; Camp Comfort</div>' +
       '<table class="kv">' + pitchRows.map(function (r) {
         return '<tr><td class="lbl">' + _esc(String(r[0])) + '</td><td class="val">' + _esc(String(r[1])) + '</td></tr>';
       }).join('') + '</table></div>';
@@ -681,7 +807,7 @@
       if (day && Array.isArray(day.moments) && day.moments.length) {
         momentsHtml = '<ul class="moment-list">' + day.moments.map(function (m) {
           var t = m && m.text ? String(m.text) : '';
-          var tm = m && m.time ? ' <span class="tag">' + _esc(String(m.time)) + '</span>' : '';
+          var tm = m && m.time ? ' <span class="gear-tag">' + _esc(String(m.time)) + '</span>' : '';
           return '<li>' + _esc((m && m.icon) || '📍') + ' ' + _esc(t) + tm + '</li>';
         }).join('') + '</ul>';
       }
@@ -723,9 +849,10 @@
       '<style>' + _journalStyles() + '</style>',
       '<\/head><body>',
       '<div class="report">',
-      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="notice no-print">📝 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero">',
       _journalHeroPhotoHtml(j),
+      '<div class="hero-activity">📝 Journal</div>',
       (sub ? '<div class="meta">' + sub + '</div>' : '<div class="meta">' + _gt('print.journal.sub', 'JOURNAL') + '</div>'),
       '<h1>' + title + '</h1>',
       _journalHeroAfterTitleHtml(j),
@@ -772,9 +899,10 @@
       '<style>' + _buildStyles() + '</style>',
       '<\/head><body>',
       '<div class="report">',
-      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
-      '<div class="hero"><div class="meta">GEAR PACK</div><h1>Gear Pack</h1></div>',
+      '<div class="notice no-print">🎒 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">🎒 Gear Pack</div><div class="meta">GEAR CHECKLIST</div><h1>Gear Pack</h1></div>',
       body || '<p>No gear packed to export yet.</p>',
+      '<div class="report-footer"><span class="footer-brand">UL Trip Planner</span> • Gear Pack Export</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -805,9 +933,10 @@
       '<style>' + _buildStyles() + '</style>',
       '<\/head><body>',
       '<div class="report">',
-      '<div class="notice no-print">This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
-      '<div class="hero"><div class="meta">PITCH GUIDE</div><h1>Pitch &amp; Camp Comfort</h1></div>',
+      '<div class="notice no-print">⛺ This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">⛺ Pitch Guide</div><div class="meta">CAMP COMFORT</div><h1>Pitch &amp; Camp Comfort</h1></div>',
       body || '<p>No pitch snapshot to export yet.</p>',
+      '<div class="report-footer"><span class="footer-brand">UL Trip Planner</span> • Pitch Guide Export</div>',
       '</div><\/body><\/html>'
     ].join('');
   }

@@ -669,6 +669,17 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </button>
     </div>
 
+    <!-- Nowcast row — next 60–120 min weather changes at a glance.
+         Shows precipitation, temperature spikes, or wind alerts when
+         the hourly forecast indicates a change coming soon. -->
+    <div class="td-nowcast" id="td-nowcast" hidden>
+      <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">🌤️</div>
+      <div class="td-nowcast-copy">
+        <span class="td-nowcast-msg" data-bind="nowcast-msg">No significant changes expected in the next hour</span>
+        <span class="td-nowcast-detail" data-bind="nowcast-detail"></span>
+      </div>
+    </div>
+
     <!-- Quick Risks (v2) — card component with canonical chevron +
          .collapsed toggle (same pattern as the form sections / env card). -->
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>

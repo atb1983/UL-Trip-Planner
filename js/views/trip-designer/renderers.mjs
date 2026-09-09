@@ -1208,3 +1208,118 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
     }
   }
 };
+
+// ── Nowcast renderer ────────────────────────────────────────────────────
+// Shows upcoming weather changes in the next 60–120 minutes based on
+// hourly forecast data. Alerts for rain, extreme heat, high winds, or
+// temperature drops.
+globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
+  var nowcastEl = card.querySelector('#td-nowcast');
+  if (!nowcastEl) return;
+
+  // Get hourly data from weather payload
+  var wx = wxRaw || (typeof window !== 'undefined' ? window.__tdLastWeatherData : null);
+  if (!wx || !wx.days || !wx.days[0] || !wx.days[0].hourly) {
+    nowcastEl.hidden = true;
+    return;
+  }
+
+  var hourly = wx.days[0].hourly;
+  var now = Date.now();
+  var nowHour = new Date(now).getHours();
+
+  // Find current hour index and look ahead 2 hours
+  var currentIdx = 0;
+  for (var i = 0; i < hourly.length; i++) {
+    var h = hourly[i];
+    if (h && h.slot) {
+      var hTime = new Date(h.dt * 1000).getHours();
+      if (hTime === nowHour || (h.dt * 1000) <= now) {
+        currentIdx = i;
+      }
+    }
+  }
+
+  // Analyze next 2 hours (indices currentIdx+1 and currentIdx+2)
+  var alerts = [];
+  var current = hourly[currentIdx] && hourly[currentIdx].slot;
+  if (!current) {
+    nowcastEl.hidden = true;
+    return;
+  }
+
+  for (var j = currentIdx + 1; j <= Math.min(currentIdx + 2, hourly.length - 1); j++) {
+    var future = hourly[j];
+    if (!future || !future.slot) continue;
+    var slot = future.slot;
+    var minsAhead = Math.round(((future.dt * 1000) - now) / 60000);
+
+    // Rain alert: precipitation probability > 40%
+    if (slot.rain != null && slot.rain > 40 && (current.rain == null || current.rain < 30)) {
+      alerts.push({
+        type: 'rain',
+        icon: '🌧️',
+        msg: 'Rain likely in ~' + minsAhead + ' min',
+        detail: slot.rain + '% chance · ' + (slot.condition || ''),
+        severity: slot.rain > 70 ? 'high' : 'med'
+      });
+    }
+
+    // Heat alert: temp rises to 35°C+ from below 35°C
+    if (slot.temp != null && slot.temp >= 35 && current.temp != null && current.temp < 35) {
+      alerts.push({
+        type: 'heat',
+        icon: '🌡️',
+        msg: 'Heat spike to ' + Math.round(slot.temp) + '°C in ~' + minsAhead + ' min',
+        detail: 'Feels like ' + (slot.feel || slot.temp + '°C'),
+        severity: 'high'
+      });
+    }
+
+    // Wind alert: wind rises to 40+ km/h
+    if (slot.wind != null && slot.wind >= 40 && (current.wind == null || current.wind < 35)) {
+      alerts.push({
+        type: 'wind',
+        icon: '💨',
+        msg: 'Strong winds (' + Math.round(slot.wind) + ' km/h) in ~' + minsAhead + ' min',
+        detail: slot.condition || '',
+        severity: slot.wind >= 50 ? 'high' : 'med'
+      });
+    }
+
+    // Cold alert: temp drops 8+ degrees
+    if (slot.temp != null && current.temp != null && (current.temp - slot.temp) >= 8) {
+      alerts.push({
+        type: 'cold',
+        icon: '❄️',
+        msg: 'Temperature dropping to ' + Math.round(slot.temp) + '°C in ~' + minsAhead + ' min',
+        detail: 'Down ' + Math.round(current.temp - slot.temp) + '° from now',
+        severity: 'med'
+      });
+    }
+  }
+
+  // Render
+  var icoEl = card.querySelector('[data-bind="nowcast-ico"]');
+  var msgEl = card.querySelector('[data-bind="nowcast-msg"]');
+  var detailEl = card.querySelector('[data-bind="nowcast-detail"]');
+
+  if (alerts.length === 0) {
+    // No significant changes
+    nowcastEl.hidden = false;
+    nowcastEl.className = 'td-nowcast';
+    if (icoEl) icoEl.textContent = '✅';
+    if (msgEl) msgEl.textContent = tdI18nText('designer.env.nowcast.calm', 'No significant changes expected in the next hour');
+    if (detailEl) detailEl.textContent = '';
+  } else {
+    // Show most severe alert
+    var alert = alerts.sort(function (a, b) {
+      return (a.severity === 'high' ? 0 : 1) - (b.severity === 'high' ? 0 : 1);
+    })[0];
+    nowcastEl.hidden = false;
+    nowcastEl.className = 'td-nowcast td-nowcast--' + alert.type;
+    if (icoEl) icoEl.textContent = alert.icon;
+    if (msgEl) msgEl.textContent = alert.msg;
+    if (detailEl) detailEl.textContent = alert.detail;
+  }
+};

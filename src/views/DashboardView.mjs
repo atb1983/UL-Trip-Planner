@@ -2816,23 +2816,32 @@ function globalMountDashboardView(canvasEl, props) {
         } catch (_) { /* fall through to inline dialog fallback */ }
         try {
           if (typeof window.globalShowConfirmDialogV2 === 'function') {
-            var tripName = (atDraft && (atDraft.origin || atDraft.activity))
-              || _dialogT('dashboard.dialog.newTrip.activeTrip', 'your active trip');
-            var newTripTitle = _dialogT('dashboard.dialog.newTrip.title', 'Start a new trip?');
-            var newTripBody = _dialogT(
+            var tripLabel = '';
+            if (atDraft) {
+              var parts = [];
+              if (atDraft.activity) parts.push(atDraft.activity);
+              if (atDraft.origin) parts.push(atDraft.origin);
+              tripLabel = parts.join(' · ') || _dialogT('dashboard.dialog.newTrip.activeTrip', 'your active trip');
+            } else {
+              tripLabel = _dialogT('dashboard.dialog.newTrip.activeTrip', 'your active trip');
+            }
+            var newTripTitle = '⚠️ ' + _dialogT('dashboard.dialog.newTrip.title', 'Start a new trip?');
+            var bodyTemplate = _dialogT(
               'dashboard.dialog.newTrip.body',
               'This will discard {trip}. Your progress, route, and plan for this trip will be lost. Continue anyway?'
-            ).replace('{trip}', tripName);
-            window.globalShowConfirmDialogV2(
-              newTripTitle,
-              newTripBody,
-              _dialogT('dashboard.dialog.newTrip.continue', 'Continue anyway'),
-              _dialogT('dashboard.dialog.newTrip.cancel', 'Cancel'),
-              function () { discardActiveTrip(); startNewTrip(); },
-              '⚠️',
-              '#ef4444',
-              'danger'
             );
+            var tripNameHtml = '<strong style="color:#f59e0b;">' + tripLabel.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</strong>';
+            var bodyHtml = bodyTemplate.replace('{trip}', tripNameHtml);
+            window.globalShowConfirmDialogV2({
+              title: newTripTitle,
+              messageHtml: bodyHtml,
+              confirmLabel: _dialogT('dashboard.dialog.newTrip.continue', 'Continue anyway'),
+              cancelLabel: _dialogT('dashboard.dialog.newTrip.cancel', 'Cancel'),
+              onConfirm: function () { discardActiveTrip(); startNewTrip(); },
+              iconHtml: '⚠️',
+              confirmBtnBg: '#ef4444',
+              type: 'danger'
+            });
             return;
           }
         } catch (_) { /* fall through to direct start if dialog unavailable */ }
