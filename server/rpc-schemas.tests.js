@@ -55,6 +55,10 @@ function run() {
     'getCurrentWeather 3-arg (weather callers)');
   assertOk(rpcSchemas.getWeatherForecast, [loc, 'live', false],
     'getWeatherForecast 3-arg (ForecastWidget/ForecastFullWidget)');
+  assertOk(rpcSchemas.getAirPollution, [40.4168, -3.7038],
+    'getAirPollution 2-arg (lat, lon)');
+  assertOk(rpcSchemas.getDailyForecast16, [40.4168, -3.7038],
+    'getDailyForecast16 2-arg (lat, lon)');
 
   assertOk(rpcSchemas.seedCategoryServer, ['Master Gear', [['Item A', '100'], ['Item B', '200']]],
     'seedCategoryServer 2-arg (Onboarding/ImportDialog 2D rows)');
@@ -150,6 +154,16 @@ function run() {
     'getAstroEventsData rejects non-string mode');
   assertReject(rpcSchemas.getCurrentWeather, [loc, 'live', 'not-bool'],
     'getCurrentWeather rejects non-boolean forceRefresh');
+  assertReject(rpcSchemas.getAirPollution, ['40.4', -3.7],
+    'getAirPollution rejects non-number lat');
+  assertReject(rpcSchemas.getAirPollution, [95, -3.7],
+    'getAirPollution rejects out-of-range lat (>90)');
+  assertReject(rpcSchemas.getAirPollution, [40.4, -181],
+    'getAirPollution rejects out-of-range lon (<-180)');
+  assertReject(rpcSchemas.getDailyForecast16, [40.4],
+    'getDailyForecast16 rejects missing lon');
+  assertReject(rpcSchemas.getDailyForecast16, [40.4, -3.7, 0],
+    'getDailyForecast16 rejects 3rd arg');
   assertReject(rpcSchemas.setMissionLockState, ['true'],
     'setMissionLockState rejects string (was z.any())');
   assertReject(rpcSchemas.importGearBatch, [['brand'], [[['row']]], true],

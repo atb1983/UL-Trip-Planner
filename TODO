@@ -1,6 +1,26 @@
 
 our openweather api should allow us to us Geocoding API, Air Pollution API, and Weather maps API - Current, Daily forecast for 16 days API
 
+DONE (OpenWeather capability expansion, 2026-09-09):
+ - Weather Maps API: server-owned tile proxy (/api/providers/weather-map/tile/...) —
+   browser never sees the key; in-memory tile cache; graceful PROVIDER_AUTH_FAILED
+   when the plan has no tile entitlement
+ - Geocoding API: OpenWeatherMapProvider.geocodeDirect(name) via geo/1.0/direct
+   (OWM-native, 6h cache); geocode() prefers it when a key is configured and
+   falls back to Nominatim for keyless operation
+ - Air Pollution API: OpenWeatherMapProvider.airPollution(lat, lon) via
+   data/2.5/air_pollution → { aqi 1-5, category (Good/Fair/Moderate/Poor/Very
+   Poor), dt, components }, 30-min cache
+ - Daily forecast 16 days: OpenWeatherMapProvider.dailyForecast16(lat, lon) via
+   data/2.5/forecast/daily?cnt=16 → { list: [{dt, tempMin, tempMax, condition,
+   pop, uvi, wind}], city }, 1h cache
+ - WeatherService passthroughs (airPollution / dailyForecast16) expose them to
+   the server RPC layer; server/rpc/weather.js gained getAirPollution +
+   getDailyForecast16 (allowlisted + zod-validated lat/lon, provider-key
+   ALS seam); cached-rpc policies (air 30min / 16-day 6h) + plugin-event-bus
+   method→weather mapping
+ - Current weather (data/2.5/weather) + 5-day forecast were already in use
+
 
 
 DONE (env pill apply day + dialog parity, 2026-09-09):

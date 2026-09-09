@@ -253,6 +253,23 @@ async function runTests() {
     });
   });
 
+  // 4b. OWM capability methods get their own TTL policies.
+  await tester.group('cachedRpc — capability method policies (air pollution 30min, 16-day 6h)', function (t) {
+    var cache = makeMockAppCache();
+    var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache });
+
+    return cachedRpc('getAirPollution', { lat: 40.4, lon: -3.7 }).then(function () {
+      var entry = cache._peek('getAirPollution', { lat: 40.4, lon: -3.7 });
+      t.assert(entry !== null, 'air pollution entry stored in cache');
+      t.assert(entry.ttl === 1800, 'getAirPollution policy ttl = 1800s (30 min, got ' + entry.ttl + ')');
+      return cachedRpc('getDailyForecast16', { lat: 40.4, lon: -3.7 });
+    }).then(function () {
+      var entry = cache._peek('getDailyForecast16', { lat: 40.4, lon: -3.7 });
+      t.assert(entry !== null, '16-day forecast entry stored in cache');
+      t.assert(entry.ttl === 21600, 'getDailyForecast16 policy ttl = 21600s (6h, got ' + entry.ttl + ')');
+    });
+  });
+
   // 5. neverCache (TTL=0) — skips cache entirely, always calls API.
   await tester.group('cachedRpc — neverCache (TTL=0) skips cache', function (t) {
     var apiCallCount = 0;

@@ -33,9 +33,11 @@ async function run() {
   };
   const weatherHandler = createWeatherHandler({ getWeatherService: () => fakeWeatherService });
 
-  assert.deepEqual([...WEATHER_METHODS].sort(), ['getCurrentWeather', 'getWeatherForecast']);
+  assert.deepEqual([...WEATHER_METHODS].sort(), ['getAirPollution', 'getCurrentWeather', 'getDailyForecast16', 'getWeatherForecast']);
   assert.equal(weatherHandler.canHandle('getCurrentWeather'), true);
   assert.equal(weatherHandler.canHandle('getWeatherForecast'), true);
+  assert.equal(weatherHandler.canHandle('getAirPollution'), true);
+  assert.equal(weatherHandler.canHandle('getDailyForecast16'), true);
   assert.equal(weatherHandler.canHandle('nope'), false);
 
   // getCurrentWeather — flattened current-day shape
@@ -53,11 +55,33 @@ async function run() {
   assert.deepEqual(calls.at(-1)[6], 'gt18', 'temp band forwarded');
   assert.deepEqual(calls.at(-1)[7], 'rain', 'mock scenario forwarded');
 
+  // getAirPollution + getDailyForecast16 — capability passthroughs
+  const fakeAir = { aqi: 2, category: 'Fair', dt: 1700000000, components: { pm2_5: 0.5 } };
+  const fakeDaily = { list: [{ dt: 1700000000, tempMin: 12, tempMax: 26 }], city: 'Madrid, ES' };
+  fakeWeatherService.airPollution = (lat, lon) => {
+    calls.push(['airPollution', lat, lon]);
+    return fakeAir;
+  };
+  fakeWeatherService.dailyForecast16 = (lat, lon) => {
+    calls.push(['dailyForecast16', lat, lon]);
+    return fakeDaily;
+  };
+  const air = await weatherHandler.execute('getAirPollution', [40.4168, -3.7038], 'user-a');
+  assert.equal(air.aqi, 2);
+  assert.equal(air.category, 'Fair');
+  assert.deepEqual(calls.at(-1), ['airPollution', 40.4168, -3.7038]);
+  const daily = await weatherHandler.execute('getDailyForecast16', [40.4168, -3.7038], 'user-a');
+  assert.equal(daily.list.length, 1);
+  assert.equal(daily.city, 'Madrid, ES');
+  assert.deepEqual(calls.at(-1), ['dailyForecast16', 40.4168, -3.7038]);
+
   // No-data → null
   const nullSvc = { getWeatherData: () => null };
   const nullHandler = createWeatherHandler({ getWeatherService: () => nullSvc });
   assert.equal(await nullHandler.execute('getCurrentWeather', [], 'user-a'), null);
   assert.equal(await nullHandler.execute('getWeatherForecast', [], 'user-a'), null);
+  assert.equal(await nullHandler.execute('getAirPollution', [1, 2], 'user-a'), null);
+  assert.equal(await nullHandler.execute('getDailyForecast16', [1, 2], 'user-a'), null);
 
   // Service error → null (graceful)
   const errSvc = { getWeatherData: () => { throw new Error('boom'); } };

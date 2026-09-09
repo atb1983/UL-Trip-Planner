@@ -19,6 +19,12 @@
 const WEATHER_METHODS = new Set([
   'getCurrentWeather',
   'getWeatherForecast',
+  // OpenWeather capability expansion (user request): air-quality readings
+  // (data/2.5/air_pollution) and the 16-day daily forecast
+  // (data/2.5/forecast/daily?cnt=16) are served through the same
+  // WeatherService → provider seam, so the browser never sees the key.
+  'getAirPollution',
+  'getDailyForecast16',
 ]);
 
 function createWeatherHandler({ getWeatherService, logger = console }) {
@@ -84,6 +90,28 @@ function createWeatherHandler({ getWeatherService, logger = console }) {
     }
   }
 
+  function getAirPollution(lat, lon) {
+    try {
+      const weatherService = getWeatherService();
+      if (!weatherService || typeof weatherService.airPollution !== 'function') return null;
+      return weatherService.airPollution(lat, lon) || null;
+    } catch (e) {
+      logger.warn('[weather] getAirPollution failed:', e && e.message);
+      return null;
+    }
+  }
+
+  function getDailyForecast16(lat, lon) {
+    try {
+      const weatherService = getWeatherService();
+      if (!weatherService || typeof weatherService.dailyForecast16 !== 'function') return null;
+      return weatherService.dailyForecast16(lat, lon) || null;
+    } catch (e) {
+      logger.warn('[weather] getDailyForecast16 failed:', e && e.message);
+      return null;
+    }
+  }
+
   return {
     canHandle(method) {
       return WEATHER_METHODS.has(method);
@@ -99,6 +127,12 @@ function createWeatherHandler({ getWeatherService, logger = console }) {
       }
       if (method === 'getWeatherForecast') {
         return getWeatherForecast(locationInfo, mode, forceRefresh);
+      }
+      if (method === 'getAirPollution') {
+        return getAirPollution(args[0], args[1]);
+      }
+      if (method === 'getDailyForecast16') {
+        return getDailyForecast16(args[0], args[1]);
       }
       throw new Error(`Unsupported weather RPC method: ${method}`);
     },

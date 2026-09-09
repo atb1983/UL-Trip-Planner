@@ -71,6 +71,11 @@
     // widget refresh button looked like a no-op (user report).
     getCurrentWeather:    { ttl: 21600, private: false, owner: 'public', invalidation: 'none', forwardForceRefresh: true },
     getWeatherForecast:   { ttl: 21600, private: false, owner: 'public', invalidation: 'none', forwardForceRefresh: true },
+    // OWM capability expansion: air pollution + 16-day daily forecast are
+    // location-based public reads like the forecast (air quality shifts
+    // faster, so a shorter TTL).
+    getAirPollution:      { ttl: 1800,  private: false, owner: 'public', invalidation: 'none' },
+    getDailyForecast16:   { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
     getAstroEventsData:   { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
     reverseGeocode:       { ttl: 21600, private: false, owner: 'public', invalidation: 'location-change' },
     getIpLocation:        { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
