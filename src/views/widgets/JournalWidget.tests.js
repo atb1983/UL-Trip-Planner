@@ -277,10 +277,10 @@ async function runTests() {
     t.assert(html.indexOf('jw-sleep-row') !== -1, 'sleep row is marked for day-trip gating');
     t.assert(html.indexOf('moments-count-badge') !== -1 && html.indexOf('sec-1') !== -1 && html.indexOf('sec-9') !== -1,
       'all 9 core sections still render with ids');
-    t.assert(html.indexOf('sec-11') !== -1 && html.indexOf('tint-11-red') !== -1 && html.indexOf('data-sec-key="hazards"') !== -1,
-      'hazards encountered section renders (sec-11, red, after pitch)');
-    t.assert(html.indexOf('custom-hazard-input') !== -1 && html.indexOf('jw-hazard-chips') !== -1,
-      'hazards section offers preset chips + free-text add');
+    t.assert(html.indexOf('sec-11') === -1 && html.indexOf('tint-11-red') === -1 && html.indexOf('data-sec-key="hazards"') === -1,
+      'Hazards Encountered section (sec-11) is removed from the journal canvas (user request)');
+    t.assert(html.indexOf('custom-hazard-input') === -1 && html.indexOf('jw-hazard-chips') === -1,
+      'hazard chips + free-text add affordances are gone with the section');
   });
 
   await tester.group('JournalWidget.mjs: static source contracts (persist toggles, side-card sync, plugin gates)', (t) => {

@@ -250,6 +250,10 @@
   if (typeof window !== 'undefined') {
     window.mountGearPackFull = mountGearPackFull;
     window.unmountGearPackFull = unmountGearPackFull;
+    // Shared gear-list reader (user request): other surfaces, such as the
+    // active trip composed PDF export, can reuse the SAME packed-gear
+    // resolution the gear pack widget uses instead of duplicating it.
+    window._gpReadPackGear = _readPackGear;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('GearPackFull', { mount: mountGearPackFull, unmount: unmountGearPackFull });
     }

@@ -1183,7 +1183,7 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     && /\.ha-tel-cell \{[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/.test(cssSrc),
     'telemetry capsule uses a 2-column grid with stacked cells');
   tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-desc \{[\s\S]*?display: none;/.test(cssSrc)
-    && /\.ha-telemetry-capsule \.ha-wx:hover \.wx-desc \{[\s\S]*?display: block;/.test(cssSrc)
+    && /\.ha-telemetry-capsule \.ha-wx:hover \.wx-desc[\s\S]*?display: block;/.test(cssSrc)
     && /\.ha-telemetry-capsule \.ha-wx \.wx-warn \{[\s\S]*?display: inline-flex;/.test(cssSrc),
     'telemetry row hides the verbose description but shows it on hover; hazard chips always visible');
   tester.assert(/\.wx-hilo \{[\s\S]*?display: flex;/.test(cssSrc)

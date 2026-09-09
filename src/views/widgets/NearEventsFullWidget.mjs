@@ -5,6 +5,12 @@
 
   'use strict';
 
+  // Canonical tap-to-reveal action-card kit (user request 2026-09): the
+  // per-event Add to calendar / Remind me actions reuse the SAME
+  // fcf-haz-card chrome, delegated wiring and calendar/reminder seams as
+  // the weather hazard cards — no bespoke .nef-act buttons anymore.
+  import { WEATHER_HAZARD_CARD_CSS, wireWeatherHazardCards, hazardRemindersAvailable } from '/js/widgets/WeatherHazardCard.mjs';
+
   // Canonical escape helper (same module-scope `_esc` pattern as the
   // sibling widgets) — event names/descriptions are interpolated into
   // innerHTML at the output boundary.
@@ -25,7 +31,31 @@
     var selectedEvent = String(props.selected || '');
     slotEl._neSelected = selectedEvent;
 
+    // Shared kit labels (i18n resolved at mount; the delegated wiring reads
+    // the host-stored snapshot per click, so a refresh keeps it current).
+    // idPrefix/titlePrefix/icon keep celestial schedules in this surface's
+    // own namespace instead of the weather-hazard defaults.
+    var actionLabels = {
+      remind: _t('widget.nearEvents.remind', 'Remind me'),
+      cal: _t('widget.nearEvents.addCalendar', 'Add to calendar'),
+      reminderSet: _t('widget.nearEvents.reminderSetShort', 'Reminder set'),
+      reminderFailed: _t('widget.nearEvents.reminderFailed', 'Reminder could not be set'),
+      eventAdded: _t('widget.nearEvents.toastEventAdded', 'Event added to calendar'),
+      eventFailed: _t('widget.nearEvents.toastEventFailed', 'Failed to add event to calendar'),
+      icsSaved: _t('widget.nearEvents.toastIcsSaved', 'Calendar event downloaded'),
+      icsFailed: _t('widget.nearEvents.toastIcsFailed', 'Failed to create calendar event'),
+      noTime: _t('widget.nearEvents.toastNoTime', 'Event time unavailable'),
+      idPrefix: 'near-event|',
+      titlePrefix: '',
+      icon: '🔭'
+    };
+    var showRemind = hazardRemindersAvailable();
+
     var html =
+      // Self-contained sheet: the kit styles (.fcf-haz-actions / .fcf-haz-act)
+      // must ship wherever the canonical action cards render — each host
+      // embeds the shared string into its own markup.
+      '<style>' + WEATHER_HAZARD_CARD_CSS + '</style>' +
       '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:20px;">🔭</span>' +
@@ -299,8 +329,32 @@
             }
             var isSel = selectedEvent && ev.name === selectedEvent;
             var dayBadge = ev.daysUntil === 0 ? _t('widget.nearEvents.today', 'Today') : (ev.daysUntil === 1 ? _t('widget.nearEvents.tomorrow', 'Tomorrow') : ev.daysUntil + 'd');
+            // Kit action identity (names the reminder/calendar event): the
+            // day label + event name, e.g. "Today · Sunrise".
+            var itemLabel = ((ev.daysUntil === 0 ? _t('widget.nearEvents.today', 'Today') : _fmtDate(ev.date)) || '') + ' · ' + String(ev.name || '');
+            var itemSub = String(ev.bestTime ? 'Best viewing: ' + ev.bestTime : (ev.detail || ev.desc || ''));
             var dateLine = (ev.daysUntil >= 1 && ev.dateText) ? '<div style="font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:1px;">📅 ' + _esc(ev.dateText) + '</div>' : '';
-            html += '<div data-nef-row="' + _esc(ev.name) + '" data-nef-idx="' + j + '" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:' + (isSel ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isSel ? 'var(--accent,#06b6d4)' : 'var(--border-mockup,rgba(255,255,255,0.08))') + ';border-radius:10px;' + (isSel ? 'box-shadow:0 0 0 1px rgba(6,182,212,0.35), 0 0 18px rgba(6,182,212,0.18);' : '') + '">' +
+            // Event fire time (epoch ms) for the canonical kit's reminder +
+            // calendar actions: event date + clock time when one exists (sun
+            // rows carry "HH:MM"; dated events default to local midnight).
+            var evBase = ev.date instanceof Date ? ev.date : (ev.date ? new Date(ev.date) : null);
+            if (evBase && !isNaN(evBase.getTime())) {
+              var evClock = parseTime(ev.time);
+              if (evClock && !isNaN(evClock.getTime())) {
+                ev.atMs = String(new Date(evBase.getFullYear(), evBase.getMonth(), evBase.getDate(),
+                  evClock.getHours(), evClock.getMinutes(), 0, 0).getTime());
+              } else {
+                ev.atMs = String(new Date(evBase.getFullYear(), evBase.getMonth(), evBase.getDate(), 0, 0, 0, 0).getTime());
+              }
+            } else {
+              ev.atMs = '';
+            }
+            html += '<div data-nef-row="' + _esc(ev.name) + '" data-nef-idx="' + j + '">' +
+              '<button type="button" class="row-head fcf-haz-item" aria-expanded="false" data-fcf-haz-toggle="1"' +
+                ' data-fcf-haz-name="' + _esc(itemLabel) + '"' +
+                ' data-fcf-haz-at="' + _esc(ev.atMs || '') + '"' +
+                ' data-fcf-haz-sub="' + _esc(itemSub) + '"' +
+                ' style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:' + (isSel ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isSel ? 'var(--accent,#06b6d4)' : 'var(--border-mockup,rgba(255,255,255,0.08))') + ';border-radius:10px;' + (isSel ? 'box-shadow:0 0 0 1px rgba(6,182,212,0.35), 0 0 18px rgba(6,182,212,0.18);' : '') + ';width:auto;box-sizing:border-box;text-align:left;">' +
               '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + ev.emoji + '</span>' +
               '<div style="flex:1;min-width:0;">' +
                 '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;flex-wrap:wrap;">' +
@@ -312,43 +366,27 @@
                 (ev.desc ? '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(ev.desc) + '</div>' : '') +
                 (ev.detail ? '<div style="font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:2px;">' + _esc(ev.detail) + '</div>' : '') +
                 visHtml +
-                '<div style="display:flex;gap:6px;margin-top:7px;">' +
-                  '<button type="button" class="nef-act" data-nef-ics="1" title="' + _esc(_t('widget.nearEvents.addCalendar', 'Add to calendar')) + '" aria-label="' + _esc(_t('widget.nearEvents.addCalendar', 'Add to calendar')) + ' — ' + _esc(ev.name) + '" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.3);border-radius:6px;color:var(--accent,#06b6d4);font-size:9px;font-weight:800;cursor:pointer;">📅 ' + _esc(_t('widget.nearEvents.addCalendar', 'Add to calendar')) + '</button>' +
-                  '<button type="button" class="nef-act" data-nef-remind="1" title="' + _esc(_t('widget.nearEvents.remind', 'Remind me')) + '" aria-label="' + _esc(_t('widget.nearEvents.remind', 'Remind me')) + ' — ' + _esc(ev.name) + '" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:6px;color:var(--warning,#f59e0b);font-size:9px;font-weight:800;cursor:pointer;">🔔 ' + _esc(_t('widget.nearEvents.remind', 'Remind me')) + '</button>' +
                 '</div>' +
+              '</button>' +
+              // Canonical tap-to-reveal action row (WeatherHazardCard kit):
+              // hidden until the row above is tapped (aria-expanded), then
+              // Remind (when notifications are available) + Add to calendar
+              // render with the same chrome as the weather hazard cards.
+              '<div class="fcf-haz-actions" role="group" aria-label="' + _esc(ev.name + ' actions') + '">' +
+                (showRemind
+                  ? '<button type="button" class="fcf-haz-act" data-fcf-haz-remind="1">🔔 ' + _esc(actionLabels.remind) + '</button>'
+                  : '') +
+                '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1">📅 ' + _esc(actionLabels.cal) + '</button>' +
               '</div>' +
-              '<span style="font-size:8px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;flex-shrink:0;">' + dayBadge + '</span>' +
             '</div>';
           }
           listEl.innerHTML = html;
-          // Per-event actions (user request 2026-09): add to calendar (.ics
-          // download) and set a reminder (browser Notification when enabled,
-          // toast otherwise). Bound by row index — no HTML-attribute escaping
-          // of user-facing names needed since the event object is in scope.
-          if (listEl.querySelectorAll) {
-            var rowEls = listEl.querySelectorAll('[data-nef-idx]');
-            for (var r = 0; r < rowEls.length; r++) {
-              var ridx = Number(rowEls[r].getAttribute('data-nef-idx'));
-              var rev = events[ridx];
-              if (!rev) continue;
-              (function (evObj, row) {
-                var icsBtn = row.querySelector('[data-nef-ics]');
-                if (icsBtn && icsBtn.addEventListener) {
-                  icsBtn.addEventListener('click', function (ce) {
-                    if (ce && ce.stopPropagation) ce.stopPropagation();
-                    try { _downloadIcs(evObj); } catch (_) {}
-                  });
-                }
-                var remindBtn = row.querySelector('[data-nef-remind]');
-                if (remindBtn && remindBtn.addEventListener) {
-                  remindBtn.addEventListener('click', function (ce) {
-                    if (ce && ce.stopPropagation) ce.stopPropagation();
-                    try { _scheduleReminder(evObj); } catch (_) {}
-                  });
-                }
-              })(rev, rowEls[r]);
-            }
-          }
+          // Canonical shared wiring (WeatherHazardCard kit): ONE delegated
+          // listener per mount handles row toggles + both actions — Remind
+          // schedules through NotificationCenter, calendar uses
+          // globalExecuteCalendarAdd with an ICS download fallback (the
+          // same seams the weather cards use). No per-row listeners.
+          wireWeatherHazardCards(slotEl, actionLabels);
           // Bring the selected event into view (user request: tapping an
           // event opens the full panel with that event highlighted).
           if (selectedEvent && listEl.querySelector) {
@@ -485,91 +523,6 @@
       var s = dt.toLocaleDateString(detectLocale() === 'es' ? 'es-ES' : 'en-US', { month: 'short', day: 'numeric' });
       return s;
     } catch (_) { return String(dt.getMonth() + 1) + '/' + dt.getDate(); }
-  }
-
-  // Build a VEVENT ICS payload and trigger a download — no API needed.
-  function _downloadIcs(ev) {
-    if (!ev || typeof document === 'undefined') return;
-    var base = ev.date instanceof Date ? ev.date : (ev.date ? new Date(ev.date) : new Date());
-    if (isNaN(base.getTime())) base = new Date();
-    // Apply the clock time when the event has one (sun times parse to a
-    // Date for today; astro/moon events carry their own date).
-    var t = parseTime(ev.time);
-    var start = new Date(base.getTime());
-    if (t) {
-      start.setHours(t.getHours(), t.getMinutes(), 0, 0);
-    }
-    var end = new Date(start.getTime());
-    end.setHours(end.getHours() + 1);
-    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    var icsDate = function (dt) {
-      return dt.getUTCFullYear() + pad(dt.getUTCMonth() + 1) + pad(dt.getUTCDate()) +
-        'T' + pad(dt.getUTCHours()) + pad(dt.getUTCMinutes()) + '00Z';
-    };
-    var uid = 'td-ne-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
-    var name = String(ev.name || 'Celestial event').replace(/[\r\n,;]/g, ' ');
-    var desc = String(ev.bestTime ? 'Best viewing: ' + ev.bestTime : (ev.detail || '')).replace(/[\r\n,;]/g, ' ');
-    var ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//TripDialed//NearEvents//EN\r\nBEGIN:VEVENT\r\n' +
-      'UID:' + uid + '\r\nDTSTAMP:' + icsDate(new Date()) + '\r\n' +
-      'DTSTART:' + icsDate(start) + '\r\nDTEND:' + icsDate(end) + '\r\n' +
-      'SUMMARY:' + name + '\r\n' +
-      (desc ? 'DESCRIPTION:' + desc + '\r\n' : '') +
-      'END:VEVENT\r\nEND:VCALENDAR\r\n';
-    try {
-      var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'near-event-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.ics';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () {
-        try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) {}
-      }, 0);
-    } catch (_) { /* download unavailable — silently ignore */ }
-  }
-
-  // Browser notification reminder at the event start (when the Notification
-  // API is available and enabled); otherwise a toast explains how to enable.
-  function _scheduleReminder(ev) {
-    if (!ev || typeof window === 'undefined') return;
-    var toast = function (msg) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, 'info');
-    };
-    if (typeof window.Notification === 'undefined') {
-      toast(_t('widget.nearEvents.reminderUnavailable', 'Notifications are not supported in this browser.'));
-      return;
-    }
-    var base = ev.date instanceof Date ? ev.date : (ev.date ? new Date(ev.date) : new Date());
-    if (isNaN(base.getTime())) base = new Date();
-    var t = parseTime(ev.time);
-    var when = new Date(base.getTime());
-    if (t) when.setHours(t.getHours(), t.getMinutes(), 0, 0);
-    var delay = Math.max(0, when.getTime() - Date.now());
-    var doSchedule = function () {
-      var name = String(ev.name || 'Celestial event');
-      if (delay > 2000000000) {
-        // setTimeout caps around 24.8 days — note the date instead.
-        toast(_t('widget.nearEvents.reminderLater', 'Reminder noted for {date}').replace('{date}', _fmtDate(when)));
-        return;
-      }
-      setTimeout(function () {
-        try {
-          var n = new window.Notification(name, { body: _fmtDate(when) + (ev.bestTime ? ' · Best ' + ev.bestTime : ''), tag: 'td-near-event-' + name });
-          if (n && typeof n.onclick === 'function') n.onclick = function () { try { window.focus(); } catch (_) {} };
-        } catch (_) {}
-      }, delay);
-      toast(_t('widget.nearEvents.reminderSet', 'Reminder set for {name}').replace('{name}', name));
-    };
-    if (window.Notification.permission === 'granted') { doSchedule(); return; }
-    if (window.Notification.permission === 'denied') {
-      toast(_t('widget.nearEvents.reminderDenied', 'Notifications are blocked — enable them in browser settings.'));
-      return;
-    }
-    window.Notification.requestPermission().then(function (perm) {
-      if (perm === 'granted') doSchedule();
-      else toast(_t('widget.nearEvents.reminderPermission', 'Enable notifications in your browser to get reminders.'));
-    });
   }
 
   function getSeasonInfo(date) {

@@ -217,11 +217,15 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '@media (max-width:420px){.fcf-stack{gap:11px}.fcf-hour-card{flex-basis:70px;padding-left:4px;padding-right:4px;}.fcf-selected-ico{font-size:32px}.fcf-selected-cond{font-size:16px}}'
     + '@media (prefers-reduced-motion:reduce){.fcf-day-tab,.fcf-hour-card,.fcf-fold-chev,.fcf-hs-btn{transition:none!important}}'
     // ── Temperature color grading ────────────────────────────────
-    // Same scale + hues as the compact widget's fc-grade-* palette. The
-    // 5-day tab highs/lows, the selected-day hero range and the hourly card
-    // temps carry matching .fcf-grade-* classes; this block sits at the end
-    // so no earlier equal-specificity color rule can override it.
-    + '.fcf-grade-freezing{color:#7dd3fc}.fcf-grade-cold{color:#60a5fa}.fcf-grade-mild{color:#2dd4bf}.fcf-grade-warm{color:#fbbf24}.fcf-grade-hot{color:#f87171}';
+    // The UNIVERSAL temperature grading scale — same 8 classes + hues as
+    // the compact widget's canonical fc-grade-* palette (ForecastWidget
+    // _tempGradeClass → window.forecastTempGrade). Every temperature in
+    // this widget (5-day tab highs/lows, selected-day hero range, hourly
+    // card temps, hero Now + Feels) carries a matching .fcf-grade-* class;
+    // this block sits at the end so no earlier equal-specificity color
+    // rule can override it. warn/severe/extreme were previously missing
+    // (hot-day temps ≥34° rendered ungraded).
+    + '.fcf-grade-freezing{color:#93c5fd}.fcf-grade-cold{color:#67e8f9}.fcf-grade-mild{color:#6ee7b7}.fcf-grade-warm{color:#ffffff}.fcf-grade-hot{color:#facc15}.fcf-grade-warn{color:#fb923c}.fcf-grade-severe{color:#ef4444}.fcf-grade-extreme{color:#dc2626}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -627,7 +631,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       '<span class="fcf-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
       (cond ? '<span class="fcf-hero-now-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' : '') +
       (temp != null ? '<span class="fcf-hero-now-temp fcf-grade-' + _tempGrade(temp) + '">' + _esc(Math.round(temp) + '°') + '</span>' : '') +
-      (feel != null ? '<span class="fcf-hero-now-feel">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '');
+      (feel != null ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '');
     var cells = '';
     if (rain != null || wind != null || humidity != null) {
       cells = '<span class="fcf-hero-now-cells">' +

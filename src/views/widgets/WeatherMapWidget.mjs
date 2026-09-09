@@ -219,31 +219,39 @@ function _renderEmpty() {
 
 function _renderBody(props, center, layerId, hasKey) {
   var inner;
-  if (!hasKey) {
-    inner = _renderKeyCta();
-  } else if (!center) {
+  if (!center) {
     inner = _renderEmpty();
   } else {
     var pills = WEATHER_MAP_LAYERS.map(function (l) {
       var active = l.id === layerId;
-      return '<button type="button" class="wm-layer' + (active ? ' active' : '') + '" data-wm-layer="' + l.id
-        + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '" title="' + _esc(weatherMapLayerLabel(l.id)) + '">'
+      var disabled = !hasKey ? ' disabled' : '';
+      return '<button type="button" class="wm-layer' + (active ? ' active' : '') + (disabled ? ' disabled' : '') + '" data-wm-layer="' + l.id
+        + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '"' + (disabled ? ' disabled' : '') + ' title="' + _esc(weatherMapLayerLabel(l.id)) + '">'
         + '<span aria-hidden="true">' + l.icon + '</span> ' + _esc(weatherMapLayerLabel(l.id))
         + '</button>';
     }).join('');
+    var badge = !hasKey
+      ? '<span class="wmf-badge" style="background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.35);color:#fcd34d;">' + _esc(_t('widget.weatherMap.demo.badge', 'Demo')) + '</span>'
+      : '<span class="wmf-badge ok">' + _esc(_t('widget.weatherMap.live', 'Live')) + '</span>';
+    var cta = !hasKey
+      ? '<div class="wm-key-cta" style="margin-top:8px;"><span class="wm-key-cta-txt">' + _esc(_t('widget.weatherMap.demo.apiKey', 'Add an OpenWeather API key to unlock live weather overlays.')) + '</span>'
+        + '<button type="button" class="wm-key-cta-btn" id="wm-key-cta-btn">' + _esc(_t('widget.weatherMap.demo.cta', 'Add key')) + '</button></div>'
+      : '';
     inner = '<div class="wm-map-host" id="wm-map-host" role="img"'
       + ' aria-label="' + _esc(_t('widget.weatherMap.mapAria', 'Weather map at {loc}').replace('{loc}', center.name || '')) + '"></div>'
       + '<div class="wm-layers" role="radiogroup" aria-label="' + _esc(_t('widget.weatherMap.layersAria', 'Weather overlay layer')) + '">' + pills + '</div>'
       + '<div class="wm-status">'
       + '<span class="wm-status-loc">' + (center.name ? '📍 ' + _esc(center.name) : (center.lat.toFixed(3) + ', ' + center.lon.toFixed(3))) + '</span>'
+      + badge
       + '<button type="button" class="wm-open" id="wm-open-full">' + _esc(_t('widget.weatherMap.openFull', 'Open full map →')) + '</button>'
-      + '</div>';
+      + '</div>'
+      + cta;
   }
   return '<div class="wr-body wm-body">' + inner + '</div>';
 }
 
 // ── Map boot ──────────────────────────────────────────────────────
-function _bootMap(hostEl, center, layerId) {
+function _bootMap(hostEl, center, layerId, hasKey) {
   if (!hostEl || typeof window === 'undefined') return;
   if (!window.mapLeaflet || typeof window.mapLeaflet.ensureLeaflet !== 'function') return;
   try {
@@ -269,15 +277,19 @@ function _bootMap(hostEl, center, layerId) {
         subdomains: 'abcd',
         attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> © <a href="https://carto.com/" target="_blank" rel="noopener noreferrer">CARTO</a>'
       }).addTo(map);
-      var overlay = L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
-        maxZoom: 19,
-        opacity: _layerMeta(layerId).opacity,
-        attribution: weatherMapAttribution()
-      }).addTo(map);
+      var overlay = null;
+      if (hasKey) {
+        overlay = L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
+          maxZoom: 19,
+          opacity: _layerMeta(layerId).opacity,
+          attribution: weatherMapAttribution()
+        }).addTo(map);
+      }
       var icon = L.divIcon({ html: '<div class="wm-map-pin"></div>', className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
       L.marker([center.lat, center.lon], { icon: icon, interactive: false }).addTo(map);
       hostEl._wmMap = map;
       hostEl._wmOverlay = overlay;
+      hostEl._wmHasKey = !!hasKey;
     } catch (_) { /* Leaflet partial — leave dark background */ }
   }).catch(function () { /* Leaflet failed to load */ });
 }
@@ -286,12 +298,16 @@ function _applyLayer(hostEl, layerId) {
   if (!hostEl || !hostEl._wmMap || typeof window === 'undefined' || !window.L) return;
   try {
     if (hostEl._wmOverlay) hostEl._wmMap.removeLayer(hostEl._wmOverlay);
-    var overlay = window.L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
-      maxZoom: 19,
-      opacity: _layerMeta(layerId).opacity,
-      attribution: weatherMapAttribution()
-    }).addTo(hostEl._wmMap);
-    hostEl._wmOverlay = overlay;
+    if (hostEl._wmHasKey) {
+      var overlay = window.L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
+        maxZoom: 19,
+        opacity: _layerMeta(layerId).opacity,
+        attribution: weatherMapAttribution()
+      }).addTo(hostEl._wmMap);
+      hostEl._wmOverlay = overlay;
+    } else {
+      hostEl._wmOverlay = null;
+    }
   } catch (_) { /* best-effort */ }
 }
 
@@ -310,13 +326,14 @@ function _wire(slotEl, props, center, hasKey, layerId) {
     });
   }
   var host = slotEl.querySelector('#wm-map-host');
-  if (host && center && hasKey && !host._wmBooted) {
+  if (host && center && !host._wmBooted) {
     host._wmBooted = true;
-    _bootMap(host, center, layerId);
+    _bootMap(host, center, layerId, hasKey);
   }
   slotEl.querySelectorAll('[data-wm-layer]').forEach(function (btn) {
     if (btn._wmWired) return;
     btn._wmWired = true;
+    if (btn.disabled) return;
     btn.addEventListener('click', function () {
       var next = btn.getAttribute('data-wm-layer') || weatherMapDefaultLayer();
       slotEl.setAttribute('data-wm-layer', next);

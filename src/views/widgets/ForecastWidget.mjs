@@ -32,10 +32,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   // ─── Self-contained widget CSS — design tokens only ───────────
   var FORECAST_CSS = ''
-    + '.fc-hero{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.05));border:1px solid rgba(6,182,212,0.22);position:relative;}'
+    + '.fc-hero{display:flex;align-items:center;gap:12px;margin:2px 0 8px;padding:8px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.05));border:1px solid rgba(6,182,212,0.22);position:relative;}'
     // USER REQUEST (2026-08): the condition icon is the SYSTEM emoji font
     // (no more custom SVG tiles), so the box sizes the glyph via font-size.
-    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;font-size:26px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));animation:fcHeroFloat 4s ease-in-out infinite;}'
+    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;font-size:24px;line-height:1;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));animation:fcHeroFloat 4s ease-in-out infinite;}'
     + '.fc-hero-ico.fc-hero-ico-hover{animation:fcHeroPulse 1.2s ease-out 1}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start;}'
     // TODAY badge (user request): pill label with a pulsing live dot so the
@@ -55,7 +55,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-hero-temp{font-family:Sora,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
     + '.fc-hero-range{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-top:3px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fc-card-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}'
-    + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;position:relative}'
+    // Slim day cards (user request 2026-09: the 5-day strip took too much
+    // vertical height). Temps share one row, emoji shrinks, padding/gaps
+    // tighten — the strip reads as one compact band instead of 5 tall tiles.
+    + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px 6px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease;position:relative}'
     // Per-day hazard badge (user request): the unified red/yellow warning
     // icon on each day card (same WT_HAZ thresholds as the timeline
     // widgets, via forecastDayHazard). Yellow = medium, red = severe.
@@ -84,11 +87,17 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-2px)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
     + '.fc-day-name{font-family:Sora,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
-    + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:2px 0;font-size:16px;line-height:1;animation:fcDayBreathe 3s ease-in-out infinite;transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1),filter 0.25s ease;}'
+    + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:20px;height:20px;margin:1px 0;font-size:14px;line-height:1;animation:fcDayBreathe 3s ease-in-out infinite;transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1),filter 0.25s ease;}'
     + '.fc-day-emoji.fc-day-emoji-hover{animation:fcDayBounce 0.45s ease-out 1;filter:drop-shadow(0 0 8px rgba(6,182,212,0.5))}'
-    + '.fc-day-high{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.2}'
-    + '.fc-day-low{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.2}'
+    // Temps row: high + low share one line (slashes) so the card is 4 rows
+    // tall, not 6. .fc-day-high/.fc-day-low remain separate spans for the
+    // per-temp grading + test contract.
+    + '.fc-day-temps{display:inline-flex;align-items:baseline;gap:3px;line-height:1.15}'
+    + '.fc-day-high{font-family:Sora,sans-serif;font-weight:800;font-size:11.5px;color:var(--text-primary,#f8fafc);line-height:1.15}'
+    + '.fc-day-low{font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.15}'
+    + '.fc-day-temps .fc-day-high::after{content:"·";margin-left:3px;color:var(--text-tertiary,#64748b);font-weight:600}'
     + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1}'
+    + '.fc-day-rain ~ .fc-trip-chip{margin-top:0}'
     // User request: the card shows WHERE the forecast is for + when it was
     // last refreshed (location · updated at), right under the day cards.
     + '.fc-meta-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(255,255,255,0.07);font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
@@ -437,7 +446,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       '</div>' +
     '</div>';
 
-    // Build 5 placeholder day cards in a compact 5-column grid
+    // Build 5 placeholder day cards in a compact 5-column grid. Each card
+    // is a slim 4-row stack (user request 2026-09: too much vertical
+    // height): name / emoji / one-line high·low / one-line rain·trip-chip.
+    // The high+low pair stays two separate spans (grading + test contract)
+    // inside a shared .fc-day-temps row.
     var cardsHtml = '';
     var dayLabels = ['Today', 'Tue', 'Wed', 'Thu', 'Fri'];
     for (var di = 0; di < 5; di++) {
@@ -446,9 +459,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         '<div class="fc-day-card' + (isToday ? ' fc-day-today' : '') + '" data-bind="fc-day-' + di + '" data-fc-day="' + di + '">' +
           '<span class="fc-day-haz" data-bind="fc-haz-' + di + '" hidden></span>' +
           '<span class="fc-day-name" data-bind="fc-name-' + di + '">' + dayLabels[di] + '</span>' +
-          '<span class="fc-day-emoji" data-bind="fc-emoji-' + di + '">' + _conditionIcon('partly-cloudy', 24) + '</span>' +
-          '<span class="fc-day-high fc-grade-mild" data-bind="fc-high-' + di + '">--</span>' +
-          '<span class="fc-day-low fc-grade-mild" data-bind="fc-low-' + di + '">--</span>' +
+          '<span class="fc-day-emoji" data-bind="fc-emoji-' + di + '">' + _conditionIcon('partly-cloudy', 20) + '</span>' +
+          '<span class="fc-day-temps">' +
+            '<span class="fc-day-high fc-grade-mild" data-bind="fc-high-' + di + '">--</span>' +
+            '<span class="fc-day-low fc-grade-mild" data-bind="fc-low-' + di + '">--</span>' +
+          '</span>' +
           '<span class="fc-day-rain" data-bind="fc-rain-' + di + '"></span>' +
           '<span class="fc-trip-chip" data-bind="fc-trip-' + di + '" hidden></span>' +
         '</div>';

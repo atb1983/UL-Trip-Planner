@@ -1755,6 +1755,8 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   flex: 1 1 0;
   min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Canonical pill chrome for the journal action buttons: surface +
@@ -3294,56 +3296,6 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 .jcard.tint-10-slate {
   border-left-color: var(--text-secondary, #94a3b8) !important;
   background: linear-gradient(90deg, rgba(148, 163, 184, 0.08) 0%, rgba(15, 23, 42, 0.75) 45%) !important;
-}
-
-/* 11th (hazards) tint — critical red (user request 2026-09): hazards are
-   the day's risk log, so the section gets the alert color family. */
-.jcard.tint-11-red {
-  border-left-color: var(--critical, #ef4444) !important;
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.09) 0%, rgba(15, 23, 42, 0.75) 45%) !important;
-}
-
-/* Hazards chips + rows (mirrors the moment/quick-log chip styling) */
-.jw-hazard-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.jw-hazard-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 99px;
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  background: rgba(239, 68, 68, 0.08);
-  color: #fca5a5;
-  font-size: 10.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.jw-hazard-chip:hover, .jw-hazard-chip:focus-visible {
-  border-color: rgba(239, 68, 68, 0.6);
-  background: rgba(239, 68, 68, 0.16);
-}
-.jw-hazard-chip.active {
-  border-color: rgba(239, 68, 68, 0.85);
-  background: rgba(239, 68, 68, 0.28);
-  color: #fecaca;
-}
-.jw-hazard-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  margin-bottom: 4px;
-  font-size: 11px;
-  color: var(--text-primary, #f8fafc);
 }
 
 .moment-meta {

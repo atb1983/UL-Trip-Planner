@@ -418,18 +418,10 @@ var HERO_TEMPLATE = `
           </span>
         </div>
       </div>
-      <!-- Telemetry capsule (user request): when an active trip is in
-           progress the dashboard hero mirrors the Active Trip hero's live
-           capsule (weather + trip timer). Reuses the EXACT Active Trip
-           markup + IDs so the shared AT hydrators (atHydrateHeroWeather /
-           atHydrateHeroTimer / atWireHeroWeather — ActiveTripView.mjs loads
-           before DashboardView.mjs in the shell) can drive it scoped to this
-           element. Hidden unless an active trip is present. Sits LEFT of the
-           resume-trip button (user request). -->
-      <div class="ha-telemetry-capsule" hidden>
-        <div class="ha-tel-cell ha-tel-wx"><div id="at-hero-weather"></div></div>
-        <div class="ha-tel-cell ha-tel-timer"><span id="at-hero-timer"></span></div>
-      </div>
+      <!-- The telemetry capsule (weather + trip timer) lives ONLY on the
+           Active Trip hero — the dashboard hero does not render it (user
+           request 2026-09: too much chrome; the capsule belongs to the trip
+           view). -->
       <div class="dashboard-hero-actions">
         <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 aria-label="Resume your active trip">
@@ -2697,14 +2689,6 @@ function globalMountDashboardView(canvasEl, props) {
   if (atActive) {
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan a new trip — your active trip will be discarded'); }
     if (isEl(resumeCta)) resumeCta.hidden = false;
-    // Show telemetry capsule + hydrate with shared AT hydrators.
-    var capsule = heroRoot.querySelector('.ha-telemetry-capsule');
-    if (capsule) {
-      capsule.hidden = false;
-      try { if (typeof window.atHydrateHeroWeather === 'function') window.atHydrateHeroWeather(capsule); } catch (_) {}
-      try { if (typeof window.atHydrateHeroTimer === 'function') window.atHydrateHeroTimer(capsule); } catch (_) {}
-      try { if (typeof window.atWireHeroWeather === 'function') window.atWireHeroWeather(capsule); } catch (_) {}
-    }
     _setWarn(true);
     window.globalClearDashboardStartHere();
   } else {
@@ -2713,9 +2697,6 @@ function globalMountDashboardView(canvasEl, props) {
     // use the same primary CTA. The greeting copy already differentiates.
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan new trip — opens Trip Designer'); }
     if (isEl(resumeCta)) resumeCta.hidden = true;
-    // Hide telemetry capsule when no active trip.
-    var capsuleOff = heroRoot.querySelector('.ha-telemetry-capsule');
-    if (capsuleOff) capsuleOff.hidden = true;
     _setWarn(false);
     window.globalArmDashboardStartHere();
   }

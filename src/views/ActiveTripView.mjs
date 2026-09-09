@@ -744,9 +744,16 @@ function atClearHeroTimerInterval() {
 
 var AT_HERO_TEMPLATE = `
 <section class="at-hero" id="at-hero" aria-label="Trip overview">
+  <!-- Cover photo banner: shown only when draft.photoUrl is a valid http(s)
+       URL. Sits behind the hero content with a bottom scrim so text stays
+       readable on any photo. -->
+  <div class="ha-hero-banner" id="at-hero-banner" hidden>
+    <img class="ha-hero-banner-img" id="at-hero-banner-img" alt="" draggable="false" />
+    <div class="ha-hero-banner-scrim"></div>
+  </div>
   <!-- Top block: the trip icon gets its own left column. The title row and
        chip row stack on the right, while telemetry and score remain centered
-       against that combined block to save vertical space. -->
+       against the combined block to save vertical space. -->
   <div class="ha-top-grid">
   <!-- Persistent trip icon: left of the title + chip stack. Tile visual
        comes from the canonical .hero-icon primitive; .ha-icon carries
@@ -773,12 +780,21 @@ var AT_HERO_TEMPLATE = `
         <!-- Pending-upload pill (offline-app proposal §3.2): visible while
              the trip's save is queued in the offline outbox. Truth = the
              outbox queue, hydrated by atHydrateOutboxPill. -->
-        <div class="at-outbox-pill" id="at-outbox-pill" data-bind="at-outbox-pill" hidden>
-          <span class="at-outbox-pill-ico" aria-hidden="true">⏳</span>
-          <span data-bind="at-outbox-pill-label">Pending upload</span>
-        </div>
-      </div>
-    </div>
+         <div class="at-outbox-pill" id="at-outbox-pill" data-bind="at-outbox-pill" hidden>
+           <span class="at-outbox-pill-ico" aria-hidden="true">⏳</span>
+           <span data-bind="at-outbox-pill-label">Pending upload</span>
+         </div>
+       </div>
+       <!-- Destination subtitle: shown when draft.destination is set. -->
+       <div class="ha-dest" id="at-hero-dest" hidden>
+         <span class="ha-dest-ico" aria-hidden="true">📍</span>
+         <span data-bind="at-hero-dest">Destination</span>
+       </div>
+       <!-- One-line description: shown when draft.desc / draft.description is set. -->
+       <div class="ha-desc" id="at-hero-desc" hidden>
+         <span data-bind="at-hero-desc">Trip description</span>
+       </div>
+     </div>
     <div class="ha-spacer"></div>
   </div>
   <!-- Compact telemetry capsule (right of the title/chip stack — spans both
@@ -808,8 +824,17 @@ var AT_HERO_TEMPLATE = `
               <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag">Now</span> <span class="wx-temp-val">--°C</span></div>
               <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
              <div class="wx-warn" id="at-hero-wx-warn"></div>
-           </div>
-        </div>
+      </div>
+      <!-- Destination subtitle: shown when draft.destination is set. -->
+      <div class="ha-dest" id="at-hero-dest" hidden>
+        <span class="ha-dest-ico" aria-hidden="true">📍</span>
+        <span data-bind="at-hero-dest">Destination</span>
+      </div>
+      <!-- One-line description: shown when draft.desc / draft.description is set. -->
+      <div class="ha-desc" id="at-hero-desc" hidden>
+        <span data-bind="at-hero-desc">Trip description</span>
+      </div>
+    </div>
         <div class="wx-hilo">
           <span class="wx-hi" data-bind="at-header-wx-hi">--°</span>
           <span class="wx-lo" data-bind="at-header-wx-lo">--°</span>
@@ -947,18 +972,18 @@ var AT_HERO_TEMPLATE = `
     </button>
   </div>
   <!-- Wrap Hub: Horizontal 4-card action strip for finished expedition -->
-  <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions" style="display:none;">
+  <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions">
     <div class="at-wrap-hub-header">
       <div class="at-wrap-header-info">
         <span class="at-wrap-trophy-icon" aria-hidden="true">🏆</span>
         <div class="at-wrap-header-text">
-          <strong data-bind="at-wrap-hub-title">Expedition Finished — Wrap Checklist</strong>
+          <strong data-bind="at-wrap-hub-title" data-i18n="wrapHub.title">Expedition Finished — Wrap Checklist</strong>
         </div>
       </div>
       <div class="at-wrap-progress-cluster">
-        <span class="at-wrap-progress-label">Progress: <strong id="at-wrap-progress-text" data-bind="at-wrap-progress-text">0 / 4 tasks done</strong></span>
-        <div class="at-wrap-progress-bar-bg" aria-hidden="true">
-          <div class="at-wrap-progress-bar-fill" id="at-wrap-progress-fill" style="width: 50%;"></div>
+        <span class="at-wrap-progress-label">Progress: <strong id="at-wrap-progress-text" data-bind="at-wrap-progress-text" aria-live="polite">0 / 4 tasks done</strong></span>
+        <div class="at-wrap-progress-bar-bg" aria-hidden="false" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+          <div class="at-wrap-progress-bar-fill" id="at-wrap-progress-fill" style="width: 0%;"></div>
         </div>
       </div>
     </div>
@@ -968,21 +993,21 @@ var AT_HERO_TEMPLATE = `
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">🎒</span>
-            <div class="at-wrap-card-titles">
-              <span class="at-wrap-card-name">Gear &amp; Audit</span>
-              <span class="at-wrap-card-sub">Dead weight review</span>
-            </div>
+              <div class="at-wrap-card-titles">
+                <span class="at-wrap-card-name" data-i18n="wrapHub.gear.name">Gear &amp; Audit</span>
+                <span class="at-wrap-card-sub" data-i18n="wrapHub.gear.sub">Dead weight review</span>
+              </div>
           </div>
-          <span class="at-wrap-card-badge amber" id="at-wrap-badge-gear">⚠️ Review</span>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-gear" data-i18n="wrapHub.gear.badge">⚠️ Review</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span>Audit:</span>
-            <strong data-bind="at-wrap-gear-weight">Dead weight</strong>
+            <span data-i18n="wrapHub.gear.pillLabel">Audit:</span>
+            <strong data-bind="at-wrap-gear-weight" data-i18n="wrapHub.gear.weight">Dead weight</strong>
           </div>
         </div>
         <div class="at-wrap-card-footer">
-          <span class="at-wrap-card-cta">Audit Gear →</span>
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.gear.cta">Audit Gear →</span>
         </div>
       </button>
 
@@ -992,20 +1017,20 @@ var AT_HERO_TEMPLATE = `
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📓</span>
             <div class="at-wrap-card-titles">
-              <span class="at-wrap-card-name">Trail Journal</span>
-              <span class="at-wrap-card-sub">Notes &amp; Memories</span>
+              <span class="at-wrap-card-name" data-i18n="wrapHub.journal.name">Trail Journal</span>
+              <span class="at-wrap-card-sub" data-i18n="wrapHub.journal.sub">Notes &amp; Memories</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge purple" id="at-wrap-badge-journal">✍️ Notes</span>
+          <span class="at-wrap-card-badge purple" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.badge">✍️ Notes</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span>Entries:</span>
-            <strong data-bind="at-wrap-journal-count">Notes logged</strong>
+            <span data-i18n="wrapHub.journal.pillLabel">Entries:</span>
+            <strong data-bind="at-wrap-journal-count" data-i18n="wrapHub.journal.count">Notes logged</strong>
           </div>
         </div>
         <div class="at-wrap-card-footer">
-          <span class="at-wrap-card-cta">Open Journal →</span>
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Open Journal →</span>
         </div>
       </button>
 
@@ -1015,20 +1040,20 @@ var AT_HERO_TEMPLATE = `
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">🎖️</span>
             <div class="at-wrap-card-titles">
-              <span class="at-wrap-card-name">Milestones</span>
-              <span class="at-wrap-card-sub">Badges &amp; Records</span>
+              <span class="at-wrap-card-name" data-i18n="wrapHub.badges.name">Milestones</span>
+              <span class="at-wrap-card-sub" data-i18n="wrapHub.badges.sub">Badges &amp; Records</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge blue" id="at-wrap-badge-badges">✨ Milestones</span>
+          <span class="at-wrap-card-badge blue" id="at-wrap-badge-badges" data-i18n="wrapHub.badges.badge">✨ Milestones</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span>Records:</span>
-            <strong data-bind="at-wrap-badge-count">Trail Badges</strong>
+            <span data-i18n="wrapHub.badges.pillLabel">Records:</span>
+            <strong data-bind="at-wrap-badge-count" data-i18n="wrapHub.badges.count">Trail Badges</strong>
           </div>
         </div>
         <div class="at-wrap-card-footer">
-          <span class="at-wrap-card-cta">View Badges →</span>
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.badges.cta">View Badges →</span>
         </div>
       </button>
 
@@ -1042,37 +1067,37 @@ var AT_HERO_TEMPLATE = `
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📤</span>
             <div class="at-wrap-card-titles">
-              <span class="at-wrap-card-name">Share &amp; Export</span>
-              <span class="at-wrap-card-sub">PDF, GPX &amp; Card</span>
+              <span class="at-wrap-card-name" data-i18n="wrapHub.export.name">Share &amp; Export</span>
+              <span class="at-wrap-card-sub" data-i18n="wrapHub.export.sub">PDF, GPX &amp; Card</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge yellow" id="at-wrap-badge-export">✓ Ready</span>
+          <span class="at-wrap-card-badge yellow" id="at-wrap-badge-export" data-i18n="wrapHub.export.badge">✓ Ready</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <span>Exports:</span>
-            <strong>PDF · GPX · Card</strong>
+            <span data-i18n="wrapHub.export.pillLabel">Exports:</span>
+            <strong data-i18n="wrapHub.export.formats">PDF · GPX · Card</strong>
           </div>
         </div>
         <div class="at-wrap-card-footer">
-          <span class="at-wrap-card-cta">Export Pack →</span>
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.export.cta">Export Pack →</span>
         </div>
       </button>
       <div class="at-wrap-export-popover" id="at-wrap-export-popover" role="menu" aria-label="Export trip data" hidden>
         <button type="button" class="at-wrap-export-item" data-at-wrap-export="pdf" role="menuitem">
           <span class="at-wrap-export-ico" aria-hidden="true">📄</span>
-          <span class="at-wrap-export-txt">PDF Report</span>
-          <em class="at-wrap-export-sub">Full summary · Print → Save as PDF</em>
+          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.pdf">PDF Report</span>
+          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.pdfSub">Full summary · Print → Save as PDF</em>
         </button>
-        <button type="button" class="at-wrap-export-item" data-at-wrap-export="gpx" role="menuitem" id="at-wrap-export-gpx" style="display:none;">
+        <button type="button" class="at-wrap-export-item at-wrap-export-item-hidden" data-at-wrap-export="gpx" role="menuitem" id="at-wrap-export-gpx">
           <span class="at-wrap-export-ico" aria-hidden="true">📍</span>
-          <span class="at-wrap-export-txt">GPX Track</span>
-          <em class="at-wrap-export-sub">Route waypoints for GPS / navigation</em>
+          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.gpx">GPX Track</span>
+          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.gpxSub">Route waypoints for GPS / navigation</em>
         </button>
         <button type="button" class="at-wrap-export-item" data-at-wrap-export="card" role="menuitem">
           <span class="at-wrap-export-ico" aria-hidden="true">🖼️</span>
-          <span class="at-wrap-export-txt">Social Card</span>
-          <em class="at-wrap-export-sub">Shareable trip summary image</em>
+          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.card">Social Card</span>
+          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.cardSub">Shareable trip summary image</em>
         </button>
       </div>
     </div>
@@ -1085,12 +1110,12 @@ var AT_HERO_TEMPLATE = `
       <div class="at-wrap-footer-left">
         <span class="at-wrap-footer-icon" aria-hidden="true">💡</span>
         <div class="at-wrap-footer-hint">
-          <strong>Tip:</strong> Complete the optional wrap tasks above, then return to your dashboard.
+          <strong data-i18n="wrapHub.footer.tipLabel">Tip:</strong> <span data-i18n="wrapHub.footer.hint">Complete the optional wrap tasks above, then return to your dashboard.</span>
         </div>
       </div>
       <div class="at-wrap-footer-actions">
         <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" aria-label="Return to Dashboard">
-          🏠 Return to Dashboard →
+          <span aria-hidden="true">🏠</span> <span data-i18n="wrapHub.footer.dashboardCta">Return to Dashboard →</span>
         </button>
       </div>
     </div>
@@ -7343,15 +7368,12 @@ function atHydrateWrapHub(canvas) {
 
   if (wrapHub) {
     wrapHub.hidden = !isComplete;
-    if (wrapHub.style) wrapHub.style.display = isComplete ? '' : 'none';
   }
   if (stepper) {
     if (isComplete) {
       if (stepper.setAttribute) stepper.setAttribute('hidden', '');
-      if (stepper.style) stepper.style.display = 'none';
     } else {
       if (stepper.removeAttribute) stepper.removeAttribute('hidden');
-      if (stepper.style) stepper.style.display = '';
     }
   }
   if (heroFooter && heroFooter.style) {
@@ -7377,28 +7399,28 @@ function atHydrateWrapHub(canvas) {
   var cardGear = wrapHub.querySelector('#at-wrap-card-gear');
   if (cardGear) {
     if (!gearOn) {
-      if (cardGear.style) cardGear.style.display = 'none';
+      cardGear.classList.add('at-wrap-card-hidden');
       totalCount--;
-    } else if (cardGear.style) {
-      cardGear.style.display = '';
+    } else {
+      cardGear.classList.remove('at-wrap-card-hidden');
     }
   }
   var cardJournal = wrapHub.querySelector('#at-wrap-card-journal');
   if (cardJournal) {
     if (!journalOn) {
-      if (cardJournal.style) cardJournal.style.display = 'none';
+      cardJournal.classList.add('at-wrap-card-hidden');
       totalCount--;
-    } else if (cardJournal.style) {
-      cardJournal.style.display = '';
+    } else {
+      cardJournal.classList.remove('at-wrap-card-hidden');
     }
   }
   var cardBadges = wrapHub.querySelector('#at-wrap-card-badges');
   if (cardBadges) {
     if (!achievementsOn) {
-      if (cardBadges.style) cardBadges.style.display = 'none';
+      cardBadges.classList.add('at-wrap-card-hidden');
       totalCount--;
-    } else if (cardBadges.style) {
-      cardBadges.style.display = '';
+    } else {
+      cardBadges.classList.remove('at-wrap-card-hidden');
     }
   }
 
@@ -7422,15 +7444,15 @@ function atHydrateWrapHub(canvas) {
     if (dwReviewed || dwCount === 0) {
       cardGear.className = 'at-wrap-card status-done';
       badgeGear.className = 'at-wrap-card-badge emerald';
-      badgeGear.textContent = '✓ Audited';
+      badgeGear.textContent = _atT('wrapHub.gear.done', '✓ Audited');
       readyCount++;
     } else {
       cardGear.className = 'at-wrap-card status-attention';
       badgeGear.className = 'at-wrap-card-badge amber';
-      badgeGear.textContent = '⚠️ ' + dwCount + ' Unused';
+      badgeGear.textContent = '⚠️ ' + dwCount + ' ' + _atT('wrapHub.gear.unused', 'Unused');
     }
   }
-  if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', (dwReviewed || dwCount === 0) ? 'Verified ✓' : (dwCount > 0 ? (dwCount + ' unused items') : 'Review dead weight'));
+  if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', (dwReviewed || dwCount === 0) ? _atT('wrapHub.gear.verified', 'Verified ✓') : (dwCount > 0 ? (dwCount + ' ' + _atT('wrapHub.gear.unusedItems', 'unused items')) : _atT('wrapHub.gear.review', 'Review dead weight')));
 
   // 2. Journal status (user request 2026-09): the card body must say how
   // many entries + how complete the log is ("3 entries · 62%") instead of
@@ -7442,12 +7464,12 @@ function atHydrateWrapHub(canvas) {
     if (hasNotes) {
       cardJournal.className = 'at-wrap-card status-done';
       badgeJournal.className = 'at-wrap-card-badge emerald';
-      badgeJournal.textContent = '✓ Logged';
+      badgeJournal.textContent = _atT('wrapHub.journal.done', '✓ Logged');
       readyCount++;
     } else {
       cardJournal.className = 'at-wrap-card status-journal';
       badgeJournal.className = 'at-wrap-card-badge purple';
-      badgeJournal.textContent = '✍️ Notes';
+      badgeJournal.textContent = _atT('wrapHub.journal.badge', '✍️ Notes');
     }
   }
   if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', atJournalStatusText());
@@ -7461,20 +7483,20 @@ function atHydrateWrapHub(canvas) {
   if (achievementsOn) {
     var ms = atWrapMilestoneStats();
     if (ms.total > 0) {
-      atSetBind(canvas, 'at-wrap-badge-count', ms.earned + ' of ' + ms.total + ' unlocked');
+      atSetBind(canvas, 'at-wrap-badge-count', ms.earned + ' ' + _atT('wrapHub.badges.of', 'of') + ' ' + ms.total + ' ' + _atT('wrapHub.badges.unlocked', 'unlocked'));
     } else {
-      atSetBind(canvas, 'at-wrap-badge-count', 'No milestones yet');
+      atSetBind(canvas, 'at-wrap-badge-count', _atT('wrapHub.badges.none', 'No milestones yet'));
     }
     if (ms.earned > 0) {
       readyCount++;
       if (cardBadges) cardBadges.className = 'at-wrap-card status-done';
       if (badgeBadgeEl) {
         badgeBadgeEl.className = 'at-wrap-card-badge emerald';
-        badgeBadgeEl.textContent = '✓ ' + ms.earned + ' earned';
+        badgeBadgeEl.textContent = '✓ ' + ms.earned + ' ' + _atT('wrapHub.badges.earned', 'earned');
       }
     } else if (badgeBadgeEl) {
       badgeBadgeEl.className = 'at-wrap-card-badge blue';
-      badgeBadgeEl.textContent = '✨ Milestones';
+      badgeBadgeEl.textContent = _atT('wrapHub.badges.empty', '✨ Milestones');
     }
   }
 
@@ -7482,17 +7504,26 @@ function atHydrateWrapHub(canvas) {
   // GPX option only shows when the trip has a loaded route (user request:
   // "export GPX should only appear if we have a loaded route").
   var gpxExportItem = wrapHub.querySelector('#at-wrap-export-gpx');
-  if (gpxExportItem && gpxExportItem.style) {
-    gpxExportItem.style.display = atWrapHasRoute() ? '' : 'none';
+  if (gpxExportItem) {
+    if (atWrapHasRoute()) {
+      gpxExportItem.classList.remove('at-wrap-export-item-hidden');
+    } else {
+      gpxExportItem.classList.add('at-wrap-export-item-hidden');
+    }
   }
   readyCount++;
   // "tasks done" (user request): the old "N / M Ready" didn't say WHICH
   // cards were ready — the per-card ✓ badges now answer that, and this
   // label spells out that the number counts completed wrap tasks.
-  atSetBind(canvas, 'at-wrap-progress-text', readyCount + ' / ' + totalCount + ' tasks done');
+  atSetBind(canvas, 'at-wrap-progress-text', readyCount + ' / ' + totalCount + ' ' + _atT('wrapHub.progress.tasksDone', 'tasks done'));
   var progressFill = wrapHub.querySelector('#at-wrap-progress-fill');
   if (progressFill && progressFill.style) {
     progressFill.style.width = Math.round((readyCount / totalCount) * 100) + '%';
+  }
+  var progressBar = wrapHub.querySelector('.at-wrap-progress-bar-bg');
+  if (progressBar) {
+    var pct = Math.round((readyCount / totalCount) * 100);
+    progressBar.setAttribute('aria-valuenow', String(pct));
   }
 }
 
@@ -9370,6 +9401,32 @@ function atHydrateHeaderFromDraft(canvas) {
     const raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
     if (raw) draft = JSON.parse(raw);
   } catch (_) {}
+  // Cover photo banner: only render when draft.photoUrl is a validated
+  // http(s) URL. The banner sits behind the hero content with a bottom
+  // scrim so the title/chips stay readable on any photo.
+  var heroEl = canvas && typeof canvas.querySelector === 'function'
+    ? canvas.querySelector('.at-hero')
+    : null;
+  if (heroEl) {
+    var photoUrl = (draft && (draft.photoUrl || draft.coverPhoto)) || '';
+    var safePhoto = '';
+    if (typeof photoUrl === 'string' && /^https?:\/\//i.test(photoUrl.trim())) {
+      safePhoto = photoUrl.trim();
+    }
+    var banner = canvas.querySelector('#at-hero-banner');
+    var bannerImg = canvas.querySelector('#at-hero-banner-img');
+    if (banner && bannerImg) {
+      if (safePhoto) {
+        bannerImg.src = safePhoto;
+        banner.hidden = false;
+        heroEl.classList.add('has-banner');
+      } else {
+        banner.hidden = true;
+        try { bannerImg.removeAttribute('src'); } catch (_) {}
+        heroEl.classList.remove('has-banner');
+      }
+    }
+  }
   const titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
   if (titleEl && draft) {
     // Hero title (user request: the trip name must live at at-trip-title):
@@ -9399,6 +9456,32 @@ function atHydrateHeaderFromDraft(canvas) {
       heroTitle = 'Trip Active';
     }
     titleEl.textContent = heroTitle || 'Trip Active';
+    // Destination subtitle: shown beneath the title when draft.destination
+    // is set. Uses the same atFormatLocation resolver as the title fallback.
+    var destEl = canvas.querySelector('#at-hero-dest');
+    var destTextEl = canvas.querySelector('[data-bind="at-hero-dest"]');
+    if (destEl && destTextEl && draft) {
+      var destVal = (draft.destinationName || draft.destination || '').trim();
+      if (destVal) {
+        destTextEl.textContent = atFormatLocation(destVal, destVal);
+        destEl.hidden = false;
+      } else {
+        destEl.hidden = true;
+      }
+    }
+    // One-line description: shown beneath the destination when draft.desc
+    // or draft.description is set. Clamped to 2 lines via CSS.
+    var descEl = canvas.querySelector('#at-hero-desc');
+    var descTextEl = canvas.querySelector('[data-bind="at-hero-desc"]');
+    if (descEl && descTextEl && draft) {
+      var descVal = String(draft.desc || draft.description || '').trim();
+      if (descVal) {
+        descTextEl.textContent = descVal;
+        descEl.hidden = false;
+      } else {
+        descEl.hidden = true;
+      }
+    }
   }
   // Row-2 CANONICAL trip-summary chips (user request): location · activity ·
   // crew · start · duration, hydrated via the shared TripSummaryChips
@@ -13383,6 +13466,76 @@ if (typeof window !== 'undefined') {
   window.atHydrateHeroBpw = atHydrateHeroBpw;
   window.atHydrateHeroTools = atHydrateHeroTools;
   window.atGearPackedRatio = atGearPackedRatio;
+
+  // Build a rich export report for the PDF/download path. The raw draft
+  // alone is thin — this enriches it with computed score + sub-scores,
+  // weather, hazards, confirm/timeline state, journal, and live gear
+  // used/unused state so the exported PDF reflects what the user actually
+  // sees in the active trip view.
+  window.atBuildExportReport = function () {
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    var report = JSON.parse(JSON.stringify(draft));
+    try {
+      var scoreResult = atComputeTripScore(draft);
+      report.score = typeof scoreResult.score === 'number' ? Math.round(scoreResult.score) : null;
+      report.deductions = Array.isArray(scoreResult.deductions) ? scoreResult.deductions.slice(0, 12) : [];
+      report.pitchBlend = scoreResult.pitchBlend || null;
+    } catch (_) {}
+    try {
+      var ws = atWxService();
+      if (ws && typeof ws.getWeatherData === 'function') {
+        report.weather = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+      }
+    } catch (_) {}
+    try { report.advisories = atDeriveAdvisories(draft); } catch (_) {}
+    try {
+      var cs = atLoadConfirmState();
+      if (cs) {
+        report.confirmState = cs;
+        if (cs.confirmedAt) report.confirmedAt = cs.confirmedAt;
+        if (cs.deployedAt) report.deployedAt = cs.deployedAt;
+        if (cs.completedAt) report.completedAt = cs.completedAt;
+      }
+    } catch (_) {}
+    try { report.journal = atReadJournalNotes(); } catch (_) {}
+    try {
+      if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
+        var rawGear = window.appDataStore.getGearList();
+        if (Array.isArray(rawGear)) {
+          var usedState = {};
+          try {
+            var usRaw = window.localStorage.getItem('td_gear_used_state');
+            if (usRaw) usedState = JSON.parse(usRaw);
+          } catch (_) {}
+          report.gear = rawGear.map(function (it) {
+            var uid = String(it.id || it.itemId || it.name || '');
+            var st = uid && usedState[uid] ? usedState[uid] : null;
+            return Object.assign({}, it, { usedState: st });
+          });
+        }
+      }
+    } catch (_) {}
+    // Pitch snapshot for the composed PDF.
+    try {
+      var pitchSnap = null;
+      if (draft && draft.pitch && typeof draft.pitch === 'object') {
+        pitchSnap = draft.pitch;
+      } else if (typeof window !== 'undefined' && window.Storage && window.Storage.mission && typeof window.Storage.mission.getPitchSnapshot === 'function') {
+        pitchSnap = window.Storage.mission.getPitchSnapshot();
+      }
+      if (pitchSnap) report.pitch = pitchSnap;
+    } catch (_) {}
+    try {
+      var routeWps = null;
+      if (draft && draft.route && Array.isArray(draft.route.waypoints) && draft.route.waypoints.length) {
+        routeWps = draft.route.waypoints;
+      } else if (draft && draft.routeId && Array.isArray(draft.waypoints) && draft.waypoints.length) {
+        routeWps = draft.waypoints;
+      }
+      if (routeWps) report.waypoints = routeWps;
+    } catch (_) {}
+    return report;
+  };
 
   // Helper: access to tdTripConfirmState for button binding
   // AT uses tdTripConfirmState for the pre-deploy button logic

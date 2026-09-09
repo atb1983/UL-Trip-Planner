@@ -80,7 +80,7 @@ var FULL_CSS = ''
   + '.tp-full-item-act.na{cursor:pointer}'
   + '.tp-full-item-act.na:hover{border-color:var(--warning,#f59e0b);background:rgba(245,158,11,0.12)}'
   + '.tp-full-item-act.na:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
-  + '.tp-full-item-na-tag{font-family:JetBrains Mono,monospace;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-warning,#fbbf24);border:1px solid rgba(245,158,11,0.4);border-radius:99px;padding:2px 6px;margin-top:4px;display:inline-block}'
+  + '.tp-full-item-na-tag{font-family:JetBrains Mono,monospace;font-size:8px;font-weight:800;letter-spacing:0.4px;color:var(--text-warning,#fbbf24);border:1px solid rgba(245,158,11,0.4);border-radius:99px;padding:2px 6px;margin-top:4px;display:inline-block;align-self:flex-start;max-width:100%;line-height:1.4}'
   + '.tp-full-item-na-arrow{margin-left:auto;align-self:center;color:var(--text-warning,#fbbf24);font-size:12px;flex-shrink:0}'
   + '.tp-full-row-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}'
   + '.tp-full-go{flex-shrink:0;font-size:12px;color:var(--accent-cyan,#22d3ee);align-self:center;margin-left:4px}'
@@ -148,13 +148,7 @@ var FULL_CSS = ''
   + '.tp-full-action-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}'
   + '.tp-full-action-grid .tp-full-sug-btn{width:100%;justify-content:center}'
   + '.tp-full-advisor-empty{padding:12px;background:rgba(0,0,0,0.25);border:1px dashed var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);font-size:11.5px;color:var(--text-muted,#64748b);text-align:center}'
-  + '.tp-full-debug-list{display:flex;flex-direction:column;gap:8px}'
-  + '.tp-full-debug-group{border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);padding:8px 10px;background:rgba(0,0,0,0.2)}'
-  + '.tp-full-debug-plugin{font-family:Sora,sans-serif;font-size:11px;font-weight:800;color:var(--accent-cyan,#22d3ee);margin-bottom:6px}'
-  + '.tp-full-debug-row{padding:6px 0;border-top:1px solid rgba(255,255,255,0.06);font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
-  + '.tp-full-debug-row:first-child{border-top:0;padding-top:0}'
-  + '.tp-full-debug-title{display:block;color:var(--text-primary,#f8fafc);font-weight:700;margin-bottom:2px}'
-  + '.tp-full-debug-action{font-family:JetBrains Mono,monospace;font-size:9.5px;color:var(--text-warning,#fbbf24)}'
+
   + '@media (prefers-reduced-motion:reduce){.tp-full-check,.tp-full-tele-card,.tp-full-sug-btn{transition:none}}';
 
 var TEMPLATE =
@@ -879,45 +873,21 @@ function _dashboardState() {
   return { key: 'fresh', label: '25% FRESH SETUP', warn: true, draft: null };
 }
 
-function _dashboardSuggestionsForDebug(locale, draft) {
-  // The dashboard widget owns the canonical rule engine. Calling its exposed
-  // builder is intentionally temporary debug plumbing; no duplicate rules
-  // are maintained here. opts.all skips the spec §12.4 draft-collapse so the
-  // Debug list shows EVERY eligible suggestion, not just the one the grid
-  // surfaces (user request: the list showed a single draft_in_progress row).
+// The temporary Suggestion Debug tab (and its _dashboardDebugHtml /
+// _dashboardSuggestionsForDebug helpers) was REMOVED per user request
+// (2026-09): the Proactive Advisor is the real surface for suggestions.
+function _dashboardAdvisorSuggestions(locale, draft) {
+  // The dashboard widget owns the canonical rule engine; this widget just
+  // calls the exposed builder (no duplicate rules maintained here). No
+  // opts.all — the advisor is the real surface, so the spec §12.4
+  // draft-collapse applies (only the draft card while a draft is active).
   try {
     if (typeof window.buildTripDialerDashboardSuggestions === 'function') {
-      return window.buildTripDialerDashboardSuggestions(locale, draft, { all: true }).sugs || [];
+      return window.buildTripDialerDashboardSuggestions(locale, draft).sugs || [];
     }
   } catch (_) {}
   return [];
 }
-
-function _dashboardDebugHtml(locale, draft) {
-  var sugs = _dashboardSuggestionsForDebug(locale, draft);
-  var groups = {};
-  for (var i = 0; i < sugs.length; i++) {
-    var s = sugs[i];
-    var plugin = s.pluginId || 'system';
-    if (!groups[plugin]) groups[plugin] = [];
-    groups[plugin].push(s);
-  }
-  var keys = Object.keys(groups);
-  if (!keys.length) return '<div class="tp-full-box" data-dashboard-view="debug"><div class="tp-full-box-head"><span>🧪 Suggestion Debug</span><span class="tp-mono">0 rules</span></div><div class="tp-full-body-text">No dashboard suggestions are currently eligible.</div></div>';
-  var html = '<div class="tp-full-box" data-dashboard-view="debug"><div class="tp-full-box-head"><span>🧪 Suggestion Debug</span><span class="tp-mono">TEMPORARY</span></div><div class="tp-full-body-text">All currently eligible dashboard suggestions, grouped by owning plugin.</div><div class="tp-full-debug-list">';
-  for (var k = 0; k < keys.length; k++) {
-    var name = keys[k];
-    html += '<div class="tp-full-debug-group"><div class="tp-full-debug-plugin">' + _esc(name) + '</div>';
-    for (var j = 0; j < groups[name].length; j++) {
-      var item = groups[name][j];
-      html += '<div class="tp-full-debug-row"><span class="tp-full-debug-title">' + _esc(item.icon + ' ' + (item.rule || item.title || item.id)) + '</span>'
-        + '<span>' + _esc(item.html || '') + '</span><br><span class="tp-full-debug-action">Action: ' + _esc(item.action || item.actionLabel || '—') + '</span></div>';
-    }
-    html += '</div>';
-  }
-  return html + '</div></div>';
-}
-
 function _dashboardTab(label, tab, badge, active) {
   return '<button type="button" class="tp-full-tab' + (active ? ' active' : '') + '" data-dashboard-tab="' + tab + '" aria-selected="' + (active ? 'true' : 'false') + '">' + label + (badge ? ' <span class="tp-mono">' + badge + '</span>' : '') + '</button>';
 }
@@ -994,7 +964,7 @@ function _advisorMeta(sug) {
 }
 
 function _dashboardAdvisorHtml(locale, draft) {
-  var sugs = _dashboardSuggestionsForDebug(locale, draft);
+  var sugs = _dashboardAdvisorSuggestions(locale, draft);
   var dismissed = _dashboardAdvisorDismissed();
   var visible = [];
   for (var i = 0; i < sugs.length; i++) {
@@ -1166,7 +1136,7 @@ function _dashboardReadinessHtml(locale, rows) {
         + '<span class="tp-full-check" aria-hidden="true">–</span>'
         + '<span class="tp-full-row-main"><span class="tp-full-item-title">' + r.icon + ' ' + _esc(r.title) + '</span>'
         + '<span class="tp-full-item-desc">' + _esc(r.desc) + '</span>'
-        + '<span class="tp-full-item-na-tag">' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.enableTag', 'Enable')) + '</span></span>'
+        + '<span class="tp-full-item-na-tag">' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.enableTag', 'Do you want to enable it?')) + '</span></span>'
         + '<span class="tp-full-item-na-arrow" aria-hidden="true">→</span></button>';
       continue;
     }
@@ -1542,8 +1512,8 @@ function mountTripDialerDashboard(slotEl, props) {
   var rulesOn = _isPluginEnabled('gearManager');
   var rulesList = rulesOn ? _cachedRuleList() : [];
   var rulesHtml = rulesOn ? _dashboardRulesHtml(locale, rulesList) : '';
-  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', (rulesList.length ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: rulesList.length }) : '0 Active'), false) : '') + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabDebug', '🧪 Debug Suggestions'), 'debug', '', false) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
-  body.innerHTML = dashboardHtml + readinessHtml + achHtml + rulesHtml + _dashboardDebugHtml(locale, draft);
+  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', (rulesList.length ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: rulesList.length }) : '0 Active'), false) : '') + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
+  body.innerHTML = dashboardHtml + readinessHtml + achHtml + rulesHtml;
   setBind(slotEl, 'tp-full-title', _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'));
   setBind(slotEl, 'at-insp-trip-dialer-surface', 'DASHBOARD');
   setBind(slotEl, 'at-insp-trip-dialer-badge', state.label);

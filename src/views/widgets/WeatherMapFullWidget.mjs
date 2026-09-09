@@ -145,7 +145,7 @@ function _layerMeta(id) {
   return WEATHER_MAP_LAYERS[0];
 }
 
-function _bootMap(hostEl, center, layerId) {
+function _bootMap(hostEl, center, layerId, hasKey) {
   if (!hostEl || typeof window === 'undefined') return;
   if (!window.mapLeaflet || typeof window.mapLeaflet.ensureLeaflet !== 'function') return;
   try {
@@ -169,13 +169,15 @@ function _bootMap(hostEl, center, layerId) {
         subdomains: 'abcd',
         attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> © <a href="https://carto.com/" target="_blank" rel="noopener noreferrer">CARTO</a>'
       }).addTo(map);
-      var overlay = L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
-        maxZoom: 19,
-        opacity: _layerMeta(layerId).opacity,
-        attribution: weatherMapAttribution()
-      }).addTo(map);
+      var overlay = null;
+      if (hasKey) {
+        overlay = L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
+          maxZoom: 19,
+          opacity: _layerMeta(layerId).opacity,
+          attribution: weatherMapAttribution()
+        }).addTo(map);
+      }
       if (pts.length) {
-        // Route polyline across the waypoints + a marker per point.
         var ll = pts.map(function (p) { return [p.lat, p.lon]; });
         L.polyline(ll, { color: '#06b6d4', weight: 3, opacity: 0.85 }).addTo(map);
         pts.forEach(function (p) {
@@ -195,6 +197,7 @@ function _bootMap(hostEl, center, layerId) {
       }
       hostEl._wmfMap = map;
       hostEl._wmfOverlay = overlay;
+      hostEl._wmfHasKey = !!hasKey;
     } catch (_) { /* Leaflet partial */ }
   }).catch(function () { /* Leaflet failed to load */ });
 }
@@ -203,11 +206,15 @@ function _applyLayer(hostEl, layerId) {
   if (!hostEl || !hostEl._wmfMap || typeof window === 'undefined' || !window.L) return;
   try {
     if (hostEl._wmfOverlay) hostEl._wmfMap.removeLayer(hostEl._wmfOverlay);
-    hostEl._wmfOverlay = window.L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
-      maxZoom: 19,
-      opacity: _layerMeta(layerId).opacity,
-      attribution: weatherMapAttribution()
-    }).addTo(hostEl._wmfMap);
+    if (hostEl._wmfHasKey) {
+      hostEl._wmfOverlay = window.L.tileLayer(weatherMapTileUrl(layerId, '{z}', '{x}', '{y}'), {
+        maxZoom: 19,
+        opacity: _layerMeta(layerId).opacity,
+        attribution: weatherMapAttribution()
+      }).addTo(hostEl._wmfMap);
+    } else {
+      hostEl._wmfOverlay = null;
+    }
   } catch (_) { /* best-effort */ }
 }
 
@@ -221,29 +228,33 @@ function mountWeatherMapFull(slotEl, props) {
   var html = '<style>' + WMF_CSS + '</style>';
   html += '<div class="weather-map-full-widget" role="region" aria-label="' + _esc(_t('widget.weatherMap.fullAria', 'Weather map')) + '">';
 
-  if (!hasKey) {
-    html += '<div class="wmf-head"><span aria-hidden="true">🗺️</span><span class="wmf-title">' + _esc(_t('widget.title.weatherMap', 'Weather Map')) + '</span>'
-      + '<span class="wmf-badge">' + _esc(_t('widget.weatherMap.demo.badge', 'Demo')) + '</span></div>'
-      + '<div class="wmf-key-cta">' + _esc(_t('widget.weatherMap.demo.full',
-          'This map is a preview because no OpenWeather API key is connected. Add your free key to see live precipitation, clouds, temperature and wind overlays.'))
-      + '<br><button type="button" id="wmf-key-cta-btn">' + _esc(_t('widget.weatherMap.demo.cta', 'Add key')) + '</button></div>';
-  } else if (!center) {
+  if (!center) {
     html += '<div class="wmf-head"><span aria-hidden="true">🗺️</span><span class="wmf-title">' + _esc(_t('widget.title.weatherMap', 'Weather Map')) + '</span></div>'
       + '<div class="wmf-empty"><span class="big" aria-hidden="true">📍</span>' + _esc(_t('widget.weatherMap.empty', 'Set a home location or trip start to see the weather map.')) + '</div>';
   } else {
     var pills = WEATHER_MAP_LAYERS.map(function (l) {
       var active = l.id === layerId;
-      return '<button type="button" class="wmf-layer' + (active ? ' active' : '') + '" data-wmf-layer="' + l.id
-        + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '">'
+      var disabled = !hasKey ? ' disabled' : '';
+      return '<button type="button" class="wmf-layer' + (active ? ' active' : '') + (disabled ? ' disabled' : '') + '" data-wmf-layer="' + l.id
+        + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '"' + (disabled ? ' disabled' : '') + '">'
         + '<span aria-hidden="true">' + l.icon + '</span> ' + _esc(weatherMapLayerLabel(l.id))
         + '</button>';
     }).join('');
+    var badge = !hasKey
+      ? '<span class="wmf-badge">' + _esc(_t('widget.weatherMap.demo.badge', 'Demo')) + '</span>'
+      : '<span class="wmf-badge ok">' + _esc(_t('widget.weatherMap.live', 'Live')) + '</span>';
+    var cta = !hasKey
+      ? '<div class="wmf-key-cta">' + _esc(_t('widget.weatherMap.demo.full',
+          'This map is a preview because no OpenWeather API key is connected. Add your free key to see live precipitation, clouds, temperature and wind overlays.'))
+        + '<br><button type="button" id="wmf-key-cta-btn">' + _esc(_t('widget.weatherMap.demo.cta', 'Add key')) + '</button></div>'
+      : '';
     html += '<div class="wmf-head"><span aria-hidden="true">🗺️</span><span class="wmf-title">' + _esc(_t('widget.title.weatherMap', 'Weather Map')) + '</span>'
-      + '<span class="wmf-badge ok">' + _esc(_t('widget.weatherMap.live', 'Live')) + '</span></div>'
+      + badge + '</div>'
       + '<div class="wmf-map-host" id="wmf-map-host" role="img" aria-label="' + _esc(_t('widget.weatherMap.mapAria', 'Weather map at {loc}').replace('{loc}', center.name || '')) + '"></div>'
       + '<div class="wmf-layers" role="radiogroup" aria-label="' + _esc(_t('widget.weatherMap.layersAria', 'Weather overlay layer')) + '">' + pills + '</div>'
       + '<div class="wmf-status"><span class="wmf-status-loc">📍 ' + _esc(center.name || (center.lat.toFixed(3) + ', ' + center.lon.toFixed(3))) + '</span>'
-      + '<span>' + _esc(_t('widget.weatherMap.source', 'Weather © OpenWeatherMap')) + '</span></div>';
+      + '<span>' + _esc(_t('widget.weatherMap.source', 'Weather © OpenWeatherMap')) + '</span></div>'
+      + cta;
   }
   html += '</div>';
   slotEl.innerHTML = html;
@@ -252,11 +263,12 @@ function mountWeatherMapFull(slotEl, props) {
   if (keyBtn) keyBtn.addEventListener('click', function () { _openApiKeyConfig(); });
 
   var host = slotEl.querySelector('#wmf-map-host');
-  if (host && hasKey && center) _bootMap(host, center, layerId);
+  if (host && center) _bootMap(host, center, layerId, hasKey);
 
   slotEl.querySelectorAll('[data-wmf-layer]').forEach(function (btn) {
     if (btn._wmfWired) return;
     btn._wmfWired = true;
+    if (btn.disabled) return;
     btn.addEventListener('click', function () {
       var next = btn.getAttribute('data-wmf-layer') || weatherMapDefaultLayer();
       slotEl.querySelectorAll('[data-wmf-layer]').forEach(function (b) {

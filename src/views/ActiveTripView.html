@@ -4984,6 +4984,78 @@
     opacity: 0.95;
   }
 
+  /* Cover photo banner — sits behind hero content with a bottom scrim so
+     the title/chips remain readable on any photo. Hidden by default;
+     shown only when draft.photoUrl is a validated http(s) URL. */
+  .ha-hero-banner {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 132px;
+    overflow: hidden;
+    border-radius: 20px 20px 0 0;
+    background: #0f172a;
+    display: none;
+  }
+  .ha-hero-banner[hidden] { display: none; }
+  .ha-hero-banner:not([hidden]) { display: block; }
+  .ha-hero-banner-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .ha-hero-banner-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15,23,42,0.05) 0%, rgba(15,23,42,0.85) 100%);
+    pointer-events: none;
+  }
+  /* When the banner is present, push the hero content down so it doesn't
+     sit underneath the image. */
+  .at-hero.has-banner .ha-top-grid {
+    position: relative;
+    z-index: 1;
+    padding-top: 8px;
+  }
+
+  /* Destination subtitle beneath the title row. */
+  .ha-dest {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--accent, #06b6d4);
+    letter-spacing: 0.3px;
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+  .ha-dest[hidden] { display: none; }
+  .ha-dest-ico { font-size: 10px; flex-shrink: 0; }
+
+  /* One-line description beneath the destination. */
+  .ha-desc {
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 1px;
+    max-height: 2.6em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .ha-desc[hidden] { display: none; }
+
+  /* Smooth value transitions for hero live data. */
+  .ha-title,
+  .ha-dest,
+  .ha-desc,
+  .wx-temp-val,
+  .ha-timer {
+    transition: opacity 0.25s ease;
+  }
+
   /* ── Top block: icon left, title/chips stacked on the right. Telemetry
      and score remain centered against the combined title + chip block. */
   .ha-top-grid {
@@ -7043,6 +7115,10 @@
     gap: 12px;
     flex-wrap: wrap;
     margin-top: 2px;
+  }
+  .at-wrap-card-hidden,
+  .at-wrap-export-item-hidden {
+    display: none !important;
   }
   .at-wrap-footer-left {
     display: flex;

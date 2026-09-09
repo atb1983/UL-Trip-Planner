@@ -1244,6 +1244,43 @@ function rainAtStart(wData, hour) {
   return null;
 }
 
+// Next-good-window (weather_planning_window dashboard rule): scans the
+// hourly payload for the FIRST hour (≥ minHoursFromNow, ≤ maxHoursFromNow)
+// whose rain is below the threshold AND whose condition is not a wet/storm
+// one. Returns the whole-hour offset from NOW, or null when no window is
+// clear enough in range. Data-gated — never fabricates: returns null for
+// demo payloads (callers check !wData.isDemo first) or when hourly slots
+// are missing.
+function nextGoodWeatherWindow(wData, opts) {
+  if (!wData || wData.isDemo || !wData.days) return null;
+  var minH = (opts && typeof opts.minHours === 'number') ? opts.minHours : 2;
+  var maxH = (opts && typeof opts.maxHours === 'number') ? opts.maxHours : 48;
+  var rainOk = (opts && typeof opts.maxRain === 'number') ? opts.maxRain : 30;
+  var now = Math.floor(Date.now() / 1000);
+  var best = null;
+  try {
+    for (var d = 0; d < wData.days.length; d++) {
+      var day = wData.days[d];
+      if (!day || !Array.isArray(day.hourly)) continue;
+      for (var i = 0; i < day.hourly.length; i++) {
+        var h = day.hourly[i];
+        if (!h || typeof h.dt !== 'number') continue;
+        var offset = Math.round((h.dt - now) / 3600);
+        if (offset < minH || offset > maxH) continue;
+        var rainVal = (h.slot && typeof h.slot.rain === 'number') ? h.slot.rain : h.rain;
+        if (rainVal != null && rainVal > rainOk) continue;
+        var cond = String(((h.slot && h.slot.condition) || h.condition || '')).toLowerCase();
+        if (cond.indexOf('rain') !== -1 || cond.indexOf('storm') !== -1 || cond.indexOf('thunder') !== -1
+          || cond.indexOf('snow') !== -1 || cond.indexOf('sleet') !== -1) continue;
+        if (best === null || offset < best) best = offset;
+        break;
+      }
+      if (best !== null) break;
+    }
+  } catch (_) {}
+  return best;
+}
+
 function peakWind(wData) {
   if (!wData) return null;
   try {

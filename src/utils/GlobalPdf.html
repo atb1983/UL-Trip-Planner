@@ -202,17 +202,43 @@ function globalDownloadTripSummary(event, planData) {
 
   // PR-TF.16: client-side printable report (Print → Save as PDF) — replaces
   // the server `exportMissionPdf` RPC, which was a no-op stub that always
-  // returned `{ skipped: true }`. Attach the latest journal draft + photo so
-  // the report includes journal reflections where available.
-  const report = JSON.parse(JSON.stringify(sourceResult));
+  // returned { skipped: true }. When the active trip view is loaded, use
+  // its computed report builder so the PDF reflects score sub-scores,
+  // hazards, timeline, journal, gear state, etc. Fall back to the raw
+  // planData/lastApiResult for history or non-active-trip contexts.
+  let report = {};
+  if (typeof window !== 'undefined' && typeof window.atBuildExportReport === 'function') {
+    try { report = window.atBuildExportReport(); } catch (_) { report = {}; }
+  }
+  if (!report || !Object.keys(report).length) {
+    let sourceResult = planData || lastApiResult;
+    if (!sourceResult && window.journalRepo) {
+      const logs = window.journalRepo.getAll();
+      if (logs.length > 0) sourceResult = logs[0];
+    }
+    if (!sourceResult) { if (typeof window.globalShowToast === 'function') globalShowToast('No trip plan found. Please generate a plan or select one from your history.', 'warning'); return; }
+    report = JSON.parse(JSON.stringify(sourceResult));
+  }
   if (globalPreferenceManager && globalPreferenceManager.get) {
     const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
     report.journal = report.journal || draft;
-    report.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
+    report.photoUrl = report.photoUrl || draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
   }
 
-  let opened = false;
-  if (typeof window.PrintExport !== 'undefined' && typeof window.PrintExport.openTripReport === 'function') {
+  // Composed export: reuse the journal widget's own export function so the
+  // active trip PDF gets the exact same journal/gear/pitch pages the journal
+  // panel produces (single source of truth for journal PDF rendering).
+  if (typeof window !== 'undefined' && typeof window._jfExportTripPackPdf === 'function') {
+    try {
+      var tripForJournal = null;
+      try { tripForJournal = (typeof window.atReadLatestArchivedTrip === 'function') ? window.atReadLatestArchivedTrip() : null; } catch (_) {}
+      if (!tripForJournal) tripForJournal = report;
+      var jState = null;
+      try { jState = (typeof window.JournalService !== 'undefined' && typeof window.JournalService.readJournalState === 'function') ? window.JournalService.readJournalState() : null; } catch (_) {}
+      opened = window._jfExportTripPackPdf(jState, tripForJournal);
+    } catch (_) {}
+  }
+  if (!opened && typeof window.PrintExport !== 'undefined' && typeof window.PrintExport.openTripReport === 'function') {
     opened = window.PrintExport.openTripReport(report);
   }
   if (!opened && typeof window.globalShowToast === 'function') {

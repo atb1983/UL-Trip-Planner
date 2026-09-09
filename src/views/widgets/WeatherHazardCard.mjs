@@ -55,7 +55,11 @@
     + '.fcf-hz-grade-freezing{color:#7dd3fc}.fcf-hz-grade-cold{color:#60a5fa}.fcf-hz-grade-mild{color:#cbd5e1}.fcf-hz-grade-warm{color:#fbbf24}.fcf-hz-grade-hot{color:#f87171}.fcf-hz-grade-warn{color:#fbbf24}.fcf-hz-grade-severe{color:#f87171}'
     + '.fcf-haz-time{flex-shrink:0;font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);margin-top:2px;white-space:nowrap;}'
     + '.fcf-haz-actions{display:none;gap:6px;padding:2px 12px 10px 40px;}'
-    + '.fcf-haz-card .fcf-haz-item[aria-expanded="true"] + .fcf-haz-actions{display:flex;flex-wrap:wrap;}'
+    // Reveal rule is a plain sibling relation (not scoped to .fcf-haz-card):
+    // hosts that reuse the kit WITHOUT the hazard card wrapper (Near Events
+    // event rows) get the same tap-to-reveal behavior — the actions div is
+    // always the adjacent sibling of its toggle item.
+    + '.fcf-haz-item[aria-expanded="true"] + .fcf-haz-actions{display:flex;flex-wrap:wrap;}'
     + '.fcf-haz-act{flex-shrink:0;margin:0;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.25);color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;cursor:pointer;width:auto;box-sizing:border-box;transition:all 0.15s ease;}'
     + '.fcf-haz-act:hover{background:rgba(255,255,255,0.1);color:var(--text-primary,#f8fafc);}'
     + '.fcf-haz-act.scheduled{color:var(--success,#10b981);border-color:rgba(16,185,129,0.4);}';
@@ -190,7 +194,8 @@
    *        the copy: 🥵 heat / 🥶 cold / 💨 wind / 🌧️ rain …)
    * @param {object} ctx — { name (day label for the event), atMsFor(hz) →
    *        fire-time ms, showRemind (bool), labels: { severe, caution,
-   *        remind, cal } }
+   *        remind, cal, reminderSet, eventAdded, eventFailed, icsSaved,
+   *        icsFailed, noTime, idPrefix, titlePrefix, icon } }
    * @returns {string} cards only (no .fcf-haz-list wrapper — callers place
    *          them into their own list container).
    */
@@ -264,14 +269,28 @@
     var atMs = Number(item.getAttribute && item.getAttribute('data-fcf-haz-at'));
     var name = (item.getAttribute && item.getAttribute('data-fcf-haz-name')) || 'Hazard alert';
     var sub = (item.getAttribute && item.getAttribute('data-fcf-haz-sub')) || '';
+    // Host-ownable schedule id + event title (Near Events reuses this kit
+    // for celestial events, whose reminders must not be titled "Weather
+    // hazard:"): titlePrefix labels the event kind, idPrefix keeps the
+    // schedule ids in the host's own namespace so both hosts' ids stay
+    // unique even when a name collides. Defaults preserve weather behavior.
+    var idPrefix = labels.idPrefix || 'forecast-hazard|';
+    var titlePrefix = labels.titlePrefix != null ? labels.titlePrefix : 'Weather hazard: ';
     var scheduled = nc.scheduleEvent({
-      id: 'forecast-hazard|' + name,
+      id: idPrefix + name,
       atMs: isFinite(atMs) ? atMs : Date.now() + 3600000,
-      title: 'Weather hazard: ' + name,
+      title: titlePrefix + name,
       body: sub,
-      icon: '⚠️'
+      icon: labels.icon || '⚠️'
     });
-    if (!scheduled) return;
+    // scheduleEvent returns false when the center rejected the schedule
+    // (past time, tier/plugin/pref gate, storage failure). Silent for the
+    // weather hosts' established behavior; hosts that pass a
+    // `reminderFailed` label get an honest toast instead of a dead button.
+    if (!scheduled) {
+      if (labels.reminderFailed) _toast(labels.reminderFailed, 'warning');
+      return;
+    }
     if (button.classList) button.classList.add('scheduled');
     button.textContent = '✓ ' + (labels.reminderSet || 'Reminder set');
   }
