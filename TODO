@@ -98,3 +98,89 @@ DONE (Trip Dialer dashboard widget, 2026-09-09):
           <span class="td-env-pill-val" data-bind="env-best-depart">11:09</span>
         </span>
       </button>" should use it and 
+our openweather api should allow us to us Geocoding API, Air Pollution API, and Weather maps API - Current, Daily forecast for 16 days API
+
+
+
+
+
+if today is 21:44 I click on :
+<button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time — tomorrow">
+        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">05:59 · tomorrow</span>
+        </span>
+      </button>
+
+      but I don´t see the start updated to set day . also the dialog should be the same as timeline´s dialog "<div class="gconfirm-card" role="alertdialog" aria-modal="true" aria-labelledby="gconfirm-title" aria-describedby="gconfirm-msg" style="--gconfirm-type: #06b6d4; --gconfirm-glow: rgba(6, 182, 212, 0.15); --gconfirm-grad: linear-gradient(135deg, #06b6d4 0%, #0369a1 100%); --gconfirm-icon-bg: rgba(6, 182, 212, 0.15); --gconfirm-icon-border: rgba(6, 182, 212, 0.4); --gconfirm-icon-color: #22d3ee; --gconfirm-shadow: rgba(6, 182, 212, 0.4); border-color: rgba(6, 182, 212, 0.45);"><div class="gconfirm-icon" aria-hidden="true">ℹ️</div><h3 class="gconfirm-title" id="gconfirm-title">Apply recommended start?</h3><p class="gconfirm-message" id="gconfirm-msg"></p><div style="display:flex;flex-direction:column;gap:10px;text-align:left;"><p style="margin:0;font-size:13px;line-height:1.6;color:var(--text-primary,#e2e8f0);">Set the trip start to <b style="color:var(--accent,#06b6d4);">Tue, Sep 8 at 06:00</b>?</p><div style="display:flex;flex-direction:column;gap:6px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(148,163,184,0.08);border:1px solid rgba(148,163,184,0.16);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);">Your start</span><span style="font-size:13px;font-weight:700;color:var(--text-primary,#e2e8f0);">Tue, Sep 8 at 21:45</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.30);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--accent,#06b6d4);">Recommended</span><span style="font-size:13px;font-weight:800;color:var(--accent,#06b6d4);">Tue, Sep 8 at 06:00</span></div></div><div style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-secondary,#94a3b8);"><span aria-hidden="true">⏱️</span><span>15h 45m earlier</span></div><div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:9px;background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.22);"><span aria-hidden="true" style="font-size:13px;line-height:1.5;">💡</span><span style="font-size:12px;line-height:1.55;color:var(--text-secondary,#94a3b8);">Start window opens — beat the midday heat &amp; storms.</span></div></div><p></p><div class="gconfirm-actions"><button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">Cancel</button><button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">Apply</button></div></div>"
+
+
+      also we have the same issue here <button type="button" class="mn-next-apply" data-wt-apply="depart" data-wt-time="06:00" data-wt-day="D2 · Wed" data-wt-reason="Start window opens — beat the midday heat &amp; storms." aria-label="Apply Recommended depart 06:00">Apply</button> but I see Your startTue, Sep 8 at 21:45
+RecommendedTue, Sep 8 at 06:00
+
+
+
+
+
+
+Trip Dialer
+ - audit fonts, style so it matches better our app
+
+ - class="tp-full-head" we says 
+ <span class="tp-full-badge tp-badge-warn" data-bind="at-insp-trip-dialer-badge">68% IN PROGRESS</span>
+ but how can teh user complete the rest? how can teh user know what is it completed? if the user taps on this it should open the readiness & gap tab. also we should include adventure crew as part of the readiness, or user profile completion. 
+
+ - class="tp-full-tab" is pushed downards, see agents.md
+ - order by enabled <div class="tp-full-list"><button type="button" class="tp-full-item tp-full-item-act done" data-tp-readiness-act="home" aria-label="Home Location Configured"><span class="tp-full-check" aria-hidden="true">✓</span><span class="tp-full-row-main"><span class="tp-full-item-title">📍 Home Location Configured</span><span class="tp-full-item-desc">38.9838, -3.9305 · base coordinates ready</span></span><span class="tp-full-go" aria-hidden="true">→</span></button><div class="tp-full-item na"><span class="tp-full-check" aria-hidden="true">–</span><div class="tp-full-row-main"><div class="tp-full-item-title">🎒 Gear Closet Initialized</div><div class="tp-full-item-desc">Plugin disabled — n/a.</div></div></div><div class="tp-full-item na"><span class="tp-full-check" aria-hidden="true">–</span><div class="tp-full-row-main"><div class="tp-full-item-title">🗺️ Trail &amp; Route Hub Active</div><div class="tp-full-item-desc">Plugin disabled — n/a.</div></div></div><button type="button" class="tp-full-item tp-full-item-act" data-tp-readiness-act="sos" aria-label="Fix: Emergency SOS Contact Set"><span class="tp-full-check" aria-hidden="true"></span><span class="tp-full-row-main"><span class="tp-full-item-title">👥 Emergency SOS Contact Set</span><span class="tp-full-item-desc">No emergency contact configured</span></span><span class="tp-full-go" aria-hidden="true">→</span></button><button type="button" class="tp-full-item tp-full-item-act done" data-tp-readiness-act="rules" aria-label="Logic Rules Baseline Enabled"><span class="tp-full-check" aria-hidden="true">✓</span><span class="tp-full-row-main"><span class="tp-full-item-title">⚙️ Logic Rules Baseline Enabled</span><span class="tp-full-item-desc">Safety temperature thresholds &amp; water alerts active</span></span><span class="tp-full-go" aria-hidden="true">→</span></button></div> 
+ - make sure the disable part is highlight and if the user clicks on it it opes the preferences full panel (in a modal view) and goes to that plugin and it is highlightd
+ <div class="tp-full-item na"><span class="tp-full-check" aria-hidden="true">–</span><div class="tp-full-row-main"><div class="tp-full-item-title">🎒 Gear Closet Initialized</div><div class="tp-full-item-desc">Plugin disabled — n/a.</div></div></div>
+- <button type="button" class="tp-full-tab active" data-dashboard-tab="rules" aria-selected="false">⚡ Logic Rules <span class="tp-mono">0 Active</span></button> only available if gear manager plugin is enabled
+ - <it says 4 but only shows 3, also this section should be visible if the plugin is enabled (achivements plugin) div class="tp-full-box" data-dashboard-view="readiness" style="display: flex;"><div class="tp-full-box-head"><span>💡 Knowledge &amp; Achievements</span><span class="tp-mono">4 / 18 Badges</span></div><div class="tp-full-ach-list"><div class="tp-full-ach-row"><span>First Steps</span><span class="tp-full-ach-val">Unlocked 🏅</span></div><div class="tp-full-ach-row"><span>Multi-Day</span><span class="tp-full-ach-val">Unlocked 🏅</span></div><div class="tp-full-ach-row"><span>Pathfinder</span><span class="tp-full-ach-val">Unlocked 🏅</span></div></div></div>
+ - this should be plugin enable /disable aware, so do not show manage closet if that plugin is not avaiable. do nto allow to import GPX if inmap plugin is disable. make this section dynamic so the user can see more rotation of full actiion buttons <div class="tp-full-box" data-dashboard-view="actions" style="display: flex;"><div class="tp-full-box-head"><span>⚡ Direct Dashboard Actions</span><span class="tp-mono">1-Tap Seams</span></div><div class="tp-full-action-grid"><button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="new-trip">➕ New Trip Plan</button><button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="import">📁 Import GPX Route</button><button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="closet">🎒 Manage Closet</button><button type="button" class="tp-full-sug-btn tp-full-sug-btn-ghost" data-tp-dash-act="rules">⚙️ Rules Engine</button></div></div>
+- this is pushed downwards <button type="button" class="tp-full-restore" id="tp-full-advisor-restore">Restore (3)</button>
+- <span class="tp-mono">● LIVE LOCAL CACHE</span> . the dot is nto vertically centered. also in this case the doc indicates that we are using live data. but in this case, local and cache should be grayed out right?, otherwise the user doesn´t know waht the dot is refereing to
+-  this list is incomplete <div class="tp-full-box" data-dashboard-view="debug" style="display: flex;"><div class="tp-full-box-head"><span>🧪 Suggestion Debug</span><span class="tp-mono">TEMPORARY</span></div><div class="tp-full-body-text">All currently eligible dashboard suggestions, grouped by owning plugin.</div><div class="tp-full-debug-list"><div class="tp-full-debug-group"><div class="tp-full-debug-plugin">system</div><div class="tp-full-debug-row"><span class="tp-full-debug-title">🧭 draft_in_progress</span><span>You have a trip draft in progress. Continue planning when you’re ready.</span><br><span class="tp-full-debug-action">Action: Continue Planning</span></div></div></div></div> we need all of them it is showing just 1.
+-trip dialer widget mini  version shows a blank widget body
+
+- trip dialer widget 
+<button type="button" class="tp-metric-item tp-metric-btn tp-metric-wide" id="tp-metric-weather" title="Open weather forecast" aria-label="Open weather forecast"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> Conditions</span><strong class="tp-cell-val" data-bind="tp-weather">Clouds</strong></button> convert it to a class="tp-metric-item"
+id="tp-gearcell"  always to show 4 metric-items 
+
+
+
+- make this type of confirm dialog when applying start date standard so I can reuse it <div class="gconfirm-card" role="alertdialog" aria-modal="true" aria-labelledby="gconfirm-title" aria-describedby="gconfirm-msg" style="--gconfirm-type: #06b6d4; --gconfirm-glow: rgba(6, 182, 212, 0.15); --gconfirm-grad: linear-gradient(135deg, #06b6d4 0%, #0369a1 100%); --gconfirm-icon-bg: rgba(6, 182, 212, 0.15); --gconfirm-icon-border: rgba(6, 182, 212, 0.4); --gconfirm-icon-color: #22d3ee; --gconfirm-shadow: rgba(6, 182, 212, 0.4); border-color: rgba(6, 182, 212, 0.45);"><div class="gconfirm-icon" aria-hidden="true">ℹ️</div><h3 class="gconfirm-title" id="gconfirm-title">Apply recommended start?</h3><p class="gconfirm-message" id="gconfirm-msg"></p><div style="display:flex;flex-direction:column;gap:10px;text-align:left;"><p style="margin:0;font-size:13px;line-height:1.6;color:var(--text-primary,#e2e8f0);">Set the trip start to <b style="color:var(--accent,#06b6d4);">Wed, Sep 9 at 11:04</b>?</p><div style="display:flex;flex-direction:column;gap:6px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(148,163,184,0.08);border:1px solid rgba(148,163,184,0.16);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);">Your start</span><span style="font-size:13px;font-weight:700;color:var(--text-primary,#e2e8f0);">Wed, Sep 9 at 11:10</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.30);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--accent,#06b6d4);">Recommended</span><span style="font-size:13px;font-weight:800;color:var(--accent,#06b6d4);">Wed, Sep 9 at 11:04</span></div></div><div style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-secondary,#94a3b8);"><span aria-hidden="true">⏱️</span><span>6m earlier</span></div><div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:9px;background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.22);"><span aria-hidden="true" style="font-size:13px;line-height:1.5;">💡</span><span style="font-size:12px;line-height:1.55;color:var(--text-secondary,#94a3b8);">Start as soon as you are ready — the ideal window has passed.</span></div></div><p></p><div class="gconfirm-actions"><button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">Cancel</button><button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">Apply</button></div></div> . i.e. "<button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time">
+        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">11:09</span>
+        </span>
+      </button>" should use it and <button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-wn-start" title="Set trip start to now">⚡ Set to Now</button> too.
+
+- active trip. while on that page the starting time of the trip passed. trip dialer is not aware of it nor the 
+
+
+- <div class="td-nowcast td-nowcast--rain" id="td-nowcast">
+      <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">🌧️</div>
+      <div class="td-nowcast-copy">
+        <span class="td-nowcast-msg" data-bind="nowcast-msg">Rain likely in ~403 min</span>
+        <span class="td-nowcast-detail" data-bind="nowcast-detail">58% chance · Rain</span>
+      </div>
+    </div> here it is better to mention the hours and minutes as 403 min is difficult to know
+
+
+- trip dialer right panel when we are in the active trip still shows the dashboard logic . if we are in the active trip we only should show active trip related tabs and content. 
+
+DONE (Active Trip hero telemetry capsule UI/UX, 2026-09-09):
+- Timer live/warn state classes now actually apply: the capsule timer cell
+  carries ha-timer-stack (atHydrateHeroTimer targets .ha-timer-stack, so the
+  live accent-blue countup + "start passed" warning icon now render).
+- Moon phase indicator no longer breaks the capsule layout: the grid reserves
+  a leading auto column for it (grid-template-columns: auto auto 1px auto)
+  and each cell is explicitly placed, so the timer doesn't wrap when the
+  moon appears at night.
+- Weather summary line (wx-desc) was hover-only and invisible on touch
+  devices: added a (hover: none) media query that always shows it.
+- Removed dead duplicate #at-hero-dest/#at-hero-desc ids nested inside the
+  weather cell (invalid duplicate IDs; the canonical copies live in the
+  hero header).
