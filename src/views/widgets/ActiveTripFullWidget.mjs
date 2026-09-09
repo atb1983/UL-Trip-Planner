@@ -619,6 +619,50 @@ function _atfForecastStartDay(days, draft) {
   }
 }
 
+// Forecast days INSIDE the trip window, in order (calendar-day window from
+// draft.startDate, mirroring atTripWindowDays in ActiveTripView). Empty
+// when the draft has no usable start date or no days fall in-window.
+function _atfTripWindowDays(days, draft) {
+  try {
+    if (!Array.isArray(days) || !days.length) return [];
+    if (!draft || !draft.startDate) return days;
+    var start = new Date(draft.startDate);
+    if (isNaN(start.getTime())) return days;
+    var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+    var dayStart = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+    var endMs = dayStart + duration * 86400000;
+    var out = [];
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      if (!d || typeof d.dt !== 'number') continue;
+      var ms = d.dt * 1000;
+      var t = new Date(ms);
+      if (isNaN(t.getTime())) continue;
+      var dayMs = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+      if (dayMs >= dayStart && dayMs < endMs) out.push(d);
+    }
+    return out;
+  } catch (_) { return Array.isArray(days) ? days : []; }
+}
+
+// Per-day pill row for the briefing pane (user request 2026-09): All /
+// D1 / D2 … so the user can read each trip day's conditions. Mirrors the
+// JournalFullWidget day pills (jfs-day-pills). Rendered only when the trip
+// window covers more than one forecast day. Returns '' otherwise.
+function _atfBriefDayPillsHtml(days, draft, briefDayIdx) {
+  var winDays = _atfTripWindowDays(days, draft);
+  if (winDays.length <= 1) return '';
+  var html = '<div class="atf-day-pills" role="group" aria-label="Trip day tabs">';
+  html += '<button type="button" class="atf-day-pill' + (briefDayIdx == null ? ' active' : '') + '" data-atf-bday="all">' + _esc(_t('widget.activeTrip.tabs.all', 'All')) + '</button>';
+  for (var i = 0; i < winDays.length; i++) {
+    var d = winDays[i];
+    var idx = i;
+    html += '<button type="button" class="atf-day-pill' + (briefDayIdx === idx ? ' active' : '') + '" data-atf-bday="' + idx + '">D' + (idx + 1) + ' · ' + _esc(_atfDayLabel((typeof d.dt === 'number') ? d.dt * 1000 : Date.now())) + '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
 // Factual weather hazards for the trip window — the SAME canonical seam the
 // hero chips + review dialog read (weather-only, trip-window scoped). The
 // rows carry real values in the title ("gusts to 45 km/h", "up to 39°C").
@@ -989,13 +1033,20 @@ function _atfDayWindRain(day) {
 
 // Conditions + trip-window hazard card. Skipped (returns '') when no weather
 // payload is available so the empty surfaces keep their honest states.
-function _atfConditionsCardHtml(draft, wData, state, originLabel) {
+function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
   try {
     if (!wData || typeof wData !== 'object') return '';
     var cur = (wData.current && typeof wData.current === 'object') ? wData.current : null;
     var days = Array.isArray(wData.days) ? wData.days : [];
+    // Per-day narrowing (user request 2026-09): when a day pill is active,
+    // the card reads THAT trip day's hi/lo/wind/rain instead of the start
+    // day (or the live reading) — the briefing becomes day-by-day.
+    var winDays = _atfTripWindowDays(days, draft);
     var startDay = _atfForecastStartDay(days, draft);
-    var live = state === 'active';
+    if (briefDayIdx != null && winDays.length > briefDayIdx) {
+      startDay = winDays[briefDayIdx];
+    }
+    var live = state === 'active' && briefDayIdx == null;
     var recap = state === 'complete';
     // Completed-trip recap reads the TRIP day, not "now" (user request
     // 2026-09): the card summarizes the start day the mission actually ran.
@@ -1448,7 +1499,16 @@ function mountActiveTripFull(slotEl, props) {
 
   // State-aware badge + Conditions card (module helpers above).
   var atfBadge = _atfStateBadge(state);
-  var condCardHtml = _atfConditionsCardHtml(draft, wData, state, originLabel);
+  // Per-day briefing pills + narrowed conditions card (user request
+  // 2026-09): the briefing pane can be narrowed to ONE trip day via the
+  // All / D1 / D2 pill row; the Conditions card then reads that day's
+  // hi/lo/wind/rain. null = all days (previous behaviour).
+  var briefDayIdx = null;
+  try {
+    if (typeof slotEl !== 'undefined' && slotEl && slotEl.__atfBriefDay != null) briefDayIdx = slotEl.__atfBriefDay;
+  } catch (_) {}
+  var briefDayPillsHtml = _atfBriefDayPillsHtml((wData && wData.days) || [], draft, briefDayIdx);
+  var condCardHtml = _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx);
   var condCompactHtml = _atfConditionsCompactHtml(draft, wData, state);
 
   // Gear tab → real item groups with weights + packed state. The wiring's
@@ -1680,6 +1740,12 @@ function mountActiveTripFull(slotEl, props) {
           // launch, live elapsed + next waypoint + route/hydration
           // summaries while on trail.
           statusCardHtml +
+
+          // Per-day pills (user request 2026-09): All / D1 / D2 … below
+          // the tabs so a multi-day trip can be read day by day. Mirrors
+          // the JournalFullWidget day pills; active pill narrows the
+          // Conditions card to that day (see the pill wiring below).
+          (wxEnabled && briefDayPillsHtml ? briefDayPillsHtml : '') +
 
           // Conditions card lives in a dedicated slot so a late weather
           // fill (e.g. after an app restart, when the bridge kicks its
@@ -2053,6 +2119,21 @@ function mountActiveTripFull(slotEl, props) {
       if (t) t.click();
     });
   }
+
+  // Per-day briefing pills (user request 2026-09): picking a day re-mounts
+  // the panel with that day's Conditions card (mirrors the journal-full
+  // day pills' remount wiring). The active index lives on the slot so the
+  // weather-fill re-render below can respect it.
+  var dayPills = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-atf-bday]') : [];
+  dayPills.forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      var val = pill.getAttribute('data-atf-bday');
+      slotEl.__atfBriefDay = (val === 'all') ? null : parseInt(val, 10);
+      if (typeof mountActiveTripFull === 'function') {
+        mountActiveTripFull(slotEl, props);
+      }
+    });
+  });
 
   // ── Route tab: check-in button ─────────────────────────────────────
   if (tabRouteOn) {

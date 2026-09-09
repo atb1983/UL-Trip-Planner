@@ -7135,6 +7135,10 @@
     font-weight: 700;
     z-index: 10;
     transition: background 0.15s, color 0.15s;
+    /* The legacy unscoped button margin-top from _forms.css stacks onto
+       the absolute top and shoves the chevron down the card (user
+       report) — explicit reset wins. */
+    margin: 0;
     padding: 0;
     line-height: 1;
   }

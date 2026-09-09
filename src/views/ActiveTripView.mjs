@@ -791,7 +791,7 @@ var AT_HERO_TEMPLATE = `
       <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
         <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
         <div class="wx-main">
-          <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C</div>
+          <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°</span></div>
           <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
           <div class="wx-warn" id="at-hero-wx-warn"></div>
         </div>
@@ -3601,6 +3601,27 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     // forecast surfaces use (atTripWindowDays).
     var days = atTripWindowDays((Array.isArray(wData.days) && wData.days.length) ? wData.days : [], draft);
 
+    // Per-day attribution (user request): each in-window weather hazard
+    // records WHICH trip day triggered it (dateKey + a whenMs when the peak
+    // came from an hourly slot). The review dialog groups rows by day and
+    // shows a time chip per hazard instead of a bare window-wide label.
+    var _peakDay = {};   // metric -> dKey of the day with the max/min value
+    var _peakWhen = {};  // metric -> whenMs of the triggering slot (best-effort)
+    var _noteDay = function (d) {
+      if (!d || typeof d !== 'object') return null;
+      if (_whB && typeof _whB.dateKeyOfDate === 'function' && typeof d.dt === 'number') {
+        return _whB.dateKeyOfDate(new Date(d.dt * 1000));
+      }
+      if (typeof d.dt === 'number') {
+        // Local fallback (WeatherHazards not loaded): YYYY-MM-DD key.
+        var _dd = new Date(d.dt * 1000);
+        var _mm = String(_dd.getMonth() + 1);
+        var _ddn = String(_dd.getDate());
+        return _dd.getFullYear() + '-' + (_mm.length < 2 ? '0' + _mm : _mm) + '-' + (_ddn.length < 2 ? '0' + _ddn : _ddn);
+      }
+      return d.dateKey || null;
+    };
+
     // OUT-OF-WINDOW hazards — the rule's single source of truth is
     // src/services/WeatherHazards.mjs (window.WeatherHazards).
     var oNotes = [];
@@ -3697,25 +3718,28 @@ function atDeriveWeatherOnlyAdvisories(draft) {
         for (var hsi = 0; hsi < hourlyIn.length; hsi++) {
           var hsObj = (hourlyIn[hsi] && hourlyIn[hsi].slot && typeof hourlyIn[hsi].slot === 'object') ? hourlyIn[hsi].slot : hourlyIn[hsi];
           if (!hsObj) continue;
+          var _hWhen = (_whB && typeof _whB.resolveSlotWhen === 'function') ? _whB.resolveSlotWhen(hourlyIn[hsi], dKey) : null;
+          var _hDay = _noteDay(d);
           if (typeof hsObj.temp === 'number') {
-            if (temp === null || hsObj.temp < temp) temp = hsObj.temp;
+            if (temp === null || hsObj.temp < temp) { temp = hsObj.temp; _peakDay.temp = _hDay; _peakWhen.temp = _hWhen; }
           }
-          if (typeof hsObj.wind === 'number' && hsObj.wind > wind) wind = hsObj.wind;
-          if (typeof hsObj.rain === 'number' && hsObj.rain > rain) rain = hsObj.rain;
-          if (typeof hsObj.uvi === 'number' && (uvi === 0 || hsObj.uvi > uvi)) uvi = hsObj.uvi;
+          if (typeof hsObj.wind === 'number' && hsObj.wind > wind) { wind = hsObj.wind; _peakDay.wind = _hDay; _peakWhen.wind = _hWhen; }
+          if (typeof hsObj.rain === 'number' && hsObj.rain > rain) { rain = hsObj.rain; _peakDay.rain = _hDay; _peakWhen.rain = _hWhen; }
+          if (typeof hsObj.uvi === 'number' && (uvi === 0 || hsObj.uvi > uvi)) { uvi = hsObj.uvi; _peakDay.uvi = _hDay; _peakWhen.uvi = _hWhen; }
         }
       } else {
-        if (typeof d.actualLow === 'number' && (temp === null || d.actualLow < temp)) temp = d.actualLow;
-        if (d.cold && typeof d.cold.temp === 'number' && (temp === null || d.cold.temp < temp)) temp = d.cold.temp;
+        var _dDay = _noteDay(d);
+        if (typeof d.actualLow === 'number' && (temp === null || d.actualLow < temp)) { temp = d.actualLow; _peakDay.temp = _dDay; }
+        if (d.cold && typeof d.cold.temp === 'number' && (temp === null || d.cold.temp < temp)) { temp = d.cold.temp; _peakDay.temp = _dDay; }
         if (d.peak) {
-          if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = d.peak.wind;
-          if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = d.peak.rain;
-          if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) uvi = d.peak.uvi;
+          if (typeof d.peak.wind === 'number' && d.peak.wind > wind) { wind = d.peak.wind; _peakDay.wind = _dDay; }
+          if (typeof d.peak.rain === 'number' && d.peak.rain > rain) { rain = d.peak.rain; _peakDay.rain = _dDay; }
+          if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) { uvi = d.peak.uvi; _peakDay.uvi = _dDay; }
         }
         if (d.start) {
-          if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = d.start.wind;
-          if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = d.start.rain;
-          if (typeof d.start.uvi === 'number' && d.start.uvi > uvi) uvi = d.start.uvi;
+          if (typeof d.start.wind === 'number' && d.start.wind > wind) { wind = d.start.wind; _peakDay.wind = _dDay; }
+          if (typeof d.start.rain === 'number' && d.start.rain > rain) { rain = d.start.rain; _peakDay.rain = _dDay; }
+          if (typeof d.start.uvi === 'number' && d.start.uvi > uvi) { uvi = d.start.uvi; _peakDay.uvi = _dDay; }
         }
       }
     }
@@ -3727,16 +3751,16 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     // title — every consumer (review dialog, hero tooltip, warning titles)
     // then reads the actual gust, never a bare label.
     if (wind >= 40) {
-      out.push({ icon: '🚩', title: _atT('at.hazard.windsTitle', 'High winds — gusts to {n} km/h', { n: Math.round(wind) }), sub: _atT('at.hazard.windsSub', 'Peak wind {n} km/h within the trip window. Avoid exposed ridges and secure loose gear.', { n: Math.round(wind) }), severity: 'high' });
+      out.push({ icon: '🚩', title: _atT('at.hazard.windsTitle', 'High winds — gusts to {n} km/h', { n: Math.round(wind) }), sub: _atT('at.hazard.windsSub', 'Peak wind {n} km/h within the trip window. Avoid exposed ridges and secure loose gear.', { n: Math.round(wind) }), severity: 'high', dateKey: _peakDay.wind || null, whenMs: _peakWhen.wind != null ? _peakWhen.wind : null });
     }
     if (temp != null && temp <= WX_THRESH.COLD) {
-      out.push({ icon: '❄️', title: _atT('at.hazard.coldTitle', 'Cold snap — pack warm layers'), sub: _atT('at.hazard.coldSub', 'Temperature {n}°C is at or below the {t}°C cold threshold.', { n: Math.round(temp), t: WX_THRESH.COLD }), severity: 'high' });
+      out.push({ icon: '❄️', title: _atT('at.hazard.coldTitle', 'Cold snap — pack warm layers'), sub: _atT('at.hazard.coldSub', 'Temperature {n}°C is at or below the {t}°C cold threshold.', { n: Math.round(temp), t: WX_THRESH.COLD }), severity: 'high', dateKey: _peakDay.temp || null, whenMs: _peakWhen.temp != null ? _peakWhen.temp : null });
     }
     if (rain >= WX_THRESH.RAIN) {
-      out.push({ icon: '🌧️', title: _atT('at.hazard.rainLikelyTitle', 'Rain likely — pack the shell'), sub: _atT('at.hazard.rainLikelySub', 'Rain probability {n}% exceeds the {t}% threshold.', { n: Math.round(rain), t: WX_THRESH.RAIN }), severity: 'high' });
+      out.push({ icon: '🌧️', title: _atT('at.hazard.rainLikelyTitle', 'Rain likely — pack the shell'), sub: _atT('at.hazard.rainLikelySub', 'Rain probability {n}% exceeds the {t}% threshold.', { n: Math.round(rain), t: WX_THRESH.RAIN }), severity: 'high', dateKey: _peakDay.rain || null, whenMs: _peakWhen.rain != null ? _peakWhen.rain : null });
     }
     if (uvi >= WX_THRESH.UV) {
-      out.push({ icon: '☀️', title: _atT('at.hazard.uvTitle', 'High UV at altitude — use SPF 50+'), sub: _atT('at.hazard.uvSub', 'UV index {n} is at or above the {t} exposure threshold.', { n: uvi, t: WX_THRESH.UV }), severity: 'med' });
+      out.push({ icon: '☀️', title: _atT('at.hazard.uvTitle', 'High UV at altitude — use SPF 50+'), sub: _atT('at.hazard.uvSub', 'UV index {n} is at or above the {t} exposure threshold.', { n: uvi, t: WX_THRESH.UV }), severity: 'med', dateKey: _peakDay.uvi || null, whenMs: _peakWhen.uvi != null ? _peakWhen.uvi : null });
     }
     // Heat advisory (user request 2026-09): heat detection lives in the
     // insights-owned seam + the shared forecast engine, but the factual
@@ -3746,9 +3770,9 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     var _warm2 = null;
     try { if (typeof atWarmestWeatherTemp === 'function') _warm2 = atWarmestWeatherTemp(wData, draft); } catch (_) {}
     if (_warm2 != null && _warm2 >= 36) {
-      out.push({ icon: '🥵', title: _atT('at.hazard.heatwaveTitle', 'Heatwave — up to {n}°C', { n: Math.round(_warm2) }), sub: _atT('at.hazard.heatSub', 'High risk of heat stress. Pack extra water, avoid midday exertion, seek shade.'), severity: 'high' });
+      out.push({ icon: '🥵', title: _atT('at.hazard.heatwaveTitle', 'Heatwave — up to {n}°C', { n: Math.round(_warm2) }), sub: _atT('at.hazard.heatSub', 'High risk of heat stress. Pack extra water, avoid midday exertion, seek shade.'), severity: 'high', dateKey: _peakDay.temp || null, whenMs: _peakWhen.temp != null ? _peakWhen.temp : null });
     } else if (_warm2 != null && _warm2 >= 30) {
-      out.push({ icon: '🥵', title: _atT('at.hazard.hotdayTitle', 'Hot day — up to {n}°C', { n: Math.round(_warm2) }), sub: _atT('at.hazard.hotSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.'), severity: 'med' });
+      out.push({ icon: '🥵', title: _atT('at.hazard.hotdayTitle', 'Hot day — up to {n}°C', { n: Math.round(_warm2) }), sub: _atT('at.hazard.hotSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.'), severity: 'med', dateKey: _peakDay.temp || null, whenMs: _peakWhen.temp != null ? _peakWhen.temp : null });
     }
   } catch (_) { /* weather fetch failed — no weather hazards */ }
   return out.concat(oNotes);
@@ -11191,13 +11215,41 @@ function atReviewHazards() {
             typeof window.WeatherHazards.hazardTimeLabel === 'function' &&
             (adv.whenMs != null || adv.dateKey || adv.dateISO)) {
           _advTime = String(window.WeatherHazards.hazardTimeLabel(adv) || '');
+        } else if (adv.whenMs != null && isFinite(Number(adv.whenMs))) {
+          // Local fallback (WeatherHazards not loaded): "Thu Sep 12 · 14:00".
+          var _td = new Date(Number(adv.whenMs));
+          var _days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+          var _mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          var _hh = String(_td.getHours());
+          var _mi = String(_td.getMinutes());
+          _advTime = _days[_td.getDay()] + ' ' + _mons[_td.getMonth()] + ' ' + _td.getDate()
+            + ' · ' + (_hh.length < 2 ? '0' + _hh : _hh) + ':' + (_mi.length < 2 ? '0' + _mi : _mi);
         }
       } catch (_) { /* time resolution is best-effort */ }
+      // dateKey: the trip day this hazard hits (peak-day attribution from
+      // the weather derivation, or the advisory's own day when present).
+      // The dialog groups rows under per-day headers when hazards span
+      // multiple trip days (user request).
+      var _advDayKey = adv.dateKey || adv.dateISO || '';
+      if (!_advDayKey && adv.whenMs != null) {
+        try {
+          if (typeof window !== 'undefined' && window.WeatherHazards &&
+              typeof window.WeatherHazards.dateKeyOfDate === 'function') {
+            _advDayKey = window.WeatherHazards.dateKeyOfDate(new Date(adv.whenMs));
+          } else {
+            var _kd = new Date(Number(adv.whenMs));
+            var _km = String(_kd.getMonth() + 1);
+            var _kdn = String(_kd.getDate());
+            _advDayKey = _kd.getFullYear() + '-' + (_km.length < 2 ? '0' + _km : _km) + '-' + (_kdn.length < 2 ? '0' + _kdn : _kdn);
+          }
+        } catch (_) {}
+      }
       var entry = {
         name: rawTitle + (adv.sub ? ' · ' + adv.sub : ''),
         title: rawTitle,
         sub: adv.sub || '',
         time: _advTime,
+        dayKey: _advDayKey,
         severity: adv.severity || 'med',
         emoji: adv.icon || (adv.severity === 'high' ? '🚩' : '⚠️')
       };
@@ -11288,13 +11340,56 @@ function atReviewHazards() {
       sub: h.sub || '',
       severity: h.severity || 'med',
       time: h.time || '',
+      dayKey: h.dayKey || '',
       emoji: h.emoji || (h.severity === 'high' ? '\uD83D\uDEA9' : '\u26A0\uFE0F')
     };
   };
   items = items.concat(highItems.map(toItem), medItems.map(toItem));
   if (!items.length) {
-    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, title: title, sub: '', severity: 'high', time: '', emoji: '\uD83D\uDEA9' }; });
+    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, title: title, sub: '', severity: 'high', time: '', dayKey: '', emoji: '\uD83D\uDEA9' }; });
   }
+  // Multi-day grouping (user request): when hazards carry per-day
+  // attribution and span more than one trip day, insert a day-header row
+  // before each day's hazards so the list reads "Day 1 · Thu Apr 10 …"
+  // instead of a flat window-wide pile. Single-day / unattributed hazards
+  // stay flat (the header would be noise).
+  try {
+    var _dayGroups = {};
+    var _dayOrder = [];
+    var _hasDayItems = false;
+    for (var _gi = 0; _gi < items.length; _gi++) {
+      var _gIt = items[_gi];
+      if (!_gIt || !_gIt.dayKey) continue;
+      _hasDayItems = true;
+      if (!_dayGroups[_gIt.dayKey]) { _dayGroups[_gIt.dayKey] = []; _dayOrder.push(_gIt.dayKey); }
+      _dayGroups[_gIt.dayKey].push(_gIt);
+    }
+    if (_hasDayItems && _dayOrder.length > 1) {
+      var _grouped = [];
+      for (var _di = 0; _di < _dayOrder.length; _di++) {
+        var _dk = _dayOrder[_di];
+        var _dayLbl = _dk;
+        try {
+          if (typeof window !== 'undefined' && window.WeatherHazards &&
+              typeof window.WeatherHazards.hazardTimeLabel === 'function') {
+            var _lbl = String(window.WeatherHazards.hazardTimeLabel({ dateKey: _dk }) || '');
+            if (_lbl) _dayLbl = _lbl;
+          } else if (/^\d{4}-\d{2}-\d{2}$/.test(_dk)) {
+            // Local fallback (WeatherHazards not loaded): "Thu Sep 12".
+            var _pd = new Date(_dk + 'T00:00:00');
+            if (!isNaN(_pd.getTime())) {
+              var _pw = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+              var _pm = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+              _dayLbl = _pw[_pd.getDay()] + ' ' + _pm[_pd.getMonth()] + ' ' + _pd.getDate();
+            }
+          }
+        } catch (_) {}
+        _grouped.push({ dayHeader: _dayLbl, dayKey: _dk });
+        _grouped = _grouped.concat(_dayGroups[_dk]);
+      }
+      items = _grouped;
+    }
+  } catch (_) { /* grouping is best-effort — flat list stays valid */ }
   var shown = atShowConfirmDialog({
     title: _atT('at.score.dialog.title', 'Review serious hazards'),
     message: baseMsg,

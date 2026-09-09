@@ -1,52 +1,37 @@
-- pitch widget: <div class="widget pitch-widget" role="region" aria-labelledby="pitch-widget-title" style="cursor: pointer;"><div class="w-h"><span class="w-emoji" aria-hidden="true">🏕️</span><span class="w-title" id="pitch-widget-title">Pitch Guide</span><span class="w-meta" data-bind="pw-demo-cta" style="background:#10b98120;border:1px solid #10b98140;color:#10b981;font-weight:700;">Excellent</span><span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" data-collapse-label="Collapse widget" data-expand-label="Expand widget" aria-label="Expand widget" title="Expand widget">▾</button></span><button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options"><span aria-hidden="true" class="wam-dots">⋯</span></button><div class="wam-menu" role="menu" aria-label="Pitch widget options" hidden=""><button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Expand</span></button><button type="button" class="wam-item" data-wam-action="hide" role="menuitem"><span class="wam-item-ico">👁️</span> Hide widget</button><button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled="" role="menuitem" aria-disabled="true"><span class="wam-item-ico">⚙️</span> Settings</button></div></div><div class="widget-mini-preview" style="gap:10px;"><span style="font-size:20px;" aria-hidden="true">🏕️</span><span data-bind="pw-mini-score" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:#10b981;">100</span><span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:#10b98120;color:#10b981;">Excellent</span><span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">WSW</span></div><div class="pw-days" role="group" aria-label="Trip days"></div><div class="pw-hero"><div class="pw-score-ring"><div class="hr-ring hr-complete" id="pw-score" role="img" aria-label="Pitch quality score 100 of 100" title="Pitch quality score 100 of 100" data-hr-ring="1"><svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7"></circle><circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" id="pw-score-fill" class="hr-fill" transform="rotate(-90 50 50)" style="stroke-dashoffset: 0px; stroke: rgb(16, 185, 129);"></circle></svg><div class="hr-num" id="pw-score-num">100</div></div></div><div class="pw-info"><div class="pw-wind-row"><span class="pw-wind-badge" style="background:#10b98120;border:1px solid #10b98140;color:#10b981;">Light</span><span class="pw-wind-val">6</span><span class="pw-wind-unit">km/h</span><span class="pw-wind-dir">WSW 252°</span></div><div class="pw-cond-row"><span class="pw-cond-chip"><span style="color:#10b981;">💨</span> 6 km/h</span><span class="pw-cond-chip"><span style="color:#2dd4bf;">🌡️</span> 25°C</span><span class="pw-cond-chip"><span style="color:#10b981;">🌧️</span> 0%</span></div></div></div><div class="pw-mini-box"><div class="pw-mini-svg"><svg width="44" height="44" viewBox="0 0 60 60" role="img" aria-label="Campsite preview with tent orientation"><defs><marker id="pw-m-wind" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,1 L5,3 L0,5" fill="#f87171"></path></marker></defs><circle cx="16" cy="18" r="8" fill="rgba(16,185,129,0.25)" stroke="#10b981" stroke-width="1"></circle><text x="16" y="21" font-size="10" text-anchor="middle">🌲</text><g id="pwMiniTent" transform="translate(30,34) rotate(72)"><polygon points="0,-12 -8,8 8,8" fill="rgba(6,182,212,0.35)" stroke="#06b6d4" stroke-width="1.5"></polygon><line x1="0" y1="-12" x2="0" y2="8" stroke="#22d3ee" stroke-width="1"></line></g><path d="M5,8 Q20,14 35,8" fill="none" stroke="#f87171" stroke-width="1.5" marker-end="url(#pw-m-wind)"></path></svg></div><div class="pw-mini-desc"><div class="pw-mini-title"><span>⛺ Pitch Aerodynamics</span></div><div class="pw-mini-text">Tail pegged into WSW wind. Door sheltered facing ENE (72°).</div></div></div><div class="pw-actions"><button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">🏕️</span> Full Guide</button></div></div> remove this (from this widget only) as it is duplciated
-<span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" data-collapse-label="Collapse widget" data-expand-label="Expand widget" aria-label="Expand widget" title="Expand widget">▾</button></span>
+
+Review serious hazards dialgo shows
+we lack of style or css and we repeat information. the title could be bold or accent so it is asier to read. and we should include the date and time of those hazards.  we need to take into account multiple days hazards too and display them in this dialog in a nicer way
+
+🌡️ Extreme heat 36°C · High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade. · High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.
+🥵 Hot day — up to 34°C · Stay hydrated, use sun protection, plan activity for cooler hours. · Stay hydrated, use sun protection, plan activity for cooler hours.
+🌬️ Strong winds 27 km/h · Wind-blocking layers recommended. Secure tent with extra stakes. · Wind-blocking layers recommended. Secure tent with extra stakes.
+🕷️ Tick season is active · Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass. · Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.
+
+id"at-hero-weather" we need to show now and max and min temp
 
 
+our openweather api should allow us to us Geocoding API, Air Pollution API, and Weather maps API - Current, Daily forecast for 16 days API
 
-- convert id="atf-pane-quicklog" to a card and move it above class="atf-notes-host"
+weather map says api key required over the map.
 
-- <button type="button" class="trip-chip ha-tool-chip" id="sc-journal" aria-controls="at-side-journal-panel" aria-expanded="false" title="Open Journal. 4 entries." data-wired-tool="" aria-label="Open Journal. 4 entries.">
-        <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
-        <span class="ha-tool-name">Journal</span>
-        <span class="ha-tool-status" data-bind="at-hero-journal-status">4 entries · 34%</span>
+remove <article class="jcard expandable tint-11-red" id="sec-11" data-sec-key="hazards"><div class="jcard-head" role="button" tabindex="0" aria-expanded="true"><div class="jcard-head-left"><span class="sec-num">11</span><span class="icon">🚩</span><h3>Hazards Encountered</h3></div><span class="badge " id="jw-hazards-badge">Not set</span><span class="chevron" aria-hidden="true">▾</span></div><div class="jcard-body"><div class="jw-hazard-chips" id="jw-hazard-chips"><button type="button" class="jw-hazard-chip" data-hazard-preset="Lightning" aria-pressed="false"><span class="pill-emo" aria-hidden="true">⚡</span>Lightning</button><button type="button" class="jw-hazard-chip" data-hazard-preset="River crossing" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🌊</span>River crossing</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Ice &amp; snow" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🧊</span>Ice &amp; snow</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Rockfall" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🪨</span>Rockfall</button><button type="button" class="jw-hazard-chip" data-hazard-preset="High winds" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🌪️</span>High winds</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Heat" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🥵</span>Heat</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Exposure" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🧗</span>Exposure</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Wildlife" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🐍</span>Wildlife</button><button type="button" class="jw-hazard-chip" data-hazard-preset="No water" aria-pressed="false"><span class="pill-emo" aria-hidden="true">💧</span>No water</button><button type="button" class="jw-hazard-chip" data-hazard-preset="Insects" aria-pressed="false"><span class="pill-emo" aria-hidden="true">🦟</span>Insects</button></div><div id="jw-hazards-list"><div id="jw-hazards-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No hazards logged. Tap a chip above or add your own.</div></div><div class="jw-custom-moment-bar"><input type="text" id="custom-hazard-input" class="jw-custom-moment-input" placeholder="Hazard (e.g. lightning, river crossing, ice)..."><button type="button" id="custom-hazard-add-btn" class="jw-custom-moment-btn">+ Add</button></div></div><button type="button" class="note-toggle-btn" data-note="n11" title="Add note" aria-label="Add note">+</button><div class="note-drawer" id="n11"><textarea id="jw-hazards-notes" placeholder="Hazard details / how you handled it…"></textarea></div></article>
+
+put hte buttons side by side horizontally <div class="jf-actions"><button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy Day Log Summary</button><button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button></div>
+
+remove <button type="button" class="day-btn" data-day="add" aria-label="Add Day">+</button>
+
+
+if today is 21:44 I click on :
+<button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time — tomorrow">
+        <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+        <span class="td-env-pill-copy">
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended start</span>
+          <span class="td-env-pill-val" data-bind="env-best-depart">05:59 · tomorrow</span>
+        </span>
       </button>
 
-
-- <input type="range" class="pg-drawer-range" data-pg-rotate="" min="0" max="359" step="1" value="40" aria-label="Manual tent heading"> this seems to work but hte class="pg-canvas-svg pg-drawer-svg" is not updated
-
-- trip details, we need to add tabs with the days so we cna see each day´s forecat, pitch, lunar, duration, distance etc 
-
-class="drawer-section-card forecast jfs-collapsible" this is good but we are still missing the min and max temperature per each day. we need color grading and icons
-
-- class="drawer-section-card pitch jfs-collapsible" this is good but we are mising hte best time to camp. weather conditions could be more condesed in 1 or 2 lines  instead of so many rows. 
-
-- section with the past hazards 
-- delete trip only can be visible from the trip history items details. we don´t want to delete trip from the active trip while just showing the summary in hte confirmation button
-
-id="slot-journal-at" this is good but it should count as a widget. in the focus section, right now I see id="ov-focus-empty" even when we are seeing the slot-journal-at
-
-- class="at-side-panel at-side-briefing" summary scenario, we show some important stats and info about the trip, can we audit it just in case . make sure we do not duplicate data. and that the trip stats is a good companion for the trip´s summary´s widget.
-
-- trip summary widget do nto show class="drawer-actions" when mounted on the canvas
-
-- trip summary some times when we try to export the PDF it shows the pdf blank. i.e. from the trip summary´s widget
-
-- audit this a bit. it is good but it says 1 day always, even when we could have multiple days. the blue text is visible but since we are not using pills, it is a bit difficult to read depending on the bg´s image we have
-- remove the logged badge
-
-- remove <button type="button" class="at-wrap-btn-secondary" id="at-wrap-btn-summary" data-at-wrap-action="summary" aria-label="View Full Summary">
-          📊 View Full Summary
-        </button>
-
-- after I completed teh trip I click on id="at-wrap-card-journal" and the journal appears blank, all data lost
-
-- if we restart the server. it seems that the forecast cache is not working, so the active trip shows NO forecast available.
+      but I don´t see the start updated to set day . also the dialog should be the same as timeline´s dialog "<div class="gconfirm-card" role="alertdialog" aria-modal="true" aria-labelledby="gconfirm-title" aria-describedby="gconfirm-msg" style="--gconfirm-type: #06b6d4; --gconfirm-glow: rgba(6, 182, 212, 0.15); --gconfirm-grad: linear-gradient(135deg, #06b6d4 0%, #0369a1 100%); --gconfirm-icon-bg: rgba(6, 182, 212, 0.15); --gconfirm-icon-border: rgba(6, 182, 212, 0.4); --gconfirm-icon-color: #22d3ee; --gconfirm-shadow: rgba(6, 182, 212, 0.4); border-color: rgba(6, 182, 212, 0.45);"><div class="gconfirm-icon" aria-hidden="true">ℹ️</div><h3 class="gconfirm-title" id="gconfirm-title">Apply recommended start?</h3><p class="gconfirm-message" id="gconfirm-msg"></p><div style="display:flex;flex-direction:column;gap:10px;text-align:left;"><p style="margin:0;font-size:13px;line-height:1.6;color:var(--text-primary,#e2e8f0);">Set the trip start to <b style="color:var(--accent,#06b6d4);">Tue, Sep 8 at 06:00</b>?</p><div style="display:flex;flex-direction:column;gap:6px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(148,163,184,0.08);border:1px solid rgba(148,163,184,0.16);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);">Your start</span><span style="font-size:13px;font-weight:700;color:var(--text-primary,#e2e8f0);">Tue, Sep 8 at 21:45</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.30);"><span style="font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--accent,#06b6d4);">Recommended</span><span style="font-size:13px;font-weight:800;color:var(--accent,#06b6d4);">Tue, Sep 8 at 06:00</span></div></div><div style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-secondary,#94a3b8);"><span aria-hidden="true">⏱️</span><span>15h 45m earlier</span></div><div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:9px;background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.22);"><span aria-hidden="true" style="font-size:13px;line-height:1.5;">💡</span><span style="font-size:12px;line-height:1.55;color:var(--text-secondary,#94a3b8);">Start window opens — beat the midday heat &amp; storms.</span></div></div><p></p><div class="gconfirm-actions"><button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">Cancel</button><button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">Apply</button></div></div>"
 
 
-
-
-
-
-
- - class="widget near-events-widget" rotate main and next events . but add more seconds between rotations . both elements should rotate at the same time tho.
-
+      also we have the same issue here <button type="button" class="mn-next-apply" data-wt-apply="depart" data-wt-time="06:00" data-wt-day="D2 · Wed" data-wt-reason="Start window opens — beat the midday heat &amp; storms." aria-label="Apply Recommended depart 06:00">Apply</button> but I see Your startTue, Sep 8 at 21:45
+RecommendedTue, Sep 8 at 06:00

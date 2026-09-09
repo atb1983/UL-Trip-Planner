@@ -2731,6 +2731,9 @@
     '.gconfirm-message strong { color: var(--gconfirm-type, #fbbf24); font-weight: 800; }',
     '.gconfirm-items { margin: 0 0 18px 0; max-height: 130px; overflow-y: auto; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 8px 10px; }',
     '.gconfirm-item { font-size: 12px; color: #fff; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }',
+    '.gconfirm-day { margin: 6px -10px 2px; padding: 5px 10px; background: rgba(255, 255, 255, 0.05); border-top: 1px solid rgba(255, 255, 255, 0.1); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }',
+    '.gconfirm-day:first-child { margin-top: 0; border-top: none; }',
+    '.gconfirm-day-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--accent, #06b6d4); }',
     '.gconfirm-item:last-child { border-bottom: none; }',
     // Hazard-title emphasis (user request): each item's title renders as a
     // bold, brighter heading so the list is scannable; the optional sub
@@ -2927,6 +2930,13 @@
         // renders as a compact chip (user request: date/time per hazard).
         itemsHtml = '<div class="gconfirm-items">' +
           shown.map(function (it) {
+            // Day-header row (multi-day hazards): the serious-hazards dialog
+            // groups rows under "Day · date" headers when hazards span
+            // multiple trip days. Rendered as a full-width divider, not an
+            // item — click targets and row semantics stay intact.
+            if (it.dayHeader) {
+              return '<div class="gconfirm-day"><span class="gconfirm-day-lbl">📅 ' + esc(it.dayHeader) + '</span></div>';
+            }
             var hasParts = (it.title != null || it.sub != null);
             var label = esc(it.title != null ? it.title : it.name || '');
             var sev = String(it.severity || '').toLowerCase();
