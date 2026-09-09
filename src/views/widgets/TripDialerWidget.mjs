@@ -1775,11 +1775,31 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (!blockingGap && !isDashboardSuggestionDismissed('api_key_missing')) {
     var missingKey = readMissingApiKeyPlugin();
     if (missingKey) {
+      // Name the ACTUAL missing key (user request: a valid OpenWeather key
+      // still showed "unlock live weather and sky data" when only a
+      // different provider key was absent — the generic copy implied the
+      // live weather was locked). Weather/geolocation/map share the
+      // demo-data fallback story; the copy names the provider so the card
+      // never misattributes the gap.
+      var apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissing';
+      var apiKeyCopy = 'Connect your API keys to unlock live weather and sky data.';
+      if (missingKey.id === 'weather') {
+        apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingWeather';
+        apiKeyCopy = 'Connect your OpenWeather API key to unlock live weather data.';
+      } else if (missingKey.id === 'celestial') {
+        apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingCelestial';
+        apiKeyCopy = 'Connect your NASA API key to unlock live sky data.';
+      } else if (missingKey.id === 'geolocation') {
+        apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingGeolocation';
+        apiKeyCopy = 'Connect your IP geolocation API key for accurate local data.';
+      } else if (missingKey.id === 'map') {
+        apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingMap';
+        apiKeyCopy = 'Connect your OpenRouteService API key to unlock live route data.';
+      }
       push({
         cls: 'tp-tint-sky', icon: '🔑', id: 'tp-dash-sug-apikey',
         title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
-        html: _t(locale, 'dashboard.widget.tripDialerDash.apiKeyMissing',
-          'Connect your API keys to unlock live weather and sky data.'),
+        html: _t(locale, apiKeyCopyKey, apiKeyCopy),
         actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', '🔑 Connect API Key'), actionId: 'tp-dash-act-apikey',
         dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
         weight: 80, dashRule: true, pluginId: missingKey.id, action: 'Connect API Key'
