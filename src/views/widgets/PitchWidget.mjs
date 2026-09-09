@@ -464,7 +464,9 @@
 
   function _renderCondChips(d) {
     var windColor = d.windSpeed > 25 ? '#ef4444' : d.windSpeed > 15 ? '#f59e0b' : '#10b981';
-    var tempColor = d.temp < 0 ? '#7dd3fc' : d.temp < 10 ? '#60a5fa' : d.temp > 30 ? '#f87171' : '#2dd4bf';
+    var tempColor = (window.GearKit && window.GearKit.tempColorForDisplay)
+      ? window.GearKit.tempColorForDisplay(d.temp)
+      : (d.temp < 0 ? '#7dd3fc' : d.temp < 10 ? '#60a5fa' : d.temp > 30 ? '#f87171' : '#2dd4bf');
     var rainColor = d.rain > 50 ? '#ef4444' : d.rain > 30 ? '#f59e0b' : '#10b981';
 
     return '' +
