@@ -9898,7 +9898,7 @@ function atHydrateHeroWeather(canvas, draft) {
         ? Math.round(wData.daily[0].tempMin) : null);
     if (lo == null && wData.days && wData.days[0]) {
       if (wData.days[0].actualLow != null) lo = Math.round(wData.days[0].actualLow);
-      else if (wData.days[0].cold && wData.days[0].cold.temp != null) lo = Math.round(wData.days[0].cold.temp);
+      else if (wData.days[0].cold && typeof wData.days[0].cold.temp === 'number') lo = Math.round(wData.days[0].cold.temp);
     }
     if (lo == null && cur.lo != null) lo = Math.round(cur.lo);
     if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
@@ -9909,6 +9909,7 @@ function atHydrateHeroWeather(canvas, draft) {
         ? Math.round(wData.daily[0].tempMax) : null);
     if (hi == null && wData.days && wData.days[0]) {
       if (wData.days[0].actualHigh != null) hi = Math.round(wData.days[0].actualHigh);
+      else if (wData.days[0].peak && typeof wData.days[0].peak.temp === 'number') hi = Math.round(wData.days[0].peak.temp);
       else if (wData.days[0].hot && wData.days[0].hot.temp != null) hi = Math.round(wData.days[0].hot.temp);
     }
     if (hi == null && cur.hi != null) hi = Math.round(cur.hi);
@@ -9991,7 +9992,7 @@ function atHydrateHeroWeather(canvas, draft) {
   }
 
   atSetBind(canvas, 'at-header-wx-icon', icon);
-  atSetBind(canvas, 'at-header-wx-temp', temp + '°C');
+  atSetBind(canvas, 'at-header-wx-temp', 'Now ' + temp + '°C');
   atSetBind(canvas, 'at-header-wx-lo', lo != null ? lo + '°' : '--°');
   atSetBind(canvas, 'at-header-wx-hi', hi != null ? hi + '°' : '--°');
 
