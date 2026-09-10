@@ -1164,7 +1164,21 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
       if (liveHaz) html += liveHaz;
     }
     if (outOfWindow) {
-      html += '<div class="atf-cond-note">' + _esc(_t('widget.activeTrip.conditions.noForecast', 'The trip date is beyond the 5-day forecast — check again closer to departure.')) + '</div>';
+      // Overdue-aware note (user request): when the active trip's planned
+      // end has passed (atDeriveTripOverdue — the same 60-min-grace source
+      // the hero banner + widgets use), the generic "beyond the 5-day
+      // forecast" copy reads wrong. Say the window is gone instead, with
+      // how long ago it ended.
+      var overdueNote = '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.atDeriveTripOverdue === 'function') {
+          var od = window.atDeriveTripOverdue();
+          if (od && od.label) {
+            overdueNote = _t('widget.activeTrip.conditions.overdueNote', 'Trip planned end passed {ago} — conditions are from the original trip window.', { ago: od.label });
+          }
+        }
+      } catch (_) { /* fall through to the generic note */ }
+      html += '<div class="atf-cond-note atf-cond-note-warn">' + _esc(overdueNote || _t('widget.activeTrip.conditions.noForecast', 'The trip date is beyond the 5-day forecast — check again closer to departure.')) + '</div>';
     }
     // Hazards + review state ride with the pre-trip card only (post-launch
     // the user has already acknowledged them; after completion there is

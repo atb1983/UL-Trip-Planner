@@ -1201,12 +1201,26 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact) {
   var gearEnabled = _isPluginEnabled('gearManager');
   var routesEnabled = _isPluginEnabled('map');
   var hasSos = !!(contact.name || contact.phone);
+  // Adventure crew / profile completion as a dashboard readiness row
+  // (optional UX from TODO): the row is green when the profile has an
+  // emergency contact AND crew members are synced (appDataStore or the
+  // legacy crew_*_list keys). Tapping it opens Profile → Emergency (the
+  // same 'crew' action the trip-level readiness row uses).
+  var crewStats = _readCrewStats();
+  var crewCount = (crewStats && typeof crewStats.humans === 'number')
+    ? (crewStats.humans + (typeof crewStats.pets === 'number' ? crewStats.pets : 0)) : 0;
+  var crewDone = hasSos && crewCount > 0;
   return [
     { key: 'home', icon: '📍', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessHome', 'Home Location Configured'),
       desc: home
         ? _t(locale, 'dashboard.widget.tripDialerFull.readinessHomeDescSet', '{home} · base coordinates ready', { home: home })
         : _t(locale, 'dashboard.widget.tripDialerFull.readinessHomeDescMissing', 'No home location set'),
       done: !!home, na: false },
+    { key: 'crew', icon: '👥', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessCrew', 'Adventure Crew & Profile Ready'),
+      desc: crewDone
+        ? _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescSet', '{n} crew synced · emergency contact ready', { n: crewCount })
+        : _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescMissing', 'Add crew members and an emergency contact in Profile'),
+      done: crewDone, na: false },
     { key: 'gear', icon: '🎒', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessGear', 'Gear Closet Initialized'),
       desc: gearEnabled
         ? (gear > 0
@@ -1221,7 +1235,7 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact) {
           : _t(locale, 'dashboard.widget.tripDialerFull.readinessRoutesDescMissing', 'No saved routes yet'))
         : _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.'),
       done: routesEnabled && routes > 0, na: !routesEnabled },
-    { key: 'sos', icon: '👥', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessSos', 'Emergency SOS Contact Set'),
+    { key: 'sos', icon: '🆘', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessSos', 'Emergency SOS Contact Set'),
       desc: hasSos
         ? _t(locale, 'dashboard.widget.tripDialerFull.readinessSosDescSet', 'Emergency contact + satellite protocol ready')
         : _t(locale, 'dashboard.widget.tripDialerFull.readinessSosDescMissing', 'No emergency contact configured'),
@@ -1484,6 +1498,20 @@ function _runReadinessAction(key) {
       // the trip dialer stays mounted below and closing the sub-panel
       // returns to it. Falls back to the old profile-mount path when the
       // seam isn't loaded.
+      if (window.ProfilePanel && typeof window.ProfilePanel.openEmergencyEditor === 'function') {
+        try {
+          window.ProfilePanel.openEmergencyEditor();
+          return;
+        } catch (_) {}
+      }
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return; } catch (_) {}
+      }
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Profile');
+    } else if (key === 'crew') {
+      // Adventure Crew & Profile: open the emergency-contact editor as a
+      // sub-panel (same seam as 'sos') — the crew list and the emergency
+      // contact live in the same Profile surface.
       if (window.ProfilePanel && typeof window.ProfilePanel.openEmergencyEditor === 'function') {
         try {
           window.ProfilePanel.openEmergencyEditor();

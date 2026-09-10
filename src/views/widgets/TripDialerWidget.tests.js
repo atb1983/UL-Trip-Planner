@@ -1447,6 +1447,47 @@ async function runTests() {
       'Check In button opens Map panel');
   });
 
+  await tester.group('active phase: window-end awareness (30-min warning + overdue)', (t) => {
+    const i18n = minimalI18nDict();
+    function mountActiveWin(stubInfo) {
+      const lsMock = {
+        _store: {
+          mission_deployed_at: new Date().toISOString(),
+          // Dismiss the on-trail suggestions so the "What's next?" hint shows.
+          td_guide_dismissed_suggestions: JSON.stringify(['sunset_pitch', 'water_refill'])
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+      sb.sandbox.window.isMissionLocked = true;
+      // Stub the derived window-end seam (ActiveTripView owns the real math).
+      sb.sandbox.window.atTripWindowEndInfo = function () { return stubInfo; };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+      return slot;
+    }
+    // 20 min before the planned end → warning copy + finish action.
+    const soon = mountActiveWin({ plannedEndMs: Date.now() + 20 * 60000, minsLeft: 20, endingSoon: true, overdue: null });
+    t.assert(soon._innerHTML.indexOf('window ends in about') !== -1
+      && soon._innerHTML.indexOf('tp-wn-warn') !== -1,
+      'dialer warns when the trip window ends within 30 min');
+    t.assert(soon._innerHTML.indexOf('id="tp-act-wn-finish"') !== -1,
+      'ending-soon warning keeps the Finish Trip action');
+    // Past the planned end (+grace) → overdue copy.
+    const late = mountActiveWin({ plannedEndMs: Date.now() - 120 * 60000, minsLeft: -120, endingSoon: false, overdue: { label: '2h', minsPast: 120, plannedEndMs: Date.now() - 120 * 60000, overdueAtMs: Date.now() - 60 * 60000 } });
+    t.assert(late._innerHTML.indexOf('planned end passed') !== -1
+      && late._innerHTML.indexOf('2h') !== -1
+      && late._innerHTML.indexOf('tp-wn-warn') !== -1,
+      'dialer shows the overdue warning with the elapsed label');
+    // Plenty of window left → the neutral check-in hint (no warning).
+    const ok = mountActiveWin({ plannedEndMs: Date.now() + 6 * 3600000, minsLeft: 360, endingSoon: false, overdue: null });
+    t.assert(ok._innerHTML.indexOf('Log route check-ins') !== -1,
+      'dialer keeps the neutral hint with plenty of window left');
+  });
+
   await tester.group('active phase: waypoint stepper reflects real destinations (no fabricated camps)', (t) => {
     const i18n = minimalI18nDict();
     function mountActive(draft) {

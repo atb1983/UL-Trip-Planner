@@ -1642,6 +1642,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.brightMoonSub': 'Good natural visibility for night hiking. Reduced headlamp needed on open trails.',
     'widget.insights.adv.checkMoon': 'Check moonlight conditions',
     'widget.insights.adv.checkMoonSub': 'Headlamp with fresh batteries recommended for any night hiking.',
+    'widget.insights.stale.title': 'Trip window has passed',
+    'widget.insights.stale.sub': 'Insights are from the original trip window.',
+    'widget.insights.stale.overdueTitle': 'Trip planned end passed · {ago}',
+    'widget.insights.stale.overdueSub': 'Insights are from the original trip window — the planned window has ended.',
     'widget.insights.adv.satellitePass': 'Starlink pass tonight {n}',
     'widget.insights.adv.satellitePassSub': '{n} passes predicted. Look up after dusk — trains of satellites may be visible.',
     'widget.insights.adv.tickSeason': 'Tick season is active',
@@ -1891,6 +1895,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.rain': 'Rain',
     'widget.activeTrip.conditions.feels': 'Feels',
     'widget.activeTrip.conditions.noForecast': 'The trip date is beyond the 5-day forecast — check again closer to departure.',
+    'widget.activeTrip.conditions.overdueNote': 'Trip planned end passed {ago} — conditions are from the original trip window.',
     'widget.activeTrip.conditions.review': '⚠️ Review serious hazards',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
     // window hourly strip + completed-trip recap labels.
@@ -3916,6 +3921,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.confirmSetNowTip': 'Your planned start is in the past — starting now keeps the countdown and conditions accurate.',
     'dashboard.widget.tripDialer.confirmSetNowApply': 'Start now',
     'dashboard.widget.tripDialer.confirmCancel': 'Cancel',
+    'dashboard.widget.tripDialer.whatsNextOverdue': 'Trip planned end passed {ago} — the window is over.',
+    'dashboard.widget.tripDialer.whatsNextEndingSoon': 'Trip window ends in about {n} min — wrap up or finish.',
+    'dashboard.widget.tripDialerFull.readinessCrew': 'Adventure Crew & Profile Ready',
+    'dashboard.widget.tripDialerFull.readinessCrewDescSet': '{n} crew synced · emergency contact ready',
+    'dashboard.widget.tripDialerFull.readinessCrewDescMissing': 'Add crew members and an emergency contact in Profile',
     'designer.action.create': 'CREATE TRIP',
     'designer.action.createAndPrep': '🚀 CREATE TRIP & START PREP',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
@@ -6342,6 +6352,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.brightMoonSub': 'Buena visibilidad natural para senderismo nocturno. Menos necesidad de linterna frontal en senderos abiertos.',
     'widget.insights.adv.checkMoon': 'Comprueba las condiciones de luz lunar',
     'widget.insights.adv.checkMoonSub': 'Se recomienda linterna frontal con pilas nuevas para cualquier senderismo nocturno.',
+    'widget.insights.stale.title': 'La ventana del viaje ha pasado',
+    'widget.insights.stale.sub': 'Los insights son de la ventana original del viaje.',
+    'widget.insights.stale.overdueTitle': 'El fin planificado del viaje pasó · {ago}',
+    'widget.insights.stale.overdueSub': 'Los insights son de la ventana original del viaje — la ventana planificada ha terminado.',
     'widget.insights.adv.satellitePass': 'Paso de Starlink esta noche {n}',
     'widget.insights.adv.satellitePassSub': '{n} pasos previstos. Mira hacia arriba después del anochecer — pueden verse trenes de satélites.',
     'widget.insights.adv.tickSeason': 'La temporada de garrapatas está activa',
@@ -6591,6 +6605,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.rain': 'Lluvia',
     'widget.activeTrip.conditions.feels': 'Sensación',
     'widget.activeTrip.conditions.noForecast': 'La fecha del viaje está fuera de la ventana de pronóstico de 5 días — revísalo más cerca de la salida.',
+    'widget.activeTrip.conditions.overdueNote': 'El fin planificado del viaje pasó hace {ago} — las condiciones son de la ventana original del viaje.',
     'widget.activeTrip.conditions.review': '⚠️ Revisar peligros graves',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
     // window hourly strip + completed-trip recap labels.
@@ -8556,6 +8571,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.confirmSetNowTip': 'Tu inicio planificado ya pasó — iniciar ahora mantiene la cuenta regresiva y las condiciones precisas.',
     'dashboard.widget.tripDialer.confirmSetNowApply': 'Iniciar ahora',
     'dashboard.widget.tripDialer.confirmCancel': 'Cancelar',
+    'dashboard.widget.tripDialer.whatsNextOverdue': 'El fin planificado del viaje pasó hace {ago} — la ventana ha terminado.',
+    'dashboard.widget.tripDialer.whatsNextEndingSoon': 'La ventana del viaje termina en unos {n} min — termina o finaliza.',
+    'dashboard.widget.tripDialerFull.readinessCrew': 'Tripulación de Aventura y Perfil Listos',
+    'dashboard.widget.tripDialerFull.readinessCrewDescSet': '{n} tripulantes sincronizados · contacto de emergencia listo',
+    'dashboard.widget.tripDialerFull.readinessCrewDescMissing': 'Añade tripulantes y un contacto de emergencia en el Perfil',
     'designer.action.create': 'CREAR VIAJE',
     'designer.action.createAndPrep': '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
