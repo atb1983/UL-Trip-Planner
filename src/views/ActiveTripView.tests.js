@@ -12017,6 +12017,29 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
     'active trip ended 30m ago is within the 60-min grace (not overdue)');
   tester.assert(sb.window.atDeriveTripOverdue() === null,
     'atDeriveTripOverdue returns null inside the grace window');
+
+  // ── atTripWindowEndInfo: the 30-min "ending soon" pre-warning (user
+  // request: the Trip Dialer warns BEFORE the planned end too). ──
+  //   (a) 20 min before the planned end → endingSoon, not overdue.
+  setActiveState(makeActiveDraft(-(86400000 - 20 * 60000), 1));
+  var endA = sb.window.atTripWindowEndInfo();
+  tester.assert(endA && endA.endingSoon === true && endA.overdue === null && endA.minsLeft <= 30 && endA.minsLeft >= 0,
+    'atTripWindowEndInfo flags endingSoon within 30 min of the planned end');
+  //   (b) 45 min past end but still inside the 60-min grace → neither.
+  setActiveState(makeActiveDraft(-(86400000 + 45 * 60000), 1));
+  var endB = sb.window.atTripWindowEndInfo();
+  tester.assert(endB && endB.endingSoon === false && endB.overdue === null,
+    'atTripWindowEndInfo is neutral inside the grace window');
+  //   (c) 2h past end → overdue with the compact label, no endingSoon.
+  setActiveState(makeActiveDraft(-(86400000 + 120 * 60000), 1));
+  var endC = sb.window.atTripWindowEndInfo();
+  tester.assert(endC && endC.overdue && endC.overdue.label === '2h' && endC.endingSoon === false,
+    'atTripWindowEndInfo reports overdue past the grace with a compact label');
+  //   (d) Plenty of window left → neither state.
+  setActiveState(makeActiveDraft(-2 * 86400000, 4));
+  var endD = sb.window.atTripWindowEndInfo();
+  tester.assert(endD && endD.endingSoon === false && endD.overdue === null && endD.minsLeft > 30,
+    'atTripWindowEndInfo is neutral with plenty of window left');
   const futWarn = {
     style: {}, setAttribute: function () {}, removeAttribute: function () {},
   };

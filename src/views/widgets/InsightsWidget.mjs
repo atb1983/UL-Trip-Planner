@@ -505,12 +505,27 @@
 
     // ── Stale-trip guard (user request): when the active trip's planned
     // window has passed, the windowed payload is empty — surface a single
-    // stale advisory instead of falling back to today's weather.
+    // stale advisory instead of falling back to today's weather. The copy
+    // is overdue-aware: when atDeriveTripOverdue resolves (the same
+    // 60-min-grace source the hero banner uses) the title names the exact
+    // overdue span ("Trip planned end passed · 1h 20m") instead of the
+    // generic window-passed line.
     if (wData && wData.outOfRange) {
+      var staleTitle = _t('widget.insights.stale.title', 'Trip window has passed');
+      var staleSub = _t('widget.insights.stale.sub', 'Insights are from the original trip window.');
+      try {
+        if (typeof window !== 'undefined' && typeof window.atDeriveTripOverdue === 'function') {
+          var od = window.atDeriveTripOverdue();
+          if (od && od.label) {
+            staleTitle = _t('widget.insights.stale.overdueTitle', 'Trip planned end passed · {ago}', { ago: od.label });
+            staleSub = _t('widget.insights.stale.overdueSub', 'Insights are from the original trip window — the planned window has ended.');
+          }
+        }
+      } catch (_) { /* keep the generic stale copy */ }
       advisories.push({
         icon: '⏰',
-        title: _t('widget.insights.stale.title', 'Trip window has passed'),
-        sub: _t('widget.insights.stale.sub', 'Insights are from the original trip window.'),
+        title: staleTitle,
+        sub: staleSub,
         severity: 'low',
         isStale: true
       });

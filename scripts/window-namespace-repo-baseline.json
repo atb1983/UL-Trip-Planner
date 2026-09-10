@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-10T18:02:27.582Z",
+  "updated": "2026-09-10T18:42:01.347Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1454,6 +1454,7 @@
       "atSyncSectionEmptyStates",
       "atTripRangeLabel",
       "atTripWindowDays",
+      "atTripWindowEndInfo",
       "atUpdateCanvasTools",
       "atUpdateDeprecatedBanner",
       "atWarmestWeatherTemp",
@@ -2255,7 +2256,7 @@
       "globalScrollToInsights",
       "isMissionCompleted",
       "isMissionLocked",
-      "tdFixPastStart"
+      "tdShowTimeChangeConfirm"
     ],
     "src/views/widgets/TripHistoryFullWidget.mjs": [
       "TripHistoryFullTemplate",

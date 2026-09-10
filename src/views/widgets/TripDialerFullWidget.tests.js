@@ -332,12 +332,13 @@ async function runTests() {
 
 
   await tester.group('dashboard System Readiness & Data Gaps renders a live checklist (mockup §Readiness)', (t) => {
-    // (a) Fully populated → all 5 foundations done, 5 / 5 badge, ✓ checks.
+    // (a) Fully populated → all 6 foundations done, 6 / 6 badge, ✓ checks.
     const lsA = { _store: {
       user_location_name: 'Boulder, CO',
       td_gear_closet: JSON.stringify([{ name: 'Pack' }]),
       td_saved_routes: JSON.stringify([{ name: 'Loop' }]),
       td_user_profile: JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      crew_explorers_list: JSON.stringify([{ id: 'c1', name: 'Sam' }]),
     }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
     const sbA = buildSandbox({ overrides: { i18nDict: {}, localStorage: lsA } });
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
@@ -348,9 +349,10 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="gear"'), 'Gear readiness row renders');
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="routes"'), 'Routes readiness row renders');
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="sos"'), 'Emergency SOS readiness row renders');
+    t.assert(slotA._innerHTML.includes('data-tp-readiness-act="crew"'), 'Adventure Crew readiness row renders');
     t.assert(slotA._innerHTML.includes('data-tp-readiness-act="rules"'), 'Logic Rules readiness row renders');
-    t.assert(slotA._innerHTML.includes('>5 / 5<') && slotA._innerHTML.includes('>5/5<'),
-      'fully configured → readiness meta and tab badge read 5 / 5');
+    t.assert(slotA._innerHTML.includes('>6 / 6<') && slotA._innerHTML.includes('>6/6<'),
+      'fully configured → readiness meta and tab badge read 6 / 6');
     t.assert(slotA._innerHTML.includes('Boulder, CO · base coordinates ready'), 'home row desc reflects the real home location');
     t.assert(slotA._innerHTML.includes('1 catalog items'), 'gear row desc reflects the real item count');
     // Knowledge & Achievements box renders in the same tab (no repository in
@@ -373,7 +375,7 @@ async function runTests() {
       'disabled gearManager → gear row renders as an Enable button (na-act, no resolving-surface drill-down)');
     t.assert(slotB._innerHTML.includes('tp-full-item-act na') && slotB._innerHTML.includes('Enable'),
       'disabled gearManager → gear row carries the actionable na style + Enable tag');
-    t.assert(slotB._innerHTML.includes('>1 / 4<'), 'n/a rows excluded from the readiness count (rules baseline only = 1 / 4)');
+    t.assert(slotB._innerHTML.includes('>1 / 5<'), 'n/a rows excluded from the readiness count (rules baseline only = 1 / 5)');
     // Clicking the disabled gear row opens the Preferences modal (plugins
     // section) — the canonical enable seam.
     const openedPrefs = [];

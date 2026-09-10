@@ -2803,14 +2803,46 @@ function mountTripDialerWidget(slotEl, props) {
       }
     }
   } else if (phase === 'active') {
-    whatsNextClass = 'tp-wn-succ';
-    whatsNextIcon = '🥾';
-    whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActive',
-      'Log route check-ins along the trail or finish your trip.');
-    whatsNextActionHtml = '<div class="tp-wn-actions">'
-      + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
-      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
-      + '</div>';
+    // Window-end awareness (user request): the dialer warns BEFORE the
+    // planned end (within 30 min) and AFTER it passes (overdue). Same
+    // derived source as the hero banner + duration-window widgets
+    // (atTripWindowEndInfo in ActiveTripView.mjs — planned end +
+    // 60-min grace); falls back to the plain check-in hint when the AT
+    // seam isn't loaded (standalone mounts / sandbox). Informational
+    // only — nothing is blocked or auto-completed.
+    var winEnd = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTripWindowEndInfo === 'function') {
+        winEnd = window.atTripWindowEndInfo();
+      }
+    } catch (_) {}
+    if (winEnd && winEnd.overdue) {
+      whatsNextClass = 'tp-wn-warn';
+      whatsNextIcon = '⏰';
+      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextOverdue',
+        'Trip planned end passed {ago} — the window is over.', { ago: winEnd.overdue.label });
+      whatsNextActionHtml = '<div class="tp-wn-actions">'
+        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
+        + '</div>';
+    } else if (winEnd && winEnd.endingSoon) {
+      whatsNextClass = 'tp-wn-warn';
+      whatsNextIcon = '⏰';
+      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextEndingSoon',
+        'Trip window ends in about {n} min — wrap up or finish.', { n: Math.max(1, winEnd.minsLeft) });
+      whatsNextActionHtml = '<div class="tp-wn-actions">'
+        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
+        + '</div>';
+    } else {
+      whatsNextClass = 'tp-wn-succ';
+      whatsNextIcon = '🥾';
+      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActive',
+        'Log route check-ins along the trail or finish your trip.');
+      whatsNextActionHtml = '<div class="tp-wn-actions">'
+        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
+        + '</div>';
+    }
   } else if (phase === 'wrap') {
     whatsNextClass = 'tp-wn-succ';
     whatsNextIcon = '🏆';

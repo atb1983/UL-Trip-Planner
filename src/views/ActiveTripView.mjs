@@ -2789,35 +2789,61 @@ function atFormatOverdueLabel(totalMins) {
   return h + 'h ' + m + 'm';
 }
 
-// A deployed trip is "overdue" once now > planned end (startDate +
-// durationDays) + a fixed 60-minute grace. Informational ONLY (user
-// request): we never auto-complete, never extend, never block — the
-// count-up and every widget keep working, we just stop pretending the
-// planned window is still live. ONE source of truth consumed by the hero
-// banner and every duration-window widget (Weather Timeline band,
-// conditions card, timer), derived on read so it can never go stale.
-// Returns null when not overdue, else { plannedEndMs, overdueAtMs,
-// minsPast, label }.
-function atDeriveTripOverdue() {
-  if (atDeriveTripState() !== 'active') return null;
-  var draft = atReadTripDraft() || atReadRawTripDraft() || {};
-  if (!draft || !draft.startDate) return null;
+// Planned-window end info for an ACTIVE trip (user request): one derived
+// source of truth for the whole window-end surface — the hero timer, the
+// duration-window widgets, the Trip Dialer, and the insight stale notes.
+// Computed on read from the draft (startDate + durationDays) so it can
+// never go stale. Returns null when the trip isn't active (or has no
+// parseable start date), else:
+//   { plannedEndMs, minsLeft, endingSoon, overdue: null | {...} }
+// where minsLeft = minutes until the planned end (negative once past),
+// endingSoon = within ENDING_SOON_MIN (30) of the planned end but not
+// yet past it, and overdue carries { plannedEndMs, overdueAtMs, minsPast,
+// label } once now > planned end + the fixed 60-minute grace. Informational
+// ONLY: we never auto-complete, never extend, never block.
+var AT_ENDING_SOON_MIN = 30;
+function atTripWindowEndInfo() {
   try {
+    if (atDeriveTripState() !== 'active') return null;
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    if (!draft || !draft.startDate) return null;
     var startMs = new Date(draft.startDate).getTime();
     if (isNaN(startMs)) return null;
     var durDays = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays) && draft.durationDays > 0)
       ? draft.durationDays : 1;
     var plannedEndMs = startMs + durDays * 86400000;
-    var graceMs = 60 * 60 * 1000;
-    var overdueAtMs = plannedEndMs + graceMs;
     var now = Date.now();
-    if (now < overdueAtMs) return null;
+    var minsLeft = Math.floor((plannedEndMs - now) / 60000);
+    var graceMs = 60 * 60 * 1000;
+    var overdue = null;
+    if (now > plannedEndMs + graceMs) {
+      overdue = {
+        plannedEndMs: plannedEndMs,
+        overdueAtMs: plannedEndMs + graceMs,
+        minsPast: Math.floor((now - plannedEndMs) / 60000),
+        label: atFormatOverdueLabel(Math.floor((now - plannedEndMs) / 60000))
+      };
+    }
     return {
       plannedEndMs: plannedEndMs,
-      overdueAtMs: overdueAtMs,
-      minsPast: Math.floor((now - plannedEndMs) / 60000),
-      label: atFormatOverdueLabel(Math.floor((now - plannedEndMs) / 60000))
+      minsLeft: minsLeft,
+      endingSoon: overdue === null && minsLeft >= 0 && minsLeft <= AT_ENDING_SOON_MIN,
+      overdue: overdue
     };
+  } catch (_) { return null; }
+}
+
+// A deployed trip is "overdue" once now > planned end (startDate +
+// durationDays) + a fixed 60-minute grace. Informational ONLY (user
+// request): we never auto-complete, never extend, never block — the
+// count-up and every widget keep working, we just stop pretending the
+// planned window is still live. Delegates to atTripWindowEndInfo() so the
+// planned-end math and grace period live in ONE place. Returns null when
+// not overdue, else { plannedEndMs, overdueAtMs, minsPast, label }.
+function atDeriveTripOverdue() {
+  try {
+    var info = atTripWindowEndInfo();
+    return (info && info.overdue) ? info.overdue : null;
   } catch (_) { return null; }
 }
 
@@ -13752,6 +13778,7 @@ if (typeof window !== 'undefined') {
   window.atResolveTripSummaryDraft = atResolveTripSummaryDraft;
   window.atDeriveTripState = atDeriveTripState;
   window.atDeriveTripOverdue = atDeriveTripOverdue;
+  window.atTripWindowEndInfo = atTripWindowEndInfo;
   window.atFormatOverdueLabel = atFormatOverdueLabel;
   window.atLoadConfirmState = atLoadConfirmState;
   window.atLoadTrailLaunched = atLoadTrailLaunched;
