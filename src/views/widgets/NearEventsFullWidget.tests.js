@@ -98,7 +98,10 @@ function runModule(winGlobals) {
     RegExp,
     Promise,
     setTimeout,
-    clearTimeout
+    clearTimeout,
+    WEATHER_HAZARD_CARD_CSS: '',
+    wireWeatherHazardCards: function () {},
+    hazardRemindersAvailable: function () { return false; }
   }, winGlobals || {});
   context.window = context; // module reads window.* guarded
   vm.createContext(context);
@@ -186,7 +189,8 @@ function runModule(winGlobals) {
           return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
         }
         return Promise.resolve({ events: [] });
-      }
+      },
+      hazardRemindersAvailable: function () { return true; }
     });
     const slot = buildSlot();
     ctx.mountNearEventsFull(slot, {});
@@ -196,8 +200,8 @@ function runModule(winGlobals) {
       t.assert(html.indexOf('Morning sun rises') !== -1, 'sun rows keep their informative desc');
       // …but a bare day label is never duplicated next to the day badge.
       t.assert(!/In \d+ day/.test(html), 'no duplicated "In N days" day label under a row');
-      t.assert(html.indexOf('data-nef-ics="1"') !== -1, 'each row renders an Add to calendar button');
-      t.assert(html.indexOf('data-nef-remind="1"') !== -1, 'each row renders a Remind me button');
+      t.assert(html.indexOf('data-fcf-haz-cal="1"') !== -1, 'each row renders an Add to calendar button');
+      t.assert(html.indexOf('data-fcf-haz-remind="1"') !== -1, 'each row renders a Remind me button');
       t.assert(html.indexOf('data-nef-idx=') !== -1, 'rows carry a stable data-nef-idx for action binding');
       resolve();
     }, 5));

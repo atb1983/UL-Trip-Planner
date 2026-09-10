@@ -25,6 +25,21 @@
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
+  function _visBarHtml(score, band) {
+    if (score == null) return '';
+    var grad = band === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)'
+      : band === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)'
+      : band === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)'
+      : 'linear-gradient(90deg,#ef4444,#f87171)';
+    return '<div style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;">' +
+      '<span style="font-size:7.5px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
+      '<div style="width:36px;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;">' +
+        '<div style="width:' + score + '%;height:100%;border-radius:2px;background:' + grad + ';"></div>' +
+      '</div>' +
+      '<span style="font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right;">' + score + '%</span>' +
+    '</div>';
+  }
+
   function mountNearEventsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -56,11 +71,11 @@
       // must ship wherever the canonical action cards render — each host
       // embeds the shared string into its own markup.
       '<style>' + WEATHER_HAZARD_CARD_CSS + '</style>' +
-      '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+      '<div style="padding:16px;color:var(--text-primary,#f8fafc);">' +
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:20px;">🔭</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:\'Sora\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Near Events</div>' +
+            '<div style="font-family:var(--font-display,\'Sora\',sans-serif);font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Near Events</div>' +
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="nef-sub">Celestial events, sun times, and seasonal markers</div>' +
           '</div>' +
         '</div>' +
@@ -71,20 +86,37 @@
           '<div style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:6px;">Observation targets</div>' +
           '<div id="nef-obs-list" style="display:flex;flex-direction:column;gap:6px;"></div>' +
         '</div>' +
-        '<button type="button" id="nef-open-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:9px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);border-radius:10px;color:var(--accent,#06b6d4);font-family:\'Inter\',sans-serif;font-size:10.5px;font-weight:800;letter-spacing:0.4px;cursor:pointer;transition:background .15s ease;" aria-label="Open full celestial outlook">🔭 ' + _esc(_t('widget.nearEvents.openCelestial', 'Open Celestial Outlook')) + ' →</button>' +
+        '<button type="button" id="nef-open-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:9px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);border-radius:10px;color:var(--accent,#06b6d4);font-size:10.5px;font-weight:800;letter-spacing:0.4px;cursor:pointer;transition:background .15s ease;" aria-label="Open full celestial outlook">🔭 ' + _esc(_t('widget.nearEvents.openCelestial', 'Open Celestial Outlook')) + ' →</button>' +
       '</div>';
 
     slotEl.innerHTML = html;
 
     // Open the full Celestial Outlook as a modal full-panel view (user
-    // request 2026-09): globalShowPanel('celestial') routes through the
-    // shared panel registry → CelestialOutlookPanel.getContent() →
-    // globalShowSharedModal, so the rich outlook opens over the current
-    // surface instead of swapping the rail panel underneath this one.
     var openCelestialBtn = slotEl.querySelector ? slotEl.querySelector('#nef-open-celestial') : null;
     if (openCelestialBtn && openCelestialBtn.addEventListener) {
       openCelestialBtn.addEventListener('click', function () {
-        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        if (typeof window === 'undefined') return;
+        // Prefer direct modal: CelestialOutlookPanel.getContent() →
+        // globalShowSharedModal. This avoids the WidgetRegistry bridge
+        // in InspectorSlot which mounts CelestialFull in the rail
+        // instead of a full-screen modal overlay.
+        if (typeof window.globalShowSharedModal === 'function') {
+          try {
+            var cel = window.CelestialOutlookPanel;
+            var bodyHtml = (cel && typeof cel.getContent === 'function') ? (cel.getContent() || '') : '';
+            if (bodyHtml) {
+              window.globalShowSharedModal({
+                id: 'smc-panel-celestial',
+                icon: '🌌',
+                title: 'Celestial Outlook',
+                bodyHtml: bodyHtml
+              });
+              return;
+            }
+          } catch (_) {}
+        }
+        // Fallback: globalShowPanel may open the modal or mount in rail.
+        if (typeof window.globalShowPanel === 'function') {
           try { window.globalShowPanel('celestial'); } catch (_) {}
         }
       });
@@ -112,11 +144,12 @@
     }
 
     var weatherPromise = Promise.resolve(null);
+    var _cachedLoc = null;
     try {
       if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
-        var loc = getLocation();
+        _cachedLoc = getLocation();
         weatherPromise = Promise.resolve(
-          window.cachedRpc('getCurrentWeather', { lat: loc.lat, lon: loc.lon, name: loc.name || '' }, 'live', false)
+          window.cachedRpc('getCurrentWeather', { lat: _cachedLoc.lat, lon: _cachedLoc.lon, name: _cachedLoc.name || '' }, 'live', false)
         ).then(function (res) {
           if (res === null || typeof res !== 'object' || res.error) return null;
           return res;
@@ -127,9 +160,9 @@
     var astroPromise = Promise.resolve(null);
     try {
       if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
-        var loc2 = getLocation();
+        if (!_cachedLoc) _cachedLoc = getLocation();
         astroPromise = Promise.resolve(
-          window.cachedRpc('getAstroEventsData', { lat: loc2.lat, lon: loc2.lon, name: loc2.name || '' }, 'live', false)
+          window.cachedRpc('getAstroEventsData', { lat: _cachedLoc.lat, lon: _cachedLoc.lon, name: _cachedLoc.name || '' }, 'live', false)
         ).then(function (res) {
           if (res === null || typeof res !== 'object' || res.error) return null;
           return res;
@@ -142,8 +175,9 @@
       var astro = results[1];
 
       if (weather) {
+        var sunriseBest = null;
         if (weather.sunrise) {
-          var sunriseBest = goldenWindow(weather.sunrise, -30);
+          sunriseBest = goldenWindow(weather.sunrise, -30);
           events.push({
             name: 'Sunrise',
             emoji: '🌅',
@@ -153,8 +187,8 @@
             time: formatTime(weather.sunrise),
             bestTime: sunriseBest,
             date: parseTime(weather.sunrise),
-            desc: 'Morning sun rises' + (sunriseBest ? ' · Best light ' + sunriseBest : ''),
-            detail: 'Sunrise at ' + formatTime(weather.sunrise) + (sunriseBest ? '. Golden hour begins around ' + sunriseBest + ' — ideal for photography and wildlife viewing.' : '. Golden hour begins shortly after — ideal for photography and wildlife viewing.')
+            desc: 'Morning sun rises',
+            detail: 'Ideal for photography and wildlife viewing.'
           });
         }
         if (weather.sunset) {
@@ -168,8 +202,8 @@
             time: formatTime(weather.sunset),
             bestTime: sunsetBest,
             date: parseTime(weather.sunset),
-            desc: 'Evening sun sets' + (sunsetBest ? ' · Best light ' + sunsetBest : ''),
-            detail: 'Sunset at ' + formatTime(weather.sunset) + (sunsetBest ? '. Evening golden hour runs ' + sunsetBest + ' — warm light for landscapes.' : '. Evening golden hour offers warm light for landscapes.')
+            desc: 'Evening sun sets',
+            detail: 'Warm light for landscapes.'
           });
           // Golden hour (evening) row so the widget hero's "Golden Hour
           // (evening)" card maps to a matching highlighted row here.
@@ -182,12 +216,11 @@
             time: formatTime(weather.sunset),
             bestTime: sunsetBest,
             date: parseTime(weather.sunset),
-            desc: 'Warm golden light' + (sunsetBest ? ' · Best ' + sunsetBest : ''),
-            detail: sunsetBest ? 'Best golden-hour window: ' + sunsetBest + '. Warm light for landscapes and portraits.' : 'Evening golden hour offers warm light for landscapes.'
+            desc: 'Warm golden light',
+            detail: 'Warm light for landscapes and portraits.'
           });
         }
         if (weather.sunrise) {
-          var ghMornBest = goldenWindow(weather.sunrise, -30);
           events.push({
             name: 'Golden Hour (morning)',
             emoji: '🌄',
@@ -195,10 +228,10 @@
             urgency: 'today',
             daysUntil: 0,
             time: formatTime(weather.sunrise),
-            bestTime: ghMornBest,
+            bestTime: sunriseBest,
             date: parseTime(weather.sunrise),
-            desc: 'Morning golden light' + (ghMornBest ? ' · Best ' + ghMornBest : ''),
-            detail: ghMornBest ? 'Best golden-hour window: ' + ghMornBest + '. Ideal for photography and wildlife viewing.' : 'Golden hour begins shortly after sunrise.'
+            desc: 'Morning golden light',
+            detail: 'Ideal for photography and wildlife viewing.'
           });
         }
       }
@@ -247,8 +280,6 @@
           if (events[di].type === 'moon' && events[di].daysUntil === meDays) { dup = true; break; }
         }
         if (dup) continue;
-        var meLabel = meDays === 0 ? _t('widget.nearEvents.today', 'Today')
-          : _t('widget.nearEvents.inDays', 'In {n} days').replace('{n}', meDays);
         events.push({
           name: me.name,
           emoji: me.emoji,
@@ -283,8 +314,8 @@
       try {
         if (typeof window !== 'undefined' && window.AstroEventsService &&
             typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
-          var loc = getLocation();
-          enriched = window.AstroEventsService.getEnrichedSkyData(loc);
+          if (!_cachedLoc) _cachedLoc = getLocation();
+          enriched = window.AstroEventsService.getEnrichedSkyData(_cachedLoc);
         }
       } catch (_) {}
 
@@ -312,21 +343,7 @@
                 });
               }
             } catch (_) {}
-            var visHtml = '';
-            if (visScore) {
-              var band = visScore.band || 'moderate';
-              visHtml = '<div style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;">' +
-                '<span style="font-size:7.5px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
-                '<div style="width:36px;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;">' +
-                  '<div style="width:' + visScore.score + '%;height:100%;border-radius:2px;background:' +
-                    (band === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)' :
-                     band === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)' :
-                     band === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' :
-                     'linear-gradient(90deg,#ef4444,#f87171)') + '"></div>' +
-                '</div>' +
-                '<span style="font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right;">' + visScore.score + '%</span>' +
-              '</div>';
-            }
+            var visHtml = _visBarHtml(visScore ? visScore.score : null, visScore ? visScore.band : null);
             var isSel = selectedEvent && ev.name === selectedEvent;
             var dayBadge = ev.daysUntil === 0 ? _t('widget.nearEvents.today', 'Today') : (ev.daysUntil === 1 ? _t('widget.nearEvents.tomorrow', 'Tomorrow') : ev.daysUntil + 'd');
             // Kit action identity (names the reminder/calendar event): the
@@ -354,11 +371,11 @@
                 ' data-fcf-haz-name="' + _esc(itemLabel) + '"' +
                 ' data-fcf-haz-at="' + _esc(ev.atMs || '') + '"' +
                 ' data-fcf-haz-sub="' + _esc(itemSub) + '"' +
-                ' style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:' + (isSel ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isSel ? 'var(--accent,#06b6d4)' : 'var(--border-mockup,rgba(255,255,255,0.08))') + ';border-radius:10px;' + (isSel ? 'box-shadow:0 0 0 1px rgba(6,182,212,0.35), 0 0 18px rgba(6,182,212,0.18);' : '') + ';width:auto;box-sizing:border-box;text-align:left;">' +
+                ' style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:' + (isSel ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isSel ? 'var(--accent,#06b6d4)' : 'var(--border-mockup,rgba(255,255,255,0.08))') + ';border-radius:10px;' + (isSel ? 'box-shadow:0 0 0 1px rgba(6,182,212,0.35), 0 0 18px rgba(6,182,212,0.18);' : '') + ';width:100%;box-sizing:border-box;text-align:left;">' +
               '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + ev.emoji + '</span>' +
               '<div style="flex:1;min-width:0;">' +
                 '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;flex-wrap:wrap;">' +
-                  '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(ev.name) + '</span>' +
+                  '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-display,\'Sora\',sans-serif);">' + _esc(ev.name) + '</span>' +
                   (ev.time ? '<span style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(ev.time) + '</span>' : '') +
                   (ev.bestTime ? '<span style="font-size:9px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;">✨ ' + _esc(ev.bestTime) + '</span>' : '') +
                 '</div>' +
@@ -406,15 +423,15 @@
           var obsRecs2 = [];
           if (typeof window !== 'undefined' && window.ObservationMath &&
               typeof window.ObservationMath.buildObservationRecommendations === 'function') {
-            var loc3 = getLocation();
+            if (!_cachedLoc) _cachedLoc = getLocation();
             var enriched2 = null;
             if (typeof window !== 'undefined' && window.AstroEventsService &&
                 typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
-              enriched2 = window.AstroEventsService.getEnrichedSkyData(loc3);
+              enriched2 = window.AstroEventsService.getEnrichedSkyData(_cachedLoc);
             }
             obsRecs2 = window.ObservationMath.buildObservationRecommendations({
-              lat: loc3.lat,
-              lon: loc3.lon,
+              lat: _cachedLoc.lat,
+              lon: _cachedLoc.lon,
               preset: 'naked-eye',
               enriched: enriched2,
               limit: 5
@@ -439,20 +456,10 @@
                 '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + (ob2.emoji || '✨') + '</span>' +
                 '<div style="flex:1;min-width:0;">' +
                   '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">' +
-                    '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;">' + _esc(ob2.displayName || ob2.name) + '</span>' +
+                    '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-display,\'Sora\',sans-serif);">' + _esc(ob2.displayName || ob2.name) + '</span>' +
                   '</div>' +
                   '<div style="font-size:9px;color:var(--text-tertiary,#64748b);line-height:1.4;">' + _esc(meta2.join(' · ')) + '</div>' +
-                  '<div style="display:inline-flex;align-items:center;gap:4px;margin-top:3px;">' +
-                    '<span style="font-size:7.5px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;font-weight:800;">Visibility</span>' +
-                    '<div style="width:36px;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;">' +
-                      '<div style="width:' + score2 + '%;height:100%;border-radius:2px;background:' +
-                        (band2 === 'excellent' ? 'linear-gradient(90deg,#10b981,#34d399)' :
-                         band2 === 'good' ? 'linear-gradient(90deg,#22d3ee,#67e8f9)' :
-                         band2 === 'moderate' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' :
-                         'linear-gradient(90deg,#ef4444,#f87171)') + '"></div>' +
-                    '</div>' +
-                    '<span style="font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right;">' + score2 + '%</span>' +
-                  '</div>' +
+                  _visBarHtml(score2, band2) +
                 '</div>' +
               '</div>';
             }
