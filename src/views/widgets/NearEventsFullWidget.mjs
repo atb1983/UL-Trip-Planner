@@ -96,26 +96,16 @@
     if (openCelestialBtn && openCelestialBtn.addEventListener) {
       openCelestialBtn.addEventListener('click', function () {
         if (typeof window === 'undefined') return;
-        // Prefer direct modal: CelestialOutlookPanel.getContent() →
-        // globalShowSharedModal. This avoids the WidgetRegistry bridge
-        // in InspectorSlot which mounts CelestialFull in the rail
-        // instead of a full-screen modal overlay.
-        if (typeof window.globalShowSharedModal === 'function') {
-          try {
-            var cel = window.CelestialOutlookPanel;
-            var bodyHtml = (cel && typeof cel.getContent === 'function') ? (cel.getContent() || '') : '';
-            if (bodyHtml) {
-              window.globalShowSharedModal({
-                id: 'smc-panel-celestial',
-                icon: '🌌',
-                title: 'Celestial Outlook',
-                bodyHtml: bodyHtml
-              });
-              return;
-            }
-          } catch (_) {}
+        // Match the behaviour of the CelestialOutlookPanel's own
+        // #celestial-panel-open-full button: if the panel is already
+        // mounted in the rail, just push the wrapper to fullscreen.
+        var doc = typeof document !== 'undefined' ? document : null;
+        var wrapper = doc ? (doc.querySelector('#at-insp-celestial .rail-sheet-wrapper') || doc.querySelector('[data-panel-name="celestial"] .rail-sheet-wrapper')) : null;
+        if (wrapper) {
+          wrapper.classList.add('fullscreen');
+          return;
         }
-        // Fallback: globalShowPanel may open the modal or mount in rail.
+        // Otherwise open the panel (mounts it in the rail or opens a modal).
         if (typeof window.globalShowPanel === 'function') {
           try { window.globalShowPanel('celestial'); } catch (_) {}
         }
