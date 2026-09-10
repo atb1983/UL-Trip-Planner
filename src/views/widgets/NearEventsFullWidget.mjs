@@ -187,7 +187,7 @@
             time: formatTime(weather.sunrise),
             bestTime: sunriseBest,
             date: parseTime(weather.sunrise),
-            desc: 'Morning sun rises',
+            desc: 'Morning sun rises' + (sunriseBest ? ' · Golden hour ' + sunriseBest : ''),
             detail: 'Ideal for photography and wildlife viewing.'
           });
         }
@@ -202,36 +202,8 @@
             time: formatTime(weather.sunset),
             bestTime: sunsetBest,
             date: parseTime(weather.sunset),
-            desc: 'Evening sun sets',
-            detail: 'Warm light for landscapes.'
-          });
-          // Golden hour (evening) row so the widget hero's "Golden Hour
-          // (evening)" card maps to a matching highlighted row here.
-          events.push({
-            name: 'Golden Hour (evening)',
-            emoji: '🌇',
-            type: 'golden',
-            urgency: 'today',
-            daysUntil: 0,
-            time: formatTime(weather.sunset),
-            bestTime: sunsetBest,
-            date: parseTime(weather.sunset),
-            desc: 'Warm golden light',
+            desc: 'Evening sun sets' + (sunsetBest ? ' · Golden hour ' + sunsetBest : ''),
             detail: 'Warm light for landscapes and portraits.'
-          });
-        }
-        if (weather.sunrise) {
-          events.push({
-            name: 'Golden Hour (morning)',
-            emoji: '🌄',
-            type: 'golden',
-            urgency: 'today',
-            daysUntil: 0,
-            time: formatTime(weather.sunrise),
-            bestTime: sunriseBest,
-            date: parseTime(weather.sunrise),
-            desc: 'Morning golden light',
-            detail: 'Ideal for photography and wildlife viewing.'
           });
         }
       }
@@ -609,10 +581,6 @@
     return formatTime(lo) + ' – ' + formatTime(hi);
   }
 
-  // ── Category registry (priority + filter keys) — mirrors the widget ──
-  var CATEGORY_PRIORITY = {
-    eclipse: 10, moon: 20, meteor: 30, sun: 40, golden: 50, season: 60, planet: 70, neo: 80
-  };
   function isCategoryEnabled(catKey) {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return true;
