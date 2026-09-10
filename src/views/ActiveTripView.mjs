@@ -2778,6 +2778,49 @@ function atDeriveTripState() {
   return 'pre-deploy';
 }
 
+// Compact "1h 20m" label for the overdue callout (minutes-based; omits
+// the hours part under 60 min and the minutes part on exact hours).
+function atFormatOverdueLabel(totalMins) {
+  totalMins = Math.max(0, Math.floor(totalMins || 0));
+  var h = Math.floor(totalMins / 60);
+  var m = totalMins % 60;
+  if (h <= 0) return m + 'm';
+  if (m === 0) return h + 'h';
+  return h + 'h ' + m + 'm';
+}
+
+// A deployed trip is "overdue" once now > planned end (startDate +
+// durationDays) + a fixed 60-minute grace. Informational ONLY (user
+// request): we never auto-complete, never extend, never block — the
+// count-up and every widget keep working, we just stop pretending the
+// planned window is still live. ONE source of truth consumed by the hero
+// banner and every duration-window widget (Weather Timeline band,
+// conditions card, timer), derived on read so it can never go stale.
+// Returns null when not overdue, else { plannedEndMs, overdueAtMs,
+// minsPast, label }.
+function atDeriveTripOverdue() {
+  if (atDeriveTripState() !== 'active') return null;
+  var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+  if (!draft || !draft.startDate) return null;
+  try {
+    var startMs = new Date(draft.startDate).getTime();
+    if (isNaN(startMs)) return null;
+    var durDays = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays) && draft.durationDays > 0)
+      ? draft.durationDays : 1;
+    var plannedEndMs = startMs + durDays * 86400000;
+    var graceMs = 60 * 60 * 1000;
+    var overdueAtMs = plannedEndMs + graceMs;
+    var now = Date.now();
+    if (now < overdueAtMs) return null;
+    return {
+      plannedEndMs: plannedEndMs,
+      overdueAtMs: overdueAtMs,
+      minsPast: Math.floor((now - plannedEndMs) / 60000),
+      label: atFormatOverdueLabel(Math.floor((now - plannedEndMs) / 60000))
+    };
+  } catch (_) { return null; }
+}
+
 // Returns { text, className } for badge rendering based on trip state.
 function atTripStateBadge(state) {
   if (state === 'active')   return { text: '\u26A1 Deployed', className: 'active' };
@@ -3026,24 +3069,20 @@ function atPreDeployDeprecated() {
 }
 
 // Active-trip overdue guard (user request): a trip whose state is 'active'
-// but whose planned window (startDate + durationDays) has already passed is
-// "overdue". The weather briefing, trip insights, and forecast were computed
-// for a window that is gone — for offline users the cached data is also stale.
-// This returns true only for active trips past their expected end; pre-deploy
-// and complete trips are handled elsewhere. The banner is reused (same
-// #at-ov-hero-deprecated element) with different copy so the stale-data signal
-// is consistent across both shapes.
+// but whose planned window (startDate + durationDays) has already passed +
+// the fixed 60-minute grace is "overdue". The weather briefing, trip
+// insights, and forecast were computed for a window that is gone — for
+// offline users the cached data is also stale.
+// This is the single boolean consumer surface for every overdue check
+// (banner + all widgets): it delegates to atDeriveTripOverdue() so the
+// grace period and planned-end math live in ONE place. Returns true only
+// for active trips past their expected end (+ grace); pre-deploy and
+// complete trips are handled elsewhere. The banner is reused (same
+// #at-ov-hero-deprecated element) with different copy so the stale-data
+// signal is consistent across both shapes.
 function atActiveTripOverdue() {
   try {
-    var state = atDeriveTripState();
-    if (state !== 'active') return false;
-    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
-    if (!draft || !draft.startDate || typeof draft.durationDays !== 'number') return false;
-    var startMs = new Date(draft.startDate).getTime();
-    if (isNaN(startMs)) return false;
-    var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
-    var endMs = startMs + duration * 86400000;
-    return Date.now() > endMs;
+    return atDeriveTripOverdue() !== null;
   } catch (_) { return false; }
 }
 
@@ -8741,6 +8780,14 @@ function atHydrateHeroTimer(canvas) {
       }
     } catch (_) {}
   }
+  // Past-planned-end warning (user request): a deployed trip whose planned
+  // end (startDate + durationDays) has passed + 60 min grace reads
+  // "Past planned end · 1h 20m". Informational only — the count-up keeps
+  // running and nothing is blocked or auto-completed.
+  var overdue = atDeriveTripOverdue();
+  if (overdue && state === 'active') {
+    subText = 'Past planned end \u00B7 ' + overdue.label;
+  }
   atSetBind(canvas, 'at-hero-timer', timerText);
   atSetBind(canvas, 'at-hero-timer-sub', subText);
   // Timer color by state, driven from CSS (user request): the LIVE trip's
@@ -8754,7 +8801,7 @@ function atHydrateHeroTimer(canvas) {
     else timerStack.classList.remove('live');
     // Stale pre-deploy warning (user request): orange tint + warning icon
     // when the planned start time has passed.
-    if (subText === 'Start time passed') timerStack.classList.add('warn');
+    if (subText === 'Start time passed' || (overdue && state === 'active')) timerStack.classList.add('warn');
     else timerStack.classList.remove('warn');
   }
   var badge = canvas.querySelector('[data-bind="at-hero-state-badge"]');
@@ -13704,6 +13751,8 @@ if (typeof window !== 'undefined') {
   window.atReadRawTripDraft = atReadRawTripDraft;
   window.atResolveTripSummaryDraft = atResolveTripSummaryDraft;
   window.atDeriveTripState = atDeriveTripState;
+  window.atDeriveTripOverdue = atDeriveTripOverdue;
+  window.atFormatOverdueLabel = atFormatOverdueLabel;
   window.atLoadConfirmState = atLoadConfirmState;
   window.atLoadTrailLaunched = atLoadTrailLaunched;
   window.atSetTrailLaunched = atSetTrailLaunched;

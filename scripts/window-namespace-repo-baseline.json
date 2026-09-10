@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-10T15:58:39.515Z",
+  "updated": "2026-09-10T18:02:27.582Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1391,12 +1391,14 @@
       "atDeployWarningReasons",
       "atDeriveAdvisories",
       "atDerivePitches",
+      "atDeriveTripOverdue",
       "atDeriveTripState",
       "atDeriveWeatherOnlyAdvisories",
       "atFormatDate",
       "atFormatHeroTimer",
       "atFormatJournalTime",
       "atFormatLocation",
+      "atFormatOverdueLabel",
       "atFormatSunHM",
       "atGearPackedRatio",
       "atGetDraftMonth",
