@@ -299,13 +299,19 @@
         return isCategoryEnabled(ev.type);
       });
 
-      // Significance first: rare events lead even when they are weeks away;
-      // proximity remains the tie-breaker within each category.
+      // Chronological order: earliest event first.  Within the same
+      // day, events with a concrete clock time sort before all-day
+      // placeholders.  Category priority is intentionally dropped so
+      // the list reads as a timeline rather than a significance ranking.
       events.sort(function (a, b) {
-        var pa = CATEGORY_PRIORITY[a.type] != null ? CATEGORY_PRIORITY[a.type] : 99;
-        var pb = CATEGORY_PRIORITY[b.type] != null ? CATEGORY_PRIORITY[b.type] : 99;
-        if (pa !== pb) return pa - pb;
-        return (a.daysUntil || 0) - (b.daysUntil || 0);
+        var da = typeof a.daysUntil === 'number' ? a.daysUntil : 999;
+        var db = typeof b.daysUntil === 'number' ? b.daysUntil : 999;
+        if (da !== db) return da - db;
+        // Same day — push events with a known time before all-day ones,
+        // then sort by clock time ascending.
+        var ta = a.date instanceof Date && !isNaN(a.date.getTime()) ? a.date.getTime() : 0;
+        var tb = b.date instanceof Date && !isNaN(b.date.getTime()) ? b.date.getTime() : 0;
+        return ta - tb;
       });
 
       events = events.slice(0, 8);
