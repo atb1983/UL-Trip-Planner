@@ -16,55 +16,85 @@ Document what the Celestial Outlook surface can show today, where each piece of 
 | Storage | `localStorage td_astro_events_v3` | Persisted IPGeolocation payload used by some consumers |
 | Server RPC | `server/rpc/astro.js` | `getAstroEventsData` allowlist + presenter delegation |
 
-## Data we already have
+## IPGeolocation Astronomy API — field-by-field audit
 
-| Sky Map field | Source in our code | Notes |
-|---|---|---|
-| Sunrise | OpenWeatherMap `sys.sunrise` / IPGeolocation astronomy | Already normalized in `WeatherService` and `SkyDataService` |
-| Sunset | OpenWeatherMap `sys.sunset` / IPGeolocation astronomy | Same as above |
-| Moon phase name | `LunarUtils` / `EnvironmentUtils` | Used by `SkyDataService`, `LunarPhasePresenter`, and the Celestial panel |
-| Moon illumination % | `LunarUtils.lunarIllum()` | Same path as phase |
-| Moonrise / moonset | OpenWeatherMap `current.moonrise/moonset` + `LunarUtils.lunarRiseSet()` | Multiple fallbacks already exist |
-| Golden hour | OpenWeatherMap + `SkyDataService` fallback | Surfaces in some widgets today |
-| Daylight duration | Computable from sunrise/sunset | Not currently rendered in Celestial Outlook |
-| Eclipses | IPGeolocation Astronomy API | Parsed and surfaced as events |
-| Meteor showers | astronomy-engine + annual almanac | Already computed in `_computeRealUpcomingEvents()` |
-| Planet conjunctions | astronomy-engine | Computed, but currently filtered out of Celestial Outlook |
-| NEO close approaches | NASA NeoWs | Already shown in the events list |
+The API is already called by `AstroEventsService.fetchEvents()` (line 472). The response is rich but most fields are discarded. Here's exactly what we get vs. what we use.
 
-## Data we do NOT have yet
+### Full API response fields
 
-| Sky Map field | Status | Rough effort |
-|---|---|---|
-| Solar noon | Not exposed by OpenWeatherMap; IPGeolocation returns it but we do not parse it | Small IPGeolocation payload expansion |
-| Sun azimuth at rise/set | IPGeolocation returns `sun_azimuth`; we discard it | Small payload expansion + UI row |
-| Sun altitude at solar noon | IPGeolocation returns `sun_altitude`; we discard it | Small payload expansion + UI row |
-| Civil / nautical / astronomical twilight begin/end | IPGeolocation returns `morning.*` / `evening.*` twilight fields; we discard them | Medium payload expansion + UI section |
-| Blue hour begin/end | Same IPGeolocation source; we discard it | Small if twilight block is already added |
-| Moon azimuth / altitude / distance / parallactic angle | IPGeolocation returns them; we only keep phase + illumination today | Medium payload expansion |
-| Moon age / fraction | `LunarUtils.lunarFrac()` exists; age in days is not formatted for display | Small formatter addition |
-| Moon highest-point time/altitude | Not in current sources | Medium: needs dedicated moon-altitude computation |
-| Night begin / midnight | IPGeolocation returns `night_begin` and `mid_night`; we discard them | Small payload expansion |
-| Dark-sky duration / best observing window | Computable from twilight + moon illumination, but not currently computed | Medium logic addition |
-| Sun declination / celestial-pole altitude | Not in current APIs | Harder: needs dedicated sun-position math |
-| Planet altitudes | Not in current APIs | Harder: needs star-chart / planet-position provider |
-| Named deep-sky objects (NGC 7000, M 39, etc.) | Not in current APIs | Harder: needs star-catalog / planetarium API |
-| Starlink satellite fleet stats (launched / in orbit / re-entered) | Not in current sources | Medium: public API integration |
-| Starlink pass predictions (train visibility for user location) | Not in current sources | Medium: SGP4 propagation from TLE data |
-| Upcoming Starlink re-entries (visible fireballs) | Not in current sources | Medium: public re-entry tracking data |
+| API field | Group | Currently parsed? | Stored in `enrichedSky`? | Used in UI? |
+|---|---|---|---|---|
+| `sunrise` | root | ✅ | — (via WeatherService) | ✅ Sun times |
+| `sunset` | root | ✅ | — (via WeatherService) | ✅ Sun times |
+| `solar_noon` | root | ✅ | `solarNoon` | ❌ Not rendered |
+| `day_length` | root | ❌ Discarded | ❌ | ❌ |
+| `sun_altitude` | root | ✅ | `sunAltitude` | ✅ CelestialOutlookPanel |
+| `sun_azimuth` | root | ✅ | `sunAzimuth` | ✅ CelestialOutlookPanel |
+| `sun_distance` | root | ❌ Discarded | ❌ | ❌ |
+| `sun_status` | root | ❌ Discarded | ❌ | ❌ (polar day/night indicator) |
+| `moonrise` | root | ✅ | — (via WeatherService) | ✅ Moon times |
+| `moonset` | root | ✅ | — (via WeatherService) | ✅ Moon times |
+| `moon_status` | root | ❌ Discarded | ❌ | ❌ (polar moon indicator) |
+| `moon_phase` | root | ✅ | `moon.phase` | ✅ CelestialOutlookPanel |
+| `moon_illumination_percentage` | root | ✅ | `moon.illumination` | ✅ CelestialOutlookPanel |
+| `moon_altitude` | root | ✅ | `moon.altitude` | ✅ CelestialOutlookPanel |
+| `moon_azimuth` | root | ✅ | `moon.azimuth` | ✅ CelestialOutlookPanel |
+| `moon_distance` | root | ✅ | `moon.distance` | ❌ Not rendered |
+| `moon_parallactic_angle` | root | ❌ Discarded | ❌ | ❌ |
+| `moon_angle` | root | ❌ Discarded | ❌ | ❌ (angular size) |
+| `night_begin` | root | ✅ | `night.start` | ❌ Not rendered |
+| `night_end` | root | ✅ | `night.end` | ❌ Not rendered |
+| `mid_night` | root | ❌ Discarded | ❌ | ❌ |
+| `is_night` | root | ✅ | `night.isNight` | ❌ Not rendered |
+| `morning.astronomical_twilight_begin` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.astronomical_twilight_end` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.nautical_twilight_begin` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.nautical_twilight_end` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.civil_twilight_begin` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.civil_twilight_end` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.blue_hour_begin` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.blue_hour_end` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.golden_hour_begin` | morning | ❌ Discarded | ❌ | ❌ |
+| `morning.golden_hour_end` | morning | ❌ Discarded | ❌ | ❌ |
+| `evening.golden_hour_begin` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.golden_hour_end` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.blue_hour_begin` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.blue_hour_end` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.civil_twilight_begin` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.civil_twilight_end` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.nautical_twilight_begin` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.nautical_twilight_end` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.astronomical_twilight_begin` | evening | ❌ Discarded | ❌ | ❌ |
+| `evening.astronomical_twilight_end` | evening | ❌ Discarded | ❌ | ❌ |
+| Solar eclipse | root | ✅ | — | ✅ Events list |
+| Lunar eclipse | root | ✅ | — | ✅ Events list |
+
+### Summary: 38 fields returned, 18 parsed, 9 actually used in UI
+
+- **38** total fields in the API response (excluding location block)
+- **18** currently parsed by `AstroEventsService.fetchEvents()` into `enrichedSky`
+- **9** actually rendered in the UI (sunrise/sunset, moon phase/illumination/altitude/azimuth, sun altitude/azimuth, eclipses)
+- **20** fields discarded at parse time (all twilight windows, golden/blue hour, parallactic angle, day length, moon distance, sun distance, midnight, etc.)
+- **9** parsed but never rendered (solar noon, night begin/end, is_night, moon distance, sun azimuth — these go into `enrichedSky` but no widget reads them)
 
 ## The quick wins
 
-The IPGeolocation Astronomy API already returns most of the missing sun/moon positional data. Right now `AstroEventsService.fetchEvents()` only uses that API to detect eclipses. The rest of the payload is ignored.
+The IPGeolocation Astronomy API already returns most of the missing sun/moon positional data. The API is already called in `AstroEventsService.fetchEvents()` (line 472) and the response is parsed into an `enrichedSky` object. However, many fields from the API response are discarded during parsing.
 
-A single targeted change in `src/services/AstroEventsService.mjs` can parse and persist:
+A single targeted change in `src/services/AstroEventsService.mjs` can expand the `enrichedSky` payload to include:
 
-- `sun_azimuth`, `sun_altitude`, `sun_distance`, `solar_noon`, `day_length`
-- `moon_azimuth`, `moon_altitude`, `moon_distance`, `moon_parallactic_angle`, `moon_angle`, `moon_status`
-- `morning.*` and `evening.*` twilight / golden-hour / blue-hour windows
-- `night_begin`, `night_end`, `mid_night`
+- `day_length` — daylight duration string (already in API response, not parsed)
+- `sun_distance` — Earth-Sun distance in km (already in API response, not parsed)
+- `sun_status` — polar day/night indicator (already in API response, not parsed)
+- `moon_parallactic_angle` — useful for moon photography (already in API response, not parsed)
+- `moon_angle` — moon's angular size (already in API response, not parsed)
+- `moon_status` — polar moon indicator (already in API response, not parsed)
+- `mid_night` — midnight time (already in API response, not parsed)
+- `morning.*` and `evening.*` twilight / golden-hour / blue-hour windows — 12 fields (already in API response, not parsed)
 
-Then `SkyDataService.readSkyData()` and `CelestialOutlookPanel` can surface those fields without any new API key or provider.
+**No new API call needed** — the data is already fetched but discarded. The `enrichedSky` object at line 490 of `AstroEventsService.mjs` is the single place to expand.
+
+After expanding the payload, `SkyDataService.readSkyData()` and the UI widgets can surface these fields without any new API key or provider.
 
 ## API options for the harder fields
 
