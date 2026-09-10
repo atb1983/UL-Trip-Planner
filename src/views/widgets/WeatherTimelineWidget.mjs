@@ -748,6 +748,80 @@ function renderHourlyGrid(grid, d) {
 // ══════════════════════════════════════════════════════════════════════
 // Data resolution
 // ══════════════════════════════════════════════════════════════════════
+
+/** Single source of truth for the "Recommended depart / return" stats.
+ *  Uses the SAME recommendation engine as the trip designer's conditions
+ *  sidebar pills — tdRecommendedStartInfo + tdRecommendedDurationInfo when
+ *  the designer bundle is loaded, TripTimeAdvisor otherwise — so the
+ *  timeline never disagrees with the sidebar (user request: one source of
+ *  truth, the pills being canonical). Falls back to the classic
+ *  hardcoded window only when no engine resolves. */
+function _wtRecommendedTimes(draft) {
+  var out = { departTime: '06:00', campTime: '18:00', returnTime: null, resolved: false };
+  if (typeof window === 'undefined') return out;
+  var hhmm = function (ms) {
+    if (!ms || isNaN(ms)) return null;
+    var d = new Date(ms);
+    return (d.getHours() < 10 ? '0' : '') + d.getHours()
+      + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+  };
+  try {
+    // Preferred: the designer's own recommendation functions — the exact
+    // source the conditions-sidebar pills render (start = sunrise-aware,
+    // activity-aware, heat-aware; return = start + recommended duration).
+    if (typeof window.tdRecommendedStartInfo === 'function') {
+      var start = window.tdRecommendedStartInfo(draft || {});
+      var dep = (start && start.iso) ? new Date(start.iso) : null;
+      if (dep && !isNaN(dep.getTime())) {
+        out.departTime = hhmm(dep.getTime());
+        var durInfo = (typeof window.tdRecommendedDurationInfo === 'function')
+          ? window.tdRecommendedDurationInfo(draft || {}) : null;
+        var days = (durInfo && typeof durInfo.days === 'number' && durInfo.days > 0)
+          ? durInfo.days : 1;
+        var effDays = (draft && typeof draft.durationDays === 'number'
+          && draft.durationDays > 0 && draft.durationDays < days)
+          ? draft.durationDays : days;
+        if (effDays < 1) {
+          out.campTime = hhmm(dep.getTime() + effDays * 86400000);
+        } else {
+          var sun = (typeof window.tdComputeSunTimes === 'function')
+            ? window.tdComputeSunTimes(dep) : null;
+          var sunsetMin = (sun && typeof sun.sunset === 'number') ? sun.sunset : 19 * 60 + 30;
+          var dayStart = new Date(dep.getFullYear(), dep.getMonth(), dep.getDate());
+          out.campTime = hhmm(dayStart.getTime() + sunsetMin * 60000);
+        }
+        out.resolved = true;
+        return out;
+      }
+    }
+    // Fallback: the canonical TripTimeAdvisor engine (dashboard-only runs
+    // where the designer bundle isn't loaded).
+    if (window.TripTimeAdvisor && typeof window.TripTimeAdvisor.recommendedDepart === 'function') {
+      var A = window.TripTimeAdvisor;
+      var base = (draft && draft.startDate) ? new Date(draft.startDate) : new Date();
+      if (isNaN(base.getTime())) base = new Date();
+      var sunTimes = (typeof A.computeSunTimes === 'function') ? A.computeSunTimes(base) : null;
+      var rec = A.recommendedDepart(draft || {}, sunTimes);
+      if (rec && rec.iso) {
+        out.departTime = String(rec.iso);
+        var quickDur = (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0 && draft.durationDays < 1)
+          ? draft.durationDays : 0;
+        var endTxt = (quickDur > 0 && typeof A.recommendedReturn === 'function')
+          ? A.recommendedReturn(draft || {}, base, sunTimes)
+          : (typeof A.recommendedCamp === 'function' ? A.recommendedCamp(base, sunTimes) : null);
+        var endMin = (typeof endTxt === 'string' && typeof A.parseTimeToMinutes === 'function')
+          ? A.parseTimeToMinutes(endTxt) : null;
+        if (endMin != null && isFinite(endMin)) {
+          var eh = Math.floor(endMin / 60), em = endMin % 60;
+          out.campTime = (eh < 10 ? '0' : '') + eh + ':' + (em < 10 ? '0' : '') + em;
+        }
+        out.resolved = true;
+      }
+    }
+  } catch (_) { /* best-effort — fall through to defaults */ }
+  return out;
+}
+
 function _resolveMultiDayData(props) {
   if (props && props.multiDayData) return props.multiDayData;
 
@@ -797,7 +871,24 @@ function _resolveMultiDayData(props) {
       var hh = Math.floor(min / 60); var mm = min % 60;
       return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
     }
-    return { depMin: depMin, retMin: retMin, departTime: hhmm(depMin), returnTime: hhmm(retMin) };
+    var win = { depMin: depMin, retMin: retMin, departTime: hhmm(depMin), returnTime: hhmm(retMin) };
+    // One source of truth (user request): when the canonical recommendation
+    // engine resolves, it wins over the raw draft-derived window so the
+    // quick-trip timeline agrees with the designer's conditions pills.
+    try {
+      var recW = _wtRecommendedTimes(draft);
+      // Only override when an engine actually resolved — the fallback
+      // defaults must never replace the user's planned window.
+      if (recW && recW.resolved && recW.departTime) {
+        var dMin = _timeToMin(recW.departTime);
+        if (isFinite(dMin)) { win.departTime = recW.departTime; win.depMin = dMin; }
+      }
+      if (recW && recW.resolved && recW.campTime) {
+        var rMin = _timeToMin(recW.campTime);
+        if (isFinite(rMin)) { win.returnTime = recW.campTime; win.retMin = rMin; }
+      }
+    } catch (_) {}
+    return win;
   }
 
   // Build ONE quick-trip day from a 24h {t,r,g} series, with the depart /
@@ -978,6 +1069,10 @@ function _resolveMultiDayData(props) {
     }
     var result = {};
     var maxDays = Math.min(dayCount, wData.days.length - startOffset);
+    // One source of truth for the stats band (user request): day 1 of the
+    // trip carries the SAME recommended depart/return the conditions-sidebar
+    // pills show, so the timeline never contradicts the designer.
+    var wtRec = _wtRecommendedTimes(draft);
     for (var dIdx = 0; dIdx < maxDays; dIdx++) {
       var d = wData.days[startOffset + dIdx];
       var dayNum = dIdx + 1;
@@ -1055,7 +1150,8 @@ function _resolveMultiDayData(props) {
       result[dayNum] = {
         date: 'Day ' + dayNum + ' · ' + (d.weekday || 'Day ' + dayNum) + (d.dateLabel ? ', ' + d.dateLabel : ''),
         dawn: '05:42', dusk: '20:09',
-        departTime: '06:00', campTime: '18:00',
+        departTime: (dayNum === 1 && wtRec && wtRec.departTime) ? wtRec.departTime : '06:00',
+        campTime: (dayNum === 1 && wtRec && wtRec.campTime) ? wtRec.campTime : '18:00',
         coldest: { temp: (minT !== Infinity && minT > 0 ? '+' : '') + (minT !== Infinity ? minT : '--') + '°C', time: minTime || '05:00', label: 'Dawn' },
         hottest: { temp: (maxT !== -Infinity && maxT > 0 ? '+' : '') + (maxT !== -Infinity ? maxT : '--') + '°C', time: maxTime || '14:00', label: 'Peak' },
         hours: hours
