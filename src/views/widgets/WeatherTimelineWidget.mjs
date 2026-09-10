@@ -1082,10 +1082,23 @@ function _renderHeader(isDemo, hazInfo) {
       + ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"'
       + ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">'
       + '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
-  } else if (hazInfo && hazInfo.count > 0) {
-    metaHtml = '<span class="wt-haz-chip show ' + hazInfo.severity + '" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hazInfo.count + '</span>';
   } else {
-    metaHtml = '<span class="w-meta accent">HOURLY TELEMETRY</span>';
+    try {
+      var isOverdue = typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
+      if (isOverdue) {
+        metaHtml = '<span class="w-meta warning" title="' + _esc(_t('widget.weatherTimeline.stale.title', 'Trip window has passed')) + '">' + _esc(_t('widget.weatherTimeline.stale.body', 'Timeline data is from the original trip window')) + '</span>';
+      } else if (hazInfo && hazInfo.count > 0) {
+        metaHtml = '<span class="wt-haz-chip show ' + hazInfo.severity + '" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hazInfo.count + '</span>';
+      } else {
+        metaHtml = '<span class="w-meta accent">HOURLY TELEMETRY</span>';
+      }
+    } catch (_) {
+      if (hazInfo && hazInfo.count > 0) {
+        metaHtml = '<span class="wt-haz-chip show ' + hazInfo.severity + '" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hazInfo.count + '</span>';
+      } else {
+        metaHtml = '<span class="w-meta accent">HOURLY TELEMETRY</span>';
+      }
+    }
   }
   // Right-aligned header action: show/hide the stats row (canonical round
   // .widget-action-btn switch, persisted under td_wt_stats_visible — same

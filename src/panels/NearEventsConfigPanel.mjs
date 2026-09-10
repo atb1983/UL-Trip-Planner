@@ -23,7 +23,7 @@ var _NEAR_EVENTS_CATEGORIES = [
   { key: 'moon',    titleKey: 'widget.nearEvents.cat.moon',    title: 'Full & New Moon',    icon: '🌕', descKey: 'widget.nearEvents.cat.moonDesc',    desc: 'Full and new moon phases in the week ahead.' },
   { key: 'meteor',  titleKey: 'widget.nearEvents.cat.meteor',  title: 'Meteor Showers',     icon: '🌠', descKey: 'widget.nearEvents.cat.meteorDesc',  desc: 'Peak meteor shower activity.' },
   { key: 'eclipse', titleKey: 'widget.nearEvents.cat.eclipse', title: 'Eclipses',           icon: '🌑', descKey: 'widget.nearEvents.cat.eclipseDesc', desc: 'Solar and lunar eclipses.' },
-  { key: 'planet',  titleKey: 'widget.nearEvents.cat.planet',  title: 'Planet Alignments',  icon: '🪐', descKey: 'widget.nearEvents.cat.planetDesc',  desc: 'Oppositions, conjunctions and peak views.' },
+  { key: 'planet',  titleKey: 'widget.nearEvents.cat.planet',  title: 'Major Solar System Objects',  icon: '🪐', descKey: 'widget.nearEvents.cat.planetDesc',  desc: 'Sun, Moon, planets — positions and visibility.' },
   { key: 'neo',     titleKey: 'widget.nearEvents.cat.neo',     title: 'NEO Approaches',     icon: '☄️', descKey: 'widget.nearEvents.cat.neoDesc',     desc: 'Near-Earth object flybys.' },
   { key: 'season',  titleKey: 'widget.nearEvents.cat.season',  title: 'Seasons & Solstices', icon: '🍂', descKey: 'widget.nearEvents.cat.seasonDesc', desc: 'Equinoxes, solstices and seasonal markers.' }
 ];

@@ -79,6 +79,7 @@
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="nef-sub">Celestial events, sun times, and seasonal markers</div>' +
           '</div>' +
         '</div>' +
+        '<div id="nef-light-windows" style="display:flex;gap:8px;margin-bottom:10px;"></div>' +
         '<div id="nef-list" style="display:flex;flex-direction:column;gap:6px;">' +
           '<div style="text-align:center;padding:20px 0;font-size:11px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
         '</div>' +
@@ -287,8 +288,33 @@
         }
       } catch (_) {}
 
+      // Light windows (golden/blue hour durations) from enrichedSky.
+      var lightWindowsHtml = '';
+      try {
+        if (typeof window !== 'undefined' && window.AstroEventsService &&
+            typeof window.AstroEventsService.computeHourDurations === 'function' && enriched) {
+          var durations = window.AstroEventsService.computeHourDurations(enriched);
+          if (durations) {
+            var goldenTotal = (durations.goldenHours && durations.goldenHours.morningMinutes || 0) + (durations.goldenHours && durations.goldenHours.eveningMinutes || 0);
+            var blueTotal = (durations.blueHours && durations.blueHours.morningMinutes || 0) + (durations.blueHours && durations.blueHours.eveningMinutes || 0);
+            if (goldenTotal > 0 || blueTotal > 0) {
+              lightWindowsHtml = '<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">';
+              if (goldenTotal > 0) {
+                lightWindowsHtml += '<span style="font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.3);padding:3px 8px;border-radius:999px;">✨ Golden hour ' + goldenTotal + ' min</span>';
+              }
+              if (blueTotal > 0) {
+                lightWindowsHtml += '<span style="font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);background:rgba(96,165,250,0.12);border:1px solid rgba(96,165,250,0.3);padding:3px 8px;border-radius:999px;">🔵 Blue hour ' + blueTotal + ' min</span>';
+              }
+              lightWindowsHtml += '</div>';
+            }
+          }
+        }
+      } catch (_) {}
+
       var listEl = slotEl.querySelector('#nef-list');
       if (listEl) {
+        var lightWinEl = slotEl.querySelector('#nef-light-windows');
+        if (lightWinEl) lightWinEl.innerHTML = lightWindowsHtml;
         if (events.length === 0) {
           listEl.innerHTML = '<div style="text-align:center;padding:20px 0;font-size:11px;color:var(--text-tertiary,#64748b);">No upcoming events</div>';
         } else {
@@ -413,12 +439,17 @@
               var vis2 = ob2.visibilityScore || {};
               var band2 = vis2.band || 'moderate';
               var score2 = vis2.score != null ? vis2.score : 0;
-              var typeLabel2 = ob2.type === 'planet' ? 'Planet' : (ob2.type === 'galaxy' ? 'Galaxy' : (ob2.type === 'nebula' ? 'Nebula' : (ob2.type === 'star' ? 'Star' : ob2.type)));
+              var typeLabel2 = ob2.type === 'sun' ? 'Sun' : (ob2.type === 'moon' ? 'Moon' : (ob2.type === 'planet' ? 'Planet' : (ob2.type === 'galaxy' ? 'Galaxy' : (ob2.type === 'nebula' ? 'Nebula' : (ob2.type === 'star' ? 'Star' : ob2.type)))));
               var meta2 = [];
               if (ob2._alt != null) meta2.push('Alt ' + Math.round(ob2._alt) + '°');
               if (ob2._az != null) meta2.push('Az ' + Math.round(ob2._az) + '°');
               if (ob2.magnitude != null) meta2.push(ob2.magnitude + ' mag');
               if (ob2._airmass != null && ob2._airmass < 99) meta2.push('Airmass ' + ob2._airmass.toFixed(1));
+              if (ob2.type === 'sun' || ob2.type === 'moon' || ob2.type === 'planet') {
+                if (ob2.ra != null) meta2.push('RA ' + _formatRA(ob2.ra));
+                if (ob2.dec != null) meta2.push('Dec ' + _formatDec(ob2.dec));
+                if (ob2.angularSize != null) meta2.push('Ø ' + ob2.angularSize + '″');
+              }
               meta2.push(typeLabel2 + (ob2.constellation ? ' · ' + ob2.constellation : ''));
               obsHtml2 += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
                 '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + (ob2.emoji || '✨') + '</span>' +
@@ -498,6 +529,27 @@
       var s = dt.toLocaleDateString(detectLocale() === 'es' ? 'es-ES' : 'en-US', { month: 'short', day: 'numeric' });
       return s;
     } catch (_) { return String(dt.getMonth() + 1) + '/' + dt.getDate(); }
+  }
+
+  // Format RA in decimal degrees to "HHh MMm SSs".
+  function _formatRA(raDeg) {
+    if (raDeg == null || isNaN(raDeg)) return '—';
+    var ra = ((raDeg % 360) + 360) % 360;
+    var h = Math.floor(ra / 15);
+    var m = Math.floor((ra / 15 - h) * 60);
+    var s = Math.floor(((ra / 15 - h) * 60 - m) * 60);
+    return h + 'h ' + m + 'm ' + s + 's';
+  }
+
+  // Format Dec in decimal degrees to "+DD° MM′ SS″".
+  function _formatDec(decDeg) {
+    if (decDeg == null || isNaN(decDeg)) return '—';
+    var sign = decDeg >= 0 ? '+' : '-';
+    var d = Math.abs(decDeg);
+    var deg = Math.floor(d);
+    var min = Math.floor((d - deg) * 60);
+    var sec = Math.floor(((d - deg) * 60 - min) * 60);
+    return sign + deg + '° ' + min + '′ ' + sec + '″';
   }
 
   function getSeasonInfo(date) {

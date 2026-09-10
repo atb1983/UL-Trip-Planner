@@ -5731,10 +5731,14 @@ async function runTests() {
       'banner shows feels-like (got ' + txt('env-feel') + ')');
     t.assert(txt('env-cond') === 'Clear' && txt('env-cond-ico') === '☀️',
       'banner shows condition + icon');
-    // Wind direction renders as the compact compass point (210° → SSW) so
-    // it survives the narrow 3-column tile (user report: "· 100°" was
-    // ellipsized away); the exact degrees ride on the tile title (hover).
-    t.assert(txt('env-wind') === '14 km/h · SSW', 'wind shows speed + compact direction (got ' + txt('env-wind') + ')');
+    // Wind direction renders as a rotated arrow (210° → SSW) so it survives
+    // the narrow 3-column tile; the exact degrees ride on the tile title (hover).
+    t.assert(txt('env-wind') === '14 km/h', 'wind shows speed (got ' + txt('env-wind') + ')');
+    const windTileEl = sb.canvas.querySelector('[data-bind="env-wind"]');
+    t.assert(windTileEl && windTileEl.getAttribute('data-wind-deg') === '210',
+      'wind tile has data-wind-deg=210 (got ' + (windTileEl && windTileEl.getAttribute('data-wind-deg')) + ')');
+    t.assert(windTileEl && windTileEl.style['--wind-deg'] === '210deg',
+      'wind tile has --wind-deg: 210deg for CSS arrow rotation (got ' + (windTileEl && windTileEl.style['--wind-deg']) + ')');
     const windTitle = sb.canvas.querySelector('[data-bind="env-wind"]').getAttribute('title');
     t.assert(windTitle && windTitle.indexOf('210°') !== -1,
       'wind tile title keeps the exact degrees for hover (got ' + windTitle + ')');
@@ -5785,7 +5789,12 @@ async function runTests() {
       const el = sbD.canvas.querySelector('[data-bind="' + bind + '"]');
       return el ? el.textContent : null;
     };
-    t.assert(dTxt('env-wind') === '52 km/h · SW', 'demo: wind + compact direction (214° → SW) from scenario (got ' + dTxt('env-wind') + ')');
+    t.assert(dTxt('env-wind') === '52 km/h', 'demo: wind + arrow direction (214° → SW) from scenario (got ' + dTxt('env-wind') + ')');
+    const dWindTileEl = sbD.canvas.querySelector('[data-bind="env-wind"]');
+    t.assert(dWindTileEl && dWindTileEl.getAttribute('data-wind-deg') === '214',
+      'demo: wind tile has data-wind-deg=214 (got ' + (dWindTileEl && dWindTileEl.getAttribute('data-wind-deg')) + ')');
+    t.assert(dWindTileEl && dWindTileEl.style['--wind-deg'] === '214deg',
+      'demo: wind tile has --wind-deg: 214deg (got ' + (dWindTileEl && dWindTileEl.style['--wind-deg']) + ')');
     t.assert(dTxt('env-humidity') === '55%',
       'demo: humidity fills from the scenario');
   });

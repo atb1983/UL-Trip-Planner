@@ -147,6 +147,63 @@ var PLANET_MAGNITUDES = {
 };
 
 /**
+ * Sun reference data.
+ * magnitude: apparent V-band magnitude (varies slightly with distance).
+ * angularSize: typical angular diameter in arcseconds (varies 31'–32.5').
+ */
+var SUN_DATA = {
+  magnitude: -26.74,
+  magnitudeRange: { min: -26.74, max: -26.74, typical: -26.74 },
+  angularSize: 1920
+};
+
+/**
+ * Moon reference data.
+ * magnitude: apparent V-band magnitude (varies with phase/distance).
+ * angularSize: typical angular diameter in arcseconds (varies 29'–34').
+ */
+var MOON_DATA = {
+  magnitude: -5.04,
+  magnitudeRange: { min: -12.74, max: -5.04, typical: -5.04 },
+  angularSize: 1800
+};
+
+/**
+ * Approximate constellation lookup by right ascension.
+ * Simplified for the ecliptic/zodiac constellations where Sun, Moon, and
+ * planets are found.  Boundaries are in decimal degrees of RA.
+ */
+var CONSTELLATION_BY_RA = [
+  { name: 'Pisces',      raMin: 330, raMax: 360 },
+  { name: 'Aries',       raMin: 0,   raMax: 30 },
+  { name: 'Taurus',      raMin: 30,  raMax: 60 },
+  { name: 'Gemini',      raMin: 60,  raMax: 90 },
+  { name: 'Cancer',      raMin: 90,  raMax: 120 },
+  { name: 'Leo',         raMin: 120, raMax: 150 },
+  { name: 'Virgo',       raMin: 150, raMax: 180 },
+  { name: 'Libra',       raMin: 180, raMax: 210 },
+  { name: 'Scorpius',    raMin: 210, raMax: 240 },
+  { name: 'Ophiuchus',   raMin: 240, raMax: 255 },
+  { name: 'Sagittarius', raMin: 255, raMax: 270 },
+  { name: 'Capricornus', raMin: 270, raMax: 300 },
+  { name: 'Aquarius',    raMin: 300, raMax: 330 }
+];
+
+function lookupConstellation(raDeg) {
+  if (raDeg == null || isNaN(raDeg)) return '';
+  var ra = ((raDeg % 360) + 360) % 360;
+  for (var i = 0; i < CONSTELLATION_BY_RA.length; i++) {
+    var c = CONSTELLATION_BY_RA[i];
+    if (c.raMin < c.raMax) {
+      if (ra >= c.raMin && ra < c.raMax) return c.name;
+    } else {
+      if (ra >= c.raMin || ra < c.raMax) return c.name;
+    }
+  }
+  return '';
+}
+
+/**
  * Bright-star catalog (top ~40 naked-eye stars).
  * RA/Dec: J2000 decimal degrees.
  * magnitude: apparent V-band.
@@ -250,7 +307,58 @@ var DEEP_SKY = [
 ];
 
 /**
- * Build planet entries for the Observation Planner.
+ * Build solar-system entries (Sun, Moon, planets) for the Observation
+ * Planner and Near Events widgets.
+ *
+ * Each entry includes RA/Dec from astronomy-engine, a representative magnitude,
+ * and an approximate angular size (arcseconds) for Sun/Moon.  Constellation
+ * is derived from RA via a simplified lookup.
+ *
+ * @param {Array} solarSystemBodies - Array of { name, ra, dec, type } from
+ *   ObservationMath.getSolarSystemPositions()
+ * @returns {Array}
+ */
+function buildSolarSystemEntries(solarSystemBodies) {
+  var out = [];
+  for (var i = 0; i < solarSystemBodies.length; i++) {
+    var body = solarSystemBodies[i];
+    var mag = null;
+    var magRange = null;
+    var angularSize = null;
+    var idPrefix = body.type;
+    if (body.type === 'sun') {
+      mag = SUN_DATA.magnitude;
+      magRange = SUN_DATA.magnitudeRange;
+      angularSize = SUN_DATA.angularSize;
+      idPrefix = 'sun';
+    } else if (body.type === 'moon') {
+      mag = MOON_DATA.magnitude;
+      magRange = MOON_DATA.magnitudeRange;
+      angularSize = MOON_DATA.angularSize;
+      idPrefix = 'moon';
+    } else {
+      var pm = PLANET_MAGNITUDES[body.name.toLowerCase()];
+      mag = pm ? pm.typical : null;
+      magRange = pm || null;
+      idPrefix = 'planet';
+    }
+    out.push({
+      id: idPrefix + '-' + body.name.toLowerCase(),
+      name: body.name,
+      ra: body.ra,
+      dec: body.dec,
+      magnitude: mag,
+      magnitudeRange: magRange,
+      angularSize: angularSize,
+      type: body.type,
+      constellation: lookupConstellation(body.ra)
+    });
+  }
+  return out;
+}
+
+/**
+ * Build planet entries for the Observation Planner (backward compat).
  *
  * Each planet entry includes a representative magnitude from PLANET_MAGNITUDES.
  * Altitude/azimuth are computed by the caller using computeAltAz() with the
@@ -272,7 +380,7 @@ function buildPlanetEntries(planetBodies) {
       magnitude: mag ? mag.typical : null,
       magnitudeRange: mag || null,
       type: 'planet',
-      constellation: ''
+      constellation: lookupConstellation(p.ra)
     });
   }
   return out;
@@ -289,13 +397,95 @@ function getAllStaticObjects() {
   return BRIGHT_STARS.concat(DEEP_SKY);
 }
 
+/**
+ * Approximate moon illumination percentage (0-100) from the synodic
+ * phase age. Mirrors ObservationMath.computeMoonIlluminationPct() so the
+ * catalog can decorate entries without importing the math module (both
+ * are import-free browser mirrors by design).
+ */
+function computeMoonIlluminationPct(utcTimestamp) {
+  // New moon reference: 2000 Jan 6 18:14 UTC (JD 2451550.26).
+  var d = (utcTimestamp - 946728000) / 86400;
+  var synodic = 29.530588853;
+  var age = ((d - (2451550.26 - 2451545.0)) % synodic + synodic) % synodic;
+  var phase = age / synodic; // 0 = new, 0.5 = full
+  return Math.round((1 - Math.cos(2 * Math.PI * phase)) / 2 * 100);
+}
+
+/**
+ * Build deep-sky observation entries from catalog objects for a
+ * location/date: each entry is decorated with its current alt/az/airmass
+ * (via computeAltAz) plus the night's moon illumination context, so
+ * planner consumers can render a "visible now" list or pass each object
+ * to ObservationMath.computeDeepSkyVisibility() for the full
+ * "visible tonight" window sweep.
+ *
+ * @param {Array} catalogObjects - DEEP_SKY/BRIGHT_STARS entries { ra, dec, ... }
+ * @param {number} latDeg - Observer latitude (degrees)
+ * @param {number} lonDeg - Observer longitude (degrees)
+ * @param {Date|number} [date] - Reference date (default now)
+ * @returns {Array} entries with { altNow, azNow, airmassNow, moonIllumPct, visibleNow }
+ */
+function buildDeepSkyEntries(catalogObjects, latDeg, lonDeg, date) {
+  var now = date instanceof Date ? date : (date ? new Date(date) : new Date());
+  var utc = Math.floor(now.getTime() / 1000);
+  var moonIllumPct = computeMoonIlluminationPct(utc);
+  var out = [];
+  for (var i = 0; i < (Array.isArray(catalogObjects) ? catalogObjects.length : 0); i++) {
+    var obj = catalogObjects[i];
+    if (!obj || typeof obj.ra !== 'number' || typeof obj.dec !== 'number') continue;
+    var pos = computeAltAz(obj.ra, obj.dec, latDeg, lonDeg, utc);
+    var entry = {};
+    for (var k in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) entry[k] = obj[k];
+    }
+    entry.moonIllumPct = moonIllumPct;
+    if (pos) {
+      entry.altNow = pos.altitude;
+      entry.azNow = pos.azimuth;
+      entry.airmassNow = pos.airmass;
+      entry.visibleNow = pos.altitude > 0 && pos.airmass <= 2.0;
+    } else {
+      entry.visibleNow = false;
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
 export {
   computeAltAz,
   filterObservable,
   MAGNITUDE_PRESETS,
   PLANET_MAGNITUDES,
+  SUN_DATA,
+  MOON_DATA,
   BRIGHT_STARS,
   DEEP_SKY,
+  buildSolarSystemEntries,
   buildPlanetEntries,
-  getAllStaticObjects
+  getAllStaticObjects,
+  buildDeepSkyEntries,
+  computeMoonIlluminationPct
 };
+
+// Bridge: attaches to `window.ObservationCatalog` when a window exists,
+// mirroring ObservationMath's bridge so classic include-pipeline consumers
+// (Near Events widgets, CelestialOutlookPanel) read the same catalog.
+if (typeof window !== 'undefined') {
+  window.ObservationCatalog = {
+    computeAltAz: computeAltAz,
+    filterObservable: filterObservable,
+    MAGNITUDE_PRESETS: MAGNITUDE_PRESETS,
+    PLANET_MAGNITUDES: PLANET_MAGNITUDES,
+    SUN_DATA: SUN_DATA,
+    MOON_DATA: MOON_DATA,
+    BRIGHT_STARS: BRIGHT_STARS,
+    DEEP_SKY: DEEP_SKY,
+    buildSolarSystemEntries: buildSolarSystemEntries,
+    buildPlanetEntries: buildPlanetEntries,
+    getAllStaticObjects: getAllStaticObjects,
+    buildDeepSkyEntries: buildDeepSkyEntries,
+    computeMoonIlluminationPct: computeMoonIlluminationPct
+  };
+}

@@ -328,8 +328,19 @@ import {
         + ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"'
         + ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">'
         + '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
-    } else if (hazInfo && hazInfo.count > 0) {
-      sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
+    } else {
+      try {
+        var isOverdue = typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
+        if (isOverdue) {
+          sideHtml += '<span class="w-meta warning" title="' + _esc(_t('widget.weatherTimeline.stale.title', 'Trip window has passed')) + '">' + _esc(_t('widget.weatherTimeline.stale.body', 'Timeline data is from the original trip window')) + '</span>';
+        } else if (hazInfo && hazInfo.count > 0) {
+          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
+        }
+      } catch (_) {
+        if (hazInfo && hazInfo.count > 0) {
+          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
+        }
+      }
     }
     // Filter trigger sits in the header, right after the w-meta badge / hazard
     // chip (user request: move wtf-filters to the right of the w-meta warning)

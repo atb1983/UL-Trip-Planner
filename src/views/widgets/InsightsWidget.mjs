@@ -226,6 +226,7 @@
           try {
             var agg = window.atAggregateWeather(wData, draft);
             if (agg && agg.current) return agg;
+            if (agg && agg.outOfRange) return agg;
           } catch (_) { /* keep raw below */ }
         }
         return wData;
@@ -500,6 +501,19 @@
       if (wind > 20 && rain > 0 && !(hasWindAdvisory || hasRainAdvisory)) {
         advisories.push({ icon: '☁️', title: _t('widget.insights.adv.variable', 'Variable weather window'), sub: _t('widget.insights.adv.variableSub', 'Wind + precipitation risk. Weather may shift — check forecast daily.') });
       }
+    }
+
+    // ── Stale-trip guard (user request): when the active trip's planned
+    // window has passed, the windowed payload is empty — surface a single
+    // stale advisory instead of falling back to today's weather.
+    if (wData && wData.outOfRange) {
+      advisories.push({
+        icon: '⏰',
+        title: _t('widget.insights.stale.title', 'Trip window has passed'),
+        sub: _t('widget.insights.stale.sub', 'Insights are from the original trip window.'),
+        severity: 'low',
+        isStale: true
+      });
     }
 
     // ── Lunar-based advisories (real data) ──────────────────────────

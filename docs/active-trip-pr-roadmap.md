@@ -229,3 +229,15 @@ Below is the concrete sequence of scoped PRs to complete and polish the entire A
   2. Responsive collapse: on viewports `< 900px`, stack right inspector below main canvas smoothly.
   3. Ensure `aria-expanded`, focus trap, and keyboard shortcuts (`ArrowLeft` / `ArrowRight` on stepper) work seamlessly.
 - **Validation:** Run UI-kit and accessibility audits (`npm run audit:uikit`).
+
+---
+
+## Stale-trip handling (baked into existing PRs)
+
+### Pre-deploy: start time passed (`atPreDeployDeprecated`)
+A trip still in pre-deploy whose planned `startDate` is in the past is "deprecated". The hero banner (`#at-ov-hero-deprecated`) surfaces a warning with an **Update Trip** CTA that reopens the Trip Designer so the user can shift the start date (weather/gear logic recomputes). The hero timer sublabel reads "Start time passed" instead of a meaningless countdown. Implemented in `ActiveTripView.mjs` lines 3007–3080.
+
+### Active: planned window ended (`atActiveTripOverdue`)
+A trip whose state is `active` but whose planned window (`startDate + durationDays`) has already passed is "overdue". Forecast, trip insights, and score were computed for a window that is gone — for offline users the cached data is also stale. The same hero banner surfaces with different copy and a **Finish Trip** CTA (the designer is locked for active trips, so editing is not offered). Clicking the banner opens a confirmation dialog: "Finish the trip now to archive it and view your summary?" or "Continue on Trail". The existing `atTripWindowDays`/`atAggregateWeather` `outOfRange` seam already prevents today's weather from masquerading as the trip's weather when the window is behind us. Implemented in `ActiveTripView.mjs` lines 3027–3108.
+
+**Design rule:** duration is never auto-extended. The trip's planned scope is a persisted data field and must not be silently mutated; the user must explicitly finish or edit the trip.

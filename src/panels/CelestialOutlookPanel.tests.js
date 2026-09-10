@@ -138,8 +138,8 @@ assert.ok(!panelSrc.includes('data-cel-optional'),
   'Milky Way no longer has an optional-category toggle in the overflow (always shown, user request)');
 assert.ok(!panelSrc.includes("data-cat=\"conjunction\""),
   'conjunction filter chip is removed');
-assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','planet','constellation','milky-way'\]/,
-  'shared grouping no longer lists conjunction');
+assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','sun','planet','constellation','milky-way'\]/,
+  'shared grouping lists sun before planet');
 assert.ok(!panelSrc.includes("event.type = 'conjunction'"),
   'server conjunction events are no longer retyped/promoted');
 assert.match(panelSrc, /indexOf\('conjunction'\) >= 0\)/,

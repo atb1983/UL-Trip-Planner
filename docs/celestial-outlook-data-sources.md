@@ -44,7 +44,7 @@ The API is already called by `AstroEventsService.fetchEvents()` (line 472). The 
 | `moon_angle` | root | ❌ Discarded | ❌ | ❌ (angular size) |
 | `night_begin` | root | ✅ | `night.start` | ❌ Not rendered |
 | `night_end` | root | ✅ | `night.end` | ❌ Not rendered |
-| `mid_night` | root | ❌ Discarded | ❌ | ❌ |
+| `midnight` | root | ❌ Discarded | ❌ | ❌ |
 | `is_night` | root | ✅ | `night.isNight` | ❌ Not rendered |
 | `morning.astronomical_twilight_begin` | morning | ❌ Discarded | ❌ | ❌ |
 | `morning.astronomical_twilight_end` | morning | ❌ Discarded | ❌ | ❌ |
@@ -66,35 +66,43 @@ The API is already called by `AstroEventsService.fetchEvents()` (line 472). The 
 | `evening.nautical_twilight_end` | evening | ❌ Discarded | ❌ | ❌ |
 | `evening.astronomical_twilight_begin` | evening | ❌ Discarded | ❌ | ❌ |
 | `evening.astronomical_twilight_end` | evening | ❌ Discarded | ❌ | ❌ |
-| Solar eclipse | root | ✅ | — | ✅ Events list |
-| Lunar eclipse | root | ✅ | — | ✅ Events list |
+| `solar_eclipse` | root | ✅ | — | ✅ Events list |
+| `lunar_eclipse` | root | ✅ | — | ✅ Events list |
 
-### Summary: 38 fields returned, 18 parsed, 9 actually used in UI
+### Summary: 44 fields returned, 14 parsed into `enrichedSky`, 6 rendered from `enrichedSky`
 
-- **38** total fields in the API response (excluding location block)
-- **18** currently parsed by `AstroEventsService.fetchEvents()` into `enrichedSky`
-- **9** actually rendered in the UI (sunrise/sunset, moon phase/illumination/altitude/azimuth, sun altitude/azimuth, eclipses)
-- **20** fields discarded at parse time (all twilight windows, golden/blue hour, parallactic angle, day length, moon distance, sun distance, midnight, etc.)
-- **9** parsed but never rendered (solar noon, night begin/end, is_night, moon distance, sun azimuth — these go into `enrichedSky` but no widget reads them)
+- **44** total fields/entries in the API response table (excluding location block)
+- **14** currently parsed by `AstroEventsService.fetchEvents()` into `enrichedSky`: `sunAltitude`, `sunAzimuth`, `solarNoon`, `twilight.{astronomical,nautical,civil}`, `moon.{altitude,azimuth,distance,phase,illumination}`, `night.{start,end,isNight}`
+- **6** actually rendered from `enrichedSky` in the UI: sun altitude/azimuth, moon phase/illumination/altitude/azimuth
+- **27** fields discarded at parse time: `day_length`, `sun_distance`, `sun_status`, `moon_parallactic_angle`, `moon_angle`, `moon_status`, `midnight`, all 10 `morning.*` twilight/golden/blue-hour fields, all 10 `evening.*` twilight/golden/blue-hour fields
+- **5** parsed into `enrichedSky` but never rendered: `solarNoon`, `night.start`, `night.end`, `night.isNight`, `moon.distance`
+- Sunrise/sunset/moonrise/moonset are parsed from the API but routed through the WeatherService/SkyDataService path, not through `enrichedSky`.
 
 ## The quick wins
 
 The IPGeolocation Astronomy API already returns most of the missing sun/moon positional data. The API is already called in `AstroEventsService.fetchEvents()` (line 472) and the response is parsed into an `enrichedSky` object. However, many fields from the API response are discarded during parsing.
 
-A single targeted change in `src/services/AstroEventsService.mjs` can expand the `enrichedSky` payload to include:
+A single targeted change in `src/services/AstroEventsService.mjs` expanded the `enrichedSky` payload (lines 490–520) to include:
 
-- `day_length` — daylight duration string (already in API response, not parsed)
-- `sun_distance` — Earth-Sun distance in km (already in API response, not parsed)
-- `sun_status` — polar day/night indicator (already in API response, not parsed)
-- `moon_parallactic_angle` — useful for moon photography (already in API response, not parsed)
-- `moon_angle` — moon's angular size (already in API response, not parsed)
-- `moon_status` — polar moon indicator (already in API response, not parsed)
-- `mid_night` — midnight time (already in API response, not parsed)
-- `morning.*` and `evening.*` twilight / golden-hour / blue-hour windows — 12 fields (already in API response, not parsed)
+- `dayLength`, `sunDistance`, `sunStatus` — daylight duration, Earth-Sun distance, polar day/night indicator
+- `moonParallacticAngle`, `moonAngle`, `moonStatus` — moon photography angle, angular size, polar moon indicator
+- `midnight` — local midnight timestamp
+- `morning.*` and `evening.*` — all 20 twilight/golden-hour/blue-hour begin/end timestamps
 
 **No new API call needed** — the data is already fetched but discarded. The `enrichedSky` object at line 490 of `AstroEventsService.mjs` is the single place to expand.
 
 After expanding the payload, `SkyDataService.readSkyData()` and the UI widgets can surface these fields without any new API key or provider.
+
+### Golden-hour and blue-hour duration methods
+
+`AstroEventsService.computeHourDurations(enrichedSky)` (added 2026-09-10) computes minute durations from the morning/evening begin/end timestamps:
+
+- `goldenHours.morningMinutes` — morning golden-hour duration
+- `goldenHours.eveningMinutes` — evening golden-hour duration
+- `blueHours.morningMinutes` — morning blue-hour duration
+- `blueHours.eveningMinutes` — evening blue-hour duration
+
+Returns `{ morningMinutes: 0, eveningMinutes: 0 }` for each window when the timestamps are missing or unparseable. Consumers: `CelestialOutlookPanel`, `NearEventsFullWidget`, or any widget that wants to display "Golden hour: 28 min".
 
 ## API options for the harder fields
 
@@ -108,8 +116,8 @@ After expanding the payload, `SkyDataService.readSkyData()` and the UI widgets c
 
 1. **Do not add a new API key requirement** for the quick wins.
 2. Re-use the existing `IPGEOLOCATION_KEY` and expand the astronomy payload parsing in `AstroEventsService.mjs`.
-3. Add a small `_parseAstronomyPayload()` helper that returns a normalized `{ sun, moon, twilight, night }` object.
-4. Persist that object into `localStorage td_astro_events_v3` alongside the existing fields so all existing consumers (`SkyDataService`, `CelestialOutlookPanel`, `SkylineWidget`, `SkytimePanel`) can read the same enriched data.
+3. The `enrichedSky` expansion is done (2026-09-10): morning/evening twilight/golden/blue-hour fields, `dayLength`, `sunDistance`, `sunStatus`, `moonParallacticAngle`, `moonAngle`, `moonStatus`, `midnight` are now parsed inline in `fetchEvents()`.
+4. `computeHourDurations(enrichedSky)` computes golden-hour and blue-hour durations in minutes from the parsed timestamps.
 5. For planet altitudes and deep-sky objects, file a follow-up proposal; those require either a new provider or a non-trivial local computation.
 
 ## Open questions

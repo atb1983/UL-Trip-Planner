@@ -543,12 +543,13 @@
       // 2026-09: a fabricated intensity number is misleading) — show an
       // honest unavailable state, never a made-up score.
       if (score == null) {
+        var isOverdue = typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
         setBind(slotEl, 'ov-scorecard-num', '--');
-        setBind(slotEl, 'ov-scorecard-advice', draft.origin ? _t('widget.score.empty.noForecast', 'No forecast available yet.') : _t('widget.score.empty.noTrip', 'No active trip. Plan a trip to see a score.'));
-        setBind(slotEl, 'ov-scorecard-sub', draft.origin ? _t('widget.score.empty.addSource', 'Add a weather source to score this trip.') : '--');
+        setBind(slotEl, 'ov-scorecard-advice', isOverdue ? 'Score unavailable — trip window has passed.' : (draft.origin ? _t('widget.score.empty.noForecast', 'No forecast available yet.') : _t('widget.score.empty.noTrip', 'No active trip. Plan a trip to see a score.')));
+        setBind(slotEl, 'ov-scorecard-sub', isOverdue ? 'The planned trip window has ended.' : (draft.origin ? _t('widget.score.empty.addSource', 'Add a weather source to score this trip.') : '--'));
         setBind(slotEl, 'ov-score-ded-total', '--');
       var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
-      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + _t('widget.score.empty.noForecastShort', 'No forecast available') + '</div>';
+      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + (isOverdue ? 'Score unavailable — trip window has passed.' : _t('widget.score.empty.noForecastShort', 'No forecast available')) + '</div>';
       return;
     }
 

@@ -11978,7 +11978,103 @@ tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start w
     'active trip is never deprecated');
 });
 
-// ─── Group 41-C: stale-trip update scenario (end-to-end contract) ──────
+// ─── Group 41-D: active trip past planned end (overdue) ──────────────────
+// User request: an active trip whose planned window (startDate + durationDays)
+// has passed is stale — the forecast/insights were computed for a window that
+// is gone. Surface the same hero banner with "Finish Trip" CTA so the user
+// can archive the trip. The banner is hidden for non-overdue active trips and
+// for completed trips.
+tester.group('Group 41-D — active trip past planned end surfaces overdue banner + Finish Trip CTA', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const tpl = sb.window.AT_HERO_TEMPLATE || '';
+  tester.assert(tpl.indexOf('id="at-ov-hero-deprecated"') !== -1,
+    'hero template contains the deprecated-trip banner element');
+
+  function makeActiveDraft(startOffsetMs, durationDays) {
+    return {
+      origin: 'Sierra', activity: 'hike', intensity: 'low',
+      startDate: new Date(Date.now() + startOffsetMs).toISOString(),
+      durationDays: durationDays,
+    };
+  }
+
+  function setActiveState(draft) {
+    sb.window.atClearActiveTripState();
+    sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    sb.window.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+    sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  }
+
+  // Future end → not overdue.
+  setActiveState(makeActiveDraft(3600000, 2));
+  tester.assert(sb.window.atActiveTripOverdue() === false,
+    'active trip with future end is not overdue');
+  const futWarn = {
+    style: {}, setAttribute: function () {}, removeAttribute: function () {},
+  };
+  const futCanvas = { querySelector: function (sel) {
+    if (sel === '#at-ov-hero-deprecated') return futWarn;
+    return null;
+  } };
+  sb.window.atUpdateDeprecatedBanner(futCanvas);
+  tester.assert(futWarn.style.display === 'none',
+    'overdue banner hidden for active trip with future end');
+
+  // Past end → overdue + banner shown with Finish Trip CTA.
+  setActiveState(makeActiveDraft(-86400000, 1));
+  tester.assert(sb.window.atActiveTripOverdue() === true,
+    'active trip with past end is overdue');
+  const overWarn = {
+    style: {}, setAttribute: function (n, v) { if (n === 'hidden') this._hidden = true; },
+    removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
+  };
+  const overCanvas = { querySelector: function (sel) {
+    const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+    if (m) return { set textContent(v) { bindsOver[m[1]] = v; } };
+    if (sel === '#at-ov-hero-deprecated') return overWarn;
+    return null;
+  } };
+  const bindsOver = {};
+  sb.window.atUpdateDeprecatedBanner(overCanvas);
+  tester.assert(overWarn.style.display === 'flex' && overWarn._hidden !== true,
+    'overdue banner shown for active trip past planned end');
+  tester.assert(String(bindsOver['at-dep-warn-title'] || '').indexOf('planned end passed') !== -1,
+    'overdue banner title mentions the planned end');
+  tester.assert(String(bindsOver['at-dep-warn-cta'] || '').indexOf('Finish Trip') !== -1,
+    'overdue banner CTA reads Finish Trip');
+
+  // Completed trip is never overdue.
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'complete' };
+  setActiveState(makeActiveDraft(-86400000, 1));
+  tester.assert(sb.window.atActiveTripOverdue() === false,
+    'completed trip is never overdue');
+
+  // Overdue banner CTA calls globalFinishMission.
+  setActiveState(makeActiveDraft(-86400000, 1));
+  const finishCalls = [];
+  sb.window.globalFinishMission = function () { finishCalls.push(1); };
+  const finishWarn = {
+    style: {}, setAttribute: function () {}, removeAttribute: function () {},
+    addEventListener: function (type, fn) {
+      if (type === 'click') setTimeout(finishCalls.length === 0 ? fn : function () {}, 0);
+    },
+    getAttribute: function () { return null; },
+  };
+  const finishCanvas = { querySelector: function (sel) {
+    if (sel === '#at-ov-hero-deprecated') return finishWarn;
+    return null;
+  } };
+  sb.window.atUpdateDeprecatedBanner(finishCanvas);
+  sb.window.atWireDeprecatedBanner(finishCanvas);
+  tester.assert(finishCalls.length === 1,
+    'overdue banner click calls globalFinishMission');
+});
+
+// ─── Group 41-E: stale-trip update scenario (end-to-end contract) ──────
 // User request: a stale pre-deploy trip (planned start time passed) sends
 // the user back to the Trip Designer to update it. The contract, guarded
 // here so the two views can't drift:

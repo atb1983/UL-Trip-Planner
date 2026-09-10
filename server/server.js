@@ -52,6 +52,7 @@ const { createGearLogicHandler } = require('./rpc/gear-logic');
 // LunarPhasePresenter OBJECT is mirrored onto context, never a bare
 // context.getLunarForecastData — so the legacy dispatcher failed closed).
 const { createAstroHandler } = require('./rpc/astro');
+const { StarlinkDataService } = require('./services/StarlinkDataService');
 const { createLocationHandler } = require('./rpc/location');
 // PR-A8 slice 7 — the remaining legacy-bridged RPCs consolidated into real
 // domain handlers. No method dispatches through the VM-context
@@ -224,9 +225,18 @@ const gearLogicHandler = createGearLogicHandler({
 // PR-A8 — astro domain handler delegates to the same LunarPhasePresenter
 // the showLunarPhaseDialog render bridge uses (Phase 5 MIGRATED_FILES
 // mirrors the presenter object onto context + globalThis).
+// Lazy singleton: the CelesTrak/SGP4 service is created on first use so
+// boot time stays untouched and tests can inject their own externalFetch.
+let starlinkDataService = null;
 const astroHandler = createAstroHandler({
   getLunarPresenter: () => context.LunarPhasePresenter || globalThis.LunarPhasePresenter,
   getAstroPresenter: () => context.AstroEventsPresenter || globalThis.AstroEventsPresenter,
+  getStarlinkService: () => {
+    if (!starlinkDataService) {
+      starlinkDataService = new StarlinkDataService({ externalFetch });
+    }
+    return starlinkDataService;
+  },
 });
 // PR-A8 slice 5 — location domain handler (reverseGeocode / validateLocation /
 // fetchNearbyLocations / getIpLocation / getEnrichedRecentLocations /

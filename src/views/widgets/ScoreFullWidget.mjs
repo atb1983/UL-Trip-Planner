@@ -312,13 +312,11 @@
       try { sc = window.atComputeWeatherScore(draft); } catch (_) {}
     }
     if (typeof sc !== 'number' || isNaN(sc)) {
-      // No live/demo forecast → the score number is hidden entirely (user
-      // request 2026-09): a fabricated intensity number would be
-      // misleading. Say so honestly instead of showing a fake score.
+      var isOverdue = typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
       setBind(slotEl, 'at-insp-score-value', '--');
       setBind(slotEl, 'at-insp-score-badge', '--');
-      setBind(slotEl, 'at-insp-score-verdict', draft && draft.origin ? _t('widget.score.empty.noForecastShort', 'No forecast available') : _t('widget.score.empty.noData', 'No data'));
-      setBind(slotEl, 'at-insp-score-sub', draft && draft.origin ? _t('widget.score.empty.addSource', 'Add a weather source to score this trip.') : _t('widget.score.empty.addLocation', 'Add a location to compute a score.'));
+      setBind(slotEl, 'at-insp-score-verdict', isOverdue ? 'Score unavailable — trip window has passed.' : (draft && draft.origin ? _t('widget.score.empty.noForecastShort', 'No forecast available') : _t('widget.score.empty.noData', 'No data')));
+      setBind(slotEl, 'at-insp-score-sub', isOverdue ? 'The planned trip window has ended.' : (draft && draft.origin ? _t('widget.score.empty.addSource', 'Add a weather source to score this trip.') : _t('widget.score.empty.addLocation', 'Add a location to compute a score.')));
       setBind(slotEl, 'at-insp-score-dedtotal', '--');
       return;
     }

@@ -298,7 +298,10 @@
     }
 
     var icon = windVal > 25 ? '⚠️' : '🌧️';
-    var color = windVal > 25 ? 'var(--critical,#ef4444)' : 'var(--warning,#f59e0b)';
+    var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
+    var color = _WG.windColor
+      ? 'var(--' + (_WG.windGrade && _WG.windGrade(windVal) === 'wx-extreme' ? 'critical' : 'warning') + ',' + _WG.windColor(windVal) + ')'
+      : (windVal > 25 ? 'var(--critical,#ef4444)' : 'var(--warning,#f59e0b)');
     return '' +
       '<div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(239,68,68,0.08),rgba(245,158,11,0.04));border:1px solid rgba(239,68,68,0.15);">' +
         '<span style="font-size:12px;line-height:1.3;flex-shrink:0;">' + icon + '</span>' +
