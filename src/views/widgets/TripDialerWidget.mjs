@@ -2948,8 +2948,11 @@ function mountTripDialerWidget(slotEl, props) {
     }
     if (pips.length < 2) {
       // Degenerate draft (active but no destination at all): keep a readable
-      // two-step shape (trailhead → camp) rather than a single dangling pip.
-      pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipCamp', 'Camp'), state: '', camp: true });
+      // two-step shape (trailhead → return) rather than a single dangling pip.
+      // "Return" not "Camp" — a short waypoint-less trip (2-3h out-and-back)
+      // ends back at the trailhead; fabricating a camp would be dummy data
+      // (user request).
+      pips.push({ label: _t(locale, 'dashboard.widget.tripDialer.pipReturn', 'Return'), state: '', camp: false });
     }
     var _doneCount = 0;
     var pipHtml = '';
@@ -3281,42 +3284,72 @@ function mountTripDialerWidget(slotEl, props) {
     }
   }
 
+  // Set the trip start to "now" (⚡ Set to Now): the same shared compare
+  // confirm dialog the designer's Fix buttons use (Your start vs Now + the
+  // reason tip), so every time the start date changes the user sees the same
+  // information (user request: "make the gconfirm dialog standard"). The
+  // draft is only written AFTER confirmation — cancelling never mutates the
+  // persisted draft. Falls back to applying immediately when the shared
+  // dialog isn't available (non-browser / sandbox).
   function setStartDateToNow() {
     var now = new Date(Date.now() + 5 * 60 * 1000);
     var pad = function (n) { return String(n).padStart(2, '0'); };
     var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
     var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
 
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var draftKey = (typeof window !== 'undefined' && window.AT_DRAFT_KEY) ? window.AT_DRAFT_KEY : 'td_shell_designer_draft';
-        var r = window.localStorage.getItem(draftKey);
-        var dObj = r ? JSON.parse(r) : {};
-        dObj.startDate = nowIso;
-        dObj.startTime = timeStr;
-        dObj.startSource = 'now';
-        window.localStorage.setItem(draftKey, JSON.stringify(dObj));
-        // Keep both keys in sync if alternate key used
-        if (draftKey !== 'td_shell_designer_draft') {
-          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
+    var applyNow = function () {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          var draftKey = (typeof window !== 'undefined' && window.AT_DRAFT_KEY) ? window.AT_DRAFT_KEY : 'td_shell_designer_draft';
+          var r = window.localStorage.getItem(draftKey);
+          var dObj = r ? JSON.parse(r) : {};
+          dObj.startDate = nowIso;
+          dObj.startTime = timeStr;
+          dObj.startSource = 'now';
+          window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+          // Keep both keys in sync if alternate key used
+          if (draftKey !== 'td_shell_designer_draft') {
+            window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
 
-    try {
-      if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
-        window.tdFixPastStart();
-      }
-    } catch (_) {}
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalRefreshActiveTripView === 'function') {
+          window.globalRefreshActiveTripView();
+        }
+      } catch (_) {}
 
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalRefreshActiveTripView === 'function') {
-        window.globalRefreshActiveTripView();
+      if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+        window.showToast('Start time set to now (' + timeStr + ')');
       }
-    } catch (_) {}
+    };
 
-    if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
-      window.showToast('Start time set to now (' + timeStr + ')');
+    // Shared dialog first (user request): identical to the designer's Fix
+    // buttons. The tip explains WHY starting now is the honest choice.
+    if (typeof window !== 'undefined' && typeof window.tdShowTimeChangeConfirm === 'function') {
+      var curStart = '';
+      try {
+        if (window.localStorage) {
+          var _dk = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+          var _r = window.localStorage.getItem(_dk);
+          var _d = _r ? JSON.parse(_r) : null;
+          if (_d && _d.startDate) curStart = String(_d.startDate).replace('T', ' · ').slice(0, 16);
+        }
+      } catch (_) {}
+      window.tdShowTimeChangeConfirm({
+        title: _t(locale, 'dashboard.widget.tripDialer.confirmSetNowTitle', 'Start trip now?'),
+        rows: [
+          { label: _t(locale, 'dashboard.widget.tripDialer.confirmYourStart', 'Your start'), value: curStart },
+          { label: _t(locale, 'dashboard.widget.tripDialer.confirmNow', 'Now'), value: timeStr, rec: true }
+        ],
+        tip: _t(locale, 'dashboard.widget.tripDialer.confirmSetNowTip', 'Your planned start is in the past — starting now keeps the countdown and conditions accurate.'),
+        confirmLabel: _t(locale, 'dashboard.widget.tripDialer.confirmSetNowApply', 'Start now'),
+        cancelLabel: _t(locale, 'dashboard.widget.tripDialer.confirmCancel', 'Cancel'),
+        onConfirm: applyNow
+      });
+    } else {
+      applyNow();
     }
   }
 

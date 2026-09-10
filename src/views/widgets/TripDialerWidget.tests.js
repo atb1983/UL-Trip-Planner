@@ -1483,10 +1483,17 @@ async function runTests() {
     t.assert(slotB._innerHTML.indexOf('>Camp One<') !== -1 && slotB._innerHTML.indexOf('>Camp Two<') !== -1,
       'middle stop pips labeled from the draft destinations array');
 
-    // (c) No destination at all → readable 2-step fallback, never a bare pip.
+    // (c) No destination at all → readable 2-step fallback (trailhead →
+    //     Return), never a bare pip and never a fabricated 'Camp' (a short
+    //     waypoint-less out-and-back ends back at the trailhead — user
+    //     request: do not show dummy data).
     const slotC = mountActive({ origin: 'Trailhead' });
     t.assert(pipCount(slotC) === 2,
       'origin only: readable 2-step fallback (got ' + pipCount(slotC) + ')');
+    t.assert(slotC._innerHTML.indexOf('>Return<') !== -1,
+      'destination-less fallback pip reads Return, not Camp');
+    t.assert(slotC._innerHTML.indexOf('>Camp<') === -1,
+      'no fabricated Camp pip when the trip has no destination');
 
     // (d) V2 elevation stepper (trip_dialer_v2_mockup §13): the pips sit on
     // the terrain-contour track (aria-hidden SVG) and a non-current
@@ -2323,8 +2330,6 @@ async function runTests() {
       removeItem(k) { delete this._store[k]; }
     };
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
-    let fixCalls = 0;
-    sb.sandbox.window.tdFixPastStart = function () { fixCalls++; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
@@ -2332,8 +2337,47 @@ async function runTests() {
     t.assert(act && act._handlers && act._handlers.click && act._handlers.click.length === 1,
       'Update Start has exactly ONE wired handler (got ' + ((act && act._handlers && act._handlers.click) || []).length + ')');
     (act._handlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(fixCalls === 1,
-      'Update Start triggers tdFixPastStart exactly once (got ' + fixCalls + ')');
+    // Set-to-now applies through the shared confirm dialog when available
+    // (draft written only on confirm), falling back to a direct apply in the
+    // sandbox — the start date must move from the past to ~now either way.
+    const applied = JSON.parse(lsMock._store.td_shell_designer_draft || '{}');
+    const appliedMs = applied && applied.startDate ? new Date(applied.startDate).getTime() : NaN;
+    t.assert(!isNaN(appliedMs) && appliedMs > Date.now() - 10 * 60000 && appliedMs <= Date.now() + 10 * 60000,
+      'Update Start applies a near-now start date exactly once (got ' + (applied && applied.startDate) + ')');
+  });
+
+  await tester.group('audit: Set to Now uses the shared confirm dialog (cancel never writes)', (t) => {
+    const i18n = minimalI18nDict();
+    const pastIso = (() => { const d = new Date(Date.now() - 86400000); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T08:00'; })();
+    const lsMock = {
+      _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: pastIso }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    let confirmOpts = null;
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    // Shared dialog available → Set to Now defers to it and only writes on
+    // confirm (user request: the gconfirm compare dialog is the standard for
+    // every start-date change).
+    sb.sandbox.window.tdShowTimeChangeConfirm = function (o) { confirmOpts = o; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    const act = slot.querySelector('#tp-act-update-start');
+    (act._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(confirmOpts && typeof confirmOpts.onConfirm === 'function'
+      && Array.isArray(confirmOpts.rows) && confirmOpts.rows.length === 2
+      && confirmOpts.rows[1] && confirmOpts.rows[1].rec === true,
+      'Set to Now shows the shared compare dialog (Your start vs Now)');
+    t.assert(JSON.parse(lsMock._store.td_shell_designer_draft || '{}').startDate === pastIso,
+      'cancelling Set to Now leaves the persisted draft untouched');
+    // Confirming applies a near-now start.
+    confirmOpts.onConfirm();
+    const confirmed = JSON.parse(lsMock._store.td_shell_designer_draft || '{}');
+    const confirmedMs = confirmed && confirmed.startDate ? new Date(confirmed.startDate).getTime() : NaN;
+    t.assert(!isNaN(confirmedMs) && confirmedMs > Date.now() - 10 * 60000,
+      'confirming Set to Now writes the new start date');
   });
 
   await tester.group('audit: weather rules read the real service hourly shape (slot.rain / cold / peak)', (t) => {
