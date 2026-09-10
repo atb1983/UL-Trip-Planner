@@ -12010,6 +12010,13 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
   setActiveState(makeActiveDraft(3600000, 2));
   tester.assert(sb.window.atActiveTripOverdue() === false,
     'active trip with future end is not overdue');
+
+  // Within the fixed 60-min grace → not overdue yet (end 30m ago).
+  setActiveState(makeActiveDraft(-(86400000 + 30 * 60000), 1));
+  tester.assert(sb.window.atActiveTripOverdue() === false,
+    'active trip ended 30m ago is within the 60-min grace (not overdue)');
+  tester.assert(sb.window.atDeriveTripOverdue() === null,
+    'atDeriveTripOverdue returns null inside the grace window');
   const futWarn = {
     style: {}, setAttribute: function () {}, removeAttribute: function () {},
   };
@@ -12021,10 +12028,19 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
   tester.assert(futWarn.style.display === 'none',
     'overdue banner hidden for active trip with future end');
 
-  // Past end → overdue + banner shown with Finish Trip CTA.
-  setActiveState(makeActiveDraft(-86400000, 1));
+  // Past end + past grace → overdue + banner shown with Finish Trip CTA.
+  // start 3 days ago, 1-day duration → planned end 2 days ago.
+  setActiveState(makeActiveDraft(-3 * 86400000, 1));
   tester.assert(sb.window.atActiveTripOverdue() === true,
-    'active trip with past end is overdue');
+    'active trip past the 60-min grace is overdue');
+  const derive = sb.window.atDeriveTripOverdue();
+  tester.assert(derive && typeof derive.plannedEndMs === 'number'
+    && typeof derive.minsPast === 'number' && typeof derive.label === 'string',
+    'atDeriveTripOverdue returns the planned-end/minsPast/label shape');
+  tester.assert(sb.window.atFormatOverdueLabel(80) === '1h 20m'
+    && sb.window.atFormatOverdueLabel(45) === '45m'
+    && sb.window.atFormatOverdueLabel(120) === '2h',
+    'atFormatOverdueLabel formats h/m compactly');
   const overWarn = {
     style: {}, setAttribute: function (n, v) { if (n === 'hidden') this._hidden = true; },
     removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
@@ -12044,17 +12060,20 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
   tester.assert(String(bindsOver['at-dep-warn-cta'] || '').indexOf('Finish Trip') !== -1,
     'overdue banner CTA reads Finish Trip');
 
-  // Completed trip is never overdue.
+  // Completed trip is never overdue — even when the planned end is well
+  // past the grace. Note: setActiveState overwrites the confirm state back
+  // to active, so seed the draft + complete state directly here.
   sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify(makeActiveDraft(-3 * 86400000, 1)));
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
   sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'complete' };
-  setActiveState(makeActiveDraft(-86400000, 1));
   tester.assert(sb.window.atActiveTripOverdue() === false,
     'completed trip is never overdue');
 
   // Overdue banner CTA calls globalFinishMission.
-  setActiveState(makeActiveDraft(-86400000, 1));
+  setActiveState(makeActiveDraft(-3 * 86400000, 1));
   const finishCalls = [];
   sb.window.globalFinishMission = function () { finishCalls.push(1); };
   const finishWarn = {

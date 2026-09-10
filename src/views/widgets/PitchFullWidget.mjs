@@ -264,17 +264,13 @@
     var current = _pitchConditionsFromCurrent(wx && wx.current);
     var locName = (draft && draft.origin) || 'Current Location';
 
+    // Single source of truth: atActiveTripOverdue() derives from the
+    // planned window (startDate + durationDays) + 60-min grace in
+    // ActiveTripView.mjs — never hand-roll the window math here.
     var isOverdue = false;
     try {
-      if (typeof window !== 'undefined' && window.atActiveTripOverdue && window.atReadTripDraft) {
-        var _draft = draft || window.atReadTripDraft();
-        if (_draft && _draft.startDate && typeof _draft.durationDays === 'number') {
-          var _startMs = new Date(_draft.startDate).getTime();
-          if (!isNaN(_startMs)) {
-            var _dur = Math.max(1, Math.round(_draft.durationDays) || 1);
-            isOverdue = Date.now() > _startMs + _dur * 86400000;
-          }
-        }
+      if (typeof window !== 'undefined' && window.atActiveTripOverdue) {
+        isOverdue = window.atActiveTripOverdue();
       }
     } catch (_) {}
 
