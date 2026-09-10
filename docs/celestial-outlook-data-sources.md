@@ -1,5 +1,22 @@
 # Celestial Outlook Data Sources
 
+## Remaining PRs (2026-09-10)
+
+Implementations landed this session: the enrichedSky quick wins, planet
+altitude curves + deep-sky "Visible Tonight" (see
+`docs/celestial-planet-altitudes-proposal.md`), and the Starlink fleet /
+re-entry / pass-prediction pipeline below. Outstanding before this work is
+considered shipped:
+
+1. **i18n keys (EN + ES)** for all new strings (panel deep-sky + Starlink
+   sections, Near Events satellite events, insights).
+2. **InsightsWidget satellite-passes insight** — "Tonight's satellite
+   passes" when `getStarlinkData` predicts passes.
+3. **Validation** — run `npm test`, `npm run lint`, the window-namespace /
+   gas-style / mirror-pair audits (baseline regenerated for the new
+   `window.ObservationCatalog` + `window.StarlinkDataService` bridges),
+   and `npm run build`.
+
 ## Purpose
 
 Document what the Celestial Outlook surface can show today, where each piece of data comes from, what is missing, and what would be required to fill the gaps.
@@ -128,68 +145,55 @@ Returns `{ morningMinutes: 0, eveningMinutes: 0 }` for each window when the time
 
 ---
 
-## Starlink satellite data — proposed improvements
+## Starlink satellite data — implemented (2026-09-10)
 
-### What Starlink data could we show?
+### What Starlink data is now shown
 
-| Card | Description | Source |
-|---|---|---|
-| **Fleet stats** | Total launched, currently in orbit, deorbited/decayed | CelesTrak catalog, Space-Track.org, or Jonathan McDowell |
-| **Upcoming re-entries** | Visible Starlink re-entries (fireball-class) over the next 7 days | CelesTrak GP catalog filtered by `DECAYED` status + imminent decay dates |
-| **Pass predictions** | When Starlink satellites (or a recent train) are visible from the user's location | CelesTrak TLEs + SGP4 propagation |
-| **Next launch** | Scheduled Starlink launches visible from the user's location | NextSpaceflight / SpaceX manifest (scrape or API) |
-| **Train tracker** | Recent launch clusters (before orbit raising) — the brightest "satellite trains" | CelesTrak `GROUP=starlink` + launch date filter |
+| Card | Description | Source (as built) | Status |
+|---|---|---|---|
+| **Fleet stats** | Total launched, currently in orbit, re-entered | CelesTrak SATCAT `records.php?NAME=STARLINK&FORMAT=JSON&MAX=20000` (includes decayed objects) | ✅ implemented |
+| **Upcoming re-entries** | Starlink objects currently predicted to decay (fireball-class) | CelesTrak `gp.php?SPECIAL=DECAYING&FORMAT=JSON` filtered to `STARLINK*` | ✅ implemented |
+| **Pass predictions** | Best Starlink passes over the user's location in the next 24h | CelesTrak TLE group + `sgp4` npm package (SGP4 propagation) | ✅ implemented |
+| **Next launch** | Scheduled Starlink launches visible from the user's location | NextSpaceflight / SpaceX manifest (scrape or API) | ❌ not implemented — deferred (external manifest scraping; no clean API) |
+| **Train tracker** | Recent launch clusters (before orbit raising) — the brightest "satellite trains" | CelesTrak `GROUP=starlink` + launch date filter | ❌ not implemented — deferred (needs LAUNCH_DATE cross-reference + brightness model) |
 
-### Public APIs (no auth required)
+### Public APIs (no auth required — as built)
 
 | Provider | Endpoint | Notes |
 |---|---|---|
-| **CelesTrak** | `https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json` | Full catalog with TLEs, epoch, orbital elements, decay dates. Free, no auth. |
-| **CelesTrak (TLE)** | `https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle` | Two-line element sets for SGP4 propagation. |
-| **CelesTrak (status)** | Filter by `OBJECT_STATUS` in GP catalog | `ACTIVE` = in orbit, `DECAYED` = re-entered, `MISSING` = lost tracking. |
-| **Jonathan McDowell** | `planet4589.org` | The most accurate Starlink fleet counts (launched / in orbit / deorbited / lost). Manually curated. Best source for summary stats. |
-| **Space-Track.org** | `https://www.space-track.org/` | Full US Space Command catalog. Free account required. Has decay dates + launch dates. |
-| **NextSpaceflight** | `https://nextspaceflight.com/launches` | Upcoming SpaceX launch manifest with dates and orbit info. Scrape-friendly. |
+| **CelesTrak SATCAT** | `https://celestrak.org/satcat/records.php?NAME=STARLINK&FORMAT=JSON&MAX=20000` | Full Starlink catalog **including decayed objects** (the `GROUP=starlink` feed excludes them). Has `OBJECT_TYPE`, `LAUNCH_DATE`, `DECAY_DATE`. Response ~4.5MB. |
+| **CelesTrak TLE** | `https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=TLE` | Two-line element sets (~10.7k sats, ~1.8MB) for SGP4 propagation. **Note:** `FORMAT=JSON` on `gp.php` returns no data for this group; use TLE + parse. |
+| **CelesTrak DECAYING** | `https://celestrak.org/NORAD/elements/gp.php?SPECIAL=DECAYING&FORMAT=JSON` | Objects currently predicted to decay (imminent re-entries). ~113 objects total, ~44 Starlink. |
+| **Jonathan McDowell** | `planet4589.org` | Still the most accurate curated fleet counts; not wired — SATCAT covers it. |
+| **Space-Track.org** | `https://www.space-track.org/` | Not wired (needs free account auth). |
+| **NextSpaceflight** | `https://nextspaceflight.com/launches` | Not wired (train tracker + next-launch deferred). |
 
-### Authenticated APIs (if deeper data needed)
+### Implementation approach (as built)
 
-| Provider | Auth | Notes |
-|---|---|---|
-| **Space-Track.org** | Free account (`/Ajax/Authenticate`) | More accurate decay dates than CelesTrak for edge cases. |
-| **CelesTrak (analytics)** | None yet, but rate-limited | Bulk downloads may need rate-limit handling. |
+**Server-owned service — `server/services/StarlinkDataService.js` (CommonJS):**
+1. **Fleet stats:** fetch the full SATCAT STARLINK-name feed (12h in-memory cache); count payloads (`OBJECT_TYPE === 'PAY'`) by `DECAY_DATE` presence → `{ total, inOrbit, reEntered, lastUpdated }`.
+2. **Re-entries:** from the DECAYING feed, keep `STARLINK*` objects (the SATCAT decay column only lists already-decayed objects, not imminent ones). Returns name + NORAD ID + epoch, top 8.
+3. **Pass predictions:** fetch the TLE group (2h in-process TLE cache), then run a **two-phase SGP4 scan** to keep cost bounded:
+   - Coarse: 5-min grid over the next 24h for all ~10.7k sats, gate on elevation > 3°.
+   - Fine: 20s refinement inside each candidate window, tracking peak elevation / azimuth / time above 10°.
+   - Filter: peak elevation ≥ 10°, observer sun elevation < −6° (darkness), and satellite sunlit (Earth-shadow cylinder test).
+   - Result: top 8 passes `{ name, noradId, timeMs, time, maxElev, azimuth, durationMin }`, cached per rounded 0.5° lat/lon cell for 6h.
+   - Full-fidelity sweep would be ~10s; the coarse/fine split lands at ~3–4s for a cold cache.
+4. **Transport:** all fetches go through `server/external-http.js` (bounded timeouts, response-size caps, retries, redacted logging). No ad hoc fetch.
+5. **RPC:** `getStarlinkData(lat, lon)` — allowlisted in `server/rpc-schemas.js` (reuses `latLonArgs`), claimed by the astro domain handler (`server/rpc/astro.js`), lazy singleton injected in `server.js`.
 
-### Implementation approach
+**Browser service — `src/services/StarlinkDataService.mjs`:**
+- Calls `window.cachedRpc('getStarlinkData', lat, lon, { ttl })` (policy: 12h client TTL, public, deduped).
+- Persists a local snapshot (`td_starlink_data_v1`) so the panel renders instantly on revisit and degrades gracefully offline.
+- Attaches the documented `window.StarlinkDataService` bridge; loaded in `index-shell.html`.
 
-**Fleet stats card** (quick win — no SGP4 needed):
-1. Fetch CelesTrak Starlink catalog (JSON) once per day, cache in `localStorage`.
-2. Count objects by `OBJECT_STATUS`: `ACTIVE` = in orbit, `DECAYED` = re-entered.
-3. Add a `StarlinkDataService` (`src/services/StarlinkDataService.mjs`) that:
-   - Fetches + caches the catalog (daily TTL).
-   - Returns `{ total, inOrbit, reEntered, lastUpdated }`.
-   - Exposes a `getReEntries(daysAhead)` method filtering objects with imminent `DECAY_DATE`.
+**UI surfaces:**
+- **CelestialOutlookPanel** — fleet stats card (Launched / In orbit / Re-entered) + next passes (name, time, peak altitude, compass direction, duration) + re-entry list. Placeholder filled async on mount; cached snapshot renders on first paint.
+- **NearEventsFullWidget** — re-entry candidates + next passes appended to the event list as `satellite` events (category filter applies).
+- **InsightsWidget** — "Tonight's satellite passes" insight (🚧 in progress).
 
-**Re-entry predictions** (medium effort):
-1. Filter catalog for objects where `DECAY_DATE` is within the next 7 days.
-2. Cross-reference with user location for visibility (re-entry fireballs are visible over a ~500km radius from the ground track).
-3. Surface as events in the NearEventsFullWidget alongside meteors and eclipses.
+### Open questions (deferred)
 
-**Pass predictions** (harder — needs SGP4):
-1. Port or use an existing JS SGP4 propagator (e.g. `sgp4` npm package, or a lightweight inline implementation).
-2. For each Starlink satellite, propagate orbit to the next 24h from the user's lat/lon.
-3. Filter for passes where altitude > 10° and sun is below horizon (satellite illuminated by sun, user in darkness).
-4. Surface as events in NearEventsFullWidget with pass time + max altitude + direction.
-
-### Integration points
-
-| Surface | What to show |
-|---|---|
-| **NearEventsFullWidget** | "Starlink train visible" event when a recent launch cluster passes overhead; re-entry fireball events |
-| **CelestialOutlookPanel** | Fleet stats summary card (total launched / in orbit / re-entered) |
-| **InsightsWidget** | "Tonight's satellite passes" insight when Starlink passes are predicted |
-| **SkylineWidget / SkytimePanel** | Starlink pass times alongside sunrise/sunset/moonrise |
-
-### Open questions
-
-- Do we want to show fleet-wide stats (total launched since inception) or only tonight's pass predictions?
-- Should we track individual Starlink trains by launch date, or group all "recent (< 30 days) launches" as one "train" category?
-- How often should the catalog refresh? (Daily is sufficient for fleet stats; pass predictions need real-time TLEs.)
+- Fleet-wide stats (launched since inception) vs. only tonight's passes — **both** are shown.
+- Train tracking by launch date — deferred; pass predictions cover the visible-passes use case.
+- Catalog refresh cadence — SATCAT 12h, TLEs 2h (CelesTrak's update cadence), passes 6h per location cell. Real-time TLEs are available on a shorter poll if wanted.

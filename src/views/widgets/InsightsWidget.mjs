@@ -532,6 +532,34 @@
       advisories[advisories.length - 1]._adviceOnly = true;
     }
 
+    // ── Starlink satellite passes (best-effort, cached server data) ─
+    // A positive "tonight's sky" tip when the StarlinkDataService reports
+    // passes over the trip location. Never a hazard: advice-only so it
+    // stays out of the warning counts and review-hazards dialog.
+    try {
+      if (typeof window !== 'undefined' && window.StarlinkDataService) {
+        var _slSnapshot = (typeof window.StarlinkDataService.getCached === 'function')
+          ? window.StarlinkDataService.getCached()
+          : null;
+        var _slPasses = (_slSnapshot && _slSnapshot.passes && Array.isArray(_slSnapshot.passes.passes))
+          ? _slSnapshot.passes.passes
+          : [];
+        if (_slPasses.length) {
+          var _nextPass = _slPasses[0];
+          var _when = '';
+          try {
+            _when = new Date(_nextPass.timeMs || _nextPass.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          } catch (_) { _when = ''; }
+          advisories.push({
+            icon: '🛰️',
+            title: _t('widget.insights.adv.satellitePass', 'Starlink pass tonight {n}', { n: _when ? '· ' + _when : '' }),
+            sub: _t('widget.insights.adv.satellitePassSub', '{n} passes predicted. Look up after dusk — trains of satellites may be visible.', { n: _slPasses.length }),
+            _adviceOnly: true
+          });
+        }
+      }
+    } catch (_) {}
+
     // ── Pitch conditions (shared campsite scorer) ───────────────────
     // The trip score already blends campsite quality (15%) when the Pitch
     // surfaces are loaded; this advisory makes the trip insight aware of

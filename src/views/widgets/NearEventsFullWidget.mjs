@@ -161,9 +161,23 @@
       }
     } catch (_) {}
 
-    Promise.all([weatherPromise, astroPromise]).then(function (results) {
+    // Starlink re-entries + next passes (server CelesTrak/SGP4; degrade
+    // silently to the cached snapshot or nothing).
+    var starlinkPromise = Promise.resolve(null);
+    try {
+      if (typeof window !== 'undefined' && window.StarlinkDataService &&
+          typeof window.StarlinkDataService.getStarlinkData === 'function') {
+        if (!_cachedLoc) _cachedLoc = getLocation();
+        starlinkPromise = Promise.resolve(
+          window.StarlinkDataService.getStarlinkData({ lat: _cachedLoc.lat, lon: _cachedLoc.lon })
+        ).catch(function () { return null; });
+      }
+    } catch (_) {}
+
+    Promise.all([weatherPromise, astroPromise, starlinkPromise]).then(function (results) {
       var weather = results[0];
       var astro = results[1];
+      var starlink = results[2];
 
       if (weather) {
         var sunriseBest = null;
@@ -227,6 +241,45 @@
             // desc empty: the day badge carries the label (dedupe).
             desc: '',
             detail: ev.zhr ? 'ZHR: ' + ev.zhr + '. ' : ''
+          });
+        }
+      }
+
+      // Starlink re-entry candidates + next passes — surfaced as satellite
+      // events alongside meteors/eclipses (the category filter applies).
+      if (starlink && starlink.fleet) {
+        var slReEntries = (starlink.reEntries && Array.isArray(starlink.reEntries)) ? starlink.reEntries : [];
+        for (var sri = 0; sri < slReEntries.length; sri++) {
+          var re = slReEntries[sri];
+          var reDays = 0;
+          events.push({
+            name: re.name + ' re-entry',
+            emoji: '🔥',
+            type: 'satellite',
+            urgency: 'today',
+            daysUntil: reDays,
+            date: new Date(),
+            dateText: _fmtDate(new Date()),
+            desc: '',
+            detail: _t('widget.nearEvents.starlinkReentryDetail', 'Deorbiting — re-entry fireball possible. Watch the horizon.') + (re.epoch ? ' · ' + String(re.epoch).slice(0, 10) : '')
+          });
+        }
+        var slPasses = (starlink.passes && Array.isArray(starlink.passes.passes)) ? starlink.passes.passes : [];
+        for (var spi = 0; spi < slPasses.length; spi++) {
+          var pass = slPasses[spi];
+          var passDate = new Date(pass.timeMs || pass.time);
+          if (isNaN(passDate.getTime())) continue;
+          var passDays = daysUntil(passDate);
+          events.push({
+            name: pass.name + ' pass',
+            emoji: '🛰️',
+            type: 'satellite',
+            urgency: passDays <= 0 ? 'today' : (passDays === 1 ? 'tomorrow' : 'future'),
+            daysUntil: passDays,
+            date: passDate,
+            dateText: _fmtDate(passDate),
+            desc: '',
+            detail: _t('widget.nearEvents.starlinkPassDetail', 'Passes over your location — {d} peak, visible about {m} min.').replace('{d}', pass.maxElev + '°').replace('{m}', String(pass.durationMin || 0))
           });
         }
       }
@@ -459,6 +512,7 @@
                   '</div>' +
                   '<div style="font-size:9px;color:var(--text-tertiary,#64748b);line-height:1.4;">' + _esc(meta2.join(' · ')) + '</div>' +
                   _visBarHtml(score2, band2) +
+                  (_planetCurveHtml(ob2, _cachedLoc) ? '<div style="margin-top:4px;">' + _planetCurveHtml(ob2, _cachedLoc) + '</div>' : '') +
                 '</div>' +
               '</div>';
             }
@@ -532,6 +586,51 @@
   }
 
   // Format RA in decimal degrees to "HHh MMm SSs".
+  /**
+   * Compact inline SVG altitude curve for a major solar-system object
+   * over tonight (mirrors the NearEventsWidget helper so both surfaces
+   * show the same curve). Uses ObservationMath.getPlanetAltitudeCurve.
+   * Returns '' when unavailable or the body is not sun/moon/planet.
+   */
+  function _planetCurveHtml(ob, fetchLoc) {
+    try {
+      if (!ob || (ob.type !== 'sun' && ob.type !== 'moon' && ob.type !== 'planet')) return '';
+      if (typeof window === 'undefined' || !window.ObservationMath ||
+          typeof window.ObservationMath.getPlanetAltitudeCurve !== 'function') return '';
+      var lat = Number(fetchLoc.lat);
+      var lon = Number(fetchLoc.lon);
+      if (!isFinite(lat) || !isFinite(lon)) return '';
+      var curve = window.ObservationMath.getPlanetAltitudeCurve(ob.name, lat, lon, new Date());
+      if (!curve || !curve.points || curve.points.length < 2) return '';
+      var W = 96, H = 26, pad = 2;
+      var alts = [];
+      for (var i = 0; i < curve.points.length; i++) alts.push(curve.points[i].alt);
+      var min = Math.min.apply(null, alts), max = Math.max.apply(null, alts);
+      if (max - min < 2) { min -= 5; max += 5; }
+      var span = (max - min) || 1;
+      var pts = [];
+      var steps = Math.max(2, Math.min(curve.points.length - 1, 48));
+      for (var s = 0; s <= steps; s++) {
+        var idx = Math.round(s * (curve.points.length - 1) / steps);
+        var x = pad + (s / steps) * (W - 2 * pad);
+        var y = H - pad - ((curve.points[idx].alt - min) / span) * (H - 2 * pad);
+        pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+      }
+      var horizonY = H - pad - ((0 - min) / span) * (H - 2 * pad);
+      var peakLabel = '▲' + Math.round(curve.maxAlt) + '°';
+      return '<div class="ne-planet-curve" title="' + _esc(ob.name + ' tonight · peak ' + curve.maxAlt + '°') + '" aria-label="' + _esc(ob.name + ' altitude curve, peak ' + curve.maxAlt + '°') + '" role="img">'
+        + '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">'
+        +   '<line x1="0" y1="' + horizonY.toFixed(1) + '" x2="' + W + '" y2="' + horizonY.toFixed(1) + '" stroke="rgba(255,255,255,0.25)" stroke-width="1" stroke-dasharray="3 3"/>'
+        +   '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>'
+        +   '<circle cx="' + pts[pts.length - 1].split(',')[0] + '" cy="' + pts[pts.length - 1].split(',')[1] + '" r="2" fill="#38bdf8"/>'
+        + '</svg>'
+        + '<span class="ne-planet-curve-peak">' + peakLabel + '</span>'
+        + '</div>';
+    } catch (_) {
+      return '';
+    }
+  }
+
   function _formatRA(raDeg) {
     if (raDeg == null || isNaN(raDeg)) return '—';
     var ra = ((raDeg % 360) + 360) % 360;

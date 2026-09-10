@@ -1026,3 +1026,114 @@
 /* ── Condensed: empty state (replaces inline styles) ─────────────── */
 .cel-featured-empty { cursor: default; }
 .cel-featured-empty-name { font-size: 11px; color: var(--text-secondary, #94a3b8); }
+
+/* ── Full view: Deep-sky "Visible Tonight" ───────────────────────── */
+.cel-deepsky-section {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: rgba(139, 92, 246, 0.06);
+  border: 1px solid rgba(139, 92, 246, 0.18);
+  border-radius: 12px;
+}
+.cel-deepsky-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+.cel-deepsky-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+}
+.cel-deepsky-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cel-deepsky-icon { font-size: 14px; flex-shrink: 0; }
+.cel-deepsky-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  font-family: 'Sora', sans-serif;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-deepsky-meta {
+  font-size: 9.5px;
+  color: var(--text-tertiary, #64748b);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-deepsky-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.cel-deepsky-badge-ok { color: #34d399; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); }
+.cel-deepsky-badge-warn { color: #fbbf24; background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.28); }
+
+/* ── Full view: Starlink fleet card ─────────────────────────────── */
+.cel-starlink-section {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: rgba(6, 182, 212, 0.05);
+  border: 1px solid rgba(6, 182, 212, 0.16);
+  border-radius: 12px;
+}
+.cel-starlink-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cel-starlink-stat {
+  text-align: center;
+  padding: 8px 6px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+}
+.cel-starlink-stat .v { font-size: 16px; }
+.cel-starlink-stat .l { font-size: 9.5px; color: var(--text-tertiary, #64748b); text-transform: uppercase; letter-spacing: 0.4px; }
+.cel-starlink-passes-title,
+.cel-starlink-reentry-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--text-secondary, #94a3b8);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin: 8px 0 6px;
+}
+.cel-starlink-pass,
+.cel-starlink-reentry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  margin-bottom: 4px;
+  font-size: 10px;
+}
+.cel-starlink-pass-name,
+.cel-starlink-reentry span:first-child {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-starlink-pass-when { color: var(--accent, #06b6d4); font-weight: 700; }
+.cel-starlink-pass-meta,
+.cel-starlink-reentry-meta { color: var(--text-tertiary, #64748b); }

@@ -10,6 +10,9 @@
  *   3. Fail-closed — presenter missing → METHOD_NOT_REGISTERED; unknown
  *      method → generic error.
  *   4. Factory validation — getLunarPresenter is required.
+ *   5. getStarlinkData — claimed by ASTRO_METHODS, delegates to the
+ *      injected StarlinkDataService, fails closed when the service is
+ *      missing, and returns a graceful error on upstream failure.
  */
 
 const assert = require('node:assert/strict');
@@ -18,8 +21,8 @@ const { ASTRO_METHODS, createAstroHandler } = require('./astro');
 
 async function run() {
   // ── 1. Method set + canHandle ─────────────────────────────────────
-  assert.deepEqual([...ASTRO_METHODS].sort(), ['getAstroEventsData', 'getLunarForecastData'],
-    'ASTRO_METHODS owns the astro DATA methods (PR-A8 slice 7)');
+  assert.deepEqual([...ASTRO_METHODS].sort(), ['getAstroEventsData', 'getLunarForecastData', 'getStarlinkData'],
+    'ASTRO_METHODS owns the astro DATA methods (PR-A8 slice 7 + Starlink)');
 
   const fakePresenter = {
     getLunarForecastData(locationInfo, mode) {
@@ -73,6 +76,43 @@ async function run() {
   const eventsMissingHandler = createAstroHandler({ getLunarPresenter: () => fakePresenter, getAstroPresenter: () => null });
   const eventsFallback = await eventsMissingHandler.execute('getAstroEventsData', [], 'user-a');
   assert.deepEqual(eventsFallback, { error: 'Could not load celestial events.' }, 'missing astro presenter returns graceful error');
+
+  // ── 2c. getStarlinkData delegation + failure ────────────────────
+  const starlinkService = {
+    async getStarlinkData({ lat, lon }) {
+      return { fleet: { total: 1, inOrbit: 1, reEntered: 0 }, reEntries: [], passes: { passes: [] } };
+    },
+  };
+  const starlinkHandler = createAstroHandler({
+    getLunarPresenter: () => fakePresenter,
+    getAstroPresenter: () => fakePresenter,
+    getStarlinkService: () => starlinkService,
+  });
+  assert.equal(starlinkHandler.canHandle('getStarlinkData'), true,
+    'getStarlinkData is claimed by the astro handler');
+  const starlinkResult = await starlinkHandler.execute('getStarlinkData', [40.41, -3.70], 'user-a');
+  assert.equal(starlinkResult.fleet.total, 1, 'fleet stats returned from the service');
+  assert.ok(Array.isArray(starlinkResult.passes.passes), 'passes array shape');
+
+  const starlinkMissing = createAstroHandler({
+    getLunarPresenter: () => fakePresenter,
+    getStarlinkService: () => null,
+  });
+  await assert.rejects(
+    () => starlinkMissing.execute('getStarlinkData', [40.41, -3.70], 'user-a'),
+    (error) => error.code === 'METHOD_NOT_REGISTERED',
+    'missing Starlink service fails closed with METHOD_NOT_REGISTERED'
+  );
+
+  const starlinkFailing = createAstroHandler({
+    getLunarPresenter: () => fakePresenter,
+    getStarlinkService: () => ({
+      getStarlinkData() { return Promise.reject(new Error('CelesTrak down')); },
+    }),
+  });
+  const starlinkFailResult = await starlinkFailing.execute('getStarlinkData', [40.41, -3.70], 'user-a');
+  assert.deepEqual(starlinkFailResult, { error: 'Could not load Starlink data.' },
+    'upstream failure returns a graceful error object');
 
   // ── 3. Fail-closed ────────────────────────────────────────────────
   const missingHandler = createAstroHandler({ getLunarPresenter: () => null });
