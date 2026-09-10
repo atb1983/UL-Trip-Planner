@@ -920,7 +920,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       if (color) el.style.setProperty('--gx', color);
     }
   };
-  var windColor = function (w) {
+  // Delegate to the canonical WeatherGrades module for color grading.
+  var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
+  var windColor = _WG.windColor || function (w) {
     if (w < 12) return '#6ee7b7';
     if (w < 25) return '#fcd34d';
     if (w < 40) return '#fb923c';
@@ -928,19 +930,19 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   };
   // Rain color grading reads PROBABILITY % (the canonical WeatherSlot
   // contract) — not mm. Low chance reads cool/blue, high chance deep blue.
-  var rainColor = function (r) {
+  var rainColor = _WG.rainColor || function (r) {
     if (r <= 10) return '#93c5fd';
     if (r < 30) return '#60a5fa';
     if (r < 60) return '#38bdf8';
     return '#2563eb';
   };
-  var humidityColor = function (h) {
+  var humidityColor = _WG.humidityColor || function (h) {
     if (h == null) return null;
     return h > 80 ? '#38bdf8' : '#7dd3fc';
   };
   // Universal temperature color grading — delegates to GearKit.tempColorForDisplay
   // (15–30 °C white; above 30 °C yellow→orange→red→deep-red; below 15 °C cool-side).
-  var tempColor = function (t) {
+  var tempColor = _WG.tempColor || function (t) {
     if (t == null) return null;
     return (window.GearKit && window.GearKit.tempColorForDisplay)
       ? window.GearKit.tempColorForDisplay(t)
@@ -1039,21 +1041,29 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var windVal = (winAgg && winAgg.windHi != null) ? winAgg.windHi : dispWind;
     var humVal = (winAgg && winAgg.humHi != null) ? winAgg.humHi : dispHum;
     var rainVal = (winAgg && winAgg.rainHi != null) ? winAgg.rainHi : rainProb;
-    // Direction renders as the compact compass point so it survives the
-    // narrow tile; the exact degrees ride on the tile title (hover).
-    var _windDirLbl = (wxAll.windDeg !== null) ? ' · ' + tdWindDirName(wxAll.windDeg) : '';
-    setText('env-wind', winAgg && winAgg.windLo != null && winAgg.windHi != null
-      ? winAgg.windLo + '–' + winAgg.windHi + ' km/h' + _windDirLbl
-      : (dispWind !== null
-        ? Math.round(dispWind) + ' km/h' + _windDirLbl
-        : '\u2014'));
+    // Direction renders as a rotated arrow so it survives the narrow tile;
+    // the exact degrees ride on the tile title (hover).
+    var _hasWindDeg = wxAll.windDeg != null && isFinite(Number(wxAll.windDeg));
+    var _windLabel = winAgg && winAgg.windLo != null && winAgg.windHi != null
+      ? winAgg.windLo + '–' + winAgg.windHi + ' km/h'
+      : (dispWind !== null ? Math.round(dispWind) + ' km/h' : '\u2014');
     var windTileEl = q('[data-bind="env-wind"]');
-    if (windTileEl && typeof windTileEl.setAttribute === 'function') {
-      windTileEl.setAttribute('title',
-        (winAgg && winAgg.windLo != null && winAgg.windHi != null
-          ? winAgg.windLo + '–' + winAgg.windHi
-          : (dispWind !== null ? Math.round(dispWind) : ''))
-        + ' km/h' + (wxAll.windDeg !== null ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
+    if (windTileEl) {
+      windTileEl.textContent = _windLabel;
+      if (_hasWindDeg) {
+        windTileEl.setAttribute('data-wind-deg', Math.round(wxAll.windDeg));
+        windTileEl.style.setProperty('--wind-deg', Math.round(wxAll.windDeg) + 'deg');
+      } else {
+        windTileEl.removeAttribute('data-wind-deg');
+        windTileEl.style.setProperty('--wind-deg', '');
+      }
+      if (typeof windTileEl.setAttribute === 'function') {
+        windTileEl.setAttribute('title',
+          (winAgg && winAgg.windLo != null && winAgg.windHi != null
+            ? winAgg.windLo + '–' + winAgg.windHi
+            : (dispWind !== null ? Math.round(dispWind) : ''))
+          + ' km/h' + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
+      }
     }
     setText('env-humidity', winAgg && winAgg.humLo != null && winAgg.humHi != null
       ? winAgg.humLo + '–' + winAgg.humHi + '%'

@@ -497,7 +497,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
   <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
     <div class="h">
       <span class="emoji" aria-hidden="true">☀️</span>
-      <span class="title" data-i18n="designer.env.title">Conditions</span>
+      <span class="title" data-i18n="designer.env.title">Trip conditions</span>
     </div>
     <span class="td-env-head-right">
       <!-- Demo-data badge (canonical widget pattern): shown when the

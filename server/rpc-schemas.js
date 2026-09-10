@@ -198,6 +198,9 @@ const latLonArgs = z.tuple([
 ]);
 const getAirPollution = latLonArgs;
 const getDailyForecast16 = latLonArgs;
+// StarlinkDataService RPC — (lat, lon) coordinate pair; the server
+// resolves fleet stats + re-entry candidates + SGP4 pass predictions.
+const getStarlinkData = latLonArgs;
 // PR-A1: `addAstroEventToCalendar` de-allowlisted — its only client was
 // src/views/TripMainView.html (removed as a dormant result-view chain) and
 // the method had no server-side implementation (status: missing).
@@ -399,6 +402,7 @@ const rpcSchemas = {
 
   // ── astro / calendar / enrichments / sidecars ───────────────────────
   getAstroEventsData,
+  getStarlinkData,
   getCurrentWeather,
   getWeatherForecast,
   getAirPollution,

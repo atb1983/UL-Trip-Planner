@@ -294,7 +294,21 @@
     var current = _pitchConditionsFromCurrent(wx && wx.current);
     var locName = (draft && draft.origin) || 'Current Location';
 
-    if (!current) {
+    var isOverdue = false;
+    try {
+      if (typeof window !== 'undefined' && window.atActiveTripOverdue && window.atReadTripDraft) {
+        var _draft = draft || window.atReadTripDraft();
+        if (_draft && _draft.startDate && typeof _draft.durationDays === 'number') {
+          var _startMs = new Date(_draft.startDate).getTime();
+          if (!isNaN(_startMs)) {
+            var _dur = Math.max(1, Math.round(_draft.durationDays) || 1);
+            isOverdue = Date.now() > _startMs + _dur * 86400000;
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (!current || isOverdue) {
       return {
         draft: draft,
         windDeg: null,
@@ -306,7 +320,8 @@
         moonIllum: null,
         locName: locName,
         hasWeather: false,
-        weather: wx
+        weather: wx,
+        outOfRange: !!isOverdue
       };
     }
 
@@ -446,7 +461,9 @@
   }
 
   function _renderWindBadge(windSpeed, windDeg, windDirName) {
-    var windColor = windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981';
+    var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
+    var windColor = _WG.windColor ? _WG.windColor(windSpeed)
+      : (windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981');
     var windIntensity = windSpeed > 25
       ? _t('widget.pitch.windHigh', 'High')
       : windSpeed > 15 ? _t('widget.pitch.windModerate', 'Moderate') : _t('widget.pitch.windLight', 'Light');
@@ -463,11 +480,15 @@
   }
 
   function _renderCondChips(d) {
-    var windColor = d.windSpeed > 25 ? '#ef4444' : d.windSpeed > 15 ? '#f59e0b' : '#10b981';
-    var tempColor = (window.GearKit && window.GearKit.tempColorForDisplay)
-      ? window.GearKit.tempColorForDisplay(d.temp)
-      : (d.temp < 0 ? '#7dd3fc' : d.temp < 10 ? '#60a5fa' : d.temp > 30 ? '#f87171' : '#2dd4bf');
-    var rainColor = d.rain > 50 ? '#ef4444' : d.rain > 30 ? '#f59e0b' : '#10b981';
+    var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
+    var windColor = _WG.windColor ? _WG.windColor(d.windSpeed)
+      : (d.windSpeed > 25 ? '#ef4444' : d.windSpeed > 15 ? '#f59e0b' : '#10b981');
+    var tempColor = _WG.tempColor ? _WG.tempColor(d.temp)
+      : ((window.GearKit && window.GearKit.tempColorForDisplay)
+        ? window.GearKit.tempColorForDisplay(d.temp)
+        : (d.temp < 0 ? '#7dd3fc' : d.temp < 10 ? '#60a5fa' : d.temp > 30 ? '#f87171' : '#2dd4bf'));
+    var rainColor = _WG.rainColor ? _WG.rainColor(d.rain)
+      : (d.rain > 50 ? '#ef4444' : d.rain > 30 ? '#f59e0b' : '#10b981');
 
     return '' +
       '<div class="pw-cond-row">' +
@@ -662,11 +683,14 @@
     });
 
     if (!hasLiveData) {
+      var isOverdue = data.outOfRange === true;
+      var emptyTitle = isOverdue ? _t('widget.pitch.stale.title', 'Pitch unavailable — trip window has passed') : _t('widget.pitch.noData.title', 'Live pitch conditions unavailable');
+      var emptyBody = isOverdue ? _t('widget.pitch.stale.body', 'Forecast data is from the original trip window.') : _t('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.');
       slotEl.innerHTML = '<style>' + PITCH_CSS + '</style>' +
         window.BaseWidget.container(
           headerHtml + '<div class="pw-empty" role="status" aria-live="polite">' +
-            '<div class="pw-empty-text">' + _esc(_t('widget.pitch.noData.title', 'Live pitch conditions unavailable')) + '</div>' +
-            '<div class="pw-empty-text">' + _esc(_t('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.')) + '</div>' +
+            '<div class="pw-empty-text">' + _esc(emptyTitle) + '</div>' +
+            '<div class="pw-empty-text">' + _esc(emptyBody) + '</div>' +
           '</div>',
           'pitch-widget',
           { labelledBy: 'pitch-widget-title' }

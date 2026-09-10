@@ -357,7 +357,7 @@ const staticFilesPlugin = {
         atomicCopyFile(src, dest);
       }
     });
-    ['src/presenters/PluginsPresenter.js', 'src/utils/Config.mjs', 'src/utils/Theme.mjs'].forEach(file => {
+    ['src/presenters/PluginsPresenter.js', 'src/utils/Config.mjs', 'src/utils/Theme.mjs', 'src/utils/WeatherGrades.mjs'].forEach(file => {
       const src = path.join(projectRoot, file);
       if (fs.existsSync(src)) {
         const dest = path.join(PUBLIC_DIR, file);

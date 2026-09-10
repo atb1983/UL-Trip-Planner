@@ -77,6 +77,10 @@
     getAirPollution:      { ttl: 1800,  private: false, owner: 'public', invalidation: 'none' },
     getDailyForecast16:   { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
     getAstroEventsData:   { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
+    // Starlink fleet stats / re-entries / SGP4 passes — public location-based
+    // read; server already caches CelesTrak feeds (12h) and passes (6h), so
+    // the client TTL mirrors the server's fleet cadence.
+    getStarlinkData:       { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
     reverseGeocode:       { ttl: 21600, private: false, owner: 'public', invalidation: 'location-change' },
     getIpLocation:        { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
     getLunarForecastData: { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },

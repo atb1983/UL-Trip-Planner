@@ -688,6 +688,18 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) {}
 
     try {
+      var isOverdue = typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
+      if (isOverdue) {
+        var staleNote = slotEl.querySelector('[data-bind="fc-stale-note"]');
+        var staleText = staleNote && slotEl.querySelector('[data-bind="fc-stale-text"]');
+        if (staleNote && staleText) {
+          staleText.textContent = _t('widget.forecast.staleTrip', 'Forecast shown for the original trip window');
+          staleNote.hidden = false;
+        }
+      }
+    } catch (_) {}
+
+    try {
       var locSelect = slotEl.querySelector('#fc-loc-select');
       if (locSelect) {
         var optsHtml = '<option value="base" selected>📍 ' + _esc(locName) + '</option>';

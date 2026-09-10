@@ -278,6 +278,27 @@
     return fallback || key;
   }
 
+  // Format RA in decimal degrees to "HHh MMm SSs".
+  function _formatRA(raDeg) {
+    if (raDeg == null || isNaN(raDeg)) return '—';
+    var ra = ((raDeg % 360) + 360) % 360;
+    var h = Math.floor(ra / 15);
+    var m = Math.floor((ra / 15 - h) * 60);
+    var s = Math.floor(((ra / 15 - h) * 60 - m) * 60);
+    return h + 'h ' + m + 'm ' + s + 's';
+  }
+
+  // Format Dec in decimal degrees to "+DD° MM′ SS″".
+  function _formatDec(decDeg) {
+    if (decDeg == null || isNaN(decDeg)) return '—';
+    var sign = decDeg >= 0 ? '+' : '-';
+    var d = Math.abs(decDeg);
+    var deg = Math.floor(d);
+    var min = Math.floor((d - deg) * 60);
+    var sec = Math.floor(((d - deg) * 60 - min) * 60);
+    return sign + deg + '° ' + min + '′ ' + sec + '″';
+  }
+
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
@@ -542,12 +563,17 @@
           var vis = ob.visibilityScore || {};
           var band = vis.band || 'moderate';
           var score = vis.score != null ? vis.score : 0;
-          var typeLabel = ob.type === 'planet' ? 'Planet' : (ob.type === 'galaxy' ? 'Galaxy' : (ob.type === 'nebula' ? 'Nebula' : (ob.type === 'star' ? 'Star' : ob.type)));
+          var typeLabel = ob.type === 'sun' ? 'Sun' : (ob.type === 'moon' ? 'Moon' : (ob.type === 'planet' ? 'Planet' : (ob.type === 'galaxy' ? 'Galaxy' : (ob.type === 'nebula' ? 'Nebula' : (ob.type === 'star' ? 'Star' : ob.type)))));
           var meta = [];
           if (ob._alt != null) meta.push('Alt ' + Math.round(ob._alt) + '°');
           if (ob._az != null) meta.push('Az ' + Math.round(ob._az) + '°');
           if (ob.magnitude != null) meta.push(ob.magnitude + ' mag');
           if (ob._airmass != null && ob._airmass < 99) meta.push('Airmass ' + ob._airmass.toFixed(1));
+          if (ob.type === 'sun' || ob.type === 'moon' || ob.type === 'planet') {
+            if (ob.ra != null) meta.push('RA ' + _formatRA(ob.ra));
+            if (ob.dec != null) meta.push('Dec ' + _formatDec(ob.dec));
+            if (ob.angularSize != null) meta.push('Ø ' + ob.angularSize + '″');
+          }
           meta.push(typeLabel + (ob.constellation ? ' · ' + ob.constellation : ''));
           html += '<div class="ne-obs-row" style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px;">' +
             '<span style="font-size:14px;flex:0 0 auto;">' + (ob.emoji || '✨') + '</span>' +

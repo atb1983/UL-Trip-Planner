@@ -10,6 +10,8 @@
  * Methods:
  *   - getLunarForecastData: lunar data via LunarPhasePresenter
  *   - getAstroEventsData: celestial-events data via AstroEventsPresenter
+ *   - getStarlinkData: Starlink fleet stats / re-entries / passes via
+ *     server/services/StarlinkDataService.js (CelesTrak + SGP4)
  *
  * The dialog HTML render bridge (showLunarPhaseDialog)
  * is claimed by server/rpc/render.js — the render
@@ -19,14 +21,17 @@
 const ASTRO_METHODS = new Set([
   'getLunarForecastData',
   'getAstroEventsData',
+  'getStarlinkData',
 ]);
 
 const DEFAULT_COORDS = { lat: 40.41, lon: -3.70 };
 
-function createAstroHandler({ getLunarPresenter, getAstroPresenter, logger = console }) {
+function createAstroHandler({ getLunarPresenter, getAstroPresenter, getStarlinkService, logger = console }) {
   if (typeof getLunarPresenter !== 'function') {
     throw new Error('createAstroHandler requires getLunarPresenter().');
   }
+
+  const starlinkService = () => (typeof getStarlinkService === 'function' ? getStarlinkService() : null);
 
   const lunarPresenter = () => getLunarPresenter();
   const astroPresenter = () => (typeof getAstroPresenter === 'function' ? getAstroPresenter() : null);
@@ -52,6 +57,23 @@ function createAstroHandler({ getLunarPresenter, getAstroPresenter, logger = con
         const [locationInfo, mode] = args;
         const result = presenter.getLunarForecastData(locationInfo, mode);
         return (result && typeof result === 'object' && !result.error) ? result : { forecast: [], error: 'lunar-forecast-unavailable' };
+      }
+
+      if (method === 'getStarlinkData') {
+        const [lat = null, lon = null] = args;
+        const service = starlinkService();
+        if (!service || typeof service.getStarlinkData !== 'function') {
+          throw Object.assign(
+            new Error("RPC Method 'getStarlinkData' not available on the server runtime"),
+            { code: 'METHOD_NOT_REGISTERED' }
+          );
+        }
+        try {
+          return await service.getStarlinkData({ lat, lon });
+        } catch (e) {
+          logger.warn('[astro] getStarlinkData failed:', e && e.message);
+          return { error: 'Could not load Starlink data.' };
+        }
       }
 
       if (method === 'getAstroEventsData') {

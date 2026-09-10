@@ -1111,20 +1111,21 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
   </div>
-  <!-- Deprecated pre-deploy trip banner (user request): a trip that is still
-       in pre-deploy but whose planned start time has ALREADY PASSED is stale —
-       the weather briefing, gear recommendations, and countdown were computed
-       for a window that is gone. Show a warning with an "Update Trip" CTA that
-       reopens the Trip Designer so the user can shift the start date (and the
-       weather/gear logic recomputes). Hidden by default; shown/hidden by
-       atUpdateDeprecatedBanner, click/keyboard wired by atWireDeprecatedBanner. -->
+  <!-- Stale-trip hero banner (user request): shown for two shapes:
+       1. Pre-deploy whose planned start time has ALREADY PASSED — the weather
+          briefing, gear recommendations, and countdown were computed for a
+          window that is gone.
+       2. Active trip whose planned window (startDate + durationDays) has ended —
+          forecast and insights data is from the original trip window.
+       Hidden by default; shown/hidden by atUpdateDeprecatedBanner,
+       click/keyboard wired by atWireDeprecatedBanner. -->
   <div class="ov-hero-warn ov-hero-warn--deprecated" id="at-ov-hero-deprecated" role="button" tabindex="0" hidden aria-hidden="true" style="display:none;">
     <span class="warn-ic" aria-hidden="true">⏰</span>
     <div class="warn-body">
       <div class="warn-title" data-bind="at-dep-warn-title">Trip start time passed</div>
       <div class="warn-count" data-bind="at-dep-warn-sub">Weather and gear logic need an updated start time.</div>
     </div>
-    <span class="warn-arrow" aria-hidden="true">Update Trip →</span>
+    <span class="warn-arrow" data-bind="at-dep-warn-cta" aria-hidden="true">Update Trip →</span>
   </div>
   <!-- Row 4: Action Execution Footer (mockup v2 .hero-footer) — step hint
        LEFT + single morphing CTA RIGHT (space-between). Five buttons share
@@ -3024,20 +3025,55 @@ function atPreDeployDeprecated() {
   } catch (_) { return false; }
 }
 
+// Active-trip overdue guard (user request): a trip whose state is 'active'
+// but whose planned window (startDate + durationDays) has already passed is
+// "overdue". The weather briefing, trip insights, and forecast were computed
+// for a window that is gone — for offline users the cached data is also stale.
+// This returns true only for active trips past their expected end; pre-deploy
+// and complete trips are handled elsewhere. The banner is reused (same
+// #at-ov-hero-deprecated element) with different copy so the stale-data signal
+// is consistent across both shapes.
+function atActiveTripOverdue() {
+  try {
+    var state = atDeriveTripState();
+    if (state !== 'active') return false;
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    if (!draft || !draft.startDate || typeof draft.durationDays !== 'number') return false;
+    var startMs = new Date(draft.startDate).getTime();
+    if (isNaN(startMs)) return false;
+    var duration = Math.max(1, Math.round(Number(draft.durationDays)) || 1);
+    var endMs = startMs + duration * 86400000;
+    return Date.now() > endMs;
+  } catch (_) { return false; }
+}
+
 // Show/hide the hero's deprecated-trip banner (#at-ov-hero-deprecated) and
-// fill its bindings. Hidden in every state except the stale pre-deploy trip.
-// Called from globalUpdateTripUI (and at mount); never throws.
+// fill its bindings. Shown for two distinct stale states:
+//  1. Pre-deploy whose planned start time has passed (atPreDeployDeprecated).
+//  2. Active trip whose planned window (start + duration) has passed
+//     (atActiveTripOverdue) — forecast/insights are from the original window.
+// Hidden in every other state. Called from globalUpdateTripUI (and at mount);
+// never throws.
 function atUpdateDeprecatedBanner(canvas) {
   if (!canvas) return;
   var warnEl = canvas.querySelector('#at-ov-hero-deprecated');
   if (!warnEl) return;
   try {
-    if (atPreDeployDeprecated()) {
-      if (warnEl.style) warnEl.style.display = 'flex';
+    var isDeprecated = atPreDeployDeprecated();
+    var isOverdue = atActiveTripOverdue();
+    if (isDeprecated || isOverdue) {
       if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
-      atSetBind(canvas, 'at-dep-warn-title', 'Trip start time passed');
-      atSetBind(canvas, 'at-dep-warn-sub', 'Weather and gear logic need an updated start time.');
+      if (warnEl.style) warnEl.style.display = 'flex';
+      if (isDeprecated) {
+        atSetBind(canvas, 'at-dep-warn-title', 'Trip start time passed');
+        atSetBind(canvas, 'at-dep-warn-sub', 'Weather and gear logic need an updated start time.');
+        atSetBind(canvas, 'at-dep-warn-cta', 'Update Trip →');
+      } else {
+        atSetBind(canvas, 'at-dep-warn-title', 'Trip planned end passed');
+        atSetBind(canvas, 'at-dep-warn-sub', 'Forecast and insights are from the original trip window.');
+        atSetBind(canvas, 'at-dep-warn-cta', 'Finish Trip →');
+      }
     } else {
       if (warnEl.style) warnEl.style.display = 'none';
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
@@ -3051,8 +3087,10 @@ function atUpdateDeprecatedBanner(canvas) {
 }
 
 // Wire the deprecated-trip banner: click/keyboard reopens the Trip Designer
-// (the Update Trip action) — the same edit path as the ← Trip Designer
-// badge, so shifting the start date recomputes weather + gear logic.
+// (the Update Trip action) for pre-deploy stale trips, or finishes the trip
+// for active overdue trips. The same edit path as the ← Trip Designer badge
+// for pre-deploy; for active trips the designer is locked so the CTA offers
+// trip completion instead (finish → archive → summary).
 function atWireDeprecatedBanner(canvas) {
   if (!canvas) return;
   var warnEl = canvas.querySelector('#at-ov-hero-deprecated');
@@ -3062,19 +3100,46 @@ function atWireDeprecatedBanner(canvas) {
   function goUpdateTrip() {
     try {
       // Pre-deploy-only path: the designer must open for EDIT (the badge's
-      // live-trip lock guards active trips, but this banner never shows
-      // outside pre-deploy anyway).
+      // live-trip lock guards active trips, but this banner's overdue branch
+      // handles the active case separately below).
       if (typeof window !== 'undefined') { window.__tdEditActivePending = true; }
       if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
         window.globalShellMode.set('designing');
       }
     } catch (_) { /* defensive — never break nav on shellMode absence */ }
   }
-  warnEl.addEventListener('click', goUpdateTrip);
+  function goFinishTrip() {
+    try {
+      if (typeof window.globalFinishMission === 'function') {
+        window.globalFinishMission();
+      } else if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Finish Trip is not available right now.', 'warning');
+      }
+    } catch (_) { /* defensive */ }
+  }
+  function handleBannerClick() {
+    try {
+      if (atActiveTripOverdue()) {
+        if (atShowConfirmDialog({
+          title: 'Trip planned end has passed',
+          message: 'Your trip is still active but its planned window has ended. Finish the trip now to archive it and view your summary?',
+          confirmLabel: 'Finish Trip',
+          cancelLabel: 'Continue on Trail',
+          variant: 'warning',
+        })) {
+          return;
+        }
+        goFinishTrip();
+      } else {
+        goUpdateTrip();
+      }
+    } catch (_) { goFinishTrip(); }
+  }
+  warnEl.addEventListener('click', handleBannerClick);
   warnEl.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' || ev.key === ' ') {
       ev.preventDefault();
-      goUpdateTrip();
+      handleBannerClick();
     }
   });
 }
@@ -12644,8 +12709,8 @@ function globalUpdateTripUI(canvas) {
 
   // Hero timer interval: refresh every second when the trip is pre-deploy
   // (countdown) or active (countup). Stop on complete or unmount.
-  // Also refresh the deprecated pre-deploy banner so it appears dynamically
-  // while the trip view is open (not just on mount).
+  // Also refresh the stale-trip banner so it appears dynamically for
+  // deprecated pre-deploy and overdue active trips while the view is open.
   atClearHeroTimerInterval();
   if (state === 'pre-deploy' || state === 'active') {
     if (typeof setInterval === 'function') {
@@ -12667,7 +12732,12 @@ function globalUpdateTripUI(canvas) {
   var debriefCard = canvas.querySelector('#ov-debrief-card');
   if (debriefCard && debriefCard.style) debriefCard.style.display = state === 'complete' ? '' : 'none';
 
-  // Deprecated pre-deploy trip (user request): stale start-time banner.
+  // Stale-trip banner (user request): shown for pre-deploy trips whose
+  // planned start time has passed (atPreDeployDeprecated) and for active
+  // trips whose planned window has ended (atActiveTripOverdue). Reuses
+  // #at-ov-hero-deprecated with different copy per shape; wired by
+  // atWireDeprecatedBanner (Update Trip for pre-deploy, Finish Trip for
+  // active overdue).
   atUpdateDeprecatedBanner(canvas);
   // AT-37: Focus/Secondary grid empty states. A section's empty state is
   // only shown when NO slot in that grid has a visible widget card — it
@@ -13662,8 +13732,9 @@ if (typeof window !== 'undefined') {
   window.atMarkPitchGuideShown = atMarkPitchGuideShown;
   window.atPitchGuideShown = atPitchGuideShown;
   window.atClearPitchGuideShown = atClearPitchGuideShown;
-  // Deprecated pre-deploy trip (user request): stale start-time warning.
+  // Stale-trip warnings (user request): deprecated pre-deploy + overdue active.
   window.atPreDeployDeprecated = atPreDeployDeprecated;
+  window.atActiveTripOverdue = atActiveTripOverdue;
   window.atUpdateDeprecatedBanner = atUpdateDeprecatedBanner;
   window.atWireDeprecatedBanner = atWireDeprecatedBanner;
   // Closet-drift toasts — exposed for tests + the AT mount hook.

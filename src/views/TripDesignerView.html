@@ -581,6 +581,15 @@
     white-space: nowrap;
   }
 
+  /* Wind direction arrow — rotated via CSS ::after pseudo-element */
+  .td-env-wind-grad[data-wind-deg]::after {
+    content: ' \2191';
+    display: inline-block;
+    font-size: 1em;
+    vertical-align: middle;
+    transform: rotate(var(--wind-deg, 0deg));
+  }
+
   /* Weather rows fade in when real data arrives */
   .td-env-val[data-bind="env-wind"] {
     opacity: 0;
@@ -8731,7 +8740,7 @@
     'designer.canvas.map.pill.set': { en: '⏳ Set origin', es: '⏳ Define el origen' },
 
     // ── Environment Preview card ────────────────────────────────
-    'designer.env.title': { en: 'Conditions', es: 'Condiciones' },
+    'designer.env.title': { en: 'Trip conditions', es: 'Condiciones del viaje' },
     'designer.env.demo.badge': { en: 'Demo data', es: 'Datos de demostración' },
     'designer.env.demo.badgeAria': { en: 'Demo data — add API key', es: 'Datos de demostración — añadir clave de API' },
     'designer.env.empty.title': { en: 'Waiting for a start date', es: 'Esperando una fecha de inicio' },

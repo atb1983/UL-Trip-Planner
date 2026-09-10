@@ -167,7 +167,7 @@ function _celIcon(type, event) {
   }
   if (type === 'milky-way') return '🌌';
   if (type === 'constellation') return '✨';
-  if (type === 'planet') return event && event.icon ? event.icon : '🔭';
+  if (type === 'sun' || type === 'moon' || type === 'planet') return event && event.icon ? event.icon : '🔭';
   return '🌟';
 }
 
@@ -348,12 +348,39 @@ function _celestialPanelReadEvents() {
 
 /** Read supplementary sun/moon times (sunrise/sunset/golden hour/moon phase). */
 function _celestialPanelReadSunTimes() {
-  var sunrise = null, sunset = null, goldenHour = null, moonPhase = null;
+  var sunrise = null, sunset = null, goldenHour = null, moonPhase = null, moonIllum = null;
+  var goldenDuration = null, blueDuration = null;
+  var dayLength = null, sunDistance = null, moonAngle = null, moonParallactic = null;
   try {
     var svc = window.AstroEventsService;
     if (svc && typeof svc.getSunTimes === 'function') {
       var times = svc.getSunTimes();
-      if (times) { sunrise = times.sunrise; sunset = times.sunset; goldenHour = times.goldenHour; }
+      if (times) {
+        sunrise = times.sunrise;
+        sunset = times.sunset;
+        goldenHour = times.goldenHour;
+        moonPhase = times.moonPhase;
+        moonIllum = times.moonIllum;
+      }
+    }
+    // Golden/blue hour durations from enrichedSky.
+    if (svc && typeof svc.computeHourDurations === 'function') {
+      try {
+        var enriched = svc.getEnrichedSkyData();
+        if (enriched) {
+          var durations = svc.computeHourDurations(enriched);
+          if (durations) {
+            var totalGolden = (durations.goldenHours && durations.goldenHours.morningMinutes || 0) + (durations.goldenHours && durations.goldenHours.eveningMinutes || 0);
+            var totalBlue = (durations.blueHours && durations.blueHours.morningMinutes || 0) + (durations.blueHours && durations.blueHours.eveningMinutes || 0);
+            if (totalGolden > 0) goldenDuration = totalGolden + ' min';
+            if (totalBlue > 0) blueDuration = totalBlue + ' min';
+            if (enriched.dayLength) dayLength = enriched.dayLength;
+            if (enriched.sunDistance) sunDistance = enriched.sunDistance;
+            if (enriched.moonAngle) moonAngle = enriched.moonAngle;
+            if (enriched.moonParallacticAngle) moonParallactic = enriched.moonParallacticAngle;
+          }
+        }
+      } catch (_) {}
     }
   } catch (_) { /* fall through */ }
   try {
@@ -363,7 +390,9 @@ function _celestialPanelReadSunTimes() {
       if (data) {
         if (!sunrise && data.sunrise) sunrise = data.sunrise;
         if (!sunset && data.sunset) sunset = data.sunset;
+        if (!goldenHour && data.goldenHour) goldenHour = data.goldenHour;
         if (!moonPhase && data.moonPhase) moonPhase = data.moonPhase;
+        if (!moonIllum && data.moonIllum) moonIllum = data.moonIllum;
       }
     }
   } catch (_) { /* fall through */ }
@@ -371,7 +400,14 @@ function _celestialPanelReadSunTimes() {
   if (sunrise) rows.push(['☀️ Sunrise', sunrise]);
   if (sunset) rows.push(['🌅 Sunset', sunset]);
   if (goldenHour) rows.push(['✨ Golden Hour', goldenHour]);
+  if (goldenDuration) rows.push(['⏱ Golden hour', goldenDuration]);
+  if (blueDuration) rows.push(['🔵 Blue hour', blueDuration]);
+  if (dayLength) rows.push(['📏 Day length', dayLength]);
+  if (sunDistance) rows.push(['🌍 Sun distance', typeof sunDistance === 'number' ? Math.round(sunDistance).toLocaleString() + ' km' : sunDistance]);
   if (moonPhase) rows.push(['🌙 Moon Phase', moonPhase]);
+  if (moonIllum != null) rows.push(['🌙 Illumination', Math.round(moonIllum) + '%']);
+  if (moonAngle) rows.push(['🌙 Angular size', moonAngle + '″']);
+  if (moonParallactic) rows.push(['🌙 Parallactic', Math.round(moonParallactic) + '°']);
   return rows;
 }
 
@@ -379,13 +415,13 @@ function _celestialPanelReadSunTimes() {
 function _celDesc(ev) {
   if (ev.type === 'constellation') return 'Constellation · visible from this location';
   if (ev.type === 'milky-way') return 'Milky Way core · dark-sky target';
-  if (ev.type === 'planet') return 'Planet · altitude ' + (ev.altitude || '—') + '°';
+  if (ev.type === 'sun') return 'Sun · altitude ' + (ev.altitude || '—') + '°';
+  if (ev.type === 'moon') return 'Moon · altitude ' + (ev.altitude || '—') + '°';
+  if (ev.type === 'planet') return 'Major solar system object · altitude ' + (ev.altitude || '—') + '°';
   if (ev.type === 'meteor') {
     return ev.zhr ? ('Meteor shower · ~' + ev.zhr + '/hr at peak') : 'Meteor shower';
   }
   if (ev.type === 'eclipse') return 'Eclipse · visible with clear skies';
-  if (ev.type === 'moon') return 'Lunar event · photography-friendly';
-  if (ev.type === 'planet') return 'Planetary event · naked-eye visible';
   if (ev.type === 'neo') return 'Near-Earth object flyby';
   return 'Celestial event';
 }
@@ -395,15 +431,15 @@ function _celDescTranslated(S, ev) {
   if (!S || typeof S.t !== 'function') return _celDesc(ev);
   if (ev.type === 'constellation') return S.t('panel.celestial.eventConstellation', 'Constellation · visible from this location');
   if (ev.type === 'milky-way') return S.t('panel.celestial.eventMilkyWay', 'Milky Way core · dark-sky target');
-  if (ev.type === 'planet') return S.t('panel.celestial.eventPlanetVisible', 'Planet · altitude {n}°').replace('{n}', ev.altitude || '—');
+  if (ev.type === 'sun') return S.t('panel.celestial.eventSun', 'Sun · altitude {n}°').replace('{n}', ev.altitude || '—');
+  if (ev.type === 'moon') return S.t('panel.celestial.eventMoon', 'Moon · altitude {n}°').replace('{n}', ev.altitude || '—');
+  if (ev.type === 'planet') return S.t('panel.celestial.eventPlanetVisible', 'Major solar system object · altitude {n}°').replace('{n}', ev.altitude || '—');
   if (ev.type === 'meteor') {
     return ev.zhr
       ? S.t('panel.celestial.eventMeteorZHR', 'Meteor shower \u00B7 ~{n}/hr at peak').replace('{n}', ev.zhr)
       : S.t('panel.celestial.eventMeteor', 'Meteor shower');
   }
   if (ev.type === 'eclipse') return S.t('panel.celestial.eventEclipse', 'Eclipse \u00B7 visible with clear skies');
-  if (ev.type === 'moon') return S.t('panel.celestial.eventMoon', 'Lunar event \u00B7 photography-friendly');
-  if (ev.type === 'planet') return S.t('panel.celestial.eventPlanet', 'Planetary event \u00B7 naked-eye visible');
   if (ev.type === 'neo') return S.t('panel.celestial.eventNeo', 'Near-Earth object flyby');
   return S.t('panel.celestial.eventOther', 'Celestial event');
 }
@@ -670,7 +706,7 @@ function _groupAndSortEvents(events) {
     if (!grouped[type]) grouped[type] = [];
     grouped[type].push(events[i]);
   }
-  var typeOrder = ['meteor','moon','eclipse','neo','planet','constellation','milky-way'];
+  var typeOrder = ['meteor','moon','eclipse','neo','sun','planet','constellation','milky-way'];
   var result = [];
   for (var t = 0; t < typeOrder.length; t++) {
     if (grouped[typeOrder[t]] && grouped[typeOrder[t]].length > 0) {
@@ -786,6 +822,7 @@ function _celAccentColor(type) {
     case 'meteor': return '#f59e0b';
     case 'eclipse': return '#ef4444';
     case 'moon': return '#38bdf8';
+    case 'sun': return '#fbbf24';
     case 'neo': return '#06b6d4';
     case 'planet': return '#a78bfa';
     case 'constellation': return '#10b981';
@@ -816,7 +853,7 @@ function _buildCelFlowCardHtml(ef, idx, S, isCarousel) {
   }
   var peakRate = ef.zhr ? (ef.zhr + '/hr') : (ef.type === 'meteor' ? S.t('panel.celestial.peakNight', 'Peak night') : (ef.type === 'moon' ? S.t('panel.celestial.fullPhase', 'Full phase') : S.t('panel.celestial.optimalSky', 'Optimal sky')));
   var skyClass = ef.type === 'meteor' ? 'Bortle 1–3' : (ef.type === 'moon' ? S.t('panel.celestial.anySky', 'Any') : (ef.type === 'eclipse' ? S.t('panel.celestial.solarSafe', 'Solar Safe') : S.t('panel.celestial.darkSky', 'Dark Sky')));
-  var optics = ef.type === 'neo' ? S.t('panel.celestial.telescope', 'Telescope') : (ef.type === 'planet' ? S.t('panel.celestial.binocularsEye', 'Binoculars / Eye') : S.t('panel.celestial.nakedEye', 'Naked Eye'));
+  var optics = ef.type === 'neo' ? S.t('panel.celestial.telescope', 'Telescope') : (ef.type === 'sun' || ef.type === 'moon' || ef.type === 'planet' ? S.t('panel.celestial.binocularsEye', 'Binoculars / Eye') : S.t('panel.celestial.nakedEye', 'Naked Eye'));
   var customCls = isCarousel ? ' cel-carousel-card' : '';
 
   return '<div class="flow-card-3d cel-item-clickable cel-flow-card' + (isToday ? ' active cel-is-today' : '') + customCls + '"'
@@ -898,7 +935,9 @@ function _buildCelRangeButtons(S) {
  * @returns {string} HTML markup
  */
 function _celestialVisiblePlanets(lat, lon, date, elevation) {
-  var planets = [
+  var solarSystem = [
+    { name: 'Sun', ra: 0, dec: 0, icon: '☉', type: 'sun' },
+    { name: 'Moon', ra: 0, dec: 0, icon: '☽', type: 'moon' },
     { name: 'Mercury', ra: 0.5, dec: 8, icon: '☿', type: 'planet' },
     { name: 'Venus', ra: 2.2, dec: 12, icon: '♀', type: 'planet' },
     { name: 'Mars', ra: 5.8, dec: 23, icon: '♂', type: 'planet' },
@@ -914,16 +953,47 @@ function _celestialVisiblePlanets(lat, lon, date, elevation) {
   var localHour = date.getHours() + date.getMinutes() / 60;
   var sunRa = _celSunRaHrs(date);
   var lst = (sunRa + localHour + utcOffset - longitudeHours + 24) % 24;
-  for (var i = 0; i < planets.length; i++) {
-    var p = planets[i];
-    var hourAngle = (lst - p.ra + 24) % 24;
+  var utcTimestamp = Math.floor(date.getTime() / 1000);
+  var livePositions = {};
+  try {
+    if (typeof window !== 'undefined' && window.AstroEventsService &&
+        typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+      var enriched = window.AstroEventsService.getEnrichedSkyData({ lat: lat, lon: lon });
+      if (enriched && enriched.moon) {
+        livePositions.moon = { ra: enriched.moon.ra || 0, dec: enriched.moon.dec || 0 };
+      }
+      if (enriched && enriched.sun) {
+        livePositions.sun = { ra: enriched.sun.ra || 0, dec: enriched.sun.dec || 0 };
+      }
+    }
+  } catch (_) {}
+  if (!livePositions.sun || !livePositions.moon) {
+    try {
+      if (typeof window !== 'undefined' && window.ObservationMath &&
+          typeof window.ObservationMath.getSolarSystemPositions === 'function') {
+        var positions = window.ObservationMath.getSolarSystemPositions(utcTimestamp, lat, lon);
+        for (var pi = 0; pi < positions.length; pi++) {
+          var p = positions[pi];
+          if (p.type === 'sun' && !livePositions.sun) livePositions.sun = { ra: p.ra, dec: p.dec };
+          if (p.type === 'moon' && !livePositions.moon) livePositions.moon = { ra: p.ra, dec: p.dec };
+        }
+      }
+    } catch (_) {}
+  }
+  for (var i = 0; i < solarSystem.length; i++) {
+    var obj = solarSystem[i];
+    var ra = obj.ra;
+    var dec = obj.dec;
+    if (obj.type === 'sun' && livePositions.sun) { ra = livePositions.sun.ra; dec = livePositions.sun.dec; }
+    if (obj.type === 'moon' && livePositions.moon) { ra = livePositions.moon.ra; dec = livePositions.moon.dec; }
+    var hourAngle = (lst - ra + 24) % 24;
     if (hourAngle > 12) hourAngle -= 24;
     var altitude = Math.asin(
-      Math.sin(observerLat * Math.PI / 180) * Math.sin(p.dec * Math.PI / 180)
-      + Math.cos(observerLat * Math.PI / 180) * Math.cos(p.dec * Math.PI / 180) * Math.cos(hourAngle * 15 * Math.PI / 180)
+      Math.sin(observerLat * Math.PI / 180) * Math.sin(dec * Math.PI / 180)
+      + Math.cos(observerLat * Math.PI / 180) * Math.cos(dec * Math.PI / 180) * Math.cos(hourAngle * 15 * Math.PI / 180)
     ) * 180 / Math.PI;
     if (altitude >= 10) {
-      result.push({ name: p.name, type: 'planet', icon: p.icon, altitude: Math.round(altitude), nakedEye: ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'].indexOf(p.name) >= 0 });
+      result.push({ name: obj.name, type: obj.type, icon: obj.icon, altitude: Math.round(altitude), nakedEye: ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'].indexOf(obj.name) >= 0 || obj.type === 'sun' || obj.type === 'moon' });
     }
   }
   return result.sort(function (a, b) { return b.altitude - a.altitude; });
@@ -987,8 +1057,8 @@ function _celestialPanelBuildBodyHtml(props) {
   visiblePlanets.forEach(function (planet) {
     events.push({
       name: planet.name,
-      type: 'planet',
-      planet: true,
+      type: planet.type,
+      planet: planet.type === 'planet',
       icon: planet.icon,
       altitude: planet.altitude,
       nakedEye: planet.nakedEye,
@@ -1680,13 +1750,14 @@ function celestialPanelMount(slotEl, props) {
       event.stopPropagation();
       var detailHtml = '<div class="cel-solar-detail-panel">'
         + '<div class="cel-solar-context-detail-head">'
-        +   '<span class="cel-solar-context-detail-head-ico" aria-hidden="true">🪐</span>'
+        +   '<span class="cel-solar-context-detail-head-ico" aria-hidden="true">🔭</span>'
         +   '<div class="cel-solar-context-detail-head-txt">'
-        +     '<div class="cel-solar-context-detail-title">' + S.t('panel.celestial.planetVisibility', 'Planet visibility') + '</div>'
-        +     '<div class="cel-solar-context-detail-sub">' + S.t('panel.celestial.planetsVisible', '{n} planets currently well placed').replace('{n}', visiblePlanets.length) + '</div>'
+        +     '<div class="cel-solar-context-detail-title">' + S.t('panel.celestial.planetVisibility', 'Major Solar System Objects visibility') + '</div>'
+        +     '<div class="cel-solar-context-detail-sub">' + S.t('panel.celestial.planetsVisible', '{n} major solar system objects currently well placed').replace('{n}', visiblePlanets.length) + '</div>'
         +   '</div>'
         + '</div>'
         + (visiblePlanets.length ? visiblePlanets.map(function (planet) {
+          var typeLabel = planet.type === 'sun' ? 'Sun' : (planet.type === 'moon' ? 'Moon' : (planet.type === 'planet' ? 'Planet' : planet.type));
           return '<div class="cel-planet-visibility-row">'
             + '<span class="cel-planet-visibility-icon" aria-hidden="true">' + _escCele(planet.icon) + '</span>'
             + '<div class="cel-planet-visibility-main">'
@@ -1696,12 +1767,12 @@ function celestialPanelMount(slotEl, props) {
             + '<span class="cel-planet-visibility-alt" title="' + S.t('panel.celestial.altitude', 'Altitude {n}°').replace('{n}', planet.altitude) + '"><span aria-hidden="true">⬆</span> ' + planet.altitude + '°</span>'
             + '<button type="button" class="cel-planet-inspect-btn" data-planet-name="' + _escCele(planet.name) + '"><span aria-hidden="true">🔍</span> ' + S.t('panel.celestial.inspect', 'Inspect') + '</button>'
             + '</div>';
-        }).join('') : '<div class="cel-planet-visibility-empty">' + S.t('panel.celestial.noPlanetsVisible', 'No planets are currently well placed.') + '</div>')
+        }).join('') : '<div class="cel-planet-visibility-empty">' + S.t('panel.celestial.noPlanetsVisible', 'No major solar system objects are currently well placed.') + '</div>')
         + '</div>';
       if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
         window.globalRightInspector.openSubPanel('celestial-planet-visibility', {
-          title: S.t('panel.celestial.planetVisibility', 'Planet visibility'),
-          icon: '🪐',
+          title: S.t('panel.celestial.planetVisibility', 'Major Solar System Objects visibility'),
+          icon: '🔭',
           props: { html: detailHtml }
         });
         var detailPanel = document.querySelector('[data-subpanel="celestial-planet-visibility"]');
@@ -1711,7 +1782,7 @@ function celestialPanelMount(slotEl, props) {
               inspectEvent.stopPropagation();
               var name = button.getAttribute('data-planet-name');
               var selected = visiblePlanets.filter(function (planet) { return planet.name === name; })[0];
-              if (selected) _openCelestialEventDetail(Object.assign({}, selected, { type: 'planet' }));
+              if (selected) _openCelestialEventDetail(Object.assign({}, selected, { type: selected.type }));
             });
           });
         }

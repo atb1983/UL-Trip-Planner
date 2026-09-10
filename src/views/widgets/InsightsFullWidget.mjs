@@ -476,6 +476,19 @@
       }
     }
 
+    // ── Stale-trip guard (user request): when the active trip's planned
+    // window has passed, the windowed payload is empty — surface a single
+    // stale advisory instead of falling back to today's weather.
+    if (wData && wData.outOfRange) {
+      advisories.push({
+        icon: '⏰',
+        title: _t('widget.insights.stale.title', 'Trip window has passed'),
+        sub: _t('widget.insights.stale.sub', 'Insights are from the original trip window.'),
+        severity: 'low',
+        isStale: true
+      });
+    }
+
     // ── Lunar-based advisories (real data) ──────────────────────────
     if (lunar && lunar.illumination != null) {
       var illum = lunar.illumination;

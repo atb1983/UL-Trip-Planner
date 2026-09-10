@@ -264,7 +264,21 @@
     var current = _pitchConditionsFromCurrent(wx && wx.current);
     var locName = (draft && draft.origin) || 'Current Location';
 
-    if (!current) {
+    var isOverdue = false;
+    try {
+      if (typeof window !== 'undefined' && window.atActiveTripOverdue && window.atReadTripDraft) {
+        var _draft = draft || window.atReadTripDraft();
+        if (_draft && _draft.startDate && typeof _draft.durationDays === 'number') {
+          var _startMs = new Date(_draft.startDate).getTime();
+          if (!isNaN(_startMs)) {
+            var _dur = Math.max(1, Math.round(_draft.durationDays) || 1);
+            isOverdue = Date.now() > _startMs + _dur * 86400000;
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (!current || isOverdue) {
       return {
         draft: draft,
         windDeg: null,
@@ -282,7 +296,8 @@
         optimalHeading: null,
         advice: null,
         hasWeather: false,
-        weather: wx
+        weather: wx,
+        outOfRange: !!isOverdue
       };
     }
 
@@ -549,7 +564,10 @@
   // orientation slider strip below — user request: placed to the right of
   // .pg-slider-strip.pg-drawer-orient, next to the heading it aligns).
   function _renderWindBar(d) {
-    var speedColor = d.windSpeed > 25 ? 'var(--critical, #ef4444)' : d.windSpeed > 15 ? 'var(--warning, #f59e0b)' : 'var(--success, #10b981)';
+    var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
+    var speedColor = _WG.windColor
+      ? 'var(--' + (_WG.windGrade && _WG.windGrade(d.windSpeed) === 'wx-calm' ? 'success' : _WG.windGrade && _WG.windGrade(d.windSpeed) === 'wx-moderate' ? 'warning' : 'critical') + ', ' + _WG.windColor(d.windSpeed) + ')'
+      : (d.windSpeed > 25 ? 'var(--critical, #ef4444)' : d.windSpeed > 15 ? 'var(--warning, #f59e0b)' : 'var(--success, #10b981)');
     return '' +
       '<div class="pg-drawer-windbar">' +
         '<div class="pg-drawer-windbar-left">' +
@@ -970,8 +988,9 @@
     var demoReason = d.hasWeather === false ? _demoReason(d.weather) : null;
 
     if (d.hasWeather !== true) {
-      var emptyTitle = _t('widget.pitch.noData.title', 'Live pitch conditions unavailable');
-      var emptyBody = _t('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.');
+      var isOverdue = d.outOfRange === true;
+      var emptyTitle = isOverdue ? _t('widget.pitch.stale.title', 'Pitch unavailable — trip window has passed') : _t('widget.pitch.noData.title', 'Live pitch conditions unavailable');
+      var emptyBody = isOverdue ? _t('widget.pitch.stale.body', 'Forecast data is from the original trip window.') : _t('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.');
       var emptyCta = demoReason === 'api-key'
         ? '<button type="button" class="pg-demo-action" data-wf-demo-action="apikeys">' + _t('widget.pitch.demo.action.apiKey', 'Add API key') + '</button>'
         : '';

@@ -487,6 +487,16 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell .val.warm { color:#fbbf24; }' +
     '.atf-cond-cell .val.cold { color:#7dd3fc; }' +
     '.atf-cond-cell .val.freezing { color:#93c5fd; }' +
+    // Wind severity grading — same thresholds as inspector.mjs windColor.
+    '.atf-cond-cell .val.wx-calm { color:#6ee7b7; }' +
+    '.atf-cond-cell .val.wx-moderate { color:#fcd34d; }' +
+    '.atf-cond-cell .val.wx-strong { color:#fb923c; }' +
+    '.atf-cond-cell .val.wx-extreme { color:#f87171; }' +
+    // Rain probability grading — same thresholds as inspector.mjs rainColor.
+    '.atf-cond-cell .val.wx-low { color:#93c5fd; }' +
+    '.atf-cond-cell .val.wx-possible { color:#60a5fa; }' +
+    '.atf-cond-cell .val.wx-likely { color:#38bdf8; }' +
+    '.atf-cond-cell .val.wx-heavy { color:#2563eb; }' +
     '.atf-cond-note { margin-top:8px; padding:7px 10px; border-radius:8px; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #94a3b8); background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.22); }' +
 
     // Live Conditions enrichment (user request 2026-09): a sun strip
@@ -1073,18 +1083,37 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
     // use (freezing/cold/mild/warm/hot via window.forecastTempGrade), so a
     // 35°C day never reads "cold": each cell is graded by its own
     // temperature, not by position. 'mild' maps to no class (neutral).
+    var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
     var atfTempGrade = function (t) {
       if (typeof t !== 'number' || !isFinite(t)) return '';
       try {
-        var g = (typeof window !== 'undefined' && typeof window.forecastTempGrade === 'function')
-          ? window.forecastTempGrade(t)
-          : null;
+        var g = _WG.tempGrade ? _WG.tempGrade(t)
+          : (typeof window.forecastTempGrade === 'function' ? window.forecastTempGrade(t) : null);
         if (!g) return '';
         return g === 'mild' ? '' : g;
       } catch (_) { return ''; }
     };
+    // Wind/rain severity grading — delegates to the canonical WeatherGrades module.
+    var atfWindGrade = function (w) {
+      if (_WG.windGrade) return _WG.windGrade(w);
+      if (typeof w !== 'number' || !isFinite(w)) return '';
+      if (w < 12) return 'wx-calm';
+      if (w < 25) return 'wx-moderate';
+      if (w < 40) return 'wx-strong';
+      return 'wx-extreme';
+    };
+    var atfRainGrade = function (r) {
+      if (_WG.rainGrade) return _WG.rainGrade(r);
+      if (typeof r !== 'number' || !isFinite(r)) return '';
+      if (r <= 10) return 'wx-low';
+      if (r < 30) return 'wx-possible';
+      if (r < 60) return 'wx-likely';
+      return 'wx-heavy';
+    };
     var hiGrade = atfTempGrade(hi);
     var loGrade = atfTempGrade(lo);
+    var windGrade = atfWindGrade(windVal);
+    var rainGrade = atfRainGrade(rainVal);
 
     var titleKey, titleFb;
     if (live) { titleKey = 'widget.activeTrip.conditions.liveTitle'; titleFb = 'Live Conditions'; }
@@ -1116,8 +1145,8 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
     html += '<div class="atf-cond-grid">'
       + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', hiGrade)
       + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', loGrade)
-      + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h')
-      + cell(rainVal, 'widget.activeTrip.conditions.rain', 'Rain', '%')
+      + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h', windGrade)
+      + cell(rainVal, 'widget.activeTrip.conditions.rain', 'Rain', '%', rainGrade)
     + '</div>';
     // Live enrichment (user request 2026-09): sun times + a live remaining-
     // daylight countdown, a mini hourly strip over the trip's remaining

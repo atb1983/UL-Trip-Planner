@@ -354,6 +354,165 @@ export const AstroEventsService = {
   _cacheKey: "ASTRO_EVENTS_CACHE_V3",
 
   /**
+   * Return sun/moon times for the current location and date.
+   * Reads from enrichedSky (IPGeolocation astronomy) when available,
+   * otherwise falls back to localStorage cached values.
+   *
+   * @param {Object} [locationInfo] - Optional location { name, lat, lon }
+    * @returns {{ sunrise, sunset, goldenHour, moonPhase, moonIllum, moonrise, moonset, dayLength, sunDistance, moonAngle, moonParallacticAngle } | null}
+   */
+  getSunTimes(locationInfo) {
+    var result = {
+      sunrise: null,
+      sunset: null,
+      goldenHour: null,
+      moonPhase: null,
+      moonIllum: null,
+      moonrise: null,
+      moonset: null,
+      dayLength: null,
+      sunDistance: null,
+      moonAngle: null,
+      moonParallacticAngle: null
+    };
+
+    // Source 1: enrichedSky from IPGeolocation astronomy API.
+    try {
+      var enriched = this.getEnrichedSkyData(locationInfo);
+      if (enriched) {
+        if (enriched.morning && enriched.morning.golden_hour_begin) {
+          result.goldenHour = enriched.morning.golden_hour_begin;
+        }
+        if (enriched.moon) {
+          result.moonPhase = enriched.moon.phase;
+          result.moonIllum = enriched.moon.illumination;
+        }
+        if (enriched.dayLength) result.dayLength = enriched.dayLength;
+        if (enriched.sunDistance) result.sunDistance = enriched.sunDistance;
+        if (enriched.moonAngle) result.moonAngle = enriched.moonAngle;
+        if (enriched.moonParallacticAngle) result.moonParallacticAngle = enriched.moonParallacticAngle;
+      }
+    } catch (_) {}
+
+    // Source 2: localStorage fallback (legacy td_astro_events_v3 format).
+    // Also reads the expanded enrichedSky fields persisted by
+    // _persistEnrichedSkyToStorage so consumers get the same data whether
+    // they read through the service cache or localStorage directly.
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_astro_events_v3');
+      if (raw) {
+        var data = JSON.parse(raw);
+        if (data) {
+          if (!result.sunrise && data.sunrise) result.sunrise = data.sunrise;
+          if (!result.sunset && data.sunset) result.sunset = data.sunset;
+          if (!result.goldenHour && data.goldenHour) result.goldenHour = data.goldenHour;
+          if (!result.moonPhase && data.moonPhase) result.moonPhase = data.moonPhase;
+          if (!result.moonIllum && data.moonIllum) result.moonIllum = data.moonIllum;
+          if (!result.moonrise && data.moonrise) result.moonrise = data.moonrise;
+          if (!result.moonset && data.moonset) result.moonset = data.moonset;
+          if (data.dayLength) result.dayLength = data.dayLength;
+          if (data.sunDistance) result.sunDistance = data.sunDistance;
+          if (data.moonAngle) result.moonAngle = data.moonAngle;
+          if (data.moonParallacticAngle) result.moonParallacticAngle = data.moonParallacticAngle;
+        }
+      }
+    } catch (_) {}
+
+    // Return null if nothing was found.
+    if (!result.sunrise && !result.sunset && !result.goldenHour && !result.moonPhase && !result.dayLength && !result.sunDistance) {
+      return null;
+    }
+    return result;
+  },
+
+  /**
+   * Parse the raw IPGeolocation Astronomy API payload into the normalized
+   * `enrichedSky` shape consumed by widgets, panels, and SkyDataService.
+   *
+   * This is the single source of truth for enrichedSky field selection:
+   * every field from the API response that we want to preserve is mapped
+   * here, not inline in `fetchEvents()`. Adding a new field requires only
+   * one touch in this table.
+   *
+   * @param {Object} ipgData - Raw JSON from IPGeolocation /astronomy
+    * @param {string} searchSource - Location string used for the request
+    * @param {string} dateStr - Date string YYYY-MM-DD for the observation
+    * @param {number|null} lat - Observer latitude
+    * @param {number|null} lon - Observer longitude
+    * @param {Object} weather - Resolved weather context { cloudCoverPct, humidityPct }
+    * @param {number} bortleClass - Estimated Bortle light-pollution class
+    * @returns {{ date, location, lat, lon, sunAltitude, sunAzimuth, solarNoon,
+    *   dayLength, sunDistance, sunStatus, moonStatus, moonParallacticAngle,
+    *   moonAngle, midnight, twilight, morning, evening, moon, night, conditions }}
+    */
+  _parseAstronomyPayload(ipgData, searchSource, dateStr, lat, lon, weather, bortleClass) {
+    const moonIllum = typeof ipgData.moon_illumination === 'number' ? ipgData.moon_illumination : 0;
+    const moonAlt = typeof ipgData.moon_altitude === 'number' ? ipgData.moon_altitude : 0;
+    return {
+      date: dateStr,
+      location: searchSource,
+      lat: lat,
+      lon: lon,
+      sunAltitude: typeof ipgData.sun_altitude === 'number' ? ipgData.sun_altitude : null,
+      sunAzimuth: typeof ipgData.sun_azimuth === 'number' ? ipgData.sun_azimuth : null,
+      solarNoon: ipgData.solar_noon || null,
+      dayLength: ipgData.day_length || null,
+      sunDistance: ipgData.sun_distance || null,
+      sunStatus: ipgData.sun_status || null,
+      moonStatus: ipgData.moon_status || null,
+      moonParallacticAngle: ipgData.moon_parallactic_angle || null,
+      moonAngle: ipgData.moon_angle || null,
+      midnight: ipgData.midnight || null,
+      twilight: {
+        astronomical: ipgData.twilight?.astronomical || null,
+        nautical: ipgData.twilight?.nautical || null,
+        civil: ipgData.twilight?.civil || null
+      },
+      morning: {
+        astronomicalTwilightBegin: ipgData.morning?.astronomical_twilight_begin || null,
+        astronomicalTwilightEnd: ipgData.morning?.astronomical_twilight_end || null,
+        nauticalTwilightBegin: ipgData.morning?.nautical_twilight_begin || null,
+        nauticalTwilightEnd: ipgData.morning?.nautical_twilight_end || null,
+        civilTwilightBegin: ipgData.morning?.civil_twilight_begin || null,
+        civilTwilightEnd: ipgData.morning?.civil_twilight_end || null,
+        blueHourBegin: ipgData.morning?.blue_hour_begin || null,
+        blueHourEnd: ipgData.morning?.blue_hour_end || null,
+        goldenHourBegin: ipgData.morning?.golden_hour_begin || null,
+        goldenHourEnd: ipgData.morning?.golden_hour_end || null
+      },
+      evening: {
+        astronomicalTwilightBegin: ipgData.evening?.astronomical_twilight_begin || null,
+        astronomicalTwilightEnd: ipgData.evening?.astronomical_twilight_end || null,
+        nauticalTwilightBegin: ipgData.evening?.nautical_twilight_begin || null,
+        nauticalTwilightEnd: ipgData.evening?.nautical_twilight_end || null,
+        civilTwilightBegin: ipgData.evening?.civil_twilight_begin || null,
+        civilTwilightEnd: ipgData.evening?.civil_twilight_end || null,
+        blueHourBegin: ipgData.evening?.blue_hour_begin || null,
+        blueHourEnd: ipgData.evening?.blue_hour_end || null,
+        goldenHourBegin: ipgData.evening?.golden_hour_begin || null,
+        goldenHourEnd: ipgData.evening?.golden_hour_end || null
+      },
+      moon: {
+        altitude: moonAlt,
+        azimuth: typeof ipgData.moon_azimuth === 'number' ? ipgData.moon_azimuth : null,
+        distance: typeof ipgData.moon_distance === 'number' ? ipgData.moon_distance : null,
+        phase: ipgData.moon_phase || null,
+        illumination: moonIllum
+      },
+      night: {
+        start: ipgData.night_start || null,
+        end: ipgData.night_end || null,
+        isNight: typeof ipgData.is_night === 'boolean' ? ipgData.is_night : null
+      },
+      conditions: {
+        cloudCoverPct: (typeof weather.cloudCoverPct === 'number') ? weather.cloudCoverPct : null,
+        humidityPct: (typeof weather.humidityPct === 'number') ? weather.humidityPct : null,
+        bortleClass: bortleClass
+      }
+    };
+  },
+
+  /**
    * Fetches astronomical events for a given location and date range.
    * @param {string} location - The location (e.g., "London" or "lat,lon").
    * @param {Date} startDate - The start date for the event search.
@@ -481,43 +640,10 @@ export const AstroEventsService = {
             apiEvents.push({ name: `Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
           }
 
-          // Build enriched sky payload for the Observation Planner.
           const weather = fetchWeatherForLocation(lat, lon);
           const bortleClass = estimateBortleClass(lat, lon);
-          const moonIllum = typeof ipgData.moon_illumination === 'number' ? ipgData.moon_illumination : 0;
-          const moonAlt = typeof ipgData.moon_altitude === 'number' ? ipgData.moon_altitude : 0;
-
-          enrichedSky = {
-            date: startStr,
-            location: searchSource,
-            lat: lat,
-            lon: lon,
-            sunAltitude: typeof ipgData.sun_altitude === 'number' ? ipgData.sun_altitude : null,
-            sunAzimuth: typeof ipgData.sun_azimuth === 'number' ? ipgData.sun_azimuth : null,
-            solarNoon: ipgData.solar_noon || null,
-            twilight: {
-              astronomical: ipgData.twilight?.astronomical || null,
-              nautical: ipgData.twilight?.nautical || null,
-              civil: ipgData.twilight?.civil || null
-            },
-            moon: {
-              altitude: moonAlt,
-              azimuth: typeof ipgData.moon_azimuth === 'number' ? ipgData.moon_azimuth : null,
-              distance: typeof ipgData.moon_distance === 'number' ? ipgData.moon_distance : null,
-              phase: ipgData.moon_phase || null,
-              illumination: moonIllum
-            },
-            night: {
-              start: ipgData.night_start || null,
-              end: ipgData.night_end || null,
-              isNight: typeof ipgData.is_night === 'boolean' ? ipgData.is_night : null
-            },
-            conditions: {
-              cloudCoverPct: weather.cloudCoverPct,
-              humidityPct: weather.humidityPct,
-              bortleClass: bortleClass
-            }
-          };
+          enrichedSky = this._parseAstronomyPayload(ipgData, searchSource, startStr, lat, lon, weather, bortleClass);
+          try { this._persistEnrichedSkyToStorage(enrichedSky); } catch (_) {}
         }
       } catch (e) {
         console.error("IPGeolocation API Fetch Failed:", e);
@@ -580,6 +706,48 @@ export const AstroEventsService = {
   },
 
   /**
+   * Compute golden-hour and blue-hour durations from an enrichedSky payload.
+   *
+   * The IPGeolocation Astronomy API returns morning/evening golden-hour and
+   * blue-hour begin/end timestamps. These helpers convert those into minute
+   * durations so widgets can display "Golden hour: 28 min" without doing
+   * their own date math.
+   *
+   * @param {Object} enrichedSky - The enrichedSky payload from fetchEvents()
+   * @returns {{ goldenHours: { morningMinutes: number, eveningMinutes: number }, blueHours: { morningMinutes: number, eveningMinutes: number } }}
+   */
+  computeHourDurations(enrichedSky) {
+    if (!enrichedSky) {
+      return {
+        goldenHours: { morningMinutes: 0, eveningMinutes: 0 },
+        blueHours: { morningMinutes: 0, eveningMinutes: 0 }
+      };
+    }
+
+    function minutesBetween(begin, end) {
+      if (!begin || !end) return 0;
+      var b = new Date(begin);
+      var e = new Date(end);
+      if (isNaN(b.getTime()) || isNaN(e.getTime())) return 0;
+      return Math.max(0, Math.round((e - b) / 60000));
+    }
+
+    var morning = enrichedSky.morning || {};
+    var evening = enrichedSky.evening || {};
+
+    return {
+      goldenHours: {
+        morningMinutes: minutesBetween(morning.golden_hour_begin, morning.golden_hour_end),
+        eveningMinutes: minutesBetween(evening.golden_hour_begin, evening.golden_hour_end)
+      },
+      blueHours: {
+        morningMinutes: minutesBetween(morning.blue_hour_begin, morning.blue_hour_end),
+        eveningMinutes: minutesBetween(evening.blue_hour_begin, evening.blue_hour_end)
+      }
+    };
+  },
+
+  /**
    * Return the most recent enriched sky payload from cache, if available.
    * Returns null when no IPGeolocation astronomy payload has been fetched
    * yet or the cache has expired.
@@ -597,6 +765,36 @@ export const AstroEventsService = {
       const parsed = JSON.parse(cached);
       return parsed.enrichedSky || null;
     } catch (_) { return null; }
+  },
+
+  /**
+   * Persist enrichedSky into localStorage td_astro_events_v3 so consumers
+   * that read the legacy key (CelestialOutlookPanel, SkyDataService) see
+   * the same expanded data set without depending on the in-memory cache.
+   *
+   * Merges with any existing localStorage payload — never clobbers fields
+   * that only exist in the legacy format.
+   */
+  _persistEnrichedSkyToStorage(enrichedSky) {
+    if (!enrichedSky || typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      var raw = window.localStorage.getItem('td_astro_events_v3');
+      var existing = raw ? JSON.parse(raw) : {};
+      if (!existing || typeof existing !== 'object') existing = {};
+      var merged = Object.assign({}, existing, {
+        enrichedSky: enrichedSky,
+        dayLength: enrichedSky.dayLength || existing.dayLength || null,
+        sunDistance: enrichedSky.sunDistance || existing.sunDistance || null,
+        sunStatus: enrichedSky.sunStatus || existing.sunStatus || null,
+        moonStatus: enrichedSky.moonStatus || existing.moonStatus || null,
+        moonParallacticAngle: enrichedSky.moonParallacticAngle || existing.moonParallacticAngle || null,
+        moonAngle: enrichedSky.moonAngle || existing.moonAngle || null,
+        midnight: enrichedSky.midnight || existing.midnight || null,
+        morning: enrichedSky.morning || existing.morning || {},
+        evening: enrichedSky.evening || existing.evening || {}
+      });
+      window.localStorage.setItem('td_astro_events_v3', JSON.stringify(merged));
+    } catch (_) {}
   }
 };
 
