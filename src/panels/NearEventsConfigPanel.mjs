@@ -25,6 +25,7 @@ var _NEAR_EVENTS_CATEGORIES = [
   { key: 'eclipse', titleKey: 'widget.nearEvents.cat.eclipse', title: 'Eclipses',           icon: '🌑', descKey: 'widget.nearEvents.cat.eclipseDesc', desc: 'Solar and lunar eclipses.' },
   { key: 'planet',  titleKey: 'widget.nearEvents.cat.planet',  title: 'Major Solar System Objects',  icon: '🪐', descKey: 'widget.nearEvents.cat.planetDesc',  desc: 'Sun, Moon, planets — positions and visibility.' },
   { key: 'neo',     titleKey: 'widget.nearEvents.cat.neo',     title: 'NEO Approaches',     icon: '☄️', descKey: 'widget.nearEvents.cat.neoDesc',     desc: 'Near-Earth object flybys.' },
+  { key: 'satellite', titleKey: 'widget.nearEvents.cat.satellite', title: 'Satellites',   icon: '🛰️', descKey: 'widget.nearEvents.cat.satelliteDesc', desc: 'Starlink re-entries and passes.' },
   { key: 'season',  titleKey: 'widget.nearEvents.cat.season',  title: 'Seasons & Solstices', icon: '🍂', descKey: 'widget.nearEvents.cat.seasonDesc', desc: 'Equinoxes, solstices and seasonal markers.' }
 ];
 

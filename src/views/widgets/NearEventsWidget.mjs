@@ -513,6 +513,53 @@
     return CATEGORY_PRIORITY[type] != null ? CATEGORY_PRIORITY[type] : 99;
   }
 
+  /**
+   * Compact inline SVG altitude curve for a major solar-system object
+   * (planet/sun/moon) over tonight. Uses ObservationMath.
+   * getPlanetAltitudeCurve (local low-precision astronomy — no API key).
+   * Returns '' when the curve can't be computed or the body is a deep-sky
+   * catalog object (curves are only meaningful for the Sun/Moon/planets).
+   */
+  function _planetCurveHtml(ob, fetchLoc) {
+    try {
+      if (!ob || (ob.type !== 'sun' && ob.type !== 'moon' && ob.type !== 'planet')) return '';
+      if (typeof window === 'undefined' || !window.ObservationMath ||
+          typeof window.ObservationMath.getPlanetAltitudeCurve !== 'function') return '';
+      var lat = Number(fetchLoc.lat);
+      var lon = Number(fetchLoc.lon);
+      if (!isFinite(lat) || !isFinite(lon)) return '';
+      var curve = window.ObservationMath.getPlanetAltitudeCurve(ob.name, lat, lon, new Date());
+      if (!curve || !curve.points || curve.points.length < 2) return '';
+      var W = 96, H = 26, pad = 2;
+      var alts = [];
+      for (var i = 0; i < curve.points.length; i++) alts.push(curve.points[i].alt);
+      var min = Math.min.apply(null, alts), max = Math.max.apply(null, alts);
+      if (max - min < 2) { min -= 5; max += 5; }
+      var span = (max - min) || 1;
+      var pts = [];
+      var steps = Math.max(2, Math.min(curve.points.length - 1, 48));
+      for (var s = 0; s <= steps; s++) {
+        var idx = Math.round(s * (curve.points.length - 1) / steps);
+        var x = pad + (s / steps) * (W - 2 * pad);
+        var y = H - pad - ((curve.points[idx].alt - min) / span) * (H - 2 * pad);
+        pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+      }
+      var horizonY = H - pad - ((0 - min) / span) * (H - 2 * pad);
+      var peakLabel = '▲' + Math.round(curve.maxAlt) + '°';
+      var sunBg = 'rgba(59,130,246,0.16)';
+      return '<div class="ne-planet-curve" title="' + _esc(ob.name + ' tonight · peak ' + curve.maxAlt + '°') + '" aria-label="' + _esc(ob.name + ' altitude curve, peak ' + curve.maxAlt + '°') + '" role="img">'
+        + '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">'
+        +   '<line x1="0" y1="' + horizonY.toFixed(1) + '" x2="' + W + '" y2="' + horizonY.toFixed(1) + '" stroke="rgba(255,255,255,0.25)" stroke-width="1" stroke-dasharray="3 3"/>'
+        +   '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>'
+        +   '<circle cx="' + pts[pts.length - 1].split(',')[0] + '" cy="' + pts[pts.length - 1].split(',')[1] + '" r="2" fill="#38bdf8"/>'
+        + '</svg>'
+        + '<span class="ne-planet-curve-peak">' + peakLabel + '</span>'
+        + '</div>';
+    } catch (_) {
+      return '';
+    }
+  }
+
   function _renderObservationTargets(slotEl, fetchLoc, preset, mode) {
     if (!slotEl) return;
     var obsSectionEl = slotEl.querySelector('[data-bind="ne-obs-section"]');
@@ -591,6 +638,7 @@
                 '</div>' +
                 '<span style="font-size:7px;font-weight:800;color:var(--text-secondary,#94a3b8);">' + score + '%</span>' +
               '</div>' +
+              (_planetCurveHtml(ob, fetchLoc) ? '<div style="margin-top:3px;">' + _planetCurveHtml(ob, fetchLoc) + '</div>' : '') +
             '</div>' +
             '<button class="ne-obs-trigger" type="button" data-target="' + _esc(ob.displayName || ob.name) + '" data-lat="' + _esc(String(fetchLoc.lat)) + '" data-lon="' + _esc(String(fetchLoc.lon)) + '">Open ▾</button>' +
             '<div class="ne-obs-popover">' +

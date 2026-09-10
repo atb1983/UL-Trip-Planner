@@ -999,6 +999,157 @@ function _celestialVisiblePlanets(lat, lon, date, elevation) {
   return result.sort(function (a, b) { return b.altitude - a.altitude; });
 }
 
+/**
+ * Deep-sky "Visible Tonight" candidates for the full view.
+ * Uses ObservationCatalog.buildDeepSkyEntries + ObservationMath.
+ * computeDeepSkyVisibility (alt ≥ 30°, airmass ≤ 2.0, moon < 50%)
+ * and returns the top ~6 well-placed objects with window info.
+ * Never throws — returns [] when the catalog/math bridge is absent.
+ */
+function _celestialPanelDeepSky(ctx, enrichedSky) {
+  var out = [];
+  try {
+    if (typeof window === 'undefined' || !window.ObservationCatalog || !window.ObservationMath) return out;
+    var lat = (typeof ctx.lat === 'number' && !isNaN(ctx.lat)) ? ctx.lat : null;
+    var lon = (typeof ctx.lon === 'number' && !isNaN(ctx.lon)) ? ctx.lon : null;
+    if (lat == null || lon == null) return out;
+    var objects = (typeof window.ObservationCatalog.getAllStaticObjects === 'function')
+      ? window.ObservationCatalog.getAllStaticObjects()
+      : (window.ObservationCatalog.DEEP_SKY || []);
+    if (!objects || !objects.length) return out;
+    var now = new Date();
+    var entries = (typeof window.ObservationCatalog.buildDeepSkyEntries === 'function')
+      ? window.ObservationCatalog.buildDeepSkyEntries(objects, lat, lon, now)
+      : objects;
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var vis = null;
+      if (typeof window.ObservationMath.computeDeepSkyVisibility === 'function') {
+        vis = window.ObservationMath.computeDeepSkyVisibility(entry, lat, lon, now, enrichedSky);
+      }
+      var altNow = (typeof entry.altNow === 'number') ? entry.altNow : null;
+      var bestAlt = vis && typeof vis.bestAlt === 'number' ? vis.bestAlt : (altNow != null ? Math.round(altNow * 10) / 10 : null);
+      out.push({
+        name: entry.name || entry.displayName || 'Deep-sky object',
+        type: entry.type || 'nebula',
+        magnitude: (typeof entry.magnitude === 'number') ? entry.magnitude : null,
+        constellation: entry.constellation || '',
+        altNow: altNow != null ? Math.round(altNow) : null,
+        bestAlt: bestAlt,
+        visibleTonight: !!(vis && vis.visibleTonight),
+        wellPlaced: !!(vis && vis.wellPlaced),
+        moonOk: !(vis && vis.moonOk === false),
+        advisory: vis ? vis.advisory : null,
+        moonIllumPct: vis && typeof vis.moonIllumPct === 'number' ? Math.round(vis.moonIllumPct) : null,
+        windowStart: vis ? vis.windowStart : null,
+        windowEnd: vis ? vis.windowEnd : null
+      });
+    }
+    out.sort(function (a, b) {
+      // Visible tonight first, then best altitude desc.
+      if (a.visibleTonight !== b.visibleTonight) return a.visibleTonight ? -1 : 1;
+      if (a.wellPlaced !== b.wellPlaced) return a.wellPlaced ? -1 : 1;
+      return (b.bestAlt || 0) - (a.bestAlt || 0);
+    });
+    return out.slice(0, 8);
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
+ * HTML for the deep-sky "Visible Tonight" section (full view only).
+ */
+function _celestialPanelDeepSkyHtml(ctx, enrichedSky, S) {
+  var deepSky = _celestialPanelDeepSky(ctx, enrichedSky);
+  var any = deepSky.filter(function (d) { return d.wellPlaced; });
+  if (!any.length) return '';
+  var typeIcon = function (t) {
+    if (t === 'galaxy') return '🌀';
+    if (t === 'nebula') return '🌫️';
+    if (t === 'star') return '⭐';
+    if (t === 'cluster') return '✨';
+    return '🔭';
+  };
+  var html = '<div class="cel-deepsky-section" aria-label="' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + '">'
+    + '<div class="cel-sky-title">🔭 ' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + '</div>'
+    + '<div class="cel-deepsky-grid">';
+  for (var i = 0; i < any.length; i++) {
+    var d = any[i];
+    var badge = d.visibleTonight
+      ? '<span class="cel-deepsky-badge cel-deepsky-badge-ok">✓ ' + _escCele(S.t('panel.celestial.visibleNow', 'Visible tonight')) + '</span>'
+      : (d.advisory === 'moon-bright'
+        ? '<span class="cel-deepsky-badge cel-deepsky-badge-warn">🌙 ' + _escCele(S.t('panel.celestial.moonBright', 'Moon bright — wait for new moon')) + '</span>'
+        : '');
+    var mag = (typeof d.magnitude === 'number') ? d.magnitude.toFixed(1) + ' mag' : '';
+    var alt = d.bestAlt != null ? d.bestAlt + '°' : '';
+    var meta = [d.type ? _escCele(String(d.type).charAt(0).toUpperCase() + String(d.type).slice(1)) : '', mag, alt, d.constellation ? _escCele(d.constellation) : ''].filter(Boolean).join(' · ');
+    html += '<div class="cel-deepsky-tile">'
+      + '<div class="cel-deepsky-tile-top">'
+        + '<span class="cel-deepsky-icon" aria-hidden="true">' + typeIcon(d.type) + '</span>'
+        + '<span class="cel-deepsky-name">' + _escCele(d.name) + '</span>'
+      + '</div>'
+      + '<div class="cel-deepsky-meta">' + meta + '</div>'
+      + badge
+      + '</div>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
+/**
+ * Render the Starlink fleet stats + next passes card into the panel's
+ * placeholder container (async — fired from mount()). Degrades silently
+ * to the cached snapshot or hides the card entirely when unavailable.
+ */
+function _celestialPanelStarlinkHtml(data, S) {
+  if (!data || !data.fleet) return '';
+  var fleet = data.fleet;
+  var passes = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
+  var reEntries = (data.reEntries && Array.isArray(data.reEntries)) ? data.reEntries : [];
+  var html = '<div class="cel-starlink-section" aria-label="' + _escCele(S.t('panel.celestial.starlink', 'Starlink')) + '">'
+    + '<div class="cel-sky-title">🛰️ ' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '</div>'
+    + '<div class="cel-starlink-stats">'
+      + '<div class="cel-starlink-stat"><div class="v v--accent">' + (fleet.total || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkTotal', 'Launched')) + '</div></div>'
+      + '<div class="cel-starlink-stat"><div class="v">' + (fleet.inOrbit || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkInOrbit', 'In orbit')) + '</div></div>'
+      + '<div class="cel-starlink-stat"><div class="v v--warning">' + (fleet.reEntered || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkReentered', 'Re-entered')) + '</div></div>'
+    + '</div>';
+  if (passes.length) {
+    html += '<div class="cel-starlink-passes-title">✨ ' + _escCele(S.t('panel.celestial.starlinkPasses', 'Next passes from your location')) + '</div>'
+      + '<div class="cel-starlink-passes">';
+    for (var p = 0; p < Math.min(passes.length, 4); p++) {
+      var pass = passes[p];
+      var when = '';
+      try {
+        when = new Date(pass.timeMs || pass.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch (_) { when = pass.time || ''; }
+      html += '<div class="cel-starlink-pass">'
+        + '<span class="cel-starlink-pass-name">' + _escCele(pass.name) + '</span>'
+        + '<span class="cel-starlink-pass-when">' + _escCele(when) + '</span>'
+        + '<span class="cel-starlink-pass-meta">' + _escCele(pass.maxElev + '° · ' + _celCompassDir(pass.azimuth) + ' · ' + pass.durationMin + 'min') + '</span>'
+        + '</div>';
+    }
+    html += '</div>';
+  }
+  if (reEntries.length) {
+    html += '<div class="cel-starlink-reentry-title">🔥 ' + _escCele(S.t('panel.celestial.starlinkReentry', 'Re-entries in progress')) + '</div>'
+      + '<div class="cel-starlink-reentries">';
+    for (var r = 0; r < Math.min(reEntries.length, 3); r++) {
+      html += '<div class="cel-starlink-reentry"><span>' + _escCele(reEntries[r].name) + '</span><span class="cel-starlink-reentry-meta">' + _escCele((reEntries[r].epoch || '').slice(0, 10)) + '</span></div>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+/** 16-point compass label for an azimuth in degrees. */
+function _celCompassDir(azDeg) {
+  if (azDeg == null || isNaN(azDeg)) return '';
+  var dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  return dirs[Math.round(((azDeg % 360) + 360) % 360 / 22.5) % 16];
+}
+
 function _celestialPanelBuildBodyHtml(props) {
   var S = window._sharedPanel;
   var events = _celestialPanelReadEvents();
@@ -1247,6 +1398,24 @@ function _celestialPanelBuildBodyHtml(props) {
     }
     html += '</div>';
   }
+
+  // Deep-sky "Visible Tonight" (full view): catalog objects above 30° with
+  // moon-aware recommendations. Silent no-op when the catalog/math bridges
+  // are absent or nothing is well placed.
+  html += _celestialPanelDeepSkyHtml(missionCtx, enrichedSky, S);
+
+  // Starlink fleet stats + next passes card (full view). The placeholder is
+  // filled async in mount() via window.StarlinkDataService; the cached
+  // snapshot renders here on first paint when available.
+  var starlinkCached = null;
+  try {
+    if (typeof window !== 'undefined' && window.StarlinkDataService &&
+        typeof window.StarlinkDataService.getCached === 'function') {
+      starlinkCached = window.StarlinkDataService.getCached();
+    }
+  } catch (_) {}
+  var starlinkHtml = starlinkCached ? _celestialPanelStarlinkHtml(starlinkCached, S) : '';
+  html += '<div id="cel-starlink-mount" data-starlink-rendered="' + (starlinkHtml ? '1' : '0') + '">' + starlinkHtml + '</div>';
 
   // Category Filter Chips
    html += '<div class="cel-filters">'
@@ -1708,6 +1877,27 @@ function celestialPanelMount(slotEl, props) {
       ev.stopPropagation();
       _openCelSetLoc(ev);
     });
+  }
+
+  // ── Starlink fleet card (async fill) ──────────────────────────
+  // Fills the #cel-starlink-mount placeholder with live fleet stats +
+  // passes when the server data resolves; keeps the cached snapshot render
+  // otherwise. Silent no-op when the service bridge is absent.
+  var starlinkMountEl = slotEl.querySelector('#cel-starlink-mount');
+  if (starlinkMountEl && starlinkMountEl.getAttribute('data-starlink-rendered') !== '1'
+      && typeof window !== 'undefined' && window.StarlinkDataService
+      && typeof window.StarlinkDataService.getStarlinkData === 'function') {
+    var slCtx = _resolveMissionContext();
+    if (typeof slCtx.lat === 'number' && typeof slCtx.lon === 'number') {
+      window.StarlinkDataService.getStarlinkData({ lat: slCtx.lat, lon: slCtx.lon })
+        .then(function (slData) {
+          if (!document.body.contains(slotEl) || !starlinkMountEl) return;
+          if (!slData || !slData.fleet) return;
+          starlinkMountEl.setAttribute('data-starlink-rendered', '1');
+          starlinkMountEl.innerHTML = _celestialPanelStarlinkHtml(slData, S);
+        })
+        .catch(function () { /* keep cached snapshot / empty placeholder */ });
+    }
   }
 
   function _updateCelGroupHeaders() {
