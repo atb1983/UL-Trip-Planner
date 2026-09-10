@@ -470,11 +470,13 @@ function _injectActiveTripStyles() {
 
     // Conditions card (real trailhead weather; user request 2026-09)
     '.atf-cond-now { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
-    '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +
-    '.atf-cond-temp.hot, .atf-cond-feel.hot { color:#f87171; }' +
-    '.atf-cond-temp.warm, .atf-cond-feel.warm { color:#fbbf24; }' +
-    '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#7dd3fc; }' +
-    '.atf-cond-temp.freezing, .atf-cond-feel.freezing { color:#93c5fd; }' +
+    '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +    '.atf-cond-temp.hot, .atf-cond-feel.hot { color:#f87171; }'
+    + '.atf-cond-temp.warn, .atf-cond-feel.warn { color:#fb923c; }'
+    + '.atf-cond-temp.severe, .atf-cond-feel.severe { color:#ef4444; }'
+    + '.atf-cond-temp.extreme, .atf-cond-feel.extreme { color:#dc2626; }'
+    + '.atf-cond-temp.warm, .atf-cond-feel.warm { color:#fbbf24; }'
+    + '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#7dd3fc; }'
+    + '.atf-cond-temp.freezing, .atf-cond-feel.freezing { color:#93c5fd; }' +
     '.atf-cond-copy { font-size:11.5px; color:var(--text-secondary, #94a3b8); font-weight:700; }' +
     '.atf-cond-day { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary, #64748b); white-space:nowrap; }' +
     '.atf-cond-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; }' +
@@ -482,11 +484,13 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell .lbl { font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary, #64748b); }' +
     '.atf-cond-cell .val { font-family:var(--font-mono, monospace); font-size:11.5px; font-weight:800; color:#e2e8f0; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }' +
     // Same grade palette as the designer env card (forecastTempGrade):
-    // freezing/cold → cool blues, warm → amber, hot → red, mild → neutral.
-    '.atf-cond-cell .val.hot { color:#f87171; }' +
-    '.atf-cond-cell .val.warm { color:#fbbf24; }' +
-    '.atf-cond-cell .val.cold { color:#7dd3fc; }' +
-    '.atf-cond-cell .val.freezing { color:#93c5fd; }' +
+    // freezing/cold → cool blues, warm → amber, hot → red, mild → neutral.    '.atf-cond-cell .val.hot { color:#f87171; }'
+    + '.atf-cond-cell .val.warn { color:#fb923c; }'
+    + '.atf-cond-cell .val.severe { color:#ef4444; }'
+    + '.atf-cond-cell .val.extreme { color:#dc2626; }'
+    + '.atf-cond-cell .val.warm { color:#fbbf24; }'
+    + '.atf-cond-cell .val.cold { color:#7dd3fc; }'
+    + '.atf-cond-cell .val.freezing { color:#93c5fd; }' +
     // Wind severity grading — same thresholds as inspector.mjs windColor.
     '.atf-cond-cell .val.wx-calm { color:#6ee7b7; }' +
     '.atf-cond-cell .val.wx-moderate { color:#fcd34d; }' +

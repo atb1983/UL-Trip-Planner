@@ -211,37 +211,62 @@ globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
   var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
   var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
 
-  // Update the canonical state store FIRST (the legacy tdSetState seam
-  // never existed — without this the store kept the past start and every
-  // refresh below re-rendered the 'In the past' state). batch() emits one
-  // 'change' so the mounted onChange listener also refreshes completion /
-  // summary / chips.
-  if (typeof tdStateStore !== 'undefined' && typeof tdStateStore.batch === 'function') {
-    tdStateStore.batch({ startDate: nowIso, startTime: timeStr, startSource: 'now' });
-  }
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      var draftKey = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
-      var r = window.localStorage.getItem(draftKey);
-      var dObj = r ? JSON.parse(r) : {};
-      dObj.startDate = nowIso;
-      dObj.startTime = timeStr;
-      dObj.startSource = 'now';
-      window.localStorage.setItem(draftKey, JSON.stringify(dObj));
-    } catch (_) {}
-  }
-  var cEl = canvasEl || (typeof document !== 'undefined' ? document.getElementById('shell-canvas') : null);
-  if (cEl) {
-    if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(cEl);
-    if (typeof tdRefreshRangePillLabel === 'function') tdRefreshRangePillLabel(cEl);
-    if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(cEl);
-    if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(cEl);
-  }
-  if (typeof window !== 'undefined') {
-    var toastFn = (typeof window.globalShowToast === 'function')
-      ? window.globalShowToast
-      : (typeof window.showToast === 'function' ? window.showToast : null);
-    if (toastFn) toastFn('Start time set to ' + timeStr, 'success');
+  var applyNow = function () {
+    // Update the canonical state store FIRST (the legacy tdSetState seam
+    // never existed — without this the store kept the past start and every
+    // refresh below re-rendered the 'In the past' state). batch() emits one
+    // 'change' so the mounted onChange listener also refreshes completion /
+    // summary / chips.
+    if (typeof tdStateStore !== 'undefined' && typeof tdStateStore.batch === 'function') {
+      tdStateStore.batch({ startDate: nowIso, startTime: timeStr, startSource: 'now' });
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var draftKey = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+        var r = window.localStorage.getItem(draftKey);
+        var dObj = r ? JSON.parse(r) : {};
+        dObj.startDate = nowIso;
+        dObj.startTime = timeStr;
+        dObj.startSource = 'now';
+        window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+      } catch (_) {}
+    }
+    var cEl = canvasEl || (typeof document !== 'undefined' ? document.getElementById('shell-canvas') : null);
+    if (cEl) {
+      if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(cEl);
+      if (typeof tdRefreshRangePillLabel === 'function') tdRefreshRangePillLabel(cEl);
+      if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(cEl);
+      if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(cEl);
+    }
+    if (typeof window !== 'undefined') {
+      var toastFn = (typeof window.globalShowToast === 'function')
+        ? window.globalShowToast
+        : (typeof window.showToast === 'function' ? window.showToast : null);
+      if (toastFn) toastFn('Start time set to ' + timeStr, 'success');
+    }
+  };
+
+  // Same shared compare dialog as the conditions-sidebar apply pills
+  // (user request): every Fix / adjust-times action shows the identical
+  // "Your start vs Now" information before the trip start changes.
+  if (typeof window !== 'undefined' && typeof window.tdShowTimeChangeConfirm === 'function') {
+    var state = tdGetState();
+    var curStart = (state && state.startDate)
+      ? ((typeof tdFormatDateSmart === 'function') ? tdFormatDateSmart(state.startDate) : state.startDate)
+      : '';
+    window.tdShowTimeChangeConfirm({
+      title: tdResolveBadgeText('designer.env.confirmFixNowTitle', 'Start trip now?'),
+      rows: [
+        { label: tdResolveBadgeText('designer.env.compareYourStart', 'Your start'), value: curStart },
+        { label: tdResolveBadgeText('designer.env.compareNow', 'Now'), value: timeStr, rec: true }
+      ],
+      tip: tdResolveBadgeText('designer.env.fixNowTip', 'Your planned start is in the past — starting now keeps the countdown and conditions accurate.'),
+      confirmLabel: tdResolveBadgeText('designer.env.confirmApplyNow', 'Start now'),
+      cancelLabel: tdResolveBadgeText('designer.env.cancel', 'Cancel'),
+      onConfirm: applyNow
+    });
+  } else {
+    applyNow();
   }
 };
 

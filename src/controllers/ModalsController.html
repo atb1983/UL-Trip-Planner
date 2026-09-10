@@ -2748,6 +2748,18 @@
     '.gconfirm-item-time { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); flex-shrink: 0; white-space: nowrap; }',
     '.gconfirm-item-sub { color: var(--text-tertiary, #94a3b8); font-size: 11px; margin-left: 4px; }',
     '.gconfirm-item-more { font-size: 11px; color: #aaa; padding: 6px 0 0; font-style: italic; text-align: center; }',
+    // Time-change compare dialog (user request): the shared "Your X vs
+    // Recommended" layout used by the designer's apply pills and Fix
+    // buttons (tdTimeCompareConfirmHtml). Two labelled rows + an optional
+    // 💡 reason line.
+    '.gconfirm-compare { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px 0; text-align: left; }',
+    '.gconfirm-compare-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 9px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.16); }',
+    '.gconfirm-compare-row.rec { background: rgba(6, 182, 212, 0.10); border: 1px solid rgba(6, 182, 212, 0.30); }',
+    '.gconfirm-compare-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-tertiary, #94a3b8); flex-shrink: 0; }',
+    '.gconfirm-compare-row.rec .gconfirm-compare-lbl { color: var(--accent, #06b6d4); }',
+    '.gconfirm-compare-val { font-size: 13px; font-weight: 700; color: var(--text-primary, #e2e8f0); text-align: right; white-space: nowrap; }',
+    '.gconfirm-compare-row.rec .gconfirm-compare-val { font-weight: 800; color: var(--accent, #06b6d4); }',
+    '.gconfirm-compare-tip { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 9px; background: rgba(234, 179, 8, 0.08); border: 1px solid rgba(234, 179, 8, 0.22); font-size: 12px; line-height: 1.55; color: var(--text-secondary, #94a3b8); text-align: left; }',
     '.gconfirm-actions { display: flex; gap: 10px; margin-top: 8px; }',
     '.gconfirm-cancel, .gconfirm-confirm {',
     '  flex: 1 1 0; min-width: 0; padding: 12px 14px; border-radius: 10px;',

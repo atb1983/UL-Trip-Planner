@@ -302,6 +302,61 @@ globalThis.tdEscapeHtml = function tdEscapeHtml(str) {
     .replace(/"/g, '&quot;');
 };
 
+/** Shared rich confirm for time changes (user request): the SAME compare
+ *  dialog — "Your start/return" vs "Recommended", plus the recommendation's
+ *  reason — is shown by the conditions-sidebar apply pills AND every Fix /
+ *  adjust-times button (tdFixPastStart), so the user always sees the same
+ *  information before a start/return changes. Renders through
+ *  globalShowConfirmDialogV2's messageHtml (trusted-markup path — every
+ *  interpolated value is escaped here). */
+globalThis.tdTimeCompareConfirmHtml = function tdTimeCompareConfirmHtml(o) {
+  var esc = tdEscapeHtml;
+  var rows = '';
+  if (o && Array.isArray(o.rows) && o.rows.length) {
+    rows = '<div class="gconfirm-compare">' + o.rows.map(function (r) {
+      return '<div class="gconfirm-compare-row' + (r.rec ? ' rec' : '') + '">'
+        + '<span class="gconfirm-compare-lbl">' + esc(r.label) + '</span>'
+        + '<span class="gconfirm-compare-val">' + esc(r.value) + '</span>'
+        + '</div>';
+    }).join('') + '</div>';
+  }
+  var tip = (o && o.tip)
+    ? '<div class="gconfirm-compare-tip"><span aria-hidden="true">💡</span><span>' + esc(o.tip) + '</span></div>'
+    : '';
+  return rows + tip;
+};
+
+globalThis.tdShowTimeChangeConfirm = function tdShowTimeChangeConfirm(o) {
+  var run = function () { if (o && typeof o.onConfirm === 'function') o.onConfirm(); };
+  if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+    window.globalShowConfirmDialogV2({
+      title: (o && o.title) || 'Confirm?',
+      messageHtml: tdTimeCompareConfirmHtml(o),
+      confirmLabel: (o && o.confirmLabel) || 'Confirm',
+      cancelLabel: (o && o.cancelLabel) || 'Cancel',
+      type: 'info',
+      onConfirm: run
+    });
+  } else {
+    run();
+  }
+};
+
+/** Current trip return label for the compare dialog (start + duration). */
+globalThis.tdCurrentReturnLabel = function tdCurrentReturnLabel(s) {
+  try {
+    if (!s || !s.startDate) return '';
+    var start = new Date(s.startDate);
+    if (isNaN(start.getTime())) return '';
+    var dur = (typeof s.durationDays === 'number' && s.durationDays > 0) ? s.durationDays : 1;
+    var end = new Date(start.getTime() + dur * 86400000);
+    if (isNaN(end.getTime())) return '';
+    return (typeof tdFormatDateSmart === 'function')
+      ? tdFormatDateSmart(end.toISOString())
+      : String(end);
+  } catch (_) { return ''; }
+};
+
 globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
   var strip = card.querySelector('#td-env-day-strip');
   if (!strip) return;
@@ -872,27 +927,46 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
           showApplyToast(tdI18nFmt(toastKey, toastFallback, { time: cleanTime }));
         }
       };
-      // Confirmation dialog before applying (user request).
-      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-        var isDepart = el.classList.contains('td-env-pill-depart');
-        var confirmTitle = isDepart
-          ? tdResolveBadgeText('designer.env.confirmDepartTitle', 'Apply recommended start time?')
-          : tdResolveBadgeText('designer.env.confirmArriveTitle', 'Apply recommended return time?');
-        var formattedIso = (typeof tdFormatDateSmart === 'function') ? tdFormatDateSmart(iso) : iso;
-        var confirmMsg = isDepart
-          ? tdResolveBadgeText('designer.env.confirmDepartMsg', 'Set your trip start to {time}? The departure countdown and all conditions will update.')
-          : tdResolveBadgeText('designer.env.confirmArriveMsg', 'Set your trip return to {time}? The arrival estimate and all conditions will update.');
-        window.globalShowConfirmDialogV2({
-          title: confirmTitle,
-          message: confirmMsg.replace('{time}', formattedIso),
-          confirmLabel: tdResolveBadgeText('designer.env.confirmApply', 'Apply'),
-          cancelLabel: tdResolveBadgeText('designer.env.cancel', 'Cancel'),
-          type: 'info',
-          onConfirm: applyTime
-        });
-      } else {
-        applyTime();
-      }
+      // Confirmation dialog before applying (user request). SHARED with the
+      // Fix / adjust-times buttons (tdShowTimeChangeConfirm): the same
+      // compare layout — current value vs recommended, plus the
+      // recommendation's reason — so every time a start/return changes the
+      // user sees identical information.
+      var isDepart = el.classList.contains('td-env-pill-depart');
+      var confirmTitle = isDepart
+        ? tdResolveBadgeText('designer.env.confirmDepartTitle', 'Apply recommended start time?')
+        : tdResolveBadgeText('designer.env.confirmArriveTitle', 'Apply recommended return time?');
+      var formattedIso = (typeof tdFormatDateSmart === 'function') ? tdFormatDateSmart(iso) : iso;
+      var curLabel = isDepart
+        ? tdResolveBadgeText('designer.env.compareYourStart', 'Your start')
+        : tdResolveBadgeText('designer.env.compareYourReturn', 'Your return');
+      var curValue = isDepart
+        ? ((typeof tdFormatDateSmart === 'function' && s && s.startDate)
+          ? tdFormatDateSmart(s.startDate) : formattedIso)
+        : tdCurrentReturnLabel(s);
+      var recLabel = tdResolveBadgeText('designer.env.compareRecommended', 'Recommended');
+      var recTip = '';
+      try {
+        if (isDepart) {
+          recTip = (recStart && recStart.reason) ? String(recStart.reason) : '';
+        } else {
+          var dInfo = tdRecommendedDurationInfo(state);
+          recTip = (dInfo && dInfo.reason) ? String(dInfo.reason) : '';
+        }
+      } catch (_) { /* best-effort tip */ }
+      // tdShowTimeChangeConfirm falls back to applying immediately when the
+      // shared confirm dialog isn't available (non-browser / sandbox).
+      tdShowTimeChangeConfirm({
+        title: confirmTitle,
+        rows: [
+          { label: curLabel, value: curValue },
+          { label: recLabel, value: formattedIso, rec: true }
+        ],
+        tip: recTip,
+        confirmLabel: tdResolveBadgeText('designer.env.confirmApply', 'Apply'),
+        cancelLabel: tdResolveBadgeText('designer.env.cancel', 'Cancel'),
+        onConfirm: applyTime
+      });
     });
   };
   var lockEnvPill = function (el) {

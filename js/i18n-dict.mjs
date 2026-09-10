@@ -4171,6 +4171,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.confirmArriveTitle': 'Apply recommended return time?',
     'designer.env.confirmArriveMsg': 'Set your trip return to {time}? The arrival estimate and all conditions will update.',
     'designer.env.confirmApply': 'Apply',
+    // Shared time-change compare dialog (user request): the same
+    // "Your X vs Recommended" layout for the apply pills and Fix buttons.
+    'designer.env.compareYourStart': 'Your start',
+    'designer.env.compareYourReturn': 'Your return',
+    'designer.env.compareRecommended': 'Recommended',
+    'designer.env.compareNow': 'Now',
+    'designer.env.confirmFixNowTitle': 'Start trip now?',
+    'designer.env.confirmApplyNow': 'Start now',
+    'designer.env.fixNowTip': 'Your planned start is in the past — starting now keeps the countdown and conditions accurate.',
     'designer.insp.map.title': 'Map Preview',
     'designer.insp.weathermap.title': 'Weather Map',
     'designer.insp.weathermap.pill': 'Live overlays',
@@ -8792,6 +8801,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.confirmArriveTitle': '¿Aplicar hora de regreso recomendada?',
     'designer.env.confirmArriveMsg': '¿Establecer el regreso de tu viaje a las {time}? La estimación de llegada y todas las condiciones se actualizarán.',
     'designer.env.confirmApply': 'Aplicar',
+    // Diálogo compartido de cambio de hora (solicitud del usuario): la
+    // misma disposición "Tu X vs Recomendado" para los botones de aplicar
+    // y los botones Fix.
+    'designer.env.compareYourStart': 'Tu inicio',
+    'designer.env.compareYourReturn': 'Tu regreso',
+    'designer.env.compareRecommended': 'Recomendado',
+    'designer.env.compareNow': 'Ahora',
+    'designer.env.confirmFixNowTitle': '¿Iniciar el viaje ahora?',
+    'designer.env.confirmApplyNow': 'Iniciar ahora',
+    'designer.env.fixNowTip': 'Tu inicio planificado ya pasó — iniciar ahora mantiene la cuenta regresiva y las condiciones precisas.',
     'designer.insp.map.title': 'Vista previa del mapa',
     'designer.insp.weathermap.title': 'Mapa del tiempo',
     'designer.insp.weathermap.pill': 'Capas en directo',
