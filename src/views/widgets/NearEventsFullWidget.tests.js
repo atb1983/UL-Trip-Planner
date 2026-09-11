@@ -1,11 +1,14 @@
 /**
  * NearEventsFullWidget.tests.js — celestial-outlook button coverage.
  *
- * The full panel must render an "Open Celestial Outlook" button that routes
- * through globalShowPanel('celestial') — the shared panel registry →
- * CelestialOutlookPanel.getContent() → globalShowSharedModal (modal view).
- * It also covers the dedupe (no duplicated day labels) and the per-event
- * calendar / reminder actions.
+ * The full panel must render an "Open Celestial Outlook" button that opens
+ * the FULL Celestial widget view via globalOpenWidgetFullPanel('Celestial')
+ * (then promotes the rail sheet to fullscreen). It deliberately does NOT call
+ * globalShowPanel('celestial') — that would open the condensed Celestial
+ * Outlook rail panel instead of this full view.
+ * It also covers the dedupe (no duplicated day labels), the unified row
+ * contract (one when line, visibility only where it applies), and the
+ * per-event calendar / reminder actions.
  *
  * Run: node src/views/widgets/NearEventsFullWidget.tests.js
  */
@@ -120,17 +123,20 @@ function runModule(winGlobals) {
     t.assert(slot._innerHTML.indexOf('Open Celestial Outlook') !== -1, 'button label present (EN fallback)');
   });
 
-  await tester.group('button click opens the Celestial outlook as a modal full-panel view', (t) => {
+  await tester.group('button click opens the full Celestial widget panel', (t) => {
     let opened = null;
+    let legacyRoute = null;
     const ctx = runModule({
-      globalShowPanel(name) { opened = name; }
+      globalOpenWidgetFullPanel(name) { opened = name; },
+      globalShowPanel(name) { legacyRoute = name; }
     });
     const slot = buildSlot();
     ctx.mountNearEventsFull(slot, {});
     const clickFn = slot.__listeners.click;
     t.assert(typeof clickFn === 'function', 'click listener wired');
     clickFn({});
-    t.assert(opened === 'celestial', 'globalShowPanel("celestial") invoked (modal shared-modal route)');
+    t.assert(opened === 'Celestial', 'globalOpenWidgetFullPanel("Celestial") invoked (full panel view)');
+    t.assert(legacyRoute === null, 'globalShowPanel is NOT used (it opens the condensed rail panel)');
   });
 
   await tester.group('selected event is highlighted in the list (tap-through contract)', (t) => {
