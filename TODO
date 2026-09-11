@@ -1,7 +1,6 @@
 - trip dialer companion card should be also shown in the class="atf-body"
 - integrate <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span> with <span class="trip-chip ha-stat" data-stat="distance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance">42 km</span></span>.  show activiy intensity and distance
 - <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span>
-- <span class="rail-ctx-label">Mission Guide &amp; Prep</span> here we should say Trip Dialer"
 - class="atf-card" apply unifiy color temp grading
 Near vents
  - <button type="button" id="nef-open-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:9px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);border-radius:10px;color:var(--accent,#06b6d4);font-size:10.5px;font-weight:800;letter-spacing:0.4px;cursor:pointer;transition:background .15s ease;" aria-label="Open full celestial outlook">🔭 Open Celestial Outlook →</button> this should open the celestial outlook full panel (not hte right panel version)
