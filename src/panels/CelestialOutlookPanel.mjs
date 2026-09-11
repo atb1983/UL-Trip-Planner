@@ -186,6 +186,10 @@ function _celAvaCls(type) {
     case 'meteor': return 'cel-ava-meteor';
     case 'eclipse': return 'cel-ava-eclipse';
     case 'neo': return 'cel-ava-neo';
+    case 'sun': return 'cel-ava-sun';
+    case 'planet': return 'cel-ava-planet';
+    case 'constellation': return 'cel-ava-constellation';
+    case 'milky-way': return 'cel-ava-milky-way';
     case 'galaxy': return 'cel-ava-galaxy';
     case 'nebula': return 'cel-ava-nebula';
     case 'star': return 'cel-ava-star';
@@ -775,7 +779,7 @@ function _groupEventsByMonth(events, S) {
     if (!ev.date) { undated.push(ev); continue; }
     var d = ev.date;
     var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-    var label = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    var label = d.toLocaleString(_celLocale(), { month: 'long', year: 'numeric' });
     if (!months[key]) months[key] = { label: label, year: d.getFullYear(), month: d.getMonth(), items: [] };
     months[key].items.push(ev);
   }
@@ -866,13 +870,19 @@ function _celAccentColor(type) {
   }
 }
 
+/** Localize a label via S.t with an English fallback (module-level helper).
+ * Needed by helpers that run outside the panel's closure (e.g. _celTimingLabel). */
+function _celT(S, key, fallback) {
+  return (S && typeof S.t === 'function') ? S.t(key, fallback) : fallback;
+}
+
 /** Timing / countdown label for 3D flow card footer & badges. */
-function _celTimingLabel(d) {
-  if (!d) return 'Upcoming';
+function _celTimingLabel(d, S) {
+  if (!d) return _celT(S, 'panel.celestial.timingUpcoming', 'Upcoming');
   var diffDays = Math.round((d.getTime() - Date.now()) / 86400000);
-  if (diffDays <= 0) return 'Today';
-  if (diffDays === 1) return 'Tomorrow';
-  return 'in ' + diffDays + 'd';
+  if (diffDays <= 0) return _celT(S, 'panel.celestial.today', 'Today');
+  if (diffDays === 1) return _celT(S, 'panel.celestial.tomorrow', 'Tomorrow');
+  return _celT(S, 'panel.celestial.inDays', 'in {n}d').replace('{n}', diffDays);
 }
 
 /** Build canonical 3D Flow Card HTML for a single celestial event. */
@@ -880,7 +890,7 @@ function _buildCelFlowCardHtml(ef, idx, S, isCarousel) {
   var dateStr = _celEventDateStr(ef, S);
   var isToday = _celIsToday(ef.date);
   var accent = _celAccentColor(ef.type);
-  var timing = _celTimingLabel(ef.date);
+  var timing = _celTimingLabel(ef.date, S);
   var typeIcon = _celIcon(ef.type, ef);
   var typeLabel = ef.type ? (ef.type.charAt(0).toUpperCase() + ef.type.slice(1)) : 'Celestial';
   if (S && typeof S.t === 'function') {
@@ -1324,7 +1334,7 @@ function _celestialPanelBuildBodyHtml(props) {
   }
 
   var meteorCount = 0, eclipseCount = 0, moonCount = 0, constellationCount = 0, planetCount = 0, milkyWayCount = 0;
-  var galaxyCount = 0, nebulaCount = 0, clusterCount = 0, starCount = 0, satelliteCount = 0;
+  var galaxyCount = 0, nebulaCount = 0, clusterCount = 0, starCount = 0, satelliteCount = 0, neoCount = 0;
   for (var m = 0; m < events.length; m++) {
     if (events[m].type === 'meteor') meteorCount++;
     else if (events[m].type === 'eclipse') eclipseCount++;
@@ -1332,6 +1342,7 @@ function _celestialPanelBuildBodyHtml(props) {
     else if (events[m].type === 'constellation') constellationCount++;
     else if (events[m].type === 'planet') planetCount++;
     else if (events[m].type === 'milky-way') milkyWayCount++;
+    else if (events[m].type === 'neo') neoCount++;
     else if (events[m].type === 'galaxy') galaxyCount++;
     else if (events[m].type === 'nebula') nebulaCount++;
     else if (events[m].type === 'cluster') clusterCount++;
@@ -1540,6 +1551,10 @@ function _celestialPanelBuildBodyHtml(props) {
     // Deep-sky + Starlink categories render only when they have entries for
     // this location/date — a dead 0-count chip would just add filter-row
     // height (and a filter that can only ever show an empty list).
+    // NEO is a first-class taxonomy type (icon/accent/group/i18n) — without a
+    // chip the Near-Earth objects had no direct filter. Conditional like the
+    // deep-sky chips: NASA-sourced, so a 0-count chip would be a dead filter.
+    + (neoCount ? '<button class="chip cel-filter-chip" data-cat="neo">☄️ ' + S.t('panel.celestial.neos', 'NEOs') + ' (' + neoCount + ')</button>' : '')
     + (galaxyCount ? '<button class="chip cel-filter-chip" data-cat="galaxy">🌀 ' + S.t('panel.celestial.type.galaxy', 'Galaxies') + ' (' + galaxyCount + ')</button>' : '')
     + (nebulaCount ? '<button class="chip cel-filter-chip" data-cat="nebula">🌫️ ' + S.t('panel.celestial.type.nebula', 'Nebulae') + ' (' + nebulaCount + ')</button>' : '')
     + (clusterCount ? '<button class="chip cel-filter-chip" data-cat="cluster">✨ ' + S.t('panel.celestial.type.cluster', 'Clusters') + ' (' + clusterCount + ')</button>' : '')

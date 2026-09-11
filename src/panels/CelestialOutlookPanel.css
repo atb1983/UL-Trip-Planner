@@ -578,6 +578,20 @@
   --cel-eclipse: #d97706;
   --cel-neo: #0891b2;
   --cel-darkText: #0f172a;
+  /* Deep-sky objects + promoted types (galaxy/nebula/cluster/star) and the
+     solar-system/constellation/satellite avatar gradients below. */
+  --cel-sun: #fbbf24;
+  --cel-planet: #7c3aed;
+  --cel-constellation: #047857;
+  --cel-milkyway: #4c1d95;
+  --cel-galaxy: #6d28d9;
+  --cel-nebula: #f472b6;
+  --cel-nebula-deep: #be185d;
+  --cel-star: #facc15;
+  --cel-star-deep: #b45309;
+  --cel-cluster: #34d399;
+  --cel-cluster-deep: #047857;
+  --cel-satellite: #0e7490;
 }
 
 /* ── Full view: table container (replaces inline display/overflow) ── */
@@ -725,6 +739,10 @@
 .cel-ava-meteor { background: linear-gradient(135deg, var(--accent-purple, #a78bfa), var(--cel-meteor, #6c5ce7)); }
 .cel-ava-eclipse { background: linear-gradient(135deg, var(--warning, #f59e0b), var(--cel-eclipse, #d97706)); }
 .cel-ava-neo { background: linear-gradient(135deg, var(--accent, #22d3ee), var(--cel-neo, #0891b2)); }
+.cel-ava-sun { background: linear-gradient(135deg, var(--warning, #f59e0b), var(--cel-sun, #fbbf24)); }
+.cel-ava-planet { background: linear-gradient(135deg, var(--accent-purple, #a78bfa), var(--cel-planet, #7c3aed)); }
+.cel-ava-constellation { background: linear-gradient(135deg, var(--success, #10b981), var(--cel-constellation, #047857)); }
+.cel-ava-milky-way { background: linear-gradient(135deg, var(--accent-purple, #8b5cf6), var(--cel-milkyway, #4c1d95)); }
 /* Deep-sky catalog object types + Starlink (promoted to events). */
 .cel-ava-galaxy { background: linear-gradient(135deg, var(--accent-purple, #a78bfa), var(--cel-galaxy, #6d28d9)); }
 .cel-ava-nebula { background: linear-gradient(135deg, var(--cel-nebula, #f472b6), var(--cel-nebula-deep, #be185d)); }

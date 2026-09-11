@@ -2383,6 +2383,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.type.star': 'Stars',
     'panel.celestial.type.satellite': 'Starlink',
     'panel.celestial.type.other': 'Other events',
+    // Near-Earth objects: short filter-chip label (the Type group uses
+    // panel.celestial.type.neo). Conditional chip, so it needs its own key.
+    'panel.celestial.neos': 'NEOs',
+    // Flow-card timing badge (was hardcoded English).
+    'panel.celestial.timingUpcoming': 'Upcoming',
+    'panel.celestial.today': 'Today',
+    'panel.celestial.tomorrow': 'Tomorrow',
+    'panel.celestial.inDays': 'in {n}d',
     'panel.celestial.cardsView': '🎴 Cards',
     'panel.celestial.flowView': '🌌 Cards',
     'panel.celestial.gridView': '\uD83E\uDDE9 Grid',
@@ -7099,6 +7107,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.type.star': 'Estrellas',
     'panel.celestial.type.satellite': 'Starlink',
     'panel.celestial.type.other': 'Otros eventos',
+    // Objetos cercanos a la Tierra: etiqueta corta del chip (el grupo Tipo
+    // usa panel.celestial.type.neo).
+    'panel.celestial.neos': 'NEOs',
+    'panel.celestial.timingUpcoming': 'Próximamente',
+    'panel.celestial.today': 'Hoy',
+    'panel.celestial.tomorrow': 'Mañana',
+    'panel.celestial.inDays': 'en {n}d',
     'panel.celestial.cardsView': '🎴 Tarjetas',
     'panel.celestial.flowView': '🌌 Tarjetas',
     'panel.celestial.gridView': '\uD83E\uDDE9 Cuadrícula',
