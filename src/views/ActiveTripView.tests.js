@@ -2382,6 +2382,12 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   activeProfileWin.globalActiveTripOnModeChange('deployed');
   tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('TripDialer') !== -1,
     'at-active profile includes TripDialer (planning card shown while the trip is live)');
+  // User request: Trip Score must stay mounted while the trip is on trail.
+  // Every on-trail step layout lists 'slot-score-at' in its secondary grid,
+  // and mountProfile CLEARS any slot whose widget is missing from the
+  // profile — so omitting Score here blanked the score card on deploy.
+  tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('Score') !== -1,
+    'at-active profile includes Score (trip score card shown while the trip is live)');
   // Map + Elevation mount on the completed Summary step too: the summary
   // step layout keeps slot-map-at / slot-elevation-at in Everything Else
   // (not in AT_STEP_HIDDEN_SLOTS.summary), so the at-complete profile must
