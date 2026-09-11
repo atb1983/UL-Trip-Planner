@@ -60,10 +60,16 @@ assert.match(panelSrc, /cachedRpc\('getAstroEventsData',[\s\S]+?\{ forceRefresh:
   'Celestial refresh forwards an explicit forceRefresh option to cachedRpc');
 assert.match(panelSrc, /_fetchCelestialEvents\(true\)[\s\S]+?celestialPanelMount\(slotEl, props\)/,
   'overflow refresh bypasses cache and remounts with the fresh response');
-assert.match(panelSrc, /function celestialPanelMount\(slotEl, props\)[\s\S]+?var visiblePlanets = _celestialVisiblePlanets\(/,
-  'planet visibility data is available in the mount event-handler scope');
-assert.match(panelSrc, /id="cel-solar-context-toggle"[\s\S]+?openSubPanel\('celestial-planet-visibility'/,
-  'solar context opens planet details in the right inspector');
+assert.match(panelSrc, /function _celestialPanelBuildBodyHtml\(props\)[\s\S]+?var visiblePlanets = _celestialVisiblePlanets\(/,
+  'planet visibility data is computed where the shared event collection is built');
+// Consolidation (user request 2026-09): the "Major Solar System Objects
+// visibility" right-inspector sub-panel and its "Show details" toggle were
+// removed — solar-system bodies now appear in the all-category Visible
+// Tonight disclosure inside the .cel-solar-context card.
+assert.ok(!panelSrc.includes('cel-solar-context-toggle')
+  && !panelSrc.includes('celestial-planet-visibility')
+  && !panelSrc.includes('cel-planet-visibility'),
+  'the planet-visibility sub-panel and its Show details toggle are removed');
 assert.ok(!panelSrc.includes('id="cel-solar-context-details"'),
   'solar context does not render an inline expanding details panel');
 // The next-event spotlight moved out of the hero into the .cel-solar-context
@@ -74,8 +80,8 @@ assert.ok(!/nextEvent: nextEv \? \{/.test(panelSrc),
   'hero no longer renders its own next-event spotlight (moved to the card)');
 assert.match(panelSrc, /class=\"cel-solar-context\"/,
   'solar-context card still exists as the combined current+next surface');
-assert.match(panelSrc, /cel-solar-context-current[\s\S]+?cel-solar-context-toggle/,
-  'card hosts the current Tonight summary row with Show details');
+assert.match(panelSrc, /cel-solar-context-current[\s\S]+?panel\.celestial\.objectsTonight/,
+  'card hosts the current Tonight summary row with the all-category object count');
 assert.match(panelSrc, /cel-hero-spotlight cel-solar-context-next[\s\S]+?cel-hero-countdown/,
   'card hosts the next-event spotlight with its countdown');
 assert.match(panelSrc, /cel-solar-context-current[\s\S]+?cel-hero-spotlight cel-solar-context-next/,
@@ -87,15 +93,36 @@ assert.match(panelSrc, /close cel-hero-zone[\s\S]+?class=\"cel-solar-context\"[\
   'solar-context renders above the full toolbar (right after the hero)');
 assert.match(cssSrc, /\.cel-solar-context\s*\{[\s\S]+?flex-direction: column/,
   'solar-context card stacks current+next vertically');
-assert.match(cssSrc, /\.cel-solar-context-toggle\s*\{[\s\S]+?min-height: 36px[\s\S]+?margin: 0 !important[\s\S]+?white-space: nowrap/,
-  'Show details toggle fits its content with an accessible target');
+assert.ok(!cssSrc.includes('.cel-solar-context-toggle {'),
+  'the removed Show details toggle carries no residual CSS');
 // Consolidation (user request 2026-09): the deep-sky "Visible Tonight" block
 // moved out of its own tall banner and into the solar-context card as a
 // collapsed-by-default disclosure, so tonight's sky reads as one section.
-assert.match(panelSrc, /var deepSkyHtml = _celestialPanelDeepSkyHtml\(deepSkyVisible, S\);[\s\S]+?class="cel-solar-context"[\s\S]+?\+ deepSkyHtml[\s\S]+?<\/section>/,
-  'deep-sky block is nested inside the consolidated solar-context card');
-assert.equal((panelSrc.match(/html \+= _celestialPanelDeepSkyHtml\(/g) || []).length, 0,
-  'deep-sky block no longer renders as a standalone banner below the toolbar');
+assert.match(panelSrc, /var tonightHtml = _celestialPanelTonightHtml\(tonightTargets, S\);[\s\S]+?class="cel-solar-context"[\s\S]+?\+ tonightHtml[\s\S]+?<\/section>/,
+  'the Visible Tonight block is nested inside the consolidated solar-context card');
+assert.equal((panelSrc.match(/html \+= _celestialPanelTonightHtml\(/g) || []).length, 0,
+  'the tonight block no longer renders as a standalone banner below the toolbar');
+// Consolidation (user request 2026-09): the Visible Tonight list is the single
+// tonight surface — every category, not just deep-sky objects — and the
+// .cel-filters chips filter it alongside the event rows.
+assert.match(panelSrc, /function _celestialPanelTonightTargets\(ctx, enrichedSky, starlinkCached\)/,
+  'the tonight list is built from every category (deep-sky + solar system + Starlink)');
+assert.match(panelSrc, /var SOLAR_BODIES = \['Moon',[\s\S]+?type: body === 'Moon' \? 'moon' : 'planet'/,
+  'solar-system bodies join the tonight list with canonical moon/planet types');
+assert.match(panelSrc, /type: 'satellite'[\s\S]+?visibleTonight:/,
+  'Starlink passes join the tonight list');
+assert.match(panelSrc, /class="cel-deepsky-tile" data-cat="/,
+  'tonight tiles carry the canonical data-cat the filter chips key off');
+assert.match(panelSrc, /function _applyCelFilter\(cat\)[\s\S]+?\.cel-deepsky-tile\[data-cat\]/,
+  'filter chips apply to tonight tiles as well as event rows');
+assert.match(panelSrc, /class="cel-deepsky-empty" hidden/,
+  'an empty-grid note explains a filter that matches no tonight target');
+assert.match(cssSrc, /\.cel-deepsky-empty \{/,
+  'the empty-grid note is styled');
+// The Starlink chip was only shown when a pass sat in the lookahead window;
+// it now shows whenever Starlink data exists (user request).
+assert.match(panelSrc, /var satelliteChip = ctype\.id === 'satellite' && starlinkAvailable/,
+  'the Starlink chip is available whenever Starlink data exists');
 // A native <details>/<summary> disclosure, not a JS-wired button: the panel
 // body also renders through getContent() in hosts (globalShowPanel modal
 // route) that never run mount()'s handlers.
@@ -111,25 +138,12 @@ assert.match(cssSrc, /\.cel-deepsky-toggle::-webkit-details-marker/,
   'deep-sky summary drops the default disclosure marker');
 assert.match(cssSrc, /\.cel-deepsky-toggle::after\s*\{\s*content:\s*none/,
   'deep-sky summary drops the legacy global summary chevron');
-// User request: the planet-inspect button was pushed down — two causes:
-// the legacy unscoped _forms.css `button { margin-top:25px }` leak, and a
-// 4-column grid holding 5 children (icon, name, alt, eye, button) which
-// wrapped the button onto a second row. Fix: width:auto + margin:0
-// !important neutralize the leak, and the row now nests name+eye in a
-// .cel-planet-visibility-main column so the button stays on row 1.
-assert.match(cssSrc, /\.cel-planet-inspect-btn[\s\S]+?width:auto[\s\S]+?margin:0 !important[\s\S]+?display:inline-flex/,
-  'planet inspect button resets the _forms.css width/margin leaks');
-assert.ok(panelSrc.includes('cel-planet-visibility-main'),
-  'planet rows nest name + eye status in a main column so the inspect button stays on row 1');
-assert.ok(panelSrc.includes('cel-solar-context-detail-head')
-  && panelSrc.includes('cel-solar-context-detail-head-ico')
-  && panelSrc.includes('cel-solar-context-detail-sub'),
-  'solar context detail renders a visual header with icon + planet count');
-assert.ok(panelSrc.includes("title=\"' + S.t('panel.celestial.altitude', 'Altitude {n}°').replace('{n}', planet.altitude)")
-  && panelSrc.includes("<span aria-hidden=\"true\">⬆</span> ' + planet.altitude"),
-  'altitude chip shows a compact degree value with an icon title');
-assert.match(panelSrc, /id="cel-view-table" class="cel-table"/,
-  'Celestial table has a stable translated table surface');
+// User request: the in-card Inspect button was pushed down by the legacy
+// unscoped _forms.css `button { margin-top:25px }` leak. Fix: width:auto +
+// margin:0 !important neutralize it. The planet-visibility row variant was
+// removed with its sub-panel; the shared card variant remains.
+assert.match(cssSrc, /\.cel-card-inspect-btn[\s\S]+?width:auto[\s\S]+?margin:0 !important[\s\S]+?display:inline-flex/,
+  'in-card inspect button resets the _forms.css width/margin leaks');
 assert.ok(panelSrc.includes("constellation: '✨ Constellation'")
   && panelSrc.includes("eventObj.type === 'constellation'")
   && panelSrc.includes("globalRightInspector.openSubPanel('celestial-detail'"),
@@ -138,14 +152,6 @@ assert.match(panelSrc, /eventObj\.type === 'planet'[\s\S]+?eventObj\.altitude/,
   'Planet details include visibility altitude in the right inspector');
 assert.match(panelSrc, /cel-card-inspect-btn[\s\S]+?gridInspectButtons[\s\S]+?_openCelestialEventDetail\(events\[idx\]\)/,
   'constellation and other grid card Inspect actions open the shared detail view');
-assert.match(panelSrc, /cel-planet-visibility-row[\s\S]+?cel-planet-inspect-btn[\s\S]+?data-planet-name/,
-  'planet visibility rows expose an Inspect action with the planet identity');
-assert.match(panelSrc, /planetInspectButtons[\s\S]+?_openCelestialEventDetail\(Object\.assign\(\{\}, planetEvent/,
-  'planet Inspect actions open the shared Celestial detail view');
-assert.match(panelSrc, /cel-planet-visibility-row[\s\S]+?planet\.altitude/,
-  'solar context details render planet altitude and visibility information');
-assert.match(panelSrc, /solarToggle\.addEventListener\('click'/,
-  'solar context details toggle is wired');
 assert.match(panelSrc, /id="cel-view-table" class="cel-table"/,
   'Celestial table has a stable translated table surface');
 assert.match(panelSrc, /tableLabel/,
@@ -223,7 +229,7 @@ assert.ok(!/class="cel-starlink-reentries"/.test(panelSrc),
 // The placeholder is emitted only when it can carry content, and ships hidden
 // when only the live service can fill it (user request: never show an empty
 // Starlink block).
-assert.match(panelSrc, /var starlinkMountHtml = \(starlinkHtml \|\| starlinkCanFill\)/,
+assert.match(panelSrc, /var starlinkAvailable = !!\(starlinkHtml \|\| starlinkCanFill\)[\s\S]+?var starlinkMountHtml = starlinkAvailable/,
   'Starlink placeholder renders only when cached data or the live service can fill it');
 assert.match(panelSrc, /\+ \(starlinkHtml \? '' : ' hidden'\) \+/,
   'placeholder ships hidden until the live payload lands');
@@ -405,8 +411,8 @@ for (const key of [
   'panel.celestial.eventConstellation',
   'panel.celestial.planets',
   'panel.celestial.tonightContext',
-  'panel.celestial.planetsVisible',
-  'panel.celestial.deepSkyCount',
+  'panel.celestial.objectsTonight',
+  'panel.celestial.noTonightTargets',
   'panel.celestial.type.galaxy',
   'panel.celestial.type.nebula',
   'panel.celestial.type.cluster',
