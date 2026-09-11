@@ -470,12 +470,14 @@ function _injectActiveTripStyles() {
 
     // Conditions card (real trailhead weather; user request 2026-09)
     '.atf-cond-now { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
-    '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +    '.atf-cond-temp.hot, .atf-cond-feel.hot { color:#f87171; }'
+    '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +    '.atf-cond-temp.hot, .atf-cond-feel.hot { color:#facc15; }'
     + '.atf-cond-temp.warn, .atf-cond-feel.warn { color:#fb923c; }'
     + '.atf-cond-temp.severe, .atf-cond-feel.severe { color:#ef4444; }'
     + '.atf-cond-temp.extreme, .atf-cond-feel.extreme { color:#dc2626; }'
-    + '.atf-cond-temp.warm, .atf-cond-feel.warm { color:#fbbf24; }'
-    + '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#7dd3fc; }'
+    // Canon palette: the 15–30°C band is the comfortable band (white), not
+    // amber — see WeatherGrades.tempColor / GearKit.tempColorForDisplay.
+    + '.atf-cond-temp.warm, .atf-cond-feel.warm { color:#ffffff; }'
+    + '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#67e8f9; }'
     + '.atf-cond-temp.freezing, .atf-cond-feel.freezing { color:#93c5fd; }' +
     '.atf-cond-copy { font-size:11.5px; color:var(--text-secondary, #94a3b8); font-weight:700; }' +
     '.atf-cond-day { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary, #64748b); white-space:nowrap; }' +
@@ -483,13 +485,16 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell { background:rgba(8, 14, 28, 0.5); border:1px solid rgba(255, 255, 255, 0.07); border-radius:8px; padding:7px 4px; text-align:center; min-width:0; }' +
     '.atf-cond-cell .lbl { font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary, #64748b); }' +
     '.atf-cond-cell .val { font-family:var(--font-mono, monospace); font-size:11.5px; font-weight:800; color:#e2e8f0; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }' +
-    // Same grade palette as the designer env card (forecastTempGrade):
-    // freezing/cold → cool blues, warm → amber, hot → red, mild → neutral.    '.atf-cond-cell .val.hot { color:#f87171; }'
+    // Canon temperature palette (WeatherGrades.tempColor → GearKit): the
+    // inline color wins, these classes are the CSS-only fallback and must
+    // use the SAME hexes (freezing #93c5fd, cold #67e8f9, comfortable
+    // 15–30 #ffffff, 31–34 #facc15, 35–36 #fb923c, 37–38 #ef4444, >38 #dc2626).
+    '.atf-cond-cell .val.hot { color:#facc15; }'
     + '.atf-cond-cell .val.warn { color:#fb923c; }'
     + '.atf-cond-cell .val.severe { color:#ef4444; }'
     + '.atf-cond-cell .val.extreme { color:#dc2626; }'
-    + '.atf-cond-cell .val.warm { color:#fbbf24; }'
-    + '.atf-cond-cell .val.cold { color:#7dd3fc; }'
+    + '.atf-cond-cell .val.warm { color:#ffffff; }'
+    + '.atf-cond-cell .val.cold { color:#67e8f9; }'
     + '.atf-cond-cell .val.freezing { color:#93c5fd; }' +
     // Wind severity grading — same thresholds as inspector.mjs windColor.
     '.atf-cond-cell .val.wx-calm { color:#6ee7b7; }' +
@@ -1097,6 +1102,25 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
         return g === 'mild' ? '' : g;
       } catch (_) { return ''; }
     };
+    // Canonical temperature COLOR (WeatherGrades.tempColor → GearKit
+    // palette). The grade CLASSES above only carry a coarse hint; the
+    // authoritative hue for a reading is this hex, applied inline so the
+    // conditions card can never drift from the designer env card / GearKit
+    // legend (user request: 29° read amber "warm" while canon says the
+    // 15–30 band is the comfortable/white band).
+    var atfTempColor = function (t) {
+      try {
+        if (typeof _WG.tempColor === 'function') {
+          var c = _WG.tempColor(t);
+          if (c) return c;
+        }
+        if (typeof window !== 'undefined' && window.GearKit &&
+            typeof window.GearKit.tempColorForDisplay === 'function') {
+          return window.GearKit.tempColorForDisplay(t) || '';
+        }
+      } catch (_) {}
+      return '';
+    };
     // Wind/rain severity grading — delegates to the canonical WeatherGrades module.
     var atfWindGrade = function (w) {
       if (_WG.windGrade) return _WG.windGrade(w);
@@ -1134,21 +1158,23 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
     // the mission is over).
     if (hasCur && !recap) {
       var curGrade = atfTempGrade(temp);
+      var curColor = temp != null ? atfTempColor(temp) : '';
       var feelGrade = feel != null ? atfTempGrade(feel) : '';
+      var feelColor = feel != null ? atfTempColor(feel) : '';
       html += '<div class="atf-cond-now">'
-        + '<span class="atf-cond-temp' + (curGrade ? ' ' + curGrade : '') + '">' + temp + '°</span>'
+        + '<span class="atf-cond-temp' + (curGrade ? ' ' + curGrade : '') + '"' + (curColor ? ' style="color:' + curColor + '"' : '') + '>' + temp + '°</span>'
         + '<span class="atf-cond-copy">' + _esc(emoji + ' ' + condTxt)
-          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' <span class="atf-cond-feel' + (feelGrade ? ' ' + feelGrade : '') + '">' + feel + '°C</span>' : '')
+          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' <span class="atf-cond-feel' + (feelGrade ? ' ' + feelGrade : '') + '"' + (feelColor ? ' style="color:' + feelColor + '"' : '') + '>' + feel + '°C</span>' : '')
         + '</span>'
       + '</div>';
     }
-    var cell = function (val, key, fb, unit, cls) {
+    var cell = function (val, key, fb, unit, cls, color) {
       return '<div class="atf-cond-cell"><div class="lbl">' + _esc(_t(key, fb)) + '</div>'
-        + '<div class="val' + (cls ? ' ' + cls : '') + '">' + (val != null ? val + unit : '—') + '</div></div>';
+        + '<div class="val' + (cls ? ' ' + cls : '') + '"' + (color ? ' style="color:' + color + '"' : '') + '>' + (val != null ? val + unit : '—') + '</div></div>';
     };
     html += '<div class="atf-cond-grid">'
-      + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', hiGrade)
-      + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', loGrade)
+      + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', hiGrade, atfTempColor(hi))
+      + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', loGrade, atfTempColor(lo))
       + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h', windGrade)
       + cell(rainVal, 'widget.activeTrip.conditions.rain', 'Rain', '%', rainGrade)
     + '</div>';

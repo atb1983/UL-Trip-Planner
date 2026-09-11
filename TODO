@@ -1,7 +1,6 @@
 - trip dialer companion card should be also shown in the class="atf-body"
 - integrate <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span> with <span class="trip-chip ha-stat" data-stat="distance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance">42 km</span></span>.  show activiy intensity and distance
 - <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span>
-- class="atf-card" apply unifiy color temp grading
 Near vents
  - I cannot click on <button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span></button>
 
@@ -18,8 +17,6 @@ let´s audit hte following scenarios
           - we support cache and offline
           - we show the data correctly 
 
-
-<div class="atf-cond-now"><span class="atf-cond-temp warm">29°</span><span class="atf-cond-copy">☀️ Clear · Feels <span class="atf-cond-feel warm">29°C</span></span></div> this needs the canon color grading 
 
           whne we click on it <div class="atf-title"><span class="emoji">🚀</span> 38.9840,-3.9298</div> we need a dialog with  we need a location card. so I can see the details of that location, wikipedia, notes, and mini map , when I click on it It opens the 
 
