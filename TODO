@@ -1,7 +1,6 @@
 Timeline widget must stick to the trip's range — DONE ✅ (roster labels/count/offset come from the trip range; no-weather fallback no longer returns the demo quick day; _isTodayLabel compares the exact date, not just the weekday)
 Trip dialer companion card in the Active Trip .atf-body — DONE ✅ (canonical card loads in the shell; Briefing + Active Trip both use collect→render)
-Near vents
- - I cannot click on <button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span></button>
+Near limits + the ⋯ Collapse action — DONE ✅ (the "cannot click Collapse" item: `.widget .w-h:active { opacity }` created a stacking context on the header while pressed, so the widget body painted over the open dropdown, mouseup hit-tested the body, and the card-tap opened the widget's FULL panel instead of collapsing. Header `:active` opacity is now scoped off while the ⋯ menu is open, and the open-menu header is given its own stacking level. Covered by e2e/widget-action-menu.spec.mjs — a real-pointer test that fails without the fix.)
 
 
 
