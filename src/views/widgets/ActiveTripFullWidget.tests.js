@@ -391,8 +391,10 @@ async function runTests() {
     const fullSlot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
     const fullHtml = fullSlot._innerHTML;
-    t.assert(fullHtml.indexOf('⏱ 3h') !== -1,
-      'active: elapsed time hero renders (found ' + (fullHtml.match(/⏱[^<]*/) || ['none'])[0] + ')');
+    // Elapsed hero uses the Timer widget's HH:MM:SS format (user request):
+    // deployed ~3h 12m ago → "03:12:00"-ish, identical wording to #ov-timer.
+    t.assert(/⏱ 03:12:\d\d/.test(fullHtml),
+      'active: elapsed time hero renders in HH:MM:SS (found ' + (fullHtml.match(/⏱[^<]*/) || ['none'])[0] + ')');
     t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') !== -1,
       'active: sub reads On trail + the next waypoint name');
     t.assert(fullHtml.indexOf('📍 24.0 km · 3 stops') !== -1,
@@ -405,8 +407,8 @@ async function runTests() {
     const compactSlot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
     const compactHtml = compactSlot._innerHTML;
-    t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && compactHtml.indexOf('⏱ 3h') !== -1,
-      'active compact: status strip shows the elapsed time');
+    t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && /⏱ 03:12:\d\d/.test(compactHtml),
+      'active compact: status strip shows the elapsed time in HH:MM:SS');
     t.assert(compactHtml.indexOf('Next: Waterfall') !== -1,
       'active compact: status strip shows the next waypoint');
   });
