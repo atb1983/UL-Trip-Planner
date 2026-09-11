@@ -1332,6 +1332,37 @@ function readSunsetTime(wData) {
   } catch (_) { return null; }
 }
 
+// Real elevation availability — true only when the trip actually carries
+// elevation data (mission result, draft field, or route points with an elev
+// reading). Drives the active-phase terrain-contour track: without real
+// elevation that silhouette is fabricated scenery, so it must not render
+// (user request: "if elevation is not available do not show .tp-elevation-track").
+function hasElevationData(draft) {
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult &&
+        window.lastApiResult.elevationGain) return true;
+  } catch (_) {}
+  if (draft && draft.elevationGain) return true;
+  var _hasElev = function (arr) {
+    if (!Array.isArray(arr)) return false;
+    for (var i = 0; i < arr.length; i++) {
+      var p = arr[i];
+      if (p && (p.elev != null || p.elevation != null)) return true;
+    }
+    return false;
+  };
+  try {
+    if (draft && (_hasElev(draft.routePoints) || _hasElev(draft.route) || _hasElev(draft.waypoints))) return true;
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult) {
+      var r = window.lastApiResult;
+      if (_hasElev(r.route) || _hasElev(r.routePoints) || _hasElev(r.waypoints) || _hasElev(r.totalList)) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function readTripStats(draft) {
   // Wrap stats: prefer the real lastApiResult (cached mission result), then
   // the draft's own fields; anything unavailable renders '—'.
@@ -2973,14 +3004,21 @@ function mountTripDialerWidget(slotEl, props) {
     // Live on-trail metrics — real data when available, '—' otherwise (never
     // a fabricated pace/sun/water reading).
     var sunTxt = readSunsetTime(wData) || '—';
+    var stepperInner = '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
+      + pipHtml + '</div>';
+    // Terrain-contour silhouette only when REAL elevation data exists (user
+    // request): the contour is decorative and would otherwise imply a climb
+    // profile the trip does not have. No elevation → bare stepper.
+    var trackHtml = hasElevationData(draft)
+      ? '<div class="tp-elevation-track">'
+        + '<svg class="tp-contour-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+        + '<path d="' + _elevationContourPath(pips.length) + '" fill="rgba(6,182,212,0.12)" stroke="rgba(6,182,212,0.4)" stroke-width="1.5" />'
+        + '</svg>'
+        + stepperInner
+        + '</div>'
+      : stepperInner;
     trackerHtml = '<div class="tp-tracker-box">'
-      + '<div class="tp-elevation-track">'
-      + '<svg class="tp-contour-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-      + '<path d="' + _elevationContourPath(pips.length) + '" fill="rgba(6,182,212,0.12)" stroke="rgba(6,182,212,0.4)" stroke-width="1.5" />'
-      + '</svg>'
-      + '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
-      + pipHtml + '</div>'
-      + '</div>'
+      + trackHtml
       + '<div class="tp-metrics tp-live-metrics">'
       + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">' + sunTxt + '</strong></div>'
       + '</div></div>';
