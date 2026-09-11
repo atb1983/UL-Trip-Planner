@@ -40,6 +40,35 @@
     '</div>';
   }
 
+  // Event types where a "visibility %" score is not meaningful: sunrise /
+  // sunset are times, seasonal markers are calendar dates, and satellite
+  // passes have their own peak/direction data. Every other type is an
+  // observing target, so the score bar only renders when applicable
+  // (user request: unify rows, show visibility only where it means something).
+  var _NEF_NON_OBSERVING_TYPES = ['season', 'sun', 'satellite'];
+
+  /**
+   * Canonical single "when" line for a Near Events row: date + clock time in
+   * one place for every event type. Previously sun rows carried their clock
+   * time beside the title while other rows showed only a date below it, so the
+   * same information landed in a different spot per type. Only an explicit
+   * `time` field is used — deriving a clock from `date` would surface synthetic
+   * anchors (moon events use local noon) as if they were event times.
+   * Returns '' when the event has no date at all.
+   */
+  function _nefWhenText(ev) {
+    if (!ev) return '';
+    var dateText = ev.dateText || '';
+    if (!dateText) {
+      var d = ev.date instanceof Date ? ev.date : (ev.date ? new Date(ev.date) : null);
+      if (d && !isNaN(d.getTime())) dateText = _fmtDate(d);
+    }
+    var parts = [];
+    if (dateText) parts.push(dateText);
+    if (ev.time) parts.push(String(ev.time));
+    return parts.join(' · ');
+  }
+
   function mountNearEventsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -281,6 +310,7 @@
             daysUntil: passDays,
             date: passDate,
             dateText: _fmtDate(passDate),
+            time: formatTime(passDate),
             desc: '',
             detail: _t('widget.nearEvents.starlinkPassDetail', 'Passes over your location — {d} peak, visible about {m} min.').replace('{d}', pass.maxElev + '°').replace('{m}', String(pass.durationMin || 0))
           });
@@ -377,9 +407,12 @@
           var html = '';
           for (var j = 0; j < events.length; j++) {
             var ev = events[j];
+            // Visibility applies to observing targets only — a sunrise or a
+            // seasonal marker has no "visibility %" (see _NEF_NON_OBSERVING_TYPES).
+            var visApplicable = _NEF_NON_OBSERVING_TYPES.indexOf(ev.type) === -1;
             var visScore = null;
             try {
-              if (enriched && typeof window !== 'undefined' && window.ObservationMath &&
+              if (visApplicable && enriched && typeof window !== 'undefined' && window.ObservationMath &&
                   typeof window.ObservationMath.computeVisibilityScore === 'function') {
                 var moonAlt = (enriched.moon && typeof enriched.moon.altitude === 'number') ? enriched.moon.altitude : 0;
                 var moonIllum = (enriched.moon && typeof enriched.moon.illumination === 'number') ? enriched.moon.illumination : 0;
@@ -393,14 +426,20 @@
                 });
               }
             } catch (_) {}
-            var visHtml = _visBarHtml(visScore ? visScore.score : null, visScore ? visScore.band : null);
+            var visHtml = visApplicable ? _visBarHtml(visScore ? visScore.score : null, visScore ? visScore.band : null) : '';
             var isSel = selectedEvent && ev.name === selectedEvent;
-            var dayBadge = ev.daysUntil === 0 ? _t('widget.nearEvents.today', 'Today') : (ev.daysUntil === 1 ? _t('widget.nearEvents.tomorrow', 'Tomorrow') : ev.daysUntil + 'd');
+            var dayBadge = typeof ev.daysUntil === 'number'
+              ? (ev.daysUntil === 0 ? _t('widget.nearEvents.today', 'Today') : (ev.daysUntil === 1 ? _t('widget.nearEvents.tomorrow', 'Tomorrow') : ev.daysUntil + 'd'))
+              : '';
             // Kit action identity (names the reminder/calendar event): the
             // day label + event name, e.g. "Today · Sunrise".
             var itemLabel = ((ev.daysUntil === 0 ? _t('widget.nearEvents.today', 'Today') : _fmtDate(ev.date)) || '') + ' · ' + String(ev.name || '');
             var itemSub = String(ev.bestTime ? 'Best viewing: ' + ev.bestTime : (ev.detail || ev.desc || ''));
-            var dateLine = (ev.daysUntil >= 1 && ev.dateText) ? '<div style="font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:1px;">📅 ' + _esc(ev.dateText) + '</div>' : '';
+            // Unified "when" line (user request): the date — plus the clock
+            // time when one is known — renders in the same spot on every row,
+            // regardless of event type.
+            var whenText = _nefWhenText(ev);
+            var whenLine = whenText ? '<div style="font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:1px;">📅 ' + _esc(whenText) + '</div>' : '';
             // Event fire time (epoch ms) for the canonical kit's reminder +
             // calendar actions: event date + clock time when one exists (sun
             // rows carry "HH:MM"; dated events default to local midnight).
@@ -426,10 +465,10 @@
               '<div style="flex:1;min-width:0;">' +
                 '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;flex-wrap:wrap;">' +
                   '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-display,\'Sora\',sans-serif);">' + _esc(ev.name) + '</span>' +
-                  (ev.time ? '<span style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(ev.time) + '</span>' : '') +
                   (ev.bestTime ? '<span style="font-size:9px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;">✨ ' + _esc(ev.bestTime) + '</span>' : '') +
+                  (dayBadge ? '<span style="margin-left:auto;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">' + _esc(dayBadge) + '</span>' : '') +
                 '</div>' +
-                dateLine +
+                whenLine +
                 (ev.desc ? '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(ev.desc) + '</div>' : '') +
                 (ev.detail ? '<div style="font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:2px;">' + _esc(ev.detail) + '</div>' : '') +
                 visHtml +

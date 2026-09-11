@@ -188,7 +188,7 @@ Returns `{ morningMinutes: 0, eveningMinutes: 0 }` for each window when the time
 - Attaches the documented `window.StarlinkDataService` bridge; loaded in `index-shell.html`.
 
 **UI surfaces:**
-- **CelestialOutlookPanel** — fleet stats card (Launched / In orbit / Re-entered) + next passes (name, time, peak altitude, compass direction, duration) + re-entry list. Placeholder filled async on mount; cached snapshot renders on first paint.
+- **CelestialOutlookPanel** — fleet stats card (Launched / In orbit / Re-entered) + next passes (name, time, peak altitude, compass direction, duration) + re-entry list. Placeholder filled async on mount; cached snapshot renders on first paint. The cached passes/re-entries are also promoted into the panel's shared event collection as `satellite` events, so they appear in the chart/grid/table views and under the **Starlink** filter chip and Type group (a cold first-ever open has no snapshot → no satellite rows until the next mount, when the async fetch has written the cache).
 - **NearEventsFullWidget** — re-entry candidates + next passes appended to the event list as `satellite` events (category filter applies).
 - **InsightsWidget** — "Tonight's satellite passes" insight (🚧 in progress).
 
