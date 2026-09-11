@@ -45,7 +45,7 @@
       '<div class="ov-timer-stats" id="ov-timer-stats">' +
         '<div class="ov-timer-stat" id="ov-stat-pace" style="display:none;">' +
           '<span class="ts-ico" aria-hidden="true">⏱️</span>' +
-          '<span class="ts-k">Pace</span>' +
+          '<span class="ts-k">Suggested pace</span>' +
           '<span class="ts-v" data-bind="ov-timer-pace">--</span>' +
         '</div>' +
         '<div class="ov-timer-stat" id="ov-stat-daylight" style="display:none;">' +
@@ -261,27 +261,40 @@
 
   // Recompute the live rows (pace + daylight) from the current state and
   // stamp them into the slot. Returns { pace, daylight } for the mini row.
-  function refreshLiveRows(slotEl, draft, state) {
+  //
+  // The pace line is a PLAN SUGGESTION (distance ÷ realistic moving time),
+  // not a live measurement — so it is computed ONCE per mount/refresh and
+  // cached on the slot. The 1s tick passes { skipPace: true } to keep the
+  // suggestion stable instead of "re-tracking" an unchanged number every
+  // second (user request). Daylight genuinely changes, so it stays live.
+  function refreshLiveRows(slotEl, draft, state, opts) {
+    opts = opts || {};
     var pace = null;
     var daylight = null;
     if (state === 'active' || state === 'complete') {
-      // Pace is a PLAN suggestion (distance ÷ realistic moving time), not
-      // elapsed ÷ distance — elapsed only produced absurd "speed so far"
-      // values right after deploy (user report: 407.5 km/h).
-      if (draft && draft.distance != null) {
-        pace = suggestPace(Number(draft.distance), draft);
+      if (!opts.skipPace) {
+        // Pace is a PLAN suggestion (distance ÷ realistic moving time), not
+        // elapsed ÷ distance — elapsed only produced absurd "speed so far"
+        // values right after deploy (user report: 407.5 km/h).
+        if (draft && draft.distance != null) {
+          pace = suggestPace(Number(draft.distance), draft);
+        }
+        try { slotEl.__tmrPace = pace; } catch (_) {}
+      } else {
+        try { pace = slotEl.__tmrPace || null; } catch (_) { pace = null; }
       }
       if (state === 'active') {
         var sun = sunsetMs();
         if (sun != null) daylight = formatDaylight(sun - Date.now());
       }
     }
-    var paceShown = !!pace;
     var dayShown = !!daylight;
-    setShow(slotEl, 'ov-stat-pace', paceShown);
     setShow(slotEl, 'ov-stat-daylight', dayShown);
-    setBind(slotEl, 'ov-timer-pace', pace);
     setBind(slotEl, 'ov-timer-daylight', daylight);
+    if (!opts.skipPace) {
+      setShow(slotEl, 'ov-stat-pace', !!pace);
+      setBind(slotEl, 'ov-timer-pace', pace);
+    }
     return { pace: pace, daylight: daylight };
   }
 
@@ -363,7 +376,7 @@
         setBind(slotEl, 'ov-timer', fmtHms(el));
         setBind(slotEl, 'ov-timer-sub', 'Elapsed since deployment');
         setBind(slotEl, 'ov-mp-timer', fmtHms(el));
-        var liveNow = refreshLiveRows(slotEl, draft, 'active');
+        var liveNow = refreshLiveRows(slotEl, draft, 'active', { skipPace: true });
         setBind(slotEl, 'ov-mp-meta', liveNow.pace || 'Elapsed');
       }, 1000);
     }

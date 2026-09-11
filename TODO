@@ -21,7 +21,6 @@ let´s audit hte following scenarios
 
           class="at-triggers-wrap"class="atf-badge" should be vertically centered and have the same height 
           <div class="tp-metrics tp-live-metrics"><div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">20:31</strong></div></div> we need to add teh hydration for the day and the timer 
-          <div class="ov-timer-stat" id="ov-stat-pace" style=""><span class="ts-ico" aria-hidden="true">⏱️</span><span class="ts-k">Pace</span><span class="ts-v" data-bind="ov-timer-pace">4.3 km/h</span></div> this should be just a suggested pace instead of trackign the pace every x seconds
 
 
           <div class="atf-status-hero"><div class="atf-status-big" id="atf-status-big">⏱ 2h 16m</div><div class="atf-status-sub" id="atf-status-sub">On trail</div></div> doesn´t show or update with the same info as <div class="ov-timer-row"><div class="ov-timer-icon" aria-hidden="true">🕒</div><div><div class="ov-timer-clock" id="ov-timer" data-bind="ov-timer">02:17:31</div><div class="ov-timer-sub" id="ov-timer-sub" data-bind="ov-timer-sub">Elapsed since deployment</div></div></div> there is soem delay
