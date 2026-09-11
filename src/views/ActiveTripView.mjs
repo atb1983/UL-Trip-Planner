@@ -12320,13 +12320,11 @@ function atComposeArchiveEntry(draftOrEntry, result) {
           };
         }
       }
-      // Consume the per-trip pitch-shown marker so the NEXT trip starts
-      // fresh (never leaks across trips).
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.removeItem('td_pitch_guide_shown');
-        }
-      } catch (_) {}
+      // The per-trip marker is NOT consumed here: compose also runs for the
+      // finish PREVIEW (atComposeFinishEntry), and eating the marker there
+      // left the archived entry without a pitch snapshot — Trip Details'
+      // Pitch card vanished for every trip finished through the preview.
+      // atArchiveCompletedTrip consumes it after the entry is persisted.
     } catch (_) { /* pitch snapshot is best-effort */ }
     // Hazard/advisory snapshot (user request: the PDF must export the
     // trip's hazards). atBuildExportReport derives advisories for the LIVE
@@ -12487,6 +12485,16 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       if (!Array.isArray(logs2)) logs2 = [];
       logs2.unshift(logEntry);
       window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify(logs2.slice(0, 100)));
+    } catch (_) {}
+    // Consume the per-trip pitch-shown marker NOW that the entry is actually
+    // archived, so the NEXT trip starts fresh (never leaks across trips).
+    // Consumption lives here rather than in atComposeArchiveEntry because
+    // that composer also builds the finish PREVIEW, which must not eat the
+    // marker before the archive writes its pitch snapshot (user report).
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem('td_pitch_guide_shown');
+      }
     } catch (_) {}
   } catch (_) { /* archival is best-effort — never block completion */ }
 }
