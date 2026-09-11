@@ -69,6 +69,143 @@
     return parts.join(' · ');
   }
 
+  /**
+   * ONE row builder for the single Near Events list (user request): timeline
+   * events and tonight's observation targets both render through this function,
+   * so each row has the same shape — an expandable `<button class="row-head
+   * fcf-haz-item">` head carrying the unified when line, plus the canonical
+   * WeatherHazardCard action row rendered INSIDE the same `data-nef-row`
+   * wrapper. The collapse/expand behaviour is unchanged: the head keeps
+   * `data-fcf-haz-toggle`/`aria-expanded` and the one shared delegated wiring
+   * pass (wireWeatherHazardCards) toggles the sibling `.fcf-haz-actions`.
+   *
+   * @param {object} row { name, emoji, itemLabel, itemSub, atMs, whenText,
+   *   dayBadge, desc, detail, visHtml, extraHtml, bestTime, selected }
+   * @param {number} idx stable data-nef-idx for action binding
+   * @param {object} opts { showRemind, labels, actionsLabel }
+   */
+  function _nefRowHtml(row, idx, opts) {
+    var isSel = !!row.selected;
+    return '<div data-nef-row="' + _esc(row.name) + '" data-nef-idx="' + idx + '">' +
+      '<button type="button" class="row-head fcf-haz-item" aria-expanded="false" data-fcf-haz-toggle="1"' +
+        ' data-fcf-haz-name="' + _esc(row.itemLabel) + '"' +
+        ' data-fcf-haz-at="' + _esc(row.atMs || '') + '"' +
+        ' data-fcf-haz-sub="' + _esc(row.itemSub) + '"' +
+        ' style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:' + (isSel ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isSel ? 'var(--accent,#06b6d4)' : 'var(--border-mockup,rgba(255,255,255,0.08))') + ';border-radius:10px;' + (isSel ? 'box-shadow:0 0 0 1px rgba(6,182,212,0.35), 0 0 18px rgba(6,182,212,0.18);' : '') + ';width:100%;box-sizing:border-box;text-align:left;">' +
+      '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + row.emoji + '</span>' +
+      '<div style="flex:1;min-width:0;">' +
+        '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;flex-wrap:wrap;">' +
+          '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-display,\'Sora\',sans-serif);">' + _esc(row.name) + '</span>' +
+          (row.bestTime ? '<span style="font-size:9px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;">✨ ' + _esc(row.bestTime) + '</span>' : '') +
+          (row.dayBadge ? '<span style="margin-left:auto;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">' + _esc(row.dayBadge) + '</span>' : '') +
+        '</div>' +
+        (row.whenText ? '<div style="font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:1px;">📅 ' + _esc(row.whenText) + '</div>' : '') +
+        (row.desc ? '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(row.desc) + '</div>' : '') +
+        (row.detail ? '<div style="font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:2px;">' + _esc(row.detail) + '</div>' : '') +
+        (row.visHtml || '') +
+        (row.extraHtml || '') +
+        '</div>' +
+      '</button>' +
+      '<div class="fcf-haz-actions" role="group" aria-label="' + _esc(row.name + ' ' + (opts.actionsLabel || '')) + '">' +
+        (opts.showRemind
+          ? '<button type="button" class="fcf-haz-act" data-fcf-haz-remind="1">🔔 ' + _esc(opts.labels.remind) + '</button>'
+          : '') +
+        '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1">📅 ' + _esc(opts.labels.cal) + '</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /**
+   * Tonight's catalog-based observation targets (naked-eye preset). Returns []
+   * when the ObservationMath bridge or catalog is unavailable.
+   */
+  function _nefObservationTargets(fetchLoc) {
+    try {
+      if (typeof window !== 'undefined' && window.ObservationMath &&
+          typeof window.ObservationMath.buildObservationRecommendations === 'function') {
+        var loc = fetchLoc || getLocation();
+        var enriched = null;
+        if (window.AstroEventsService && typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
+          enriched = window.AstroEventsService.getEnrichedSkyData(loc);
+        }
+        var recs = window.ObservationMath.buildObservationRecommendations({
+          lat: loc.lat,
+          lon: loc.lon,
+          preset: 'naked-eye',
+          enriched: enriched,
+          limit: 5
+        });
+        return (recs && recs.length) ? recs : [];
+      }
+    } catch (_) { /* recommendations are best-effort */ }
+    return [];
+  }
+
+  /**
+   * Reminder/calendar fire time for a tonight target: the peak-altitude
+   * timestamp for Sun/Moon/planets (same altitude curve the row draws), else
+   * the midpoint of the astronomical night window. '' when no time can be
+   * derived — the kit then reports "Event time unavailable".
+   */
+  function _nefObsAtMs(ob, fetchLoc) {
+    try {
+      if (typeof window === 'undefined' || !window.ObservationMath) return '';
+      var lat = Number(fetchLoc && fetchLoc.lat);
+      var lon = Number(fetchLoc && fetchLoc.lon);
+      if (!isFinite(lat) || !isFinite(lon)) return '';
+      if ((ob.type === 'sun' || ob.type === 'moon' || ob.type === 'planet') &&
+          typeof window.ObservationMath.getPlanetAltitudeCurve === 'function') {
+        var curve = window.ObservationMath.getPlanetAltitudeCurve(ob.name, lat, lon, new Date());
+        if (curve && curve.maxAt) return String(curve.maxAt);
+      }
+      if (typeof window.ObservationMath.getNightWindow === 'function') {
+        var win = window.ObservationMath.getNightWindow(lat, lon, new Date());
+        if (win && win.samples && win.samples.length) {
+          var first = win.samples[0].t;
+          var last = win.samples[win.samples.length - 1].t;
+          return String(Math.round((first + last) / 2));
+        }
+      }
+    } catch (_) { /* fall through to no time */ }
+    return '';
+  }
+
+  /** Observation-target row model — the same fields the timeline rows provide. */
+  function _nefObsRowModel(ob, fetchLoc) {
+    var vis = ob.visibilityScore || {};
+    var band = vis.band || 'moderate';
+    var score = vis.score != null ? vis.score : 0;
+    var typeLabel = ob.type === 'sun' ? 'Sun' : (ob.type === 'moon' ? 'Moon' : (ob.type === 'planet' ? 'Planet' : (ob.type === 'galaxy' ? 'Galaxy' : (ob.type === 'nebula' ? 'Nebula' : (ob.type === 'star' ? 'Star' : ob.type)))));
+    var meta = [];
+    if (ob._alt != null) meta.push('Alt ' + Math.round(ob._alt) + '°');
+    if (ob._az != null) meta.push('Az ' + Math.round(ob._az) + '°');
+    if (ob.magnitude != null) meta.push(ob.magnitude + ' mag');
+    if (ob._airmass != null && ob._airmass < 99) meta.push('Airmass ' + ob._airmass.toFixed(1));
+    if (ob.type === 'sun' || ob.type === 'moon' || ob.type === 'planet') {
+      if (ob.ra != null) meta.push('RA ' + _formatRA(ob.ra));
+      if (ob.dec != null) meta.push('Dec ' + _formatDec(ob.dec));
+      if (ob.angularSize != null) meta.push('Ø ' + ob.angularSize + '″');
+    }
+    meta.push(typeLabel + (ob.constellation ? ' · ' + ob.constellation : ''));
+    var curveHtml = _planetCurveHtml(ob, fetchLoc);
+    var name = ob.displayName || ob.name;
+    return {
+      name: name,
+      emoji: ob.emoji || '✨',
+      itemLabel: _t('widget.nearEvents.tonight', 'Tonight') + ' · ' + name,
+      itemSub: meta.join(' · '),
+      atMs: _nefObsAtMs(ob, fetchLoc),
+      whenText: _t('widget.nearEvents.tonight', 'Tonight'),
+      dayBadge: '',
+      desc: '',
+      detail: meta.join(' · '),
+      visHtml: _visBarHtml(score, band),
+      extraHtml: curveHtml ? '<div style="margin-top:4px;">' + curveHtml + '</div>' : '',
+      bestTime: '',
+      selected: false
+    };
+  }
+
   function mountNearEventsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -109,12 +246,11 @@
           '</div>' +
         '</div>' +
         '<div id="nef-light-windows" style="display:flex;gap:8px;margin-bottom:10px;"></div>' +
+        // ONE list (user request): timeline events and tonight's observation
+        // targets share #nef-list (the old separate #nef-obs block is gone),
+        // separated by an in-list section header.
         '<div id="nef-list" style="display:flex;flex-direction:column;gap:6px;">' +
           '<div style="text-align:center;padding:20px 0;font-size:11px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
-        '</div>' +
-        '<div id="nef-obs" style="margin-top:12px;display:none;">' +
-          '<div style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:6px;">Observation targets</div>' +
-          '<div id="nef-obs-list" style="display:flex;flex-direction:column;gap:6px;"></div>' +
         '</div>' +
         '<button type="button" id="nef-open-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:9px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);border-radius:10px;color:var(--accent,#06b6d4);font-size:10.5px;font-weight:800;letter-spacing:0.4px;cursor:pointer;transition:background .15s ease;" aria-label="Open full celestial outlook">🔭 ' + _esc(_t('widget.nearEvents.openCelestial', 'Open Celestial Outlook')) + ' →</button>' +
       '</div>';
@@ -391,14 +527,26 @@
         }
       } catch (_) {}
 
+      // Tonight's observation targets: rendered INTO the single #nef-list
+      // (user request) instead of the old separate #nef-obs block.
+      var obsRecs2 = _nefObservationTargets(_cachedLoc);
+
       var listEl = slotEl.querySelector('#nef-list');
       if (listEl) {
         var lightWinEl = slotEl.querySelector('#nef-light-windows');
         if (lightWinEl) lightWinEl.innerHTML = lightWindowsHtml;
-        if (events.length === 0) {
+        if (events.length === 0 && obsRecs2.length === 0) {
           listEl.innerHTML = '<div style="text-align:center;padding:20px 0;font-size:11px;color:var(--text-tertiary,#64748b);">No upcoming events</div>';
         } else {
           var html = '';
+          // Stable row index spans BOTH groups (timeline + observation rows)
+          // so the action cards stay uniquely bound in the single list.
+          var rowIdx = 0;
+          var rowOpts = {
+            showRemind: showRemind,
+            labels: actionLabels,
+            actionsLabel: _t('widget.nearEvents.rowActions', 'actions')
+          };
           for (var j = 0; j < events.length; j++) {
             var ev = events[j];
             // Visibility applies to observing targets only — a sunrise or a
@@ -431,9 +579,8 @@
             var itemSub = String(ev.bestTime ? 'Best viewing: ' + ev.bestTime : (ev.detail || ev.desc || ''));
             // Unified "when" line (user request): the date — plus the clock
             // time when one is known — renders in the same spot on every row,
-            // regardless of event type.
+            // regardless of event type. Rendered by _nefRowHtml.
             var whenText = _nefWhenText(ev);
-            var whenLine = whenText ? '<div style="font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:1px;">📅 ' + _esc(whenText) + '</div>' : '';
             // Event fire time (epoch ms) for the canonical kit's reminder +
             // calendar actions: event date + clock time when one exists (sun
             // rows carry "HH:MM"; dated events default to local midnight).
@@ -449,36 +596,33 @@
             } else {
               ev.atMs = '';
             }
-            html += '<div data-nef-row="' + _esc(ev.name) + '" data-nef-idx="' + j + '">' +
-              '<button type="button" class="row-head fcf-haz-item" aria-expanded="false" data-fcf-haz-toggle="1"' +
-                ' data-fcf-haz-name="' + _esc(itemLabel) + '"' +
-                ' data-fcf-haz-at="' + _esc(ev.atMs || '') + '"' +
-                ' data-fcf-haz-sub="' + _esc(itemSub) + '"' +
-                ' style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:' + (isSel ? 'rgba(6,182,212,0.14)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isSel ? 'var(--accent,#06b6d4)' : 'var(--border-mockup,rgba(255,255,255,0.08))') + ';border-radius:10px;' + (isSel ? 'box-shadow:0 0 0 1px rgba(6,182,212,0.35), 0 0 18px rgba(6,182,212,0.18);' : '') + ';width:100%;box-sizing:border-box;text-align:left;">' +
-              '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + ev.emoji + '</span>' +
-              '<div style="flex:1;min-width:0;">' +
-                '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;flex-wrap:wrap;">' +
-                  '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-display,\'Sora\',sans-serif);">' + _esc(ev.name) + '</span>' +
-                  (ev.bestTime ? '<span style="font-size:9px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;">✨ ' + _esc(ev.bestTime) + '</span>' : '') +
-                  (dayBadge ? '<span style="margin-left:auto;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">' + _esc(dayBadge) + '</span>' : '') +
-                '</div>' +
-                whenLine +
-                (ev.desc ? '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(ev.desc) + '</div>' : '') +
-                (ev.detail ? '<div style="font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:2px;">' + _esc(ev.detail) + '</div>' : '') +
-                visHtml +
-                '</div>' +
-              '</button>' +
-              // Canonical tap-to-reveal action row (WeatherHazardCard kit):
-              // hidden until the row above is tapped (aria-expanded), then
-              // Remind (when notifications are available) + Add to calendar
-              // render with the same chrome as the weather hazard cards.
-              '<div class="fcf-haz-actions" role="group" aria-label="' + _esc(ev.name + ' actions') + '">' +
-                (showRemind
-                  ? '<button type="button" class="fcf-haz-act" data-fcf-haz-remind="1">🔔 ' + _esc(actionLabels.remind) + '</button>'
-                  : '') +
-                '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1">📅 ' + _esc(actionLabels.cal) + '</button>' +
-              '</div>' +
-            '</div>';
+            // Single source for the row markup (head + action row inside the
+            // same data-nef-row wrapper) — shared with tonight's targets below.
+            html += _nefRowHtml({
+              name: ev.name,
+              emoji: ev.emoji,
+              itemLabel: itemLabel,
+              itemSub: itemSub,
+              atMs: ev.atMs,
+              whenText: whenText,
+              dayBadge: dayBadge,
+              desc: ev.desc,
+              detail: ev.detail,
+              visHtml: visHtml,
+              extraHtml: '',
+              bestTime: ev.bestTime,
+              selected: isSel
+            }, rowIdx++, rowOpts);
+          }
+          // Tonight's observation targets continue the SAME list (user
+          // request): an in-list section header, then rows built by the same
+          // _nefRowHtml — expandable, with the actions inside the row wrapper.
+          if (obsRecs2.length > 0) {
+            html += '<div style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin:8px 0 2px;">'
+              + _esc(_t('widget.nearEvents.obsTargets', 'Observation targets')) + '</div>';
+            for (var oi = 0; oi < obsRecs2.length; oi++) {
+              html += _nefRowHtml(_nefObsRowModel(obsRecs2[oi], _cachedLoc), rowIdx++, rowOpts);
+            }
           }
           listEl.innerHTML = html;
           // Canonical shared wiring (WeatherHazardCard kit): ONE delegated
@@ -498,68 +642,8 @@
         }
       }
 
-      // Observation targets (catalog-based recommendations).
-      var obsContainer = slotEl.querySelector('#nef-obs');
-      var obsListEl2 = slotEl.querySelector('#nef-obs-list');
-      if (obsContainer && obsListEl2) {
-        try {
-          var obsRecs2 = [];
-          if (typeof window !== 'undefined' && window.ObservationMath &&
-              typeof window.ObservationMath.buildObservationRecommendations === 'function') {
-            if (!_cachedLoc) _cachedLoc = getLocation();
-            var enriched2 = null;
-            if (typeof window !== 'undefined' && window.AstroEventsService &&
-                typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
-              enriched2 = window.AstroEventsService.getEnrichedSkyData(_cachedLoc);
-            }
-            obsRecs2 = window.ObservationMath.buildObservationRecommendations({
-              lat: _cachedLoc.lat,
-              lon: _cachedLoc.lon,
-              preset: 'naked-eye',
-              enriched: enriched2,
-              limit: 5
-            });
-          }
-          if (obsRecs2.length > 0) {
-            obsContainer.style.display = 'block';
-            var obsHtml2 = '';
-            for (var k = 0; k < obsRecs2.length; k++) {
-              var ob2 = obsRecs2[k];
-              var vis2 = ob2.visibilityScore || {};
-              var band2 = vis2.band || 'moderate';
-              var score2 = vis2.score != null ? vis2.score : 0;
-              var typeLabel2 = ob2.type === 'sun' ? 'Sun' : (ob2.type === 'moon' ? 'Moon' : (ob2.type === 'planet' ? 'Planet' : (ob2.type === 'galaxy' ? 'Galaxy' : (ob2.type === 'nebula' ? 'Nebula' : (ob2.type === 'star' ? 'Star' : ob2.type)))));
-              var meta2 = [];
-              if (ob2._alt != null) meta2.push('Alt ' + Math.round(ob2._alt) + '°');
-              if (ob2._az != null) meta2.push('Az ' + Math.round(ob2._az) + '°');
-              if (ob2.magnitude != null) meta2.push(ob2.magnitude + ' mag');
-              if (ob2._airmass != null && ob2._airmass < 99) meta2.push('Airmass ' + ob2._airmass.toFixed(1));
-              if (ob2.type === 'sun' || ob2.type === 'moon' || ob2.type === 'planet') {
-                if (ob2.ra != null) meta2.push('RA ' + _formatRA(ob2.ra));
-                if (ob2.dec != null) meta2.push('Dec ' + _formatDec(ob2.dec));
-                if (ob2.angularSize != null) meta2.push('Ø ' + ob2.angularSize + '″');
-              }
-              meta2.push(typeLabel2 + (ob2.constellation ? ' · ' + ob2.constellation : ''));
-              obsHtml2 += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
-                '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + (ob2.emoji || '✨') + '</span>' +
-                '<div style="flex:1;min-width:0;">' +
-                  '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">' +
-                    '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-display,\'Sora\',sans-serif);">' + _esc(ob2.displayName || ob2.name) + '</span>' +
-                  '</div>' +
-                  '<div style="font-size:9px;color:var(--text-tertiary,#64748b);line-height:1.4;">' + _esc(meta2.join(' · ')) + '</div>' +
-                  _visBarHtml(score2, band2) +
-                  (_planetCurveHtml(ob2, _cachedLoc) ? '<div style="margin-top:4px;">' + _planetCurveHtml(ob2, _cachedLoc) + '</div>' : '') +
-                '</div>' +
-              '</div>';
-            }
-            obsListEl2.innerHTML = obsHtml2;
-          } else {
-            obsContainer.style.display = 'none';
-          }
-        } catch (_) {
-          if (obsContainer) obsContainer.style.display = 'none';
-        }
-      }
+      // (Observation targets are rendered into #nef-list above — the old
+      // separate #nef-obs / #nef-obs-list container was removed on request.)
     });
   }
 
