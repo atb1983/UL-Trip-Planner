@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-10T18:42:01.347Z",
+  "updated": "2026-09-11T15:39:30.830Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1780,6 +1780,7 @@
       "CoordFormatter",
       "HydrationScenarioCalculator",
       "SavedRoutesPanel",
+      "TripDialerCompanionCard",
       "__tdWeatherService",
       "addEventListener",
       "atDeriveWeatherOnlyAdvisories",
@@ -1789,6 +1790,7 @@
       "atWeatherStepSatisfied",
       "forecastTempGrade",
       "globalConfirmWeather",
+      "globalOpenWidgetFullPanel",
       "globalRightInspector",
       "globalShowConfirmDialogV2",
       "globalShowToast",
@@ -2241,6 +2243,7 @@
       "unmountTripDialerWidget"
     ],
     "src/views/widgets/TripDialerWidget.tests.js": [
+      "HydrationScenarioCalculator",
       "TripOpportunityEngine",
       "__userIdentity",
       "_firedEvents",
@@ -2249,6 +2252,7 @@
       "atDeriveTripState",
       "atHazardsNeedAcknowledgement",
       "atReviewHazards",
+      "atTripWindowEndInfo",
       "atWeatherStepSatisfied",
       "globalDeployActiveTrip",
       "globalOpenPreferencesModal",

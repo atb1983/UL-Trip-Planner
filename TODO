@@ -1,5 +1,5 @@
 Timeline widget must stick to the trip's range — DONE ✅ (roster labels/count/offset come from the trip range; no-weather fallback no longer returns the demo quick day; _isTodayLabel compares the exact date, not just the weekday)
-- trip dialer companion card should be also shown in the class="atf-body"
+Trip dialer companion card in the Active Trip .atf-body — DONE ✅ (canonical card loads in the shell; Briefing + Active Trip both use collect→render)
 Near vents
  - I cannot click on <button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span></button>
 

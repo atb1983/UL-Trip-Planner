@@ -1577,6 +1577,13 @@
   <?!= include('src/panels/ColorTintPanel.mjs'); ?>
   <?!= include('src/panels/SpaceInvadersPanel.mjs'); ?>
   <?!= include('src/panels/NotificationFeedPanel.mjs'); ?>
+  <!-- Trip Dialer companion card — the canonical readiness card renderer
+       (src/components/TripDialerCompanionCard.mjs). The baselined
+       window.TripDialerCompanionCard bridge is set here, BEFORE its consumers,
+       so the Briefing side panel and the Active Trip inspector companion
+       render the SAME card from the SAME collector (one source of truth for
+       the phase/gear/crew/weather readiness inputs). -->
+  <?!= include('src/components/TripDialerCompanionCard.mjs'); ?>
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
 
