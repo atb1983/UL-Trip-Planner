@@ -70,9 +70,6 @@ function buildSlot() {
     set innerHTML(value) { this._innerHTML = String(value); },
     querySelector(selector) {
       if (selector === '#nef-list') return listEl;
-      if (selector === '#nef-obs' || selector === '#nef-obs-list') {
-        return { style: { display: '' }, innerHTML: '', set innerHTML(v) {}, querySelectorAll() { return []; } };
-      }
       if (selector === '#nef-open-celestial' && this._innerHTML.indexOf('id="nef-open-celestial"') !== -1) {
         return {
           addEventListener(type, fn) {
@@ -257,6 +254,62 @@ function runModule(winGlobals) {
       const meteorSeg = html.slice(meteorIdx, html.indexOf('</button>', meteorIdx));
       t.assert(meteorSeg.indexOf('📅 ') !== -1, 'meteor row uses the same when line');
       t.assert(meteorSeg.indexOf('>Visibility<') !== -1, 'meteor row shows the visibility bar (applicable)');
+      resolve();
+    }, 15));
+  });
+
+  await tester.group('ONE list: tonight targets join #nef-list with the same row + action contract', (t) => {
+    const ctx = runModule({
+      API: { rpc() { return Promise.resolve({}); } },
+      cachedRpc() { return Promise.resolve({ events: [] }); },
+      ObservationMath: {
+        buildObservationRecommendations() {
+          return [
+            { name: 'Vega', displayName: 'Vega', type: 'star', emoji: '⭐', magnitude: 0.03, _alt: 62, _az: 90, visibilityScore: { score: 88, band: 'excellent' } },
+            { name: 'Jupiter', displayName: 'Jupiter', type: 'planet', emoji: '🪐', _alt: 30, _az: 180, visibilityScore: { score: 70, band: 'good' } }
+          ];
+        },
+        getPlanetAltitudeCurve() { return { maxAlt: 40, maxAt: 1789077600000 }; }
+      }
+    });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, {});
+    return new Promise((resolve) => setTimeout(() => {
+      const html = slot.__listEl._innerHTML;
+
+      // The second list container is gone — one list only.
+      t.assert(slot._innerHTML.indexOf('id="nef-obs"') === -1, 'mount markup has no #nef-obs container');
+      t.assert(slot._innerHTML.indexOf('id="nef-list"') !== -1, 'mount markup keeps the single #nef-list');
+
+      // Targets render as first-class rows in that same list.
+      t.assert(html.indexOf('Observation targets') !== -1, 'in-list section header rendered');
+      const vegaIdx = html.indexOf('data-nef-row="Vega"');
+      t.assert(vegaIdx !== -1, 'Vega renders as a data-nef-row row');
+
+      // Actions are nested INSIDE the row wrapper (they used to be a sibling
+      // block in the second list, and targets had no actions at all).
+      const nextRow = html.indexOf('data-nef-row=', vegaIdx + 1);
+      const vegaSeg = html.slice(vegaIdx, nextRow === -1 ? html.length : nextRow);
+      t.assert(vegaSeg.indexOf('class="fcf-haz-actions"') !== -1, 'actions render inside the observation row wrapper');
+      t.assert(vegaSeg.indexOf('data-fcf-haz-cal="1"') !== -1, 'observation row carries the Add to calendar action');
+      t.assert(vegaSeg.indexOf('data-fcf-haz-toggle="1"') !== -1, 'observation row head stays expandable (fcf-haz-item toggle)');
+      t.assert(vegaSeg.indexOf('>Visibility<') !== -1, 'observation row keeps the visibility bar');
+      t.assert(vegaSeg.indexOf('Tonight') !== -1, 'observation row carries the tonight when line');
+
+      // Tonight's peak altitude feeds the calendar/reminder fire time.
+      const jupIdx = html.indexOf('data-nef-row="Jupiter"');
+      const jupSeg = html.slice(jupIdx, html.indexOf('</button>', jupIdx));
+      t.assert(jupSeg.indexOf('data-fcf-haz-at="1789077600000"') !== -1,
+        'planet target uses the altitude-curve peak as its action time');
+
+      // Row indices stay unique and contiguous now that both groups share the
+      // list (timeline rows first, then the observation targets continue it).
+      const idxs = (html.match(/data-nef-idx="(\d+)"/g) || []).map((s) => Number(/data-nef-idx="(\d+)"/.exec(s)[1]));
+      t.assert(idxs.length > 2, 'timeline and target rows both carry a row index');
+      t.assert(new Set(idxs).size === idxs.length, 'row indices are unique across the single list');
+      t.assert(idxs.every((n, i) => n === i), 'indices are a contiguous 0..n-1 sequence across both groups');
+      const vegaIdxNum = Number(/data-nef-idx="(\d+)"/.exec(html.slice(vegaIdx))[1]);
+      t.assert(vegaIdxNum === idxs[idxs.length - 2], 'targets are numbered after the timeline rows');
       resolve();
     }, 15));
   });
