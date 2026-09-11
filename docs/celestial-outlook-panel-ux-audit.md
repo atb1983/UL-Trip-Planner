@@ -67,6 +67,8 @@ The hero has two CSS animations: `celStarsDrift` (60s rotation of the starfield 
 
 **Fix:** Pass the trip start date from `_resolveMissionContext` or the draft, falling back to now.
 
+> **Status 2026-09:** still open for the constellation list. The planet list is no longer rendered by a dedicated surface — solar-system bodies now appear in the all-category "Visible Tonight" list (§12.9), which is explicitly a *tonight* list by design.
+
 ---
 
 ## 4. Medium-Priority Issues
@@ -94,6 +96,8 @@ Events with `null` dates pass the filter (line 304: `return ev.date ? ... : true
 `_celestialVisiblePlanets` (`CelestialOutlookPanel.mjs:840-848`) uses static RA/dec values for planets. These are only accurate for a narrow epoch. The function also computes altitude from these fixed values rather than from live ephemeris data.
 
 **Fix:** Use `astronomy-engine`'s `Planet` and `Observation` functions for real altitude computation, or mark the values as approximate.
+
+> **Status 2026-09:** the hardcoded list still feeds the shared event collection (cards/grid/table), but it no longer has its own "Major Solar System Objects visibility" surface — that sub-panel was removed in §12.9. The tonight list uses the canonical `ObservationMath.getPlanetAltitudeCurve` (real ephemeris), so the two can disagree about the same night; promoting the shared list onto the same math is the follow-up.
 
 ### 4.5 Grid view cards don't have inspect buttons
 
@@ -154,6 +158,8 @@ The canonical order (`CelestialOutlookPanel.mjs:612`) includes `'conjunction'`, 
 ### 5.5 No empty state for planet visibility
 
 When no planets are visible, the detail section shows "No planets are currently well placed." — this is fine. But the main panel's solar context bar always shows the row even when empty, wasting vertical space.
+
+> **Resolved 2026-09 (§12.9):** the planet-visibility sub-panel is gone; the "Visible Tonight" list is the single tonight surface and shows an explicit `No objects for this filter tonight` note when the active chip matches nothing.
 
 ### 5.6 `_celestialVisibleConstellations` uses a simplified Sun RA approximation
 
@@ -312,5 +318,17 @@ Entry points were re-pointed rather than left dangling:
 
 - **Dashboard `NearEventsWidget` card tap** → `globalShowPanel('celestial')` (was `globalOpenWidgetFullPanel('NearEvents', { selected })`; the `selected` highlight prop had no equivalent and was dropped).
 - **Trip Dialer / Trip Dialer Full `nearby_celestial_event`("🔭 Sky Outlook")** → already preferred `globalShowPanel('celestial')`; their now-unreachable `globalOpenWidgetFullPanel('NearEvents')` fallback branches were deleted.
+
+### 12.9 Consolidated — `.cel-solar-context` is the single tonight surface
+
+The `.cel-solar-context` card used to carry a summary line with a **Show details** toggle that opened a *second* copy of tonight's sky in the right inspector as the `celestial-planet-visibility` sub-panel ("Major Solar System Objects visibility"), while the card's "Visible Tonight" disclosure listed deep-sky objects only. Two surfaces, one night, different contents.
+
+Now there is one:
+
+- **`_celestialPanelTonightTargets()`** builds the list from *every* category — deep-sky catalog objects well placed tonight (`_celestialPanelDeepSky` → galaxy / nebula / cluster / star), solar-system bodies whose peak altitude inside the night window clears 20° (`ObservationMath.getPlanetAltitudeCurve` → moon / planet), and cached Starlink passes (`StarlinkDataService` → satellite). The Sun is never included: over the night window its curve stays below the horizon. Capped at 12 targets, visible-then-highest first.
+- **`_celestialPanelTonightHtml()`** renders the tiles from the canonical `CEL_TYPES` taxonomy, so each tile carries `data-cat` and reuses the shared icon / chip label / accent — no second hand-maintained icon map.
+- **The filter chips apply to the list.** `_applyCelFilter` now selects `.sheet-full-only .cel-item-clickable, .cel-deepsky-tile[data-cat]`, so the same chip narrows the event rows *and* the tonight grid; a hidden `.cel-deepsky-empty` note is revealed when a chip matches no target.
+- **The Starlink chip** (`data-cat="satellite"`, canonical id `satellite`) was conditional on a pass sitting in the lookahead window; it now shows whenever Starlink data exists at all.
+- **Removed:** the `celestial-planet-visibility` sub-panel, the `#cel-solar-context-toggle` button and its mount wiring, the two duplicated `planetInspectButtons` loops, and the dead `.cel-solar-context-toggle` / `.cel-solar-context-detail-*` / `.cel-planet-visibility-*` CSS. The card summary now reads "Tonight · {n} objects visible tonight" (`panel.celestial.objectsTonight`) instead of a planets-only count. The i18n keys orphaned by the removal (`showDetails`, `hideDetails`, `planetVisibility`, `noPlanetsVisible`, `planetsVisible`, `deepSkyCount`) were dropped from both locales; `objectsTonight` and `noTonightTargets` replaced them.
 
 The generic `globalOpenWidgetFullPanel` resolver was already fail-safe (it returns `false` when no `Full` widget is registered), so no other surface needed guarding.

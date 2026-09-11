@@ -1115,36 +1115,130 @@ function _celestialPanelDeepSky(ctx, enrichedSky) {
 }
 
 /**
- * HTML for the deep-sky "Visible Tonight" collapsible block (full view only).
+ * EVERYTHING visible tonight, any category (user request: the "Visible Tonight"
+ * disclosure is the single tonight list, not a deep-sky-only block). Replaces
+ * the separate "Major Solar System Objects visibility" sub-panel — the
+ * solar-system bodies it used to list now appear here, alongside the deep-sky
+ * objects and tonight's Starlink passes.
+ *
+ * Sources, all canonical:
+ *   - deep-sky catalog objects well placed tonight (ObservationCatalog +
+ *     ObservationMath.computeDeepSkyVisibility) → galaxy / nebula / cluster / star
+ *   - solar-system bodies that clear the horizon inside tonight's dark window
+ *     (ObservationMath.getPlanetAltitudeCurve peak altitude) → moon / planet.
+ *     The Sun is never included: evaluated over the night window its curve
+ *     stays below the horizon.
+ *   - cached Starlink passes (StarlinkDataService snapshot) → satellite
+ *
+ * Entries use canonical CEL_TYPES ids, so the filter chips, icons, accents and
+ * Type grouping apply to tonight targets exactly as they do to the event list.
+ * Never throws — returns [] when the catalog/math bridges are absent.
+ */
+function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
+  // Deep-sky objects that are actually well placed tonight.
+  var out = _celestialPanelDeepSky(ctx, enrichedSky).filter(function (d) { return d.wellPlaced; });
+
+  // ── Solar-system bodies: peak altitude reached inside the night window.
+  // 20° keeps the list meaningful (bright bodies only need to clear haze);
+  // deep-sky entries above already carry their own 30°/airmass gate.
+  var SOLAR_BODIES = ['Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
+  var SOLAR_MIN_ALT = 20;
+  try {
+    var hasCoords = typeof ctx.lat === 'number' && typeof ctx.lon === 'number' &&
+      !isNaN(ctx.lat) && !isNaN(ctx.lon);
+    if (hasCoords && typeof window !== 'undefined' && window.ObservationMath &&
+        typeof window.ObservationMath.getPlanetAltitudeCurve === 'function') {
+      for (var b = 0; b < SOLAR_BODIES.length; b++) {
+        var body = SOLAR_BODIES[b];
+        var curve = window.ObservationMath.getPlanetAltitudeCurve(body, ctx.lat, ctx.lon, new Date());
+        if (!curve || typeof curve.maxAlt !== 'number' || curve.maxAlt < SOLAR_MIN_ALT) continue;
+        out.push({
+          name: body,
+          type: body === 'Moon' ? 'moon' : 'planet',
+          magnitude: null,
+          constellation: '',
+          altNow: null,
+          bestAlt: Math.round(curve.maxAlt * 10) / 10,
+          visibleTonight: true,
+          wellPlaced: true,
+          moonOk: true,
+          advisory: null,
+          moonIllumPct: null,
+          windowStart: null,
+          windowEnd: null
+        });
+      }
+    }
+  } catch (_) { /* solar-system additions are best-effort */ }
+
+  // ── Starlink passes from the cached snapshot (max 3 keeps the grid calm).
+  try {
+    var passes = (starlinkCached && starlinkCached.passes && Array.isArray(starlinkCached.passes.passes))
+      ? starlinkCached.passes.passes : [];
+    var nowMs = Date.now();
+    var added = 0;
+    for (var p = 0; p < passes.length && added < 3; p++) {
+      var rawTime = passes[p].timeMs != null ? passes[p].timeMs : passes[p].time;
+      var passMs = (typeof rawTime === 'number') ? rawTime : Date.parse(rawTime);
+      out.push({
+        name: passes[p].name,
+        type: 'satellite',
+        magnitude: null,
+        constellation: '',
+        altNow: null,
+        bestAlt: (typeof passes[p].maxElev === 'number') ? Math.round(passes[p].maxElev) : null,
+        visibleTonight: isFinite(passMs) ? passMs >= nowMs : true,
+        wellPlaced: true,
+        moonOk: true,
+        advisory: null,
+        moonIllumPct: null,
+        windowStart: null,
+        windowEnd: null
+      });
+      added++;
+    }
+  } catch (_) { /* Starlink additions are best-effort */ }
+
+  out.sort(function (a, b) {
+    if (a.visibleTonight !== b.visibleTonight) return a.visibleTonight ? -1 : 1;
+    return (b.bestAlt || 0) - (a.bestAlt || 0);
+  });
+  return out.slice(0, 12);
+}
+
+/**
+ * HTML for the "Visible Tonight" collapsible block (full view only).
  * Nested inside the consolidated .cel-solar-context card so tonight's sky
  * surfaces live in one place; the tile grid stays collapsed until disclosed
  * so the card keeps its compact height. Uses a native <details>/<summary>
  * disclosure (no wiring) because the panel body also renders through
  * getContent() in hosts that never run mount()'s event handlers.
- * @param {Array} any - well-placed deep-sky objects, already computed by the
- *   body builder (the same list it promotes into the shared event collection).
+ *
+ * Each tile carries `data-cat` (its canonical type) so the .cel-filters chips
+ * filter this grid too — that is the "unless the user uses cel-filters" half of
+ * the request. A hidden .cel-deepsky-empty note is revealed by _applyCelFilter
+ * when the active chip matches none of tonight's targets.
+ *
+ * @param {Array} targets - every visible-tonight target (all categories).
+ * @param {object} S - i18n resolver.
  */
-function _celestialPanelDeepSkyHtml(any, S) {
-  if (!any || !any.length) return '';
-  var typeIcon = function (t) {
-    if (t === 'galaxy') return '🌀';
-    if (t === 'nebula') return '🌫️';
-    if (t === 'star') return '⭐';
-    if (t === 'cluster') return '✨';
-    return '🔭';
-  };
+function _celestialPanelTonightHtml(targets, S) {
+  if (!targets || !targets.length) return '';
   var html = '<details class="cel-deepsky-section">'
     + '<summary class="cel-deepsky-toggle">'
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">🔭</span>'
     +   '<span class="cel-deepsky-toggle-body">'
     +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + '</span>'
-    +     '<span class="cel-deepsky-toggle-sub">' + _escCele(S.t('panel.celestial.deepSkyCount', '{n} deep-sky objects well placed').replace('{n}', any.length)) + '</span>'
+    +     '<span class="cel-deepsky-toggle-sub">' + _escCele(S.t('panel.celestial.objectsTonight', '{n} objects visible tonight').replace('{n}', targets.length)) + '</span>'
     +   '</span>'
     +   '<span class="cel-deepsky-chevron" aria-hidden="true">⌄</span>'
     + '</summary>'
     + '<div class="cel-deepsky-grid">';
-  for (var i = 0; i < any.length; i++) {
-    var d = any[i];
+  for (var i = 0; i < targets.length; i++) {
+    var d = targets[i];
+    // Canonical taxonomy drives the tile icon + the localized type label, so a
+    // new category never needs a hand-maintained icon map here again.
+    var tmeta = _celTypeMeta(d.type);
     var badge = d.visibleTonight
       ? '<span class="cel-deepsky-badge cel-deepsky-badge-ok">✓ ' + _escCele(S.t('panel.celestial.visibleNow', 'Visible tonight')) + '</span>'
       : (d.advisory === 'moon-bright'
@@ -1152,17 +1246,20 @@ function _celestialPanelDeepSkyHtml(any, S) {
         : '');
     var mag = (typeof d.magnitude === 'number') ? d.magnitude.toFixed(1) + ' mag' : '';
     var alt = d.bestAlt != null ? d.bestAlt + '°' : '';
-    var meta = [d.type ? _escCele(String(d.type).charAt(0).toUpperCase() + String(d.type).slice(1)) : '', mag, alt, d.constellation ? _escCele(d.constellation) : ''].filter(Boolean).join(' · ');
-    html += '<div class="cel-deepsky-tile">'
+    var typeLabel = tmeta ? S.t(tmeta.chipKey, tmeta.chipLabel) : '';
+    var meta = [typeLabel, mag, alt, d.constellation ? _escCele(d.constellation) : ''].filter(Boolean).join(' · ');
+    html += '<div class="cel-deepsky-tile" data-cat="' + _escCele(d.type || '') + '">'
       + '<div class="cel-deepsky-tile-top">'
-        + '<span class="cel-deepsky-icon" aria-hidden="true">' + typeIcon(d.type) + '</span>'
+        + '<span class="cel-deepsky-icon" aria-hidden="true">' + (tmeta ? tmeta.icon : '🔭') + '</span>'
         + '<span class="cel-deepsky-name">' + _escCele(d.name) + '</span>'
       + '</div>'
       + '<div class="cel-deepsky-meta">' + meta + '</div>'
       + badge
       + '</div>';
   }
-  html += '</div></details>';
+  html += '</div>'
+    + '<div class="cel-deepsky-empty" hidden>' + _escCele(S.t('panel.celestial.noTonightTargets', 'No objects for this filter tonight')) + '</div>'
+    + '</details>';
   return html;
 }
 
@@ -1493,7 +1590,11 @@ function _celestialPanelBuildBodyHtml(props) {
   // are absent or nothing is well placed. Nested in the consolidated card so
   // the tonights-sky surfaces share one section instead of stacking two tall
   // banner blocks above the event list.
-  var deepSkyHtml = _celestialPanelDeepSkyHtml(deepSkyVisible, S);
+  // The single tonight list (user request): every category visible tonight —
+  // deep-sky objects, solar-system bodies, and Starlink passes — replacing the
+  // separate "Major Solar System Objects visibility" sub-panel.
+  var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkCached);
+  var tonightHtml = _celestialPanelTonightHtml(tonightTargets, S);
   // Starlink fleet + passes now lives inside the same consolidated
   // "tonight's sky" card (it used to be a standalone tall block above the
   // filter chips). `starlinkCached` was read above; the placeholder is
@@ -1506,7 +1607,9 @@ function _celestialPanelBuildBodyHtml(props) {
   var starlinkHtml = starlinkCached ? _celestialPanelStarlinkHtml(starlinkCached, S) : '';
   var starlinkCanFill = typeof window !== 'undefined' && window.StarlinkDataService
     && typeof window.StarlinkDataService.getStarlinkData === 'function';
-  var starlinkMountHtml = (starlinkHtml || starlinkCanFill)
+  // Starlink availability also decides whether the Starlink filter chip shows.
+  var starlinkAvailable = !!(starlinkHtml || starlinkCanFill);
+  var starlinkMountHtml = starlinkAvailable
     ? '<div id="cel-starlink-mount"' + (starlinkHtml ? '' : ' hidden') + ' data-starlink-rendered="' + (starlinkHtml ? '1' : '0') + '">' + starlinkHtml + '</div>'
     : '';
 
@@ -1519,8 +1622,7 @@ function _celestialPanelBuildBodyHtml(props) {
   html += '<section class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">'
     + '<div class="cel-solar-context-current">'
     +   '<span class="cel-solar-context-icon" aria-hidden="true">☀️</span>'
-    +   '<span class="cel-solar-context-summary"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.planetsVisible', '{n} planets currently well placed').replace('{n}', visiblePlanets.length) + '</span>'
-    +   '<button type="button" class="cel-solar-context-toggle" id="cel-solar-context-toggle" aria-expanded="false" aria-label="' + _escCele(S.t('panel.celestial.showDetails', 'Show details')) + '">' + S.t('panel.celestial.showDetails', 'Show details') + '</button>'
+    +   '<span class="cel-solar-context-summary"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.objectsTonight', '{n} objects visible tonight').replace('{n}', tonightTargets.length) + '</span>'
     + '</div>'
     + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
         + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celIcon(nextEv.type, nextEv) + '</span>'
@@ -1535,7 +1637,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '</span>'
         + '<span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="' + (nextEv.date ? nextEv.date.getTime() : '') + '">' + _escCele(nextEvCount) + '</span>'
         + '</div>' : '')
-    + deepSkyHtml
+    + tonightHtml
     + starlinkMountHtml
     + '</section>';
 
@@ -1570,7 +1672,11 @@ function _celestialPanelBuildBodyHtml(props) {
   for (var ct = 0; ct < CEL_TYPES.length; ct++) {
     var ctype = CEL_TYPES[ct];
     var ccount = typeCounts[ctype.id] || 0;
-    if (ctype.chip === 'always' || ccount > 0) {
+    // The Starlink chip is conditional on entry count, but is also shown
+    // whenever Starlink data exists at all (user request) so the category is
+    // discoverable next to the Starlink disclosure even with 0 passes ahead.
+    var satelliteChip = ctype.id === 'satellite' && starlinkAvailable;
+    if (ctype.chip === 'always' || ccount > 0 || satelliteChip) {
       html += '<button class="chip cel-filter-chip" data-cat="' + ctype.id + '">'
         + ctype.icon + ' ' + S.t(ctype.chipKey, ctype.chipLabel) + ' (' + ccount + ')</button>';
     }
@@ -1867,7 +1973,9 @@ function celestialPanelMount(slotEl, props) {
   // that used to carry a local `var S` was removed with the ⋯ duplicate).
   var S = window._sharedPanel;
   var missionCtx = _resolveMissionContext();
-  var visiblePlanets = _celestialVisiblePlanets(missionCtx.lat, missionCtx.lon, new Date(), missionCtx.elevation);
+  // NOTE: the old mount-scope `visiblePlanets` list fed the "Major Solar System
+  // Objects visibility" sub-panel; that panel was removed (user request) in
+  // favour of the all-category Visible Tonight list inside .cel-solar-context.
   // Auto-fetch celestial events when no cached data exists.
   // Tries cache first, then API, then renders once (no re-render race).
   // Read from cache first — after the astro cache-key invalidation the
@@ -2094,74 +2202,10 @@ function celestialPanelMount(slotEl, props) {
     });
   }
 
-  // Planet visibility details open in the right inspector so the main panel
-  // remains compact and does not grow when the user requests more detail.
-  var solarToggle = slotEl.querySelector('#cel-solar-context-toggle');
-  if (solarToggle) {
-    solarToggle.addEventListener('click', function (event) {
-      event.stopPropagation();
-      var detailHtml = '<div class="cel-solar-detail-panel">'
-        + '<div class="cel-solar-context-detail-head">'
-        +   '<span class="cel-solar-context-detail-head-ico" aria-hidden="true">🔭</span>'
-        +   '<div class="cel-solar-context-detail-head-txt">'
-        +     '<div class="cel-solar-context-detail-title">' + S.t('panel.celestial.planetVisibility', 'Major Solar System Objects visibility') + '</div>'
-        +     '<div class="cel-solar-context-detail-sub">' + S.t('panel.celestial.planetsVisible', '{n} major solar system objects currently well placed').replace('{n}', visiblePlanets.length) + '</div>'
-        +   '</div>'
-        + '</div>'
-        + (visiblePlanets.length ? visiblePlanets.map(function (planet) {
-          var typeLabel = planet.type === 'sun' ? 'Sun' : (planet.type === 'moon' ? 'Moon' : (planet.type === 'planet' ? 'Planet' : planet.type));
-          return '<div class="cel-planet-visibility-row">'
-            + '<span class="cel-planet-visibility-icon" aria-hidden="true">' + _escCele(planet.icon) + '</span>'
-            + '<div class="cel-planet-visibility-main">'
-            +   '<strong>' + _escCele(planet.name) + '</strong>'
-            +   '<span class="cel-planet-visibility-eye"><span aria-hidden="true">' + (planet.nakedEye ? '👁' : '🔭') + '</span> ' + (planet.nakedEye ? S.t('panel.celestial.nakedEye', 'Naked Eye') : S.t('panel.celestial.binocularsEye', 'Binoculars / Eye')) + '</span>'
-            + '</div>'
-            + '<span class="cel-planet-visibility-alt" title="' + S.t('panel.celestial.altitude', 'Altitude {n}°').replace('{n}', planet.altitude) + '"><span aria-hidden="true">⬆</span> ' + planet.altitude + '°</span>'
-            + '<button type="button" class="cel-planet-inspect-btn" data-planet-name="' + _escCele(planet.name) + '"><span aria-hidden="true">🔍</span> ' + S.t('panel.celestial.inspect', 'Inspect') + '</button>'
-            + '</div>';
-        }).join('') : '<div class="cel-planet-visibility-empty">' + S.t('panel.celestial.noPlanetsVisible', 'No major solar system objects are currently well placed.') + '</div>')
-        + '</div>';
-      if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-        window.globalRightInspector.openSubPanel('celestial-planet-visibility', {
-          title: S.t('panel.celestial.planetVisibility', 'Major Solar System Objects visibility'),
-          icon: '🔭',
-          props: { html: detailHtml }
-        });
-        var detailPanel = document.querySelector('[data-subpanel="celestial-planet-visibility"]');
-        if (detailPanel) {
-          detailPanel.querySelectorAll('.cel-planet-inspect-btn').forEach(function (button) {
-            button.addEventListener('click', function (inspectEvent) {
-              inspectEvent.stopPropagation();
-              var name = button.getAttribute('data-planet-name');
-              var selected = visiblePlanets.filter(function (planet) { return planet.name === name; })[0];
-              if (selected) _openCelestialEventDetail(Object.assign({}, selected, { type: selected.type }));
-            });
-          });
-        }
-      }
-    });
-  }
-
-  // Wire planet visibility Inspect actions to the shared Celestial detail view.
-  var planetInspectButtons = slotEl.querySelectorAll('.cel-planet-inspect-btn');
-  for (var pi = 0; pi < planetInspectButtons.length; pi++) {
-    planetInspectButtons[pi].addEventListener('click', function (event) {
-      event.stopPropagation();
-      var planetName = event.currentTarget.getAttribute('data-planet-name');
-      var planetEvent = null;
-      for (var pei = 0; pei < events.length; pei++) {
-        if (events[pei].type === 'planet' && events[pei].name === planetName) {
-          planetEvent = events[pei];
-          break;
-        }
-      }
-      if (planetEvent) {
-        _openCelestialEventDetail(Object.assign({}, planetEvent, {
-          description: _celDescTranslated(S, planetEvent)
-        }));
-      }
-    });
-  }
+  // The "Major Solar System Objects visibility" right-inspector sub-panel and
+  // its "Show details" toggle were removed (user request): solar-system bodies
+  // now appear in the all-category Visible Tonight list inside
+  // .cel-solar-context, so the sub-panel was a second copy of the same data.
 
   // Wire category filter chips
   var chips = slotEl.querySelectorAll('.cel-filter-chip');
@@ -2170,10 +2214,22 @@ function celestialPanelMount(slotEl, props) {
     for (var k = 0; k < chips.length; k++) {
       chips[k].classList.toggle('active', chips[k].getAttribute('data-cat') === cat);
     }
-    var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable');
+    // Event rows (cards / grid / table) AND the Visible Tonight tiles share the
+    // data-cat contract, so one chip filters both surfaces — the tonight list
+    // obeys .cel-filters unless the active chip is "All" (user request).
+    var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable, .cel-deepsky-tile[data-cat]');
+    var tonightShown = 0;
     for (var i = 0; i < items.length; i++) {
       var icat = items[i].getAttribute('data-cat');
-      items[i].classList.toggle('cel-filter-hidden', cat !== 'all' && icat !== cat);
+      var hidden = cat !== 'all' && icat !== cat;
+      items[i].classList.toggle('cel-filter-hidden', hidden);
+      if (!hidden && String(items[i].className || '').indexOf('cel-deepsky-tile') !== -1) tonightShown++;
+    }
+    // Explain an empty grid rather than leaving it looking broken.
+    var emptyNote = slotEl.querySelector('.cel-deepsky-empty');
+    if (emptyNote) {
+      var totalTonight = slotEl.querySelectorAll('.cel-deepsky-tile').length;
+      emptyNote.hidden = !(totalTonight > 0 && tonightShown === 0);
     }
     _updateCelGroupHeaders();
   }
