@@ -1195,7 +1195,7 @@ function _celestialPanelStarlinkHtml(data, S) {
     + '</div>';
   if (passes.length) {
     html += '<div class="cel-starlink-passes-title">✨ ' + _escCele(S.t('panel.celestial.starlinkPasses', 'Next passes from your location')) + '</div>'
-      + '<div class="cel-starlink-passes">';
+      + '<div>';
     for (var p = 0; p < Math.min(passes.length, 4); p++) {
       var pass = passes[p];
       var when = '';
@@ -1212,7 +1212,7 @@ function _celestialPanelStarlinkHtml(data, S) {
   }
   if (reEntries.length) {
     html += '<div class="cel-starlink-reentry-title">🔥 ' + _escCele(S.t('panel.celestial.starlinkReentry', 'Re-entries in progress')) + '</div>'
-      + '<div class="cel-starlink-reentries">';
+      + '<div>';
     for (var r = 0; r < Math.min(reEntries.length, 3); r++) {
       html += '<div class="cel-starlink-reentry"><span>' + _escCele(reEntries[r].name) + '</span><span class="cel-starlink-reentry-meta">' + _escCele((reEntries[r].epoch || '').slice(0, 10)) + '</span></div>';
     }
@@ -1498,8 +1498,17 @@ function _celestialPanelBuildBodyHtml(props) {
   // "tonight's sky" card (it used to be a standalone tall block above the
   // filter chips). `starlinkCached` was read above; the placeholder is
   // re-filled async in mount() when the snapshot is cold.
+  // The placeholder is only emitted when it can actually carry content
+  // (user request: never show an empty Starlink block). With the cached
+  // snapshot it renders filled; when only the live service can supply data it
+  // is emitted `hidden` and mount()'s async fill reveals it once the payload
+  // lands. No payload and no service → no placeholder at all.
   var starlinkHtml = starlinkCached ? _celestialPanelStarlinkHtml(starlinkCached, S) : '';
-  var starlinkMountHtml = '<div id="cel-starlink-mount" data-starlink-rendered="' + (starlinkHtml ? '1' : '0') + '">' + starlinkHtml + '</div>';
+  var starlinkCanFill = typeof window !== 'undefined' && window.StarlinkDataService
+    && typeof window.StarlinkDataService.getStarlinkData === 'function';
+  var starlinkMountHtml = (starlinkHtml || starlinkCanFill)
+    ? '<div id="cel-starlink-mount"' + (starlinkHtml ? '' : ' hidden') + ' data-starlink-rendered="' + (starlinkHtml ? '1' : '0') + '">' + starlinkHtml + '</div>'
+    : '';
 
   // Current & Next events card — the "Tonight" planets summary (current)
   // sits above the moved next-event spotlight (next), so both are one
@@ -2040,8 +2049,14 @@ function celestialPanelMount(slotEl, props) {
         .then(function (slData) {
           if (!document.body.contains(slotEl) || !starlinkMountEl) return;
           if (!slData || !slData.fleet) return;
+          var slHtml = _celestialPanelStarlinkHtml(slData, S);
+          if (!slHtml) return;
           starlinkMountEl.setAttribute('data-starlink-rendered', '1');
-          starlinkMountEl.innerHTML = _celestialPanelStarlinkHtml(slData, S);
+          starlinkMountEl.innerHTML = slHtml;
+          // Reveal the placeholder now that it has content (it shipped hidden
+          // so an empty Starlink block is never visible).
+          if (starlinkMountEl.removeAttribute) starlinkMountEl.removeAttribute('hidden');
+          else starlinkMountEl.hidden = false;
         })
         .catch(function () { /* keep cached snapshot / empty placeholder */ });
     }

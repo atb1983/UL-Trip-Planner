@@ -297,3 +297,9 @@ The Starlink fleet card used to be its own tall standalone block above the filte
 ### 12.6 Not a defect — two open-panel routes
 
 `CelestialWidget`'s "Open celestial detail" calls `globalShowPanel('celestial')` (inspector panel), while `NearEventsFullWidget`/`TripDialerWidget` call `globalOpenWidgetFullPanel('Celestial')` (full-panel widget). Both are valid and labeled differently; keep the distinction.
+
+### 12.7 Fixed — Near Events full panel is ONE list; no empty Starlink block
+
+`NearEventsFullWidget` used to stack two containers: `#nef-list` (timeline events) and a separate `#nef-obs` block for tonight's catalog targets, which had no expand/actions of their own. There is now a single `#nef-list`: timeline rows and tonight's targets are both produced by one `_nefRowHtml` builder, so every row — targets included — carries the expandable `row-head fcf-haz-item` head with the canonical `fcf-haz-actions` (Remind / Add to calendar) **inside** the same `data-nef-row` wrapper, and a single `wireWeatherHazardCards` pass wires them all. Targets sit under an in-list section header and keep their visibility bar + altitude curve; their action fire time is tonight's peak altitude (or the overnight window midpoint) so "Add to calendar" lands on a real time. Row indices are reindexed across both groups.
+
+In the Celestial Outlook panel the Starlink disclosure's `cel-starlink-passes` / `cel-starlink-reentries` wrapper classes had no CSS contract and are gone, and `#cel-starlink-mount` is now emitted only when it can carry content: filled from the cached snapshot, or shipped `hidden` until the live service payload lands — never an empty Starlink block.

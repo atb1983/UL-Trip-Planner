@@ -215,6 +215,20 @@ assert.match(panelSrc, /'<details class="cel-starlink-section">'[\s\S]+?cel-star
   'Starlink fleet renders as a collapsed native disclosure');
 assert.ok(!/html \+= '<div id="cel-starlink-mount"/.test(panelSrc),
   'Starlink placeholder is no longer emitted as a standalone block');
+// Wrapper classes with no CSS contract were dropped (user request).
+assert.ok(!/class="cel-starlink-passes"/.test(panelSrc),
+  'no dead cel-starlink-passes wrapper class in the Starlink markup');
+assert.ok(!/class="cel-starlink-reentries"/.test(panelSrc),
+  'no dead cel-starlink-reentries wrapper class in the Starlink markup');
+// The placeholder is emitted only when it can carry content, and ships hidden
+// when only the live service can fill it (user request: never show an empty
+// Starlink block).
+assert.match(panelSrc, /var starlinkMountHtml = \(starlinkHtml \|\| starlinkCanFill\)/,
+  'Starlink placeholder renders only when cached data or the live service can fill it');
+assert.match(panelSrc, /\+ \(starlinkHtml \? '' : ' hidden'\) \+/,
+  'placeholder ships hidden until the live payload lands');
+assert.match(panelSrc, /starlinkMountEl\.removeAttribute\('hidden'\)/,
+  'async fill reveals the hidden Starlink placeholder');
 assert.match(cssSrc, /\.cel-starlink-toggle \{/,
   'Starlink disclosure summary row is styled');
 assert.match(cssSrc, /\.cel-starlink-section\[open\] \.cel-starlink-chevron/,
