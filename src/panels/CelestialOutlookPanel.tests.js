@@ -168,6 +168,31 @@ assert.match(panelSrc, /deepSkyVisible = _celestialPanelDeepSky\(missionCtx, enr
   'well-placed deep-sky objects are promoted into the shared event collection');
 assert.match(panelSrc, /data-cat="galaxy"[\s\S]+?data-cat="nebula"[\s\S]+?data-cat="cluster"[\s\S]+?data-cat="star"[\s\S]+?data-cat="satellite"/,
   'filter chips expose the deep-sky types and Starlink');
+// NEO is a first-class taxonomy type (icon/accent/Type-group/i18n) but was the
+// only one without a filter chip — it was reachable only through "All".
+assert.match(panelSrc, /neoCount[\s\S]+?events\[m\]\.type === 'neo'[\s\S]+?data-cat="neo"/,
+  'Near-Earth objects get a filter chip backed by their own count');
+// Deep-sky avatars landed earlier; planet/constellation/milky-way/sun still
+// fell through to the generic cel-ava-default gradient.
+assert.match(panelSrc, /case 'planet': return 'cel-ava-planet'/,
+  'planet events get a type-specific avatar class');
+assert.match(panelSrc, /case 'milky-way': return 'cel-ava-milky-way'/,
+  'Milky Way gets a type-specific avatar class');
+assert.match(cssSrc, /\.cel-ava-sun \{/,
+  'sun avatar gradient is defined');
+assert.match(cssSrc, /\.cel-ava-planet \{/,
+  'planet avatar gradient is defined');
+assert.match(cssSrc, /\.cel-ava-constellation \{/,
+  'constellation avatar gradient is defined');
+assert.match(cssSrc, /\.cel-ava-milky-way \{/,
+  'Milky Way avatar gradient is defined');
+// Flow-card timing badge and month grouping used hardcoded English.
+assert.match(panelSrc, /function _celTimingLabel\(d, S\)[\s\S]+?panel\.celestial\.inDays/,
+  'flow-card timing label is localized');
+assert.match(panelSrc, /toLocaleString\(_celLocale\(\), \{ month: 'long'/,
+  'month grouping uses the active locale');
+assert.ok(dictSrc.includes("'panel.celestial.neos'") && dictSrc.includes("'panel.celestial.inDays'"),
+  'new NEO chip and timing labels exist in the i18n dictionary');
 assert.match(panelSrc, /slPasses[\s\S]+?type: 'satellite'[\s\S]+?slReEntries/,
   'cached Starlink passes and re-entries become satellite events');
 assert.match(panelSrc, /panel\.celestial\.eventDeepSky[\s\S]+?panel\.celestial\.eventReentry[\s\S]+?panel\.celestial\.eventSatellitePass/,

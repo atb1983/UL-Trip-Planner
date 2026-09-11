@@ -259,3 +259,35 @@ The user asked whether the current set (NEO, meteors, moon, eclipse, constellati
 - **Super Moon** — computable from moon distance in astronomy-engine, but it is a subtype of `moon` rather than a separate event.
 
 The current 8 types are sufficient for a v1. The panel's optional-categories system already lets users toggle `milky-way` and `conjunction` visibility, which is the right architecture for future additions without cluttering the default view.
+
+---
+
+## 12. Cross-Surface Consistency Audit — 2026-09-11
+
+**Scope:** the panel plus every celestial surface that renders the same taxonomy or sky data — `CelestialWidget.mjs`, `CelestialFullWidget.mjs`, `NearEventsWidget.mjs`, `NearEventsFullWidget.mjs`, `SkylineWidget.mjs`, `SkylineFullWidget.mjs`, `SkytimePanel.mjs`, and the services (`AstroEventsService`, `SkyDataService`, `ObservationCatalog`, `ObservationMath`, `StarlinkDataService`).
+
+### 12.1 Fixed in this pass
+
+- **Avatar coverage completed** — `planet`, `constellation`, `milky-way`, and `sun` now have `cel-ava-*` gradients instead of the generic default (closes §2.2).
+- **NEO filter chip + count** — `neo` was the only taxonomy type with no direct filter; it now gets a conditional chip backed by its own count, matching the deep-sky chips.
+- **Timing/grouping localization** — the 3D flow-card timing badge (`in 5d`, `Today`, `Tomorrow`, `Upcoming`) and the Month grouping header (`toLocaleString('en-US')`) were hardcoded English; both now use the active locale.
+
+### 12.2 Open — taxonomy is hand-maintained in parallel lists
+
+Type metadata lives in six independent switch/map literals inside `CelestialOutlookPanel.mjs`: `typeOrder`, `_celIcon`, `_celAvaCls`, `_celAccentColor`, `_celDesc`/`_celDescTranslated`, plus the chip block and its counter. Adding a type requires editing all of them; a missed one fails silently — that is how the NEO chip and the missing avatars happened. A single `CEL_TYPES` constant (type → icon/avatar/accent/label key/order) would remove the class of bug.
+
+### 12.3 Open — constellation model duplicated 3×
+
+`CelestialWidget.mjs` and `CelestialFullWidget.mjs` each carry their own `CONSTELLATIONS_BY_MONTH`/`_constByName`/`_constGrade` copies (the widget comment claims they are "shared with CelestialFullWidget", but they are copies — `_constGrade` already diverged: one returns `{label}`, the other `{label, cls}`). The panel has a third, geometry-based `_CEL_CONSTELLATIONS` model. The widgets should consume one shared catalogue module, or the month tables should be deleted.
+
+### 12.4 Open — widget sun times are hardcoded
+
+`CelestialWidget`/`CelestialFullWidget` derive sunrise/sunset from a hardcoded month table; the panel reads `AstroEventsService.getSunTimes()`. The two surfaces can therefore disagree about the same night.
+
+### 12.5 Open — Starlink card not folded like "Visible Tonight"
+
+The deep-sky block was folded into `.cel-solar-context` (2026-09); the Starlink fleet card is still its own tall standalone block above the filter chips. The same consolidation treatment is available if panel height is a concern.
+
+### 12.6 Not a defect — two open-panel routes
+
+`CelestialWidget`'s "Open celestial detail" calls `globalShowPanel('celestial')` (inspector panel), while `NearEventsFullWidget`/`TripDialerWidget` call `globalOpenWidgetFullPanel('Celestial')` (full-panel widget). Both are valid and labeled differently; keep the distinction.
