@@ -272,19 +272,23 @@ The current 8 types are sufficient for a v1. The panel's optional-categories sys
 - **NEO filter chip + count** — `neo` was the only taxonomy type with no direct filter; it now gets a conditional chip backed by its own count, matching the deep-sky chips.
 - **Timing/grouping localization** — the 3D flow-card timing badge (`in 5d`, `Today`, `Tomorrow`, `Upcoming`) and the Month grouping header (`toLocaleString('en-US')`) were hardcoded English; both now use the active locale.
 - **Taxonomy single-sourced** — see §12.2 (was previously a hand-maintained set of parallel lists).
+- **Constellation catalogue single-sourced** — see §12.3 (the two widgets' copies had already diverged).
+- **Widget sun times now prefer real sky data** — see §12.4 (was a hardcoded month table).
 - **Starlink card consolidated** — see §12.5 (was a standalone tall block).
 
 ### 12.2 Fixed — taxonomy is single-sourced in `CEL_TYPES`
 
 Type metadata used to live in six independent switch/map literals inside `CelestialOutlookPanel.mjs` (`typeOrder`, `_celIcon`, `_celAvaCls`, `_celAccentColor`, the chip block, and its counter), so adding a type required editing all of them and a missed entry failed silently — that is how the NEO chip and the missing avatars happened. There is now one `CEL_TYPES` constant (type → icon/avatar/accent/order/i18n chip key + always-vs-conditional chip) and every surface derives from it: `typeOrder = CEL_TYPES.map(...)`, `_celAvaCls`/`_celAccentColor` are `_celTypeMeta(type)` lookups, and the filter chips and their counts are generated from the same list. `_celIcon` keeps only the context-aware overrides (moon phase, eclipse kind, meteor shower, re-entering satellite) and falls back to the taxonomy icon. `_celDesc`/`_celDescTranslated` remain contextual because their copy depends on event fields (altitude, ZHR, magnitude).
 
-### 12.3 Open — constellation model duplicated 3×
+### 12.3 Fixed — constellation catalogue is single-sourced in `CelestialCatalogue`
 
-`CelestialWidget.mjs` and `CelestialFullWidget.mjs` each carry their own `CONSTELLATIONS_BY_MONTH`/`_constByName`/`_constGrade` copies (the widget comment claims they are "shared with CelestialFullWidget", but they are copies — `_constGrade` already diverged: one returns `{label}`, the other `{label, cls}`). The panel has a third, geometry-based `_CEL_CONSTELLATIONS` model. The widgets should consume one shared catalogue module, or the month tables should be deleted.
+`CelestialWidget.mjs` and `CelestialFullWidget.mjs` each carried their own `CONSTELLATIONS_BY_MONTH`/`_constByName`/`_constGrade` copies (the widget comment claimed they were "shared with CelestialFullWidget", but they were copies — `_constGrade` had already diverged: one returned `{label}`, the other `{label, cls}`, and only the inspector knew each constellation's bright-star `highlight`). Both now import `src/services/CelestialCatalogue.mjs`, which owns the 19-entry catalogue, the month → names table, `constellationsForMonth()`, `constByName()`, `constGrade()` (the `{label, cls}` superset), and `constGradeColor()`. The catalogue's own tests assert every name referenced by a month entry exists in the catalogue — the silent-fallthrough bug class that motivated the merge. The widgets' test harnesses inline the module ahead of the widget source (the same concatenation the include pipeline performs) and a guard asserts no local table/helper copy reappears.
 
-### 12.4 Open — widget sun times are hardcoded
+**Deliberate boundary:** the panel keeps its geometry-based `_CEL_CONSTELLATIONS` RA/dec model. That is a *different* algorithm (transit-at-local-midnight plus hemisphere-aware circumpolar sets), not a copy, and the panel is an inlined module-block include whose `import` lines the build strips — reaching the shared module would require a new `window.*` bridge, which §4.6/§8 of `AGENTS.md` forbid.
 
-`CelestialWidget`/`CelestialFullWidget` derive sunrise/sunset from a hardcoded month table; the panel reads `AstroEventsService.getSunTimes()`. The two surfaces can therefore disagree about the same night.
+### 12.4 Fixed — widget sun times resolve real sky data first
+
+`CelestialCatalogue.resolveSunTimes(date)` now reads the same sources the panel reads (`AstroEventsService.getSunTimes()` → the persisted `td_astro_events_v3` payload) and normalises provider strings to the card's 24h `HH:MM` contract, so the card and the panel agree about the same night whenever real sky data exists. Only when no real data is present does it fall back to the shared mid-latitude month table (the widget's long-standing display), and a missing/unparseable trip date falls back to the neutral default month rather than "today" so an empty draft renders identically on every day of the year.
 
 ### 12.5 Fixed — Starlink card folded like "Visible Tonight"
 

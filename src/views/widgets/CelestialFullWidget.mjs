@@ -1,7 +1,13 @@
 /**
  * CelestialFullWidget.mjs — Celestial & Sky inspector panel.
  * Extracted from ActiveTripView.mjs AT_INSPECTOR_CELESTIAL_TEMPLATE + hydration.
+ *
+ * The constellation catalogue, moonlight grade and sun-time resolution live in
+ * the shared `CelestialCatalogue` service, so this panel and the compact
+ * Celestial & Sky card always render the same catalogue + grading.
  */
+
+import { CelestialCatalogue } from '/js/services/CelestialCatalogue.mjs';
 
   'use strict';
   var TEMPLATE =
@@ -51,65 +57,6 @@
       '</div>' +
     '</div>';
 
-  // ── Constellation catalogue (northern-hemisphere month → prominents) ──
-  // Month key = 0-based (Jan = 0). Each entry: name, icon, a bright-star
-  // highlight for the desc. Used to render the constellation & visibility
-  // section in the full panel and the compact card summary.
-  var CONSTELLATIONS = [
-    { name: 'Orion', icon: '\uD83D\uDD2D', highlight: 'Betelgeuse · Rigel' },
-    { name: 'Gemini', icon: '\u2728', highlight: 'Castor & Pollux' },
-    { name: 'Taurus', icon: '\uD83D\uDC02', highlight: 'Aldebaran · Pleiades' },
-    { name: 'Canis Major', icon: '\uD83D\uDC15', highlight: 'Sirius — brightest star' },
-    { name: 'Auriga', icon: '\u2B50', highlight: 'Capella · twin kids' },
-    { name: 'Leo', icon: '\uD83E\uDD81', highlight: 'Regulus · Sickle' },
-    { name: 'Virgo', icon: '\uD83C\uDF0D', highlight: 'Spica · Virgo Cluster' },
-    { name: 'Bo\u00F6tes', icon: '\uD83E\uDDD9', highlight: 'Arcturus' },
-    { name: 'Ursa Major', icon: '\uD83D\uDC3B', highlight: 'Big Dipper · Dubhe' },
-    { name: 'Cygnus', icon: '\uD83E\uDD89', highlight: 'Deneb · Northern Cross' },
-    { name: 'Lyra', icon: '\uD83C\uDFB5', highlight: 'Vega' },
-    { name: 'Aquila', icon: '\uD83E\uDD85', highlight: 'Altair' },
-    { name: 'Scorpius', icon: '\uD83E\uDD82', highlight: 'Antares' },
-    { name: 'Sagittarius', icon: '\uD83C\uDF0C', highlight: 'Galactic centre' },
-    { name: 'Pegasus', icon: '\uD83D\uDC34', highlight: 'Great Square' },
-    { name: 'Andromeda', icon: '\uD83C\uDF00', highlight: 'Andromeda Galaxy' },
-    { name: 'Cassiopeia', icon: '\uD83D\uDC26', highlight: 'W asterism' },
-    { name: 'Perseus', icon: '\u2694\uFE0F', highlight: 'Double Cluster' },
-    { name: 'Pisces', icon: '\uD83D\uDC1F', highlight: 'Vernal equinox' },
-  ];
-
-  // Month (0-based) → constellation names up that night (northern mid-lat).
-  var CONSTELLATIONS_BY_MONTH = [
-    ['Orion', 'Gemini', 'Taurus', 'Canis Major'],          // Jan
-    ['Orion', 'Auriga', 'Gemini', 'Canis Major'],          // Feb
-    ['Gemini', 'Leo', 'Auriga', 'Canis Major'],            // Mar
-    ['Leo', 'Virgo', 'Ursa Major', 'Bo\u00F6tes'],          // Apr
-    ['Virgo', 'Bo\u00F6tes', 'Leo', 'Ursa Major'],          // May
-    ['Bo\u00F6tes', 'Cygnus', 'Lyra', 'Scorpius'],          // Jun
-    ['Cygnus', 'Lyra', 'Aquila', 'Scorpius'],              // Jul
-    ['Lyra', 'Aquila', 'Cygnus', 'Sagittarius'],           // Aug
-    ['Pegasus', 'Andromeda', 'Aquila', 'Sagittarius'],     // Sep
-    ['Pegasus', 'Andromeda', 'Cassiopeia', 'Perseus'],     // Oct
-    ['Perseus', 'Cassiopeia', 'Pegasus', 'Andromeda'],     // Nov
-    ['Orion', 'Taurus', 'Perseus', 'Cassiopeia'],          // Dec
-  ];
-
-  // Moonlight → constellation visibility grade (user request: each
-  // constellation shows how visible it is for the trip night).
-  function _constGrade(illumination) {
-    if (illumination == null) return { label: 'Unknown', cls: 'unknown' };
-    if (illumination <= 15) return { label: 'Excellent', cls: 'excellent' };
-    if (illumination <= 45) return { label: 'Good', cls: 'good' };
-    if (illumination <= 75) return { label: 'Moonlit', cls: 'moonlit' };
-    return { label: 'Washed out', cls: 'washed' };
-  }
-
-  function _constByName(name) {
-    for (var ci = 0; ci < CONSTELLATIONS.length; ci++) {
-      if (CONSTELLATIONS[ci].name === name) return CONSTELLATIONS[ci];
-    }
-    return { name: name, icon: '\uD83D\uDD2D', highlight: '' };
-  }
-
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
@@ -137,12 +84,12 @@
     // ── Constellations & visibility (user request) ────────────────
     try {
       var cMonth = new Date(draft.startDate).getMonth();
-      var names = CONSTELLATIONS_BY_MONTH[cMonth] || CONSTELLATIONS_BY_MONTH[5];
+      var names = CelestialCatalogue.constellationsForMonth(cMonth);
       var illum = (lunar && lunar.illumination != null) ? lunar.illumination : null;
-      var grade = _constGrade(illum);
+      var grade = CelestialCatalogue.constGrade(illum);
       var rows = '';
       for (var cri = 0; cri < names.length; cri++) {
-        var cObj = _constByName(names[cri]);
+        var cObj = CelestialCatalogue.constByName(names[cri]);
         rows += '<div class="at-insp-celestial-const-row">'
           + '<span class="ci" aria-hidden="true">' + cObj.icon + '</span>'
           + '<span class="cn">' + cObj.name + '</span>'
@@ -154,10 +101,7 @@
       if (listEl && typeof listEl.innerHTML !== 'undefined') listEl.innerHTML = rows;
       setBind(slotEl, 'at-insp-celestial-const-grade', grade.label);
       var gradeEl = slotEl.querySelector('[data-bind="at-insp-celestial-const-grade"]');
-      if (gradeEl && gradeEl.style) gradeEl.style.color =
-        grade.cls === 'excellent' ? 'var(--success,#10b981)' :
-        (grade.cls === 'good' ? 'var(--text-accent,#22d3ee)' :
-        (grade.cls === 'moonlit' ? 'var(--warning,#f59e0b)' : 'var(--text-tertiary,#64748b)'));
+      if (gradeEl && gradeEl.style) gradeEl.style.color = CelestialCatalogue.constGradeColor(grade.cls);
       setBind(slotEl, 'at-insp-celestial-const-note',
         illum == null
           ? 'Moonlight unknown — check the lunar phase for a viewing grade.'
@@ -170,15 +114,10 @@
                 : 'Washed-out sky: moonlight hides all but the brightest stars.'))));
     } catch (_) { /* constellation section is best-effort */ }
 
-    var m = new Date(draft.startDate).getMonth();
-    var sunrise = '06:00', sunset = '19:30';
-    if (m === 11 || m === 0 || m === 1) { sunrise = '07:30'; sunset = '16:45'; }
-    else if (m === 10 || m === 2) { sunrise = '06:45'; sunset = '17:30'; }
-    else if (m === 4 || m === 8) { sunrise = '06:00'; sunset = '19:30'; }
-    else if (m === 5 || m === 6 || m === 7) { sunrise = '05:30'; sunset = '19:30'; }
-    setBind(slotEl, 'at-insp-celestial-sunrise', sunrise);
-    setBind(slotEl, 'at-insp-celestial-sunset', sunset);
-    setBind(slotEl, 'at-insp-celestial-sun-value', sunrise + '\u2013' + sunset);
+    var sunTimes = CelestialCatalogue.resolveSunTimes(new Date(draft.startDate));
+    setBind(slotEl, 'at-insp-celestial-sunrise', sunTimes.sunrise);
+    setBind(slotEl, 'at-insp-celestial-sunset', sunTimes.sunset);
+    setBind(slotEl, 'at-insp-celestial-sun-value', sunTimes.sunrise + '\u2013' + sunTimes.sunset);
 
     if (lunar) {
       if (lunar.phaseName === 'New Moon') {

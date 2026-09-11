@@ -46,6 +46,17 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'CelestialWidget.mjs'), 'utf8');
+// The widget imports the shared CelestialCatalogue service. In the real shell
+// that is an ESM import; `stripEsm` removes the import line here, so the
+// catalogue source is concatenated ahead of the widget in the same vm script —
+// the same inlining the include pipeline performs — keeping the
+// `CelestialCatalogue` binding in scope for the widget body.
+const CATALOGUE_SRC = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'services', 'CelestialCatalogue.mjs'), 'utf8');
+
+function runWidget(sb) {
+  vm.runInContext(stripEsm(CATALOGUE_SRC) + '\n' + stripEsm(mjsSrc), sb.sandbox);
+}
 
 function buildMockSlot() {
   const slot = {
@@ -140,14 +151,17 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('CelestialWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/import\s+\{\s*CelestialCatalogue\s*\}\s+from\s+'\/js\/services\/CelestialCatalogue\.mjs'/.test(mjsSrc),
+      'imports the shared constellation catalogue');
+    t.assert(!/CONSTELLATIONS_BY_MONTH\s*=\s*\[/.test(mjsSrc), 'no local month table (single source)');
+    t.assert(!/_constGrade|_constByName/.test(mjsSrc), 'no local grade/name helpers (single source)');
     t.assert(/window\.mountCelestialWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountCelestialWidget\s*=/.test(mjsSrc), 'unmount attached');
   });
 
   await tester.group('mount renders celestial card markup', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialWidget(slot);
     t.assert(slot._innerHTML.indexOf('celestial-widget') !== -1, 'renders celestial card');
@@ -163,7 +177,7 @@ async function runTests() {
     const sb = buildSandbox({
       computeLunarPhase: computeLunarPhase,
     });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialWidget(slot, { draft: { startDate: '2026-06-15' } });
     t.assert(slot._textByFingerprint['data-bind="ov-celestial-lunar"'].indexOf('Waxing Gibbous') !== -1,
@@ -180,7 +194,7 @@ async function runTests() {
 
   await tester.group('mount populates sun times by season', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialWidget(slot, { draft: { startDate: '2026-12-25' } });
     t.assert(slot._textByFingerprint['data-bind="ov-celestial-sun"'] === '07:30–16:45',
@@ -189,7 +203,7 @@ async function runTests() {
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialWidget(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
@@ -199,12 +213,12 @@ async function runTests() {
 
   await tester.group('handles empty draft gracefully', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialWidget(slot, { draft: {} });
     t.assert(slot._innerHTML.indexOf('celestial-widget') !== -1, 'card still renders');
     t.assert(slot._textByFingerprint['data-bind="ov-celestial-sun"'] === '05:30–19:30',
-      'sun shows July defaults (default month)');
+      'sun shows the default-month fallback (stable on every day of the year)');
     t.assert(slot._textByFingerprint['data-bind="ov-celestial-star"'] === 'Good ★★☆',
       'stargaze shows default rating (no lunar data)');
     // Lunar name and badge are only set when atComputeLunarPhase returns data,
