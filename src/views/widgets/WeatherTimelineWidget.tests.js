@@ -805,6 +805,99 @@ const tester = new SimpleTester();
       'no duration: 3-day window anchored to the trip start day (got keys ' + Object.keys(res3).join(',') + ')');
   });
 
+  // User report: "the timeline shows DEPART/RETURN rows with dates outside the
+  // trip's range". Two causes are covered here:
+  //  (a) the no-weather fallback returned the raw DEFAULT_MULTI_DAY fixture
+  //      set — its fixed "Aug 21-23" labels PLUS the demo QUICK day 4, whose
+  //      Recommended depart/return rows are dated days after the trip;
+  //  (b) the today test compared only the WEEKDAY token, so a trip day in
+  //      another week (same weekday) was treated as today and its rows were
+  //      re-pinned/pegged to now instead of the trip range.
+  await tester.group('8e. Timeline roster + today matching stick to the trip range', (t) => {
+    // (a1) No weather data AT ALL + a real trip → the roster is the trip's own
+    // days with real labels, never the demo fixture range or its quick day.
+    const { ctx: ctxNoData } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-21T08:00', durationDays: 2 })
+          : null
+      }
+    });
+    const noDataRaw = vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxNoData);
+    const noData = JSON.parse(noDataRaw);
+    const noDataKeys = Object.keys(noData);
+    t.assert(noDataKeys.length === 2 && noDataKeys.join(',') === '1,2',
+      'no weather + 2-day trip: roster is exactly the trip\'s two days (got ' + noDataKeys.join(',') + ')');
+    t.assert(noData['1'].date.indexOf('Fri') !== -1 && noData['1'].date.indexOf('21/08') !== -1,
+      'no weather: day 1 carries the trip start date label (got ' + noData['1'].date + ')');
+    t.assert(noData['2'].date.indexOf('Sat') !== -1 && noData['2'].date.indexOf('22/08') !== -1,
+      'no weather: day 2 carries the next trip day label (got ' + noData['2'].date + ')');
+    t.assert(!noData['1'].quickTrip && !noData['2'].quickTrip,
+      'no weather: regular trip days are NOT stamped quickTrip');
+    t.assert(noDataRaw.indexOf('Quick') === -1,
+      'no weather: the demo quick-trip day never leaks into a regular trip roster');
+    t.assert(noDataRaw.indexOf('Aug 21') === -1 && noDataRaw.indexOf('Aug 24') === -1,
+      'no weather: no fixture dates (Aug 21/Aug 24) in the roster');
+
+    // (a2) No trip at all → the canonical demo days, but never the extra quick
+    // day 4 (its RETURN row has no trip to belong to).
+    const { ctx: ctxNoTrip } = runSandbox();
+    const noTrip = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxNoTrip));
+    t.assert(Object.keys(noTrip).join(',') === '1,2,3',
+      'no draft: three demo days only (got ' + Object.keys(noTrip).join(',') + ')');
+    t.assert(JSON.stringify(noTrip).indexOf('Quick ') === -1,
+      'no draft: no quick-trip day / return row in the browsing roster');
+
+    // (b1) A trip starting TODAY at 20:00 must resolve day 1 = today. The old
+    // raw /86400 rounding pushed an evening start to tomorrow.
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 20, 0);
+    const tripToday = {
+      origin: 'Mock City',
+      startDate: todayStart.getFullYear() + '-'
+        + String(todayStart.getMonth() + 1).padStart(2, '0') + '-'
+        + String(todayStart.getDate()).padStart(2, '0') + 'T20:00',
+      durationDays: 1
+    };
+    const baseMs = Math.round(new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000);
+    const { ctx: ctxToday } = runSandbox({
+      localStorage: {
+        getItem: (k) => (k === 'td_shell_designer_draft' ? JSON.stringify(tripToday) : null)
+      },
+      __tdWeatherService: {
+        getWeatherData: () => ({
+          days: [{
+            weekday: 'X', dateLabel: 'X', dt: baseMs,
+            hourly: [{ time: '20:00', slot: { temp: 25, rain: 0, wind: 6 } }]
+          }]
+        })
+      }
+    });
+    const todayRes = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxToday));
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const todayDM = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1);
+    t.assert(Object.keys(todayRes).join(',') === '1',
+      'evening trip today resolves ONE day (got ' + Object.keys(todayRes).join(',') + ')');
+    t.assert(todayRes['1'].date.indexOf(todayDM) !== -1,
+      'day 1 is TODAY for a today-evening start, not tomorrow (got ' + todayRes['1'].date + ')');
+    t.assert(todayRes['1'].hours.filter((h) => h.h === '20').length === 1,
+      'day 1 still carries the payload data for that day');
+
+    // (b2) The today test compares the CALENDAR DATE, not just the weekday —
+    // a same-weekday label in another month is NOT today.
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const otherMonth = MONTHS[(now.getMonth() + 1) % 12];
+    const todayWd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][now.getDay()];
+    const otherWd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][(now.getDay() + 1) % 7];
+    const { ctx: ctxToday2 } = runSandbox();
+    t.assert(vm.runInContext('_isTodayLabel(' + JSON.stringify('Day 1 · ' + todayWd + ', ' + otherMonth + ' ' + now.getDate()) + ')', ctxToday2) === false,
+      'same weekday but another month is NOT today (weekday-only matching regression)');
+    t.assert(vm.runInContext('_isTodayLabel(' + JSON.stringify('D2 · ' + otherWd + ', ' + todayDM) + ')', ctxToday2) === true,
+      'the trip day whose dd/mm IS today matches regardless of the weekday token');
+    t.assert(vm.runInContext('_isTodayLabel(' + JSON.stringify('Day 1 · ' + todayWd + ', ' + MONTHS[now.getMonth()] + ' ' + now.getDate()) + ')', ctxToday2) === true,
+      "today's own month/day label matches");
+  });
+
   // User report: "Heatwave up to 37°C around 00:00" — the OWM hourly array
   // is 3-hour blocks that start at 'now' (today), so the ARRAY INDEX is not
   // the clock hour, and the old builder filled hours without data with the
