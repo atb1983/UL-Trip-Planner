@@ -137,6 +137,46 @@ function _celViewIdx() {
   return 0;
 }
 
+/**
+ * Canonical event-type taxonomy — the single source for every type-dependent
+ * surface in this panel: ordering (`typeOrder`), avatar gradient class, accent
+ * color, filter chips + counts, and the default icon fallback. Add a type here
+ * and it flows everywhere; never re-introduce a parallel switch/map.
+ *   id        — canonical `type` value on events.
+ *   icon      — default emoji (`_celIcon` keeps context-aware overrides for
+ *               moon phase / eclipse kind / meteor shower / re-entry).
+ *   avatar    — cel-ava-* gradient class (CSS below).
+ *   accent    — flow-card stage glow / accent color.
+ *   chipKey   — i18n key for the filter-chip label.
+ *   chipLabel — English fallback for that key.
+ *   chip      — 'always' renders even at 0; 'conditional' renders only with
+ *               ≥1 entry (a dead 0-count chip just adds filter-row height).
+ * Ordering here IS the Type-group order and the filter-chip order.
+ */
+var CEL_TYPES = [
+  { id: 'meteor',        icon: '\uD83C\uDF20', avatar: 'cel-ava-meteor',        accent: '#f59e0b', chipKey: 'panel.celestial.meteors',        chipLabel: 'Meteors',        chip: 'always' },
+  { id: 'moon',          icon: '\uD83C\uDF19', avatar: 'cel-ava-moon',          accent: '#38bdf8', chipKey: 'panel.celestial.moon',           chipLabel: 'Moon',           chip: 'always' },
+  { id: 'eclipse',       icon: '\uD83C\uDF11', avatar: 'cel-ava-eclipse',       accent: '#ef4444', chipKey: 'panel.celestial.eclipses',       chipLabel: 'Eclipses',       chip: 'always' },
+  { id: 'neo',           icon: '\u2604\uFE0F', avatar: 'cel-ava-neo',           accent: '#06b6d4', chipKey: 'panel.celestial.neos',           chipLabel: 'NEOs',           chip: 'conditional' },
+  { id: 'sun',           icon: '\u2600\uFE0F', avatar: 'cel-ava-sun',           accent: '#fbbf24', chipKey: 'panel.celestial.type.sun',       chipLabel: 'Sun',            chip: 'conditional' },
+  { id: 'planet',        icon: '\uD83E\uDE90', avatar: 'cel-ava-planet',        accent: '#a78bfa', chipKey: 'panel.celestial.planets',        chipLabel: 'Planets',        chip: 'always' },
+  { id: 'constellation', icon: '\u2728', avatar: 'cel-ava-constellation', accent: '#10b981', chipKey: 'panel.celestial.constellations', chipLabel: 'Constellations', chip: 'always' },
+  { id: 'milky-way',     icon: '\uD83C\uDF0C', avatar: 'cel-ava-milky-way',     accent: '#8b5cf6', chipKey: 'panel.celestial.milkyWay',       chipLabel: 'Milky Way',      chip: 'always' },
+  { id: 'galaxy',        icon: '\uD83C\uDF00', avatar: 'cel-ava-galaxy',        accent: '#c084fc', chipKey: 'panel.celestial.type.galaxy',    chipLabel: 'Galaxies',       chip: 'conditional' },
+  { id: 'nebula',        icon: '\uD83C\uDF2B\uFE0F', avatar: 'cel-ava-nebula',        accent: '#f472b6', chipKey: 'panel.celestial.type.nebula',    chipLabel: 'Nebulae',        chip: 'conditional' },
+  { id: 'cluster',       icon: '\u2728', avatar: 'cel-ava-cluster',       accent: '#34d399', chipKey: 'panel.celestial.type.cluster',   chipLabel: 'Clusters',       chip: 'conditional' },
+  { id: 'star',          icon: '\u2B50', avatar: 'cel-ava-star',          accent: '#facc15', chipKey: 'panel.celestial.type.star',      chipLabel: 'Stars',          chip: 'conditional' },
+  { id: 'satellite',     icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-satellite',     accent: '#22d3ee', chipKey: 'panel.celestial.starlink',       chipLabel: 'Starlink',       chip: 'conditional' }
+];
+
+/** Look up a type's canonical metadata (null for unknown types). */
+function _celTypeMeta(id) {
+  for (var ti = 0; ti < CEL_TYPES.length; ti++) {
+    if (CEL_TYPES[ti].id === id) return CEL_TYPES[ti];
+  }
+  return null;
+}
+
 /** Context-aware event icon for cards, grid, table, and detail views. */
 function _celIcon(type, event) {
   var text = String((event && (event.name || event.title)) || '').toLowerCase();
@@ -165,38 +205,20 @@ function _celIcon(type, event) {
     if (event && typeof event.dist === 'number' && event.dist < 1000000) return '⚠️';
     return '🛰️';
   }
-  if (type === 'milky-way') return '🌌';
-  if (type === 'constellation') return '✨';
-  // Deep-sky catalog objects (promoted from "Visible Tonight" into the shared
-  // event collection so they gain chips, table rows, and Type grouping).
-  if (type === 'galaxy') return '🌀';
-  if (type === 'nebula') return '🌫️';
-  if (type === 'star') return '⭐';
-  if (type === 'cluster') return '✨';
-  // Starlink passes / re-entries promoted from the cached snapshot.
+  // Starlink passes / re-entries promoted from the cached snapshot — the only
+  // context-aware override left for the promoted deep-sky/satellite types.
   if (type === 'satellite') return event && event.reEntry ? '🔥' : '🛰️';
   if (type === 'sun' || type === 'moon' || type === 'planet') return event && event.icon ? event.icon : '🔭';
-  return '🌟';
+  // Everything else (milky-way, constellation, galaxy, nebula, star, cluster)
+  // resolves from the canonical taxonomy.
+  var meta = _celTypeMeta(type);
+  return meta ? meta.icon : '🌟';
 }
 
-/** CSS class per event type for avatar tiles (replaces inline background). */
+/** CSS class per event type for avatar tiles (canonical taxonomy lookup). */
 function _celAvaCls(type) {
-  switch (type) {
-    case 'moon': return 'cel-ava-moon';
-    case 'meteor': return 'cel-ava-meteor';
-    case 'eclipse': return 'cel-ava-eclipse';
-    case 'neo': return 'cel-ava-neo';
-    case 'sun': return 'cel-ava-sun';
-    case 'planet': return 'cel-ava-planet';
-    case 'constellation': return 'cel-ava-constellation';
-    case 'milky-way': return 'cel-ava-milky-way';
-    case 'galaxy': return 'cel-ava-galaxy';
-    case 'nebula': return 'cel-ava-nebula';
-    case 'star': return 'cel-ava-star';
-    case 'cluster': return 'cel-ava-cluster';
-    case 'satellite': return 'cel-ava-satellite';
-    default: return 'cel-ava-default';
-  }
+  var meta = _celTypeMeta(type);
+  return meta ? meta.avatar : 'cel-ava-default';
 }
 
 /** Parse an event date (Date | ISO string | epoch) to a Date, or null. */
@@ -740,7 +762,8 @@ function _groupAndSortEvents(events) {
     if (!grouped[type]) grouped[type] = [];
     grouped[type].push(events[i]);
   }
-  var typeOrder = ['meteor','moon','eclipse','neo','sun','planet','constellation','milky-way','galaxy','nebula','cluster','star','satellite'];
+  // Derived from the canonical taxonomy — one order for Type grouping and chips.
+  var typeOrder = CEL_TYPES.map(function (t) { return t.id; });
   var result = [];
   for (var t = 0; t < typeOrder.length; t++) {
     if (grouped[typeOrder[t]] && grouped[typeOrder[t]].length > 0) {
@@ -852,22 +875,8 @@ function _buildCelViewButtons(S, activeIdx) {
 
 /** Accent color per event type for 3D Flow Card stage glow & accents. */
 function _celAccentColor(type) {
-  switch (type) {
-    case 'meteor': return '#f59e0b';
-    case 'eclipse': return '#ef4444';
-    case 'moon': return '#38bdf8';
-    case 'sun': return '#fbbf24';
-    case 'neo': return '#06b6d4';
-    case 'planet': return '#a78bfa';
-    case 'constellation': return '#10b981';
-    case 'milky-way': return '#8b5cf6';
-    case 'galaxy': return '#c084fc';
-    case 'nebula': return '#f472b6';
-    case 'star': return '#facc15';
-    case 'cluster': return '#34d399';
-    case 'satellite': return '#22d3ee';
-    default: return '#6366f1';
-  }
+  var meta = _celTypeMeta(type);
+  return meta ? meta.accent : '#6366f1';
 }
 
 /** Localize a label via S.t with an English fallback (module-level helper).
@@ -1167,8 +1176,18 @@ function _celestialPanelStarlinkHtml(data, S) {
   var fleet = data.fleet;
   var passes = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
   var reEntries = (data.reEntries && Array.isArray(data.reEntries)) ? data.reEntries : [];
-  var html = '<div class="cel-starlink-section" aria-label="' + _escCele(S.t('panel.celestial.starlink', 'Starlink')) + '">'
-    + '<div class="cel-sky-title">🛰️ ' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '</div>'
+  // Nested, collapsed disclosure inside the consolidated .cel-solar-context
+  // card (native <details> for the same getContent() reason as deep-sky).
+  var html = '<details class="cel-starlink-section">'
+    + '<summary class="cel-starlink-toggle">'
+    +   '<span class="cel-starlink-toggle-ico" aria-hidden="true">🛰️</span>'
+    +   '<span class="cel-starlink-toggle-body">'
+    +     '<span class="cel-starlink-toggle-title">' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '</span>'
+    +     '<span class="cel-starlink-toggle-sub">' + _escCele(S.t('panel.celestial.starlinkSummary', '{n} in orbit · {p} passes').replace('{n}', (fleet.inOrbit || 0).toLocaleString()).replace('{p}', String(passes.length))) + '</span>'
+    +   '</span>'
+    +   '<span class="cel-starlink-chevron" aria-hidden="true">⌄</span>'
+    + '</summary>'
+    + '<div class="cel-starlink-body">'
     + '<div class="cel-starlink-stats">'
       + '<div class="cel-starlink-stat"><div class="v v--accent">' + (fleet.total || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkTotal', 'Launched')) + '</div></div>'
       + '<div class="cel-starlink-stat"><div class="v">' + (fleet.inOrbit || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkInOrbit', 'In orbit')) + '</div></div>'
@@ -1199,7 +1218,7 @@ function _celestialPanelStarlinkHtml(data, S) {
     }
     html += '</div>';
   }
-  html += '</div>';
+  html += '</div></details>';
   return html;
 }
 
@@ -1333,22 +1352,13 @@ function _celestialPanelBuildBodyHtml(props) {
     }
   }
 
-  var meteorCount = 0, eclipseCount = 0, moonCount = 0, constellationCount = 0, planetCount = 0, milkyWayCount = 0;
-  var galaxyCount = 0, nebulaCount = 0, clusterCount = 0, starCount = 0, satelliteCount = 0, neoCount = 0;
+  // Per-type tallies for the filter chips, derived from the same taxonomy.
+  var typeCounts = {};
   for (var m = 0; m < events.length; m++) {
-    if (events[m].type === 'meteor') meteorCount++;
-    else if (events[m].type === 'eclipse') eclipseCount++;
-    else if (events[m].type === 'moon') moonCount++;
-    else if (events[m].type === 'constellation') constellationCount++;
-    else if (events[m].type === 'planet') planetCount++;
-    else if (events[m].type === 'milky-way') milkyWayCount++;
-    else if (events[m].type === 'neo') neoCount++;
-    else if (events[m].type === 'galaxy') galaxyCount++;
-    else if (events[m].type === 'nebula') nebulaCount++;
-    else if (events[m].type === 'cluster') clusterCount++;
-    else if (events[m].type === 'star') starCount++;
-    else if (events[m].type === 'satellite') satelliteCount++;
+    var evtType = events[m].type || 'other';
+    typeCounts[evtType] = (typeCounts[evtType] || 0) + 1;
   }
+  var meteorCount = typeCounts.meteor || 0;
   var daysToNext = '—';
   for (var n = 0; n < events.length; n++) {
     if (events[n].date) {
@@ -1484,6 +1494,12 @@ function _celestialPanelBuildBodyHtml(props) {
   // the tonights-sky surfaces share one section instead of stacking two tall
   // banner blocks above the event list.
   var deepSkyHtml = _celestialPanelDeepSkyHtml(deepSkyVisible, S);
+  // Starlink fleet + passes now lives inside the same consolidated
+  // "tonight's sky" card (it used to be a standalone tall block above the
+  // filter chips). `starlinkCached` was read above; the placeholder is
+  // re-filled async in mount() when the snapshot is cold.
+  var starlinkHtml = starlinkCached ? _celestialPanelStarlinkHtml(starlinkCached, S) : '';
+  var starlinkMountHtml = '<div id="cel-starlink-mount" data-starlink-rendered="' + (starlinkHtml ? '1' : '0') + '">' + starlinkHtml + '</div>';
 
   // Current & Next events card — the "Tonight" planets summary (current)
   // sits above the moved next-event spotlight (next), so both are one
@@ -1511,6 +1527,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '<span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="' + (nextEv.date ? nextEv.date.getTime() : '') + '">' + _escCele(nextEvCount) + '</span>'
         + '</div>' : '')
     + deepSkyHtml
+    + starlinkMountHtml
     + '</section>';
 
   // Toolbar: search only (⋯ overflow menu lives in the hero zone)
@@ -1533,34 +1550,23 @@ function _celestialPanelBuildBodyHtml(props) {
     html += '</div>';
   }
 
-  // Starlink fleet stats + next passes card (full view). `starlinkCached` was
-  // read above (and its passes/re-entries promoted into `events`); the
-  // placeholder is re-filled async in mount() when the snapshot is cold.
-  var starlinkHtml = starlinkCached ? _celestialPanelStarlinkHtml(starlinkCached, S) : '';
-  html += '<div id="cel-starlink-mount" data-starlink-rendered="' + (starlinkHtml ? '1' : '0') + '">' + starlinkHtml + '</div>';
 
-  // Category Filter Chips
-   html += '<div class="cel-filters">'
-    + '<button class="chip cel-filter-chip active" data-cat="all">🌌 ' + S.t('panel.celestial.all', 'All') + ' (' + events.length + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="meteor">🌠 ' + S.t('panel.celestial.meteors', 'Meteors') + ' (' + meteorCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="moon">🌙 ' + S.t('panel.celestial.moon', 'Moon') + ' (' + moonCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="eclipse">🌑 ' + S.t('panel.celestial.eclipses', 'Eclipses') + ' (' + eclipseCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="constellation">✨ ' + S.t('panel.celestial.constellations', 'Constellations') + ' (' + constellationCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="planet">🪐 ' + S.t('panel.celestial.planets', 'Planets') + ' (' + planetCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="milky-way">🌌 ' + S.t('panel.celestial.milkyWay', 'Milky Way') + ' (' + milkyWayCount + ')</button>'
-    // Deep-sky + Starlink categories render only when they have entries for
-    // this location/date — a dead 0-count chip would just add filter-row
-    // height (and a filter that can only ever show an empty list).
-    // NEO is a first-class taxonomy type (icon/accent/group/i18n) — without a
-    // chip the Near-Earth objects had no direct filter. Conditional like the
-    // deep-sky chips: NASA-sourced, so a 0-count chip would be a dead filter.
-    + (neoCount ? '<button class="chip cel-filter-chip" data-cat="neo">☄️ ' + S.t('panel.celestial.neos', 'NEOs') + ' (' + neoCount + ')</button>' : '')
-    + (galaxyCount ? '<button class="chip cel-filter-chip" data-cat="galaxy">🌀 ' + S.t('panel.celestial.type.galaxy', 'Galaxies') + ' (' + galaxyCount + ')</button>' : '')
-    + (nebulaCount ? '<button class="chip cel-filter-chip" data-cat="nebula">🌫️ ' + S.t('panel.celestial.type.nebula', 'Nebulae') + ' (' + nebulaCount + ')</button>' : '')
-    + (clusterCount ? '<button class="chip cel-filter-chip" data-cat="cluster">✨ ' + S.t('panel.celestial.type.cluster', 'Clusters') + ' (' + clusterCount + ')</button>' : '')
-    + (starCount ? '<button class="chip cel-filter-chip" data-cat="star">⭐ ' + S.t('panel.celestial.type.star', 'Stars') + ' (' + starCount + ')</button>' : '')
-    + (satelliteCount ? '<button class="chip cel-filter-chip" data-cat="satellite">🛰️ ' + S.t('panel.celestial.starlink', 'Starlink') + ' (' + satelliteCount + ')</button>' : '')
-    + '</div>';
+  // Category Filter Chips — generated from the canonical taxonomy so the
+  // chip order, icon, label, and count can never drift from the Type
+  // grouping. 'always' types render even at 0; 'conditional' ones only when
+  // they have entries for this location/date (a dead 0-count chip would just
+  // add filter-row height and a filter that only ever shows an empty list).
+  html += '<div class="cel-filters">'
+    + '<button class="chip cel-filter-chip active" data-cat="all">🌌 ' + S.t('panel.celestial.all', 'All') + ' (' + events.length + ')</button>';
+  for (var ct = 0; ct < CEL_TYPES.length; ct++) {
+    var ctype = CEL_TYPES[ct];
+    var ccount = typeCounts[ctype.id] || 0;
+    if (ctype.chip === 'always' || ccount > 0) {
+      html += '<button class="chip cel-filter-chip" data-cat="' + ctype.id + '">'
+        + ctype.icon + ' ' + S.t(ctype.chipKey, ctype.chipLabel) + ' (' + ccount + ')</button>';
+    }
+  }
+  html += '</div>';
 
   // ── 3D Flow Cards View Container (Canonical 3D Flow) ──
   var celGroups = _groupCelEvents(events, S);

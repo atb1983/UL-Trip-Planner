@@ -2391,6 +2391,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.today': 'Today',
     'panel.celestial.tomorrow': 'Tomorrow',
     'panel.celestial.inDays': 'in {n}d',
+    // Collapsed Starlink disclosure summary inside the consolidated sky card.
+    'panel.celestial.starlinkSummary': '{n} in orbit · {p} passes',
     'panel.celestial.cardsView': '🎴 Cards',
     'panel.celestial.flowView': '🌌 Cards',
     'panel.celestial.gridView': '\uD83E\uDDE9 Grid',
@@ -7114,6 +7116,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.today': 'Hoy',
     'panel.celestial.tomorrow': 'Mañana',
     'panel.celestial.inDays': 'en {n}d',
+    'panel.celestial.starlinkSummary': '{n} en órbita · {p} pases',
     'panel.celestial.cardsView': '🎴 Tarjetas',
     'panel.celestial.flowView': '🌌 Tarjetas',
     'panel.celestial.gridView': '\uD83E\uDDE9 Cuadrícula',
