@@ -1,83 +1,18 @@
-- DONE (OpenWeather capability, 2026-09): Geocoding (reverseGeocode / validateLocation via location RPC), Air Pollution (getAirPollution), Weather Maps tiles (providers routes tile proxy), Current + 16-day daily forecast (getCurrentWeather / getDailyForecast16) all served through the WeatherService → provider seam — the browser never sees the key.
-- DONE (apply-pill + dialogs, 2026-09): the Recommended start/return pills apply the full ISO date (start updates to the set day) and show the shared compare dialog (Your start/return vs Recommended + reason tip) — identical to the timeline's dialog. The timeline's mn-next-apply Apply buttons render the same rich compare layout.
-- DONE (confirm dialog standard, 2026-09): gconfirm compare dialog is the standard for every start-date change — tdShowTimeChangeConfirm is shared by the designer apply pills, the designer Fix buttons (tdFixPastStart), AND the Trip Dialer's ⚡ Set to Now / Update Start actions. Set to Now only writes the draft AFTER confirmation — cancelling never mutates the persisted draft (regression tests).
-- DONE (trip window-end awareness, 2026-09): atTripWindowEndInfo is the single derived source for the planned-window end (startDate + durationDays, 60-min grace) — returns endingSoon (≤30 min left) + overdue { label, minsPast } for ACTIVE trips; atDeriveTripOverdue delegates to it. Consumers: hero timer, atf-card overdue note, insight stale advisory (compact + full), Trip Dialer what's-next (warns 30 min before + after the end), Weather Timeline, Forecast, Score, Pitch. Informational only — never auto-complete/block.
-- DONE (trip dialer mini, 2026-09): blank body fixed — every phase renders content (suggestions / all-clear / idle hint / tracker); the collapsed mini state renders a preview, not a blank body (regression test).
-- DONE (trip dialer full widget cluster, 2026-09):
-  - Header health badge (68% IN PROGRESS) is a button — tapping opens the Readiness & Gaps tab (keyboard-operable).
-  - Order by enabled: non-n/a readiness rows first, disabled-plugin rows pushed to the bottom.
-  - Disabled readiness rows are highlighted + tappable — they open Preferences → the plugin tile to re-enable.
-  - Logic Rules tab + box only exist when the gearManager plugin is on; Knowledge & Achievements only when the achievements plugin is on; gear/routes/favourites telemetry cards gate on their plugins.
-  - tp-full-tab + tp-full-restore positioning fixed (no longer pushed down).
-  - LIVE LOCAL CACHE dot vertically centered (inline-flex + align-items:center on the header meta).
-  - Suggestion Debug tab removed per user request — the Proactive Advisor is the real surface (the mini debug surface passes opts.all for the full eligible feed).
-  - Actions grid plugin-aware: no Manage Closet when gearManager is off, no Import GPX when the map plugin is off.
-- DONE (trip dialer telemetry, 2026-09):
-  - tp-gearcell always renders FOUR metric cells (2×2, no holes) — plugin-off slots fill with a trip fact (Duration / Distance) or a neutral —.
-  - 🌤️ Conditions is a regular tp-metric-item row below the grid, tappable → Forecast full panel, omitted entirely when the weather plugin is off.
-  - Live metrics (pace/sun/water) read real data with an honest '—' when absent — never fabricated.
-  - Waypoint stepper shows only REAL stops (origin → destinations → destination); destination-less trips read trailhead → "Return" (never a fabricated "Camp").
-- DONE (whats-next + readiness, 2026-09): the dialer's What's next? hides Confirm Forecast once the briefing is confirmed (atWeatherStepSatisfied) — reads "Briefing confirmed — ready to start when you are." Readiness % can never claim 100% while serious hazards need review (weather pillar stays amber).
-- DONE (night suggestions, 2026-09): New/Full Moon suggestions fire via the AT lunar-phase seam (celestial plugin).
-- DONE (score staleness, 2026-09): the conditions-sidebar score recomputes from LIVE designer state through tdEnvScoreDraft → atComputeTripScore on every inspector refresh — never the stale persisted draft.
-- DONE (near events, 2026-09): events with a past date are filtered out (daysUntil < 0 skipped) — no past events.
-- Trip Dialer fonts/style: fonts already match the app stack (Sora/JetBrains Mono/Inter); remaining polish needs a visual/browser pass.
-- Optional UX: adventure crew / profile completion as dashboard readiness rows (not done — optional).
+- there are some elements that don´t show any data (hydratation and timer) <div class="tp-metrics tp-live-metrics"><div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">—</strong></div><div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">20:33</strong></div><div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">—</strong></div></div>
+- trip dialer companion card should be also shown in the class="atf-body"
+- integrate <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span> with <span class="trip-chip ha-stat" data-stat="distance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance">42 km</span></span>.  show activiy intensity and distance
+- <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span>
+- <span class="rail-ctx-label">Mission Guide &amp; Prep</span> here we should say Trip Dialer"
+- <button type="button" class="rail-ctx-item" role="menuitemcheckbox" aria-checked="true" data-widget="NearEvents" data-slot="slot-near-events-at" data-dwc-section="secondary" draggable="true"><span class="rail-ctx-check" aria-hidden="true">✓</span><span class="rail-ctx-ico" aria-hidden="true">🧩</span><span class="rail-ctx-label">NearEvents</span><span class="rail-ctx-grip" aria-hidden="true">⠿</span></button> here the icon is wrong and the name should be Near Events
+- class="atf-card" apply unifiy color temp grading
+Near vents
+ - <button type="button" id="nef-open-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:9px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);border-radius:10px;color:var(--accent,#06b6d4);font-size:10.5px;font-weight:800;letter-spacing:0.4px;cursor:pointer;transition:background .15s ease;" aria-label="Open full celestial outlook">🔭 Open Celestial Outlook →</button> this should open the celestial outlook full panel (not hte right panel version)
+ - I cannot click on <button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span></button>
+ - remove class="ne-obs-header" and class="ne-obs-list"
 
 
 
-- DONE (export PDF batch, 2026-09):
-  - 🌡️ undefined°CTemperature — the old `!== undefined || !== null` guard was
-    always-true; every weather row now guards the resolved value (`!= null`),
-    so missing temp/wind/rain render NO row instead of "undefined°C".
-  - print.pack.pitch — better copy ("Campsite Pitch Guide") AND the pitch page
-    is now gated on the Pitch Guide actually being OPENED during the trip
-    (td_pitch_guide_shown set on PitchFull/PitchGuidePanel mount, consumed at
-    archive; live export drops a stale draft pitch too).
-  - print.pack.journal — visual pass: purple-tinted day cards (violet card +
-    tinted header strip), icons on every answer row, star ratings (⭐⭐⭐☆☆)
-    for Rating rows, tinted notes/moments.
-  - 📅 Duration — legacy '2 days' label strings normalize to a number (no
-    "2 days days"), and a missing duration renders NO card (never "2 days").
-  - 📏 Distance / preset-seeded values — presets (Relaxing Getaway etc.) seed
-    distance/duration by design and the card SHOWS them before you tap, so the
-    export faithfully reflects the accepted plan; a 0/unset distance still
-    renders no card. (If preset seeds should be excluded from exports, that
-    needs a tripNameAuto-style source flag — noted, not done.)
-  - "Leisurely Walk Weekend" — auto-generated designer names are marked
-    tripNameAuto:true (cleared on user typing) and are skipped by the archive
-    + PDF title, falling back to the real name / place / activity; the journal
-    VIBE is no longer used as the activity either.
-  - hazards — advisories + score deductions now flow: atComposeArchiveEntry
-    embeds them at finish, _jfPackMission carries them into the composed PDF,
-    and the Advisories section renders them.
-  - Regression tests: js/print-export.tests.js (export honesty group) +
-    new src/views/ActiveTripExport.tests.js (pitch gate, hazards, auto-name).
+Trip score widget should be shown when active trip (on trial)
 
-  -  Trip Dialer fonts/style visual pass (checkpoint: fonts already match — needs a browser)
-- Optional UX: adventure crew / profile completion as dashboard readiness rows
+<div class="ov-advice-item advisory-low"><div class="ai" aria-hidden="true" style="color:#10b981;">⏰</div><div><div class="at">Trip planned end passed · 21h 32m</div><div class="as">Insights are from the original trip window — the planned window has ended.</div></div></div> this should be a yellow warning with high priority
 
-
-
-- DONE (timer stats, 2026-09): Pace + Daylight stats in TimerWidget/TimerFullWidget
-  - ⏱️ Pace — no more elapsed-seconds "407.5 km/h" (that read absurd right
-    after deploy). Now a SUGGESTED plan pace: distance ÷ realistic moving
-    time (activity/intensity/weather-adjusted, ~10min break per hour, 8h
-    sleep per night on multi-day trips). No distance → row hidden, never
-    fabricated.
-  - 🌇 Daylight — after sunset the stat counts DOWN to the next sunrise
-    ("Sunrise in 7h 12m") instead of dead-ending on "Sunset passed";
-    falls back to "Sunset passed" only when sunrise is unknown.
-  - Tests: updated pace assertions (4.3 km/h suggestion) + new regression
-    groups (sunset→sunrise countdown, sane-pace guard).
-- DONE (near events, 2026-09): past events are filtered out (daysUntil < 0)
-- DONE (timer stats, 2026-09): Pace + Daylight stats in TimerWidget/TimerFullWidget
-  - ⏱️ Pace — no more elapsed-seconds "407.5 km/h" (that read absurd right
-    after deploy). Now a SUGGESTED plan pace: distance ÷ realistic moving
-    time (activity/intensity/weather-adjusted, ~10min break per hour, 8h
-    sleep per night on multi-day trips). No distance → row hidden, never
-    fabricated.
-  - 🌇 Daylight — after sunset the stat counts DOWN to the next sunrise
-    ("Sunrise in 7h 12m") instead of dead-ending on "Sunset passed";
-    falls back to "Sunset passed" only when sunrise is unknown.
-  - Regression tests in TimerWidget.tests.js + TimerFullWidget.tests.js.
