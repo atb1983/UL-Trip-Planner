@@ -725,6 +725,12 @@
 .cel-ava-meteor { background: linear-gradient(135deg, var(--accent-purple, #a78bfa), var(--cel-meteor, #6c5ce7)); }
 .cel-ava-eclipse { background: linear-gradient(135deg, var(--warning, #f59e0b), var(--cel-eclipse, #d97706)); }
 .cel-ava-neo { background: linear-gradient(135deg, var(--accent, #22d3ee), var(--cel-neo, #0891b2)); }
+/* Deep-sky catalog object types + Starlink (promoted to events). */
+.cel-ava-galaxy { background: linear-gradient(135deg, var(--accent-purple, #a78bfa), var(--cel-galaxy, #6d28d9)); }
+.cel-ava-nebula { background: linear-gradient(135deg, var(--cel-nebula, #f472b6), var(--cel-nebula-deep, #be185d)); }
+.cel-ava-star { background: linear-gradient(135deg, var(--cel-star, #facc15), var(--cel-star-deep, #b45309)); }
+.cel-ava-cluster { background: linear-gradient(135deg, var(--cel-cluster, #34d399), var(--cel-cluster-deep, #047857)); }
+.cel-ava-satellite { background: linear-gradient(135deg, var(--accent, #22d3ee), var(--cel-satellite, #0e7490)); }
 .cel-ava-default { background: rgba(6,182,212,0.15); }
 
 /* ── Hero zone: hosts the ⋯ overflow menu on the hero's right edge ── */
@@ -1027,18 +1033,83 @@
 .cel-featured-empty { cursor: default; }
 .cel-featured-empty-name { font-size: 11px; color: var(--text-secondary, #94a3b8); }
 
-/* ── Full view: Deep-sky "Visible Tonight" ───────────────────────── */
+/* ── Full view: Deep-sky "Visible Tonight" ──
+   Nested inside the consolidated .cel-solar-context card so the tonight's-sky
+   surfaces share one section. Native <details>/<summary> disclosure (collapsed
+   by default) — the panel body also renders through getContent() in hosts that
+   never run mount()'s handlers, so the toggle cannot depend on JS wiring. */
 .cel-deepsky-section {
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  background: rgba(139, 92, 246, 0.06);
-  border: 1px solid rgba(139, 92, 246, 0.18);
-  border-radius: 12px;
+  /* Neutralize the legacy global `details` card chrome from Styles.html. */
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
 }
+.cel-deepsky-toggle {
+  /* Neutralize the legacy global `summary` rule (18px padding / 20px bold
+     accent text / space-between + its own ▶ ::after chevron). */
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 2px;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  list-style: none;
+  color: var(--text-secondary, #cbd5e1);
+  background: transparent;
+  cursor: pointer;
+}
+.cel-deepsky-toggle::-webkit-details-marker { display: none; }
+/* This row ships its own rotating chevron; drop the global ▶ marker. */
+.cel-deepsky-toggle::after { content: none; }
+.cel-deepsky-toggle:hover,
+.cel-deepsky-toggle:focus-visible { color: var(--text-primary, #f8fafc); }
+.cel-deepsky-toggle-ico { font-size: 16px; flex-shrink: 0; }
+.cel-deepsky-toggle-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cel-deepsky-toggle-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.cel-deepsky-toggle-sub {
+  font-size: 10px;
+  color: var(--text-secondary, #cbd5e1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cel-deepsky-chevron {
+  flex-shrink: 0;
+  font-size: 14px;
+  transition: transform 0.18s ease;
+}
+.cel-deepsky-section[open] .cel-deepsky-chevron { transform: rotate(180deg); }
 .cel-deepsky-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 8px;
+  margin-top: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cel-deepsky-chevron { transition: none; }
 }
 .cel-deepsky-tile {
   display: flex;

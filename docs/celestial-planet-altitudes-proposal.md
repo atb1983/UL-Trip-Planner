@@ -48,7 +48,14 @@ night.
 - **Rendering:** `_celestialPanelDeepSkyHtml()` in
   `src/panels/CelestialOutlookPanel.mjs` — grid of tiles with type icon, name,
   magnitude, best altitude, and a visible-tonight / moon-bright badge. The
-  section only renders when at least one object is well placed.
+  section renders as a collapsed `<details>` disclosure inside the consolidated
+  "Current & next events" card, and only when at least one object is well
+  placed.
+- **Categories:** the well-placed objects are also promoted into the panel's
+  shared event collection as events typed `galaxy` / `nebula` / `cluster` /
+  `star`, so each type gets a filter chip, a Type-group header, and table /
+  grid / card rows (category label, "Tonight" date, magnitude + constellation
+  info) alongside the orbiting-event types.
 
 ### 3. Bortle-aware visibility scoring for deep-sky ✅ (pre-existing)
 
