@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-09-10T18:42:01.347Z",
+  "updated": "2026-09-11T19:21:17.745Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -2050,11 +2050,6 @@
       "refreshMapWidget",
       "unmountMapWidget"
     ],
-    "src/views/widgets/NearEventsFullWidget.mjs": [
-      "NearEventsFullTemplate",
-      "mountNearEventsFull",
-      "unmountNearEventsFull"
-    ],
     "src/views/widgets/NearEventsWidget.mjs": [
       "globalRegenerateNearEvents",
       "mountNearEventsWidget",
@@ -2067,6 +2062,7 @@
       "cachedRpc",
       "clearInterval",
       "globalOpenWidgetFullPanel",
+      "globalShowPanel",
       "sessionStorage",
       "setInterval"
     ],
@@ -2249,6 +2245,7 @@
       "atDeriveTripState",
       "atHazardsNeedAcknowledgement",
       "atReviewHazards",
+      "atTripWindowEndInfo",
       "atWeatherStepSatisfied",
       "globalDeployActiveTrip",
       "globalOpenPreferencesModal",

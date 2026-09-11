@@ -47,7 +47,7 @@ function run() {
     'getLunarForecastData 1-arg (loc only)');
 
   assertOk(rpcSchemas.getAstroEventsData, [loc, 'live', false],
-    'getAstroEventsData 3-arg (NearEventsFullWidget/NearEventsWidget)');
+    'getAstroEventsData 3-arg (NearEventsWidget)');
   assertOk(rpcSchemas.getAstroEventsData, [loc, 'live'],
     'getAstroEventsData 2-arg (CelestialOutlookPanel)');
 

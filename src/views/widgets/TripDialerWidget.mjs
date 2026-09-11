@@ -3934,15 +3934,15 @@ function mountTripDialerWidget(slotEl, props) {
 
   wireById('tp-dash-act-celestial', function () {
     dismissDashboardSuggestionId('nearby_celestial_event');
-    try {
+    try {      // The dedicated NearEvents full panel was retired; the Celestial Outlook
+      // inspector is the single sky surface for this suggestion.
       if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('celestial');
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('NearEvents');
       }
     } catch (_) {}
     mountTripDialerWidget(slotEl, props);
   });
+
   wireById('tp-dash-dsm-celestial', function () { dismissDashboardSuggestionId('nearby_celestial_event'); mountTripDialerWidget(slotEl, props); });
 
   wireById('tp-dash-act-plugins', function () {

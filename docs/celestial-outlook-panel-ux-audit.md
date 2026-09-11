@@ -264,7 +264,7 @@ The current 8 types are sufficient for a v1. The panel's optional-categories sys
 
 ## 12. Cross-Surface Consistency Audit — 2026-09-11
 
-**Scope:** the panel plus every celestial surface that renders the same taxonomy or sky data — `CelestialWidget.mjs`, `CelestialFullWidget.mjs`, `NearEventsWidget.mjs`, `NearEventsFullWidget.mjs`, `SkylineWidget.mjs`, `SkylineFullWidget.mjs`, `SkytimePanel.mjs`, and the services (`AstroEventsService`, `SkyDataService`, `ObservationCatalog`, `ObservationMath`, `StarlinkDataService`).
+**Scope:** the panel plus every celestial surface that renders the same taxonomy or sky data — `CelestialWidget.mjs`, `CelestialFullWidget.mjs`, `NearEventsWidget.mjs`, `SkylineWidget.mjs`, `SkylineFullWidget.mjs`, `SkytimePanel.mjs`, and the services (`AstroEventsService`, `SkyDataService`, `ObservationCatalog`, `ObservationMath`, `StarlinkDataService`).
 
 ### 12.1 Fixed in this pass
 
@@ -294,12 +294,23 @@ Type metadata used to live in six independent switch/map literals inside `Celest
 
 The Starlink fleet card used to be its own tall standalone block above the filter chips. It now renders as a collapsed native `<details>` disclosure inside the consolidated `.cel-solar-context` card (same pattern/rationale as the deep-sky disclosure — no JS wiring, so it also works in the `getContent()` modal route). The fleet totals and pass count live in the summary row; the stat tiles, upcoming passes, and re-entries expand on demand.
 
-### 12.6 Not a defect — two open-panel routes
+### 12.6 Two open-panel routes (one retired)
 
-`CelestialWidget`'s "Open celestial detail" calls `globalShowPanel('celestial')` (inspector panel), while `NearEventsFullWidget`/`TripDialerWidget` call `globalOpenWidgetFullPanel('Celestial')` (full-panel widget). Both are valid and labeled differently; keep the distinction.
+`CelestialWidget`'s "Open celestial detail" and the dashboard `NearEventsWidget` card tap both call `globalShowPanel('celestial')` (the condensed inspector panel), while `TripDialerWidget`'s celestial action calls `globalOpenWidgetFullPanel('Celestial')` (the full-panel widget). Both routes remain valid and labelled differently; keep the distinction. The third route — `NearEventsFullWidget` opening `globalOpenWidgetFullPanel('Celestial')` from its own button — disappeared with the widget itself (§12.8).
 
 ### 12.7 Fixed — Near Events full panel is ONE list; no empty Starlink block
 
-`NearEventsFullWidget` used to stack two containers: `#nef-list` (timeline events) and a separate `#nef-obs` block for tonight's catalog targets, which had no expand/actions of their own. There is now a single `#nef-list`: timeline rows and tonight's targets are both produced by one `_nefRowHtml` builder, so every row — targets included — carries the expandable `row-head fcf-haz-item` head with the canonical `fcf-haz-actions` (Remind / Add to calendar) **inside** the same `data-nef-row` wrapper, and a single `wireWeatherHazardCards` pass wires them all. Targets sit under an in-list section header and keep their visibility bar + altitude curve; their action fire time is tonight's peak altitude (or the overnight window midpoint) so "Add to calendar" lands on a real time. Row indices are reindexed across both groups.
+_(Historical — the widget this section describes was retired in §12.8.)_ `NearEventsFullWidget` used to stack two containers: `#nef-list` (timeline events) and a separate `#nef-obs` block for tonight's catalog targets, which had no expand/actions of their own. There is now a single `#nef-list`: timeline rows and tonight's targets are both produced by one `_nefRowHtml` builder, so every row — targets included — carries the expandable `row-head fcf-haz-item` head with the canonical `fcf-haz-actions` (Remind / Add to calendar) **inside** the same `data-nef-row` wrapper, and a single `wireWeatherHazardCards` pass wires them all. Targets sit under an in-list section header and keep their visibility bar + altitude curve; their action fire time is tonight's peak altitude (or the overnight window midpoint) so "Add to calendar" lands on a real time. Row indices are reindexed across both groups.
 
 In the Celestial Outlook panel the Starlink disclosure's `cel-starlink-passes` / `cel-starlink-reentries` wrapper classes had no CSS contract and are gone, and `#cel-starlink-mount` is now emitted only when it can carry content: filled from the cached snapshot, or shipped `hidden` until the live service payload lands — never an empty Starlink block.
+
+### 12.8 Retired — `NearEventsFullWidget`
+
+`src/views/widgets/NearEventsFullWidget.mjs` ("Extended Near Events inspector panel") was deleted: it duplicated the Celestial surfaces after the taxonomy/Starlink consolidation, and it kept a private copy of helpers that already existed elsewhere (`_planetCurveHtml`, `_constGrade`-style grading, the Starlink fetch/render). Removed with it: its `index-shell.html` import, its `WidgetRegistry` entry, and its window globals.
+
+Entry points were re-pointed rather than left dangling:
+
+- **Dashboard `NearEventsWidget` card tap** → `globalShowPanel('celestial')` (was `globalOpenWidgetFullPanel('NearEvents', { selected })`; the `selected` highlight prop had no equivalent and was dropped).
+- **Trip Dialer / Trip Dialer Full `nearby_celestial_event`("🔭 Sky Outlook")** → already preferred `globalShowPanel('celestial')`; their now-unreachable `globalOpenWidgetFullPanel('NearEvents')` fallback branches were deleted.
+
+The generic `globalOpenWidgetFullPanel` resolver was already fail-safe (it returns `false` when no `Full` widget is registered), so no other surface needed guarding.

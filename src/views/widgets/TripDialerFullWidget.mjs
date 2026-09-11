@@ -1165,8 +1165,9 @@ function _runDashboardAdvisorAction(rule, slotEl, props) {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('achievements');
       else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Achievements');
     } else if (rule === 'nearby_celestial_event') {
+      // The dedicated NearEvents full panel was retired; the Celestial Outlook
+      // inspector is the single sky surface for this suggestion.
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('celestial');
-      else if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('NearEvents');
     } else if (rule === 'plugins_discover') {
       if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('plugins');
       else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
