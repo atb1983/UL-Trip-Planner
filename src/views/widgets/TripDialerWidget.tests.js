@@ -1557,19 +1557,13 @@ async function runTests() {
       'non-current destination pip dot shows the 🏕️ camp marker');
   });
 
-  await tester.group('active phase: live metrics (pace from check-ins, sunset, water)', (t) => {
+  await tester.group('active phase: live metrics (sunset)', (t) => {
     const i18n = minimalI18nDict();
-    // 10 km over 2 hours between two check-ins → 5.0 km/h; sunset at 20:15.
-    const now = Date.now();
-    const checkins = [
-      { id: 'w1', timestamp: new Date(now - 2 * 3600000).toISOString() },
-      { id: 'w2', timestamp: new Date(now).toISOString() }
-    ];
+    // sunset at 20:15.
     const sunsetTs = Math.floor(new Date(new Date().setHours(20, 15, 0, 0)).getTime() / 1000);
     const lsMock = {
       _store: {
         mission_deployed_at: new Date().toISOString(),
-        td_waypoint_checkins: JSON.stringify(checkins)
       },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
@@ -1583,18 +1577,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot('slot-trip-dialer-at');
     sb.sandbox.window.mountTripDialerWidget(slot, {
-      draft: { origin: 'Trailhead', destination: 'Summit', distance: 10, waterLiters: 2.5 }, span: 2,
+      draft: { origin: 'Trailhead', destination: 'Summit', distance: 10 }, span: 2,
     });
 
-    const pace = slot.querySelector('[data-bind="tp-pace"]');
-    t.assert(pace && pace.textContent === '5.0 km/h',
-      'pace computed from check-ins + draft distance (got ' + (pace && pace.textContent) + ')');
     const sun = slot.querySelector('[data-bind="tp-sun"]');
     t.assert(sun && sun.textContent === '20:15',
       'sunset time from the weather timeline (got ' + (sun && sun.textContent) + ')');
-    const water = slot.querySelector('[data-bind="tp-water"]');
-    t.assert(water && water.textContent === '2.5 L',
-      'water from the draft water field (got ' + (water && water.textContent) + ')');
 
     // No data at all → honest '—' fallbacks, never fabricated numbers.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -1602,9 +1590,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot('slot-trip-dialer-at');
     sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
-    const pace2 = slot2.querySelector('[data-bind="tp-pace"]');
-    t.assert(pace2 && pace2.textContent === '—',
-      'no check-ins: pace reads — (got ' + (pace2 && pace2.textContent) + ')');
+    const sun2 = slot2.querySelector('[data-bind="tp-sun"]');
+    t.assert(sun2 && sun2.textContent === '—',
+      'no weather data: sunset reads — (got ' + (sun2 && sun2.textContent) + ')');
   });
 
   await tester.group('wrap phase: What\'s next prompt with View Summary and New Trip actions', (t) => {

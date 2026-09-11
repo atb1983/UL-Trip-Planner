@@ -1,4 +1,3 @@
-- there are some elements that don´t show any data (hydratation and timer) <div class="tp-metrics tp-live-metrics"><div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">—</strong></div><div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">20:33</strong></div><div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">—</strong></div></div>
 - trip dialer companion card should be also shown in the class="atf-body"
 - integrate <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span> with <span class="trip-chip ha-stat" data-stat="distance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance">42 km</span></span>.  show activiy intensity and distance
 - <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span>
@@ -8,7 +7,6 @@
 Near vents
  - <button type="button" id="nef-open-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:9px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);border-radius:10px;color:var(--accent,#06b6d4);font-size:10.5px;font-weight:800;letter-spacing:0.4px;cursor:pointer;transition:background .15s ease;" aria-label="Open full celestial outlook">🔭 Open Celestial Outlook →</button> this should open the celestial outlook full panel (not hte right panel version)
  - I cannot click on <button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span></button>
- - remove class="ne-obs-header" and class="ne-obs-list"
 
 
 
