@@ -30,7 +30,8 @@ Document what the Celestial Outlook surface can show today, where each piece of 
 | Service | `src/services/AstroEventsService.mjs` | Fetches + caches astronomical events |
 | Presenter | `src/presenters/AstroEventsPresenter.mjs` | `getForecast()` returns events for the UI |
 | Sky helper | `src/services/SkyDataService.mjs` | Reads sunrise/sunset/moon phase/illumination from many fallback sources |
-| Storage | `localStorage td_astro_events_v3` | Persisted IPGeolocation payload used by some consumers |
+| Constellation catalogue | `src/services/CelestialCatalogue.mjs` | Shared constellation/grade catalogue + `resolveSunTimes()` for the Celestial & Sky card (`CelestialWidget`) and inspector (`CelestialFullWidget`); reads the same sun/moon sources as the panel so the surfaces cannot disagree |
+| Storage | `localStorage td_astro_events_v3` | Persisted IPGeolocation payload used by some consumers (also read by `CelestialCatalogue.resolveSunTimes`) |
 | Server RPC | `server/rpc/astro.js` | `getAstroEventsData` allowlist + presenter delegation |
 
 ## IPGeolocation Astronomy API — field-by-field audit

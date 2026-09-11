@@ -4,10 +4,17 @@
  * Compact version of CelestialFullWidget. Shows lunar phase, sun times,
  * and stargaze rating at a glance.
  *
+ * The constellation catalogue, moonlight grade and sun-time resolution live
+ * in the shared `CelestialCatalogue` service so this card and the inspector
+ * panel can never disagree (see that module's header for the boundary with
+ * the Celestial Outlook panel).
+ *
  * Mount contract:
  *   window.mountCelestialWidget(slotEl, props) → fills slot.innerHTML
  *   window.unmountCelestialWidget(slotEl) → clears slot
  */
+
+import { CelestialCatalogue } from '/js/services/CelestialCatalogue.mjs';
 
   'use strict';
   var TEMPLATE =
@@ -65,22 +72,20 @@
       setBind(slotEl, 'ov-celestial-badge', '\uD83C\uDF12 ' + lunar.phaseName);
       setBind(slotEl, 'ov-mp-celestial-lunar', lunar.phaseName + ' ' + lunar.illumination + '%');
     }
-    var m = draft.startDate ? new Date(draft.startDate).getMonth() : 6;
-    var sunrise = '06:00', sunset = '19:30';
-    if (m === 11 || m === 0 || m === 1) { sunrise = '07:30'; sunset = '16:45'; }
-    else if (m === 10 || m === 2) { sunrise = '06:45'; sunset = '17:30'; }
-    else if (m === 4 || m === 8) { sunrise = '06:00'; sunset = '19:30'; }
-    else if (m === 5 || m === 6 || m === 7) { sunrise = '05:30'; sunset = '19:30'; }
-    setBind(slotEl, 'ov-celestial-sun', sunrise + '\u2013' + sunset);
-    setBind(slotEl, 'ov-mp-celestial-sun', sunrise + '\u2013' + sunset);
+    var startDate = draft.startDate ? new Date(draft.startDate) : null;
+    // Real sky data (same sources as the Celestial Outlook panel) when
+    // available, else the shared mid-latitude month table.
+    var sunTimes = CelestialCatalogue.resolveSunTimes(startDate);
+    setBind(slotEl, 'ov-celestial-sun', sunTimes.sunrise + '\u2013' + sunTimes.sunset);
+    setBind(slotEl, 'ov-mp-celestial-sun', sunTimes.sunrise + '\u2013' + sunTimes.sunset);
     // Constellations & visibility summary (user request): top constellation
     // for the trip month + moonlight grade — same catalogue + grading as
     // the full panel so the card and inspector never disagree.
     try {
-      var names = CONSTELLATIONS_BY_MONTH[m] || CONSTELLATIONS_BY_MONTH[5];
+      var names = CelestialCatalogue.constellationsForMonth(startDate ? startDate.getMonth() : null);
       var illum = (lunar && lunar.illumination != null) ? lunar.illumination : null;
-      var grade = _constGrade(illum);
-      var icon = _constByName(names[0]).icon;
+      var grade = CelestialCatalogue.constGrade(illum);
+      var icon = CelestialCatalogue.constByName(names[0]).icon;
       setBind(slotEl, 'ov-celestial-const', icon + ' ' + names.join(' \u00B7 ') + ' \u2014 ' + grade.label);
       setBind(slotEl, 'ov-mp-celestial-star', (lunar && lunar.phaseName === 'New Moon' ? 'Best \u2605\u2605\u2605' : (lunar && lunar.phaseName === 'Full Moon' ? 'Moonlit' : 'Good')));
     } catch (_) {}
@@ -99,44 +104,6 @@
         try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('celestial'); } catch (_) {}
       });
     }
-  }
-
-  // ── Constellation catalogue (shared with CelestialFullWidget) ─────
-  // Month (0-based) → constellation names up that night (northern mid-lat).
-  var CONSTELLATIONS_BY_MONTH = [
-    ['Orion', 'Gemini', 'Taurus', 'Canis Major'],          // Jan
-    ['Orion', 'Auriga', 'Gemini', 'Canis Major'],          // Feb
-    ['Gemini', 'Leo', 'Auriga', 'Canis Major'],            // Mar
-    ['Leo', 'Virgo', 'Ursa Major', 'Bo\u00F6tes'],          // Apr
-    ['Virgo', 'Bo\u00F6tes', 'Leo', 'Ursa Major'],          // May
-    ['Bo\u00F6tes', 'Cygnus', 'Lyra', 'Scorpius'],          // Jun
-    ['Cygnus', 'Lyra', 'Aquila', 'Scorpius'],              // Jul
-    ['Lyra', 'Aquila', 'Cygnus', 'Sagittarius'],           // Aug
-    ['Pegasus', 'Andromeda', 'Aquila', 'Sagittarius'],     // Sep
-    ['Pegasus', 'Andromeda', 'Cassiopeia', 'Perseus'],     // Oct
-    ['Perseus', 'Cassiopeia', 'Pegasus', 'Andromeda'],     // Nov
-    ['Orion', 'Taurus', 'Perseus', 'Cassiopeia'],          // Dec
-  ];
-
-  function _constByName(name) {
-    var icons = {
-      'Orion': '\uD83D\uDD2D', 'Gemini': '\u2728', 'Taurus': '\uD83D\uDC02',
-      'Canis Major': '\uD83D\uDC15', 'Auriga': '\u2B50', 'Leo': '\uD83E\uDD81',
-      'Virgo': '\uD83C\uDF0D', 'Bo\u00F6tes': '\uD83E\uDDD9', 'Ursa Major': '\uD83D\uDC3B',
-      'Cygnus': '\uD83E\uDD89', 'Lyra': '\uD83C\uDFB5', 'Aquila': '\uD83E\uDD85',
-      'Scorpius': '\uD83E\uDD82', 'Sagittarius': '\uD83C\uDF0C', 'Pegasus': '\uD83D\uDC34',
-      'Andromeda': '\uD83C\uDF00', 'Cassiopeia': '\uD83D\uDC26', 'Perseus': '\u2694\uFE0F',
-      'Pisces': '\uD83D\uDC1F'
-    };
-    return { icon: icons[name] || '\uD83D\uDD2D' };
-  }
-
-  function _constGrade(illumination) {
-    if (illumination == null) return { label: 'Unknown' };
-    if (illumination <= 15) return { label: 'Excellent' };
-    if (illumination <= 45) return { label: 'Good' };
-    if (illumination <= 75) return { label: 'Moonlit' };
-    return { label: 'Washed out' };
   }
 
   function unmountCelestialWidget(slotEl) {

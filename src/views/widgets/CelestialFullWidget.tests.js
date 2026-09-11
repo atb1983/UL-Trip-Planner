@@ -37,6 +37,17 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'CelestialFullWidget.mjs'), 'utf8');
+// The widget imports the shared CelestialCatalogue service. In the real shell
+// that is an ESM import; `stripEsm` removes the import line here, so the
+// catalogue source is concatenated ahead of the widget in the same vm script —
+// the same inlining the include pipeline performs — keeping the
+// `CelestialCatalogue` binding in scope for the widget body.
+const CATALOGUE_SRC = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'services', 'CelestialCatalogue.mjs'), 'utf8');
+
+function runWidget(sb) {
+  vm.runInContext(stripEsm(CATALOGUE_SRC) + '\n' + stripEsm(mjsSrc), sb.sandbox);
+}
 
 function buildMockSlot() {
   const slot = {
@@ -91,7 +102,10 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('CelestialFullWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/import\s+\{\s*CelestialCatalogue\s*\}\s+from\s+'\/js\/services\/CelestialCatalogue\.mjs'/.test(mjsSrc),
+      'imports the shared constellation catalogue');
+    t.assert(!/CONSTELLATIONS_BY_MONTH\s*=\s*\[/.test(mjsSrc), 'no local month table (single source)');
+    t.assert(!/_constGrade|_constByName/.test(mjsSrc), 'no local grade/name helpers (single source)');
     t.assert(/window\.mountCelestialFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountCelestialFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('CelestialFull'/.test(mjsSrc), 'WidgetRegistry.register called');
@@ -99,7 +113,7 @@ async function runTests() {
 
   await tester.group('mount renders card markup', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialFull(slot);
     t.assert(slot._innerHTML.indexOf('Celestial &amp; Sky') !== -1, 'renders title');
@@ -112,7 +126,7 @@ async function runTests() {
       atReadTripDraft: function() { return draft; },
       atComputeLunarPhase: function() { return { phaseName: 'New Moon', illumination: 5 }; }
     });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialFull(slot);
     t.assert(slot._textByFingerprint['data-bind="at-insp-celestial-badge"'] !== undefined, 'badge populated');
@@ -125,7 +139,7 @@ async function runTests() {
       atReadTripDraft: function() { return draft; },
       atComputeLunarPhase: function() { return { phaseName: 'New Moon', illumination: 5 }; }
     });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialFull(slot);
     t.assert(slot._innerHTML.indexOf('Constellations') !== -1,
@@ -134,8 +148,8 @@ async function runTests() {
       'constellation list container rendered');
     t.assert(slot._textByFingerprint['data-bind="at-insp-celestial-const-grade"'] !== undefined,
       'visibility grade populated');
-    t.assert(/CONSTELLATIONS_BY_MONTH/.test(mjsSrc),
-      'constellation catalogue present in source');
+    t.assert(!/CONSTELLATIONS_BY_MONTH\s*=\s*\[/.test(mjsSrc),
+      'constellation table comes from the shared catalogue, not a local copy');
     // New moon (5% illum) → Excellent grade.
     t.assert(slot._textByFingerprint['data-bind="at-insp-celestial-const-grade"'] === 'Excellent',
       'grade is Excellent for a new-moon trip night');
@@ -143,7 +157,7 @@ async function runTests() {
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidget(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountCelestialFull(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
