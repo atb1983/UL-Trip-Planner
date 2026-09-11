@@ -52,7 +52,7 @@ assert.match(panelSrc, /role=.*button/,
 assert.ok(panelSrc.includes('tabindex='),
   'condensed and grid event items expose keyboard focus targets');
 assert.ok(panelSrc.includes('data-event-idx=') && panelSrc.includes('data-cat=')
-  && panelSrc.includes("data-cat=\"constellation\""),
+  && /\{ id: 'constellation',/.test(panelSrc),
   'grid event cards retain event metadata for inspection');
 assert.ok(!panelSrc.includes('class="cel-viscon"') && !cssSrc.includes('.cel-viscon {'),
   'standalone constellation visibility block is removed while the category remains');
@@ -154,30 +154,42 @@ assert.match(panelSrc, /S\.t\('panel\.celestial\.type.' \+ \(et\.type \|\| 'othe
   'live table category cells use localized type labels');
 assert.equal((panelSrc.match(/id=\\?"cel-optional-row\\?"/g) || []).length, 0,
   'optional-events overflow section removed (Milky Way always shown, user request)');
-assert.match(panelSrc, /data-cat=\"milky-way\"/,
-  'Milky Way category chip is rendered');
+assert.match(panelSrc, /\{ id: 'milky-way',[\s\S]+?chipKey: 'panel\.celestial\.milkyWay'/,
+  'Milky Way is a canonical chip type in the taxonomy');
 assert.ok(!panelSrc.includes('data-cel-optional'),
   'Milky Way no longer has an optional-category toggle in the overflow (always shown, user request)');
 assert.ok(!panelSrc.includes("data-cat=\"conjunction\""),
   'conjunction filter chip is removed');
-assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','sun','planet','constellation','milky-way','galaxy','nebula','cluster','star','satellite'\]/,
-  'shared grouping lists sun before planet and includes deep-sky + Starlink types');
+assert.match(panelSrc, /var typeOrder = CEL_TYPES\.map\(function \(t\) \{ return t\.id; \}\)/,
+  'Type grouping order is derived from the canonical taxonomy');
+assert.match(panelSrc, /\{ id: 'sun',[\s\S]+?\{ id: 'planet',/,
+  'taxonomy keeps sun before planet');
 // Deep-sky types + Starlink are promoted into the shared event collection so
 // the filter chips, Type grouping, and table rows cover them (user request).
 assert.match(panelSrc, /deepSkyVisible = _celestialPanelDeepSky\(missionCtx, enrichedSky\)\.filter[\s\S]+?events\.push\(\{[\s\S]+?deepSky: true/,
   'well-placed deep-sky objects are promoted into the shared event collection');
-assert.match(panelSrc, /data-cat="galaxy"[\s\S]+?data-cat="nebula"[\s\S]+?data-cat="cluster"[\s\S]+?data-cat="star"[\s\S]+?data-cat="satellite"/,
-  'filter chips expose the deep-sky types and Starlink');
+assert.match(panelSrc, /\{ id: 'galaxy'[\s\S]+?\{ id: 'nebula'[\s\S]+?\{ id: 'cluster'[\s\S]+?\{ id: 'star'[\s\S]+?\{ id: 'satellite'/,
+  'taxonomy exposes the deep-sky types and Starlink in chip order');
+assert.match(panelSrc, /for \(var ct = 0; ct < CEL_TYPES\.length; ct\+\+\)[\s\S]+?data-cat="' \+ ctype\.id/,
+  'filter chips are generated from the canonical taxonomy');
 // NEO is a first-class taxonomy type (icon/accent/Type-group/i18n) but was the
 // only one without a filter chip — it was reachable only through "All".
-assert.match(panelSrc, /neoCount[\s\S]+?events\[m\]\.type === 'neo'[\s\S]+?data-cat="neo"/,
-  'Near-Earth objects get a filter chip backed by their own count');
+assert.match(panelSrc, /\{ id: 'neo',[\s\S]+?chipKey: 'panel\.celestial\.neos'[\s\S]+?chip: 'conditional' \}/,
+  'Near-Earth objects are a canonical chip type');
+assert.match(panelSrc, /typeCounts\[evtType\] = \(typeCounts\[evtType\] \|\| 0\) \+ 1/,
+  'chip counts are tallied from the events array');
 // Deep-sky avatars landed earlier; planet/constellation/milky-way/sun still
 // fell through to the generic cel-ava-default gradient.
-assert.match(panelSrc, /case 'planet': return 'cel-ava-planet'/,
+assert.match(panelSrc, /function _celAvaCls\(type\) \{[\s\S]+?meta\.avatar/,
+  'avatar class resolves from the canonical taxonomy');
+assert.match(panelSrc, /\{ id: 'planet',[\s\S]+?avatar: 'cel-ava-planet'/,
   'planet events get a type-specific avatar class');
-assert.match(panelSrc, /case 'milky-way': return 'cel-ava-milky-way'/,
+assert.match(panelSrc, /\{ id: 'milky-way',[\s\S]+?avatar: 'cel-ava-milky-way'/,
   'Milky Way gets a type-specific avatar class');
+assert.match(panelSrc, /\{ id: 'constellation',[\s\S]+?avatar: 'cel-ava-constellation'/,
+  'constellation events get a type-specific avatar class');
+assert.match(panelSrc, /\{ id: 'sun',[\s\S]+?avatar: 'cel-ava-sun'/,
+  'sun events get a type-specific avatar class');
 assert.match(cssSrc, /\.cel-ava-sun \{/,
   'sun avatar gradient is defined');
 assert.match(cssSrc, /\.cel-ava-planet \{/,
@@ -193,6 +205,20 @@ assert.match(panelSrc, /toLocaleString\(_celLocale\(\), \{ month: 'long'/,
   'month grouping uses the active locale');
 assert.ok(dictSrc.includes("'panel.celestial.neos'") && dictSrc.includes("'panel.celestial.inDays'"),
   'new NEO chip and timing labels exist in the i18n dictionary');
+assert.ok(dictSrc.includes("'panel.celestial.starlinkSummary'"),
+  'collapsed Starlink summary label exists in the i18n dictionary');
+// Starlink is part of the consolidated current/next card, not a standalone
+// tall block above the filter chips (user request: one sky section).
+assert.match(panelSrc, /<section class="cel-solar-context"[\s\S]+?starlinkMountHtml[\s\S]+?<\/section>/,
+  'Starlink placeholder nests inside the consolidated solar-context section');
+assert.match(panelSrc, /'<details class="cel-starlink-section">'[\s\S]+?cel-starlink-toggle[\s\S]+?<\/details>'/,
+  'Starlink fleet renders as a collapsed native disclosure');
+assert.ok(!/html \+= '<div id="cel-starlink-mount"/.test(panelSrc),
+  'Starlink placeholder is no longer emitted as a standalone block');
+assert.match(cssSrc, /\.cel-starlink-toggle \{/,
+  'Starlink disclosure summary row is styled');
+assert.match(cssSrc, /\.cel-starlink-section\[open\] \.cel-starlink-chevron/,
+  'Starlink chevron rotates when the disclosure opens');
 assert.match(panelSrc, /slPasses[\s\S]+?type: 'satellite'[\s\S]+?slReEntries/,
   'cached Starlink passes and re-entries become satellite events');
 assert.match(panelSrc, /panel\.celestial\.eventDeepSky[\s\S]+?panel\.celestial\.eventReentry[\s\S]+?panel\.celestial\.eventSatellitePass/,
@@ -221,7 +247,7 @@ assert.ok(panelSrc.includes("type: 'constellation'")
   && panelSrc.includes('_celestialVisiblePlanets')
   && panelSrc.includes('cel-solar-context')
   && panelSrc.includes('eventConstellation')
-  && panelSrc.includes("data-cat=\"constellation\""),
+  && /\{ id: 'constellation',/.test(panelSrc),
   'visible constellations are promoted into the shared event collection for every view');
 assert.match(panelSrc, /function openNonTableItem\(ev\)[\s\S]+?ev\.key !== 'Enter'[\s\S]+?ev\.key !== ' '/,
   'condensed and grid items support Enter and Space activation');

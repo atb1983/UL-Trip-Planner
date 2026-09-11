@@ -271,10 +271,12 @@ The current 8 types are sufficient for a v1. The panel's optional-categories sys
 - **Avatar coverage completed** — `planet`, `constellation`, `milky-way`, and `sun` now have `cel-ava-*` gradients instead of the generic default (closes §2.2).
 - **NEO filter chip + count** — `neo` was the only taxonomy type with no direct filter; it now gets a conditional chip backed by its own count, matching the deep-sky chips.
 - **Timing/grouping localization** — the 3D flow-card timing badge (`in 5d`, `Today`, `Tomorrow`, `Upcoming`) and the Month grouping header (`toLocaleString('en-US')`) were hardcoded English; both now use the active locale.
+- **Taxonomy single-sourced** — see §12.2 (was previously a hand-maintained set of parallel lists).
+- **Starlink card consolidated** — see §12.5 (was a standalone tall block).
 
-### 12.2 Open — taxonomy is hand-maintained in parallel lists
+### 12.2 Fixed — taxonomy is single-sourced in `CEL_TYPES`
 
-Type metadata lives in six independent switch/map literals inside `CelestialOutlookPanel.mjs`: `typeOrder`, `_celIcon`, `_celAvaCls`, `_celAccentColor`, `_celDesc`/`_celDescTranslated`, plus the chip block and its counter. Adding a type requires editing all of them; a missed one fails silently — that is how the NEO chip and the missing avatars happened. A single `CEL_TYPES` constant (type → icon/avatar/accent/label key/order) would remove the class of bug.
+Type metadata used to live in six independent switch/map literals inside `CelestialOutlookPanel.mjs` (`typeOrder`, `_celIcon`, `_celAvaCls`, `_celAccentColor`, the chip block, and its counter), so adding a type required editing all of them and a missed entry failed silently — that is how the NEO chip and the missing avatars happened. There is now one `CEL_TYPES` constant (type → icon/avatar/accent/order/i18n chip key + always-vs-conditional chip) and every surface derives from it: `typeOrder = CEL_TYPES.map(...)`, `_celAvaCls`/`_celAccentColor` are `_celTypeMeta(type)` lookups, and the filter chips and their counts are generated from the same list. `_celIcon` keeps only the context-aware overrides (moon phase, eclipse kind, meteor shower, re-entering satellite) and falls back to the taxonomy icon. `_celDesc`/`_celDescTranslated` remain contextual because their copy depends on event fields (altitude, ZHR, magnitude).
 
 ### 12.3 Open — constellation model duplicated 3×
 
@@ -284,9 +286,9 @@ Type metadata lives in six independent switch/map literals inside `CelestialOutl
 
 `CelestialWidget`/`CelestialFullWidget` derive sunrise/sunset from a hardcoded month table; the panel reads `AstroEventsService.getSunTimes()`. The two surfaces can therefore disagree about the same night.
 
-### 12.5 Open — Starlink card not folded like "Visible Tonight"
+### 12.5 Fixed — Starlink card folded like "Visible Tonight"
 
-The deep-sky block was folded into `.cel-solar-context` (2026-09); the Starlink fleet card is still its own tall standalone block above the filter chips. The same consolidation treatment is available if panel height is a concern.
+The Starlink fleet card used to be its own tall standalone block above the filter chips. It now renders as a collapsed native `<details>` disclosure inside the consolidated `.cel-solar-context` card (same pattern/rationale as the deep-sky disclosure — no JS wiring, so it also works in the `getContent()` modal route). The fleet totals and pass count live in the summary row; the stat tiles, upcoming passes, and re-entries expand on demand.
 
 ### 12.6 Not a defect — two open-panel routes
 
