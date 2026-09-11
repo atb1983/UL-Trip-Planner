@@ -338,7 +338,7 @@ function _injectActiveTripStyles() {
     // read as the same chrome family (user request: match the briefing).
     '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:8px; }' +
     '.atf-title .emoji { font-size:16px; line-height:1; }' +
-    '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; min-height:26px; box-sizing:border-box; }' +
+    '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; height:26px; line-height:1; box-sizing:border-box; }' +
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
     
