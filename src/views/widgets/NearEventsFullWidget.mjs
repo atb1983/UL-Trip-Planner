@@ -92,20 +92,26 @@
 
     slotEl.innerHTML = html;
 
-    // Open the canonical CelestialFull widget, then promote its sheet to
-    // fullscreen. Do not use globalShowPanel('celestial') here: that opens
-    // the condensed Celestial Outlook rail panel instead of this full view.
+    // Open the FULL Celestial Outlook: globalShowPanel('celestial')
+    // renders the canonical CelestialOutlookPanel as the shared modal (the
+    // full outlook surface, which carries its own "Open Celestial Outlook"
+    // affordance). globalOpenWidgetFullPanel('Celestial') instead mounts the
+    // Active-Trip CelestialFull variant in the RIGHT rail sheet — the
+    // condensed "right panel version" the user explicitly did not want
+    // (user report). Keep the WidgetRegistry route only as a fallback for
+    // hosts without the shared-modal seam.
     var openCelestialBtn = slotEl.querySelector ? slotEl.querySelector('#nef-open-celestial') : null;
     if (openCelestialBtn && openCelestialBtn.addEventListener) {
       openCelestialBtn.addEventListener('click', function () {
         if (typeof window === 'undefined') return;
         try {
+          if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('celestial');
+            return;
+          }
           if (typeof window.globalOpenWidgetFullPanel === 'function') {
             window.globalOpenWidgetFullPanel('Celestial');
           }
-          var doc = typeof document !== 'undefined' ? document : null;
-          var wrapper = doc ? doc.querySelector('.rail-sheet-wrapper') : null;
-          if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
         } catch (_) {}
       });
     }
