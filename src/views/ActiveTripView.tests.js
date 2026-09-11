@@ -993,7 +993,10 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   tester.assertContains(hero, 'wx-ico', 'hero weather block has the condition icon slot');
   tester.assertContains(hero, 'wx-temp', 'hero weather block has the big temp line');
   tester.assertContains(hero, 'data-bind="at-header-wx-lo"', 'hero weather block has the low-temp binding');
-  tester.assertContains(hero, 'data-bind="at-header-wx-desc"', 'hero weather block has the summary binding');
+  // The one-line summary ("Clear · feels 29°C · wind 9 km/h") was removed from
+  // the hero capsule at the user's request — the icon, big temp and advisory
+  // bell carry the block. Guard against it being reintroduced.
+  tester.assert(!/at-header-wx-desc|wx-desc/.test(hero), 'hero weather block omits the summary line');
   tester.assertContains(hero, 'id="at-hero-wx-warn"', 'hero weather block has the warning-chip container');
 
   sandbox.window.atHydrateHeaderFromDraft(canvas);
@@ -1001,8 +1004,7 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   const wxTempValText = bySel['.wx-temp-now .wx-temp-val'] ? bySel['.wx-temp-now .wx-temp-val'].textContent : '';
   tester.assertContains(wxTempValText, '18', 'live high temp hydrated');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-lo"]'] || '', '-2', 'live low temp hydrated from daily tempMin');
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'wind 42 km/h', 'summary includes wind');
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'feels 14°C', 'summary includes feels-like');
+  tester.assert(!writesByBinding['[data-bind="at-header-wx-desc"]'], 'nothing is written to the removed weather summary binding');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
   tester.assertContains(writesByBinding['[data-bind="rm-step-icon-weather"]'] || '', '⛅', 'roadmap weather step mirrors the live-condition icon');
   const warnHtml = bySel['#at-hero-wx-warn'] ? bySel['#at-hero-wx-warn'].innerHTML : '';

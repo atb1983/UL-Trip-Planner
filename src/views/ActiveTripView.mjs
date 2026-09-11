@@ -822,7 +822,6 @@ var AT_HERO_TEMPLATE = `
           <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
            <div class="wx-main">
               <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag">Now</span> <span class="wx-temp-val">--°C</span></div>
-              <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
              <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
     </div>
@@ -10098,8 +10097,7 @@ function atDeadWeightSnapshot() {
  * Hero weather block hydration (mockup .trip-weather port).
  *
  * Renders the rich trip-weather block in the hero row: a condition icon,
- * hi/lo temps, a one-line summary ("Partly cloudy · feels 14°C · wind
- * 32 km/h") and warning chips (🚩 Wind / ❄️ Cold / ☀️ UV / 🌧️ Rain). Uses
+ * hi/lo temps and warning chips (🚩 Wind / ❄️ Cold / ☀️ UV / 🌧️ Rain). Uses
  * the SAME live source as the briefing + focus weather cards
  * (__tdWeatherService.getWeatherData) so every surface shows the same
  * numbers; falls back to the intensity heuristic when live data is
@@ -10129,7 +10127,6 @@ function atHydrateHeroWeather(canvas, draft) {
 
   var temp = hasLive && cur.temp != null ? Math.round(cur.temp) : atDeriveTemp(intensity);
   var icon = wxIcons[intensity] || '⛅';
-  var desc = 'Weather data unavailable';
   var lo = null;
   var hi = null;
   var chips = [];
@@ -10167,15 +10164,7 @@ function atHydrateHeroWeather(canvas, draft) {
     if (hi == null && cur.hi != null) hi = Math.round(cur.hi);
     if (hi == null && temp != null) hi = temp + 4;
 
-    var feelRaw = window.parseFeel(cur.feel, NaN);
-    var feel = isNaN(feelRaw) ? null : Math.round(feelRaw);
     var wind = cur.wind != null ? Math.round(cur.wind) : null;
-    var parts = [];
-    if (cur.condition) parts.push(cur.condition);
-    if (feel != null) parts.push('feels ' + feel + '°C');
-    if (wind != null) parts.push('wind ' + wind + ' km/h');
-    parts = parts.filter(function (p) { return !!p; });
-    desc = parts.length ? parts.join(' · ') : 'Weather conditions';
     if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
 
     // Warning chips (mirror the mockup's Wind / Cold / UV, plus Rain). The
@@ -10270,7 +10259,6 @@ function atHydrateHeroWeather(canvas, draft) {
       if (loEl) loEl.style.color = tcFn(lo);
     }
   } catch (_) { /* cosmetic — never block hydration */ }
-  atSetBind(canvas, 'at-header-wx-desc', wxPluginOn ? desc : 'Conditions overview');
   // Roadmap weather step: mirror the live-condition icon (same source as
   // the header) so the stepper chip shows the real condition when
   // available, not the static template emoji.
