@@ -133,6 +133,18 @@ function runModule(winGlobals) {
     t.assert(opened === 'celestial', 'globalShowPanel("celestial") invoked (modal shared-modal route)');
   });
 
+  await tester.group('button click falls back to the WidgetRegistry full panel without globalShowPanel', (t) => {
+    let opened = null;
+    const ctx = runModule({ globalOpenWidgetFullPanel(name) { opened = name; } });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, {});
+    const clickFn = slot.__listeners.click;
+    t.assert(typeof clickFn === 'function', 'click listener wired');
+    clickFn({});
+    t.assert(opened === 'Celestial',
+      'globalOpenWidgetFullPanel("Celestial") used as the fallback route (got ' + opened + ')');
+  });
+
   await tester.group('selected event is highlighted in the list (tap-through contract)', (t) => {
     const ctx = runModule({
       globalOpenWidgetFullPanel() {},
