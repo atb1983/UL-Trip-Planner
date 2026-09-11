@@ -357,7 +357,7 @@
   // declares slot-near-events under 'celestial'). Metadata is required so the
   // dashboard/rail customize menus render the real label + icon instead of
   // falling back to the raw widget id ('NearEvents') and the generic puzzle
-  // emoji (user report). pluginId also drives the celestia brand SVG and the
+  // emoji (user report). pluginId also drives the celestial brand SVG and the
   // canonical _pluginUnavailable gate, matching its sibling Celestial card.
   WR.registerMeta('NearEvents', {
     label: 'Near Events', icon: '🔭', accent: '#a78bfa',
