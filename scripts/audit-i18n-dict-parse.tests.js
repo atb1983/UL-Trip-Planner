@@ -101,10 +101,14 @@ test('current charcount is within EXPECTED range (20000 - 600000)', async () => 
   // EN+ES). Raised again 560K → 600K (2026-09): the Wrap Hub i18n pass
   // (wrapHub.*) + shared Near Events hazard-card toast kit
   // (widget.nearEvents.*) — the test tracks the audit script's cap.
+  //
+  // Measured on LF-normalized text (same as the audit script): the cap tracks
+  // catalog size, so a CRLF checkout must not inflate the count past it.
   const { readFile } = await import('node:fs/promises');
   const src = await readFile('js/i18n-dict.mjs', 'utf-8');
-  assert.ok(src.length >= 20_000 && src.length <= 600_000,
-    `charcount = ${src.length} (out of bounds)`);
+  const charcount = src.replace(/\r\n/g, '\n').length;
+  assert.ok(charcount >= 20_000 && charcount <= 600_000,
+    `charcount = ${charcount} (out of bounds)`);
 });
 
 test('current byte-parity (source == mirror) holds', async () => {

@@ -205,10 +205,16 @@ export async function auditI18nDict() {
   // bulk insertion. Bounds are tight enough to flag either regression
   // within ~30% deviation.
   // ------------------------------------------------------------------
-  if (srcText.length < EXPECTED.charcountMin || srcText.length > EXPECTED.charcountMax) {
+  //
+  // Measured on the LF-normalized text: the bound tracks CATALOG SIZE, and a
+  // CRLF checkout (Windows) inflates the raw length by one byte per line —
+  // enough to trip the cap for a file that is comfortably inside it. Line
+  // endings must not decide whether this gate passes.
+  const charcount = srcText.replace(/\r\n/g, '\n').length;
+  if (charcount < EXPECTED.charcountMin || charcount > EXPECTED.charcountMax) {
     findings.push({
       kind: 'charcount',
-      message: `charcount = ${srcText.length} (expected ${EXPECTED.charcountMin} - ${EXPECTED.charcountMax}). Either accidental reset or runaway insertion.`,
+      message: `charcount = ${charcount} (expected ${EXPECTED.charcountMin} - ${EXPECTED.charcountMax}). Either accidental reset or runaway insertion.`,
     });
   }
 

@@ -2375,7 +2375,22 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.type.constellation': 'Constellations',
     'panel.celestial.type.milky-way': 'Milky Way',
     'panel.celestial.type.conjunction': 'Conjunctions',
+    // Deep-sky catalog object types + Starlink, promoted from "Visible Tonight"
+    // into the shared event collection (filter chips, Type grouping, tables).
+    'panel.celestial.type.galaxy': 'Galaxies',
+    'panel.celestial.type.nebula': 'Nebulae',
+    'panel.celestial.type.cluster': 'Clusters',
+    'panel.celestial.type.star': 'Stars',
+    'panel.celestial.type.satellite': 'Starlink',
     'panel.celestial.type.other': 'Other events',
+    // Near-Earth objects: short filter-chip label (the Type group uses
+    // panel.celestial.type.neo). Conditional chip, so it needs its own key.
+    'panel.celestial.neos': 'NEOs',
+    // Flow-card timing badge (was hardcoded English).
+    'panel.celestial.timingUpcoming': 'Upcoming',
+    'panel.celestial.today': 'Today',
+    'panel.celestial.tomorrow': 'Tomorrow',
+    'panel.celestial.inDays': 'in {n}d',
     'panel.celestial.cardsView': '🎴 Cards',
     'panel.celestial.flowView': '🌌 Cards',
     'panel.celestial.gridView': '\uD83E\uDDE9 Grid',
@@ -2416,6 +2431,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.visibleTonight': 'Visible Tonight',
     'panel.celestial.visibleNow': 'Visible tonight',
     'panel.celestial.moonBright': 'Moon bright — wait for new moon',
+    'panel.celestial.deepSkyCount': '{n} deep-sky objects well placed',
+    'panel.celestial.eventDeepSky': 'Deep-sky object',
+    'panel.celestial.eventSatellitePass': 'Pass · {d} peak · {m} min',
+    'panel.celestial.eventReentry': 'Deorbiting — re-entry fireball possible',
     // Starlink fleet card
     'panel.celestial.starlink': 'Starlink',
     'panel.celestial.starlinkFleet': 'Starlink fleet',
@@ -7082,7 +7101,19 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.type.constellation': 'Constelaciones',
     'panel.celestial.type.milky-way': 'Vía Láctea',
     'panel.celestial.type.conjunction': 'Conjunciones',
+    'panel.celestial.type.galaxy': 'Galaxias',
+    'panel.celestial.type.nebula': 'Nebulosas',
+    'panel.celestial.type.cluster': 'Cúmulos',
+    'panel.celestial.type.star': 'Estrellas',
+    'panel.celestial.type.satellite': 'Starlink',
     'panel.celestial.type.other': 'Otros eventos',
+    // Objetos cercanos a la Tierra: etiqueta corta del chip (el grupo Tipo
+    // usa panel.celestial.type.neo).
+    'panel.celestial.neos': 'NEOs',
+    'panel.celestial.timingUpcoming': 'Próximamente',
+    'panel.celestial.today': 'Hoy',
+    'panel.celestial.tomorrow': 'Mañana',
+    'panel.celestial.inDays': 'en {n}d',
     'panel.celestial.cardsView': '🎴 Tarjetas',
     'panel.celestial.flowView': '🌌 Tarjetas',
     'panel.celestial.gridView': '\uD83E\uDDE9 Cuadrícula',
@@ -7123,6 +7154,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.visibleTonight': 'Visible Esta Noche',
     'panel.celestial.visibleNow': 'Visible esta noche',
     'panel.celestial.moonBright': 'Luna brillante — espera a la luna nueva',
+    'panel.celestial.deepSkyCount': '{n} objetos de cielo profundo bien situados',
+    'panel.celestial.eventDeepSky': 'Objeto de cielo profundo',
+    'panel.celestial.eventSatellitePass': 'Paso · {d} máximo · {m} min',
+    'panel.celestial.eventReentry': 'Desorbitando — posible bola de fuego al reingresar',
     // Tarjeta de flota Starlink
     'panel.celestial.starlink': 'Starlink',
     'panel.celestial.starlinkFleet': 'Flota Starlink',
