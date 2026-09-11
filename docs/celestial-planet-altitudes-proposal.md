@@ -24,8 +24,9 @@ both the Near Events widget and the Near Events full panel.
   sunset to sunrise; each sample carries `{ t, alt, az, sunAlt }`.
 - **Rendering:** compact inline SVG polyline (96×26) with a dashed horizon
   line at 0°, peak-altitude label, and the object name in the tooltip/ARIA
-  label. Identical helper in `NearEventsWidget.mjs` and
-  `NearEventsFullWidget.mjs` (`_planetCurveHtml`) so both surfaces agree.
+  label. The helper (`_planetCurveHtml`) lives in `NearEventsWidget.mjs`; the
+  retired `NearEventsFullWidget.mjs` used to carry an identical copy, which is
+  exactly the duplication that motivated retiring it.
 - **Storage:** computed at render; the proposal's `td_near_events_planet_curves`
   cache key was intentionally **not** added — the computation is cheap enough
   (tens of points per object) and the 1h cache added no measurable value.
@@ -88,6 +89,6 @@ objects; the Near Events surfaces render the score bar. The new
 1. ~~Add `computeDeepSkyVisibility(lat, lon, date, enrichedSky)` to ObservationMath.mjs~~ ✅ done
 2. ~~Add `buildDeepSkyEntries(catalogObjects, lat, lon, date)` to ObservationCatalog.mjs~~ ✅ done
 3. ~~Wire "Visible Tonight" section into CelestialOutlookPanel.mjs~~ ✅ done
-4. ~~Wire planet altitude curve into NearEventsWidget.mjs / NearEventsFullWidget.mjs~~ ✅ done
+4. ~~Wire planet altitude curve into NearEventsWidget.mjs / NearEventsFullWidget.mjs~~ ✅ done (NearEventsFullWidget retired 2026-09; `NearEventsWidget.mjs` is the surviving surface)
 5. Add i18n keys (EN + ES) for the new sections — 🚧 in progress
 6. Run tests, audits, build; regenerate window-namespace baseline — 🚧 in progress

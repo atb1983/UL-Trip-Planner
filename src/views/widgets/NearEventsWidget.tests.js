@@ -551,12 +551,13 @@ async function runTests() {
   }
 
   // Behavioral regression (2026-09): clicking the card BODY opens the
-  // NearEventsFull inspector panel on the right via the shared
-  // globalOpenWidgetFullPanel resolver, passing the currently-shown hero
-  // event as `selected` so the full panel highlights it.
+  // Celestial Outlook inspector panel on the right. This used to open the
+  // dedicated NearEvents full widget, which was retired — the resolver must no
+  // longer be used for this card.
   {
     var homeLoc2 = { lat: 40.41, lon: -3.70, name: 'Madrid' };
     let opened = null;
+    let fullPanelOpened = null;
     const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     sb2.sandbox.window.appDataStore = {
       getHomeLocation: function () { return homeLoc2; }
@@ -571,8 +572,12 @@ async function runTests() {
     sb2.sandbox.window.cachedRpc.getCachePolicies = function () {
       return { getCurrentWeather: { ttl: 21600 }, getAstroEventsData: { ttl: 43200 } };
     };
-    sb2.sandbox.window.globalOpenWidgetFullPanel = function (name, props) {
-      opened = { name: name, props: props || {} };
+    sb2.sandbox.window.globalShowPanel = function (id, props) {
+      opened = { id: id, props: props || {} };
+      return true;
+    };
+    sb2.sandbox.window.globalOpenWidgetFullPanel = function (name) {
+      fullPanelOpened = name;
       return true;
     };
     // Rotation timer stub — the module guards on typeof window.setInterval
@@ -607,13 +612,18 @@ async function runTests() {
     const heroClick = heroListeners.click;
     assert(typeof heroClick === 'function', 'hero click handler is wired after the async render');
     heroClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
-    assert(opened !== null && opened.name === 'NearEvents',
-      'card body click opens the NearEvents full panel via globalOpenWidgetFullPanel');
-    assert(opened !== null && typeof opened.props.selected === 'string' && opened.props.selected !== '',
-      'the currently-shown hero event name is passed as the selected prop');
-    assert(slot2._neEvents && slot2._neEvents.length > 0 &&
-      opened.props.selected === slot2._neEvents[slot2._neRotationIndex % slot2._neEvents.length].name,
-      'selected matches the event currently shown in the hero (rotation index)');
+    assert(opened !== null && opened.id === 'celestial',
+      'card body click opens the Celestial Outlook inspector panel via globalShowPanel');
+    assert(fullPanelOpened === null,
+      'the retired NearEvents full-panel resolver is not called for this card');
+    // Inner interactive controls still must not open the panel.
+    opened = null;
+    heroClick({
+      target: { closest: function (sel) { return sel === '.ne-obs-trigger' ? {} : null; } },
+      stopPropagation: function () {}
+    });
+    assert(opened === null && fullPanelOpened === null,
+      'click on an inner observation control does not open the panel');
   }
 
   console.log('\nNearEventsWidget.mjs: static source check (no ESM, window-attached)');

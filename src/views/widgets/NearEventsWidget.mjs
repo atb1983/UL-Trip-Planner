@@ -1282,8 +1282,10 @@
         heroEl.addEventListener('mouseleave', leaveHandler);
         slotEl.__neListeners.push({ el: heroEl, type: 'mousemove', fn: moveHandler });
         slotEl.__neListeners.push({ el: heroEl, type: 'mouseleave', fn: leaveHandler });
-        // User request: clicking the Near Events card opens the full
-        // NearEventsFull inspector panel on the right panel.
+        // User request: clicking the Near Events card opens the Celestial
+        // Outlook inspector panel. This used to open the dedicated
+        // NearEventsFull widget, which was retired (its content and the
+        // consolidated sky surfaces now live in the Celestial panels).
         var heroClickHandler = function (e) {
           // Don't interfere with observation target popovers or toggles.
           if (e.target.closest('.ne-obs-trigger') || e.target.closest('.ne-toggle-btn') || e.target.closest('.ne-obs-preset')) return;
@@ -1293,12 +1295,8 @@
           // covers the rest of the widget body (mini preview, next-up row,
           // observation section header) for the whole-card-open behavior.
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-          if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-            try {
-              var cur = slotEl._neEvents && slotEl._neEvents.length
-                ? slotEl._neEvents[slotEl._neRotationIndex % slotEl._neEvents.length] : null;
-              window.globalOpenWidgetFullPanel('NearEvents', { selected: cur ? cur.name : '' });
-            } catch (_) {}
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            try { window.globalShowPanel('celestial'); } catch (_) {}
           }
         };
         heroEl.addEventListener('click', heroClickHandler);

@@ -30,7 +30,7 @@ The proposal was written before parts of it were built. Verified against source:
 | `enrichedSky` payload (sun/moon position, twilight, night, conditions + Bortle) | ✅ Shipped | `AstroEventsService.mjs` (IPGeolocation parse + `estimateBortleClass`) |
 | `buildObservationRecommendations` ranking | ✅ Shipped | `ObservationMath.mjs` — used by `NearEventsWidget` obs section |
 | Magnitude preset pills in widget header | ✅ Shipped | `NearEventsWidget.mjs` (`ne-obs-preset`) |
-| Per-row visibility score bars | ✅ Shipped | `NearEventsWidget` + `NearEventsFullWidget` |
+| Per-row visibility score bars | ✅ Shipped | `NearEventsWidget` + the Celestial Outlook panel |
 | Now / Tonight toggle | ❌ Pending | Widget header has presets only — toggle is the main remaining UX gap |
 | Sky Map popover (external links) | ❌ Pending | Mockups only; detail subpanel already has a planetarium link |
 | Sun/Moon context row + Milky Way row in full panel | ❌ Pending | Mockups only |
@@ -41,7 +41,7 @@ The proposal was written before parts of it were built. Verified against source:
 ### What exists today
 
 - `src/views/widgets/NearEventsWidget.mjs` — event-list widget with cinematic hero + next-up row. Shows upcoming celestial events, sun/moon events, and seasonal markers, plus the observation-targets section with magnitude presets + per-row visibility bars.
-- `src/views/widgets/NearEventsFullWidget.mjs` — full inspector panel rendering the same event list in expanded form (with visibility score on events).
+- ~~`src/views/widgets/NearEventsFullWidget.mjs`~~ — full inspector panel rendering the same event list in expanded form (with visibility score on events). **Retired 2026-09:** the Celestial Outlook panel is the single sky surface.
 - `src/services/AstroEventsService.mjs` — fetches NASA NEOs, astronomy-engine computed events, and IPGeolocation astronomy data. Builds the `enrichedSky` payload (sun/moon position, twilight, night window, conditions, Bortle).
 - `src/services/SkyDataService.mjs` — single source of truth for sunrise/sunset/moon phase/illumination.
 - `src/services/ObservationCatalog.mjs` — static catalog (bright stars, deep-sky objects, planet magnitudes).
@@ -260,7 +260,7 @@ Options:
 | Current widget | Proposed new widget | Notes |
 |---|---|---|
 | `NearEventsWidget.mjs` (dashboard mini + hero) | `NearEventsWidget.mjs` (observation mode) | Reuse the cinematic hero layout, replace event-centric data with visibility-centric data |
-| `NearEventsFullWidget.mjs` (inspector panel) | `NearEventsFullWidget.mjs` (observation mode) | Reuse the full-panel layout, add altitude/magnitude columns |
+| ~~`NearEventsFullWidget.mjs` (inspector panel)~~ | `CelestialOutlookPanel.mjs` (observation mode) | Retired 2026-09 — the Celestial Outlook panel owns the observation-mode layout; add altitude/magnitude columns there |
 | `NearEventsConfigPanel.mjs` | Keep, but extend with observation mode | Categories become: Bright objects / Deep sky / Solar system / NEOs / Moon / Sun times / Twilight windows |
 | `src/components/CelestialOutlookPanel.html` | Keep as-is for event detail | Near Events opens CelestialOutlookPanel detail for events |
 | `src/panels/CelestialOutlookPanel.mjs` | Extend with position block | Add altitude/azimuth for Sun/Moon from IPGeolocation payload |

@@ -120,7 +120,7 @@ After expanding the payload, `SkyDataService.readSkyData()` and the UI widgets c
 - `blueHours.morningMinutes` — morning blue-hour duration
 - `blueHours.eveningMinutes` — evening blue-hour duration
 
-Returns `{ morningMinutes: 0, eveningMinutes: 0 }` for each window when the timestamps are missing or unparseable. Consumers: `CelestialOutlookPanel`, `NearEventsFullWidget`, or any widget that wants to display "Golden hour: 28 min".
+Returns `{ morningMinutes: 0, eveningMinutes: 0 }` for each window when the timestamps are missing or unparseable. Consumers: `CelestialOutlookPanel`, `NearEventsWidget`, or any widget that wants to display "Golden hour: 28 min".
 
 ## API options for the harder fields
 
@@ -190,7 +190,7 @@ Returns `{ morningMinutes: 0, eveningMinutes: 0 }` for each window when the time
 
 **UI surfaces:**
 - **CelestialOutlookPanel** — fleet stats card (Launched / In orbit / Re-entered) + next passes (name, time, peak altitude, compass direction, duration) + re-entry list. Placeholder filled async on mount; cached snapshot renders on first paint. The cached passes/re-entries are also promoted into the panel's shared event collection as `satellite` events, so they appear in the chart/grid/table views and under the **Starlink** filter chip and Type group (a cold first-ever open has no snapshot → no satellite rows until the next mount, when the async fetch has written the cache).
-- **NearEventsFullWidget** — re-entry candidates + next passes appended to the event list as `satellite` events (category filter applies).
+- **NearEventsFullWidget** — retired (2026-09). Its near-events list is gone; the Celestial Outlook panel above is now the single sky surface (the retired panel's Starlink passes/re-entries lived in its own event list, and the dashboard `NearEventsWidget` card taps through to the Celestial inspector panel).
 - **InsightsWidget** — "Tonight's satellite passes" insight (🚧 in progress).
 
 ### Open questions (deferred)

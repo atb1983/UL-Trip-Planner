@@ -455,7 +455,7 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 | **Tier 3 (Onboarding)** | `tips_not_started` | 70 | `tips` | `td_tips_viewed` is absent (user never opened Tips) | Info `.tp-sug-box` | `[💡 View Tips]` → opens Tips panel |
 | **Tier 3 (Onboarding)** | `achievements_unlocked` | 60 | `achievements` | 3+ achievements in `td_achievements` | Success `.tp-sug-succ` | `[🏅 View Achievements]` → opens Achievements panel |
 | **Tier 3 (Prep)** | `draft_in_progress` | 50 | `system` | `td_shell_designer_draft` exists + not stale (see `globalGetDesignerDraft()` staleness window) | Info `.tp-sug-box` | `[🧭 Continue Planning]` → opens Trip Designer |
-| **Tier 4 (Contextual)** | `nearby_celestial_event` | 40 | `celestial` | `atComputeLunarPhase()` returns New/Full Moon **or** `NearEventsFullWidget` has events within 7 days | Success `.tp-sug-succ` | `[🔭 Sky Outlook]` → opens Near Events full panel |
+| **Tier 4 (Contextual)** | `nearby_celestial_event` | 40 | `celestial` | `atComputeLunarPhase()` returns New/Full Moon **or** the Near Events widget has events within 7 days | Success `.tp-sug-succ` | `[🔭 Sky Outlook]` → opens the Celestial Outlook panel |
 | **Tier 5 (Discovery)** | `plugins_discover` | 30 | `system` | ≥1 toggleable plugin is off (`window.pluginList`, `location: plugin`, `isCard !== false`, non-developer) | Info `.tp-sug-box` + `.tp-tint-slate` | `[⚙️ Manage Plugins]` → Preferences → plugins section |
 
 > **Design rationale:** these are *onboarding/data-gap* signals, not trip-lifecycle hazards. They fire only on the **Dashboard surface** (the `slot-trip-dialer` mount). On the Active-Trip canvas the §4 rule set owns suggestions exclusively — the §12 feed never renders there, and vice versa (surface-gated, §12.7).
@@ -513,7 +513,7 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 #### Plugin: `celestial` — Rule `nearby_celestial_event`
 - **Trigger:** `window.atComputeLunarPhase(draft)` returns `phaseName === 'New Moon'` or `'Full Moon'` (same seam as the Active-Trip `celestial_event` rule, §4.2) **or** the Near Events widget's 7-day event window (the same `getMoonEvents` + API event merge the Near Events full panel uses) has events.
 - **Visual:** Success banner (`.tp-sug-succ`, ✨/🌕 icon).
-- **Actions:** `[🔭 Sky Outlook]` opens the Near Events full panel (`mountNearEventsFull` / `globalOpenWidgetFullPanel('NearEvents')`). `[✕ Dismiss]` silences.
+- **Actions:** `[🔭 Sky Outlook]` opens the Celestial Outlook inspector panel (`globalShowPanel('celestial')`). `[✕ Dismiss]` silences. (The dedicated Near Events full panel (`mountNearEventsFull`) was retired 2026-09.)
 - **Plugin-off:** rule is silent.
 
 #### Plugin: `system` — Rule `plugins_discover`
