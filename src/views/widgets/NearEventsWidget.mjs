@@ -174,7 +174,6 @@
     + '@media (prefers-reduced-motion:reduce){.ne-hero .ne-hero-scene,.ne-hero .ne-hero-scene::before,.ne-hero .ne-hero-scene::after,.ne-hero-stars,.ne-mini-visual,.ne-next-tile,.ne-loading::before{animation:none!important;transform:none!important}.ne-hero,.ne-next,.ne-mini,.ne-medal,.ne-next-tile,.ne-mini-visual{transition:none!important}}'
     // ── Observation targets section ──
     + '.ne-obs-section{display:block;margin-top:8px}'
-    + '.ne-obs-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}'
     + '.ne-obs-controls{display:flex;align-items:center;gap:6px}'
     + '.ne-toggle{display:flex;gap:2px}'
     + '.ne-toggle-btn{font-size:8px;padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer}'
@@ -229,7 +228,7 @@
         '<div class="ne-empty ne-loading" data-bind="ne-empty" data-i18n="widget.nearEvents.loading">Loading events…</div>' +
       '</div>' +
       '<div class="ne-obs-section" data-bind="ne-obs-section" style="display:none;">' +
-        '<div class="ne-obs-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
           '<span style="font-size:8px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-tertiary,#64748b);">Observation targets</span>' +
           '<span class="ne-obs-controls" style="display:flex;align-items:center;gap:6px;">' +
             '<span class="ne-toggle" style="display:flex;gap:2px;">' +
@@ -243,7 +242,7 @@
             '</span>' +
           '</span>' +
         '</div>' +
-        '<div class="ne-obs-list" data-bind="ne-obs-list" role="list" style="display:flex;flex-direction:column;gap:6px;">' +
+        '<div data-bind="ne-obs-list" role="list" style="display:flex;flex-direction:column;gap:6px;">' +
           '<div class="ne-obs-empty" style="text-align:center;padding:8px;font-size:9px;color:var(--text-tertiary,#64748b);">Loading targets…</div>' +
         '</div>' +
       '</div>',

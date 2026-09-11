@@ -92,24 +92,21 @@
 
     slotEl.innerHTML = html;
 
-    // Open the full Celestial Outlook as a modal full-panel view (user
+    // Open the canonical CelestialFull widget, then promote its sheet to
+    // fullscreen. Do not use globalShowPanel('celestial') here: that opens
+    // the condensed Celestial Outlook rail panel instead of this full view.
     var openCelestialBtn = slotEl.querySelector ? slotEl.querySelector('#nef-open-celestial') : null;
     if (openCelestialBtn && openCelestialBtn.addEventListener) {
       openCelestialBtn.addEventListener('click', function () {
         if (typeof window === 'undefined') return;
-        // Match the behaviour of the CelestialOutlookPanel's own
-        // #celestial-panel-open-full button: if the panel is already
-        // mounted in the rail, just push the wrapper to fullscreen.
-        var doc = typeof document !== 'undefined' ? document : null;
-        var wrapper = doc ? (doc.querySelector('#at-insp-celestial .rail-sheet-wrapper') || doc.querySelector('[data-panel-name="celestial"] .rail-sheet-wrapper')) : null;
-        if (wrapper) {
-          wrapper.classList.add('fullscreen');
-          return;
-        }
-        // Otherwise open the panel (mounts it in the rail or opens a modal).
-        if (typeof window.globalShowPanel === 'function') {
-          try { window.globalShowPanel('celestial'); } catch (_) {}
-        }
+        try {
+          if (typeof window.globalOpenWidgetFullPanel === 'function') {
+            window.globalOpenWidgetFullPanel('Celestial');
+          }
+          var doc = typeof document !== 'undefined' ? document : null;
+          var wrapper = doc ? doc.querySelector('.rail-sheet-wrapper') : null;
+          if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
+        } catch (_) {}
       });
     }
 
