@@ -9262,7 +9262,13 @@ function globalActiveTripOnModeChange(mode) {
         'Map', 'ElevationProfile'
       ]);
       wr.setProfile('at-active', [
-        'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
+        // Trip Score stays mounted WHILE ON TRAIL (user request): it was
+        // missing from this profile, so mountProfile CLEARED its slot even
+        // though every on-trail step layout lists 'slot-score-at' in its
+        // secondary grid — the score card vanished the moment the trip
+        // started. The score reads live weather + packed gear, so it stays
+        // meaningful on trail; only the completed/Summary recap drops it.
+        'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'Score', 'TripDialer',
         'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'NearEvents', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
