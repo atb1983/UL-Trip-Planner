@@ -207,6 +207,54 @@ function runModule(winGlobals) {
     }, 5));
   });
 
+  await tester.group('rows are unified: one when line, visibility only where it applies', (t) => {
+    const ctx = runModule({
+      API: { rpc() { return Promise.resolve({}); } },
+      cachedRpc(method) {
+        if (method === 'getCurrentWeather') {
+          return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+        }
+        // Future date — the widget drops astro events older than today.
+        return Promise.resolve({ events: [{ name: 'Perseid Meteor Shower', type: 'meteor', date: new Date(Date.now() + 3 * 86400000).toISOString(), zhr: 100 }] });
+      },
+      AstroEventsService: {
+        getEnrichedSkyData() {
+          return { moon: { altitude: 30, illumination: 10 }, conditions: { cloudCoverPct: 5, humidityPct: 40, bortleClass: 3 } };
+        }
+      },
+      ObservationMath: {
+        computeVisibilityScore() { return { score: 90, band: 'excellent' }; }
+      }
+    });
+    const slot = buildSlot();
+    ctx.mountNearEventsFull(slot, {});
+    return new Promise((resolve) => setTimeout(() => {
+      const html = slot.__listEl._innerHTML;
+
+      // Every row carries the date through the same unified when line.
+      t.assert(html.indexOf('📅 ') !== -1, 'rows render the unified when line');
+
+      // Sun row: clock time sits INSIDE the when line (it used to sit beside
+      // the title while other rows' dates rendered below).
+      const sunriseIdx = html.indexOf('data-nef-row="Sunrise"');
+      t.assert(sunriseIdx !== -1, 'Sunrise row rendered');
+      const sunriseSeg = html.slice(sunriseIdx, html.indexOf('</button>', sunriseIdx));
+      const whenIdx = sunriseSeg.indexOf('📅 ');
+      t.assert(whenIdx !== -1, 'Sunrise row has a when line');
+      const whenSeg = sunriseSeg.slice(whenIdx, sunriseSeg.indexOf('</div>', whenIdx));
+      t.assert(/\d{1,2}:\d{2}\s?(AM|PM)/.test(whenSeg), 'Sunrise date + clock time share the when line');
+      t.assert(sunriseSeg.indexOf('>Visibility<') === -1, 'Sunrise row has no visibility bar (not applicable)');
+
+      // Observing target: same when line, plus the visibility bar.
+      const meteorIdx = html.indexOf('data-nef-row="Perseid Meteor Shower"');
+      t.assert(meteorIdx !== -1, 'meteor row rendered');
+      const meteorSeg = html.slice(meteorIdx, html.indexOf('</button>', meteorIdx));
+      t.assert(meteorSeg.indexOf('📅 ') !== -1, 'meteor row uses the same when line');
+      t.assert(meteorSeg.indexOf('>Visibility<') !== -1, 'meteor row shows the visibility bar (applicable)');
+      resolve();
+    }, 15));
+  });
+
   const ok = tester.report();
   process.exitCode = ok ? 0 : 1;
 })();
