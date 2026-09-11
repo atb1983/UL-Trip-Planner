@@ -1591,6 +1591,16 @@ async function runTests() {
     t.assert(sun && sun.textContent === '20:15',
       'sunset time from the weather timeline (got ' + (sun && sun.textContent) + ')');
 
+    // Live row now also carries the day's water target + the on-trail timer.
+    t.assert(slot._innerHTML.includes('data-bind="tp-water"') && slot._innerHTML.includes('data-bind="tp-elapsed"'),
+      'live metrics row renders the water + timer cells alongside sunset');
+    const waterNoBridge = slot.querySelector('[data-bind="tp-water"]');
+    t.assert(waterNoBridge && waterNoBridge.textContent === '—',
+      'no hydration bridge: water cell reads — (got ' + (waterNoBridge && waterNoBridge.textContent) + ')');
+    const elapsed = slot.querySelector('[data-bind="tp-elapsed"]');
+    t.assert(elapsed && /^\d{2}:\d{2}:\d{2}$/.test(elapsed.textContent),
+      'elapsed timer renders HH:MM:SS from mission_deployed_at (got ' + (elapsed && elapsed.textContent) + ')');
+
     // No data at all → honest '—' fallbacks, never fabricated numbers.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
     sb2.sandbox.window.isMissionLocked = true;
@@ -1600,6 +1610,22 @@ async function runTests() {
     const sun2 = slot2.querySelector('[data-bind="tp-sun"]');
     t.assert(sun2 && sun2.textContent === '—',
       'no weather data: sunset reads — (got ' + (sun2 && sun2.textContent) + ')');
+
+    // Canonical hydration bridge present → the water cell shows ITS number
+    // (the same HydrationScenarioCalculator result the tracker + pack read),
+    // never a second local heuristic.
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb3.sandbox.window.isMissionLocked = true;
+    sb3.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: function () { return {}; },
+      calculate: function () { return { totalWater: 3.4 }; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot('slot-trip-dialer-at');
+    sb3.sandbox.window.mountTripDialerWidget(slot3, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    const water3 = slot3.querySelector('[data-bind="tp-water"]');
+    t.assert(water3 && water3.textContent === '3.4L',
+      'hydration bridge: water cell shows the canonical trip total (got ' + (water3 && water3.textContent) + ')');
   });
 
   await tester.group('wrap phase: What\'s next prompt with View Summary and New Trip actions', (t) => {
