@@ -1537,14 +1537,21 @@ async function runTests() {
       'no fabricated Camp pip when the trip has no destination');
 
     // (d) V2 elevation stepper (trip_dialer_v2_mockup §13): the pips sit on
-    // the terrain-contour track (aria-hidden SVG) and a non-current
-    // destination pip carries the 🏕️ camp marker (the next goal stays ●).
-    t.assert(slotA._innerHTML.includes('tp-elevation-track'),
-      'active phase wraps the stepper in the elevation track');
-    t.assert(slotA._innerHTML.includes('tp-contour-svg') && slotA._innerHTML.includes('<path d="M0,40'),
-      'active phase renders the decorative terrain contour path');
+    // a terrain-contour track (aria-hidden SVG) ONLY when the trip carries
+    // real elevation data (user request: never fabricate a climb profile),
+    // and a non-current destination pip carries the 🏕️ camp marker (the
+    // next goal stays ●).
+    t.assert(slotA._innerHTML.indexOf('class="tp-elevation-track"') === -1,
+      'active phase WITHOUT elevation data does not render the contour track');
+    t.assert(slotA._innerHTML.includes('tp-pip-stepper'),
+      'active phase still renders the bare waypoint stepper');
     t.assert(slotA._innerHTML.includes('tp-live-metrics'),
-      'active phase live metrics use the elevation-track metric row');
+      'active phase live metrics row still renders');
+    const slotElev = mountActive({ origin: 'Trailhead', destination: 'Summit', elevationGain: 512 });
+    t.assert(slotElev._innerHTML.includes('class="tp-elevation-track"'),
+      'active phase WITH elevation data wraps the stepper in the elevation track');
+    t.assert(slotElev._innerHTML.includes('tp-contour-svg') && slotElev._innerHTML.includes('<path d="M0,40'),
+      'elevation track renders the terrain contour path');
     // 2-stop trip: Summit is the CURRENT goal → glowing ●, no camp marker.
     const summitPipIdxA = slotA._innerHTML.indexOf('>Summit<');
     const summitDotA = slotA._innerHTML.lastIndexOf('<span class="tp-pip-dot">', summitPipIdxA);

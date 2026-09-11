@@ -27,4 +27,3 @@ let´s audit hte following scenarios
           <div class="atf-status-hero"><div class="atf-status-big" id="atf-status-big">⏱ 2h 16m</div><div class="atf-status-sub" id="atf-status-sub">On trail</div></div> doesn´t show or update with the same info as <div class="ov-timer-row"><div class="ov-timer-icon" aria-hidden="true">🕒</div><div><div class="ov-timer-clock" id="ov-timer" data-bind="ov-timer">02:17:31</div><div class="ov-timer-sub" id="ov-timer-sub" data-bind="ov-timer-sub">Elapsed since deployment</div></div></div> there is soem delay
 
 
-trip dialer if elevation is not avaible do not show class="tp-elevation-track"
