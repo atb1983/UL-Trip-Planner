@@ -42,6 +42,20 @@ const ALLOWED_CONSOLE_FILES = new Set([
 let violations = 0;
 let warnings = 0;
 
+/**
+ * ROOT-relative path with FORWARD slashes.
+ *
+ * `path.join` yields backslashes on Windows, so the old
+ * `filePath.replace(ROOT + '/', '')` never stripped the prefix there: `rel`
+ * became an absolute path, which broke BOTH the `ALLOWED_CONSOLE_FILES`
+ * lookup (the sanctioned Logger/BootLog seams were reported as violations)
+ * and the `SKIP_FILES` name check. Normalizing here keeps the audit
+ * platform-independent — on POSIX the result is unchanged.
+ */
+function toRelPath(filePath) {
+  return filePath.slice(ROOT.length).replace(/^[\\/]+/, '').split(/[\\/]/).join('/');
+}
+
 function shouldSkipPath(filePath) {
   const parts = filePath.split('/');
   for (const part of parts) {
@@ -122,7 +136,7 @@ function scanWarnings(rel, content) {
 }
 
 walk(join(ROOT, 'src'), (filePath) => {
-  const rel = filePath.replace(ROOT + '/', '');
+  const rel = toRelPath(filePath);
   if (shouldSkipPath(rel)) return;
   if (ALLOWED_CONSOLE_FILES.has(rel)) return;
 
@@ -135,7 +149,7 @@ walk(join(ROOT, 'src'), (filePath) => {
 
 // Also scan server/
 walk(join(ROOT, 'server'), (filePath) => {
-  const rel = filePath.replace(ROOT + '/', '');
+  const rel = toRelPath(filePath);
   if (shouldSkipPath(rel)) return;
 
   let content;
