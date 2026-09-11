@@ -7886,6 +7886,11 @@
   .at-triggers-wrap {
     position: relative;
     flex-shrink: 0;
+    /* Inline-flex so the wrap is exactly the pill's box — the wrap sits
+       next to the Live .atf-badge in .atf-head and both must read as the
+       same height, vertically centered on the head's cross axis. */
+    display: inline-flex;
+    align-items: center;
     /* The pop is absolute below the wrap; the panel's sticky/overflow
        context must not clip it — the wrap stays in-flow so the head row
        keeps its height. */
@@ -7893,7 +7898,11 @@
   .at-triggers-btn {
     margin: 0; width: auto; min-width: 0; flex-shrink: 0;
     display: inline-flex; align-items: center; gap: 4px;
-    min-height: 26px; padding: 3px 10px;
+    /* Fixed 26px box matching .atf-badge (borders included via the global
+       border-box reset) + line-height:1 so the emoji and label share the
+       badge's optical center. min-height alone let the two pills drift
+       apart once the inherited line-height made one taller. */
+    height: 26px; box-sizing: border-box; line-height: 1; padding: 0 10px;
     border-radius: 999px;
     background: rgba(167, 139, 250, 0.12);
     border: 1px solid rgba(167, 139, 250, 0.35);
