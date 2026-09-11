@@ -1,6 +1,4 @@
 - trip dialer companion card should be also shown in the class="atf-body"
-- integrate <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span> with <span class="trip-chip ha-stat" data-stat="distance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance">42 km</span></span>.  show activiy intensity and distance
-- <span class="trip-chip ha-stat" data-stat="intensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity">Mod</span></span>
 Near vents
  - I cannot click on <button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span></button>
 

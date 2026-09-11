@@ -356,6 +356,10 @@ var HERO_TEMPLATE = `
             <span class="trip-chip" data-chip="location" hidden data-i18n-title="dashboard.tooltip.tripLocation"><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
             <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
               <span class="trip-chip highlight" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+              <!-- Intensity sits inside the activity-dist pair (user request):
+                   activity · intensity · distance read as one unit. Driven by
+                   the shared atHydrateHeroStat / atSyncChipPairs seams. -->
+              <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
               <span class="trip-chip ha-stat" data-stat="distance" hidden data-i18n-title="dashboard.tooltip.statDistance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
             </span>
             <span class="trip-chip" data-chip="crew" hidden data-i18n-title="dashboard.tooltip.tripCrew"><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
@@ -379,7 +383,6 @@ var HERO_TEMPLATE = `
                  All start hidden; the active-trip branch reveals the ones with
                  real values. (TODO: these live INSIDE #dashboard-trip-chips so
                  they ride the same hover-reveal group as the summary chips.) -->
-            <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
             <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
             <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
             <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
