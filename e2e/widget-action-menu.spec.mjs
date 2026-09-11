@@ -58,12 +58,26 @@ test.describe('widget action menu (real pointer hit-testing)', () => {
   test('a real click on Collapse collapses the widget and opens no full panel', async ({ page }) => {
     let exercised = 0;
 
-    for (const name of WIDGET_NAMES) {
+    // The bug was widget-agnostic (any body painted below the header covered
+    // the open dropdown), so exercise every expanded slot the profile mounts —
+    // with the two known-stable widgets first so the collapse outcome is
+    // asserted even if a profile change reorders the grid.
+    const mounted = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('[data-widget]'))
+        .filter((s) => s.querySelector('.wam-trigger'))
+        .map((s) => s.getAttribute('data-widget'))
+        .filter(Boolean)
+    );
+    const names = [...WIDGET_NAMES.filter((n) => mounted.includes(n)), ...mounted.filter((n) => !WIDGET_NAMES.includes(n))];
+
+    for (const name of names) {
       const slot = page.locator(`[data-widget="${name}"]`).first();
       if ((await slot.count()) === 0) continue;
 
       const trigger = slot.locator('.wam-trigger').first();
       if ((await trigger.count()) === 0) continue;
+      // Slots inside a collapsed "Everything else" section are not rendered.
+      if (!(await trigger.isVisible())) continue;
 
       await slot.scrollIntoViewIfNeeded();
       await stripFirstRunOverlays(page);
@@ -113,6 +127,9 @@ test.describe('widget action menu (real pointer hit-testing)', () => {
       exercised += 1;
     }
 
-    expect(exercised, 'at least one expanded widget slot must be exercised').toBeGreaterThan(0);
+    // The base profile mounts several expanded focus widgets; requiring more
+    // than one keeps the guard widget-agnostic instead of pinned to a single
+    // card that could later be collapsed by default.
+    expect(exercised, `expanded widget slots exercised (of ${names.length} mounted)`).toBeGreaterThan(1);
   });
 });
