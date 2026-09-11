@@ -60,7 +60,11 @@
   });
 
   WR.registerMeta('TripDialer', {
-    label: 'Mission Guide & Prep', icon: '🚀', accent: '#6366f1',
+    // Brand name is "Trip Dialer" (the widget's own renderers, the Briefing
+    // companion card, and the plugin id all use it) — the old marketing
+    // "Mission Guide & Prep" label only ever appeared in the customize menus
+    // (user report).
+    label: 'Trip Dialer', icon: '🚀', accent: '#6366f1',
     category: 'activity', type: 'grid',
     desc: 'Adaptive mission control, proactive trail suggestions, and readiness radar.',
     pluginId: 'tripDialer',
