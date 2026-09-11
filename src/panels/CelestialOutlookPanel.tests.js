@@ -89,6 +89,28 @@ assert.match(cssSrc, /\.cel-solar-context\s*\{[\s\S]+?flex-direction: column/,
   'solar-context card stacks current+next vertically');
 assert.match(cssSrc, /\.cel-solar-context-toggle\s*\{[\s\S]+?min-height: 36px[\s\S]+?margin: 0 !important[\s\S]+?white-space: nowrap/,
   'Show details toggle fits its content with an accessible target');
+// Consolidation (user request 2026-09): the deep-sky "Visible Tonight" block
+// moved out of its own tall banner and into the solar-context card as a
+// collapsed-by-default disclosure, so tonight's sky reads as one section.
+assert.match(panelSrc, /var deepSkyHtml = _celestialPanelDeepSkyHtml\(deepSkyVisible, S\);[\s\S]+?class="cel-solar-context"[\s\S]+?\+ deepSkyHtml[\s\S]+?<\/section>/,
+  'deep-sky block is nested inside the consolidated solar-context card');
+assert.equal((panelSrc.match(/html \+= _celestialPanelDeepSkyHtml\(/g) || []).length, 0,
+  'deep-sky block no longer renders as a standalone banner below the toolbar');
+// A native <details>/<summary> disclosure, not a JS-wired button: the panel
+// body also renders through getContent() in hosts (globalShowPanel modal
+// route) that never run mount()'s handlers.
+assert.match(panelSrc, /class="cel-deepsky-section">'[\s\S]+?class="cel-deepsky-toggle">/,
+  'deep-sky section is a details/summary disclosure');
+assert.match(panelSrc, /<\/summary>'[\s\S]+?class="cel-deepsky-grid">/,
+  'collapsed deep-sky disclosure keeps the tile grid as its body');
+assert.ok(!panelSrc.includes('deepSkyToggle') && !panelSrc.includes("class=\"cel-deepsky-toggle\" id="),
+  'deep-sky disclosure needs no JS toggle wiring');
+assert.match(cssSrc, /\.cel-deepsky-section\[open\] \.cel-deepsky-chevron/,
+  'deep-sky chevron reflects the expanded state');
+assert.match(cssSrc, /\.cel-deepsky-toggle::-webkit-details-marker/,
+  'deep-sky summary drops the default disclosure marker');
+assert.match(cssSrc, /\.cel-deepsky-toggle::after\s*\{\s*content:\s*none/,
+  'deep-sky summary drops the legacy global summary chevron');
 // User request: the planet-inspect button was pushed down — two causes:
 // the legacy unscoped _forms.css `button { margin-top:25px }` leak, and a
 // 4-column grid holding 5 children (icon, name, alt, eye, button) which
@@ -138,8 +160,18 @@ assert.ok(!panelSrc.includes('data-cel-optional'),
   'Milky Way no longer has an optional-category toggle in the overflow (always shown, user request)');
 assert.ok(!panelSrc.includes("data-cat=\"conjunction\""),
   'conjunction filter chip is removed');
-assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','sun','planet','constellation','milky-way'\]/,
-  'shared grouping lists sun before planet');
+assert.match(panelSrc, /typeOrder = \['meteor','moon','eclipse','neo','sun','planet','constellation','milky-way','galaxy','nebula','cluster','star','satellite'\]/,
+  'shared grouping lists sun before planet and includes deep-sky + Starlink types');
+// Deep-sky types + Starlink are promoted into the shared event collection so
+// the filter chips, Type grouping, and table rows cover them (user request).
+assert.match(panelSrc, /deepSkyVisible = _celestialPanelDeepSky\(missionCtx, enrichedSky\)\.filter[\s\S]+?events\.push\(\{[\s\S]+?deepSky: true/,
+  'well-placed deep-sky objects are promoted into the shared event collection');
+assert.match(panelSrc, /data-cat="galaxy"[\s\S]+?data-cat="nebula"[\s\S]+?data-cat="cluster"[\s\S]+?data-cat="star"[\s\S]+?data-cat="satellite"/,
+  'filter chips expose the deep-sky types and Starlink');
+assert.match(panelSrc, /slPasses[\s\S]+?type: 'satellite'[\s\S]+?slReEntries/,
+  'cached Starlink passes and re-entries become satellite events');
+assert.match(panelSrc, /panel\.celestial\.eventDeepSky[\s\S]+?panel\.celestial\.eventReentry[\s\S]+?panel\.celestial\.eventSatellitePass/,
+  'deep-sky and Starlink rows get localized descriptions');
 assert.ok(!panelSrc.includes("event.type = 'conjunction'"),
   'server conjunction events are no longer retyped/promoted');
 assert.match(panelSrc, /indexOf\('conjunction'\) >= 0\)/,
@@ -309,6 +341,15 @@ for (const key of [
   'panel.celestial.planets',
   'panel.celestial.tonightContext',
   'panel.celestial.planetsVisible',
+  'panel.celestial.deepSkyCount',
+  'panel.celestial.type.galaxy',
+  'panel.celestial.type.nebula',
+  'panel.celestial.type.cluster',
+  'panel.celestial.type.star',
+  'panel.celestial.type.satellite',
+  'panel.celestial.eventDeepSky',
+  'panel.celestial.eventSatellitePass',
+  'panel.celestial.eventReentry',
 ]) {
   const occurrences = dictSrc.split(key).length - 1;
   assert.ok(occurrences >= 2, `${key} exists in both en and es dictionaries`);
