@@ -250,6 +250,19 @@ function _fmtCountdown(secs) {
   return m + 'm';
 }
 
+// HH:MM:SS clock — the SAME format the Timer widget's #ov-timer uses, so
+// the live status hero and the timer row read identically and tick together
+// (user report: the hero showed "2h 16m" while the timer row showed
+// "02:17:31", and the hero only refreshed every 30s).
+function _fmtClock(secs) {
+  if (secs == null || isNaN(secs) || secs < 0) return '';
+  secs = Math.floor(secs);
+  var h = Math.floor(secs / 3600);
+  var m = Math.floor((secs % 3600) / 60);
+  var s = secs % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
 // Seconds elapsed since the trip deployed (mirrors atElapsedSinceDeploy /
 // TimerWidget: window mirror OR localStorage, epoch ms or date string).
 function _getElapsedSecs() {
@@ -1526,7 +1539,7 @@ function mountActiveTripFull(slotEl, props) {
   var statusSub = '';
   var statusChips = [];
   if (state === 'active') {
-    var liveTxt = elapsedSecs != null ? _fmtCountdown(elapsedSecs) : '';
+    var liveTxt = elapsedSecs != null ? _fmtClock(elapsedSecs) : '';
     statusBig = '⏱ ' + (liveTxt || _t('widget.activeTrip.status.liveNow', 'Live'));
     statusSub = _t('widget.activeTrip.status.onTrail', 'On trail');
     if (nextWp) {
@@ -2768,9 +2781,15 @@ function mountActiveTripFull(slotEl, props) {
   // widget reads as a live mission status. Cleaned up on unmount / re-mount.
   var statusBigEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-big') : null;
   if (statusBigEl && (state === 'active' || state === 'pre-deploy')) {
+    // 1s cadence (user request): the elapsed hero must tick in lockstep with
+    // the Timer widget's clock, not lag it by up to 30s. The active reading
+    // uses the timer row's HH:MM:SS format; the pre-deploy countdown keeps
+    // the friendlier "2d 4h 12m" shape.
     var ticker = setInterval(function () {
       var nextSecs = state === 'active' ? _getElapsedSecs() : _getStartsInSecs(draft);
-      var txt = nextSecs != null ? _fmtCountdown(nextSecs) : '';
+      var txt = nextSecs != null
+        ? (state === 'active' ? _fmtClock(nextSecs) : _fmtCountdown(nextSecs))
+        : '';
       var nextBig = state === 'active'
         ? ('⏱ ' + (txt || _t('widget.activeTrip.status.liveNow', 'Live')))
         : ('⏳ ' + (txt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart')));
@@ -2791,7 +2810,7 @@ function mountActiveTripFull(slotEl, props) {
           }
         } catch (_) { /* best-effort */ }
       }
-    }, 30000);
+    }, 1000);
     slotEl.__atfCleanup = function () {
       clearInterval(ticker);
       slotEl.__atfCleanup = null;
