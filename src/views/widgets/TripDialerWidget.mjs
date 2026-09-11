@@ -1317,26 +1317,6 @@ function sunsetMinutes(wData) {
 
 // Real on-trail pace from waypoint check-ins (td_waypoint_checkins) — the
 // same math as SummaryFullWidget's trip stats: distance ÷ elapsed time
-// between the first and last check-in. Returns null until 2+ check-ins
-// exist, so the metric never fabricates a pace.
-function readActivePace(draft) {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    var dist = draft && (typeof draft.distance === 'number' ? draft.distance : null);
-    if (!dist || dist <= 0) return null;
-    var raw = window.localStorage.getItem('td_waypoint_checkins');
-    if (!raw) return null;
-    var checkins = JSON.parse(raw);
-    if (!Array.isArray(checkins) || checkins.length < 2) return null;
-    var first = checkins[0];
-    var last = checkins[checkins.length - 1];
-    if (!first || !last || !first.timestamp || !last.timestamp) return null;
-    var elapsedHours = (new Date(last.timestamp).getTime() - new Date(first.timestamp).getTime()) / 3600000;
-    if (!(elapsedHours > 0)) return null;
-    return (dist / elapsedHours).toFixed(1) + ' km/h';
-  } catch (_) { return null; }
-}
-
 // Local sunset clock time from the weather timeline (days[0] or current).
 function readSunsetTime(wData) {
   if (!wData) return null;
@@ -1349,17 +1329,6 @@ function readSunsetTime(wData) {
     var d = new Date(ms);
     var pad = function (n) { return String(n).padStart(2, '0'); };
     return pad(d.getHours()) + ':' + pad(d.getMinutes());
-  } catch (_) { return null; }
-}
-
-// Tracked water carried/consumed on the draft (waterConsumed/waterLiters) —
-// the same fields SummaryFullWidget's trip stats read.
-function readWaterMetric(draft) {
-  if (!draft) return null;
-  try {
-    var w = (draft.waterConsumed != null) ? draft.waterConsumed : draft.waterLiters;
-    if (w == null) return null;
-    return typeof w === 'number' ? w.toFixed(1) + ' L' : String(w);
   } catch (_) { return null; }
 }
 
@@ -3003,9 +2972,7 @@ function mountTripDialerWidget(slotEl, props) {
     var _fillPct = Math.round((_doneCount / pips.length) * 100);
     // Live on-trail metrics — real data when available, '—' otherwise (never
     // a fabricated pace/sun/water reading).
-    var paceTxt = readActivePace(draft) || '—';
     var sunTxt = readSunsetTime(wData) || '—';
-    var waterTxt = readWaterMetric(draft) || '—';
     trackerHtml = '<div class="tp-tracker-box">'
       + '<div class="tp-elevation-track">'
       + '<svg class="tp-contour-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
@@ -3015,9 +2982,7 @@ function mountTripDialerWidget(slotEl, props) {
       + pipHtml + '</div>'
       + '</div>'
       + '<div class="tp-metrics tp-live-metrics">'
-      + '<div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">' + paceTxt + '</strong></div>'
       + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">' + sunTxt + '</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
       + '</div></div>';
   } else { // wrap
     var stats = readTripStats(draft);
@@ -3150,9 +3115,7 @@ function mountTripDialerWidget(slotEl, props) {
   setBind(slotEl, 'tp-gearcheck', gearPkd);
   setBind(slotEl, 'tp-whats-next', whatsNext);
   // Live on-trail metrics (only meaningful in the active phase; '—' otherwise)
-  setBind(slotEl, 'tp-pace', (phase === 'active') ? paceTxt : '—');
   setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
-  setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
 
