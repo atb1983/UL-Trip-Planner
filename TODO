@@ -10,5 +10,4 @@ Near vents
 
 Trip score widget should be shown when active trip (on trial)
 
-<div class="ov-advice-item advisory-low"><div class="ai" aria-hidden="true" style="color:#10b981;">⏰</div><div><div class="at">Trip planned end passed · 21h 32m</div><div class="as">Insights are from the original trip window — the planned window has ended.</div></div></div> this should be a yellow warning with high priority
 
