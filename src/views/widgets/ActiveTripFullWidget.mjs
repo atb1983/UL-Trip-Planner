@@ -1313,6 +1313,100 @@ function _atfConditionsCompactHtml(draft, wData, state) {
   } catch (_) { return ''; }
 }
 
+// ── Trip Dialer companion card ─────────────────────────────────────────────
+// The Active Trip inspector is the Trip Dialer's companion surface, so its
+// briefing column renders the SAME canonical card the Briefing side panel
+// renders (window.TripDialerCompanionCard, loaded by the shell from
+// src/components/TripDialerCompanionCard.mjs) — one readiness model (route /
+// weather / gear / pitch / SOS pillars + top blocker + departs · crew · gear
+// telemetry) instead of a second, drifting one. Gated on the Trip Dialer
+// plugin (the card of a disabled surface is a dead card) and silently absent
+// when the bridge isn't loaded, so the card is additive and never empty.
+function _companionCardHtml(draft, state, wData) {
+  try {
+    if (!draft || !_pluginEnabled('tripDialer')) return '';
+    var renderer = (typeof window !== 'undefined') && window.TripDialerCompanionCard;
+    if (!renderer || typeof renderer.render !== 'function') return '';
+    var params;
+    if (typeof renderer.collect === 'function') {
+      params = renderer.collect(draft, {
+        state: state,
+        isPluginEnabled: _pluginEnabled,
+        weatherData: wData || null,
+        hazardsNeedAck: (typeof window.atHazardsNeedAcknowledgement === 'function')
+          ? !!window.atHazardsNeedAcknowledgement() : undefined
+      });
+    } else {
+      // Pre-collector bridge (older shell): still render, with the widget's
+      // own gear pack numbers instead of the checklist model.
+      var gp = _getGearPack();
+      params = {
+        draft: draft,
+        phase: state === 'active' ? 'active' : (state === 'complete' ? 'wrap' : 'prep'),
+        gear: { packed: gp.packedCount || 0, total: gp.total || 0 },
+        env: { isPluginEnabled: _pluginEnabled, weatherData: wData || null }
+      };
+    }
+    return renderer.render(params);
+  } catch (_) { return ''; }
+}
+
+// Wire the companion card inside the Active Trip body: the ▾/▸ toggle
+// collapses it (same behaviour + persistence pattern as the Briefing card) and
+// tapping the card opens the Trip Dialer full panel — never an interactive-
+// looking card that does nothing.
+function _wireCompanionCard(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var host = slotEl.querySelector('.atf-companion-host');
+    var card = host && host.querySelector ? host.querySelector('[data-trip-dialer-companion="1"]') : null;
+    if (!card) return;
+    var toggle = card.querySelector ? card.querySelector('.br-card-toggle') : null;
+    if (toggle && typeof toggle.addEventListener === 'function') {
+      var apply = function (expanded) {
+        if (typeof toggle.setAttribute === 'function') toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        toggle.textContent = expanded ? '▾' : '▸';
+        var children = card.children;
+        for (var i = 0; i < children.length; i++) {
+          var cl = children[i].classList;
+          if (cl && (cl.contains('br-card-head') || cl.contains('br-card-sep'))) continue;
+          children[i].style.display = expanded ? '' : 'none';
+        }
+      };
+      var expanded = true;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          expanded = window.localStorage.getItem('td_atf_companion_expanded') !== '0';
+        }
+      } catch (_) {}
+      apply(expanded);
+      toggle.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        expanded = !expanded;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem('td_atf_companion_expanded', expanded ? '1' : '0');
+          }
+        } catch (_) {}
+        apply(expanded);
+      });
+    }
+    var activate = function (ev) {
+      if (ev && ev.target && ev.target.closest && ev.target.closest('.br-card-toggle')) return;
+      if (ev && ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      try {
+        if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('TripDialer');
+        else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip');
+      } catch (_) { /* nav is best-effort — never break the panel */ }
+    };
+    if (typeof card.addEventListener === 'function') {
+      card.addEventListener('click', activate);
+      card.addEventListener('keydown', activate);
+    }
+  } catch (_) { /* best-effort */ }
+}
+
 // ── Mount Function ─────────────────────────────────────────────────────────
 
 function mountActiveTripFull(slotEl, props) {
@@ -1796,6 +1890,10 @@ function mountActiveTripFull(slotEl, props) {
     return;
   }
 
+  // Trip Dialer companion card (user request): the canonical readiness card
+  // renders at the top of the briefing column in every trip state.
+  var companionCardHtml = _companionCardHtml(draft, state, wData);
+
   var html =
     '<div class="atf-widget">' +
       
@@ -1840,6 +1938,11 @@ function mountActiveTripFull(slotEl, props) {
           // panel is reopened. The card renders in every state: pre-trip
           // hazards, LIVE sun/hourly enrichment, and a completed-trip recap.
           (wxEnabled ? '<div data-atf-cond-slot>' + (condCardHtml || '') + '</div>' : '') +
+
+          // Trip Dialer companion card (user request): the same readiness card
+          // the Briefing side panel shows — phase pill, readiness bar, pillar
+          // radar, top blocker and departs/crew/gear telemetry.
+          (companionCardHtml ? '<div class="atf-companion-host">' + companionCardHtml + '</div>' : '') +
 
           // Active trail: Next Waypoint Card with elevation remaining (+/- meters)
           (state === 'active' && nextWp ? (
@@ -2131,6 +2234,9 @@ function mountActiveTripFull(slotEl, props) {
     '</div>';
 
   slotEl.innerHTML = html;
+
+  // Trip Dialer companion card: collapse toggle + open-the-dialer tap.
+  _wireCompanionCard(slotEl);
 
   // ── Wiring Interactions ──────────────────────────────────────────────────
 

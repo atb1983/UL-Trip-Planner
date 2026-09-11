@@ -1,6 +1,83 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeCompanionReadiness, renderCompanionCardHtml } from './TripDialerCompanionCard.mjs';
+import { computeCompanionReadiness, renderCompanionCardHtml, collectCompanionParams } from './TripDialerCompanionCard.mjs';
+
+// The collector reads the app's canonical browser sources (window.localStorage,
+// the weather bridge, the trip-state helper). The unit tests stub `window` so
+// every surface that renders the card feeds it the same inputs.
+function withWindow(win, fn) {
+  const had = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+  const prev = globalThis.window;
+  globalThis.window = win;
+  try { return fn(); } finally {
+    if (had) globalThis.window = prev;
+    else delete globalThis.window;
+  }
+}
+
+function mkLocalStorage(store) {
+  return {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; },
+  };
+}
+
+test('TripDialerCompanionCard: collect gathers the canonical inputs for every surface', () => {
+  const store = {
+    td_gear_checklist: JSON.stringify({ Tent: true, Bag: true, Stove: false }),
+    td_user_profile: JSON.stringify({ emergencyName: 'Jordan', emergencyPhone: '555' }),
+    crew_explorers_list: JSON.stringify([{ id: 'h1', name: 'Alex', isActive: true }]),
+    crew_partners_list: JSON.stringify([{ id: 'p1', name: 'Rex', type: 'partner', isActive: true }]),
+  };
+  const params = withWindow({
+    localStorage: mkLocalStorage(store),
+    __tdWeatherService: { getWeatherData: () => ({ current: { temp: 18, wind: 12 } }) },
+    atDeriveTripState: () => 'pre-deploy',
+    atHazardsNeedAcknowledgement: () => false,
+  }, () => collectCompanionParams(
+    { origin: 'Sierra', startDate: '2099-04-10T06:00', crew: 'h1,p1' },
+    { isPluginEnabled: () => true }
+  ));
+
+  assert.equal(params.phase, 'prep', 'phase derives from the trip state machine');
+  assert.deepEqual(params.gear, { packed: 2, total: 3 }, 'gear reads the canonical checklist');
+  assert.equal(params.crewTxt, '1 pet', 'crew counts only the SELECTED crew members');
+  assert.equal(params.env.peakWind, 12, 'peak wind comes from the weather bridge');
+  assert.ok(params.env.weatherData, 'live weather payload rides into env');
+  assert.equal(params.env.emergencyContact.name, 'Jordan', 'emergency contact reads the profile');
+  assert.equal(params.env.hazardsNeedAck, false, 'hazard-ack reads the live confirm state');
+  assert.match(params.departs, /^\d+d left$/, 'departs is a real countdown');
+
+  const html = renderCompanionCardHtml(params);
+  assert.match(html, /2 of 3 gear packed/);
+  assert.match(html, /1 pet/);
+  assert.match(html, /Trip Dialer/);
+});
+
+test('TripDialerCompanionCard: collect honours plugin gates, state + overrides', () => {
+  const store = {};
+  // adventureTeam off → crew cell never inflates from the stored roster.
+  const offCrew = withWindow({ localStorage: mkLocalStorage(store) }, () => collectCompanionParams(
+    { origin: 'Sierra', crew: 'h1,p1' },
+    { isPluginEnabled: (id) => id !== 'adventureTeam' }
+  ));
+  assert.equal(offCrew.crewTxt, '', 'adventureTeam off → no crew text');
+
+  // State override + explicit weather overrides (widgets already hold them).
+  const active = withWindow({ localStorage: mkLocalStorage(store) }, () => collectCompanionParams(
+    { origin: 'Sierra' },
+    { state: 'active', weatherData: { current: { wind: 30 } }, peakWind: 30, hazardsNeedAck: true }
+  ));
+  assert.equal(active.phase, 'active');
+  assert.equal(active.env.peakWind, 30, 'explicit peakWind wins over derivation');
+  assert.equal(active.env.hazardsNeedAck, true, 'explicit hazard-ack wins over derivation');
+
+  const done = withWindow({ localStorage: mkLocalStorage(store) }, () => collectCompanionParams(
+    { origin: 'Sierra' }, { state: 'complete' }
+  ));
+  assert.equal(done.phase, 'wrap', 'completed trip collects the wrap phase');
+});
 
 test('TripDialerCompanionCard: calculates readiness & radar state correctly', () => {
   const draft = { origin: 'Trailhead', startDate: '2028-09-01T08:00:00' };

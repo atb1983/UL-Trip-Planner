@@ -531,9 +531,16 @@ function _brBuildOverview(draft, opts) {
   // When disabled, hide the whole Trip Prep companion card — a Trip Dialer
   // card with the plugin off is a dead card (same rule as Route Map / Lunar).
   var tripDialerOn = _isPluginEnabled('tripDialer');
+  // When the canonical component is loaded it also owns the PARAM collection
+  // (collect → render), so the Briefing card and the Active Trip inspector
+  // companion feed the card identical inputs. The local helpers above stay as
+  // the pre-bridge fallback only.
   var tripDialerHtml = !tripDialerOn ? '' :
     (companionRenderer && typeof companionRenderer.render === 'function'
-    ? companionRenderer.render({ draft: draft, phase: _brTripDialerPhase(), gear: _brTripDialerGear(), verdict: _brTripDialerReadiness(draft, _brTripDialerGear()), departs: (function () { var n = _brTripDialerDaysLeft(draft.startDate); return n === 0 ? 'Today' : (typeof n === 'number' ? n + 'd left' : '—'); })(), crewTxt: (function () { var c = _brCrewStats(draft); return c.humans > 1 && c.pets > 0 ? c.humans + ' · ' + c.pets + ' pets' : c.humans > 1 ? String(c.humans) : c.pets > 0 ? c.pets + ' pet' + (c.pets > 1 ? 's' : '') : ''; })(), env: { isPluginEnabled: _isPluginEnabled, weatherData: _brTripWeatherData(draft), peakWind: _brPeakWind(_brTripWeatherData(draft)), emergencyContact: _brEmergencyContact(), hazardsNeedAck: _brHazardsNeedAck() } })
+    ? companionRenderer.render(
+        (typeof companionRenderer.collect === 'function')
+        ? companionRenderer.collect(draft, { isPluginEnabled: _isPluginEnabled })
+        : { draft: draft, phase: _brTripDialerPhase(), gear: _brTripDialerGear(), verdict: _brTripDialerReadiness(draft, _brTripDialerGear()), departs: (function () { var n = _brTripDialerDaysLeft(draft.startDate); return n === 0 ? 'Today' : (typeof n === 'number' ? n + 'd left' : '—'); })(), crewTxt: (function () { var c = _brCrewStats(draft); return c.humans > 1 && c.pets > 0 ? c.humans + ' · ' + c.pets + ' pets' : c.humans > 1 ? String(c.humans) : c.pets > 0 ? c.pets + ' pet' + (c.pets > 1 ? 's' : '') : ''; })(), env: { isPluginEnabled: _isPluginEnabled, weatherData: _brTripWeatherData(draft), peakWind: _brPeakWind(_brTripWeatherData(draft)), emergencyContact: _brEmergencyContact(), hazardsNeedAck: _brHazardsNeedAck() } })
     : _brTripDialerCompanionHtml(draft));
 
   var routeMapAction = mapOn
