@@ -373,14 +373,33 @@ function _nowHHMM() {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
 }
 
-/** Does a day label ("Day 1 · Fri, Aug 21") belong to TODAY? The weekday
- *  token right after "· " is compared against today's short weekday name,
- *  so past/future-day filtering only ever applies to the current day. */
+/** Does a day label ("Day 1 · Fri, Aug 21" / "D2 · Fri, 21/08") belong to
+ *  TODAY?
+ *
+ *  The label's own CALENDAR DATE is compared first. Weekday-only matching
+ *  treated a trip day in ANOTHER WEEK (same weekday) as today, so the
+ *  timeline re-pinned "Recommended depart" to "Depart now" and dropped the
+ *  day's past-clock events: depart/return rows pegged to today instead of
+ *  the trip range (user report). Labels that carry no date keep the legacy
+ *  weekday-token comparison. */
 function _isTodayLabel(dateStr) {
   try {
-    var m = String(dateStr || '').match(/\u00b7\s*([A-Za-z]{3})/);
+    var s = String(dateStr || '');
+    var now = new Date();
+    // "Aug 21" / "Sep 11" — the weekday-first label shape.
+    var md = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\b/i);
+    if (md) {
+      var MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      return MON.indexOf(String(md[1]).toLowerCase()) === now.getMonth()
+        && parseInt(md[2], 10) === now.getDate();
+    }
+    // "21/08" — the day/month label shape the roster uses.
+    var dm = s.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+    if (dm) return (parseInt(dm[2], 10) - 1) === now.getMonth() && parseInt(dm[1], 10) === now.getDate();
+    // Legacy labels without a date ("Day 1 · Fri"): weekday token only.
+    var m = s.match(/\u00b7\s*([A-Za-z]{3})/);
     if (!m) return false;
-    var today = new Date().toLocaleDateString('en-US', { weekday: 'short' });
+    var today = now.toLocaleDateString('en-US', { weekday: 'short' });
     return String(today).slice(0, 3).toLowerCase() === String(m[1]).toLowerCase();
   } catch (_) { return false; }
 }
@@ -843,6 +862,20 @@ function _resolveMultiDayData(props) {
     ? draft.durationDays : 0;
   var isQuick = quickDur > 0;
 
+  // Trip range — the ONE anchor for the day roster (user report: the timeline
+  // showed depart/return rows dated outside the trip). `tripStart` is the
+  // trip's start calendar day, `tripDayCount` how many calendar days it runs
+  // (default 3 when the draft carries no positive duration).
+  var tripStart = null;
+  if (draft && draft.startDate) {
+    var _tsd = new Date(draft.startDate);
+    if (!isNaN(_tsd.getTime())) tripStart = _tsd;
+  }
+  var tripDayCount = 3;
+  if (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0) {
+    tripDayCount = Math.max(1, Math.ceil(draft.durationDays));
+  }
+
   var wData = null;
   try {
     if (typeof window !== 'undefined') {
@@ -998,6 +1031,50 @@ function _resolveMultiDayData(props) {
     };
   }
 
+  // Trip-range roster for the cases where there is NO usable weather data
+  // (offline cache miss, demo, pre-load). It renders EXACTLY the trip's
+  // calendar days with their real weekday + dd/mm labels, taking only the
+  // placeholder curve from the canonical demo days (DEFAULT_MULTI_DAY 1-3).
+  //
+  // The old wholesale DEFAULT_MULTI_DAY fallback returned its fixed
+  // "Aug 21-23" fixture labels PLUS its demo QUICK day 4 ("Quick · Mon, Aug
+  // 24" with a Recommended depart/return row) — for any real trip that read
+  // as depart/return rows dated outside the trip's range (user report).
+  function synthTripDays() {
+    var rec = _wtRecommendedTimes(draft);
+    if (isQuick) {
+      var qWd = tripStart ? _wtWeekdayShort(tripStart) : 'Today';
+      var qDate = tripStart ? _wtDayMonth(tripStart) : null;
+      return { 1: quickDay(DEFAULT_MULTI_DAY[4].hours, qWd, qDate) };
+    }
+    var out = {};
+    for (var i = 0; i < tripDayCount; i++) {
+      var src = DEFAULT_MULTI_DAY[(i % 3) + 1] || DEFAULT_MULTI_DAY[1];
+      var label = src.date;
+      if (tripStart) {
+        var dayDate = new Date(tripStart.getFullYear(), tripStart.getMonth(), tripStart.getDate() + i);
+        label = 'Day ' + (i + 1) + ' · ' + _wtWeekdayShort(dayDate) + ', ' + _wtDayMonth(dayDate);
+      } else {
+        // No trip at all (pure browsing): keep the demo day labels, but never
+        // let a cycled placeholder keep a stale day number.
+        label = String(label).replace(/^Day\s*\d+/i, 'Day ' + (i + 1));
+      }
+      out[i + 1] = {
+        date: label,
+        dawn: src.dawn, dusk: src.dusk,
+        // Only an engine that actually RESOLVED may override the placeholder
+        // window; the unresolved defaults (06:00/18:00) must never rewrite
+        // the demo day's own times.
+        departTime: (i === 0 && rec && rec.resolved && rec.departTime) ? rec.departTime : src.departTime,
+        campTime: (i === 0 && rec && rec.resolved && rec.campTime) ? rec.campTime : src.campTime,
+        coldest: src.coldest,
+        hottest: src.hottest,
+        hours: src.hours
+      };
+    }
+    return out;
+  }
+
   if (wData && Array.isArray(wData.days) && wData.days.length > 0) {
     if (isQuick) {
       var day0 = wData.days[0];
@@ -1053,22 +1130,23 @@ function _resolveMultiDayData(props) {
     // × 86400), so the start offset is the trip start date's day difference
     // from that base.
     var startOffset = 0;
-    var dayCount = 3;
-    if (draft && draft.startDate) {
+    if (tripStart) {
       try {
-        var _startMs = Date.parse(draft.startDate);
         var _baseDt = wData.days[0] && wData.days[0].dt;
-        if (!isNaN(_startMs) && _baseDt) {
-          var _diff = Math.round((_startMs / 1000 - _baseDt) / 86400);
+        if (_baseDt) {
+          // Compare LOCAL CALENDAR days, not raw /86400 deltas: a trip
+          // starting today at 20:00 must resolve day 1 = today, never
+          // tomorrow (user report: off-by-one day roster).
+          var _baseDay = new Date(_baseDt * 1000);
+          var _tripDay0 = new Date(tripStart.getFullYear(), tripStart.getMonth(), tripStart.getDate());
+          var _baseDay0 = new Date(_baseDay.getFullYear(), _baseDay.getMonth(), _baseDay.getDate());
+          var _diff = Math.round((_tripDay0.getTime() - _baseDay0.getTime()) / 86400000);
           startOffset = Math.max(0, Math.min(_diff, wData.days.length - 1));
         }
       } catch (_) {}
-      if (typeof draft.durationDays === 'number' && draft.durationDays > 0) {
-        dayCount = Math.max(1, Math.ceil(draft.durationDays));
-      }
     }
     var result = {};
-    var maxDays = Math.min(dayCount, wData.days.length - startOffset);
+    var maxDays = Math.min(tripDayCount, wData.days.length - startOffset);
     // One source of truth for the stats band (user request): day 1 of the
     // trip carries the SAME recommended depart/return the conditions-sidebar
     // pills show, so the timeline never contradicts the designer.
@@ -1147,8 +1225,16 @@ function _resolveMultiDayData(props) {
         }
       }
 
+      // Label the day from the TRIP RANGE when there is one — the payload's
+      // day roster is only a data source; its shifting labels must never
+      // override the trip's real dates (user report).
+      var _dayDate = tripStart
+        ? new Date(tripStart.getFullYear(), tripStart.getMonth(), tripStart.getDate() + dIdx)
+        : null;
       result[dayNum] = {
-        date: 'Day ' + dayNum + ' · ' + (d.weekday || 'Day ' + dayNum) + (d.dateLabel ? ', ' + d.dateLabel : ''),
+        date: _dayDate
+          ? 'Day ' + dayNum + ' · ' + _wtWeekdayShort(_dayDate) + ', ' + _wtDayMonth(_dayDate)
+          : 'Day ' + dayNum + ' · ' + (d.weekday || 'Day ' + dayNum) + (d.dateLabel ? ', ' + d.dateLabel : ''),
         dawn: '05:42', dusk: '20:09',
         departTime: (dayNum === 1 && wtRec && wtRec.departTime) ? wtRec.departTime : '06:00',
         campTime: (dayNum === 1 && wtRec && wtRec.campTime) ? wtRec.campTime : '18:00',
@@ -1159,12 +1245,11 @@ function _resolveMultiDayData(props) {
     }
     return result;
   }
-  if (isQuick) {
-    // No weather data (sandbox / pre-load): derive the quick day from the
-    // canonical quick-trip scenario series so it still shows ONE day.
-    return { 1: quickDay(DEFAULT_MULTI_DAY[4].hours, 'Today', null) };
-  }
-  return DEFAULT_MULTI_DAY;
+  // No weather data (offline / demo / pre-load): fall back to the
+  // TRIP-RANGE roster — the trip's own days with real labels, never the
+  // demo fixture range or its extra quick-trip day (user report: depart /
+  // return rows dated outside the trip's range).
+  return synthTripDays();
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -1499,6 +1584,18 @@ function _wtI18n(key, fallback, vars) {
     }
   }
   return out;
+}
+
+// 'Fri' — short weekday for a Date (trip-range day labels).
+function _wtWeekdayShort(d) {
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+}
+
+// '21/08' — day/month for a Date (same compact shape as the forecast
+// roster's dateLabel) so a trip-range label stays unambiguous per day.
+function _wtDayMonth(d) {
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1);
 }
 
 // Local datetime "YYYY-MM-DDTHH:MM" → "Sat, Aug 23 at 07:30" for the
