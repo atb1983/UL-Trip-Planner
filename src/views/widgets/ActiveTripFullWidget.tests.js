@@ -1487,6 +1487,91 @@ async function runTests() {
       'tapping the card opens the Trip Dialer full panel (got ' + JSON.stringify(opened) + ')');
   });
 
+  await tester.group('Trip Status + Conditions cards collapse with the canonical ▾ toggle', (t) => {
+    // Both summary cards reuse the Briefing companion card's .br-card-toggle
+    // contract: ▾/▸, aria-expanded, body hidden except the head, persisted
+    // under a per-card key (missing key = expanded).
+    function mkCard() {
+      const handlers = {};
+      const toggle = {
+        textContent: '', _attrs: {},
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        addEventListener(type, fn) { handlers[type] = fn; },
+      };
+      const children = [
+        { classList: { contains: (c) => c === 'atf-card-head' }, style: {} },
+        { classList: { contains: () => false }, style: {} },
+      ];
+      const card = {
+        children: children,
+        querySelector: function (sel) { return sel === '.br-card-toggle' ? toggle : null; },
+      };
+      return { card: card, toggle: toggle, children: children, handlers: handlers };
+    }
+
+    const weather = function () {
+      return {
+        current: { temp: 16, condition: 'Clear', rain: 0, wind: 8, feel: 16 },
+        days: [{
+          dt: Math.floor(Date.now() / 1000),
+          actualHigh: 18, actualLow: 9,
+          start: { temp: 12, rain: 0, wind: 6 },
+          peak: { temp: 18, rain: 0, wind: 10 },
+          cold: { temp: 9, rain: 0, wind: 4 },
+        }],
+      };
+    };
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', startDate: '2026-04-10T06:00', durationDays: 2 }) } });
+    sb.sandbox.window.__tdWeatherService = { getWeatherData: weather };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const status = mkCard();
+    const cond = mkCard();
+    const slot = buildMockSlot();
+    slot._els['[data-atf-card="status"]'] = status.card;
+    slot._els['[data-atf-card="conditions"]'] = cond.card;
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+
+    t.assert(slot._innerHTML.indexOf('data-atf-card="status"') !== -1
+      && slot._innerHTML.indexOf('data-atf-card="conditions"') !== -1,
+      'both summary cards carry a stable collapse hook');
+    t.assert(slot._innerHTML.indexOf('atf-cond-head-right') !== -1,
+      'the Conditions head groups the day chip with the ▾ toggle');
+    t.assert(status.toggle.textContent === '▾' && status.toggle.getAttribute('aria-expanded') === 'true',
+      'Trip Status starts expanded (▾)');
+    t.assert(cond.toggle.textContent === '▾', 'Conditions starts expanded (▾)');
+    t.assert(typeof status.handlers.click === 'function' && typeof cond.handlers.click === 'function',
+      'both toggles are wired');
+
+    status.handlers.click({ stopPropagation: function () {} });
+    t.assert(status.toggle.textContent === '▸' && status.toggle.getAttribute('aria-expanded') === 'false',
+      'clicking the Trip Status toggle collapses it (▸)');
+    t.assert(status.children[1].style.display === 'none' && status.children[0].style.display !== 'none',
+      'collapse hides the body but keeps the head visible');
+    t.assert(sb.storage['td_atf_status_card_expanded'] === '0',
+      'Trip Status collapse persists under its own key');
+
+    cond.handlers.click({ stopPropagation: function () {} });
+    t.assert(sb.storage['td_atf_cond_card_expanded'] === '0',
+      'Conditions collapse persists under its own key');
+
+    // A persisted collapse re-applies on the next mount.
+    const sb2 = buildSandbox({ storage: {
+      td_atf_status_card_expanded: '0',
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', startDate: '2026-04-10T06:00', durationDays: 2 }),
+    } });
+    sb2.sandbox.window.__tdWeatherService = { getWeatherData: weather };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const status2 = mkCard();
+    const cond2 = mkCard();
+    const slot2 = buildMockSlot();
+    slot2._els['[data-atf-card="status"]'] = status2.card;
+    slot2._els['[data-atf-card="conditions"]'] = cond2.card;
+    sb2.sandbox.window.mountActiveTripFull(slot2, {});
+    t.assert(status2.toggle.textContent === '▸' && status2.children[1].style.display === 'none',
+      'a persisted Trip Status collapse re-applies on the next mount');
+  });
+
   await tester.group('companion card is plugin-gated and never renders as a dead/empty card', (t) => {
     // tripDialer plugin off → no card at all (a card for a disabled surface is
     // a dead card).

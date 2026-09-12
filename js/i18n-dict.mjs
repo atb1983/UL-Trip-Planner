@@ -1857,6 +1857,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.electrolyteTabs': 'Electrolyte Tabs',
 
     'widget.activeTrip.status.title': 'Trip Status',
+    'widget.activeTrip.card.toggleAria': 'Collapse or expand this card',
+    'widget.activeTrip.card.toggleTitle': 'Collapse/Expand',
     'widget.activeTrip.status.startsIn': 'Starts in',
     'widget.activeTrip.status.untilDeparture': 'Until departure',
     'widget.activeTrip.status.onTrail': 'On trail',
@@ -6619,6 +6621,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.electrolyteTabs': 'Pastillas de electrolitos',
 
     'widget.activeTrip.status.title': 'Estado del viaje',
+    'widget.activeTrip.card.toggleAria': 'Contraer o expandir esta tarjeta',
+    'widget.activeTrip.card.toggleTitle': 'Contraer/Expandir',
     'widget.activeTrip.status.startsIn': 'Comienza en',
     'widget.activeTrip.status.untilDeparture': 'Hasta la salida',
     'widget.activeTrip.status.onTrail': 'En ruta',
