@@ -495,11 +495,16 @@
           }
         }
       } catch (_) { /* keep the generic stale copy */ }
+      // Severity is MED (amber/yellow), not low: a passed trip window is a
+      // warning the user must act on, not a green tip (user report — the
+      // stale row rendered with the low/green advisory-low class). It also
+      // sorts to the TOP of the list (see SORT below): it reframes every
+      // other advisory ("the window is over"), so it leads the panel.
       advisories.push({
         icon: '⏰',
         title: staleTitle,
         sub: staleSub,
-        severity: 'low',
+        severity: 'med',
         isStale: true
       });
     }
@@ -580,9 +585,12 @@
       try { delete advisories[si]._adviceOnly; } catch (_) { advisories[si]._adviceOnly = null; }
     }
 
-    // Sort by severity: high -> med -> low
+    // Sort by severity: high -> med -> low, with the stale/overdue
+    // advisory forced to the top so the user reads "the window has ended"
+    // before the windowed advisories it reframes (user request).
     var severityOrder = { high: 3, med: 2, low: 1 };
     advisories.sort(function(a, b) {
+      if (!!a.isStale !== !!b.isStale) return a.isStale ? -1 : 1;
       var sevA = severityOrder[a.severity] || 0;
       var sevB = severityOrder[b.severity] || 0;
       return sevB - sevA;

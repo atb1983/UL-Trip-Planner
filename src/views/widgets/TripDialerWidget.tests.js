@@ -1537,14 +1537,21 @@ async function runTests() {
       'no fabricated Camp pip when the trip has no destination');
 
     // (d) V2 elevation stepper (trip_dialer_v2_mockup §13): the pips sit on
-    // the terrain-contour track (aria-hidden SVG) and a non-current
-    // destination pip carries the 🏕️ camp marker (the next goal stays ●).
-    t.assert(slotA._innerHTML.includes('tp-elevation-track'),
-      'active phase wraps the stepper in the elevation track');
-    t.assert(slotA._innerHTML.includes('tp-contour-svg') && slotA._innerHTML.includes('<path d="M0,40'),
-      'active phase renders the decorative terrain contour path');
+    // a terrain-contour track (aria-hidden SVG) ONLY when the trip carries
+    // real elevation data (user request: never fabricate a climb profile),
+    // and a non-current destination pip carries the 🏕️ camp marker (the
+    // next goal stays ●).
+    t.assert(slotA._innerHTML.indexOf('class="tp-elevation-track"') === -1,
+      'active phase WITHOUT elevation data does not render the contour track');
+    t.assert(slotA._innerHTML.includes('tp-pip-stepper'),
+      'active phase still renders the bare waypoint stepper');
     t.assert(slotA._innerHTML.includes('tp-live-metrics'),
-      'active phase live metrics use the elevation-track metric row');
+      'active phase live metrics row still renders');
+    const slotElev = mountActive({ origin: 'Trailhead', destination: 'Summit', elevationGain: 512 });
+    t.assert(slotElev._innerHTML.includes('class="tp-elevation-track"'),
+      'active phase WITH elevation data wraps the stepper in the elevation track');
+    t.assert(slotElev._innerHTML.includes('tp-contour-svg') && slotElev._innerHTML.includes('<path d="M0,40'),
+      'elevation track renders the terrain contour path');
     // 2-stop trip: Summit is the CURRENT goal → glowing ●, no camp marker.
     const summitPipIdxA = slotA._innerHTML.indexOf('>Summit<');
     const summitDotA = slotA._innerHTML.lastIndexOf('<span class="tp-pip-dot">', summitPipIdxA);
@@ -1557,19 +1564,13 @@ async function runTests() {
       'non-current destination pip dot shows the 🏕️ camp marker');
   });
 
-  await tester.group('active phase: live metrics (pace from check-ins, sunset, water)', (t) => {
+  await tester.group('active phase: live metrics (sunset)', (t) => {
     const i18n = minimalI18nDict();
-    // 10 km over 2 hours between two check-ins → 5.0 km/h; sunset at 20:15.
-    const now = Date.now();
-    const checkins = [
-      { id: 'w1', timestamp: new Date(now - 2 * 3600000).toISOString() },
-      { id: 'w2', timestamp: new Date(now).toISOString() }
-    ];
+    // sunset at 20:15.
     const sunsetTs = Math.floor(new Date(new Date().setHours(20, 15, 0, 0)).getTime() / 1000);
     const lsMock = {
       _store: {
         mission_deployed_at: new Date().toISOString(),
-        td_waypoint_checkins: JSON.stringify(checkins)
       },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
@@ -1583,18 +1584,22 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot('slot-trip-dialer-at');
     sb.sandbox.window.mountTripDialerWidget(slot, {
-      draft: { origin: 'Trailhead', destination: 'Summit', distance: 10, waterLiters: 2.5 }, span: 2,
+      draft: { origin: 'Trailhead', destination: 'Summit', distance: 10 }, span: 2,
     });
 
-    const pace = slot.querySelector('[data-bind="tp-pace"]');
-    t.assert(pace && pace.textContent === '5.0 km/h',
-      'pace computed from check-ins + draft distance (got ' + (pace && pace.textContent) + ')');
     const sun = slot.querySelector('[data-bind="tp-sun"]');
     t.assert(sun && sun.textContent === '20:15',
       'sunset time from the weather timeline (got ' + (sun && sun.textContent) + ')');
-    const water = slot.querySelector('[data-bind="tp-water"]');
-    t.assert(water && water.textContent === '2.5 L',
-      'water from the draft water field (got ' + (water && water.textContent) + ')');
+
+    // Live row now also carries the day's water target + the on-trail timer.
+    t.assert(slot._innerHTML.includes('data-bind="tp-water"') && slot._innerHTML.includes('data-bind="tp-elapsed"'),
+      'live metrics row renders the water + timer cells alongside sunset');
+    const waterNoBridge = slot.querySelector('[data-bind="tp-water"]');
+    t.assert(waterNoBridge && waterNoBridge.textContent === '—',
+      'no hydration bridge: water cell reads — (got ' + (waterNoBridge && waterNoBridge.textContent) + ')');
+    const elapsed = slot.querySelector('[data-bind="tp-elapsed"]');
+    t.assert(elapsed && /^\d{2}:\d{2}:\d{2}$/.test(elapsed.textContent),
+      'elapsed timer renders HH:MM:SS from mission_deployed_at (got ' + (elapsed && elapsed.textContent) + ')');
 
     // No data at all → honest '—' fallbacks, never fabricated numbers.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -1602,9 +1607,25 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot('slot-trip-dialer-at');
     sb2.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
-    const pace2 = slot2.querySelector('[data-bind="tp-pace"]');
-    t.assert(pace2 && pace2.textContent === '—',
-      'no check-ins: pace reads — (got ' + (pace2 && pace2.textContent) + ')');
+    const sun2 = slot2.querySelector('[data-bind="tp-sun"]');
+    t.assert(sun2 && sun2.textContent === '—',
+      'no weather data: sunset reads — (got ' + (sun2 && sun2.textContent) + ')');
+
+    // Canonical hydration bridge present → the water cell shows ITS number
+    // (the same HydrationScenarioCalculator result the tracker + pack read),
+    // never a second local heuristic.
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb3.sandbox.window.isMissionLocked = true;
+    sb3.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: function () { return {}; },
+      calculate: function () { return { totalWater: 3.4 }; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot('slot-trip-dialer-at');
+    sb3.sandbox.window.mountTripDialerWidget(slot3, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    const water3 = slot3.querySelector('[data-bind="tp-water"]');
+    t.assert(water3 && water3.textContent === '3.4L',
+      'hydration bridge: water cell shows the canonical trip total (got ' + (water3 && water3.textContent) + ')');
   });
 
   await tester.group('wrap phase: What\'s next prompt with View Summary and New Trip actions', (t) => {

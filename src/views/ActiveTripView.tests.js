@@ -2384,6 +2384,12 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   activeProfileWin.globalActiveTripOnModeChange('deployed');
   tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('TripDialer') !== -1,
     'at-active profile includes TripDialer (planning card shown while the trip is live)');
+  // User request: Trip Score must stay mounted while the trip is on trail.
+  // Every on-trail step layout lists 'slot-score-at' in its secondary grid,
+  // and mountProfile CLEARS any slot whose widget is missing from the
+  // profile — so omitting Score here blanked the score card on deploy.
+  tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('Score') !== -1,
+    'at-active profile includes Score (trip score card shown while the trip is live)');
   // Map + Elevation mount on the completed Summary step too: the summary
   // step layout keeps slot-map-at / slot-elevation-at in Everything Else
   // (not in AT_STEP_HIDDEN_SLOTS.summary), so the at-complete profile must
@@ -10602,6 +10608,12 @@ tester.group('Group 36e — finish preview entry equals the archived entry', fun
     JSON.stringify([{ id: 'n1', text: 'Bear sighting', mood: 4 }]));
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' }));
+  // The pitch snapshot is GATED on the user having actually OPENED the Pitch
+  // Guide during the trip (td_pitch_guide_shown, set by PitchFullWidget /
+  // PitchGuidePanel on mount) and the per-trip marker is CONSUMED at archive
+  // time — seed it so the snapshot path is exercised, then assert below that
+  // the finish consumed it.
+  sb.window.localStorage.setItem('td_pitch_guide_shown', '1');
 
   const preview = sb.window.atComposeFinishEntry();
   tester.assert(!!preview && preview.title === 'Whitney Loop',
@@ -10660,6 +10672,10 @@ tester.group('Group 36e — finish preview entry equals the archived entry', fun
   tester.assert(archived && Array.isArray(archived.celestialEvents) &&
     archived.celestialEvents.length === preview.celestialEvents.length,
     'archived celestial events match the preview snapshot');
+  // The per-trip pitch-shown marker is consumed at archive time so the NEXT
+  // trip starts with no pitch snapshot until its guide is opened.
+  tester.assert(sb.window.localStorage.getItem('td_pitch_guide_shown') === null,
+    'pitch-guide-shown marker is consumed when the trip is archived');
   function pick(e) {
     var o = {};
     ['title', 'activity', 'locationName', 'distance', 'ascent', 'durationDays'].forEach(function (k) {
@@ -12103,8 +12119,11 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
   sb.window.globalFinishMission = function () { finishCalls.push(1); };
   const finishWarn = {
     style: {}, setAttribute: function () {}, removeAttribute: function () {},
+    // A real click dispatch invokes the listener SYNCHRONOUSLY; the old
+    // setTimeout(0) made the assertion below run before the handler and fail
+    // no matter what the widget did.
     addEventListener: function (type, fn) {
-      if (type === 'click') setTimeout(finishCalls.length === 0 ? fn : function () {}, 0);
+      if (type === 'click' && finishCalls.length === 0) fn();
     },
     getAttribute: function () { return null; },
   };
@@ -13013,6 +13032,59 @@ tester.group('Plugin-gated slots stay hidden through step layout + filter clicks
 
 // ─── Wrap Hub: Finished expedition horizontal action strip ─────────────────
 tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip', function () {
+  // Wrap-hub DOM mocks. atHydrateWrapHub drives the cards through classList
+  // (at-wrap-card-hidden, status-done/attention, emerald/amber badges) and
+  // the export item the same way, so every mocked card/badge needs a REAL
+  // classList: the old bare { className } objects threw
+  // "Cannot read properties of undefined (reading 'add')" and killed the
+  // whole suite before it could report a single result (harness bug).
+  function mkWrapClassList() {
+    const set = {};
+    return {
+      add: function (c) { set[c] = true; },
+      remove: function (c) { delete set[c]; },
+      contains: function (c) { return !!set[c]; },
+      toggle: function (c, force) {
+        const on = force === undefined ? !set[c] : !!force;
+        if (on) set[c] = true; else delete set[c];
+        return on;
+      },
+    };
+  }
+  function mkWrapCard() {
+    return { className: 'at-wrap-card status-pending', textContent: '', style: { display: '' }, classList: mkWrapClassList() };
+  }
+  function mkWrapBadge() {
+    return { className: '', textContent: '', classList: mkWrapClassList() };
+  }
+  function mkWrapCards() {
+    return {
+      gear: mkWrapCard(), journal: mkWrapCard(), badges: mkWrapCard(), export: mkWrapCard(),
+      badgeGear: mkWrapBadge(), badgeJournal: mkWrapBadge(), badgeBadges: mkWrapBadge(),
+      gpx: { classList: mkWrapClassList() },
+      progressFill: { style: {} },
+      progressBar: { setAttribute: function () {} },
+    };
+  }
+  function mkWrapHub(cards) {
+    return {
+      style: { display: 'none' }, hidden: true,
+      querySelector: function (sel) {
+        if (sel === '#at-wrap-card-gear') return cards.gear;
+        if (sel === '#at-wrap-card-journal') return cards.journal;
+        if (sel === '#at-wrap-card-badges') return cards.badges;
+        if (sel === '#at-wrap-card-export') return cards.export;
+        if (sel === '#at-wrap-badge-gear') return cards.badgeGear;
+        if (sel === '#at-wrap-badge-journal') return cards.badgeJournal;
+        if (sel === '#at-wrap-badge-badges') return cards.badgeBadges;
+        if (sel === '#at-wrap-export-gpx') return cards.gpx;
+        if (sel === '#at-wrap-progress-fill') return cards.progressFill;
+        if (sel === '.at-wrap-progress-bar-bg') return cards.progressBar;
+        return null;
+      },
+    };
+  }
+  const wrapCards = mkWrapCards();
   const sandbox = runOrchestratorInSandbox();
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-hub', 'AT_HERO_TEMPLATE contains #at-wrap-hub');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-gear', 'AT_HERO_TEMPLATE contains gear card');
@@ -13023,7 +13095,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     'AT_HERO_TEMPLATE no longer contains the removed View Full Summary button');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-btn-dashboard', 'AT_HERO_TEMPLATE contains dashboard return button');
 
-  const wrapHub = { style: { display: 'none' }, hidden: true, querySelector: function () { return { className: '', textContent: '', style: {} }; } };
+  const wrapHub = mkWrapHub(wrapCards);
   const stepper = { style: { display: '' }, hidden: false, setAttribute: function (k, v) { this[k] = v; }, removeAttribute: function (k) { delete this[k]; } };
   const heroFooter = { style: { display: '' } };
   const scoreRing = { classList: { add: function () {} } };
@@ -13045,7 +13117,9 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
   sandbox.window.atHydrateWrapHub(canvas);
   tester.assertEq(wrapHub.hidden, false, 'wrapHub is revealed when trip is complete');
-  tester.assertEq(stepper.style.display, 'none', 'stepper is hidden when trip is complete');
+  // Hiding is attribute-driven (#at-rm-stepper[hidden]), not inline style:
+  // the widget sets/removes the `hidden` ATTRIBUTE (the CSS owns display).
+  tester.assertEq(stepper.hidden, '', 'stepper is hidden when trip is complete');
   tester.assertEq(heroFooter.style.display, 'none', 'hero footer is hidden when trip is complete');
 
   sandbox.window.atClearActiveTripState();
@@ -13053,7 +13127,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
   sandbox.window.atHydrateWrapHub(canvas);
   tester.assertEq(wrapHub.hidden, true, 'wrapHub is hidden when trip is active');
-  tester.assertEq(stepper.style.display, '', 'stepper is visible when trip is active');
+  tester.assertEq(stepper.hidden, undefined, 'stepper is visible when trip is active');
 
   // Plugin-gated wrap cards (user request): with gearManager + journal
   // disabled the Gear & Audit and Trail Journal cards hide and the progress
@@ -13065,21 +13139,8 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   sb2.window.localStorage.removeItem('td_shell_designer_draft');
   sb2.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
-  const cards = {};
-  function mkCard() { return { className: 'at-wrap-card status-pending', textContent: '', style: { display: '' } }; }
-  ['gear', 'journal', 'badges', 'export'].forEach(function (k) { cards[k] = mkCard(); });
-  const offHub = {
-    style: { display: 'none' }, hidden: true,
-    querySelector: function (sel) {
-      if (sel === '#at-wrap-card-gear') return cards.gear;
-      if (sel === '#at-wrap-card-journal') return cards.journal;
-      if (sel === '#at-wrap-card-badges') return cards.badges;
-      if (sel === '#at-wrap-card-export') return cards.export;
-      if (sel === '#at-wrap-badge-gear' || sel === '#at-wrap-badge-journal') return { className: '', textContent: '' };
-      if (sel === '#at-wrap-progress-fill') return { style: {} };
-      return null;
-    },
-  };
+  const cards = mkWrapCards();
+  const offHub = mkWrapHub(cards);
   const binds = {};
   const canvas2 = {
     querySelector: function (sel) {
@@ -13093,9 +13154,14 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     },
   };
   sb2.window.atHydrateWrapHub(canvas2);
-  tester.assertEq(cards.gear.style.display, 'none', 'gearManager off → Gear & Audit card hidden');
-  tester.assertEq(cards.journal.style.display, 'none', 'journal off → Trail Journal card hidden');
-  tester.assert(cards.badges.style.display === '' && cards.export.style.display === '',
+  // Cards are hidden with the class, not inline style — .at-wrap-card-hidden
+  // is the canonical display:none rule (ActiveTripView.html).
+  tester.assert(cards.gear.classList.contains('at-wrap-card-hidden'),
+    'gearManager off → Gear & Audit card hidden');
+  tester.assert(cards.journal.classList.contains('at-wrap-card-hidden'),
+    'journal off → Trail Journal card hidden');
+  tester.assert(!cards.badges.classList.contains('at-wrap-card-hidden')
+    && !cards.export.classList.contains('at-wrap-card-hidden'),
     'milestones + export cards stay visible');
   // gear + journal off → 2 visible cards (Milestones + Export). The
   // sandbox has no AchievementRepository, so zero milestones earned → only
@@ -13115,20 +13181,8 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   sb3.window.localStorage.removeItem('td_shell_designer_draft');
   sb3.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
-  const achCards = {};
-  ['gear', 'journal', 'badges', 'export'].forEach(function (k) { achCards[k] = mkCard(); });
-  const achHub = {
-    style: { display: 'none' }, hidden: true,
-    querySelector: function (sel) {
-      if (sel === '#at-wrap-card-gear') return achCards.gear;
-      if (sel === '#at-wrap-card-journal') return achCards.journal;
-      if (sel === '#at-wrap-card-badges') return achCards.badges;
-      if (sel === '#at-wrap-card-export') return achCards.export;
-      if (sel === '#at-wrap-badge-gear' || sel === '#at-wrap-badge-journal') return { className: '', textContent: '' };
-      if (sel === '#at-wrap-progress-fill') return { style: {} };
-      return null;
-    },
-  };
+  const achCards = mkWrapCards();
+  const achHub = mkWrapHub(achCards);
   const achBinds = {};
   const canvas3 = {
     querySelector: function (sel) {
@@ -13142,9 +13196,11 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     },
   };
   sb3.window.atHydrateWrapHub(canvas3);
-  tester.assertEq(achCards.badges.style.display, 'none', 'achievements off → Milestones card hidden');
-  tester.assert(achCards.gear.style.display === '' && achCards.journal.style.display === ''
-    && achCards.export.style.display === '',
+  tester.assert(achCards.badges.classList.contains('at-wrap-card-hidden'),
+    'achievements off → Milestones card hidden');
+  tester.assert(!achCards.gear.classList.contains('at-wrap-card-hidden')
+    && !achCards.journal.classList.contains('at-wrap-card-hidden')
+    && !achCards.export.classList.contains('at-wrap-card-hidden'),
     'achievements off → gear, journal, export cards stay visible');
   // 3 visible cards, of which gear (0 dead weight → audited) and export are
   // done; journal shows "✍️ Notes" until an entry exists → 2 / 3.

@@ -888,6 +888,12 @@ var AT_HERO_TEMPLATE = `
     <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
     <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
       <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+      <!-- Intensity belongs with activity + distance (user request): the
+           pair reads "activity · intensity · distance" so the effort grade
+           sits with the activity it grades. Hydrated by atHydrateHeroStat
+           (data-stat contract); the pair visibility is generic in
+           atSyncChipPairs. -->
+      <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
       <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     </span>
     <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
@@ -898,7 +904,6 @@ var AT_HERO_TEMPLATE = `
     <!-- Day chip: 🗓️ (NOT ⏱ — the duration chip owns the stopwatch glyph,
          user request: two badges must not share the same icon). -->
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
-    <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the SAME
@@ -9261,7 +9266,13 @@ function globalActiveTripOnModeChange(mode) {
         'Map', 'ElevationProfile'
       ]);
       wr.setProfile('at-active', [
-        'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripDialer',
+        // Trip Score stays mounted WHILE ON TRAIL (user request): it was
+        // missing from this profile, so mountProfile CLEARED its slot even
+        // though every on-trail step layout lists 'slot-score-at' in its
+        // secondary grid — the score card vanished the moment the trip
+        // started. The score reads live weather + packed gear, so it stays
+        // meaningful on trail; only the completed/Summary recap drops it.
+        'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'Score', 'TripDialer',
         'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'NearEvents', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
@@ -12297,13 +12308,11 @@ function atComposeArchiveEntry(draftOrEntry, result) {
           };
         }
       }
-      // Consume the per-trip pitch-shown marker so the NEXT trip starts
-      // fresh (never leaks across trips).
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.removeItem('td_pitch_guide_shown');
-        }
-      } catch (_) {}
+      // The per-trip marker is NOT consumed here: compose also runs for the
+      // finish PREVIEW (atComposeFinishEntry), and eating the marker there
+      // left the archived entry without a pitch snapshot — Trip Details'
+      // Pitch card vanished for every trip finished through the preview.
+      // atArchiveCompletedTrip consumes it after the entry is persisted.
     } catch (_) { /* pitch snapshot is best-effort */ }
     // Hazard/advisory snapshot (user request: the PDF must export the
     // trip's hazards). atBuildExportReport derives advisories for the LIVE
@@ -12464,6 +12473,16 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       if (!Array.isArray(logs2)) logs2 = [];
       logs2.unshift(logEntry);
       window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify(logs2.slice(0, 100)));
+    } catch (_) {}
+    // Consume the per-trip pitch-shown marker NOW that the entry is actually
+    // archived, so the NEXT trip starts fresh (never leaks across trips).
+    // Consumption lives here rather than in atComposeArchiveEntry because
+    // that composer also builds the finish PREVIEW, which must not eat the
+    // marker before the archive writes its pitch snapshot (user report).
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem('td_pitch_guide_shown');
+      }
     } catch (_) {}
   } catch (_) { /* archival is best-effort — never block completion */ }
 }

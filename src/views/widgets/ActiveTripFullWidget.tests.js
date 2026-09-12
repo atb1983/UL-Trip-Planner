@@ -391,8 +391,10 @@ async function runTests() {
     const fullSlot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
     const fullHtml = fullSlot._innerHTML;
-    t.assert(fullHtml.indexOf('⏱ 3h') !== -1,
-      'active: elapsed time hero renders (found ' + (fullHtml.match(/⏱[^<]*/) || ['none'])[0] + ')');
+    // Elapsed hero uses the Timer widget's HH:MM:SS format (user request):
+    // deployed ~3h 12m ago → "03:12:00"-ish, identical wording to #ov-timer.
+    t.assert(/⏱ 03:12:\d\d/.test(fullHtml),
+      'active: elapsed time hero renders in HH:MM:SS (found ' + (fullHtml.match(/⏱[^<]*/) || ['none'])[0] + ')');
     t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') !== -1,
       'active: sub reads On trail + the next waypoint name');
     t.assert(fullHtml.indexOf('📍 24.0 km · 3 stops') !== -1,
@@ -405,8 +407,8 @@ async function runTests() {
     const compactSlot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
     const compactHtml = compactSlot._innerHTML;
-    t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && compactHtml.indexOf('⏱ 3h') !== -1,
-      'active compact: status strip shows the elapsed time');
+    t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && /⏱ 03:12:\d\d/.test(compactHtml),
+      'active compact: status strip shows the elapsed time in HH:MM:SS');
     t.assert(compactHtml.indexOf('Next: Waterfall') !== -1,
       'active compact: status strip shows the next waypoint');
   });
@@ -1403,6 +1405,128 @@ async function runTests() {
       'map area explains why there is no preview instead of drawing a fake one');
     t.assert(html.indexOf('Mid Ridge') !== -1 && html.indexOf('Road End') !== -1,
       'the waypoint list below still shows the real itinerary');
+  });
+
+  // User request: the Active Trip inspector is the Trip Dialer's companion
+  // surface, so it renders the SAME canonical card the Briefing side panel
+  // renders (window.TripDialerCompanionCard) instead of a second readiness
+  // model. Gated on the tripDialer plugin; absent (never empty) without the
+  // bridge; the ▾ toggle collapses it and tapping it opens the dialer.
+  await tester.group('trip dialer companion card renders in the atf-body briefing column', (t) => {
+    const collectOpts = [];
+    const renderParams = [];
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', startDate: '2026-04-10T06:00', durationDays: 2 }) } });
+    sb.sandbox.window.TripDialerCompanionCard = {
+      collect: function (draft, opts) { collectOpts.push(opts); return { collected: true, draft: draft }; },
+      render: function (params) {
+        renderParams.push(params);
+        return '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
+          + '<div class="br-card-head"><span class="br-card-title">Trip Dialer</span>'
+          + '<button type="button" class="br-card-toggle" aria-expanded="true">▾</button></div>'
+          + '<div class="br-card-sep"></div>'
+          + '<div class="br-tp-grid">companion telemetry</div></div>';
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-companion-host') !== -1 && html.indexOf('br-card--tripprep') !== -1,
+      'companion card rendered inside the atf-body briefing column');
+    t.assert(html.indexOf('companion telemetry') !== -1, 'the canonical card markup is embedded');
+    t.assert(html.indexOf('atf-companion-host') < html.indexOf('atf-notes-host'),
+      'companion card sits above the My Notes host in the briefing pane');
+    t.assert(collectOpts.length === 1 && collectOpts[0] && typeof collectOpts[0].isPluginEnabled === 'function',
+      'the shared collector receives the plugin gate (one source of truth for the inputs)');
+    t.assert(collectOpts.length === 1 && collectOpts[0].state === 'pre-deploy',
+      'the shared collector receives the live trip state (got ' + (collectOpts[0] && collectOpts[0].state) + ')');
+    t.assert(renderParams.length === 1 && renderParams[0].collected === true,
+      'the card renders the collector output verbatim');
+
+    // Toggle + tap wiring: no interactive-looking card that does nothing.
+    const opened = [];
+    const toggleHandlers = {};
+    const cardHandlers = {};
+    const toggle = {
+      textContent: '', _attrs: {},
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      addEventListener: function (type, fn) { toggleHandlers[type] = fn; },
+    };
+    const cardChildren = [
+      { classList: { contains: function (c) { return c === 'br-card-head'; } }, style: {} },
+      { classList: { contains: function (c) { return c === 'br-card-sep'; } }, style: {} },
+      { classList: { contains: function () { return false; } }, style: {} },
+    ];
+    const card = {
+      children: cardChildren,
+      querySelector: function (sel) { return sel === '.br-card-toggle' ? toggle : null; },
+      addEventListener: function (type, fn) { cardHandlers[type] = fn; },
+      closest: function () { return null; },
+    };
+    slot._els['.atf-companion-host'] = {
+      querySelector: function (sel) { return sel === '[data-trip-dialer-companion="1"]' ? card : null; },
+    };
+    sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opened.push(name); };
+    const slot2 = buildMockSlot();
+    slot2._els['.atf-companion-host'] = slot._els['.atf-companion-host'];
+    sb.sandbox.window.mountActiveTripFull(slot2, {});
+    t.assert(toggle.textContent === '▾' && toggle.getAttribute('aria-expanded') === 'true',
+      'companion card starts expanded (▾)');
+    t.assert(typeof toggleHandlers.click === 'function', 'the ▾ toggle is wired');
+    toggleHandlers.click({ stopPropagation: function () {} });
+    t.assert(toggle.textContent === '▸' && toggle.getAttribute('aria-expanded') === 'false',
+      'clicking ▾ collapses the card (▸)');
+    t.assert(sb.storage['td_atf_companion_expanded'] === '0',
+      'the collapsed state is persisted');
+    t.assert(cardChildren[2].style.display === 'none' && cardChildren[0].style.display !== 'none',
+      'collapse hides the body but keeps the head visible');
+    t.assert(typeof cardHandlers.click === 'function', 'the card is tappable');
+    cardHandlers.click({ target: { closest: function () { return null; } }, preventDefault: function () {} });
+    t.assert(opened.length === 1 && opened[0] === 'TripDialer',
+      'tapping the card opens the Trip Dialer full panel (got ' + JSON.stringify(opened) + ')');
+  });
+
+  await tester.group('companion card is plugin-gated and never renders as a dead/empty card', (t) => {
+    // tripDialer plugin off → no card at all (a card for a disabled surface is
+    // a dead card).
+    const offSb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra' }),
+        'plugin_tripDialer': 'false',
+      },
+    });
+    let offRenders = 0;
+    offSb.sandbox.window.TripDialerCompanionCard = {
+      collect: function () { return {}; },
+      render: function () { offRenders++; return '<div data-trip-dialer-companion="1">off</div>'; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), offSb.sandbox);
+    const offSlot = buildMockSlot();
+    offSb.sandbox.window.mountActiveTripFull(offSlot, {});
+    t.assert(offSlot._innerHTML.indexOf('atf-companion-host') === -1,
+      'tripDialer off → no companion host in the body');
+    t.assert(offRenders === 0, 'tripDialer off → the card renderer is never called');
+
+    // Bridge absent (older shell / headless) → additive card simply absent,
+    // mount still renders the full panel.
+    const noBridge = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }) } });
+    vm.runInContext(stripEsm(mjsSrc), noBridge.sandbox);
+    const nbSlot = buildMockSlot();
+    noBridge.sandbox.window.mountActiveTripFull(nbSlot, {});
+    t.assert(nbSlot._innerHTML.indexOf('atf-companion-host') === -1,
+      'no bridge → companion card absent');
+    t.assert(nbSlot._innerHTML.indexOf('atf-tabs-bar') !== -1,
+      'no bridge → the full panel still renders (no crash, no dead card)');
+
+    // No trip draft → nothing to summarise.
+    const noDraft = buildSandbox({ storage: {} });
+    noDraft.sandbox.window.TripDialerCompanionCard = { render: function () { return '<div data-trip-dialer-companion="1">x</div>'; } };
+    vm.runInContext(stripEsm(mjsSrc), noDraft.sandbox);
+    const ndSlot = buildMockSlot();
+    noDraft.sandbox.window.mountActiveTripFull(ndSlot, {});
+    t.assert(ndSlot._innerHTML.indexOf('atf-companion-host') === -1,
+      'no draft → no companion card');
   });
 
   // Static contract: the mockup-era canned bezier map is gone from source.

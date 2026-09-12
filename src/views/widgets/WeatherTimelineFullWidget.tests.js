@@ -425,13 +425,17 @@ const tester = new SimpleTester();
   await tester.group('7b. Today: past events hidden, depart re-pinned to now', (t) => {
     // User request: the event table must not show events in the past, and
     // the depart recommendation must never sit before "now". Build a day
-    // whose label matches TODAY's weekday so the time-aware filter engages
-    // (all hourly-derived events land at 12:00+ so they stay in the future
-    // regardless of when the suite runs).
-    const todayShort = new Date().toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+    // whose label IS today's real calendar date (month + day) so the
+    // time-aware filter engages (all hourly-derived events land at 12:00+ so
+    // they stay in the future regardless of when the suite runs). A bare
+    // weekday token is not enough anymore: the today test compares the exact
+    // date, so a day in another week can never be mistaken for today.
+    const nowDate = new Date();
+    const todayShort = nowDate.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+    const todayLabel = nowDate.toLocaleDateString('en-US', { month: 'short' }) + ' ' + nowDate.getDate();
     const todayDay = {
       1: {
-        date: 'Day 1 · ' + todayShort + ', Aug 21',
+        date: 'Day 1 · ' + todayShort + ', ' + todayLabel,
         dawn: '05:42', dusk: '20:09',
         departTime: '00:01', campTime: '18:15',
         coldest: { temp: '-1.8°C', time: '12:00', label: 'Dawn' },
@@ -486,7 +490,10 @@ const tester = new SimpleTester();
     slot._filters.trigger('click', { target: sugPill });
     const afterSug = slot.querySelector('#wtf-events').innerHTML;
     t.assert(afterSug.indexOf('Recommended depart') === -1, 'suggestions off: depart row removed');
-    t.assert(afterSug.indexOf('Heaviest rain') !== -1, 'suggestions off: hazard rows unaffected (already hidden)');
+    // Hazard pill is still OFF from the step above (pills combine), so the
+    // hazard rows must stay hidden — toggling suggestions never re-adds them.
+    t.assert(afterSug.indexOf('Heaviest rain') === -1, 'suggestions off: hazard rows stay hidden');
+    t.assert(afterSug.indexOf('Hottest peak') !== -1, 'suggestions off: non-hazard weather rows stay');
 
     // Toggle the Sun pill off → sunrise/sunset rows leave.
     const sunPill = createMockElement('button');

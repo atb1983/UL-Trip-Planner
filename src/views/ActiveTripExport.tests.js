@@ -3,10 +3,10 @@
  * PDF-export data flow (pitch gating, hazard snapshot, auto-name skip).
  * ============================================================================
  * These behaviors live in ActiveTripView.mjs (atComposeArchiveEntry,
- * atBuildExportReport) and feed js/print-export.mjs. The full
- * ActiveTripView.tests.js suite has a pre-existing late crash (wrap-hub
- * mock-DOM stub) unrelated to this file, so the archive/export contract is
- * pinned here with a minimal vm sandbox.
+ * atArchiveCompletedTrip, atBuildExportReport) and feed
+ * js/print-export.mjs. Pinned here with a minimal vm sandbox so the
+ * archive/export contract stays covered independently of the large
+ * ActiveTripView.tests.js harness.
  *
  * Run: node src/views/ActiveTripExport.tests.js
  */
@@ -112,13 +112,25 @@ group('atComposeArchiveEntry: pitch snapshot gated on the guide being shown', (t
   t.assert(entryA && typeof entryA === 'object', 'archive entry forms');
   t.assert(!entryA.pitch || Object.keys(entryA.pitch).length === 0, 'no pitch snapshot when the Pitch Guide was never shown');
 
-  // (b) Guide shown (marker set) → pitch snapshot forms + marker consumed.
-  //    The result payload carries the trip's weather so the snapshot can
-  //    score the camp conditions.
+  // (b) Guide shown (marker set) → pitch snapshot forms. The result payload
+  //     carries the trip's weather so the snapshot can score the camp
+  //     conditions. Composing alone (the finish PREVIEW also composes) must
+  //     NOT consume the marker — the ARCHIVE write consumes it, otherwise
+  //     the preview would leave the archived entry without a pitch snapshot.
   sb.window.localStorage.setItem('td_pitch_guide_shown', '1');
   const entryB = sb.window.atComposeArchiveEntry(JSON.parse(JSON.stringify(draft)), { weather: { current: { temp: 15, wind: 8, rain: 10 } } });
   t.assert(entryB && entryB.pitch && typeof entryB.pitch.score === 'number', 'pitch snapshot forms when the guide was shown (score ' + (entryB && entryB.pitch && entryB.pitch.score) + ')');
-  t.assert(sb.window.localStorage.getItem('td_pitch_guide_shown') === null, 'per-trip marker consumed at archive time');
+  t.assert(sb.window.localStorage.getItem('td_pitch_guide_shown') === '1',
+    'compose alone does NOT consume the marker (the finish preview also composes)');
+
+  // (c) The archive write consumes the per-trip marker, and the archived
+  //     entry keeps the pitch snapshot the preview showed.
+  sb.window.atArchiveCompletedTrip(JSON.parse(JSON.stringify(draft)), { weather: { current: { temp: 15, wind: 8, rain: 10 } } });
+  t.assert(sb.window.localStorage.getItem('td_pitch_guide_shown') === null,
+    'per-trip marker consumed when the trip is archived');
+  var archived = JSON.parse(sb.window.localStorage.getItem('mission_history_logs') || '[]')[0];
+  t.assert(archived && archived.pitch && typeof archived.pitch.score === 'number',
+    'archived entry keeps the pitch snapshot (finished trips show the Pitch card)');
 });
 
 group('atComposeArchiveEntry: hazard advisories + deductions survive into the archive', (t) => {

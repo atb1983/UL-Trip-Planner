@@ -571,7 +571,15 @@ import {
   // separator header per day. Day-tabs act as jump-to anchors that scroll
   // the corresponding day separator into view (user request).
   function _renderAllDaysList(multiDayData) {
-    var keys = Object.keys(multiDayData);
+    // Same rule as the day tabs / mini pager: when the roster has regular
+    // days, a QUICK day must never be stacked in as an extra day — it carries
+    // depart/return rows, so it would read as a row dated outside the trip
+    // range (user report).
+    var allKeys = Object.keys(multiDayData);
+    var hasRegular = allKeys.some(function (k) { return multiDayData[k] && !multiDayData[k].quickTrip; });
+    var keys = hasRegular
+      ? allKeys.filter(function (k) { return multiDayData[k] && !multiDayData[k].quickTrip; })
+      : allKeys;
     var html = '<div class="wtf-events-scroll">';
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
