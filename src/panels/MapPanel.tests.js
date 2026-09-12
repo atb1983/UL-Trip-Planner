@@ -488,6 +488,20 @@ async function runTests() {
   t.assert(/_t\('panel\.savedRoutes\.caching', 'Caching map…'\)/.test(dlSrc)
     && /_t\('panel\.savedRoutes\.cacheUnavailable'/.test(dlSrc),
     'the map cache flow reuses the already-translated saved-routes cache strings');
+  // F10: a download from the Map panel must record WHICH basemap it warmed, so
+  // the Saved Routes badge check (which reads mapCacheTileId) agrees instead of
+  // checking the 'osm' default and reporting a non-OSM download missing.
+  t.assert(/function _persistMapCacheHint/.test(dlSrc)
+    && /updateRouteCacheInfo\(_editRouteId/.test(dlSrc)
+    && /_persistMapCacheHint\(\);/.test(dlSrc),
+    'F10: a successful map download persists the tile hint on the saved route');
+  // F5: never fabricate per-waypoint elevation from the route summary — the
+  // ramp was overwritten real profiles and fed the exports invented data.
+  t.assert(!/wps\[w\.\]?\.elev = w \* stepElev/.test(dlSrc)
+    && !/var stepElev = Math\.round\(elevGain/.test(dlSrc),
+    'F5: no synthetic linear elevation ramp is written into the waypoints');
+  t.assert(/function _updateStatsFromRoute[\s\S]{0,4000}?_evaluateElevationVisibility\(\);\s*\}/.test(dlSrc),
+    'F5: the route-stats path defers to real elevation (evaluate/fetch), never a ramp');
 
   // ── 3f. Rain/radar/sight removed from the map (user request) ──────
   console.log('\n3e. Rain/radar/sight removed from the map');

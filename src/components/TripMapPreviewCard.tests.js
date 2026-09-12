@@ -554,4 +554,9 @@ tester.group('initRouteMap — lazy-loads Leaflet when window.L is absent', (t) 
   win.L = realL;
 });
 
+tester.group('F11: preview map uses the shared basemap', (t) => {
+  t.assert(/window\.mapLeaflet\.createBaseLayer\(window\.L, window\.mapLeaflet\.activeTileId\(\)\)/.test(MODULE_SRC),
+    'the preview map layer comes from the shared tile config (honours the user choice)');
+});
+
 tester.report();

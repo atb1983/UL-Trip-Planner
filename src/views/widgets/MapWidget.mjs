@@ -236,8 +236,13 @@ import { WikiService } from '/js/services/WikiService.mjs';
           keyboard: false
         });
 
-        var tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-        L.tileLayer(tileUrl, { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+        // Honour the user's basemap choice + the shared SW tile whitelist
+        // (F11) instead of a hardcoded CartoDB dark layer.
+        if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
+          window.mapLeaflet.createBaseLayer(L, window.mapLeaflet.activeTileId()).addTo(map);
+        } else {
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        }
 
         var letter = (name && String(name).trim()) ? String(name).charAt(0).toUpperCase() : '📍';
         var markerHtml = '<div class="dash-map-pin" aria-hidden="true">' + _esc(letter) + '</div>';

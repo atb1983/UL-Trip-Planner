@@ -971,22 +971,28 @@
     var wps = route && route.waypoints ? route.waypoints : [];
     if (wps.length < 2) return '';
 
-    // Honest elevation (user request): the profile only renders when EVERY
-    // waypoint carries real elevation data. Waypoints are stored as
-    // { lat, lon, name } with no elev, so the old `: 500` / midpoint
-    // fallbacks drew a fake flat chart on every saved route — the section
-    // is now omitted until real per-waypoint elevation exists.
-    for (var k = 0; k < wps.length; k++) {
-      if (wps[k].elev == null) return '';
+    // Real elevation from ONE shared source (F9): ElevationProfile.extractPoints
+    // is the same reader the route-row sparkline uses — it prefers the ORS
+    // geometry's per-vertex z-values and falls back to per-waypoint `.elev`
+    // (GPX <ele> / KML altitude). The chart renders only when real data exists
+    // — never a fabricated flat profile.
+    var pts = [];
+    if (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.extractPoints === 'function') {
+      try { pts = window.ElevationProfile.extractPoints(route) || []; } catch (_) { pts = []; }
     }
+    if (pts.length < 2) return '';
+    // True when the profile comes from dense ORS geometry rather than the
+    // waypoint list itself (drives how many dots are sensible to draw).
+    var fromGeometry = pts.length !== wps.length;
 
     var VB = { W: 400, H: 90, padX: 24, padY: 14 };
     var chartW = VB.W - VB.padX * 2;
     var chartH = VB.H - VB.padY * 2;
     var minE = Infinity, maxE = -Infinity;
 
-    for (var i = 0; i < wps.length; i++) {
-      var e = wps[i].elev;
+    for (var i = 0; i < pts.length; i++) {
+      var e = pts[i].elev;
       if (e < minE) minE = e;
       if (e > maxE) maxE = e;
     }
@@ -997,9 +1003,9 @@
 
     var pathD = '';
     var areaD = '';
-    for (var j = 0; j < wps.length; j++) {
-      var x = VB.padX + (j / Math.max(1, wps.length - 1)) * chartW;
-      var elev = wps[j].elev;
+    for (var j = 0; j < pts.length; j++) {
+      var x = VB.padX + (j / Math.max(1, pts.length - 1)) * chartW;
+      var elev = pts[j].elev;
       var y = VB.padY + (1 - (elev - minE) / eRange) * chartH;
       if (j === 0) {
         pathD = 'M ' + x.toFixed(1) + ' ' + y.toFixed(1);
@@ -1039,15 +1045,27 @@
       '<path d="' + areaD + '" fill="url(#' + areaId + ')"/>' +
       '<path d="' + pathD + '" fill="none" stroke="url(#' + lineId + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
 
-    // Waypoint dots
-    for (var d = 0; d < wps.length; d++) {
-      var dx = VB.padX + (d / Math.max(1, wps.length - 1)) * chartW;
-      var delev = wps[d].elev;
+    // Waypoint dots — one per waypoint when the profile IS the waypoint list;
+    // for dense ORS geometry only the start/end markers (hundreds of dots would
+    // be noise).
+    var dotIdx = [];
+    if (fromGeometry) {
+      dotIdx = [0, pts.length - 1];
+    } else {
+      for (var d0 = 0; d0 < pts.length; d0++) dotIdx.push(d0);
+    }
+    for (var di = 0; di < dotIdx.length; di++) {
+      var d = dotIdx[di];
+      var dx = VB.padX + (d / Math.max(1, pts.length - 1)) * chartW;
+      var delev = pts[d].elev;
       var dy = VB.padY + (1 - (delev - minE) / eRange) * chartH;
-      var isEndpoint = (d === 0 || d === wps.length - 1);
-      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : (d === wps.length - 1 ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
+      var isStart = (d === 0);
+      var isEnd = (d === pts.length - 1);
+      var isEndpoint = (isStart || isEnd);
+      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (isStart ? 'var(--success, #10b981)' : (isEnd ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
       if (isEndpoint) {
-        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + (d + 1) + '</text>';
+        var dLabel = isStart ? '1' : String(wps.length);
+        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (isStart ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + dLabel + '</text>';
       }
     }
 
@@ -2621,7 +2639,15 @@
     refresh: refresh,
     getContent: getContent,
     getRoutes: getRoutes,
-    saveRoute: saveRoute
+    saveRoute: saveRoute,
+    // Persist the offline-cache hint for a saved route (F10) — the Map panel
+    // warms tiles with its ACTIVE basemap, so it must record which tile it
+    // warmed or the routes list would check the 'osm' default and report it
+    // missing. The hint is metadata only; state still comes from the SW cache.
+    updateRouteCacheInfo: function (id, info) {
+      if (id == null || !info) return;
+      _persistRouteCacheInfo(id, info);
+    }
   };
 
   export { mount, unmount, refresh, getContent, getRoutes, saveRoute };
