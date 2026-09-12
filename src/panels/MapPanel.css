@@ -659,7 +659,7 @@
   display: inline-block; margin-left: 6px; padding: 1px 6px;
   border-radius: 5px; background: linear-gradient(135deg, #9b59b6, #6c5ce7);
   color: #fff; font-size: 8px; font-weight: 900; letter-spacing: 0.5px;
-  line-height: 1.5; vertical-align: 2px; white-space: nowrap;
+  line-height: 1.5; vertical-align: middle; white-space: nowrap;
 }
 
 /* ── Waypoint context menu (⋮ button + popover) ───────────────── */
