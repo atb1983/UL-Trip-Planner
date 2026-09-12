@@ -191,15 +191,37 @@ function _brTripDialerGear() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
-function _brTripDialerDaysLeft(iso) {
-  if (!iso) return null;
+// Departure countdown label. Sub-day aware, mirroring the canonical
+// TripDialerCompanionCard countdown so the pre-bridge fallback never reads
+// "1d left" for a departure that is minutes away.
+function _brDepartureCountdown(iso) {
+  if (!iso) return '—';
   try {
     var ms = Date.parse(iso);
-    if (isNaN(ms)) return null;
+    if (isNaN(ms)) return '—';
     var diff = ms - Date.now();
-    if (diff <= 0) return 0;
-    return Math.max(1, Math.round(diff / 86400000));
-  } catch (_) { return null; }
+    if (diff <= 0) return 'Today';
+    var mins = Math.round(diff / 60000);
+    if (mins < 60) return 'in ' + Math.max(1, mins) + 'm';
+    var hours = Math.floor(mins / 60);
+    if (hours < 24) {
+      var rem = mins % 60;
+      return 'in ' + hours + 'h' + (rem > 0 ? ' ' + rem + 'm' : '');
+    }
+    return Math.round(diff / 86400000) + 'd left';
+  } catch (_) { return '—'; }
+}
+
+// Planned trip window — the canonical AT label when it is loaded (same
+// source the companion card's Window cell uses).
+function _brTripWindowLabel(draft) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
+      var rl = window.atTripRangeLabel(draft);
+      if (rl) return String(rl);
+    }
+  } catch (_) {}
+  return '';
 }
 
 // Trip weather data — mirrors TripDialerWidget.readWeatherData (same service
@@ -391,10 +413,8 @@ function _brTripDialerCompanionHtml(draft) {
   var phase = _brTripDialerPhase();
   var gear = _brTripDialerGear();
   var verdict = _brTripDialerReadiness(draft, gear);
-  var d = _brTripDialerDaysLeft(draft.startDate);
-  var departs = '—';
-  if (d === 0) departs = 'Today';
-  else if (typeof d === 'number') departs = d + 'd left';
+  var departs = _brDepartureCountdown(draft.startDate);
+  var tripWindow = _brTripWindowLabel(draft);
   var gearTxt = gear.total > 0
     ? gear.packed + '/' + gear.total + ' pkd'
     : (phase === 'prep' ? 'Pack checklist' : '—');
@@ -470,6 +490,7 @@ function _brTripDialerCompanionHtml(draft) {
     +   blockerHtml
     +   '<div class="br-tp-grid">'
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
+    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> Window</span><strong class="br-tp-val">' + _brEsc(tripWindow) + '</strong></div>' : '')
     +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + _brEsc(crewTxt) + '</strong></div>' : '')
     +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
@@ -540,7 +561,7 @@ function _brBuildOverview(draft, opts) {
     ? companionRenderer.render(
         (typeof companionRenderer.collect === 'function')
         ? companionRenderer.collect(draft, { isPluginEnabled: _isPluginEnabled })
-        : { draft: draft, phase: _brTripDialerPhase(), gear: _brTripDialerGear(), verdict: _brTripDialerReadiness(draft, _brTripDialerGear()), departs: (function () { var n = _brTripDialerDaysLeft(draft.startDate); return n === 0 ? 'Today' : (typeof n === 'number' ? n + 'd left' : '—'); })(), crewTxt: (function () { var c = _brCrewStats(draft); return c.humans > 1 && c.pets > 0 ? c.humans + ' · ' + c.pets + ' pets' : c.humans > 1 ? String(c.humans) : c.pets > 0 ? c.pets + ' pet' + (c.pets > 1 ? 's' : '') : ''; })(), env: { isPluginEnabled: _isPluginEnabled, weatherData: _brTripWeatherData(draft), peakWind: _brPeakWind(_brTripWeatherData(draft)), emergencyContact: _brEmergencyContact(), hazardsNeedAck: _brHazardsNeedAck() } })
+        : { draft: draft, phase: _brTripDialerPhase(), gear: _brTripDialerGear(), verdict: _brTripDialerReadiness(draft, _brTripDialerGear()), departs: _brDepartureCountdown(draft.startDate), tripWindow: _brTripWindowLabel(draft), crewTxt: (function () { var c = _brCrewStats(draft); return c.humans > 1 && c.pets > 0 ? c.humans + ' · ' + c.pets + ' pets' : c.humans > 1 ? String(c.humans) : c.pets > 0 ? c.pets + ' pet' + (c.pets > 1 ? 's' : '') : ''; })(), env: { isPluginEnabled: _isPluginEnabled, weatherData: _brTripWeatherData(draft), peakWind: _brPeakWind(_brTripWeatherData(draft)), emergencyContact: _brEmergencyContact(), hazardsNeedAck: _brHazardsNeedAck() } })
     : _brTripDialerCompanionHtml(draft));
 
   var routeMapAction = mapOn
