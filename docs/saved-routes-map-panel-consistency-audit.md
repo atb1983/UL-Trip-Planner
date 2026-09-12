@@ -4,6 +4,7 @@
 **Branch audited:** `polishing`
 **Type:** read-only consistency/feature audit (source trace + test runs)
 **Environment caveat:** Windows `core.autocrlf=true` checkout. The repo stores LF; local working copies are CRLF, and `public/` is generated build output (gitignored) that can lag `src/`.
+**Revision:** v3 (same date) — §1–§10 cover the panels/cards/widgets; **§11–§17 add the My Location widget key-requirement trace and the trip router audit (F18–F27)**. Issue status: F1–F17 are implemented in the stacked fix PRs #21 / #22 / #23 (unmerged at the time of writing); F12 and F18–F27 remain open.
 
 ---
 
@@ -248,7 +249,166 @@ npm run check:mirror-pairs
 
 ## 10. Out of scope for this document
 
-- Any code fix for F1–F17 (tracked as follow-up work).
+- Any code fix for F1–F17 or F18–F27 (tracked as follow-up work; F1–F17 landed in the stacked fix PRs).
 - The `customActivityName` / `customIntensity` legacy flat-key namespace migration (repo-wide, pre-existing).
 - God-file decomposition of `MapPanel.mjs` / `SavedRoutesPanel.mjs`.
 - The stale `public/` build output (regenerate with `npm run build`; never edit generated files).
+
+---
+
+# Addendum v3 — My Location widget & the trip router (2026-09-12)
+
+**Trigger:** user report — *"the My Location widget is showing a map but it says that API keys required; when we show other maps (e.g. Set Location) I can see the map preview correctly."* Plus a request to audit the trip router.
+
+**Status of v1/v2 findings at the time of writing:** F1–F4 fixed in PR #21, F5–F7/F9–F11 in PR #22, F8/F13–F17 in PR #23 (all stacked on `polishing`, not yet merged). F12 (uniform segment spacing) remains open and unchanged. The findings below are **new** and **unfixed**.
+
+## 11. Scope
+
+| Surface | File |
+| --- | --- |
+| My Location widget (registry id `DashboardMap`) | `src/views/widgets/MapWidget.mjs` |
+| My Location *expanded* widget (registry id `MapFull`) | `src/views/widgets/MapFullWidget.mjs` |
+| Widget ownership metadata (legacy registry) | `src/views/widgets/WidgetCatalogue.mjs` |
+| Widget ownership metadata (unified gallery registry) | `src/widgets/widget-catalogue.mjs` |
+| Plugin surface contract | `fixtures/plugin-surfaces.json5` |
+| Dashboard slot → widget → plugin wiring | `src/views/DashboardView.mjs` |
+| Key-status seam / demo badge | `src/utils/GlobalCore.html` (`PluginKeyAvailability`) |
+| Missing-key banner | `src/components/ApiKeyWarning.html` |
+| Trip router #1 (route builder, ORS) | `src/panels/MapPanel.mjs` — `_hasOrsKey`, `_attemptCalculate`, `_calculateRoute`, `_scheduleAutoRoute` |
+| Trip router #2 (map modal, ORS) | `src/components/MapView.html` — `hasOrsKey`, `fetchRoute`, `maybeAutoFireRoute`, `drawStraightLineFallback` |
+| Routing config | `src/utils/Config.mjs` (`MAP_CONFIG.routing`) |
+| Server routing adapter | `server/api/providers.routes.mjs` (`/openrouteservice/route`, `/elevation`) |
+
+## 12. Why a working map demands an API key — the trace
+
+1. The dashboard `slot-map` slot mounts the **My Location** widget: `DashboardView.mjs:516` (`data-widget="DashboardMap"`), `:680` (`'slot-map': 'DashboardMap'`).
+2. The **plugin that owns every map surface is `map`**, and it is the ORS-keyed plugin:
+   - `fixtures/plugin-surfaces.json5:528-560` — `id: 'map'`, `tier: 'pro'`, `desc: '… + OpenRouteService foot-hiking routes. Free ORS key required.'`, plus the widget surface `{ slot: 'slot-map', span: 2, label: 'Map Preview' }`.
+   - `DashboardView.mjs:581` (`WIDGET_PLUGIN_MAP['slot-map'] = 'map'`), `:1525` (`PANEL_MAP['DashboardMap'] = 'map'`).
+   - `src/views/widgets/WidgetCatalogue.mjs:162-166` — `DashboardMap` meta carries `pluginId: 'map'`.
+   - `src/utils/GlobalCore.html:614-622` — `PLUGIN_KEYS.map = { keyName: 'openrouteservice' }`; `computeStatus('map')` returns `available:false, demo:true` whenever the ORS key is not configured (`:644`).
+   - `src/components/PluginsManager.html:48-50` — the same mapping, so the dashboard/lobby key surfaces report "OpenRouteService API Key".
+3. **The widget itself needs no key.** `MapWidget.mjs` contains no key, demo or ORS string at all (verified: its only `key` identifiers are a localStorage cache key and event/`data-bind` keys). Its map is Leaflet over the shared tile config — `mapLeaflet.createBaseLayer(L, mapLeaflet.activeTileId())` with a raw-OSM fallback — the same keyless path the Set Location picker uses. Its Wikipedia summary goes through the keyless server proxy; its Unsplash photo through `cachedRpc('searchUnsplash')`, which the server answers with `''` when no key exists (`server/rpc/misc.js:140`).
+4. **The keyed surfaces are the routing surfaces, which are separate components** but are treated as "the map":
+   - `MapPanel` (opened by clicking the My Location widget, `DashboardView.mjs:1525`; by the Active Trip MAP button, `ActiveTripView.mjs:13485-13520`; and by Discovery/Favourites "Create route") renders the ORS demo badge: `MapPanel.mjs:701` `#mp-demo-badge`, title/aria *"OpenRouteService API key required for real routes — showing demo route."*, toggled visible at `:2732-2739`; `_attemptCalculate` (`:2960-2976`) blocks the calculation and opens `DemoDataDialog` (`:2940`).
+   - `MapView.html` route mode (opened by `InsightCard.html:42` and `mapLeaflet.openMap` route callers) draws a dashed straight line and toasts *"Showing straight-line preview. Add an OpenRouteService key…"* (`MapView.html:1398-1406`, `:1411-1416`).
+
+**Conclusion:** the map tiles, markers, elevation profile (Open-Meteo, keyless) and offline cache are all keyless and work; **only the route *line* needs OpenRouteService**. The app nonetheless attaches an ORS-key requirement to the *map* plugin, and therefore to the My Location widget (which is why it shows a map *and* asks for a key), while Set Location — which is not owned by that plugin — never does. That is the user-visible inconsistency, and it is structural rather than a single bad string.
+
+## 13. Keyless vs keyed boundary
+
+| Capability | Provider | Needs a key? | Notes |
+| --- | --- | --- | --- |
+| Base tiles (OSM / OpenTopo / Carto / Esri) | tile CDNs | No | `Config.mjs` `MAP_CONFIG.tiles`; SW tile whitelist |
+| Wikipedia summary | `/providers/wikipedia/summary` | No | server-side proxy, proper UA |
+| Local photo (Unsplash) | `searchUnsplash` RPC | Yes (server) | returns `''` when unset; the widget caches it but **never renders it** |
+| Per-waypoint elevation | `/providers/elevation` (Open-Meteo) | No | also used for the auto-fill elevation step |
+| Route line + real duration/ascent | `/providers/openrouteservice/route` | **Yes** | the only genuinely keyed map capability |
+| Weather map tiles | `/providers/weather-map/tile` | Yes (OpenWeather) | different plugin, correctly labelled |
+
+## 14. Findings (v3)
+
+### High
+
+#### F18 — The My Location widget is owned by the Pro, ORS-keyed `map` plugin even though it needs no key
+Evidence: `WidgetCatalogue.mjs:162-166` + `DashboardView.mjs:581` + `fixtures/plugin-surfaces.json5:528` (Pro tier, "Free ORS key required").
+
+**Impact:**
+- A keyless location card is gated behind a **Pro** plugin: `WidgetRegistry._pluginUnavailable` (`WidgetRegistry.mjs:314-325`) clears the slot when `map` is off, and `widget-persistence._isLocked/_isPluginUnavailable` hide/lock the gallery card.
+- Enabling the widget drags the ORS key demand into the widget's orbit (the plugin's key row, the plugin's demo state), which is exactly the reported "map is showing but it says API keys required".
+- Conversely a paying user who only wants a location card must configure a routing key to satisfy the plugin's messaging.
+
+**Fix shape:** give the keyless map surfaces their own ownership (a base/`system`-owned location widget, or split `map` into `map` (tiles/location, no key) + `map-routing` (ORS, keyed)), and let `slot-map` resolve to the keyless owner. At minimum, `PluginKeyAvailability` must not mark a purely-visual map surface as demo because *routing* is unconfigured.
+
+#### F19 — Two routers for one job, with contradictory missing-key behaviour
+The MapPanel route builder and `MapView.html` route mode both POST `/providers/openrouteservice/route`, both re-implement the key probe (`MapPanel.mjs:2936` `_hasOrsKey` vs `MapView.html:1364` `hasOrsKey` — byte-for-byte equivalent logic), and both format their own error copy.
+
+| Concern | MapPanel router | MapView router | Agree? |
+| --- | --- | --- | --- |
+| Key probe | `__apiKeyStatus.openrouteservice.configured` | same | ✅ |
+| Missing key UX | **blocks**, opens `DemoDataDialog` | **draws a dashed straight line**, info toast | ❌ |
+| Profile | walk/cycle/car/bus → `foot-hiking`/`cycling-regular`/`driving-car` | hardcoded `Config.routing.profile` (`foot-hiking`) | ❌ |
+| Stale-response guard | **none** | `routeRequestId` (`MapView.html:445`, `:1423-1432`) | ❌ |
+| Error surface | key-invalid only, else generic toast | raw `e.message` in the toast | ❌ |
+| Auto-route | debounced `_scheduleAutoRoute` (`:3053-3076`) | fires on open | ⚠️ |
+
+**Impact:** the same missing key produces two different products; a cycling or driving trip opened through `InsightCard`/`MapView` gets a *walking* route; `MapPanel` can paint a stale route (see F23).
+
+### Medium
+
+#### F20 — Three names and two descriptions for one widget
+- `fixtures/plugin-surfaces.json5:546` widget surface label: **"Map Preview"**.
+- `src/views/widgets/WidgetCatalogue.mjs:162-166` (widget that actually mounts): **"My Location"** — *"Compact location info with Wikipedia summary and photo."*
+- `src/widgets/widget-catalogue.mjs:64` + `js/i18n-dict.mjs:3169-3170` (gallery card): **"Map"** — *"Topographic map with planned route, waypoints, and GPX overlay."*
+
+**Impact:** the widget gallery promises a route/waypoint map and the dashboard delivers a location card; search, chips and screen-reader names disagree; the click-through opens the ORS route builder (`PANEL_MAP['DashboardMap'] = 'map'`, `DashboardView.mjs:1525`) — a *third*, different surface.
+
+#### F21 — The `API Keys Required:` banner is unreachable code
+The banner is built by `globalCheckMissingApiKeys` (`ApiKeyWarning.html:34-129`) but its host element `#dashboard-api-warnings` **does not exist anywhere in the source tree** (verified by a repo-wide search), so `:83` `if (!container) return;` always short-circuits. The same is true of the per-plugin auth banner (`globalShowApiKeyWarning`, `:189`).
+
+Related: `PluginKeyAvailability.applyDemoRender` (`GlobalCore.html:668-746`) — the per-card "Demo data" badge for dashboard/pref cards — has **no production caller** (only tests reference it); its only live consumer is `PluginKeyAvailability.refresh()` (`:777-800`) which targets `#map-view-modal`, not the widget.
+
+**Impact:** the missing-key story is inconsistent *between layers*: the banner path is dead, the panel badge path is live, and the widget path has no key messaging at all. Determining "where the app asks for a key" is currently impossible from the code alone — which is why the reported symptom feels arbitrary.
+
+#### F22 — The server caps a route at 50 coordinates; the client silently allows 1 000
+The route schema allows 2–50 points (`providers.routes.mjs:10`), while the import/waypoint cap shared with the panels is `RouteImporter.maxWaypoints` = **1000** (`MapPanel.mjs:2121`, `:2131-2133`).
+
+**Impact:** a 60-waypoint imported route cannot be routed at all. Manual *Calculate* shows the generic `panel.map.routeError` toast ("Could not calculate route."); the debounced auto-route runs with `{ quiet: true }` (`:3073`) and therefore shows **nothing at all** — the map keeps the straight-line estimate with no explanation. Neither message names the 50-point limit.
+
+#### F23 — MapPanel has no stale-response guard (MapView does)
+`_calculateRoute` (`:2995-3050`) writes `_routeFeature`, `_lastNumericStats`, the polyline and the details panel in its `.then()` with no sequence check; `_scheduleAutoRoute` can fire while a manual Calculate is in flight (`:3053-3076`), and the Calculate button is re-enabled while a request is outstanding.
+
+**Impact:** a slower earlier response overwrites a newer one — the drawn line, stats and exported `routeFeature` can belong to the *previous* waypoint set. `MapView.html` solved exactly this with `routeRequestId` (`:445`, `:1423-1432`).
+
+#### F24 — The Active Trip "Route Map" inspector reads draft fields that don't exist
+`MapFullWidget.mjs` (registered `MapFull`; mounted into the AT inspector at `ActiveTripView.mjs:9465` → `#at-insp-map`, included via the AT inspector template at `:1258`) fills its tiles from `draft.distance || draft.tripDistance`, `draft.ascent || draft.tripAscent`, `draft.duration || draft.tripDays` and `draft.region || draft.origin` (`:50-58`). The `td_shell_designer_draft` payload the AT view reads (`js/views/trip-designer/wiring.mjs:74-115`) carries `origin`, `destination`, `activity`, `startDate`, **`durationDays`** and `distance` — and **no `ascent`, `duration`, `tripDays` or `region`**.
+
+**Impact:** the AT "Route Map" inspector renders `--` for Ascent, `--` for Days and `--` for its region badge, and its "Distance" shows the *planned* trip distance rather than the loaded route's real distance. The Days tile can never resolve at all, because the draft's field is `durationDays` (every other consumer reads `draft.durationDays`). That is the same wrong-field class as F2/F3 on a fourth map-labelled surface; the card also hardcodes `' km'` / `' m'` / `' d'` suffixes (`:55-57`), ignoring the `Units` preference (F16 family).
+
+### Low
+
+#### F25 — Error taxonomy collapses at the client
+`providerError` (`providers.routes.mjs:87-95`) distinguishes `PROVIDER_AUTH_FAILED` (502), `PROVIDER_RATE_LIMITED` (429) and `PROVIDER_UNAVAILABLE` (502), and the route handler additionally returns 409 `PROVIDER_KEY_MISSING` all-messages-preserved. `MapPanel` only matches `PROVIDER_AUTH_FAILED` / `'Invalid'` (`:3033-3040`); 429, 409 and 502 all render "Could not calculate route." with no retry/limit guidance. `MapView.html:1432` interpolates the raw server message into a toast.
+
+#### F26 — Router ignores the trip's activity
+Profile selection is transport-mode based only (`MapPanel.mjs:3005-3006`); the trip's `activity` (`hike`/`run`/`cycle`) never reaches the router, and `MapView` cannot even pass a transport mode (it always uses `Config.mjs:302-310` `profile: 'foot-hiking'`). ORS has no trail-running profile, so `run` legitimately maps to `foot-hiking` — but that decision is implicit and undocumented, and a `cycle` activity is walked.
+
+#### F27 — Residual dead code in the fallback path
+- `MapView.html:1398-1406` `drawStraightLineFallback` ends with an empty block (the toast moved to the caller) — harmless but misleading.
+- `MapWidget._fetchUnsplash` (`:179-187`) requests a keyed Unsplash image that `_renderPopulated` never displays (only `wikiSummary` is rendered); the result is cached and discarded. Removing it would make the widget keyless end-to-end.
+- The same widget's expanded card is `MapFullWidget.mjs` (registered `MapFull`), which labels itself **"Route Map"** — a fourth name for the `slot-map` surface (F20, F24).
+
+## 15. Remediation order (v3)
+
+1. **F18** — separate keyless map surfaces from the keyed routing plugin (ownership split or a keyless owner for `slot-map`). This is the root cause of the reported symptom.
+2. **F19, F23** — extract one shared router module (key probe + fetch + sequence guard + fallback policy + profile map) and have both `MapPanel` and `MapView` consume it; pick **one** missing-key behaviour.
+3. **F20, F24, F27** — one name and one description per widget across `fixtures/plugin-surfaces.json5`, both catalogues and the i18n dict; drop the keyed Unsplash call; make the expanded widget unit-aware.
+4. **F21** — either restore the banner host or delete `ApiKeyWarning.html`'s banner path; give the widget an explicit (or explicitly absent) key story.
+5. **F22, F25, F26** — surface the coordinate cap and the provider error class in the UI; thread the trip activity/transport mode into the router.
+6. **F24** — point the AT Route Map inspector at the real route/draft fields (`durationDays`, the saved route's distance/ascent) and make it unit-aware.
+
+## 16. Coverage gaps to add (v3)
+
+- **Ownership contract test** — the My Location widget's owning plugin has no key requirement, and a keyless map surface is never reported demo.
+- **Router parity test** — both routers use the same key probe and the same missing-key behaviour (or only one router exists).
+- **Stale-response test** — an out-of-order route response must not overwrite the newer route/stats.
+- **Over-cap route test** — >50 coordinates produces an explicit, localizable message (and the quiet auto-route does not fail silently).
+- **One-name-per-widget test** — fixtures label, legacy registry label, gallery label and i18n key agree for `slot-map`.
+- **Widget keyless test** — `MapWidget.mjs` performs no keyed request (guards F27).
+- **AT Route Map inspector test** — the four tiles resolve from the draft/route fields (guards F24).
+
+## 17. Verification commands (v3 additions)
+
+```bash
+node src/views/widgets/MapWidget.tests.js
+node src/views/widgets/WidgetRegistry.tests.js
+node src/widgets/retired-dashboard-widgets.tests.js
+node src/widgets/ids.tests.js
+node server/api/providers.routes.tests.js
+node scripts/audit-api-key-boundary.tests.js
+node scripts/audit-server-routes.tests.js
+npm run audit:window-namespace
+npm run audit:uikit
+```
+
+**Baseline:** these suites pass today; nothing above is covered by them. `MapWidget.tests.js` and `WidgetRegistry.tests.js` assert mount/unmount/lifecycle, not ownership or key behaviour.
