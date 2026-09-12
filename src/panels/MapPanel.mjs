@@ -1027,7 +1027,19 @@
       // a type set; otherwise fall back to the numbered badge. Tooltip shows
       // the order number + the type label when set.
       var ptInfo = _pointTypeInfo(wp);
-      var markerTip = ptInfo ? (markerNum + ' · ' + ptInfo.label) : null;
+      var wpLabel = wp.name || (isFirstWp ? 'Start' : (isLastWp ? 'Destination' : ('Waypoint ' + markerNum)));
+      var tipParts = [wpLabel];
+      if (ptInfo) tipParts.push('Type: ' + ptInfo.label);
+      tipParts.push(wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5));
+      if (typeof wp.elev === 'number') {
+        if (w > 0 && typeof visible[w - 1].elev === 'number') {
+          var _delta = wp.elev - visible[w - 1].elev;
+          tipParts.push(Math.round(wp.elev) + ' m (' + (_delta >= 0 ? '+' : '') + Math.round(_delta) + ' m)');
+        } else {
+          tipParts.push(Math.round(wp.elev) + ' m');
+        }
+      }
+      var markerTip = tipParts.join('<br>');
       // The FIRST and LAST waypoints carry their role emojis (⛳ start, 🏁
       // destination) like the sidebar rows do — the role wins over the
       // point-type icon so the route's ends stay instantly recognizable
