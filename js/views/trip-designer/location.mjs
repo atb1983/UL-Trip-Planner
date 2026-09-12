@@ -672,18 +672,27 @@ globalThis.tdSeedInlineDetailPicker = function tdSeedInlineDetailPicker(canvasEl
 globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(card, state) {
   var row = card.querySelector('#td-env-loc-row');
   if (!row) return;
+  var chips = card.querySelector('#td-env-loc-chips');
+  var locRow = card.querySelector('.td-env-loc-row-inner');
+  // Every path that has no location choice must CLEAR the chip list, not just
+  // hide it. The labels live only in this DOM, so a hidden-but-populated list
+  // keeps the removed route's locations alive and flashes them back the next
+  // time the row is shown (user report: after removing a loaded route the
+  // conditions card still listed the route's locations).
+  var clearChips = function () {
+    if (chips) { chips.innerHTML = ''; chips.hidden = true; }
+    if (locRow) locRow.hidden = true;
+  };
   // The row is the merged freshness + location bar — its visibility is
   // owned by tdEnvRenderFreshness (the status text must show even when
   // there is no location choice, and the "Waiting for a start date"
   // guidance now lives INSIDE the bar). Without origin/start date there
-  // is nothing to choose yet — leave the bar visible and render nothing.
-  if (!state.origin || !state.startDate) return;
+  // is nothing to choose yet — leave the bar visible and render no chips.
+  if (!state.origin || !state.startDate) { clearChips(); return; }
   // This function only manages the dropdown
   // + refresh inside it.
   var opts = tdEnvLocOptions(state);
-  if (!opts.length) { return; }
-  var chips = card.querySelector('#td-env-loc-chips');
-  var locRow = card.querySelector('.td-env-loc-row-inner');
+  if (!opts.length) { clearChips(); return; }
   var selected = tdEnvSelectedLocKey(state);
   // Self-heal a stale selection: the persisted key can point at a field
   // that was cleared since (destination removed in the Where section,
@@ -706,9 +715,11 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
   // live weather only). The chip row is what hides without a location
   // choice — the card itself stays visible so the freshness text always
   // renders.
-  if (locRow) locRow.hidden = !hasChoice;
-  if (chips) chips.hidden = !hasChoice;
-  if (!hasChoice) return;
+  if (!hasChoice) { clearChips(); return; }
+  // A choice exists: re-show the row. clearChips() hides it, so a route that
+  // is removed and then re-applied must flip it back on.
+  if (locRow) locRow.hidden = false;
+  if (chips) chips.hidden = false;
   if (chips) {
     // Route-order chips (user request): Start → waypoints → Destination.
     // tdEnvLocOptions lists origin/destination/waypoints; reorder so the
