@@ -90,6 +90,22 @@
    *  days and is a different quantity. Delegates to the shared
    *  RouteUiHelpers.fmtDuration when present so the card reads exactly like
    *  the panels/exporter, with a local fallback for early boot / tests. */
+  /** Distance in the user's unit system (km/m or mi/ft), matching the panels. */
+  function formatDistanceKm(km) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+      try { return window.Units.formatDistance(km, { inKm: true }); } catch (_) { /* fall through */ }
+    }
+    return (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km');
+  }
+
+  /** Elevation in the user's unit system, matching the panels. */
+  function formatElevationM(metres) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
+      try { return window.Units.formatElevation(metres); } catch (_) { /* fall through */ }
+    }
+    return Math.round(metres) + ' m';
+  }
+
   function formatRouteDuration(totalSec) {
     if (typeof totalSec !== 'number' || !isFinite(totalSec) || totalSec <= 0) return '';
     if (typeof window !== 'undefined' && window.RouteUiHelpers
@@ -216,10 +232,10 @@
       if (tappable) {
         mapArea.setAttribute('role', 'button');
         mapArea.setAttribute('tabindex', '0');
-        mapArea.setAttribute('aria-label', 'Open map fullscreen');
+        mapArea.setAttribute('aria-label', resolveText('designer.canvas.map.expand', 'Open map fullscreen'));
       } else {
         mapArea.setAttribute('role', 'img');
-        mapArea.setAttribute('aria-label', 'Map preview placeholder');
+        mapArea.setAttribute('aria-label', resolveText('designer.canvas.map.placeholder', 'Map preview placeholder'));
         mapArea.removeAttribute('tabindex');
       }
     }
@@ -307,15 +323,17 @@
     if (RU && typeof RU.computeRouteStats === 'function') {
       try { st = RU.computeRouteStats(route); } catch (_) { st = null; }
     }
-    var distTxt = ((st && typeof st.dist === 'number' && !isNaN(st.dist)) ? st.dist
-      : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0)).toFixed(1) + ' km';
-    var ascentTxt = (st && typeof st.ascent === 'number' && !isNaN(st.ascent))
-      ? (st.ascent > 0 ? st.ascent + ' m' : '—')
-      : (((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) > 0
-        ? route.ascent + ' m' : '—');
-    var descentTxt = (st && typeof st.descent === 'number' && !isNaN(st.descent) && st.descent > 0)
-      ? st.descent + ' m'
-      : '—';
+    // F16: honour the user's unit preference (the panels do) and fall back to
+    // route.descent for descent, mirroring dist/ascent.
+    var distKm = (st && typeof st.dist === 'number' && !isNaN(st.dist)) ? st.dist
+      : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0);
+    var distTxt = formatDistanceKm(distKm);
+    var ascentM = (st && typeof st.ascent === 'number' && !isNaN(st.ascent)) ? st.ascent
+      : ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0);
+    var ascentTxt = ascentM > 0 ? formatElevationM(ascentM) : '—';
+    var descentM = (st && typeof st.descent === 'number' && !isNaN(st.descent)) ? st.descent
+      : ((typeof route.descent === 'number' && !isNaN(route.descent)) ? route.descent : 0);
+    var descentTxt = descentM > 0 ? formatElevationM(descentM) : '—';
     var durTxt = (typeof route.duration === 'number' && route.duration > 0) ? formatRouteDuration(route.duration) : '—';
     var startLabel = wps.length ? waypointLabel(wps[0]) : '';
     var endLabel = wps.length >= 2 ? waypointLabel(wps[wps.length - 1]) : '';

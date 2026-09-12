@@ -62,6 +62,8 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
   var _fmtRouteDist = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtRouteDist) || function (km) {
+    km = Number(km);
+    if (!isFinite(km)) return '--';
     if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
       return window.Units.formatDistance(km, { inKm: true });
     }
@@ -2182,7 +2184,9 @@
           duration: Math.round(f.durMin * 60),
           ascent: f.ascent || 0,
           waypoints: f.wps,
-          transportMode: 'walk'
+          // F8: keep the activity's transport profile (walk/cycle) instead of
+          // stamping every import as a walk.
+          transportMode: f.transportMode || 'walk'
         });
         f.routeId = route ? route.id : null;
         _toast('📥 ' + _esc(f.name) + ' — ' + f.wps.length +
@@ -2540,6 +2544,10 @@
     // mounted panel.
     if (_importFlow && typeof _importFlow.close === 'function') { _importFlow.close(); }
     _importFlow = null;
+    // F14: the activity picker is appended to <body> and otherwise only closes
+    // on outside-click/Escape/selection — close it explicitly so it can't stay
+    // on screen after the panel unmounts.
+    _closeActivityPicker();
     _dragDepth = 0;
     _slotEl = null;
   }
@@ -2614,7 +2622,8 @@
       h += '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;display:flex;align-items:center;gap:6px;">' +
         '<span>' + (ACTIVITY_EMOJI[r.activity] || '📍') + '</span>' +
         '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(r.name) + '</span>' +
-        '<span style="color:var(--text-tertiary,#64748b);font-size:9px;">' + (r.distance || 0).toFixed(1) + ' km</span>' +
+        // F17: Number() so an imported string distance can never throw here.
+        '<span style="color:var(--text-tertiary,#64748b);font-size:9px;">' + (Number(r.distance) || 0).toFixed(1) + ' km</span>' +
         '</div>';
     }
     h += '</div></div>';

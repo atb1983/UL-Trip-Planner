@@ -211,6 +211,33 @@ function syncFileReader(loadFn) {
     t.equal(flow.ascent, 0, 'no elevation in the file → no fabricated ascent');
   });
 
+  // F8 — the duration must follow the chosen activity's pace, not a fixed
+  // walking speed, and the transport profile must ride along for the save.
+  await group('route-importer.mjs: duration follows the activity pace', (t) => {
+    const gpx = gpxParserStub();
+    const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });
+    const { importer } = loadImporter({
+      routeUiHelpers: {
+        haversineKm: () => 1, fmtRouteDist: (k) => String(k), fmtRouteElev: (m) => String(m),
+        esc: (s) => String(s), t: (k, fb) => fb || k, toast: function () {},
+        transportForActivity: (a) => (a === 'cycling' ? 'cycle' : 'walk'),
+        baseKphForActivity: (a) => (a === 'cycling' ? 15 : 4.5)
+      },
+      gpxParser: gpx,
+      FileReader: FileReader,
+      localStorage: { getItem: function () { return null; } }
+    });
+    const flow = importer.startWithFile({ name: 'ride.gpx', size: 100 }, { showActivity: true });
+    t.equal(flow.transportMode, 'walk', 'the default activity maps to the walk profile');
+    t.equal(Math.round(flow.durMin), Math.round((2 / 4.5) * 60),
+      'duration uses the activity pace (2 km @ 4.5 km/h)');
+    assert(t, /flow\.transportMode = _transportForActivity\(flow\.activity\)/.test(SRC)
+      && /flow\.durMin = _estimateDurMin\(km, flow\.activity\)/.test(SRC),
+      'parse records the activity transport + pace-based duration');
+    assert(t, /f\.activity = val;[\s\S]{0,200}?f\.transportMode = _transportForActivity\(val\);\s*f\.durMin = _estimateDurMin\(f\.km, val\);/.test(SRC),
+      'picking another activity recomputes transport + duration (not just the pill)');
+  });
+
   await group('route-importer.mjs: empty parse lands on the error stage', (t) => {
     const emptyParser = { parse: function () { return { waypoints: [], total: 0 }; } };
     const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });

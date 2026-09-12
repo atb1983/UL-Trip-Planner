@@ -55,9 +55,17 @@ function buildMockSlot() {
     _leafletMap: null,
     // Root-level DOM hooks the widget uses when it marks the populated card
     // clickable (setAttribute/classList/addEventListener on the slot itself).
-    setAttribute() {},
-    getAttribute() { return null; },
-    classList: { add() {}, remove() {}, contains() { return false; } },
+    // Stateful so the F15 empty-remount test can observe the reset.
+    _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return (k in this._attrs) ? this._attrs[k] : null; },
+    removeAttribute(k) { delete this._attrs[k]; },
+    classList: {
+      _set: {},
+      add(c) { this._set[c] = true; },
+      remove(c) { delete this._set[c]; },
+      contains(c) { return !!this._set[c]; }
+    },
     addEventListener() {},
     removeEventListener() {},
     get innerHTML() { return this._innerHTML; },
@@ -274,6 +282,32 @@ async function runTests() {
     sb.sandbox.window.mountMapWidget(slot, { draft: {} });
     t.assert(slot._innerHTML.indexOf('dashboard-map-widget') !== -1, 'card still renders');
     t.assert(slot._innerHTML.indexOf('No location set') !== -1 || slot._innerHTML.indexOf('My Location') !== -1, 'shows fallback');
+  });
+
+  // F15 — a re-mount into the EMPTY state must drop the populated branch's
+  // button affordances, or the widget keeps announcing as a button.
+  await tester.group('F15: empty re-mount clears the populated a11y affordances', (t) => {
+    const sb = buildSandbox({ home: { lat: 40, lon: -3, name: 'Base Camp' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountMapWidget(slot, {});
+    t.assert(slot.getAttribute('role') === 'button' && slot.getAttribute('tabindex') === '0'
+      && slot.classList.contains('dash-map-widget--clickable'),
+      'populated mount marks the slot as an interactive button');
+    // No home base now → same slot re-mounts into the empty state.
+    sb.sandbox.window.globalLocationStore.getHomeLocationFlat = function () { return null; };
+    sb.sandbox.window.mountMapWidget(slot, {});
+    t.assert(slot.getAttribute('role') === null && slot.getAttribute('tabindex') === null
+      && !slot.classList.contains('dash-map-widget--clickable'),
+      'empty re-mount clears role/tabindex/clickable (no stale button announcement)');
+  });
+
+  // F13 — dynamic widget status text goes through the i18n dict.
+  await tester.group('F13: dynamic location status is localized', (t) => {
+    t.assert(/_wtext\('widget\.map\.loadingLocation'/.test(mjsSrc),
+      'loading status resolves widget.map.loadingLocation');
+    t.assert(/_wtext\('widget\.map\.locationError'/.test(mjsSrc),
+      'error status resolves widget.map.locationError');
   });
 
   // F11 — the mini-map must honour the user's basemap and stay inside the

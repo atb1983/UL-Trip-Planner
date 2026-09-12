@@ -282,7 +282,7 @@ import { WikiService } from '/js/services/WikiService.mjs';
     var summaryEl = slotEl.querySelector('[data-bind="map-summary"]');
     if (summaryEl) {
       if (loading) {
-        summaryEl.textContent = 'Loading location info…';
+        summaryEl.textContent = _wtext('widget.map.loadingLocation', 'Loading location info…');
       } else if (error) {
         summaryEl.textContent = error;
       } else if (cache && cache.wikiSummary) {
@@ -334,6 +334,17 @@ import { WikiService } from '/js/services/WikiService.mjs';
     } catch (_) { /* best-effort */ }
   }
 
+  // Dynamic i18n (data-i18n only covers static markup): resolve the same flat
+  // dict the shell walker uses, so runtime status text is translated too (F13).
+  function _wtext(key, fallback) {
+    if (typeof window === 'undefined' || !window.i18nDict) return fallback;
+    try {
+      var locale = window.__shellLocale || 'en';
+      var entry = window.i18nDict[key];
+      return (entry && (entry[locale] || entry.en)) || fallback;
+    } catch (_) { return fallback; }
+  }
+
   // ── Mount ────────────────────────────────────────────────────
 
   function mountMapWidget(slotEl, props) {
@@ -347,6 +358,18 @@ import { WikiService } from '/js/services/WikiService.mjs';
 
     if (!coords || !name) {
       slotEl.innerHTML = EMPTY_TEMPLATE;
+      // F15: clear the populated branch's interactive affordances — without
+      // this a re-mount into the empty state still announces as a button.
+      // (_dashMapOpenHomeWired stays true so the delegated listeners are never
+      // double-bound; they are no-ops in the empty state.)
+      if (typeof slotEl.removeAttribute === 'function') {
+        slotEl.removeAttribute('role');
+        slotEl.removeAttribute('tabindex');
+        slotEl.removeAttribute('aria-label');
+      }
+      if (slotEl.classList && typeof slotEl.classList.remove === 'function') {
+        slotEl.classList.remove('dash-map-widget--clickable');
+      }
       var setBtn = slotEl.querySelector('#dash-map-set-btn');
       if (setBtn && typeof window.globalShowPanel === 'function') {
         setBtn.addEventListener('click', function () {
@@ -376,7 +399,7 @@ import { WikiService } from '/js/services/WikiService.mjs';
         .catch(function () {
           if (!slotEl || !slotEl.parentNode) return;
           if (slotEl._dashMapFetchId !== thisFetch) return;
-          _renderPopulated(slotEl, name, lat, lon, cache, false, 'Could not load location info.');
+          _renderPopulated(slotEl, name, lat, lon, cache, false, _wtext('widget.map.locationError', 'Could not load location info.'));
         });
     }
   }

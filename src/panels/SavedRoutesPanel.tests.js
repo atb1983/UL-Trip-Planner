@@ -971,6 +971,16 @@ async function runTests() {
       'import persists duration in SECONDS (durMin minutes × 60), matching the _fmtDuration contract');
     t.assert(/\/\/ SECONDS, not minutes/.test(mjsSrc),
       'unit note documents the seconds contract at the persistence site');
+    // F8: the saved route keeps the activity's transport profile instead of a
+    // blanket 'walk' for every import.
+    t.assert(/transportMode: f\.transportMode \|\| 'walk'/.test(mjsSrc),
+      'F8: the import persists the activity transport profile (walk/cycle)');
+    // F17: Number() guard so an imported string distance can never throw.
+    t.assert(/\(Number\(r\.distance\) \|\| 0\)\.toFixed\(1\)/.test(mjsSrc),
+      'F17: getContent guards a string distance with Number()');
+    // F14: the body-appended activity picker is closed on unmount.
+    t.assert(/function unmount\(\) \{[\s\S]*?_closeActivityPicker\(\)/.test(mjsSrc),
+      'F14: unmount closes the floating activity picker (no stale overlay)');
     t.assert(/maxSize/.test(importerSrc) && /gpxTooLarge/.test(importerSrc),
       'import size guard + oversized toast wiring live in the shared importer');
     // Guided overlay flow: preview (pre-import summary), progress bar, done

@@ -29,7 +29,8 @@
  *   RouteImporter.start(opts)                — pick a file, then startWithFile
  *   RouteImporter.startWithFile(file, opts)  — full guided flow for a File
  *   Returns the flow object: { stage, name, wps, totalWps, truncatedTo, km,
- *     durMin, ascent, activity, customName, render(container), close() }
+ *     durMin, ascent, activity, transportMode, customName,
+ *     render(container), close() }
  *
  * opts:
  *   { container,       // element to mount the overlay into (positioned ancestor)
@@ -67,6 +68,24 @@
     if (typeof UH.t === 'function') return UH.t(key, fallback);
     return fallback || key;
   }
+  // Activity → transport-mode + base pace (F8). Sourced from the shared
+  // RouteUiHelpers bridge so import, panel save and estimates all agree; local
+  // fallbacks keep headless tests working.
+  function _transportForActivity(act) {
+    if (typeof UH.transportForActivity === 'function') return UH.transportForActivity(act);
+    return act === 'cycling' ? 'cycle' : 'walk';
+  }
+  function _baseKphForActivity(act) {
+    if (typeof UH.baseKphForActivity === 'function') return UH.baseKphForActivity(act, 4.5);
+    return 4.5;
+  }
+  // Estimated duration (minutes) at the activity's own pace — never a
+  // hardcoded walking speed, so a cycling import doesn't get walking time.
+  function _estimateDurMin(km, act) {
+    if (!(km > 0)) return 0;
+    return (km / _baseKphForActivity(act)) * 60;
+  }
+
   function _toast(msg, type) {
     if (typeof UH.toast === 'function') { UH.toast(msg, type); return; }
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
@@ -432,12 +451,11 @@
           if (f.stage !== 'preview') return;
           var val = btn.getAttribute('data-import-activity');
           f.activity = val;
-          var all = container.querySelectorAll('[data-import-activity]');
-          for (var x = 0; x < all.length; x++) {
-            var on = all[x].getAttribute('data-import-activity') === val;
-            all[x].classList.toggle('active', on);
-            all[x].setAttribute('aria-checked', on ? 'true' : 'false');
-          }
+          // Recompute the pace-derived summary too (F8) — picking Cycling must
+          // change the review's duration, not just the pill state.
+          f.transportMode = _transportForActivity(val);
+          f.durMin = _estimateDurMin(f.km, val);
+          _renderOverlay(f, container);
         });
       })(actOpts[a]);
     }
@@ -702,9 +720,12 @@
       flow.name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
       flow.wps = wps;
       flow.km = km;
-      flow.durMin = (km / 4.5) * 60; // walking pace
       flow.ascent = ascent;
       flow.activity = opts.showActivity === false ? (opts.defaultActivity || 'hiking') : _activityDefault();
+      // F8: duration follows the chosen activity's pace, and the transport
+      // profile is recorded so the saved route remembers how it was routed.
+      flow.transportMode = _transportForActivity(flow.activity);
+      flow.durMin = _estimateDurMin(km, flow.activity);
       flow.customName = String((typeof localStorage !== 'undefined' && localStorage.getItem('customActivityName')) || '').trim() || null;
       flow.stage = 'preview';
       _renderOverlay(flow, container);
@@ -765,6 +786,7 @@
     var flow = _newFlow(opts);
     flow.stage = 'pick';
     flow.activity = 'hiking';
+    flow.transportMode = _transportForActivity('hiking');
     var container = opts.container || null;
     if (container) _renderOverlay(flow, container);
     return flow;
