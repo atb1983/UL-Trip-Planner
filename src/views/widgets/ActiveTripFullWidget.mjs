@@ -494,6 +494,7 @@ function _injectActiveTripStyles() {
     + '.atf-cond-temp.freezing, .atf-cond-feel.freezing { color:#93c5fd; }' +
     '.atf-cond-copy { font-size:11.5px; color:var(--text-secondary, #94a3b8); font-weight:700; }' +
     '.atf-cond-day { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary, #64748b); white-space:nowrap; }' +
+    '.atf-cond-head-right { display:flex; align-items:center; gap:8px; margin-left:auto; }' +
     '.atf-cond-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; }' +
     '.atf-cond-cell { background:rgba(8, 14, 28, 0.5); border:1px solid rgba(255, 255, 255, 0.07); border-radius:8px; padding:7px 4px; text-align:center; min-width:0; }' +
     '.atf-cond-cell .lbl { font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary, #64748b); }' +
@@ -1161,10 +1162,16 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
     else if (recap) { titleKey = 'widget.activeTrip.conditions.recapTitle'; titleFb = 'Trip-Day Conditions'; }
     else { titleKey = 'widget.activeTrip.conditions.title'; titleFb = 'Conditions'; }
     var headIco = recap ? '📋' : '🌤️';
-    var html = '<div class="atf-card" style="--atf-acc:#38bdf8;">'
+    var html =    '<div class="atf-card" data-atf-card="conditions" style="--atf-acc:#38bdf8;">'
       + '<div class="atf-card-head">'
         + '<span class="atf-card-title"><span class="atf-chip">' + headIco + '</span> ' + _esc(_t(titleKey, titleFb)) + '</span>'
-        + '<span class="atf-cond-day">' + _esc(recap ? _t('widget.activeTrip.conditions.recapDay', 'Trip day') : _atfDayLabel(dayMs)) + '</span>'
+        // Day label + the canonical ▾/▸ collapse toggle (same control the
+        // Briefing companion card uses) grouped on the right so the head
+        // stays a clean two-part row.
+        + '<span class="atf-cond-head-right">'
+          + '<span class="atf-cond-day">' + _esc(recap ? _t('widget.activeTrip.conditions.recapDay', 'Trip day') : _atfDayLabel(dayMs)) + '</span>'
+          + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
+        + '</span>'
       + '</div>';
     // Live + pre-deploy show the current reading as the hero; the
     // completed recap leads with the day summary instead (no "now" after
@@ -1405,6 +1412,54 @@ function _wireCompanionCard(slotEl) {
       card.addEventListener('keydown', activate);
     }
   } catch (_) { /* best-effort */ }
+}
+
+// Canonical ▾/▸ collapse for the Active-Trip summary cards (Trip Status,
+// Conditions). Same .br-card-toggle contract the Briefing companion card
+// uses: hides every card child except the head and persists the state under a
+// per-card key (missing key = expanded).
+function _wireAtfCardToggle(slotEl, cardSel, key) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var card = slotEl.querySelector(cardSel);
+    var btn = card && typeof card.querySelector === 'function' ? card.querySelector('.br-card-toggle') : null;
+    if (!card || !btn) return;
+    var expanded = true;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var stored = window.localStorage.getItem(key);
+        if (stored !== null) expanded = stored !== '0';
+      }
+    } catch (_) {}
+    var apply = function (exp) {
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
+      btn.textContent = exp ? '▾' : '▸';
+      var children = card.children;
+      for (var i = 0; i < children.length; i++) {
+        var cl = children[i].classList;
+        if (cl && (cl.contains('atf-card-head') || cl.contains('br-card-sep'))) continue;
+        if (children[i].style) children[i].style.display = exp ? '' : 'none';
+      }
+    };
+    apply(expanded);
+    if (typeof btn.addEventListener === 'function') {
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        expanded = !expanded;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(key, expanded ? '1' : '0');
+          }
+        } catch (_) { /* storage unavailable — state still applies in-memory */ }
+        apply(expanded);
+      });
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+function _wireAtfCardToggles(slotEl) {
+  _wireAtfCardToggle(slotEl, '[data-atf-card="status"]', 'td_atf_status_card_expanded');
+  _wireAtfCardToggle(slotEl, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
 }
 
 // ── Mount Function ─────────────────────────────────────────────────────────
@@ -1666,9 +1721,12 @@ function mountActiveTripFull(slotEl, props) {
     return '<span class="atf-status-chip">' + _esc(c) + '</span>';
   }).join('');
   var statusCardHtml =
-    '<div class="atf-card" style="--atf-acc:#06b6d4;">' +
+    '<div class="atf-card" data-atf-card="status" style="--atf-acc:#06b6d4;">' +
       '<div class="atf-card-head">' +
         '<span class="atf-card-title"><span class="atf-chip">🧭</span> ' + _t('widget.activeTrip.status.title', 'Trip Status') + '</span>' +
+        // Canonical ▾/▸ collapse toggle (same control + contract as the
+        // Briefing companion card).
+        '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>' +
       '</div>' +
       '<div class="atf-status-hero">' +
         '<div class="atf-status-big" id="atf-status-big">' + _esc(statusBig) + '</div>' +
@@ -2237,6 +2295,8 @@ function mountActiveTripFull(slotEl, props) {
 
   // Trip Dialer companion card: collapse toggle + open-the-dialer tap.
   _wireCompanionCard(slotEl);
+  // Trip Status + Conditions cards: canonical ▾/▸ collapse (persisted).
+  _wireAtfCardToggles(slotEl);
 
   // ── Wiring Interactions ──────────────────────────────────────────────────
 
@@ -2994,6 +3054,9 @@ function mountActiveTripFull(slotEl, props) {
           if (!condSlot || typeof condSlot.innerHTML === 'undefined') return;
           var fresh = _atfConditionsCardHtml(draft, _getWeather(), state, originLabel);
           condSlot.innerHTML = fresh || '';
+          // The re-rendered card needs its collapse toggle rewired (and the
+          // persisted collapsed state re-applied) — innerHTML drops listeners.
+          _wireAtfCardToggle(condSlot, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
         } catch (_) { /* best-effort — a failed re-render never breaks the panel */ }
       };
       window.addEventListener('weather:updated', wxListener);
