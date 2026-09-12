@@ -10598,6 +10598,43 @@ async function runTests() {
     const risks = w.tdEnvDeriveRisks(st, null).map((r) => r.label).join('|');
     t.assert(risks.indexOf('on the route') !== -1,
       'envelope risks: trip-wide hazards appear on the route (got ' + risks + ')');
+
+    // Beyond-horizon (S3): a trip past the provider horizon falls back to
+    // seasonal normals — labelled as normals, never dressed up as a forecast.
+    const nrm = w.tdTripEnvelopeSeasonalNormals(st, samples);
+    t.assert(nrm && nrm.basis === 'normals' && nrm.lo < nrm.hi,
+      'envelope normals: seasonal fallback with a real range (got ' + JSON.stringify(nrm && { lo: nrm.lo, hi: nrm.hi }) + ')');
+    t.assert(nrm.samples === 0 && nrm.outOfRange === samples.length,
+      'envelope normals: nothing claimed as forecast (got samples=' + nrm.samples + ')');
+    t.assert(w.tdTripEnvelopeResolve(null, nrm).basis === 'normals',
+      'envelope resolve: no in-range samples → normals');
+    t.assert(w.tdTripEnvelopeResolve({ samples: 2, outOfRange: 1 }, nrm).basis === 'mixed',
+      'envelope resolve: partial coverage → mixed');
+    t.assert(w.tdTripEnvelopeResolve({ samples: 2, outOfRange: 0 }, nrm).basis === 'forecast',
+      'envelope resolve: full coverage → forecast');
+    sb.sandbox.window.__tdTripEnvelope = nrm;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(list && list.textContent.indexOf('Seasonal normals') !== -1,
+      'envelope card: far-out trip shows seasonal normals, not a fabricated forecast (got "' + (list && list.textContent) + '")');
+
+    // Check-in re-anchor: the samples already walked are dropped, and the
+    // remaining envelope covers only what is left.
+    const geoEnv = w.tdTripEnvelopeAggregate([
+      { lat: 54.45, lon: -3.05, dayIndex: 0, reading: { low: 2, high: 10, wind: 20, rain: 5 } },
+      { lat: 54.50, lon: -3.07, dayIndex: 1, reading: { low: 12, high: 22, wind: 30, rain: 40 } },
+      { lat: 54.60, lon: -3.05, dayIndex: 2, reading: { low: 8, high: 18, wind: 55, rain: 10 } },
+    ]);
+    const reanchored = w.tdTripEnvelopeRemaining(geoEnv, [
+      { lat: 54.50, lon: -3.07, timestamp: 1 },
+    ]);
+    t.assert(reanchored && reanchored.reanchored === true && reanchored.dropped === 2,
+      'envelope re-anchor: check-in drops the samples already walked (got dropped=' + (reanchored && reanchored.dropped) + ')');
+    t.assert(reanchored.lo === 8 && reanchored.hi === 18,
+      'envelope re-anchor: remaining range spans only what is left (got ' + reanchored.lo + '–' + reanchored.hi + ')');
+    t.assert(reanchored.wind === 55,
+      'envelope re-anchor: peak wind from the remaining route (got ' + reanchored.wind + ')');
+    t.assert(w.tdTripEnvelopeRemaining(geoEnv, []).dropped === undefined,
+      'envelope re-anchor: no geo check-ins → envelope untouched (never re-anchor on a guess)');
   });
 
   return tester.report();

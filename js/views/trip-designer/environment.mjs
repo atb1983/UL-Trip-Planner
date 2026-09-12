@@ -199,7 +199,9 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
   var list = card.querySelector('#td-env-envelope-list');
   if (!row || !list) return;
   var env = (typeof window !== 'undefined') ? window.__tdTripEnvelope : null;
-  if (!env || !(env.samples > 0)) {
+  // Show when there are real readings OR an honest normals fallback. A
+  // completed trip (checked in at the last sample) still renders its label.
+  if (!env || (!(env.samples > 0) && env.basis !== 'normals' && env.basis !== 'complete')) {
     row.hidden = true;
     list.textContent = '';
     return;
@@ -214,10 +216,12 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
     sum.tempText,
     '\uD83D\uDCA8 ' + sum.windText
   ];
+  if (sum.basis !== 'forecast') parts.splice(1, 0, sum.basisLabel);
+  if (sum.reanchored) parts.push('\uD83D\uDCCD ' + sum.reanchoredLabel);
   var haz = (sum.hazards || []).map(function (h) { return h.icon + ' ' + h.label; });
   var text = parts.join(' \u00B7 ');
   if (haz.length) text += ' \u00B7 ' + haz.join(' \u00B7 ');
-  if (sum.outOfRange > 0) {
+  if (sum.outOfRange > 0 && sum.basis !== 'complete') {
     text += ' \u00B7 ' + t('designer.env.envelope.outOfRange', '{n} beyond forecast')
       .replace('{n}', String(sum.outOfRange));
   }
@@ -249,6 +253,26 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
     }
     window.__tdTripEnvelopeKey = sig;
     window.__tdTripEnvelopePending = true;
+  }
+  // Whole trip past the forecast horizon (S3): no fetch can answer, so fall
+  // back to seasonal normals — labelled as normals, never as a forecast.
+  // Skipping the call keeps a far-out trip free and avoids extending the last
+  // known day (which would be a fabrication).
+  var _startMs = Date.parse(state.startDate || '');
+  var _leadDays = isFinite(_startMs) ? Math.floor((_startMs - Date.now()) / 86400000) : 0;
+  var _horizon = (typeof TD_ENV_FORECAST_HORIZON_DAYS === 'number') ? TD_ENV_FORECAST_HORIZON_DAYS : 16;
+  if (_leadDays > _horizon && typeof tdTripEnvelopeSeasonalNormals === 'function') {
+    var _nrm = tdTripEnvelopeSeasonalNormals(state, samples);
+    var _out = tdTripEnvelopeResolve(null, _nrm);
+    if (typeof window !== 'undefined') {
+      window.__tdTripEnvelope = _out;
+      window.__tdTripEnvelopePending = false;
+    }
+    try {
+      var _card = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
+      if (_card && typeof tdEnvRenderEnvelope === 'function') tdEnvRenderEnvelope(_card);
+    } catch (_) { /* best-effort render */ }
+    return _out;
   }
   // Group by unique cell so close helper points cost one call, not one each.
   var byCell = {}, order = [];
@@ -286,15 +310,21 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
     // Same hazard thresholds the Quick Risks card uses (TD_WT_HAZ) so the
     // envelope can never contradict the rest of the Conditions card.
     var env = tdTripEnvelopeAggregate(entries, TD_WT_HAZ);
+    // Partial coverage (S4): real figures for the in-range days, normals fill
+    // the honest note — basis 'mixed', never an extension of the last day.
+    var _normals = (typeof tdTripEnvelopeSeasonalNormals === 'function')
+      ? tdTripEnvelopeSeasonalNormals(state, samples) : null;
+    var _resolved = (typeof tdTripEnvelopeResolve === 'function')
+      ? tdTripEnvelopeResolve(env, _normals) : env;
     if (typeof window !== 'undefined') {
-      window.__tdTripEnvelope = env;
+      window.__tdTripEnvelope = _resolved;
       window.__tdTripEnvelopePending = false;
     }
     try {
       var card = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
       if (card && typeof tdEnvRenderEnvelope === 'function') tdEnvRenderEnvelope(card);
     } catch (_) { /* best-effort render */ }
-    return env;
+    return _resolved;
   });
 };;
 

@@ -64,7 +64,10 @@ correct rather than today's weather projected forward.
   days,                         // number of distinct trip days covered
   samples,                      // number of samples that contributed
   outOfRange,                   // samples whose ETA is past the forecast horizon
-  hazards: [{ key, icon, level, min, max }]
+  hazards: [{ key, icon, level, min, max }],
+  basis,                        // 'forecast' | 'mixed' | 'normals' | 'complete'
+  entries,                      // per-sample readings (for tdTripEnvelopeRemaining)
+  reanchored?, dropped?         // set when re-anchored after a check-in
 }
 ```
 
@@ -110,8 +113,15 @@ Pure, testable (`globalThis`, bundled with the other Trip Designer helpers):
 - `tdTripEnvelopeNamedNodes(state, opts)` — start + destination + typed POIs.
 - `tdTripEnvelopeEtaDay(state, distKm, paceKmh)` — ETA day index.
 - `tdTripEnvelopeCellKey(lat, lon)` — grid-cell dedupe key.
-- `tdTripEnvelopeAggregate(entries, thresholds)` — the envelope object.
+- `tdTripEnvelopeAggregate(entries, thresholds)` — the envelope object; also
+  carries `entries` (the per-sample readings) so a surface can re-anchor.
 - `tdTripEnvelopeHazards(reading, thresholds)` — hazard rows for one reading.
+- `tdTripEnvelopeSeasonalNormals(state, samples)` — the seasonal-normals
+  fallback for a trip past the forecast horizon (`basis: 'normals'`).
+- `tdTripEnvelopeResolve(forecastEnv, normalsEnv)` — picks the envelope and
+  labels its basis (`forecast` / `mixed` / `normals`).
+- `tdTripEnvelopeRemaining(env, checkins, opts)` — re-anchors to the remaining
+  route after a check-in (drops the samples already walked).
 - `tdTripEnvelopeSummary(env)` — localized display strings for the card.
 
 Integration (needs the RPC cache, lives in `environment.mjs`):
