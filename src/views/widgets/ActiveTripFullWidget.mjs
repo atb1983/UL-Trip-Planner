@@ -1132,6 +1132,22 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
     // 2026-09): the card summarizes the start day the mission actually ran.
     if (recap && !startDay) startDay = (days && days[0]) ? days[0] : null;
     var outOfWindow = !startDay && days.length > 0 && !!(draft && draft.startDate);
+    // Forecast-horizon coverage (user request): the horizon is the payload's
+    // OWN day count (never a hardcoded "5"), so it widens automatically when
+    // the provider ships more days. Tells the user when the trip start — or
+    // only part of the trip — falls past the available data, instead of
+    // quietly reading the nearest day as if it were the trip's.
+    var horizonDays = days.length;
+    var tripDayIdx = -1;
+    if (startDay) {
+      for (var _ti = 0; _ti < days.length; _ti++) { if (days[_ti] === startDay) { tripDayIdx = _ti; break; } }
+    }
+    var tripDayCount = 1;
+    if (draft && typeof draft.durationDays === 'number' && isFinite(draft.durationDays) && draft.durationDays > 0) {
+      tripDayCount = Math.max(1, Math.ceil(draft.durationDays));
+    }
+    var coveredTripDays = tripDayIdx >= 0 ? Math.max(0, Math.min(tripDayCount, horizonDays - tripDayIdx)) : 0;
+    var partialCoverage = tripDayIdx >= 0 && coveredTripDays < tripDayCount;
     var hasCur = !!(cur && typeof cur.temp === 'number');
     var temp = hasCur ? _atfCondNum(cur.temp) : null;
     var feel = _atfCondNum(cur && cur.feel);
@@ -1271,7 +1287,12 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
           }
         }
       } catch (_) { /* fall through to the generic note */ }
-      html += '<div class="atf-cond-note atf-cond-note-warn">' + _esc(overdueNote || _t('widget.activeTrip.conditions.noForecast', 'The trip date is beyond the 5-day forecast — check again closer to departure.')) + '</div>';
+      html += '<div class="atf-cond-note atf-cond-note-warn">' + _esc(overdueNote
+        || _t('widget.activeTrip.conditions.noForecast', 'The trip is beyond the {n}-day forecast — check again closer to departure.', { n: horizonDays })) + '</div>';
+    } else if (partialCoverage) {
+      html += '<div class="atf-cond-note atf-cond-note-warn">' + _esc(_t('widget.activeTrip.conditions.partialForecast',
+        'The forecast only covers the first {covered} of {total} trip days — check again closer to departure.',
+        { covered: coveredTripDays, total: tripDayCount })) + '</div>';
     }
     // Hazards + review state ride with the pre-trip card only (post-launch
     // the user has already acknowledged them; after completion there is

@@ -1913,7 +1913,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.wind': 'Wind',
     'widget.activeTrip.conditions.rain': 'Rain',
     'widget.activeTrip.conditions.feels': 'Feels',
-    'widget.activeTrip.conditions.noForecast': 'The trip date is beyond the 5-day forecast — check again closer to departure.',
+    'widget.activeTrip.conditions.noForecast': 'The trip is beyond the {n}-day forecast — check again closer to departure.',
+    'widget.activeTrip.conditions.partialForecast': 'The forecast only covers the first {covered} of {total} trip days — check again closer to departure.',
     'widget.activeTrip.conditions.overdueNote': 'Trip planned end passed {ago} — conditions are from the original trip window.',
     'widget.activeTrip.conditions.review': '⚠️ Review serious hazards',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
@@ -6680,7 +6681,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.wind': 'Viento',
     'widget.activeTrip.conditions.rain': 'Lluvia',
     'widget.activeTrip.conditions.feels': 'Sensación',
-    'widget.activeTrip.conditions.noForecast': 'La fecha del viaje está fuera de la ventana de pronóstico de 5 días — revísalo más cerca de la salida.',
+    'widget.activeTrip.conditions.noForecast': 'El viaje está fuera de la ventana de pronóstico de {n} días — revísalo más cerca de la salida.',
+    'widget.activeTrip.conditions.partialForecast': 'El pronóstico solo cubre los primeros {covered} de {total} días del viaje — revísalo más cerca de la salida.',
     'widget.activeTrip.conditions.overdueNote': 'El fin planificado del viaje pasó hace {ago} — las condiciones son de la ventana original del viaje.',
     'widget.activeTrip.conditions.review': '⚠️ Revisar peligros graves',
     // Live Conditions enrichment (user request 2026-09): daylight + trip-
