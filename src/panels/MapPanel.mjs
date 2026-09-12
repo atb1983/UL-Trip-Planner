@@ -255,11 +255,9 @@
   // Persisted transport-mode selection ('walk' default). Written by the
   // header transport pill and used by the Calculate button + waypoint ETAs.
   var TRANSPORT_STORAGE_KEY = 'mp_transport_mode';
-  // Assumed average speeds (km/h) per transport mode for the waypoint
-  // arrival ETAs — user request: the estimation time must follow the mode
-  // selected in the header pill, not always walking.
-  var WALK_SPEED_KPH = 4.5;  // assumed hiking pace for waypoint arrival ETAs
-  var TRANSPORT_SPEED_KPH = { walk: 4.5, cycle: 15, car: 45, bus: 25 };
+  // Assumed hiking pace (km/h) — feeds the gradient-adjusted duration
+  // estimate (PaceEngine) for walking trips.
+  var WALK_SPEED_KPH = 4.5;
 
   // Waypoint point-type catalog (user request): the ⋮ context menu can tag a
   // waypoint as a landmark / water source / … with an icon, or with a custom
@@ -790,7 +788,6 @@
       return;
     }
     var h = '';
-    var cumKm = 0;
     var _wpCount = wps.length;
     for (var i = 0; i < _wpCount; i++) {
       var wp = wps[i];
@@ -804,7 +801,6 @@
       var numLabel = isFirst ? '⛳' : (isLast ? '🏁' : (i + 1));
       var roleTag = isFirst ? '<span class="mp-wp-role-tag start" data-i18n="panel.map.startWaypoint">Start</span>'
         : (isLast ? '<span class="mp-wp-role-tag dest" data-i18n="panel.map.destinationWaypoint">Destination</span>' : '');
-      if (i > 0) cumKm += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wp.lat, wp.lon);
       // Segment distance shown on the DESTINATION waypoint (user request):
       // "I'm at the previous point, I want to go to THIS one — this waypoint
       // tells me how far it is." So it shows the distance from the PREVIOUS
@@ -815,24 +811,8 @@
         var d = _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wp.lat, wp.lon);
         segmentDist = '<div class="mp-wp-seg">→ ' + _fmtUnitDist(d) + '</div>';
       }
-      // Arrival estimate from the origin at the selected transport mode's
-      // assumed pace (walk default — user request: ETA follows the pill).
-      // PR-TF.9: for WALKING with a real elevation profile, the ETA uses
-      // the gradient-adjusted pace engine (slows on ascents, eases on
-      // descents); other modes + routes without elevation stay flat.
-      var speedKph = TRANSPORT_SPEED_KPH[_currentTransport()] || WALK_SPEED_KPH;
-      var etaMin;
-      if (_currentTransport() === 'walk' && _paceProfile() && cumKm > 0) {
-        try {
-          etaMin = Math.round(window.PaceEngine.timeAtDistance(
-            _paceProfile().pts, _paceProfile().totalKm, cumKm, WALK_SPEED_KPH).hours * 60);
-        } catch (_) {
-          etaMin = Math.round((cumKm / speedKph) * 60);
-        }
-      } else {
-        etaMin = Math.round((cumKm / speedKph) * 60);
-      }
-      var etaStr = etaMin < 60 ? '~' + Math.max(1, etaMin) + 'm' : '~' + Math.floor(etaMin / 60) + 'h ' + (etaMin % 60) + 'm';
+      // Per-waypoint arrival estimates were removed (user request): the rows
+      // keep the traveled-segment distance above and no ETA chip.
       var coordTip = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
       var ptInfo = _pointTypeInfo(wp);
       h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
@@ -841,7 +821,6 @@
         + roleTag
         + (ptInfo ? '<span class="mp-wp-type-badge" title="' + _escM(ptInfo.label) + '">' + ptInfo.icon + '</span>' : '')
         + segmentDist
-        + '<div class="mp-wp-eta" title="' + coordTip + '">' + etaStr + '</div>'
         + '<div class="mp-wp-ctx-wrap" data-wp-idx="' + i + '">'
         + '<button type="button" class="mp-wp-ctx-btn" aria-label="Waypoint actions" aria-expanded="false" title="Actions">⋮</button>'
         + '<div class="mp-wp-ctx-popover hidden" role="menu">'

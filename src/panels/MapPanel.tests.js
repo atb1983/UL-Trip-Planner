@@ -752,24 +752,22 @@ async function runTests() {
     'legacy .z elevation is normalized to .elev on the edit drill-in');
   elevZWin.MapPanel.unmount();
 
-  // ── 5c. Waypoint ETAs follow the selected transport mode (user request) ─
-  console.log('\n5c. Waypoint ETA follows transport mode');
-  // ~14 km leg: walk (4.5 km/h) ≈ 3h7m, car (45 km/h) ≈ 19m.
-  function etaSlot() {
-    var el = createSlotEl();
+  // ── 5c. Waypoint rows ship NO ETA chip (user request) ─────────────────
+  console.log('\n5c. Waypoint rows render no ETA chip');
+  // The per-waypoint arrival estimate chip (.mp-wp-eta) was removed from the
+  // list rows: drivers of the removed feature (the transport-speed table and
+  // the cumulative-distance/ETA math) must not come back either. Segment
+  // distances (→ km) are a different affordance and must still render.
+  function listHtmlForMode(mode) {
+    var w = loadMapPanel();
+    var slot = createSlotEl();
     var capture = {
       _innerHTML: '',
       set innerHTML(v) { this._innerHTML = v; },
       get innerHTML() { return this._innerHTML; },
       querySelectorAll: function () { return []; }
     };
-    el.querySelector = function (sel) { return sel === '#mp-wp-list' ? capture : null; };
-    el.capture = capture;
-    return el;
-  }
-  function mountEta(mode) {
-    var w = loadMapPanel();
-    var slot = etaSlot();
+    slot.querySelector = function (sel) { return sel === '#mp-wp-list' ? capture : null; };
     slot.closest = function () { return { classList: { contains: function (n) { return n === 'fullscreen'; } } }; };
     w.MapPanel.mount(slot, {
       transportMode: mode,
@@ -780,15 +778,21 @@ async function runTests() {
       ]
     });
     w.MapPanel.unmount();
-    return slot.capture._innerHTML;
+    return capture._innerHTML;
   }
-  var walkHtml = mountEta('walk');
-  var carHtml = mountEta('car');
-  t.assert(walkHtml.indexOf('mp-wp-eta') !== -1, 'waypoint list renders ETA chips');
-  t.assert(walkHtml.indexOf('~3h') !== -1, 'walking mode shows an ~3h ETA for the ~14 km leg (got "' + walkHtml.replace(/\s+/g, ' ').slice(0, 200) + '")');
-  t.assert(carHtml.indexOf('~19m') !== -1, 'driving mode shows an ~19m ETA for the same leg (got "' + carHtml.replace(/\s+/g, ' ').slice(0, 200) + '")');
-  t.assert(walkHtml.indexOf('~3h') !== -1 && carHtml.indexOf('~19m') !== -1 && walkHtml !== carHtml,
-    'ETA output differs by transport mode');
+  var listWalkHtml = listHtmlForMode('walk');
+  var listCarHtml = listHtmlForMode('car');
+  t.assert(listWalkHtml.indexOf('mp-wp-eta') === -1 && listCarHtml.indexOf('mp-wp-eta') === -1,
+    'no waypoint row renders the .mp-wp-eta chip (any transport mode)');
+  t.assert(listWalkHtml.indexOf('~3h') === -1 && listCarHtml.indexOf('~19m') === -1,
+    'no arrival-estimate text is rendered');
+  t.assert(listWalkHtml.indexOf('mp-wp-seg') !== -1,
+    'segment distance chips still render (unrelated to the removed ETA)');
+  t.assert(mapPanelCss.indexOf('mp-wp-eta') === -1,
+    'the .mp-wp-eta CSS rules are gone (no dead style for a removed chip)');
+  var noEtaSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  t.assert(noEtaSrc.indexOf('TRANSPORT_SPEED_KPH') === -1,
+    'the transport-speed table that only fed the ETA is gone');
 
   // ── 6. i18n attributes present in HTML ───────────────────────────────
   console.log('\n6. i18n attributes presence');
@@ -904,14 +908,16 @@ async function runTests() {
   t.assert(escContent.indexOf('<script>') === -1, 'Location name is HTML-escaped (no raw <script>)');
   t.assert(escContent.indexOf('&lt;script&gt;') !== -1, 'Location name uses HTML entities');
 
-  // ── 10. PR-TF.9 gradient-adjusted walking ETA ──────────────────────
-  console.log('\n10. PR-TF.9 gradient-adjusted walking ETA');
+  // ── 10. PR-TF.9 gradient-adjusted walking duration ─────────────────
+  // The per-waypoint ETA chip is gone (user request); the gradient pace engine
+  // now only shapes the TRIP duration estimate, still gated to walking.
+  console.log('\n10. PR-TF.9 gradient-adjusted walking duration');
   var mpSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(/function _paceProfile\(\)/.test(mpSrc), 'MapPanel exposes the _paceProfile helper');
   t.assert(/PaceEngine\.timeAtDistance/.test(mpSrc),
-    'walking ETA delegates to PaceEngine.timeAtDistance');
-  t.assert(/_currentTransport\(\) === 'walk' && _paceProfile\(\)/.test(mpSrc),
-    'pace-engine ETA is gated to walk mode with an elevation profile');
+    'walking duration delegates to PaceEngine.timeAtDistance');
+  t.assert(/_currentTransport\(\) === 'walk' && totalDist > 0\s*&& typeof window !== 'undefined' && window\.PaceEngine/.test(mpSrc),
+    'the pace engine is gated to walk mode with a real distance/profile');
   t.assert(/summary\.distance/.test(mpSrc) && /c\[2\]/.test(mpSrc),
     '_paceProfile reads total km from the ORS summary + z-values from geometry');
   t.assert(/_paceProfileCache = null/.test(mpSrc),
