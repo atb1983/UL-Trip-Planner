@@ -1264,15 +1264,17 @@ async function runTests() {
   // fetches back off instead of hammering on every stats update.
   t.assert(/function _fetchWaypointElevation\(\) \{/.test(mpTypeSrc)
     && /wps\.length < 2\) return;[\s\S]*?_routeElevCoords\) return/.test(mpTypeSrc)
-    && /_elevFetchInflight/.test(mpTypeSrc) && /_elevFetchFailedAt/.test(mpTypeSrc),
+    && /_elevFetchInflight/.test(mpTypeSrc) && /_elevBlockedUntil/.test(mpTypeSrc),
     'auto-fetch guard: needs ≥2 waypoints, no cached ORS geometry, no inflight/backoff');
-  t.assert(/if \(!hasData\) \{[\s\S]*?_fetchWaypointElevation\(\);/.test(mpTypeSrc),
-    'elevation visibility triggers the auto-fetch when no elevation data exists');
+  t.assert(/if \(!hasData\) \{[\s\S]*?_fetchWaypointElevation\(\);/.test(mpTypeSrc)
+    || /_fetchWaypointElevation\(\);\s*\}/.test(mpTypeSrc),
+    'elevation visibility triggers the auto-fetch for waypoints still missing elevation');
   t.assert(/apiRequest\('\/providers\/elevation', 'POST', \{ coordinates: coords \}\)/.test(mpTypeSrc),
     'waypoint elevation goes through the server-owned /providers/elevation adapter');
-  t.assert(/wps\[e\]\.elev = Math\.round\(elevs\[e\]\)/.test(mpTypeSrc)
+  t.assert(/function _waypointsMissingElevation\(wps\)/.test(mpTypeSrc)
+    && /missing\[e\]\.elev = Math\.round\(v\)/.test(mpTypeSrc)
     && /_renderElevationChart\(\);/.test(mpTypeSrc),
-    'fetched elevations attach to the waypoints and re-render the profile');
+    'fetched elevations attach to the waypoints that were missing them and re-render the profile');
   t.assert(/'panel\.map\.elevationEmpty': 'Add at least two waypoints to see the elevation profile'/.test(i18nDict)
     && /'panel\.map\.elevationEmpty': 'Añade al menos dos puntos de ruta para ver el perfil de elevación'/.test(i18nDict),
     'elevationEmpty copy is honest in EN + ES (waypoints alone suffice after auto-fetch)');
@@ -1772,6 +1774,116 @@ async function runTests() {
   t.assert(/onProgress: function \(done, total, phase\) \{\s*if \(phase === 'verifying' && !_verifyToastShown\)/.test(mpBootSrc)
     && /_t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(mpBootSrc),
     'the Map panel announces the verification phase once');
+
+  // ── 16b. Incremental waypoint elevation (behavioural) ─────────────────
+  // Bug: the auto-fetch only fired while NO elevation was known at all, so a
+  // route drawn one waypoint at a time kept the first pair's elevations and
+  // every later waypoint stayed blank — the profile silently covered only the
+  // first leg. These drive the real panel: drop 5 waypoints and assert all 5
+  // come back with a real elevation, that only the missing ones are asked for,
+  // and that a provider which cannot resolve a point settles instead of
+  // looping (and is asked again after a remount).
+  console.log('\n16b. Incremental waypoint elevation auto-fetch');
+
+  function createElevSlotEl() {
+    var els = {};
+    function makeStub() {
+      return {
+        innerHTML: '', textContent: '', style: {}, hidden: false, scrollIntoView: function () {},
+        classList: { add: function () {}, remove: function () {}, contains: function () { return false; }, toggle: function () {} },
+        setAttribute: function () {}, getAttribute: function () { return null; }, removeAttribute: function () {},
+        addEventListener: function () {}, removeEventListener: function () {}, appendChild: function () {},
+        querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+      };
+    }
+    var slot = makeStub();
+    slot.isConnected = true;
+    slot.closest = function (sel) {
+      return sel === '.rail-sheet-wrapper'
+        ? { classList: { contains: function (n) { return n === 'fullscreen'; } } }
+        : null;
+    };
+    slot.querySelector = function (sel) {
+      if (!els[sel]) els[sel] = makeStub();
+      return els[sel];
+    };
+    slot._els = els;
+    return slot;
+  }
+
+  var elevCalls = [];
+  var awWin = loadMapPanel({
+    API: {
+      apiRequest: function (endpoint, method, body) {
+        if (endpoint === '/providers/elevation') {
+          elevCalls.push((body.coordinates || []).slice());
+          return Promise.resolve({
+            elevations: body.coordinates.map(function (c) { return 500 + Math.round(c[1] * 100); }),
+          });
+        }
+        return Promise.reject(new Error('routing not stubbed'));
+      },
+    },
+  });
+  var awSlot = createElevSlotEl();
+  awWin.MapPanel.mount(awSlot, { newRoute: true, routeName: 'Auto', waypoints: [] });
+  awWin.MapPanel.addWaypoint(40.0, -3.0, 'A');
+  awWin.MapPanel.addWaypoint(40.1, -3.1, 'B');
+  awWin.MapPanel.addWaypoint(40.2, -3.2, 'C');
+  awWin.MapPanel.addWaypoint(40.3, -3.3, 'D');
+  awWin.MapPanel.addWaypoint(40.4, -3.4, 'E');
+  await new Promise(function (r) { setTimeout(r, 60); });
+  var awWps = awWin.MapPanel.getWaypoints();
+  t.equal(awWps.length, 5, 'five waypoints are on the route');
+  t.equal(awWps.filter(function (w) { return typeof w.elev === 'number'; }).length, 5,
+    'EVERY waypoint gets a real elevation — not just the first pair (regression)');
+  t.assert(awWps[4].elev > awWps[0].elev, 'elevations land in waypoint order');
+  t.assert(elevCalls.length >= 2, 'a second fetch runs for waypoints added after the first resolved');
+  t.assert(elevCalls.every(function (c) { return c.length < 5; }),
+    'each fetch asks only for the waypoints still missing elevation (never the whole route again)');
+  t.assert(/^\+\d/.test(String(awSlot._els['#mp-stat-elev'].textContent || '')),
+    'ascent is recomputed from the fetched elevations (no "+~" estimate marker)');
+  awWin.MapPanel.unmount();
+
+  // A provider that answers with nulls must be asked ONCE, never spun on.
+  var nullCalls = [];
+  var nullWin = loadMapPanel({
+    API: {
+      apiRequest: function (endpoint, method, body) {
+        if (endpoint === '/providers/elevation') {
+          nullCalls.push((body.coordinates || []).length);
+          return Promise.resolve({ elevations: body.coordinates.map(function () { return null; }) });
+        }
+        return Promise.reject(new Error('routing not stubbed'));
+      },
+    },
+  });
+  var nullSlot = createElevSlotEl();
+  nullWin.MapPanel.mount(nullSlot, { newRoute: true, waypoints: [] });
+  nullWin.MapPanel.addWaypoint(41.0, -4.0, 'A');
+  nullWin.MapPanel.addWaypoint(41.1, -4.1, 'B');
+  await new Promise(function (r) { setTimeout(r, 60); });
+  t.equal(nullCalls.length, 1, 'an unresolvable point is asked once (backoff), not retried in a loop');
+  t.equal(nullWin.MapPanel.getWaypoints()[0].elev, undefined, 'a null elevation is never fabricated');
+
+  // The backoff is per-route state: a remount looks the points up again.
+  var remountCalls = 0;
+  nullWin.API.apiRequest = function (endpoint, method, body) {
+    if (endpoint === '/providers/elevation') {
+      remountCalls++;
+      return Promise.resolve({ elevations: body.coordinates.map(function () { return 123; }) });
+    }
+    return Promise.reject(new Error('routing not stubbed'));
+  };
+  nullWin.MapPanel.unmount();
+  var remountSlot = createElevSlotEl();
+  nullWin.MapPanel.mount(remountSlot, { newRoute: true, waypoints: [] });
+  nullWin.MapPanel.addWaypoint(41.0, -4.0, 'A');
+  nullWin.MapPanel.addWaypoint(41.1, -4.1, 'B');
+  await new Promise(function (r) { setTimeout(r, 60); });
+  t.equal(remountCalls, 1, 'a remount clears the per-route backoff and asks again');
+  t.equal(nullWin.MapPanel.getWaypoints()[1].elev, 123, 'the remounted route receives real elevations');
+  nullWin.MapPanel.unmount();
 
   // ── Done ──
   const ok = t.report();

@@ -178,10 +178,16 @@
   var _lastNumericStats = null;  // { distance:km, ascent:m, duration:sec } | null
   // Auto-fetch guard for per-waypoint elevation (user request: freshly
   // dropped waypoints should show a profile without waiting for Calculate
-  // Route). In-flight flag prevents duplicate requests; failedAt backs off
-  // retries (20s) instead of hammering on every stats update.
+  // Route). _elevFetchInflight prevents duplicate concurrent requests.
+  // _elevBlockedUntil is keyed by coordinate and holds a retry-after stamp: a
+  // point the provider could not resolve (null) — or every point of a request
+  // that threw — is skipped until the stamp passes, so the resolve→re-check
+  // cycle can never loop on an unresolvable point while a later retry stays
+  // possible. Kept as a plain object (not a Set) so the map stays ES5-friendly
+  // like the rest of this panel.
   var _elevFetchInflight = false;
-  var _elevFetchFailedAt = 0;
+  var _elevBlockedUntil = {};
+  var ELEV_RETRY_MS = 20000;
   // Debounce handle for the auto-route (user request: a real path line
   // between waypoints without pressing Calculate Route). Any waypoint
   // geometry change schedules a quiet route calculation 900ms later; the
@@ -1785,6 +1791,11 @@
     }
     _clearPendingWaypoint();
     _clearWaypointMarkers();
+    // Elevation backoff is per-route state: a coordinate the provider could
+    // not resolve for THIS route must not keep the next mount's waypoints
+    // from being looked up.
+    _elevBlockedUntil = {};
+    _elevFetchInflight = false;
     // PR-TF.2: stop GPS breadcrumb recording so no geolocation watcher leaks.
     _stopGpsWatch();
     _gpsTrailOn = false;
@@ -3448,13 +3459,14 @@
     // Use full ORS geometry for a smooth, detailed profile
     var coords = _routeElevCoords;
     if (!coords || coords.length < 2) {
-      // Fallback: use waypoint elevations
+      // Fallback: use waypoint elevations. Fewer than two real values cannot
+      // make a profile, so leave the honest empty state in place.
+      if (!_hasElevationData()) return;
       var wps = _panelState.waypoints;
       var elevData = [];
       for (var i = 0; i < wps.length; i++) {
         if (wps[i] && typeof wps[i].elev === 'number') elevData.push(wps[i].elev);
       }
-      if (elevData.length < 2) return;
       var minE = Math.min.apply(null, elevData);
       var maxE = Math.max.apply(null, elevData);
       var range = maxE - minE || 1;
@@ -4081,38 +4093,71 @@
     if (!elevSec) return;
     // Always visible in full view — never hide the strip.
     elevSec.style.display = '';
-    var hasData = _hasElevationData();
-    if (!hasData) {
-      // No elevation yet (freshly dropped waypoints) — auto-fetch it so the
-      // profile appears without a full ORS route calculation.
-      _fetchWaypointElevation();
-      return; // keep the collapsed header bar + empty-state chart meanwhile
-    }
     // Keep the strip collapsed-by-default on first data arrival (markup has
     // the .collapsed class), but if the user already expanded it, leave their
     // state alone on subsequent stats updates.
+    //
+    // Fetch whenever ANY waypoint still lacks elevation — not only while
+    // nothing is known yet. The old "no data at all" gate meant a route drawn
+    // one waypoint at a time kept only the first pair's elevations (the second
+    // fetch never fired), so the profile covered the first leg and the rest of
+    // the route had no elevation at all. ORS geometry still wins when cached
+    // (see the guard inside _fetchWaypointElevation).
+    _fetchWaypointElevation();
   }
 
   // ── Auto-fetch per-waypoint elevation (Open-Meteo, keyless) ──
-  // Freshly dropped / searched waypoints carry no elevation until the ORS
-  // route is calculated. Fetch real elevations for the waypoints so the
-  // profile renders immediately — the full ORS geometry still takes over
-  // when the user calculates a route.
+  // Freshly dropped / searched waypoints carry no elevation until a route is
+  // calculated. Fetch real elevations so the profile renders immediately —
+  // the full ORS geometry still takes over when the user calculates a route.
+  // The request is INCREMENTAL: only the waypoints that still lack elevation
+  // are sent, and each response is merged back onto the exact waypoint it was
+  // requested for, so adding waypoints one at a time ends with a complete
+  // profile instead of a truncated one.
+
+  /** Stable map key for a coordinate (blocks are per-point, not per-index). */
+  function _elevCoordKey(wp) {
+    return String(wp.lat) + ',' + String(wp.lon);
+  }
+
+  /**
+   * Waypoints that still need a real elevation: has finite lat/lon, no
+   * numeric .elev, and is not currently backing off from a failed lookup.
+   * Expired backoff entries are pruned here (this runs on every stats update).
+   */
+  function _waypointsMissingElevation(wps) {
+    var out = [];
+    var now = Date.now();
+    for (var i = 0; i < wps.length; i++) {
+      var wp = wps[i];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      if (typeof wp.elev === 'number' && isFinite(wp.elev)) continue;
+      var key = _elevCoordKey(wp);
+      var until = _elevBlockedUntil[key];
+      if (until) {
+        if (now < until) continue;   // still backing off
+        delete _elevBlockedUntil[key];
+      }
+      out.push(wp);
+    }
+    return out;
+  }
+
+  function _blockElevationLookup(wp) {
+    _elevBlockedUntil[_elevCoordKey(wp)] = Date.now() + ELEV_RETRY_MS;
+  }
+
   function _fetchWaypointElevation() {
     if (!_slotEl || _panelState.view !== 'full') return;
     if (_readOnlyMode) return;
     var wps = _panelState.waypoints;
-    if (!wps || wps.length < 2) return;
-    if (_routeElevCoords) return;  // real ORS geometry wins
+    if (!wps || wps.length < 2) return;      // no profile to draw from a lone point
+    if (_routeElevCoords) return;            // real ORS geometry wins
     if (_elevFetchInflight) return;
-    if (_elevFetchFailedAt && Date.now() - _elevFetchFailedAt < 20000) return;  // backoff
+    var missing = _waypointsMissingElevation(wps);
+    if (!missing.length) return;
     var coords = [];
-    for (var i = 0; i < wps.length; i++) {
-      if (wps[i] && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') {
-        coords.push([wps[i].lon, wps[i].lat]);
-      }
-    }
-    if (coords.length < 2) return;
+    for (var i = 0; i < missing.length; i++) coords.push([missing[i].lon, missing[i].lat]);
     if (typeof window === 'undefined' || !window.API || typeof window.API.apiRequest !== 'function') return;
     _elevFetchInflight = true;
     // Chunked through the shared router: the server adapter caps a request at
@@ -4126,15 +4171,28 @@
         .then(function (res) { return (res && res.elevations) || []; });
     request.then(function (elevs) {
       _elevFetchInflight = false;
-      if (!elevs || !elevs.length) return;
-      for (var e = 0; e < wps.length && e < elevs.length; e++) {
-        if (typeof elevs[e] === 'number' && Number.isFinite(elevs[e])) wps[e].elev = Math.round(elevs[e]);
+      var applied = 0;
+      for (var e = 0; e < missing.length; e++) {
+        var v = elevs && elevs[e];
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          missing[e].elev = Math.round(v);
+          applied++;
+        } else {
+          // Provider could not resolve this point — back off instead of
+          // re-asking on the very next stats update.
+          _blockElevationLookup(missing[e]);
+        }
       }
-      _evaluateElevationVisibility();
+      if (!applied) return;  // nothing new: keep the honest empty/partial state
+      // Recompute the canonical stats (ascent, and the gradient-adjusted
+      // walking duration) from the real elevations that just landed, then
+      // redraw the profile. _updateStats re-evaluates visibility itself, so a
+      // backlog of still-missing points is picked up here too.
+      _updateStats();
       _renderElevationChart();
     }).catch(function () {
       _elevFetchInflight = false;
-      _elevFetchFailedAt = Date.now();
+      for (var b = 0; b < missing.length; b++) _blockElevationLookup(missing[b]);
     });
   }
 
