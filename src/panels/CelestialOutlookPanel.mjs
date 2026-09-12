@@ -1903,6 +1903,12 @@ function _celDetailBodyHtml(S, eventObj, peakTime, flags) {
 
 function _openCelestialEventDetail(eventObj) {
   if (!eventObj) return;
+  // The detail sub-panel is keyed by a fixed id and openSubPanel() is
+  // idempotent, so without dismissing first, opening a second event would
+  // leave the FIRST event's content on screen. Every caller (table rows, grid
+  // and condensed cards, flow cards, hero spotlight, the Near Events
+  // tap-through) gets the fix from this single point.
+  _celDismissOpenDetail();
   var S = window._sharedPanel;
   var title = eventObj.name;
   var icon = _celIcon(eventObj.type, eventObj);
@@ -2192,19 +2198,25 @@ function _celDismissOpenDetail() {
 /**
  * Open the detail for a tap-through event (`props.event`) once the panel is
  * mounted and its event list is available.
+ *
+ * @param {object} [opts]
+ * @param {boolean} [opts.allowFallback] — the caller knows no event list is
+ *   coming (the fetch settled empty), so open from the payload alone instead
+ *   of waiting for a list that will never arrive.
  */
-function _celOpenPendingEventDetail(slotEl, props, events) {
+function _celOpenPendingEventDetail(slotEl, props, events, opts) {
   if (!props || !props.event) return;
   // Re-mounts (refresh, group/range change, the post-fetch re-render) pass the
   // SAME props object — never re-open a detail the user already dismissed.
   if (slotEl && slotEl.__celDetailEvent === props.event) return;
+  var hasEvents = Array.isArray(events) && events.length > 0;
   // Cold cache: wait for the fetched events so the payload can resolve to the
   // panel's richer record; the post-fetch re-mount calls back in here.
-  if (!events || !events.length) return;
+  if (!hasEvents && !(opts && opts.allowFallback)) return;
   if (slotEl) slotEl.__celDetailEvent = props.event;
-  var target = _celMatchIncomingEvent(events, props.event) || _celEventFromPayload(props.event);
+  var target = hasEvents ? _celMatchIncomingEvent(events, props.event) : null;
+  if (!target) target = _celEventFromPayload(props.event);
   if (!target) return;
-  _celDismissOpenDetail();
   _openCelestialEventDetail(target);
 }
 
@@ -2255,13 +2267,19 @@ function celestialPanelMount(slotEl, props) {
       if (!document.body.contains(slotEl)) return; // panel closed meanwhile
       if (fresh && fresh.length) {
         celestialPanelMount(slotEl, props);
-      } else if (loadingHint) {
-        // Fetch returned nothing (server error / no keys) — restore the
-        // true empty state instead of leaving "Loading…" forever.
-        loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
+      } else {
+        if (loadingHint) {
+          // Fetch returned nothing (server error / no keys) — restore the
+          // true empty state instead of leaving "Loading…" forever.
+          loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
+        }
+        // The tap-through still has to land: no list came back, so open the
+        // tapped event from its own payload rather than dropping the request.
+        _celOpenPendingEventDetail(slotEl, props, null, { allowFallback: true });
       }
     }).catch(function () {
       if (loadingHint) loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
+      _celOpenPendingEventDetail(slotEl, props, null, { allowFallback: true });
     });
   }
 

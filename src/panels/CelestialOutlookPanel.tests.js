@@ -437,7 +437,7 @@ for (const key of [
 // ── Tap-through detail (`props.event`) ─────────────────────────────────────
 // The dashboard Near Events card hands over the event the user tapped and the
 // panel opens THAT event's detail instead of the condensed sky overview.
-assert.match(panelSrc, /function _celOpenPendingEventDetail\(slotEl, props, events\)/,
+assert.match(panelSrc, /function _celOpenPendingEventDetail\(slotEl, props, events, opts\)/,
   'the panel resolves a tap-through event after mount');
 assert.match(panelSrc, /var body = _celestialPanelBuildBodyHtml\(props\);[\s\S]+?_celOpenPendingEventDetail\(slotEl, props, events\)/,
   'the tap-through runs against the same events array the body was built with');
@@ -447,6 +447,12 @@ assert.match(panelSrc, /function _celEventFromPayload\(payload\)[\s\S]+?descript
   'a payload with no counterpart in the panel still opens a usable detail');
 assert.match(panelSrc, /function _celDismissOpenDetail\(\)[\s\S]+?closeSubPanel\(\)/,
   'an already-open detail is dismissed before the tapped event opens');
+assert.match(panelSrc, /function _openCelestialEventDetail\(eventObj\) \{\s+if \(!eventObj\) return;[\s\S]{0,500}?_celDismissOpenDetail\(\);/,
+  'every detail open (table/grid/condensed/flow/hero/tap-through) dismisses the previous one at a single point');
+assert.match(panelSrc, /if \(!hasEvents && !\(opts && opts\.allowFallback\)\) return;/,
+  'the tap-through waits for the event list unless the fetch settled empty');
+assert.match(panelSrc, /_celOpenPendingEventDetail\(slotEl, props, null, \{ allowFallback: true \}\)/,
+  'an empty fetch still opens the tapped event detail from its payload');
 assert.match(panelSrc, /if \(slotEl && slotEl\.__celDetailEvent === props\.event\) return;/,
   're-mounts with the same props never re-open a dismissed detail');
 assert.ok(panelSrc.includes('if (slotEl) slotEl.__celDetailEvent = null;'),
