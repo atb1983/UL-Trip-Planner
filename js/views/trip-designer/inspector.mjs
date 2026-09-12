@@ -1122,16 +1122,35 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   var wpStrip = card.querySelector('#td-env-waypoints');
   var wpList = card.querySelector('#td-env-waypoints-list');
   if (wpStrip && wpList && state) {
+    // Rendered in TRAVEL order — the intermediate stops, then the end point.
+    // The "→" connectors are read as a path, so destination-first listed a
+    // round trip backwards (and disagreed with the forecast-location chips
+    // directly above, which run Home → stops → Destination).
+    // Icons come from the applied route's own waypoint types through the
+    // shared RouteUiHelpers catalog when a route is loaded, so a stop tagged
+    // ⛺/💧 on the map reads the same here; hand-entered stops (no route) keep
+    // the generic stop glyph.
+    var wpRoute = (canvasEl && canvasEl._tdRoute) ? canvasEl._tdRoute : null;
+    var wpRouteWps = (wpRoute && wpRoute.waypoints) ? wpRoute.waypoints : null;
+    var _RUwp = (typeof window !== 'undefined' && window.RouteUiHelpers) ? window.RouteUiHelpers : null;
+    var wpIcoFor = function (idx, fallback) {
+      if (!wpRouteWps || !_RUwp || typeof _RUwp.pointTypeIcon !== 'function') return fallback;
+      var w = wpRouteWps[idx];
+      return (w ? _RUwp.pointTypeIcon(w) : null) || fallback;
+    };
     var wps = [];
-    if (state.destination) {
-      wps.push({ label: tdEnvSelectedLocLabel(state, 'destination') || state.destination, primary: true, ico: '🏔️' });
-    }
     if (state.destinations && state.destinations.length) {
       for (var wi = 0; wi < state.destinations.length; wi++) {
         var wName = state.destinations[wi];
         if (!wName) continue;
-        wps.push({ label: wName, primary: false, ico: '⛰️' });
+        wps.push({ label: wName, primary: false, ico: wpIcoFor(wi + 1, '⛰️') });
       }
+    }
+    if (state.destination) {
+      // The end point sits at the last route waypoint index; a destination
+      // typed by hand is a single-waypoint route in the same indexing.
+      var lastIdx = wpRouteWps && wpRouteWps.length >= 2 ? wpRouteWps.length - 1 : 1;
+      wps.push({ label: tdEnvSelectedLocLabel(state, 'destination') || state.destination, primary: true, ico: wpIcoFor(lastIdx, '🏔️') });
     }
     if (wps.length >= 2) {
       var wpHtml = '';

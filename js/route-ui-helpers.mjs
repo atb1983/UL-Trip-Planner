@@ -204,6 +204,47 @@ export const ACTIVITY_LABELS = {
 export const TRANSPORT_EMOJI = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
 export const TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
 
+/**
+ * Waypoint point-type catalog — the ONE vocabulary for the type a waypoint
+ * carries as `wp.pointType` (+ optional `wp.customPointType`). Moved here from
+ * MapPanel so the map's type picker, the Trip Designer's applied-route
+ * waypoint badge and any future consumer cannot drift into listing different
+ * types. `labelKey` is the i18n key for the human label (the picker and any
+ * accessible name resolve it through the caller's own translator).
+ */
+export const POINT_TYPES = [
+  { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
+  { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
+  { key: 'camp',      icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
+  { key: 'shelter',   icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
+  { key: 'viewpoint', icon: '🏔️', labelKey: 'panel.map.pointTypeViewpoint' },
+  { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
+  { key: 'food',      icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
+  { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
+  { key: 'hazard',    icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' },
+];
+
+/** Catalog entry for a point-type key, or null when it isn't a built-in. */
+export function pointType(key) {
+  if (!key) return null;
+  for (var i = 0; i < POINT_TYPES.length; i++) {
+    if (POINT_TYPES[i].key === key) return POINT_TYPES[i];
+  }
+  return null;
+}
+
+/**
+ * Icon for a waypoint's type: the built-in catalog icon, ✏️ for a custom
+ * type, or null when the waypoint carries no type at all.
+ */
+export function pointTypeIcon(wp) {
+  if (!wp) return null;
+  var built = pointType(wp.pointType);
+  if (built) return built.icon;
+  if (wp.customPointType && String(wp.customPointType).trim()) return '✏️';
+  return null;
+}
+
 // Transitional bridge for classic inlined consumers (AGENTS §8). Delete
 // when every consumer imports (findings P4).
 if (typeof window !== 'undefined') {
@@ -224,5 +265,8 @@ if (typeof window !== 'undefined') {
     ACTIVITY_LABELS: ACTIVITY_LABELS,
     TRANSPORT_EMOJI: TRANSPORT_EMOJI,
     TRANSPORT_LABELS: TRANSPORT_LABELS,
+    POINT_TYPES: POINT_TYPES,
+    pointType: pointType,
+    pointTypeIcon: pointTypeIcon,
   };
 }

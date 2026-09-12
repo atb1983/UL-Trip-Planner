@@ -6077,12 +6077,21 @@ async function runTests() {
     const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
     const wpList = sb.canvas.querySelector('#td-env-waypoints-list');
     t.assert(wpStrip && wpStrip.hidden === false, 'waypoint strip visible when route has stops');
-    // The designer test mock's innerHTML getter stops at the first nested
-    // </span>, so it returns the primary destination chip — enough to prove
-    // the strip renders with the primary stop highlighted first.
-    t.assert(wpList && wpList.innerHTML.indexOf('class="td-env-wp td-env-wp-primary"') !== -1
-      && wpList.innerHTML.indexOf('🏔️ Yosemite') !== -1,
-      'primary destination chip highlighted first (got "' + (wpList && wpList.innerHTML) + '")');
+    // The mock node's innerHTML getter stops at the first nested </span>, so
+    // slice the strip out of the canvas markup instead — the order of the
+    // chips is the contract (stops first, destination last, in travel order).
+    const stripHtml = (() => {
+      const h = sb.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      if (from === -1) return '';
+      return h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(wpList && stripHtml.indexOf('class="td-env-wp td-env-wp-primary"') !== -1
+      && stripHtml.indexOf('🏔️ Yosemite') !== -1,
+      'destination chip carries the primary class (got "' + stripHtml + '")');
+    t.assert(stripHtml.indexOf('⛰️ Camp 2') !== -1
+      && stripHtml.indexOf('⛰️ Camp 2') < stripHtml.indexOf('🏔️ Yosemite'),
+      'waypoint strip renders stops before the destination (got "' + stripHtml + '")');
 
     // (c) Single destination only → strip hidden (nothing to chain).
     st.destinations = [];
@@ -6147,8 +6156,15 @@ async function runTests() {
     sbX.sandbox.window.__tdLastWeatherData = { temp: 10, wind: 25, humidity: 40, rain: 0, condition: 'Clear', days: [], _fetchedAt: Date.now() };
     sbX.sandbox.window.__tdForecastOrigin = undefined;
     sbX.sandbox.tdRefreshEnvironmentPreview(sbX.canvas, stX);
-    const wpListX = sbX.canvas.querySelector('#td-env-waypoints-list');
-    t.assert(wpListX && wpListX.innerHTML.indexOf('&lt;img') !== -1 && wpListX.innerHTML.indexOf('<img src=x') === -1,
+    // Slice the strip out of the canvas markup: the mock node's innerHTML
+    // getter stops at the first nested </span>, and the destination (the
+    // user-controlled name under test) renders last.
+    const stripX = (() => {
+      const h = sbX.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(stripX.indexOf('&lt;img') !== -1 && stripX.indexOf('<img src=x') === -1,
       'waypoint names are HTML-escaped (no raw markup in the strip)');
   });
 
@@ -7338,6 +7354,120 @@ async function runTests() {
     const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
     t.assert(wpStrip && wpStrip.hidden === true,
       'route cleared: waypoint strip hidden');
+  });
+
+  // Group 23b3c — Loading a saved route fills the trip's OWN fields, not just
+  // the location chain (user request: the route knows its distance, elevation
+  // and name, so Details/What must not stay blank while the applied chip
+  // advertises the route's numbers; and the waypoint badge must count the
+  // waypoints by type). Two contracts pinned here: the activity id is
+  // translated from the route's -ing form into designer vocabulary, and the
+  // route name is written as a USER name — the autofiller must not overwrite
+  // it with a derived placeholder on the next refresh. Removing the route is a
+  // round trip: exactly the pre-load values come back.
+  await tester.group('saved routes: apply fills trip distance/activity/name + waypoint badge; clear restores', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // The sharing seams the real page has (the designer sandbox bundles only
+    // the designer modules): the shared route vocabulary + duration formatter.
+    sb.sandbox.window.RouteUiHelpers = {
+      pointTypeIcon: function (wp) {
+        var icons = { water: '💧', summit: '⛰️', camp: '⛺', trailhead: '🥾' };
+        return (wp && icons[wp.pointType]) || null;
+      },
+      fmtDuration: function (sec) {
+        var hrs = Math.floor(sec / 3600);
+        var mins = Math.round((sec % 3600) / 60);
+        return hrs > 0 ? (mins > 0 ? hrs + 'h ' + mins + 'm' : hrs + 'h') : mins + 'm';
+      },
+    };
+    const route = {
+      id: 'sr-fill-1', name: 'Fells Loop', activity: 'hiking', transportMode: 'walk',
+      distance: 12.4, duration: 12600, ascent: 640,
+      waypoints: [
+        { lat: 54.45, lon: -3.05, name: 'Trailhead' },
+        { lat: 54.47, lon: -3.08, name: 'Beck Head', pointType: 'water' },
+        { lat: 54.49, lon: -3.11, name: 'Summit Cairn', pointType: 'summit' },
+        { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'camp' },
+      ],
+    };
+    const preName = st.tripName;
+    const preNameAuto = st.tripNameAuto;
+
+    sb.sandbox.tdApplyRoute(sb.canvas, route);
+    t.assert(st.distance === 12.4,
+      'apply: route distance lands on the trip (got ' + st.distance + ')');
+    const distPill = sb.canvas.querySelector('#td-distance-pill-val');
+    t.assert(distPill && distPill.textContent === '12.4 km',
+      'apply: Details distance pill shows the route distance (got "' + (distPill && distPill.textContent) + '")');
+    t.assert(st.activity === 'hike',
+      'apply: route activity translated to designer vocabulary (hiking → hike, got ' + st.activity + ')');
+    const activityOpts = sb.canvas.querySelectorAll('#td-activity-grid .td-activity-opt');
+    const checked = Array.prototype.filter.call(activityOpts || [], function (o) {
+      return o.getAttribute('aria-checked') === 'true';
+    });
+    t.assert(checked.length === 1 && checked[0].getAttribute('data-activity') === 'hike',
+      'apply: exactly the Hike radio is checked (got ' + checked.length + ')');
+    t.assert(st.tripName === 'Fells Loop' && st.tripNameAuto === false,
+      'apply: the route name replaces the auto placeholder and is marked user-owned (got "' + st.tripName + '")');
+    const nameInput = sb.canvas.querySelector('#td-trip-name');
+    t.assert(nameInput && nameInput.value === 'Fells Loop',
+      'apply: the trip-name input mirrors the route name (got "' + (nameInput && nameInput.value) + '")');
+    const badge = sb.canvas.querySelector('#td-route-detail-waypoints');
+    const badgeTxt = String((badge && badge.textContent) || '');
+    t.assert(badgeTxt.indexOf('4 waypoints') !== -1
+      && badgeTxt.indexOf('💧1') !== -1 && badgeTxt.indexOf('⛰️1') !== -1 && badgeTxt.indexOf('⛺1') !== -1,
+      'apply: waypoint badge counts the waypoints by type (got "' + badgeTxt + '")');
+
+    // The conditions-card strip reads in travel order with the route's OWN
+    // point types — previously it listed the destination first, backwards.
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const strip = (() => {
+      const h = sb.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(strip.indexOf('💧 Beck Head') !== -1
+      && strip.indexOf('💧 Beck Head') < strip.indexOf('⛺ Base Camp')
+      && strip.indexOf('⛰️ Summit Cairn') < strip.indexOf('⛺ Base Camp'),
+      'apply: waypoint strip runs in travel order with the route\u2019s point types (got "' + strip + '")');
+
+    // Clear → exactly the pre-load values return (no route data left behind).
+    sb.sandbox.tdClearRoute(sb.canvas);
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(st.distance === 0, 'clear: distance restored to the pre-load value (got ' + st.distance + ')');
+    t.assert(st.activity === '', 'clear: activity restored to the pre-load value (got ' + st.activity + ')');
+    t.assert(st.tripName === preName && st.tripNameAuto === preNameAuto,
+      'clear: trip name + its auto flag restored (got "' + st.tripName + '"/' + st.tripNameAuto + ')');
+    const distPillAfter = sb.canvas.querySelector('#td-distance-pill-val');
+    t.assert(distPillAfter && distPillAfter.textContent === 'No distance set',
+      'clear: distance pill back to the empty state (got "' + (distPillAfter && distPillAfter.textContent) + '")');
+    const appliedAfter = sb.canvas.querySelector('#td-route-applied');
+    t.assert(appliedAfter && appliedAfter.hidden === true,
+      'clear: the applied chip (and its waypoint badge) hides');
+
+    // A name the user typed is never clobbered by a loaded route, and the
+    // restore is a true round trip for it too.
+    st.tripName = 'My Own Trip';
+    st.tripNameAuto = false;
+    sb.sandbox.tdApplyRoute(sb.canvas, route);
+    t.assert(st.tripName === 'My Own Trip' && st.tripNameAuto === false,
+      'apply: a user-typed trip name is preserved (got "' + st.tripName + '")');
+    sb.sandbox.tdClearRoute(sb.canvas);
+    t.assert(st.tripName === 'My Own Trip' && st.tripNameAuto === false,
+      'clear: the user-typed name survives the round trip (got "' + st.tripName + '")');
+
+    // A value the user changes AFTER loading the route belongs to the user:
+    // removing the route restores only the fields the route still owns.
+    sb.sandbox.tdApplyRoute(sb.canvas, route);
+    sb.sandbox.tdSetField(sb.canvas, 'distance', 42);
+    sb.sandbox.tdClearRoute(sb.canvas);
+    t.assert(st.distance === 42,
+      'clear: a distance the user set after loading the route is kept (got ' + st.distance + ')');
+    t.assert(st.activity === '', 'clear: the untouched activity still restores (got ' + st.activity + ')');
   });
 
   // Group 23b4 — Demo-data badge on the Conditions Preview (canonical widget

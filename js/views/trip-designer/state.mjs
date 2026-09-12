@@ -152,6 +152,12 @@ globalThis.WHERE_TEMPLATE = `
                  hidden stat never leaves a dangling dot. -->
             <span class="td-route-stat" id="td-route-detail-act"></span>
             <span class="td-route-stat" id="td-route-detail-stops"></span>
+            <!-- Waypoint counter with the per-type breakdown (user request):
+                 "4 waypoints · 🥾1 💧1 ⛰️1". The type vocabulary is the
+                 shared RouteUiHelpers.POINT_TYPES catalog, so a waypoint
+                 tagged in the Map panel reads the same here. Filled by
+                 tdRefreshRouteDetailsCard. -->
+            <span class="td-route-stat" id="td-route-detail-waypoints"></span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
           </div>
         </div>
@@ -595,11 +601,11 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-    <!-- Waypoint strip (user requirement): a compact route readout showing
-         each stop — Destination (primary, highlighted) then each extra
-         waypoint — with → connectors. Filled by
-         tdRefreshEnvironmentPreview from state.destination +
-         state.destinations; hidden when there is nothing to show. -->
+    <!-- Waypoint strip (user requirement): a compact route readout of the
+         stops followed by the Destination (primary, highlighted), in travel
+         order, with → connectors. Filled by tdRefreshEnvironmentPreview from
+         state.destination + state.destinations (using the loaded route's own
+         waypoint types for the icons); hidden when there is nothing to show. -->
     <div class="td-env-waypoints" id="td-env-waypoints" hidden>
       <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
     </div>
