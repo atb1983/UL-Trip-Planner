@@ -122,6 +122,8 @@ async function runTests() {
   await tester.group('TimerWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountTimerWidget\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
+      'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');
     t.assert(/window\.unmountTimerWidget\s*=/.test(mjsSrc), 'unmount attached');
     // The fabricated day-dots/progress section is gone — the card must not
     // claim day progress the designer never writes.

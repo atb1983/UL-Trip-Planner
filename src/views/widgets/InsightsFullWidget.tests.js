@@ -157,6 +157,8 @@ async function runTests() {
   await tester.group('InsightsFullWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountInsightsFull\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
+      'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');
     t.assert(/window\.unmountInsightsFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('InsightsFull'/.test(mjsSrc), 'WidgetRegistry.register called');
   });

@@ -7564,11 +7564,17 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
     'quick notes survive once the structured journal writes the shared key');
   tester.assertEq(JSON.parse(sb2.window.localStorage.getItem('td_active_trip_journal')).tripName, 'T',
     'structured journal object is untouched by quick-note reads');
-  // atSaveJournalEntry writes createdAt so rendered timestamps are real.
-  if (typeof sb2.atSaveJournalEntry === 'function') sb2.atSaveJournalEntry('Mood note', 'good');
+  // Quick-add notes write createdAt so rendered timestamps are real. This
+  // exercises the LIVE, window-exposed writer (globalQuickAddNote) — not a
+  // `typeof fn === 'function'` probe for a helper the module never exposes,
+  // which made the assertion below pass against the migrated legacy note
+  // regardless of the quick-add path.
+  sb2.window.globalQuickAddNote('Mood note', 'good');
   const moodNotes = sb2.window.atReadJournalNotes();
-  tester.assert(moodNotes[0].createdAt && !isNaN(Date.parse(moodNotes[0].createdAt)),
-    'mood entries carry a parseable createdAt timestamp');
+  const moodNote = moodNotes[moodNotes.length - 1];
+  tester.assert(moodNote && moodNote.text === 'Mood note' && moodNote.createdAt
+    && !isNaN(Date.parse(moodNote.createdAt)),
+    'quick-add entries carry a parseable createdAt timestamp');
   // atRenderLatestNote writes to the DOM.
   const bodyHtml = [];
   const timeWrites = [];

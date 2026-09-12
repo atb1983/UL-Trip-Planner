@@ -53,9 +53,13 @@
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
+  // Canonical trip-draft key (window.__tdDesignerDraftKey pinned by the
+  // Trip Designer, mirrored as window.AT_DRAFT_KEY by ActiveTripView) —
+  // never hardcode the draft key on a new read.
   function readTripDraft() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+      var dsKey = window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var raw = window.localStorage && window.localStorage.getItem(dsKey);
       if (raw) return JSON.parse(raw);
     } catch (_) {}
     return null;
