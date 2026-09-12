@@ -1026,30 +1026,20 @@
       var roleIcon = isFirstWp ? '⛳' : (isLastWp ? '🏁' : null);
       var markerIcon = roleIcon || (ptInfo ? ptInfo.icon : null);
       var wpLabel = wp.name || roleLabel;
-      // Labeled tooltip fields (user request): the bare numbers (coordinates,
-      // the elevation delta) meant nothing without captions. Names + custom
-      // point types are user input and this string becomes Leaflet tooltip
-      // markup, so every value is escaped.
-      var tipLines = [
-        _t('panel.map.wpTooltipName', 'Name') + ': ' + _escM(wpLabel),
-        _t('panel.map.wpTooltipType', 'Type') + ': ' + _escM(ptInfo ? ptInfo.label : roleLabel),
-        _t('panel.map.wpTooltipCoords', 'Coordinates') + ': ' + wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5)
-      ];
-      // Leg distance from the PREVIOUS waypoint — the same number the sidebar
-      // row shows (→ X km). The start has no leg, so the line is omitted.
-      if (w > 0) {
-        tipLines.push(_t('panel.map.distance', 'Distance') + ': → '
-          + _fmtUnitDist(_haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon)));
-      }
-      if (typeof wp.elev === 'number') {
-        var elevLine = _t('panel.map.wpTooltipElevation', 'Elevation') + ': ' + Math.round(wp.elev) + ' m';
-        if (w > 0 && typeof visible[w - 1].elev === 'number') {
-          var _delta = wp.elev - visible[w - 1].elev;
-          elevLine += ' (' + (_delta >= 0 ? '+' : '') + Math.round(_delta) + ' m)';
-        }
-        tipLines.push(elevLine);
-      }
-      var markerTip = tipLines.join('<br>');
+      // Captioned label body from the SHARED builder (mapLeaflet.js) — the
+      // Saved Routes preview renders the same label from the same definition,
+      // so the two surfaces can never drift (and escaping lives in one place).
+      var markerTip = window.mapLeaflet.waypointTooltipHtml({
+        name: wpLabel,
+        type: ptInfo ? ptInfo.label : roleLabel,
+        lat: wp.lat,
+        lon: wp.lon,
+        // Leg distance from the PREVIOUS waypoint — the same number the sidebar
+        // row shows (→ X km). The start has no leg, so the line is omitted.
+        distanceKm: w > 0 ? _haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon) : null,
+        elev: typeof wp.elev === 'number' ? wp.elev : null,
+        prevElev: (w > 0 && typeof visible[w - 1].elev === 'number') ? visible[w - 1].elev : null
+      });
       // Label is tap/hover-only (user request): a pinned chip sat over the map
       // next to every marker.
       var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, color, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] });
@@ -2337,8 +2327,17 @@
       try {
         // The menu closes on click, so progress is surfaced via toasts (the
         // inline button pattern Saved Routes uses can't update a closed menu).
+        // Per-tile toasts would be spam, but staying silent through the whole
+        // verification tail made the download look frozen (user report) — so
+        // one toast announces that (slower) phase.
+        var _verifyToastShown = false;
         var cacheOpts = Object.assign({}, opts, {
-          onProgress: function () { /* no per-tile toast — spammy */ },
+          onProgress: function (done, total, phase) {
+            if (phase === 'verifying' && !_verifyToastShown) {
+              _verifyToastShown = true;
+              _toast(_t('panel.savedRoutes.verifying', 'Verifying…'), 'info');
+            }
+          },
           onComplete: function (loaded, failed, result) {
             var attempted = result && typeof result.attempted === 'number' ? result.attempted : loaded + failed;
             var cacheUnavailable = result && result.cacheUnavailable;

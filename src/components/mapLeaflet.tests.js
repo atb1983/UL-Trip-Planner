@@ -886,6 +886,24 @@ function run() {
       return promise;
     }
 
+    // Fire ONE pending preload per tick. The all-in-one-tick drain above
+    // masks a shared-state bug in the warmer: batch siblings that share a
+    // `done` flag still all get their onload called, so the test sees
+    // completion even though only the first sibling released its slot.
+    // Staggered firing is what a real network does, and it is the mode that
+    // exposes the leak (user report: hung on “Caching… N/N” near the end).
+    async function drainWarmStaggered(imgs, promise) {
+      let settled = false;
+      promise.then(() => { settled = true; }, () => { settled = true; });
+      let guard = 0;
+      while (!settled && guard++ < 4000) {
+        await new Promise((r) => setTimeout(r, 0));
+        const next = imgs.filter((i) => i.onload && !i._fired)[0];
+        if (next) { next._fired = true; next.onload(); }
+      }
+      return promise;
+    }
+
     {
       const h = loadWarm();
       const ml = h.mapLeaflet;
@@ -940,10 +958,20 @@ function run() {
       h.cacheStore[osmUrls[0]] = undefined;
       let cov3 = await ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
       t.assert(cov3.state === 'partial', 'one missing tile reports partial');
+      // The missing list must NAME the tile that is actually absent. The scan
+      // used to close over one shared URL variable in the pump loop, so a miss
+      // was counted correctly but attributed to whichever URL was assigned
+      // last in that batch — and warmTilesForBbox caches exactly this list, so
+      // the download re-fetched cached tiles and never converged.
+      t.assert(cov3.missingUrls.length === 1 && cov3.missingUrls[0] === osmUrls[0],
+        'coverage names the exact missing tile (got ' + cov3.missingUrls[0] + ')');
+      t.assert(new Set(cov3.missingUrls).size === cov3.missingUrls.length,
+        'coverage lists each missing tile at most once');
       // warmTilesForBbox: skips already-cached, preloads the rest via <img>.
       const missing = cov3.missingUrls.slice();
       // Start the warm (schedules the <img> preloads), fire them, then await
       // resolution — the promise only settles once onComplete fires via onload.
+      const preloadsBefore = h.imgs.length;
       const warmP = ml.warmTilesForBbox(small, {
         tileId: 'osm', minZoom: 12, maxZoom: 12,
         onComplete: () => {}
@@ -954,6 +982,15 @@ function run() {
       const srcs = h.imgs.map((i) => i.src);
       t.assert(missing.every((u) => srcs.indexOf(u) !== -1),
         'every missing tile got an <img> preload');
+      // Non-circular check: the tiles this warm actually requested must equal
+      // the tiles that are really absent from the cache (not the corrupted
+      // list the scan used to hand over).
+      const preloadedNow = h.imgs.slice(preloadsBefore).map((i) => i.src);
+      const realMissing = osmUrls.filter((u) => !h.cacheStore[u]);
+      t.assert(preloadedNow.length === realMissing.length
+        && realMissing.every((u) => preloadedNow.indexOf(u) !== -1),
+        'the warm preloads exactly the tiles that are really missing ('
+        + preloadedNow.length + '/' + realMissing.length + ')');
       // OSM tile policy REQUIRES a valid HTTP Referer (no-referrer requests
       // get blocked: "Access blocked — referer is required…"). The preloads
       // send 'origin' — still privacy-preserving (no full URL/query) but
@@ -977,6 +1014,72 @@ function run() {
       // isRouteCached: cache-truth state for a route.
       const routeSt = await ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
       t.assert(routeSt === 'cached' || routeSt === 'partial', 'isRouteCached resolves from real cache coverage');
+
+      // High-coverage threshold (user report: a usable download was branded
+      // "partial" forever because a handful of tiles are unavailable
+      // upstream). Zoom 13 keeps this URL set disjoint from the zoom-12
+      // assertions above/below.
+      const bigCov = { tileId: 'osm', minZoom: 13, maxZoom: 13 };
+      const bigUrls = ml.tilesForBbox(small, bigCov);
+      t.assert(bigUrls.length >= 20, 'zoom 13 gives a multi-tile set for the coverage ratio (' + bigUrls.length + ')');
+      bigUrls.forEach((u) => { h.cacheStore[u] = true; });
+      const dropFew = Math.max(1, Math.round(bigUrls.length * 0.03));
+      bigUrls.slice(0, dropFew).forEach((u) => { delete h.cacheStore[u]; });
+      const covHigh = await ml.checkCacheCoverage(small, bigCov);
+      t.assert(covHigh.state === 'cached',
+        'a few unavailable tiles still report cached (' + covHigh.cached + '/' + covHigh.total + ')');
+      bigUrls.slice(dropFew, dropFew + Math.ceil(bigUrls.length * 0.2)).forEach((u) => { delete h.cacheStore[u]; });
+      const covLow = await ml.checkCacheCoverage(small, bigCov);
+      t.assert(covLow.state === 'partial',
+        'a real coverage gap still reports partial (' + covLow.cached + '/' + covLow.total + ')');
+      t.assert((await ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] })) !== 'missing',
+        'isRouteCached keeps its cache-truth contract with the coverage ratio');
+
+      // Progress reporting (user report: the download looked frozen — the
+      // post-warm verification scan ran for over a minute with no feedback).
+      const covProgress = [];
+      await ml.checkCacheCoverage(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 }, (done, total) => {
+        covProgress.push([done, total]);
+      });
+      t.assert(covProgress.length > 0
+        && covProgress[covProgress.length - 1][0] === osmUrls.length
+        && covProgress[covProgress.length - 1][1] === osmUrls.length,
+        'checkCacheCoverage reports scan progress through to the last tile');
+      const warmPhases = [];
+      const warmP3 = ml.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12,
+        onProgress: (done, total, phase) => { warmPhases.push(phase); },
+        onComplete: () => {}
+      });
+      await drainWarm(h.imgs, warmP3);
+      t.assert(warmPhases.indexOf('warming') !== -1 && warmPhases.indexOf('verifying') !== -1,
+        'warm reports both a warming phase and a verifying phase (got ' + JSON.stringify(warmPhases.slice(0, 6)) + ')');
+
+      // Every tile must settle — including siblings started in the SAME
+      // concurrency batch. With the shared-`done` regression, only the first
+      // tile of each batch released its `active` slot: the queue drained one
+      // tile per round-trip and the final batch's leaked slots meant
+      // `active === 0` never became true, so the warm hung until the watchdog
+      // (the reported "stuck at 353/360"). A zoom level nothing else touches
+      // keeps the URL set disjoint from the coverage assertions above.
+      const drainBbox = [40, -3.01, 40.01, -3];
+      const drainOpts = { tileId: 'osm', minZoom: 16, maxZoom: 16 };
+      const drainUrls = ml.tilesForBbox(drainBbox, drainOpts);
+      t.assert(drainUrls.length > 8,
+        'staggered-drain fixture spans more than one concurrency batch (' + drainUrls.length + ')');
+      const warmStaggered = ml.warmTilesForBbox(drainBbox, {
+        tileId: 'osm', minZoom: 16, maxZoom: 16,
+        // Short deadline: a regression resolves with timedOut:true instead of
+        // hanging the whole suite (the guard never settles on its own).
+        timeoutMs: 2000,
+        onComplete: () => {}
+      });
+      const staggeredRes = await drainWarmStaggered(h.imgs, warmStaggered);
+      t.assert(staggeredRes.timedOut !== true,
+        'staggered warm settles every tile instead of timing out (timedOut=' + staggeredRes.timedOut + ')');
+      t.assert(staggeredRes.attempted === drainUrls.length,
+        'every queued tile is accounted for when preloads settle one per tick ('
+        + staggeredRes.attempted + '/' + drainUrls.length + ')');
 
       // warmRouteTiles rejects (with onError) on a route without waypoints.
       let rejected = false;
@@ -1114,6 +1217,31 @@ function run() {
       t.assert(glyphCustom.indexOf('width="20"') !== -1 && glyphCustom.indexOf('height="20"') !== -1
           && glyphCustom.indexOf('stroke="#0b0f19"') !== -1,
         'expandIconSvg honours size + stroke overrides (preview uses the badge ink)');
+
+      // Shared waypoint label body: captions every number (user request — the
+      // bare coordinates/elevation delta meant nothing) and escapes user input,
+      // because BOTH the Map panel markers and the Saved Routes preview render
+      // it as tooltip markup.
+      const wpLabel = ml2.waypointTooltipHtml({
+        name: 'Summit', type: 'Landmark', lat: 38.99575, lon: -3.92328,
+        distanceKm: 1.4, elev: 780, prevElev: 600
+      });
+      t.assert(/Name: Summit<br>Type: Landmark<br>Coordinates: 38\.99575, -3\.92328<br>Distance: → 1\.4 km<br>Elevation: 780 m \(\+180 m\)/.test(wpLabel),
+        'waypointTooltipHtml captions Name / Type / Coordinates / Distance / Elevation+delta (got ' + wpLabel + ')');
+      const startLabel = ml2.waypointTooltipHtml({ name: 'Start', type: 'Start', lat: 1, lon: 2, elev: 600 });
+      t.assert(startLabel.indexOf('Distance:') === -1,
+        'the start waypoint label omits the leg distance (nothing travelled yet)');
+      t.assert(startLabel.indexOf('Elevation: 600 m') !== -1 && startLabel.indexOf('(+-') === -1,
+        'a waypoint without a previous elevation shows no delta');
+      const downLabel = ml2.waypointTooltipHtml({ name: 'End', type: 'Destination', lat: 1, lon: 2, elev: 600, prevElev: 700 });
+      t.assert(downLabel.indexOf('(-100 m)') !== -1, 'a descent shows a negative delta');
+      const nastyLabel = ml2.waypointTooltipHtml({ name: '<img src=x onerror=alert(1)>', type: '<b>x</b>', lat: 1, lon: 2 });
+      t.assert(nastyLabel.indexOf('<img') === -1 && nastyLabel.indexOf('&lt;img') !== -1
+          && nastyLabel.indexOf('<b>') === -1 && nastyLabel.indexOf('&lt;b&gt;') !== -1,
+        'user-supplied names + custom types are escaped (tooltip markup boundary)');
+      t.assert(ml2.waypointTooltipHtml({ name: 'X', type: 'Waypoint', lat: 'nope', lon: null })
+          .indexOf('Coordinates: --, --') !== -1,
+        'missing coordinates degrade to --/-- instead of NaN');
       t.assert(typeof iconCalls[0] === 'string' && iconCalls[0].indexOf('💧') !== -1
           && iconCalls[0].indexOf('mp-wp-map-marker-icon') !== -1,
         'icon variant renders the type emoji with the icon marker class');

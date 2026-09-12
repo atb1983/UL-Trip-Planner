@@ -570,6 +570,19 @@ async function runTests() {
     // Warming goes through mapLeaflet.warmRouteTiles, with progress + failure
     // paths, and the completed hint persists route cache metadata.
     t.assert(/warmRouteTiles\(/.test(mjsSrc), 'warming delegates to mapLeaflet.warmRouteTiles');
+    // The warm has two phases (fetching, then the slow cache verification) and
+    // the button labels them separately so the download never looks frozen on
+    // the last warm count (user report).
+    t.assert(/onProgress: function \(done, total, phase\)/.test(mjsSrc)
+      && /phase === 'verifying'/.test(mjsSrc)
+      && /_t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(mjsSrc),
+      'download progress switches to a Verifying… label for the verification phase');
+    const i18n = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'panel\.savedRoutes\.verifying': 'Verifying…'/.test(i18n)
+      && /'panel\.savedRoutes\.verifying': 'Verificando…'/.test(i18n)
+      && /'designer\.where\.verifying': 'Verifying…'/.test(i18n)
+      && /'designer\.where\.verifying': 'Verificando…'/.test(i18n),
+      'verifying-phase i18n keys exist in EN + ES (panel + trip designer)');
     t.assert(/mapCachedAt/.test(mjsSrc) && /mapCacheTileId/.test(mjsSrc),
       'cache hint persisted on the route record (mapCachedAt/mapCacheTileId)');
     // Guard: offline unavailable surfaces a toast, never a crash.
@@ -1180,8 +1193,17 @@ async function runTests() {
     t.assert(/stroke: '#0b0f19'/.test(mjsSrc),
       'the glyph is stroked in the badge ink so it reads on the coloured chip');
     // User request: the waypoint tooltip appears on tap, never pinned.
-    t.assert(/isFirst \? \{ permanent: false, direction: 'top'/.test(mjsSrc),
-      'the first waypoint\'s label is tap/hover-only (no pinned chip over the map)');
+    t.assert(/\{ permanent: false, direction: 'top', offset: \[0, -10\] \}\)/.test(mjsSrc)
+      && !/permanent: true/.test(mjsSrc),
+      'every preview marker\'s label is tap/hover-only (no pinned chip over the map)');
+    // User request: tapping a preview waypoint shows ITS label, built by the
+    // same shared builder the Map panel uses (one caption/escaping definition).
+    t.assert(/function _previewWpLabel\(wp, prev, index, total\)/.test(mjsSrc)
+      && /window\.mapLeaflet\.waypointTooltipHtml\(/.test(mjsSrc)
+      && /_previewWpLabel\(wp, prev, w, wps\.length\)/.test(mjsSrc),
+      'preview markers get a captioned label from the shared mapLeaflet builder');
+    t.assert(/marker\.on\('click', function \(\) \{\s*var self = this;\s*group\.eachLayer\(function \(layer\) \{\s*if \(layer !== self/.test(mjsSrc),
+      'tapping a preview marker closes the other labels (one visible at a time)');
   });
 
   return tester.report();

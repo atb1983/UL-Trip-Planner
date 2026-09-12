@@ -1636,19 +1636,16 @@ async function runTests() {
   t.assert(/function _openWaypointMarkerTooltip\(idx\)[\s\S]*?mi\._mpWpGroup\.eachLayer[\s\S]*?layer\.openTooltip\(\)/.test(mpBootSrc)
     && /else if \(typeof layer\.closeTooltip === 'function'\)/.test(mpBootSrc),
     '_openWaypointMarkerTooltip opens the tapped marker and closes the others (one label at a time)');
-  t.assert(/_t\('panel\.map\.wpTooltipName', 'Name'\) \+ ': ' \+ _escM\(wpLabel\)/.test(mpBootSrc)
-    && /_t\('panel\.map\.wpTooltipType', 'Type'\)/.test(mpBootSrc)
-    && /_t\('panel\.map\.wpTooltipCoords', 'Coordinates'\)/.test(mpBootSrc)
-    && /_t\('panel\.map\.wpTooltipElevation', 'Elevation'\)/.test(mpBootSrc)
-    && /_t\('panel\.map\.distance', 'Distance'\)/.test(mpBootSrc),
-    'the map label captions Name / Type / Coordinates / Distance / Elevation');
-  t.assert(/var tipLines = \[\s*_t\('panel\.map\.wpTooltipName'/.test(mpBootSrc)
-    && /if \(w > 0\) \{[\s\S]{0,200}?tipLines\.push\(_t\('panel\.map\.distance'/.test(mpBootSrc)
-    && /var markerTip = tipLines\.join\('<br>'\);/.test(mpBootSrc),
-    'label lines cover the leg distance from the previous waypoint (omitted for the start)');
-  t.assert(/_escM\(ptInfo \? ptInfo\.label : roleLabel\)/.test(mpBootSrc)
+  // The captioning + escaping live in ONE shared builder (mapLeaflet.js) that
+  // the Saved Routes preview also uses, so this surface only supplies values.
+  t.assert(/var markerTip = window\.mapLeaflet\.waypointTooltipHtml\(\{/.test(mpBootSrc)
+    && /name: wpLabel,/.test(mpBootSrc)
+    && /type: ptInfo \? ptInfo\.label : roleLabel,/.test(mpBootSrc)
     && /var wpLabel = wp\.name \|\| roleLabel;/.test(mpBootSrc),
-    'user-controlled name + custom point type are escaped into the tooltip markup');
+    'the map label is built by the shared mapLeaflet.waypointTooltipHtml builder');
+  t.assert(/distanceKm: w > 0 \? _haversineKm\(visible\[w - 1\]\.lat, visible\[w - 1\]\.lon, wp\.lat, wp\.lon\) : null,/.test(mpBootSrc)
+    && /prevElev: \(w > 0 && typeof visible\[w - 1\]\.elev === 'number'\) \? visible\[w - 1\]\.elev : null/.test(mpBootSrc),
+    'leg distance + elevation delta come from the previous waypoint (start omits both)');
   t.assert(/'panel\.map\.wpTooltipName': 'Name'/.test(i18nDict)
     && /'panel\.map\.wpTooltipName': 'Nombre'/.test(i18nDict)
     && /'panel\.map\.wpTooltipElevation': 'Elevation'/.test(i18nDict)
@@ -1656,6 +1653,14 @@ async function runTests() {
     && /'panel\.map\.wpTooltipCoords': 'Coordinates'/.test(i18nDict)
     && /'panel\.map\.wpTooltipCoords': 'Coordenadas'/.test(i18nDict),
     'tooltip caption keys exist in EN + ES');
+
+  // ── Download-map progress (user report: it looked frozen) ──────────
+  // The menu closes on click, so there is no inline progress chip — but the
+  // long cache-verification tail now announces itself once instead of leaving
+  // the user staring at nothing after the "Caching map…" toast.
+  t.assert(/onProgress: function \(done, total, phase\) \{\s*if \(phase === 'verifying' && !_verifyToastShown\)/.test(mpBootSrc)
+    && /_t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(mpBootSrc),
+    'the Map panel announces the verification phase once');
 
   // ── Done ──
   const ok = t.report();
