@@ -993,9 +993,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var condTxt = wxAll.condition;
     if (condTxt) {
       setText('env-cond', condTxt);
-      setText('env-cond-ico', wxAll.icon || (condTxt === 'Rain' ? '🌧️'
+      setText('env-cond-ico', condTxt === 'Rain' ? '🌧️'
         : (condTxt === 'Snow' ? '🌨️' : (condTxt === 'Thunderstorm' ? '⛈️'
-        : (condTxt === 'Clouds' ? '☁️' : '☀️')))));
+        : (condTxt === 'Clouds' ? '☁️' : '☀️'))));
     }
     // Temperature (user requests): multi-day trips show the window lo–hi
     // range (coldest low to warmest high) directly in the banner temp —
