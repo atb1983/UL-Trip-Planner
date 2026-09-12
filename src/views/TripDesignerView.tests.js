@@ -10514,6 +10514,92 @@ async function runTests() {
       'no location: desc has no dangling {loc} suffix (got ' + (descE && descE.textContent) + ')');
   });
 
+  // Group — Trip Weather Envelope (docs/trip-weather-envelope.md). The trip's
+  // OVERALL weather across the whole route, not a forecast per waypoint:
+  // dense helpers are spread evenly (anonymous), only typed POIs become named
+  // nodes, each sample is read at its ETA day, and close points share a grid
+  // cell so the bounded fetch never scales with waypoint count.
+  await tester.group('Conditions Preview: trip weather envelope covers the whole route', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 4;
+    st.routeWaypoints = [
+      { lat: 54.45, lon: -3.05, name: 'Start' },
+      { lat: 54.47, lon: -3.06, name: 'Sample 1' },
+      { lat: 54.50, lon: -3.07, name: 'Water Point', pointType: 'water' },
+      { lat: 54.55, lon: -3.06, name: 'Sample 2' },
+      { lat: 54.60, lon: -3.05, name: 'Base Camp', pointType: 'camp' },
+    ];
+
+    // Samples: evenly spread, endpoints included, anonymous.
+    const samples = w.tdTripEnvelopeSamples(st);
+    t.assert(samples.length >= 3 && samples.length <= 5,
+      'envelope samples: evenly spaced within the cap (got ' + samples.length + ')');
+    t.assert(samples[0].distKm === 0, 'envelope samples: first sample is the start (got ' + samples[0].distKm + ')');
+    const totalKm = samples[samples.length - 1].distKm;
+    t.assert(totalKm > 10, 'envelope samples: last sample is the far end (got ' + totalKm + ' km)');
+    t.assert(samples[samples.length - 1].distKm === totalKm,
+      'envelope samples: the far end is always the last sample');
+
+    // Named nodes: start + destination + typed POIs only; untyped helpers drop.
+    const nodeNames = w.tdTripEnvelopeNamedNodes(st).map((n) => n.name).join(',');
+    t.assert(nodeNames.indexOf('Start') !== -1 && nodeNames.indexOf('Base Camp') !== -1,
+      'envelope nodes: start + destination always present (got ' + nodeNames + ')');
+    t.assert(nodeNames.indexOf('Water Point') !== -1,
+      'envelope nodes: typed POI is a named node (got ' + nodeNames + ')');
+    t.assert(nodeNames.indexOf('Sample 1') === -1,
+      'envelope nodes: untyped helper is NOT a node (got ' + nodeNames + ')');
+
+    // ETA: a 4-day trip spreads across days 0..3.
+    t.assert(w.tdTripEnvelopeEtaDay(st, 0, totalKm) === 0, 'envelope eta: start is day 0');
+    t.assert(w.tdTripEnvelopeEtaDay(st, totalKm, totalKm) === 3, 'envelope eta: end of a 4-day trip is day 3');
+
+    // Grid-cell dedupe: close points share a cell, far ones differ.
+    t.assert(w.tdTripEnvelopeCellKey(54.4508, -3.0501) === w.tdTripEnvelopeCellKey(54.4509, -3.0502),
+      'envelope cell: nearby points share a grid cell');
+    t.assert(w.tdTripEnvelopeCellKey(54.45, -3.05) !== w.tdTripEnvelopeCellKey(55.9, -3.05),
+      'envelope cell: far points differ');
+
+    // Aggregate: trip-wide extremes + hazards; out-of-range counted honestly.
+    const env = w.tdTripEnvelopeAggregate([
+      { dayIndex: 0, reading: { low: 4, high: 18, wind: 20, rain: 10 } },
+      { dayIndex: 2, reading: { low: -2, high: 12, wind: 48, rain: 70 } },
+      { dayIndex: 3, reading: null },
+    ]);
+    t.assert(env.lo === -2 && env.hi === 18,
+      'envelope aggregate: coldest low → warmest high (got ' + env.lo + '–' + env.hi + ')');
+    t.assert(env.wind === 48, 'envelope aggregate: peak wind across the trip (got ' + env.wind + ')');
+    t.assert(env.outOfRange === 1,
+      'envelope aggregate: beyond-horizon sample counted, not fabricated (got ' + env.outOfRange + ')');
+    const hz = env.hazards.map((h) => h.key).sort().join(',');
+    t.assert(hz.indexOf('freeze') !== -1 && hz.indexOf('wind') !== -1 && hz.indexOf('rain') !== -1,
+      'envelope aggregate: freeze/wind/rain hazards flagged (got ' + hz + ')');
+
+    // Card: the strip renders the envelope summary, not a per-waypoint forecast.
+    sb.sandbox.window.__tdTripEnvelope = env;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const strip = sb.canvas.querySelector('#td-env-envelope');
+    const list = sb.canvas.querySelector('#td-env-envelope-list');
+    t.assert(strip && strip.hidden === false, 'envelope card: strip visible when an envelope exists');
+    t.assert(list && list.textContent.indexOf('-2–18°C') !== -1,
+      'envelope card: strip shows the trip temp range (got "' + (list && list.textContent) + '")');
+    t.assert(list && list.textContent.indexOf('48 km/h') !== -1,
+      'envelope card: strip shows the peak wind (got "' + (list && list.textContent) + '")');
+    t.assert(list && list.textContent.indexOf('beyond forecast') !== -1,
+      'envelope card: strip notes samples beyond the forecast horizon');
+
+    // Trip-wide hazards feed the Quick Risks card (additive to the selected
+    // location's window risks).
+    const risks = w.tdEnvDeriveRisks(st, null).map((r) => r.label).join('|');
+    t.assert(risks.indexOf('on the route') !== -1,
+      'envelope risks: trip-wide hazards appear on the route (got ' + risks + ')');
+  });
+
   return tester.report();
 }
 

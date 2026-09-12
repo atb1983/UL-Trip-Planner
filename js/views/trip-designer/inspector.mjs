@@ -1331,6 +1331,15 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   tdEnvRenderFreshness(card, state, wx);
   tdEnvRenderDemoBadge(card);
   tdEnvRenderLocationSelector(card, state);
+  if (typeof tdEnvRenderEnvelope === 'function') {
+    tdEnvRenderEnvelope(card);
+    // Bounded multi-cell envelope fetch (deduped per trip — it returns the
+    // cached envelope immediately for the same trip). Never blocks the card;
+    // it re-renders the strip when it lands.
+    if (typeof tdEnvFetchTripEnvelope === 'function') {
+      try { tdEnvFetchTripEnvelope(state); } catch (_) { /* best-effort */ }
+    }
+  }
   tdEnvRenderRisks(card, state, wx);
   if (typeof tdEnvRenderTripScore === 'function') tdEnvRenderTripScore(card, state, wx);
   if (typeof tdEnvRenderNowcast === 'function') tdEnvRenderNowcast(card, wx);

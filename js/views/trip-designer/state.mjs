@@ -610,6 +610,14 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
     </div>
 
+    <!-- Trip weather envelope (docs/trip-weather-envelope.md): the overall
+         weather across the WHOLE trip — coldest low → warmest high, peak
+         wind and hazard chips — not a forecast per waypoint. Reuses the
+         waypoints row styling (no new card CSS). -->
+    <div class="td-env-waypoints td-env-envelope" id="td-env-envelope" hidden>
+      <span class="td-env-waypoints-list" id="td-env-envelope-list"></span>
+    </div>
+
     <!-- Day selector row (v2, user request): the day-selector chips.
          Multi-day trips only (the whole row hides for a 1-day trip). The
          row had a redundant date-label button beside the chips showing the

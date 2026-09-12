@@ -1086,7 +1086,11 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
     // heat/cold ladders grade this trip right (user decision 2026-09).
     intensity: (typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : (state.intensity || 'mod'),
     activity: state.activity || 'hike',
-    forecastSource: state.forecastSource || 'live'
+    forecastSource: state.forecastSource || 'live',
+    // Trip Weather Envelope (docs/trip-weather-envelope.md): the trip-wide
+    // weather the score must also weigh — the base branch of the canonical
+    // scorer grades only the selected location's window.
+    tripEnvelope: (typeof window !== 'undefined' && window.__tdTripEnvelope) ? window.__tdTripEnvelope : null
   };
 };
 

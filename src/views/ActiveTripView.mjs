@@ -2458,6 +2458,38 @@ function atComputeTripScore(draft) {
   if (intensity === 'high') totalDed += 10;
   else if (intensity === 'low') totalDed -= 5;
 
+  // ── Trip Weather Envelope (docs/trip-weather-envelope.md) ──────────
+  // The weather branch above grades the SELECTED location's window. The
+  // envelope grades the WHOLE route across the trip's days, so a severe
+  // trip-wide hazard the origin never saw must still dent the score — one
+  // bounded deduction per hazard type, and only when the base deductions did
+  // NOT already penalize that hazard (no double-counting the same weather).
+  if (draft && draft.tripEnvelope && Array.isArray(draft.tripEnvelope.hazards)) {
+    var _envDedIcon = { wind: '💨', rain: '🌧️', freeze: '🌡', heat: '🌡' };
+    var _envDedSeen = {};
+    for (var _edI = 0; _edI < deductions.length; _edI++) {
+      if (deductions[_edI] && deductions[_edI].icon) _envDedSeen[deductions[_edI].icon] = true;
+    }
+    for (var _ehI = 0; _ehI < draft.tripEnvelope.hazards.length; _ehI++) {
+      var _ehz = draft.tripEnvelope.hazards[_ehI];
+      if (!_ehz || (_ehz.level !== 'severe' && _ehz.level !== 'high')) continue;
+      var _edIco = _envDedIcon[_ehz.key] || '⚠️';
+      if (_envDedSeen[_edIco]) continue; // already penalized by the base branch
+      var _edPen = _ehz.level === 'severe' ? 8 : 4;
+      deductions.push({
+        icon: _edIco,
+        label: 'Trip-wide ' + _ehz.key,
+        val: _edPen,
+        pct: Math.min(100, _edPen * 10),
+        why: 'Trip envelope flags ' + _ehz.key
+          + (typeof _ehz.value === 'number' ? ' (' + _ehz.value + ')' : '')
+          + ' somewhere on the route — flat −' + _edPen
+      });
+      totalDed += _edPen;
+      _envDedSeen[_edIco] = true;
+    }
+  }
+
   var weatherScore = Math.max(0, Math.min(100, 100 - totalDed));
 
   // ── Pitch score blend ──────────────────────────────────────────

@@ -2891,6 +2891,46 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
   tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
 });
 
+tester.group('Group 17-E — trip weather envelope dents the canonical score without double-counting', function () {
+  // docs/trip-weather-envelope.md: the base branch grades the SELECTED
+  // location's window. A severe trip-wide hazard the origin never saw must
+  // still dent the score (flat −8 severe / −4 high), but a hazard the base
+  // branch already penalised must never stack a second row.
+  const calmWin = makeDefaultSandboxWindow();
+  calmWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; },
+  };
+  const calm = runOrchestratorInSandbox(calmWin).window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  tester.assertEq(calm.score, 100, 'calm base score 100');
+
+  const envWin = makeDefaultSandboxWindow();
+  envWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; },
+  };
+  const withEnv = runOrchestratorInSandbox(envWin).window.atComputeTripScore({
+    intensity: 'mod', forecastSource: 'live',
+    tripEnvelope: { hazards: [{ key: 'wind', level: 'severe', value: 52 }] },
+  });
+  tester.assertEq(withEnv.score, 92, 'severe trip-wide wind deducts 8 (got ' + withEnv.score + ')');
+  tester.assert(withEnv.deductions.some(function (d) { return d.label === 'Trip-wide wind'; }),
+    'envelope deduction row is labelled Trip-wide wind');
+
+  const windyWin = makeDefaultSandboxWindow();
+  windyWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 40, rain: 0, uvi: 2 } }; },
+  };
+  const windySandbox = runOrchestratorInSandbox(windyWin);
+  const windyBase = windySandbox.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  const windyEnv = windySandbox.window.atComputeTripScore({
+    intensity: 'mod', forecastSource: 'live',
+    tripEnvelope: { hazards: [{ key: 'wind', level: 'severe', value: 52 }] },
+  });
+  tester.assertEq(windyEnv.score, windyBase.score,
+    'envelope does not double-count a hazard the base branch already penalised');
+  tester.assert(!windyEnv.deductions.some(function (d) { return d.label === 'Trip-wide wind'; }),
+    'no duplicate Trip-wide wind row when the base branch already flagged wind');
+});
+
 tester.group('Group 17-C — string feels-like ("-8°C") feeds the cold penalty', function () {
   // Providers format feels-like as a string ("-8°C") in demo/live payloads.
   // The score must parse it so the wind-chill penalty fires (was falling
