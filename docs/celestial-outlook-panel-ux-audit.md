@@ -302,7 +302,7 @@ The Starlink fleet card used to be its own tall standalone block above the filte
 
 ### 12.6 Two open-panel routes (one retired)
 
-`CelestialWidget`'s "Open celestial detail" calls `globalShowPanel('celestial')` (the condensed inspector panel), while `TripDialerWidget`'s celestial action calls `globalOpenWidgetFullPanel('Celestial')` (the full-panel widget). Both routes remain valid and labelled differently; keep the distinction.
+`CelestialWidget`'s "Open celestial detail" calls `globalShowPanel('celestial')` (opens the condensed inspector overview), while `TripDialerWidget`'s celestial action opens the panel **full** via `globalRightInspector.mountPanel('celestial', null, { fullscreen: true })` — the same state the panel's own "Open Celestial Outlook" CTA toggles — falling back to `globalShowPanel('celestial')` + forcing the sheet's `.fullscreen` class. Both routes remain labelled differently; keep the distinction.
 
 The dashboard `NearEventsWidget` card is the third route and is no longer "open the panel and nothing else": tapping an event surface (hero, next-up row, collapsed mini preview) opens the **Celestial Outlook panel in the right inspector** via `globalRightInspector.mountPanel('celestial', { event })` (falling back to `globalShowPanel('celestial', { event })`), and the panel then opens *that* event's detail sub-panel. `props.event` is matched against the panel's own event records by name **and night**, so the detail keeps the sweep's rich fields (altitude, magnitude, viewing window, moonlight); card-only events with no counterpart (sunrise, sunset, golden hour, solstice) open a detail built from the payload instead. The fourth route — `NearEventsFullWidget` opening `globalOpenWidgetFullPanel('Celestial')` from its own button — disappeared with the widget itself (§12.8).
 
@@ -319,7 +319,7 @@ In the Celestial Outlook panel the Starlink disclosure's `cel-starlink-passes` /
 Entry points were re-pointed rather than left dangling:
 
 - **Dashboard `NearEventsWidget` card tap** → `globalRightInspector.mountPanel('celestial', { event })`, falling back to `globalShowPanel('celestial', { event })`; the panel opens the tapped event's detail (§12.6). The original route was `globalOpenWidgetFullPanel('NearEvents', { selected })`, briefly replaced by a context-free `globalShowPanel('celestial')` — the `selected` prop had no equivalent then; `props.event` is that equivalent now.
-- **Trip Dialer / Trip Dialer Full `nearby_celestial_event`("🔭 Sky Outlook")** → already preferred `globalShowPanel('celestial')`; their now-unreachable `globalOpenWidgetFullPanel('NearEvents')` fallback branches were deleted.
+- **Trip Dialer / Trip Dialer Full `nearby_celestial_event` ("🔭 Sky Outlook")** → `globalRightInspector.mountPanel('celestial', null, { fullscreen: true })`, falling back to `globalShowPanel('celestial')` + forcing the sheet's `.fullscreen` class. "Sky Outlook" means the rich outlook, so the panel opens straight to its full view — never the condensed overview whose own CTA is one more tap. The now-unreachable `globalOpenWidgetFullPanel('Celestial'/'NearEvents')` fallback branches were deleted.
 
 ### 12.9 Consolidated — `.cel-solar-context` is the single tonight surface
 

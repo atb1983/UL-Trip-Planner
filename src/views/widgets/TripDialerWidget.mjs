@@ -3290,16 +3290,43 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
 
-  // celestial_event → open celestial full panel
-  wireById('tp-act-celestial', function () {
-    dismissSuggestionId('celestial_event');
-    if (typeof window !== 'undefined') {
+  /**
+   * Open the Celestial Outlook in the right inspector in its FULL view.
+   * "Sky Outlook" means the rich outlook, not the condensed overview whose
+   * own CTA is one more tap. Prefers the canonical InspectorSlot API
+   * (opts.fullscreen mounts the sheet fullscreen directly); falls back to
+   * globalShowPanel + forcing the sheet's .fullscreen class (the same state
+   * the panel's "Open Celestial Outlook" CTA produces), then to the legacy
+   * widget full panel.
+   */
+  function _openCelestialOutlookFullPanel() {
+    if (typeof window === 'undefined') return;
+    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      try {
+        if (window.globalRightInspector.mountPanel('celestial', null, { fullscreen: true }) !== false) return;
+      } catch (_) { /* fall through to the globalShowPanel route */ }
+    }
+    try {
       if (typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('celestial');
-      } else if (typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('Celestial');
+        if (typeof document !== 'undefined') {
+          var host = document.getElementById('shell-inspector');
+          var wrapper = host ? host.querySelector('.rail-sheet-wrapper') : null;
+          if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
+        }
+        return;
       }
-    }
+    } catch (_) {}
+    try {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Celestial');
+    } catch (_) {}
+  }
+
+  // celestial_event → open the FULL Celestial Outlook (not the condensed
+  // overview).
+  wireById('tp-act-celestial', function () {
+    dismissSuggestionId('celestial_event');
+    _openCelestialOutlookFullPanel();
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-celestial', function () { dismissSuggestionId('celestial_event'); mountTripDialerWidget(slotEl, props); });
@@ -3983,12 +4010,9 @@ function mountTripDialerWidget(slotEl, props) {
 
   wireById('tp-dash-act-celestial', function () {
     dismissDashboardSuggestionId('nearby_celestial_event');
-    try {      // The dedicated NearEvents full panel was retired; the Celestial Outlook
-      // inspector is the single sky surface for this suggestion.
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('celestial');
-      }
-    } catch (_) {}
+    // The dedicated NearEvents full panel was retired; the Celestial Outlook
+    // FULL view is the single sky surface for this suggestion.
+    _openCelestialOutlookFullPanel();
     mountTripDialerWidget(slotEl, props);
   });
 

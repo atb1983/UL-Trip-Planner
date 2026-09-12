@@ -1858,6 +1858,90 @@ async function runTests() {
       'dict path: crew card interpolates the crew count (Crew of 2, no literal {n})');
   });
 
+  await tester.group('Sky Outlook opens the Celestial Outlook panel FULL (not the condensed overview)', (t) => {
+    // The "🔭 Sky Outlook" action means the rich outlook, not the condensed
+    // inspector whose own "Open Celestial Outlook" CTA is one more tap, so
+    // both surfaces must open the panel with opts.fullscreen.
+    const i18n = minimalI18nDict();
+    const allButCelestial = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard',
+      'score_hazard', 'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_sos', 'crew_pets',
+      'crew_size', 'camp_pitch'];
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({
+          origin: 'Yosemite', destination: 'Half Dome',
+          startDate: new Date(Date.now() + 5 * 86400000).toISOString(),
+        }),
+        td_guide_dismissed_suggestions: JSON.stringify(allButCelestial),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+
+    // (a) Active-Trip surface (slot-trip-dialer-at) → tp-act-celestial.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    // Full Moon is the documented rule trigger (same atComputeLunarPhase seam).
+    sb.sandbox.window.atComputeLunarPhase = function () {
+      return { phaseName: 'Full Moon', illumination: 99 };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const calls = [];
+    sb.sandbox.window.globalRightInspector = {
+      mountPanel: function (panel, props, opts) { calls.push([panel, props, opts]); return true; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, {
+      draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2,
+    });
+    t.assert(slot._innerHTML.indexOf('id="tp-sug-celestial"') !== -1,
+      'Full Moon: the Celestial Outlook suggestion card renders on the AT surface');
+    const btn = slot.querySelector('#tp-act-celestial');
+    t.assert(!!btn && Array.isArray(btn._handlers.click) && btn._handlers.click.length > 0,
+      'Sky Outlook action is wired');
+    (btn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    t.assert(calls.length === 1 && calls[0][0] === 'celestial',
+      'Sky Outlook opens the Celestial Outlook panel in the right inspector');
+    t.assert(calls.length === 1 && calls[0][2] && calls[0][2].fullscreen === true,
+      'Sky Outlook opens the panel FULL (opts.fullscreen), not the condensed overview');
+    t.assert(JSON.parse(lsMock.getItem('td_guide_dismissed_suggestions')).indexOf('celestial_event') !== -1
+      || lsMock.getItem('td_guide_dismissed_suggestions') === null,
+      'Sky Outlook dismisses celestial_event');
+
+    // (b) Dashboard surface (slot-trip-dialer) → tp-dash-act-celestial
+    //     routes through the SAME full-panel opener.
+    const dashDismissed = ['no_home_location', 'gear_closet_empty', 'favourites_empty', 'no_saved_routes',
+      'profile_incomplete', 'tips_not_started', 'achievements_unlocked', 'draft_in_progress',
+      'plugins_discover', 'api_key_missing', 'active_trip_inprogress', 'appearance_personalize',
+      'weather_planning_window', 'trip_history', 'all_set_ready'];
+    const dashLs = {
+      _store: { td_guide_dashboard_dismissed: JSON.stringify(dashDismissed) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbDash = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLs } });
+    sbDash.sandbox.window.atComputeLunarPhase = function () {
+      return { phaseName: 'New Moon', illumination: 1 };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbDash.sandbox);
+    const dashCalls = [];
+    sbDash.sandbox.window.globalRightInspector = {
+      mountPanel: function (panel, props, opts) { dashCalls.push([panel, props, opts]); return true; },
+    };
+    const dashSlot = buildMockSlot('slot-trip-dialer');
+    sbDash.sandbox.window.mountTripDialerWidget(dashSlot, { span: 2 });
+    t.assert(dashSlot._innerHTML.indexOf('id="tp-dash-sug-celestial"') !== -1,
+      'dashboard: nearby_celestial_event card renders');
+    const dashBtn = dashSlot.querySelector('#tp-dash-act-celestial');
+    t.assert(!!dashBtn && Array.isArray(dashBtn._handlers.click) && dashBtn._handlers.click.length > 0,
+      'dashboard: Sky Outlook action is wired');
+    (dashBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    t.assert(dashCalls.length === 1 && dashCalls[0][0] === 'celestial'
+      && dashCalls[0][2] && dashCalls[0][2].fullscreen === true,
+      'dashboard: Sky Outlook opens the Celestial Outlook panel FULL');
+  });
+
   await tester.group('Crew & SOS pillar is data-driven (readiness caps without an emergency contact)', (t) => {
     const i18n = minimalI18nDict();
     const wData = weatherDataWithRainAt8(); // wind 12 km/h → pitch pillar done
