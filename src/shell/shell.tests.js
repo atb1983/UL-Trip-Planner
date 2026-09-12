@@ -4921,6 +4921,63 @@ async function runTests() {
       'plugin catalog chip passes its provider key to the shared handler');
   });
 
+  // ── In-App Map key is OPTIONAL (audit F18) ─────────────────────────
+  // User report: "the My Location widget is showing a map but it says that
+  // API keys required". Root cause — the `map` plugin declared
+  // openrouteservice as a REQUIRED key, so every keyless map surface (tiles,
+  // the My Location card, saved routes, elevation profiles, offline cache)
+  // inherited the routing key demand: the Extensions tile showed
+  // ⚠️ Configure key, the table row showed ⚠️ "API key missing", the plugin
+  // description said "Free ORS key required", and PluginKeyAvailability
+  // marked the plugin demo. Only the ROUTE LINE needs ORS, and the routing
+  // surfaces probe it themselves (MapRouter.hasKey → #mp-demo-badge / the
+  // dashed preview). Pin the optional-key contract so it cannot regress.
+  await tester.group('In-App Map requires ORS for route lines only (F18 optional-key contract)', (t) => {
+    const root = path.join(__dirname, '..', '..');
+    const gSrc = fs.readFileSync(path.join(root, 'src', 'utils', 'GlobalCore.html'), 'utf8');
+    const pmSrc = fs.readFileSync(path.join(root, 'src', 'components', 'PluginsManager.html'), 'utf8');
+    const prefSrc = fs.readFileSync(path.join(root, 'src', 'components', 'PreferencesPanel.html'), 'utf8');
+    const panelSrc = fs.readFileSync(path.join(root, 'src', 'panels', 'MapPanel.mjs'), 'utf8');
+    const fixtureSrc = fs.readFileSync(path.join(root, 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+    const genSrc = fs.readFileSync(path.join(root, 'src', 'components', 'PluginCatalog.generated.html'), 'utf8');
+    const dictSrc = fs.readFileSync(path.join(root, 'js', 'i18n-dict.mjs'), 'utf8');
+
+    // 1. Both key maps mark `map` optional.
+    t.assert(/map: \{ keyName: 'openrouteservice',[^}]*optional: true \}/.test(gSrc),
+      'PluginKeyAvailability PLUGIN_KEYS.map is optional');
+    t.assert(/map: \{[\s\S]*?optional: true[\s\S]*?\n    \}/.test(pmSrc),
+      'PluginsManager pluginKeysMap.map is optional');
+
+    // 2. computeStatus never marks an optional key demo/unavailable.
+    t.assert(/if \(meta\.optional\) return \{ available: true, demo: false, keyName, optional: true, reason: 'key-optional' \}/.test(gSrc),
+      'computeStatus returns key-optional (available, not demo) instead of key-missing');
+
+    // 3. Preferences: optional keys are not "key missing" and render neutral.
+    t.assert(/const keyOptional = !!\(keyInfo && keyInfo\.optional\)/.test(prefSrc),
+      'resolvePluginState derives keyOptional from the key map');
+    t.assert(/const isKeyMissing = !isProLocked && keyInfo && !hasKey && !keyOptional;/.test(prefSrc)
+      && /var isKeyMissing = !st\.isProLocked && st\.keyInfo && !st\.hasKey && !st\.keyOptional;/.test(prefSrc),
+      'both the tile and table isKeyMissing checks exclude optional keys');
+    t.assert(/pref-plugin-key-status--optional/.test(prefSrc) && /pref-btn--optional/.test(prefSrc),
+      'optional-key tile CTA is neutral, not the amber missing-key warning');
+    t.assert(/pref-plugin-table-key is-optional is-clickable/.test(prefSrc),
+      'optional-key table cell is neutral (is-optional), not is-missing');
+
+    // 4. Copy never promises a required key for the keyless map surfaces.
+    t.assert(!/Free ORS key required/.test(fixtureSrc) && !/Free ORS key required/.test(genSrc),
+      'plugin description no longer says the key is required');
+    t.assert(/only needed for route lines/.test(fixtureSrc) && /only needed for route lines/.test(genSrc),
+      'plugin description scopes the key to route lines');
+    t.assert(/Only the route line needs a key/.test(dictSrc) && /route line/.test(panelSrc),
+      'the routing surfaces\u2019 copy scopes the key to the route line');
+
+    // 5. New optional-key strings exist in EN + ES.
+    for (const key of ['preferences.apiKey.configureOptionalKey', 'preferences.apiKey.optionalHint']) {
+      const occurrences = dictSrc.split(`'${key}'`).length - 1;
+      t.assert(occurrences >= 2, `${key} is present in both locales (found ${occurrences})`);
+    }
+  });
+
   // ─── Version-based cache busting must not fire on local dev ───────
   // src/utils/ver.html is a timestamp regenerated on EVERY `npm run build`,
   // so without a localhost guard a dev rebuild makes the next page load

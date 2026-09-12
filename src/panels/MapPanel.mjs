@@ -134,6 +134,9 @@
   var _editRouteName = '';         // saved route name preserved across an edit save (single source of truth)
   var _routeTitle = '';            // editable route title (sidebar header) — overrides the derived name on save
   var _routeActivity = '';         // activity the user picked in the sidebar header ('' = derive from transport)
+  var _routeGuardState = null;     // shared stale-response guard (js/map-router.mjs, audit F23)
+  var _fallbackRouteLine = null;   // dashed preview line drawn while the ORS key is missing (audit F19)
+  var _routeCapNoticeShown = false; // one-time "too many route points" notice per panel session (audit F22)
   var _originalWaypoints = null;   // snapshot of waypoints when entering edit mode (for unsaved-changes guard)
   var _inspGoBack = null;          // original globalRightInspector.goBack (restored on unmount)
   var _inspClose = null;           // original globalRightInspector.close (restored on unmount)
@@ -2934,6 +2937,11 @@
 
   // ── ORS-key + demo explainer (shared by Calculate + the demo badge) ──
   function _hasOrsKey() {
+    // Single source of truth is js/map-router.mjs (shared with the trip-map
+    // router, audit F19). The inline read stays as the fallback for sandboxes
+    // that mount the panel without the router module.
+    var r = _mapRouter();
+    if (r && typeof r.hasKey === 'function') return r.hasKey();
     var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
     return !!(status.openrouteservice && status.openrouteservice.configured);
   }
@@ -2959,28 +2967,128 @@
       try { window.globalOpenPreferencesModal('apikeys'); } catch (_) {}
     }
   }
-  // Shared calculate entry: waypoint-count + ORS-key checks, then run the
-  // route with the given (or current) transport profile. Used by the primary
-  // Calculate button AND the calc-time profile chooser (pick a mode → run).
+  // ── Shared routing seams (js/map-router.mjs) ────────────────────
+  // The router owns the key probe, the 2..50 coordinate cap, the
+  // transport/activity → profile map, the missing-key policy and the
+  // stale-response guard, so the Map panel and the MapView route mode can
+  // never disagree again (audit F19/F22/F23/F25/F26). Each helper keeps a
+  // small inline fallback so the panel still works in harnesses that load
+  // it without the module.
+  function _mapRouter() {
+    return (typeof window !== 'undefined' && window.MapRouter) ? window.MapRouter : null;
+  }
+  function _routeGuard() {
+    var r = _mapRouter();
+    if (_routeGuardState) return _routeGuardState;
+    if (r && typeof r.createGuard === 'function') {
+      _routeGuardState = r.createGuard();
+    } else {
+      _routeGuardState = (function () {
+        var cur = 0;
+        return { begin: function () { cur += 1; return cur; }, isCurrent: function (id) { return id === cur; } };
+      })();
+    }
+    return _routeGuardState;
+  }
+  function _routeProfile(mode) {
+    var r = _mapRouter();
+    if (r && typeof r.profileFor === 'function') return r.profileFor(mode, _effectiveActivity());
+    var PROFILES = { walk: 'foot-hiking', cycle: 'cycling-regular', car: 'driving-car', bus: 'driving-car' };
+    return PROFILES[mode] || 'foot-hiking';
+  }
+  function _routeCoordinateCapExceeded(count) {
+    var r = _mapRouter();
+    if (r && typeof r.exceedsCoordinateCap === 'function') return r.exceedsCoordinateCap(count);
+    return count > 50;
+  }
+  function _routeCoordinateCap() {
+    var r = _mapRouter();
+    return (r && r.MAX_ROUTE_COORDINATES) || 50;
+  }
+  // "Too many route points (57) — the router accepts up to 50 waypoints."
+  // The limit is named so the user can act on it (audit F22).
+  function _tooManyPointsMessage(count) {
+    var max = _routeCoordinateCap();
+    return _t('panel.map.tooManyPoints',
+      'Too many route points ({count}) — the router accepts up to {max} waypoints. Remove stops or split the route.')
+      .replace('{count}', String(count)).replace('{max}', String(max));
+  }
+  function _routeErrorInfo(error) {
+    var r = _mapRouter();
+    if (r && typeof r.classifyError === 'function') return r.classifyError(error);
+    var message = (error && error.message) ? String(error.message) : '';
+    if (message.indexOf('PROVIDER_AUTH_FAILED') !== -1 || message.indexOf('Invalid') !== -1) {
+      return { key: 'panel.map.badApiKey', fallback: 'Invalid ORS API key. Update it in Preferences → API Keys.', level: 'error' };
+    }
+    return { key: 'panel.map.routeError', fallback: 'Could not calculate route.', level: 'warn' };
+  }
+  // The dashed preview line is a route-shaped placeholder, never a route:
+  // remove it as soon as a real route (or a cleared route) takes over.
+  function _clearFallbackRouteLine() {
+    try {
+      var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+      if (_fallbackRouteLine && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackRouteLine);
+    } catch (_) { /* best-effort */ }
+    _fallbackRouteLine = null;
+  }
+  // ONE missing-key behaviour, shared with MapView (audit F19): keep the
+  // dashed preview between the endpoints and explain the key once per
+  // session. No blocking dialog, no silent failure.
+  function _applyMissingRoutingKey(opts) {
+    var o = opts || {};
+    var wps = _panelState.waypoints;
+    var r = _mapRouter();
+    _clearFallbackRouteLine();
+    if (!r || typeof r.applyMissingKeyPolicy !== 'function') {
+      if (!o.quiet) {
+        _toast(_t('panel.map.needApiKey', 'Only the route line needs a key — add a free OpenRouteService key in Preferences → API Keys. The map, tiles and saved routes work without one.'), 'warn');
+      }
+      return;
+    }
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    var res = r.applyMissingKeyPolicy({
+      map: mi,
+      origin: wps[0],
+      destination: wps[wps.length - 1],
+      draw: !_readOnlyMode && !!mi && wps.length >= 2,
+      quiet: !!o.quiet,
+      notify: function (level, key, fallback) { _toast(_t(key, fallback), level); }
+    });
+    if (res && res.layer) _fallbackRouteLine = res.layer;
+  }
+
+  // Shared calculate entry: waypoint-count + coordinate-cap + ORS-key checks,
+  // then run the route with the given (or current) transport profile. Used by
+  // the primary Calculate button AND the calc-time profile chooser (pick a
+  // mode → run).
   function _attemptCalculate(e, mode) {
     if (_panelState.waypoints.length < 2) {
       _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to calculate a route'), 'warn');
       return;
     }
+    // Over-cap: explain the limit instead of letting the server reject the
+    // request with a generic failure (audit F22).
+    if (_routeCoordinateCapExceeded(_panelState.waypoints.length)) {
+      _toast(_tooManyPointsMessage(_panelState.waypoints.length), 'warn');
+      return;
+    }
     if (!_hasOrsKey()) {
-      // Same demo/apikey pattern as the badge: explain why it's demo and
-      // offer a direct deep-link to the API-key panel.
-      _openOrsDemoDialog(e);
+      // Shared missing-key policy: dashed preview + one explanation (the
+      // demo badge stays clickable for the guided "add API key" dialog).
+      _applyMissingRoutingKey({ quiet: false });
+      _updateStats();
       return;
     }
     _calculateRoute(mode || _currentTransport());
   }
 
   // ── Calculate real route via OpenRouteService ──
-  // opts.quiet suppresses the progress/success toasts (and the missing-key
-  // toast) for the auto-route path — the demo badge already explains the key
-  // requirement, and spamming "Route ready!" on every waypoint drop would be
-  // noise. Errors always stay visible.
+  // opts.quiet suppresses the progress/success toasts for the auto-route path
+  // (the demo badge already explains the key requirement, and spamming
+  // "Route ready!" on every waypoint drop would be noise). Failures always
+  // speak up: the response is stamped with a guard id so only the newest
+  // request may paint (audit F23), and the error taxonomy is shared with the
+  // MapView router (audit F25).
   function _calculateRoute(mode, opts) {
     var wps = _panelState.waypoints;
     if (wps.length < 2) return;
@@ -2989,10 +3097,26 @@
 
     // Route requests use the authenticated server adapter; the browser only
     // needs the status-only DTO to decide whether to offer the action.
-    var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
-    if (!(status.openrouteservice && status.openrouteservice.configured)) {
+    if (!_hasOrsKey()) {
+      _applyMissingRoutingKey({ quiet: !!opts.quiet });
+      _updateStats();
+      return;
+    }
+
+    // Build coordinates in GeoJSON order [lon, lat]
+    var coords = [];
+    for (var i = 0; i < wps.length; i++) {
+      coords.push([wps[i].lon, wps[i].lat]);
+    }
+    // The server adapter accepts at most _routeCoordinateCap() points, while
+    // imports can hold far more. Name the limit rather than letting the
+    // request bounce (audit F22).
+    if (_routeCoordinateCapExceeded(coords.length)) {
       if (!opts.quiet) {
-        _toast(_t('panel.map.needApiKey', 'Add a free OpenRouteService API key in Preferences → API Keys for real routes.'), 'warn');
+        _toast(_tooManyPointsMessage(coords.length), 'warn');
+      } else if (!_routeCapNoticeShown) {
+        _routeCapNoticeShown = true;
+        _toast(_tooManyPointsMessage(coords.length), 'warn');
       }
       _updateStats();
       return;
@@ -3001,15 +3125,9 @@
     if (!opts.quiet) _toast(_t('panel.map.calculating', 'Calculating route…'), 'info');
     _lastTransportMode = mode;  // remember transport mode for stats + details display
 
-    // Map transport mode to ORS profile.
-    var PROFILES = { walk: 'foot-hiking', cycle: 'cycling-regular', car: 'driving-car', bus: 'driving-car' };
-    var profile = PROFILES[mode] || 'foot-hiking';
-
-    // Build coordinates in GeoJSON order [lon, lat]
-    var coords = [];
-    for (var i = 0; i < wps.length; i++) {
-      coords.push([wps[i].lon, wps[i].lat]);
-    }
+    var profile = _routeProfile(mode);
+    var guard = _routeGuard();
+    var guardId = guard.begin();
 
     // Call the authenticated provider adapter. The server owns the
     // credential and returns only route data.
@@ -3020,6 +3138,7 @@
         coordinates: coords,
         elevation: true,
       }).then(function (response) {
+        if (!guard.isCurrent(guardId)) return;  // a newer route request won
         var collection = response && response.route;
         var feat = collection && collection.features && collection.features[0];
         if (!feat) throw new Error('No route returned.');
@@ -3030,17 +3149,16 @@
         _renderRouteDetails();
         if (!opts.quiet) _toast(_t('panel.map.routeReady', 'Route ready!'), 'success');
       }).catch(function (error) {
-        var message = error && error.message ? error.message : '';
-        if (message.includes('PROVIDER_AUTH_FAILED') || message.includes('Invalid')) {
-          _toast(_t('panel.map.badApiKey', 'Invalid ORS API key. Update it in Preferences → API Keys.'), 'error');
-        } else {
-          _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
-        }
+        if (!guard.isCurrent(guardId)) return;  // stale failure — ignore
+        var info = _routeErrorInfo(error);
+        _toast(_t(info.key, info.fallback), info.level || 'warn');
         _updateStats();
       });
     } catch (_) {
-      _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
-      _updateStats();
+      if (guard.isCurrent(guardId)) {
+        _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
+        _updateStats();
+      }
     }
   }
 
@@ -3063,9 +3181,21 @@
       if (_readOnlyMode || _panelState.view === 'condensed') return;
       if (!_panelState.waypoints || _panelState.waypoints.length < 2) return;
       if (!_slotEl) return;  // panel torn down while debouncing
-      // Skip silently when no ORS key — the demo badge already covers it.
-      var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
-      if (!(status.openrouteservice && status.openrouteservice.configured)) return;
+      // Over the router's coordinate cap: say so once instead of failing
+      // silently on every edit (audit F22).
+      if (_routeCoordinateCapExceeded(_panelState.waypoints.length)) {
+        if (!_routeCapNoticeShown) {
+          _routeCapNoticeShown = true;
+          _toast(_tooManyPointsMessage(_panelState.waypoints.length), 'warn');
+        }
+        return;
+      }
+      // No ORS key: keep the dashed preview line present (quiet — the demo
+      // badge already explains the key). Never a silent no-op (audit F19).
+      if (!_hasOrsKey()) {
+        _applyMissingRoutingKey({ quiet: true });
+        return;
+      }
       _calculateRoute(_currentTransport(), { quiet: true });
     }, 900);
   }
@@ -3091,6 +3221,8 @@
     if (!window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;
     var mi = window.mapLeaflet.mapInstance;
+    // A real route supersedes the dashed missing-key preview (audit F19).
+    _clearFallbackRouteLine();
     // Remove previous route + step markers + dist markers if any
     if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} }
     if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
@@ -3955,9 +4087,17 @@
     if (coords.length < 2) return;
     if (typeof window === 'undefined' || !window.API || typeof window.API.apiRequest !== 'function') return;
     _elevFetchInflight = true;
-    window.API.apiRequest('/providers/elevation', 'POST', { coordinates: coords }).then(function (res) {
+    // Chunked through the shared router: the server adapter caps a request at
+    // 50 coordinates, so a long imported track used to lose ALL elevations
+    // (the whole call failed) — now only a genuinely failed chunk degrades to
+    // gaps (audit F22).
+    var r = _mapRouter();
+    var request = (r && typeof r.fetchElevations === 'function')
+      ? r.fetchElevations(coords)
+      : window.API.apiRequest('/providers/elevation', 'POST', { coordinates: coords })
+        .then(function (res) { return (res && res.elevations) || []; });
+    request.then(function (elevs) {
       _elevFetchInflight = false;
-      var elevs = res && res.elevations;
       if (!elevs || !elevs.length) return;
       for (var e = 0; e < wps.length && e < elevs.length; e++) {
         if (typeof elevs[e] === 'number' && Number.isFinite(elevs[e])) wps[e].elev = Math.round(elevs[e]);
@@ -4172,6 +4312,7 @@
     _routeFeature = null;
     _lastTransportMode = '';
     if (_autoRouteTimer) { clearTimeout(_autoRouteTimer); _autoRouteTimer = null; }
+    _clearFallbackRouteLine();
     // Clear all route layers from the Leaflet map
     if (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) {
       var mi = window.mapLeaflet.mapInstance;

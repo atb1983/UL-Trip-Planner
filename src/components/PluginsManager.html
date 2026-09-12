@@ -44,10 +44,16 @@
       displayName: 'IP Geolocation API Key',
       signUpUrl: 'https://ipgeolocation.io'
     },
+    // In-App Map (audit F18): `optional` — the key powers route lines only.
+    // Tiles, the My Location card, saved routes and elevation profiles are
+    // keyless, so a missing ORS key must not render the plugin as
+    // key-missing / key-locked in the Extensions tile + table. The routing
+    // surfaces prompt for it themselves (MapRouter.hasKey).
     map: {
       keyName: 'openrouteservice',
       displayName: 'OpenRouteService API Key',
-      signUpUrl: 'https://openrouteservice.org/dev/#/signup'
+      signUpUrl: 'https://openrouteservice.org/dev/#/signup',
+      optional: true
     }
   };
 

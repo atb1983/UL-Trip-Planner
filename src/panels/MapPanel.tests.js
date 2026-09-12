@@ -1485,23 +1485,64 @@ async function runTests() {
     && /'panel\.map\.addWaypointClickFirst': 'Haz clic primero en el mapa para colocar un punto de ruta'/.test(i18nDict),
     'addWaypointClickFirst toast has both EN + ES entries');
 
-  // Demo/API-key pattern on the Calculate Route button (user request): when no
-  // ORS key is set, clicking Calculate Route must open the SAME DemoDataDialog
-  // explainer as the demo badge (why it's demo + "Add API key" deep-link to
-  // the API-key panel) instead of silently jumping to the preferences modal.
-  // _openOrsDemoDialog/_hasOrsKey/_attemptCalculate are module-level and shared
-  // by both the badge and the Calculate button (and the calc-time profile
-  // chooser). The no-key branch lives once in _attemptCalculate.
+  // Demo/API-key pattern (user request, then audit F19): the demo badge still
+  // offers the DemoDataDialog explainer (why it's demo + "Add API key"
+  // deep-link), while the Calculate path now uses the SHARED missing-key
+  // policy (dashed preview line + one explanation) exactly like the trip-map
+  // router, so the two routers can never disagree again.
   t.assert(/function _openOrsDemoDialog\(ev\) \{[\s\S]*?providerKey: 'openrouteservice'/.test(mpBootSrc),
     '_openOrsDemoDialog is the shared module-level handler targeting the ORS key');
   t.assert(/function _hasOrsKey\(\)/.test(mpBootSrc)
     && /status.openrouteservice && status\.openrouteservice\.configured/.test(mpBootSrc),
     '_hasOrsKey reads the status-only ORS DTO (no raw key in the browser)');
+  t.assert(/function _hasOrsKey\(\) \{[\s\S]{0,400}?_mapRouter\(\)[\s\S]{0,160}?hasKey\(/.test(mpBootSrc),
+    '_hasOrsKey delegates to the shared router probe (one key source of truth)');
   t.assert(/function _attemptCalculate\(e, mode\)/.test(mpBootSrc)
     && /if \(_panelState\.waypoints\.length < 2\)/.test(mpBootSrc)
-    && /if \(!_hasOrsKey\(\)\) \{[\s\S]*?_openOrsDemoDialog\(e\);\s*return;/.test(mpBootSrc)
+    && /if \(_routeCoordinateCapExceeded\(_panelState\.waypoints\.length\)\) \{[\s\S]*?_toast\(_tooManyPointsMessage/.test(mpBootSrc)
+    && /if \(!_hasOrsKey\(\)\) \{[\s\S]*?_applyMissingRoutingKey\(\{ quiet: false \}\);\s*_updateStats\(\);\s*return;/.test(mpBootSrc)
     && /_calculateRoute\(mode \|\| _currentTransport\(\)\);/.test(mpBootSrc),
-    '_attemptCalculate (module-level) gates on 2 waypoints + ORS key, then computes with the given or current transport profile');
+    '_attemptCalculate gates on 2 waypoints + the coordinate cap + the ORS key, then computes with the given or current transport profile');
+
+  // Audit F19/F22/F23/F25/F26 — the panel consumes the shared routing seam
+  // (js/map-router.mjs) instead of re-implementing the profile map, the cap,
+  // the guard and the error taxonomy.
+  t.assert(/function _mapRouter\(\) \{/.test(mpBootSrc)
+    && /function _applyMissingRoutingKey\(opts\) \{[\s\S]*?applyMissingKeyPolicy\(/.test(mpBootSrc)
+    && /notify: function \(level, key, fallback\) \{ _toast\(_t\(key, fallback\), level\); \}/.test(mpBootSrc),
+    'the missing-key policy is delegated to the shared router (one behaviour, one copy for both routers)');
+  t.assert(/function _clearFallbackRouteLine\(\)/.test(mpBootSrc)
+    && /function _applyMissingRoutingKey\(opts\) \{[\s\S]{0,200}?_clearFallbackRouteLine\(\)/.test(mpBootSrc),
+    'the dashed preview line is replaced, never stacked');
+  t.assert(/function _drawRoutePolyline\(feature\) \{[\s\S]{0,400}?_clearFallbackRouteLine\(\)/.test(mpBootSrc)
+    && /function _clearRoute\(\) \{[\s\S]{0,300}?_clearFallbackRouteLine\(\)/.test(mpBootSrc),
+    'a real route (and Clear route) removes the dashed preview line');
+  t.assert(/function _routeProfile\(mode\) \{[\s\S]*?profileFor\(mode, _effectiveActivity\(\)\)/.test(mpBootSrc),
+    'the ORS profile comes from the shared transport/activity map (audit F26)');
+  t.assert(/function _routeCoordinateCapExceeded\(count\) \{/.test(mpBootSrc)
+    && /function _tooManyPointsMessage\(count\) \{/.test(mpBootSrc)
+    && /function _routeCoordinateCap\(\) \{/.test(mpBootSrc),
+    'the 2..50 coordinate cap is enforced + explained in the panel (audit F22)');
+  t.assert(/var guard = _routeGuard\(\);\s*var guardId = guard\.begin\(\);/.test(mpBootSrc)
+    && /if \(!guard\.isCurrent\(guardId\)\) return;  \/\/ a newer route request won/.test(mpBootSrc)
+    && /if \(!guard\.isCurrent\(guardId\)\) return;  \/\/ stale failure — ignore/.test(mpBootSrc),
+    'route responses are stamped with a guard id so only the newest paints (audit F23)');
+  t.assert(/function _routeErrorInfo\(error\) \{[\s\S]*?classifyError\(error\)/.test(mpBootSrc)
+    && /var info = _routeErrorInfo\(error\);\s*_toast\(_t\(info\.key, info\.fallback\), info\.level \|\| 'warn'\);/.test(mpBootSrc),
+    'failures use the shared error taxonomy (rate limit / outage / offline are distinct, audit F25)');
+  t.assert(/function _fetchWaypointElevation\(\)[\s\S]{0,1800}?fetchElevations\(coords\)/.test(mpBootSrc),
+    'waypoint elevation is fetched through the chunked shared helper (audit F22)');
+  t.assert(/'panel\.map\.tooManyPoints': 'Too many route points/.test(i18nDict)
+    && /'panel\.map\.rateLimited': 'The routing service is rate-limited/.test(i18nDict)
+    && /'panel\.map\.keyMissing': 'No OpenRouteService API key is configured/.test(i18nDict)
+    && /'panel\.map\.serviceUnavailable': 'The routing service is unavailable/.test(i18nDict)
+    && /'panel\.map\.routeOffline': 'You are offline/.test(i18nDict)
+    && /'panel\.map\.tooManyPoints': 'Demasiados puntos/.test(i18nDict)
+    && /'panel\.map\.rateLimited': 'El servicio de rutas está limitado/.test(i18nDict)
+    && /'panel\.map\.keyMissing': 'No hay ninguna clave de API de OpenRouteService/.test(i18nDict)
+    && /'panel\.map\.serviceUnavailable': 'El servicio de rutas no está disponible/.test(i18nDict)
+    && /'panel\.map\.routeOffline': 'Estás sin conexión/.test(i18nDict),
+    'the shared router error copy ships in EN + ES');
   t.assert(/demoBadge\.addEventListener\('click', _openOrsDemoDialog\);\s*demoBadge\.addEventListener\('keydown'/.test(mpBootSrc),
     'the demo badge binds the shared dialog handler (click + keyboard)');
   t.assert(/calcBtn\.addEventListener\('click', function \(e\) \{[\s\S]*?_attemptCalculate\(e, _currentTransport\(\)\);/.test(mpBootSrc),
@@ -1528,6 +1569,10 @@ async function runTests() {
   var autoRouteCalls = mpBootSrc.split('_scheduleAutoRoute();').length - 1;
   t.assert(autoRouteCalls >= 3,
     'addWaypoint / removeWaypoint / insertWaypoint all schedule the auto-route (' + autoRouteCalls + ' call sites)');
+  t.assert(/if \(_routeCoordinateCapExceeded\(_panelState\.waypoints\.length\)\) \{[\s\S]{0,400}?if \(!_routeCapNoticeShown\) \{[\s\S]{0,200}?_routeCapNoticeShown = true;[\s\S]{0,200}?_toast\(_tooManyPointsMessage/.test(mpBootSrc),
+    'the quiet auto-route explains the coordinate cap once instead of failing silently (audit F22)');
+  t.assert(/if \(!_hasOrsKey\(\)\) \{\s*_applyMissingRoutingKey\(\{ quiet: true \}\);\s*return;\s*\}/.test(mpBootSrc),
+    'the quiet auto-route draws the dashed preview when the key is missing (no silent no-op, audit F19)');
 
   // Preview stats inside the bottom Details section (user request): distance,
   // est. duration, and elevation render from the drafted waypoints BEFORE any

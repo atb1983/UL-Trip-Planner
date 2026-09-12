@@ -47,6 +47,9 @@
     "js/kml.mjs": [
       "KmlParser"
     ],
+    "js/map-router.mjs": [
+      "MapRouter"
+    ],
     "js/offline-cache.mjs": [
       "OfflineCache"
     ],
