@@ -111,7 +111,7 @@ assert.match(panelSrc, /var SOLAR_BODIES = \['Moon',[\s\S]+?type: body === 'Moon
   'solar-system bodies join the tonight list with canonical moon/planet types');
 assert.match(panelSrc, /type: 'satellite'[\s\S]+?visibleTonight:/,
   'Starlink passes join the tonight list');
-assert.match(panelSrc, /class="cel-deepsky-tile" data-cat="/,
+assert.match(panelSrc, /class="cel-deepsky-tile cel-item-clickable" data-cat="/,
   'tonight tiles carry the canonical data-cat the filter chips key off');
 assert.match(panelSrc, /function _applyCelFilter\(cat\)[\s\S]+?\.cel-deepsky-tile\[data-cat\]/,
   'filter chips apply to tonight tiles as well as event rows');
