@@ -227,11 +227,11 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ['preferences.surface.suffix.widget', 'surface item noun suffix i18n hook'],
   ['preferences.surface.dashboard', 'human-readable Dashboard surface label'],
   ['preferences.surface.inspirationSettings', 'human-readable Inspiration settings label'],
-  ['preferences.surface.nearEventsSettings', 'human-readable Near Events settings label'],
+  ['preferences.surface.celestialOutlookSettings', 'human-readable Celestial Outlook settings label'],
   ['preferences.surface.discovery', 'human-readable Discovery surface label'],
   ['pref-detail-config-card', 'extension configuration CTA block'],
   ['data-pref-config="', 'config CTA carries the target config panel id'],
-  ['near-events-config', 'celestial config card targets the Near Events config panel'],
+  ['celestial-outlook-config', 'celestial config card targets the Celestial Outlook config panel'],
   ['networkConfigDesc', 'Network config card description i18n hook'],
   ['openNetworkSettings', 'Network config card CTA i18n hook'],
   ['network-config', 'Network config card targets the Network settings panel'],
@@ -292,10 +292,10 @@ checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade t
 checkPresent(englishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (en)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (es)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (es)');
-checkPresent(englishDictionary, "preferences.surface.nearEventsSettings", 'Near Events settings i18n key (en)');
+checkPresent(englishDictionary, "preferences.surface.celestialOutlookSettings", 'Celestial Outlook settings i18n key (en)');
 checkPresent(englishDictionary, "preferences.surface.suffix.widget", 'surface widget noun suffix i18n key (en)');
 checkPresent(englishDictionary, "preferences.surface.suffix.button", 'surface button noun suffix i18n key (en)');
-checkPresent(spanishDictionary, "preferences.surface.nearEventsSettings", 'Near Events settings i18n key (es)');
+checkPresent(spanishDictionary, "preferences.surface.celestialOutlookSettings", 'Celestial Outlook settings i18n key (es)');
 checkPresent(spanishDictionary, "preferences.surface.suffix.widget", 'surface widget noun suffix i18n key (es)');
 checkPresent(spanishDictionary, "preferences.surface.suffix.button", 'surface button noun suffix i18n key (es)');
 checkAbsent(component, 'data-open-inspector="font-size" style="margin-top: 8px;"', 'inline Font Size action spacing');
@@ -379,7 +379,7 @@ checkPresent(rightConfigCss, 'grid-template-columns: repeat(2, minmax(0, 1fr));'
 checkAbsent(rightConfigCss, '.notif-cfg-feed-link', 'Notifications feed button removed from shared right config CSS');
 checkPresent(rightConfigCss, 'color: var(--accent, #06b6d4);', 'tokenized shared action color');
 checkAbsent(rightConfigCss, '.insp-cfg-row', 'shared CSS does not restyle Inspiration rows');
-checkAbsent(rightConfigCss, '.necfg-row', 'shared CSS does not restyle Near Events rows');
+checkAbsent(rightConfigCss, '.necfg-row', 'shared CSS does not restyle Celestial Outlook rows');
 checkAbsent(rightConfigCss, '.notif-cfg-row', 'shared CSS does not restyle notification toggle rows');
 checkPresent(unitsPanel, "window.UnitsPanel = UnitsPanel", 'Units panel global registration');
 checkPresent(unitsPanel, "Storage.agm.getWeightUnit", 'Units panel canonical state read');

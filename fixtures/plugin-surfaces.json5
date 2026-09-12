@@ -358,7 +358,7 @@
         { mode: 'deployed',  tab: 'celestial',  label: 'Celestial & Sky' },
       ],
       widget: [
-        { slot: 'slot-near-events', tint: 'violet', label: 'Near Events', icon: '🔭', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time', 'returning'] },
+        { slot: 'slot-celestial-outlook', tint: 'violet', label: 'Celestial Outlook', icon: '🔭', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time', 'returning'] },
       ],
       active: [
         { panel: 'celestial', atRef: 'AT-27', dataPanelName: 'celestial' },
@@ -366,7 +366,7 @@
       designer: [],
       inspector: [
         { panelId: 'celestial', file: 'src/panels/CelestialOutlookPanel.mjs' },
-        { panelId: 'near-events-config', file: 'src/panels/NearEventsConfigPanel.mjs' },
+        { panelId: 'celestial-outlook-config', file: 'src/panels/CelestialOutlookConfigPanel.mjs' },
       ],
       badge: [],
     },

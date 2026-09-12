@@ -302,9 +302,9 @@ async function runTests() {
     vm.runInContext(MENU_SRC, sb);
 
     var slot = makeMockElement('div');
-    slot._attrs['data-widget'] = 'NearEvents';
+    slot._attrs['data-widget'] = 'CelestialOutlook';
     slot.isConnected = true;
-    var attached = sb.window.widgetActionMenu.attach(slot, 'NearEvents', 'celestial');
+    var attached = sb.window.widgetActionMenu.attach(slot, 'CelestialOutlook', 'celestial');
     t.assert(attached === true, 'first attach succeeds');
     var triggerCount1 = (slot._innerHTML.match(/wam-trigger/g) || []).length;
     t.assert(triggerCount1 === 1, 'one trigger after first attach (got ' + triggerCount1 + ')');
@@ -321,7 +321,7 @@ async function runTests() {
     // Now the buggy caller: strips the guard and attaches AGAIN while the
     // healed trigger is still in the DOM → must be a no-op (no second pair).
     slot.removeAttribute('data-wam-wired');
-    var re = sb.window.widgetActionMenu.attach(slot, 'NearEvents', 'celestial');
+    var re = sb.window.widgetActionMenu.attach(slot, 'CelestialOutlook', 'celestial');
     t.assert(re === false, 'guardless attach with trigger present returns false');
     var triggerCount3 = (slot._innerHTML.match(/wam-trigger/g) || []).length;
     t.assert(triggerCount3 === 1, 'still exactly ONE trigger after guardless re-attach (got ' + triggerCount3 + ')');
@@ -384,9 +384,9 @@ async function runTests() {
     // open the inspiration-config right panel (user request).
     t.assert(/var CONFIG_PANEL_BY_PLUGIN = \{[\s\S]*?discovery: 'inspiration-config'/.test(MENU_SRC),
       'pluginId → config panel map includes discovery → inspiration-config');
-    // The Near Events widget is a Celestial-plugin surface.
-    t.assert(/var CONFIG_PANEL_BY_PLUGIN = \{[\s\S]*?celestial: 'near-events-config'/.test(MENU_SRC),
-      'pluginId → config panel map includes celestial → near-events-config');
+    // The Celestial Outlook widget is a Celestial-plugin surface.
+    t.assert(/var CONFIG_PANEL_BY_PLUGIN = \{[\s\S]*?celestial: 'celestial-outlook-config'/.test(MENU_SRC),
+      'pluginId → config panel map includes celestial → celestial-outlook-config');
     t.assert(/window\.globalRightInspector\.mountPanel\(panelId\)[\s\S]*?globalShowPanel\('preferences'/.test(MENU_SRC),
       'settings prefers the inspector config panel, falls back to Preferences');
     t.assert(!/globalShowPanel\('preferences', \{ section: pluginId \}\);[\s\S]*?globalRightInspector/.test(MENU_SRC)
@@ -486,10 +486,10 @@ async function runTests() {
     vm.runInContext(MENU_SRC, sb);
 
     var slot = makeMockElement('div');
-    slot._attrs['data-widget'] = 'NearEvents';
+    slot._attrs['data-widget'] = 'CelestialOutlook';
     slot._attrs['data-widget-state'] = 'mini'; // dashboard product default
 
-    sb.window.widgetActionMenu.attach(slot, 'NearEvents');
+    sb.window.widgetActionMenu.attach(slot, 'CelestialOutlook');
     t.assert(slot.getAttribute('data-widget-state') === 'mini',
       'slot stays mini');
     t.assert(slot._innerHTML.indexOf('>Expand<') !== -1,

@@ -397,8 +397,8 @@
     // (catalogue: slot-inspiration under the discovery plugin), so the
     // ⋯ Settings action must open the inspiration-config right panel.
     discovery: 'inspiration-config',
-    // The Near Events widget is a Celestial-plugin surface.
-    celestial: 'near-events-config',
+    // The Celestial Outlook widget is a Celestial-plugin surface.
+    celestial: 'celestial-outlook-config',
     inspiration: 'inspiration-config',
     activities: 'activities-config',
     notifications: 'notifications-config',
@@ -518,7 +518,7 @@
     // Prevent double-wiring
     if (slotEl.getAttribute(DATA_WIRED) === 'true') return false;
     // User report 2026-09: widgets showed TWO ⋯ buttons. Several callers
-    // (ActiveTripView mount loop, NearEvents config regenerate, Dashboard
+    // (ActiveTripView mount loop, CelestialOutlook config regenerate, Dashboard
     // deferred re-apply) strip the data-wam-wired guard with
     // removeAttribute('data-wam-wired') to force re-injection after a
     // re-render wipe. If the self-heal observer already re-injected a

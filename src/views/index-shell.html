@@ -1432,8 +1432,8 @@
   <style id="hist-css"><?!= include('src/panels/HistoryPanel.css'); ?></style>
   <!-- InspirationConfigPanel.css — extracted inline styles -->
   <style id="inspcfg-css"><?!= include('src/panels/InspirationConfigPanel.css'); ?></style>
-  <!-- NearEventsConfigPanel.css — extracted inline styles -->
-  <style id="necfg-css"><?!= include('src/panels/NearEventsConfigPanel.css'); ?></style>
+  <!-- CelestialOutlookConfigPanel.css — extracted inline styles -->
+  <style id="necfg-css"><?!= include('src/panels/CelestialOutlookConfigPanel.css'); ?></style>
   <!-- LanguagePanel.css — extracted inline styles -->
   <style id="lang-css"><?!= include('src/panels/LanguagePanel.css'); ?></style>
   <!-- MapPanel.css — canonical CSS -->
@@ -1564,7 +1564,7 @@
   <?!= include('src/panels/ProfilePanel.mjs'); ?>
   <?!= include('src/panels/SetLocationPanel.mjs'); ?>
   <?!= include('src/panels/InspirationConfigPanel.mjs'); ?>
-  <?!= include('src/panels/NearEventsConfigPanel.mjs'); ?>
+  <?!= include('src/panels/CelestialOutlookConfigPanel.mjs'); ?>
   <?!= include('src/panels/ActivitiesConfigPanel.mjs'); ?>
   <?!= include('src/panels/CustomActivityPackPanel.mjs'); ?>
   <?!= include('src/panels/NotificationsConfigPanel.mjs'); ?>
@@ -1623,7 +1623,7 @@
         if (window.BriefingPanel) window.globalRightInspector.registerPanel('briefing', window.BriefingPanel);
         if (window.PitchGuidePanel) window.globalRightInspector.registerPanel('pitch-guide', window.PitchGuidePanel);
         if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
-        if (window.NearEventsConfigPanel) window.globalRightInspector.registerPanel('near-events-config', window.NearEventsConfigPanel);
+        if (window.CelestialOutlookConfigPanel) window.globalRightInspector.registerPanel('celestial-outlook-config', window.CelestialOutlookConfigPanel);
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
         if (window.CustomActivityPackPanel) window.globalRightInspector.registerPanel('custom-activity-pack', window.CustomActivityPackPanel);
         if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
@@ -1717,7 +1717,7 @@
     import '/js/weather-map-tiles.mjs';
     import '/js/widgets/WeatherMapWidget.mjs';
     import '/js/widgets/WeatherMapFullWidget.mjs';
-      import '/js/widgets/NearEventsWidget.mjs';
+      import '/js/widgets/CelestialOutlookWidget.mjs';
       import '/js/widgets/MapWidget.mjs';
     import '/js/widgets/InsightsWidget.mjs';
     import '/js/widgets/ScoreWidget.mjs';

@@ -1,8 +1,8 @@
 /**
- * NearEventsConfigPanel — inspector-slot config for the Near Events widget.
+ * CelestialOutlookConfigPanel — inspector-slot config for the Celestial Outlook widget.
  * =================================================================================
  *
- * The Near Events widget shows celestial events (sunrise/sunset, golden hour,
+ * The Celestial Outlook widget shows celestial events (sunrise/sunset, golden hour,
  * full & new moon, meteor showers, eclipses, planets, NEOs, seasonal markers,
  * Starlink passes / re-entries).
  *
@@ -14,32 +14,32 @@
  * localStorage keys the dashboard widget reads, so there is no persistence
  * contract change and no second adapter.
  *
- * Note there is deliberately no "Deep sky" group: the Near Events card does not
+ * Note there is deliberately no "Deep sky" group: the Celestial Outlook card does not
  * render deep-sky objects (that is the Celestial Outlook / Visible Tonight
  * surface), so offering a deep-sky toggle here would be a dead option.
  *
- * After each change the panel calls `window.globalRegenerateNearEvents()`
- * (defined in NearEventsWidget.mjs) so the card re-renders immediately.
+ * After each change the panel calls `window.globalRegenerateCelestialOutlook()`
+ * (defined in CelestialOutlookWidget.mjs) so the card re-renders immediately.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  */
 
-var NEAR_EVENTS_CONFIG_PANEL_ID = 'near-events-config';
+var CELESTIAL_OUTLOOK_CONFIG_PANEL_ID = 'celestial-outlook-config';
 
 /**
  * Canonical category metadata. `group` maps each category to its master switch.
  * Order here is the render order inside a group.
  */
 var _NEAR_EVENTS_CATEGORIES = [
-  { key: 'sun',     group: 'major',      titleKey: 'widget.nearEvents.cat.sun',     title: 'Sunrise & Sunset',   icon: '🌅', descKey: 'widget.nearEvents.cat.sunDesc',     desc: 'Daily sun rise/set times.' },
-  { key: 'golden',  group: 'major',      titleKey: 'widget.nearEvents.cat.golden',  title: 'Golden Hour',        icon: '🌇', descKey: 'widget.nearEvents.cat.goldenDesc',  desc: 'Best light windows around dawn and dusk.' },
-  { key: 'moon',    group: 'major',      titleKey: 'widget.nearEvents.cat.moon',    title: 'Full & New Moon',    icon: '🌕', descKey: 'widget.nearEvents.cat.moonDesc',    desc: 'Full and new moon phases in the week ahead.' },
-  { key: 'planet',  group: 'major',      titleKey: 'widget.nearEvents.cat.planet',  title: 'Planets',            icon: '🪐', descKey: 'widget.nearEvents.cat.planetDesc',  desc: 'Planet positions and visibility.' },
-  { key: 'meteor',  group: 'events',     titleKey: 'widget.nearEvents.cat.meteor',  title: 'Meteor Showers',     icon: '🌠', descKey: 'widget.nearEvents.cat.meteorDesc',  desc: 'Peak meteor shower activity.' },
-  { key: 'eclipse', group: 'events',     titleKey: 'widget.nearEvents.cat.eclipse', title: 'Eclipses',           icon: '🌑', descKey: 'widget.nearEvents.cat.eclipseDesc', desc: 'Solar and lunar eclipses.' },
-  { key: 'neo',     group: 'events',     titleKey: 'widget.nearEvents.cat.neo',     title: 'NEO Approaches',     icon: '☄️', descKey: 'widget.nearEvents.cat.neoDesc',     desc: 'Near-Earth object flybys.' },
-  { key: 'season',  group: 'events',     titleKey: 'widget.nearEvents.cat.season',  title: 'Seasons & Solstices', icon: '🍂', descKey: 'widget.nearEvents.cat.seasonDesc', desc: 'Equinoxes, solstices and seasonal markers.' },
-  { key: 'satellite', group: 'satellites', titleKey: 'widget.nearEvents.cat.satellite', title: 'Starlink passes & re-entries', icon: '🛰️', descKey: 'widget.nearEvents.cat.satelliteDesc', desc: 'Starlink passes and re-entry fireballs for your location.' }
+  { key: 'sun',     group: 'major',      titleKey: 'widget.celestialOutlook.cat.sun',     title: 'Sunrise & Sunset',   icon: '🌅', descKey: 'widget.celestialOutlook.cat.sunDesc',     desc: 'Daily sun rise/set times.' },
+  { key: 'golden',  group: 'major',      titleKey: 'widget.celestialOutlook.cat.golden',  title: 'Golden Hour',        icon: '🌇', descKey: 'widget.celestialOutlook.cat.goldenDesc',  desc: 'Best light windows around dawn and dusk.' },
+  { key: 'moon',    group: 'major',      titleKey: 'widget.celestialOutlook.cat.moon',    title: 'Full & New Moon',    icon: '🌕', descKey: 'widget.celestialOutlook.cat.moonDesc',    desc: 'Full and new moon phases in the week ahead.' },
+  { key: 'planet',  group: 'major',      titleKey: 'widget.celestialOutlook.cat.planet',  title: 'Planets',            icon: '🪐', descKey: 'widget.celestialOutlook.cat.planetDesc',  desc: 'Planet positions and visibility.' },
+  { key: 'meteor',  group: 'events',     titleKey: 'widget.celestialOutlook.cat.meteor',  title: 'Meteor Showers',     icon: '🌠', descKey: 'widget.celestialOutlook.cat.meteorDesc',  desc: 'Peak meteor shower activity.' },
+  { key: 'eclipse', group: 'events',     titleKey: 'widget.celestialOutlook.cat.eclipse', title: 'Eclipses',           icon: '🌑', descKey: 'widget.celestialOutlook.cat.eclipseDesc', desc: 'Solar and lunar eclipses.' },
+  { key: 'neo',     group: 'events',     titleKey: 'widget.celestialOutlook.cat.neo',     title: 'NEO Approaches',     icon: '☄️', descKey: 'widget.celestialOutlook.cat.neoDesc',     desc: 'Near-Earth object flybys.' },
+  { key: 'season',  group: 'events',     titleKey: 'widget.celestialOutlook.cat.season',  title: 'Seasons & Solstices', icon: '🍂', descKey: 'widget.celestialOutlook.cat.seasonDesc', desc: 'Equinoxes, solstices and seasonal markers.' },
+  { key: 'satellite', group: 'satellites', titleKey: 'widget.celestialOutlook.cat.satellite', title: 'Starlink passes & re-entries', icon: '🛰️', descKey: 'widget.celestialOutlook.cat.satelliteDesc', desc: 'Starlink passes and re-entry fireballs for your location.' }
 ];
 
 /**
@@ -47,9 +47,9 @@ var _NEAR_EVENTS_CATEGORIES = [
  * a group toggle turns all of them on or off at once.
  */
 var _NEAR_EVENTS_GROUPS = [
-  { key: 'major',      icon: '🪐', titleKey: 'widget.nearEvents.config.group.major',      title: 'Major Solar System', descKey: 'widget.nearEvents.config.group.majorDesc',      desc: 'The Sun, the Moon, the golden hours and the planets.' },
-  { key: 'events',     icon: '🌠', titleKey: 'widget.nearEvents.config.group.events',     title: 'Events & Watches',   descKey: 'widget.nearEvents.config.group.eventsDesc',     desc: 'Meteor showers, eclipses, near-Earth objects and seasonal markers.' },
-  { key: 'satellites', icon: '🛰️', titleKey: 'widget.nearEvents.config.group.satellites', title: 'Satellites',         descKey: 'widget.nearEvents.config.group.satellitesDesc', desc: 'Starlink passes and re-entry fireballs.' }
+  { key: 'major',      icon: '🪐', titleKey: 'widget.celestialOutlook.config.group.major',      title: 'Major Solar System', descKey: 'widget.celestialOutlook.config.group.majorDesc',      desc: 'The Sun, the Moon, the golden hours and the planets.' },
+  { key: 'events',     icon: '🌠', titleKey: 'widget.celestialOutlook.config.group.events',     title: 'Events & Watches',   descKey: 'widget.celestialOutlook.config.group.eventsDesc',     desc: 'Meteor showers, eclipses, near-Earth objects and seasonal markers.' },
+  { key: 'satellites', icon: '🛰️', titleKey: 'widget.celestialOutlook.config.group.satellites', title: 'Satellites',         descKey: 'widget.celestialOutlook.config.group.satellitesDesc', desc: 'Starlink passes and re-entry fireballs.' }
 ];
 
 /** Category keys belonging to a group, in render order. */
@@ -186,33 +186,33 @@ function _nearEventsConfigBuildBestTimesHtml() {
   var bt = _nearEventsConfigFetchBestTimes();
   if (!bt) return '';
   var html = '<div class="necfg-best-times">' +
-    '<div class="necfg-best-title">' + _nearEventsConfigT('widget.nearEvents.config.bestTimes', 'Best viewing times today') + '</div>' +
+    '<div class="necfg-best-title">' + _nearEventsConfigT('widget.celestialOutlook.config.bestTimes', 'Best viewing times today') + '</div>' +
     '<div class="necfg-best-grid">';
   if (bt.morningGolden) {
     html += '<div class="necfg-best-item">' +
       '<span class="necfg-best-ico">🌅</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.morningGolden', 'Morning golden hour') + '</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.morningGolden', 'Morning golden hour') + '</span>' +
       '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.morningGolden) + ' – ' + _nearEventsConfigFormatTime(bt.sunrise) + '</span>' +
     '</div>';
   }
   if (bt.sunrise) {
     html += '<div class="necfg-best-item">' +
       '<span class="necfg-best-ico">☀️</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.sunrise', 'Sunrise') + '</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.sunrise', 'Sunrise') + '</span>' +
       '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunrise) + '</span>' +
     '</div>';
   }
   if (bt.sunset) {
     html += '<div class="necfg-best-item">' +
       '<span class="necfg-best-ico">🌇</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.sunset', 'Sunset') + '</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.sunset', 'Sunset') + '</span>' +
       '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + '</span>' +
     '</div>';
   }
   if (bt.eveningGolden) {
     html += '<div class="necfg-best-item">' +
       '<span class="necfg-best-ico">🌆</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.nearEvents.config.eveningGolden', 'Evening golden hour') + '</span>' +
+      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.eveningGolden', 'Evening golden hour') + '</span>' +
       '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + ' – ' + _nearEventsConfigFormatTime(bt.eveningGolden) + '</span>' +
     '</div>';
   }
@@ -238,7 +238,7 @@ function _nearEventsConfigGroupHtml(group) {
   var keys = _nearEventsConfigGroupKeys(group.key);
   var state = _nearEventsConfigGroupState(group.key);
   var checked = state.all ? 'true' : (state.none ? 'false' : 'mixed');
-  var countLabel = _nearEventsConfigT('widget.nearEvents.config.groupCount', '{n} of {m} on')
+  var countLabel = _nearEventsConfigT('widget.celestialOutlook.config.groupCount', '{n} of {m} on')
     .replace('{n}', state.on).replace('{m}', state.total);
   var rows = '';
   for (var i = 0; i < _NEAR_EVENTS_CATEGORIES.length; i++) {
@@ -251,7 +251,7 @@ function _nearEventsConfigGroupHtml(group) {
     +   '<div class="necfg-row necfg-ghead">'
     +     '<button type="button" role="switch" class="pref-switch necfg-gswitch" data-neg-key="' + group.key + '"'
     +       ' aria-checked="' + checked + '"'
-    +       ' aria-label="' + _nearEventsConfigT('widget.nearEvents.config.toggleGroup', 'Toggle all {group} events').replace('{group}', group.title) + '"></button>'
+    +       ' aria-label="' + _nearEventsConfigT('widget.celestialOutlook.config.toggleGroup', 'Toggle all {group} events').replace('{group}', group.title) + '"></button>'
     +     '<div class="necfg-body">'
     +       '<div class="necfg-title">' + group.icon + ' ' + _nearEventsConfigT(group.titleKey, group.title) + '</div>'
     +       '<div class="necfg-desc">' + _nearEventsConfigT(group.descKey, group.desc) + '</div>'
@@ -259,8 +259,8 @@ function _nearEventsConfigGroupHtml(group) {
     +     '</div>'
     +     '<button type="button" class="necfg-gexpand" data-neg-expand="' + group.key + '"'
     +       ' aria-expanded="false" aria-controls="necfg-items-' + group.key + '"'
-    +       ' aria-label="' + _nearEventsConfigT('widget.nearEvents.config.showCats', 'Show categories') + '"'
-    +       ' title="' + _nearEventsConfigT('widget.nearEvents.config.showCats', 'Show categories') + '">'
+    +       ' aria-label="' + _nearEventsConfigT('widget.celestialOutlook.config.showCats', 'Show categories') + '"'
+    +       ' title="' + _nearEventsConfigT('widget.celestialOutlook.config.showCats', 'Show categories') + '">'
     +       '<span aria-hidden="true">⌄</span>'
     +     '</button>'
     +   '</div>'
@@ -274,7 +274,7 @@ function _nearEventsConfigBuildBodyHtml() {
   return ''
     + '<div class="necfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
-    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.nearEvents.config.intro', 'Pick which celestial events the Near Events card shows. Switch a whole group on or off, or open a group to fine-tune each category. At least one category must stay enabled. Changes apply immediately.') + '</div>'
+    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.celestialOutlook.config.intro', 'Pick which celestial events the Celestial Outlook card shows. Switch a whole group on or off, or open a group to fine-tune each category. At least one category must stay enabled. Changes apply immediately.') + '</div>'
     +   _nearEventsConfigBuildBestTimesHtml()
     +   groups
     + '</div>';
@@ -288,7 +288,7 @@ function _nearEventsConfigSyncGroup(slotEl, groupKey) {
   if (master) master.setAttribute('aria-checked', checked);
   var countEl = slotEl.querySelector('[data-neg-count="' + groupKey + '"]');
   if (countEl) {
-    countEl.textContent = _nearEventsConfigT('widget.nearEvents.config.groupCount', '{n} of {m} on')
+    countEl.textContent = _nearEventsConfigT('widget.celestialOutlook.config.groupCount', '{n} of {m} on')
       .replace('{n}', state.on).replace('{m}', state.total);
   }
 }
@@ -298,8 +298,8 @@ function nearEventsConfigPanelMount(slotEl) {
   slotEl.innerHTML = _nearEventsConfigBuildBodyHtml();
 
   function regenerate() {
-    if (typeof window.globalRegenerateNearEvents === 'function') {
-      try { window.globalRegenerateNearEvents(); } catch (_) {}
+    if (typeof window.globalRegenerateCelestialOutlook === 'function') {
+      try { window.globalRegenerateCelestialOutlook(); } catch (_) {}
     }
   }
 
@@ -314,7 +314,7 @@ function nearEventsConfigPanelMount(slotEl) {
         var keeps = _nearEventsConfigTotalOn() - state.on;
         if (keeps === 0) {
           if (typeof globalShowToast === 'function') {
-            globalShowToast(_nearEventsConfigT('widget.nearEvents.config.atLeastOne', 'At least one Near Events category must remain enabled.'), 'error');
+            globalShowToast(_nearEventsConfigT('widget.celestialOutlook.config.atLeastOne', 'At least one Celestial Outlook category must remain enabled.'), 'error');
           }
           return;
         }
@@ -340,7 +340,7 @@ function nearEventsConfigPanelMount(slotEl) {
       var expanded = toggle.getAttribute('aria-expanded') === 'true';
       items.hidden = expanded;
       toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
-      var label = _nearEventsConfigT(expanded ? 'widget.nearEvents.config.showCats' : 'widget.nearEvents.config.hideCats',
+      var label = _nearEventsConfigT(expanded ? 'widget.celestialOutlook.config.showCats' : 'widget.celestialOutlook.config.hideCats',
         expanded ? 'Show categories' : 'Hide categories');
       toggle.setAttribute('aria-label', label);
       toggle.setAttribute('title', label);
@@ -355,7 +355,7 @@ function nearEventsConfigPanelMount(slotEl) {
       var desired = !wasOn;
       if (!desired && _nearEventsConfigTotalOn() <= 1) {
         if (typeof globalShowToast === 'function') {
-          globalShowToast(_nearEventsConfigT('widget.nearEvents.config.atLeastOne', 'At least one Near Events category must remain enabled.'), 'error');
+          globalShowToast(_nearEventsConfigT('widget.celestialOutlook.config.atLeastOne', 'At least one Celestial Outlook category must remain enabled.'), 'error');
         }
         return;
       }
@@ -396,7 +396,7 @@ function _nearEventsConfigFlashSave(scope) {
 function nearEventsConfigPanelUnmount() { /* no-op */ }
 function nearEventsConfigPanelRefresh(slotEl) { nearEventsConfigPanelMount(slotEl); }
 
-var NearEventsConfigPanel = {
+var CelestialOutlookConfigPanel = {
   mount: nearEventsConfigPanelMount,
   unmount: nearEventsConfigPanelUnmount,
   refresh: nearEventsConfigPanelRefresh,
@@ -404,5 +404,5 @@ var NearEventsConfigPanel = {
 };
 
 if (typeof window !== 'undefined') {
-  window.NearEventsConfigPanel = NearEventsConfigPanel;
+  window.CelestialOutlookConfigPanel = CelestialOutlookConfigPanel;
 }

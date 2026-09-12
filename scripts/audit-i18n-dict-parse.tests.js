@@ -99,8 +99,8 @@ test('current charcount is within EXPECTED range (20000 - 600000)', async () => 
   // designer-env + insights advisory translation passes (at.hazard.*,
   // at.score.*, designer.env.*, widget.score.*, widget.insights.adv.*,
   // EN+ES). Raised again 560K → 600K (2026-09): the Wrap Hub i18n pass
-  // (wrapHub.*) + shared Near Events hazard-card toast kit
-  // (widget.nearEvents.*) — the test tracks the audit script's cap.
+  // (wrapHub.*) + shared Celestial Outlook hazard-card toast kit
+  // (widget.celestialOutlook.*) — the test tracks the audit script's cap.
   //
   // Measured on LF-normalized text (same as the audit script): the cap tracks
   // catalog size, so a CRLF checkout must not inflate the count past it.

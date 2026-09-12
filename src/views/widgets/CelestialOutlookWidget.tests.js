@@ -1,11 +1,11 @@
 /**
- * NearEventsWidget.tests.js — tests for NearEventsWidget.mjs
+ * CelestialOutlookWidget.tests.js — tests for CelestialOutlookWidget.mjs
  */
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const mjsSrc = fs.readFileSync(path.join(__dirname, 'NearEventsWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(__dirname, 'CelestialOutlookWidget.mjs'), 'utf8');
 
 function stripEsm(src) {
   return src.replace(/^(import|export)\s.*$/gm, '');
@@ -109,7 +109,7 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.nearEvents.title': { en: "Near Events", es: "Eventos Cercanos" },
+    'dashboard.widget.celestialOutlook.title': { en: "Celestial Outlook", es: "Perspectiva Celeste" },
   };
 }
 
@@ -128,11 +128,11 @@ async function runTests() {
   }
 
   // Static source check
-  assert(!/^\s*import\s+/m.test(mjsSrc), 'NearEventsWidget.mjs has NO `import ...;` statements');
-  assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc), 'NearEventsWidget.mjs has NO `export ...` statements');
-  assert(/window\.mountNearEventsWidget\s*=/.test(mjsSrc), 'mount function attached to window.mountNearEventsWidget');
-  assert(/window\.unmountNearEventsWidget\s*=/.test(mjsSrc), 'unmount function attached to window.unmountNearEventsWidget');
-  assert(/window\.globalRegenerateNearEvents\s*=/.test(mjsSrc), 'regenerate hook attached to window.globalRegenerateNearEvents');
+  assert(!/^\s*import\s+/m.test(mjsSrc), 'CelestialOutlookWidget.mjs has NO `import ...;` statements');
+  assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc), 'CelestialOutlookWidget.mjs has NO `export ...` statements');
+  assert(/window\.mountCelestialOutlookWidget\s*=/.test(mjsSrc), 'mount function attached to window.mountCelestialOutlookWidget');
+  assert(/window\.unmountCelestialOutlookWidget\s*=/.test(mjsSrc), 'unmount function attached to window.unmountCelestialOutlookWidget');
+  assert(/window\.globalRegenerateCelestialOutlook\s*=/.test(mjsSrc), 'regenerate hook attached to window.globalRegenerateCelestialOutlook');
 
   // New behavior: category registry + filter keys + moon phase computation
   assert(/CATEGORY_PRIORITY\s*=/.test(mjsSrc), 'category priority registry exists');
@@ -168,14 +168,14 @@ async function runTests() {
   assert(/function _neEventPayload/.test(mjsSrc) &&
     /date: _parseTime\(sunrise\)/.test(mjsSrc) && /date: evDate/.test(mjsSrc),
     'events carry a resolved date so the detail shows the right night');
-  assert(/widget\.nearEvents\.mainEvent/.test(mjsSrc), 'hero tag uses the next-main-event i18n key');
-  assert(/widget\.nearEvents\.nextUp/.test(mjsSrc), 'next-up kicker uses the i18n key');
+  assert(/widget\.celestialOutlook\.mainEvent/.test(mjsSrc), 'hero tag uses the next-main-event i18n key');
+  assert(/widget\.celestialOutlook\.nextUp/.test(mjsSrc), 'next-up kicker uses the i18n key');
   assert(/EVENT_LOOKAHEAD_DAYS\s*=\s*180/.test(mjsSrc), 'widget uses a 180-day planning horizon');
   assert(/Significance first/.test(mjsSrc), 'event ranking is significance-first');
-  assert(/'widget\.nearEvents\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
-  assert(/'widget\.nearEvents\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
+  assert(/'widget\.celestialOutlook\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
+  assert(/'widget\.celestialOutlook\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
   assert(/phase = \(phase \+ 0\.5\) % 1/.test(mjsSrc), 'moon cycle normalizes the known full-moon reference to the canonical phase scale');
-  assert(/formatTime[\s\S]+?return \(h < 10 \? '0' : ''\) \+ h/.test(mjsSrc), 'Near Events uses 24-hour time formatting');
+  assert(/formatTime[\s\S]+?return \(h < 10 \? '0' : ''\) \+ h/.test(mjsSrc), 'Celestial Outlook uses 24-hour time formatting');
 
   // Regression (2026-09 audit): the config panel offered a "Satellites" toggle
   // that did nothing — no producer ever emitted a `satellite` event, so flipping
@@ -186,9 +186,9 @@ async function runTests() {
   assert(/window\.StarlinkDataService[\s\S]{0,120}?getStarlinkData/.test(mjsSrc),
     'Starlink data comes from the canonical StarlinkDataService, not hardcoded values');
   assert(/type: 'satellite'/.test(mjsSrc), 'the widget emits satellite events');
-  assert(/'widget\.nearEvents\.starlinkPassDetail'/.test(mjsSrc),
+  assert(/'widget\.celestialOutlook\.starlinkPassDetail'/.test(mjsSrc),
     'pass rows reuse the existing localized pass detail key');
-  assert(/'widget\.nearEvents\.starlinkReentryDetail'/.test(mjsSrc),
+  assert(/'widget\.celestialOutlook\.starlinkReentryDetail'/.test(mjsSrc),
     're-entry rows reuse the existing localized re-entry detail key');
   assert(/spi < slPasses\.length && spi < 3/.test(mjsSrc) && /sri < slReEntries\.length && sri < 2/.test(mjsSrc),
     'pass/re-entry counts are capped so the card stays calm');
@@ -271,20 +271,20 @@ async function runTests() {
 
     function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
 
-    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    sb.sandbox.window.mountCelestialOutlookWidget(buildMockSlot());
     await tick();
     assert(rpcCalls === 2,
       'first mount fires getCurrentWeather + getAstroEventsData (got ' + rpcCalls + ' calls)');
 
     // Rapid re-mount at the same location — must render from the snapshot.
-    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    sb.sandbox.window.mountCelestialOutlookWidget(buildMockSlot());
     await tick();
     assert(rpcCalls === 2,
       'rapid same-location re-mount does not re-fire RPCs (still ' + rpcCalls + ' calls)');
 
     // Location change — the snapshot is keyed by lat/lon, so this re-fires.
     homeLoc = { lat: 51.50, lon: -0.12, name: 'London' };
-    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    sb.sandbox.window.mountCelestialOutlookWidget(buildMockSlot());
     await tick();
     assert(rpcCalls === 4,
       'location change invalidates the snapshot and re-fires both RPCs (got ' + rpcCalls + ' calls)');
@@ -294,7 +294,7 @@ async function runTests() {
   // the snapshot persisted in sessionStorage must still suppress re-firing
   // within the fresh window — every reload used to fire both RPCs again
   // (this is exactly what the dev-server cache logs showed: repeated
-  // HIT AppCache + MISS cachedRpc pairs from NearEventsWidget).
+  // HIT AppCache + MISS cachedRpc pairs from CelestialOutlookWidget).
   {
     const sessionStore = {
       _v: {},
@@ -330,7 +330,7 @@ async function runTests() {
 
     // First page load — real fetch, snapshot persisted to sessionStorage.
     const win1 = buildReloadWindow();
-    win1.mountNearEventsWidget(buildMockSlot());
+    win1.mountCelestialOutlookWidget(buildMockSlot());
     await tick();
     assert(rpcCalls === 2,
       'first load fires both RPCs and persists the snapshot (got ' + rpcCalls + ' calls)');
@@ -338,7 +338,7 @@ async function runTests() {
     // "Reload" — a brand-new module instance (module state reset) sharing
     // the same tab's sessionStorage. Must render from the snapshot: 0 RPCs.
     const win2 = buildReloadWindow();
-    win2.mountNearEventsWidget(buildMockSlot());
+    win2.mountCelestialOutlookWidget(buildMockSlot());
     await tick();
     assert(rpcCalls === 2,
       'reload within the fresh window re-renders from the sessionStorage snapshot (still ' + rpcCalls + ' calls)');
@@ -378,13 +378,13 @@ async function runTests() {
 
     function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
 
-    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    sb.sandbox.window.mountCelestialOutlookWidget(buildMockSlot());
     await tick();
     assert(rpcCalls === 0,
       'warm AppCache renders from cache with zero cachedRpc invocations (got ' + rpcCalls + ' calls)');
 
     // Second mount, same session — still zero (cache path holds).
-    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    sb.sandbox.window.mountCelestialOutlookWidget(buildMockSlot());
     await tick();
     assert(rpcCalls === 0,
       'repeated mounts with a warm AppCache stay at zero RPC invocations (got ' + rpcCalls + ' calls)');
@@ -395,9 +395,9 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountNearEventsWidget(slot);
+    sb.sandbox.window.mountCelestialOutlookWidget(slot);
     assert(slot.innerHTML.includes('ne-widget-title'), 'slot innerHTML contains widget title');
-    assert(slot.innerHTML.includes('Near Events'), 'title text rendered');
+    assert(slot.innerHTML.includes('Celestial Outlook'), 'title text rendered');
     assert(slot.innerHTML.includes('ne-list'), 'event list container exists');
     assert(slot.innerHTML.includes('aria-live="polite"'), 'event list live region is rendered');
     assert(slot.innerHTML.includes('ne-hero-stars'), 'hero starfield layer is rendered');
@@ -448,7 +448,7 @@ async function runTests() {
     function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
 
     const slot = buildAttrSlot();
-    sb.sandbox.window.mountNearEventsWidget(slot);
+    sb.sandbox.window.mountCelestialOutlookWidget(slot);
     await tick();
     assert(rpcCalls === 2, 'first mount fires both RPCs (got ' + rpcCalls + ' calls)');
     assert(slot.getAttribute('data-ne-mounted') === '40.41,-3.7:en',
@@ -457,7 +457,7 @@ async function runTests() {
 
     // Re-mount the SAME slot while the snapshot is fresh — must skip.
     slot.innerHTML = slot.innerHTML + '<!--sentinel-->';
-    sb.sandbox.window.mountNearEventsWidget(slot);
+    sb.sandbox.window.mountCelestialOutlookWidget(slot);
     await tick();
     assert(rpcCalls === 2, 'same-slot fresh re-mount fires no RPCs (got ' + rpcCalls + ' calls)');
     assert(slot.innerHTML.indexOf('<!--sentinel-->') !== -1,
@@ -465,7 +465,7 @@ async function runTests() {
 
     // Locale change — the marker is keyed by location + locale, so a
     // language switch must re-render (never serve stale-language strings).
-    sb.sandbox.window.mountNearEventsWidget(slot, { locale: 'es' });
+    sb.sandbox.window.mountCelestialOutlookWidget(slot, { locale: 'es' });
     await tick();
     assert(rpcCalls === 2, 'locale-change re-mount still renders from the fresh snapshot (got ' + rpcCalls + ' calls)');
     assert(slot.innerHTML.indexOf('<!--sentinel-->') === -1,
@@ -475,17 +475,17 @@ async function runTests() {
 
     // Explicit force (config/category toggle) — must re-render.
     slot.innerHTML = slot.innerHTML + '<!--sentinel-->';
-    sb.sandbox.window.mountNearEventsWidget(slot, { force: true });
+    sb.sandbox.window.mountCelestialOutlookWidget(slot, { force: true });
     await tick();
     assert(rpcCalls === 2, 'forced re-mount still renders from the fresh snapshot (got ' + rpcCalls + ' calls)');
     assert(slot.innerHTML.indexOf('<!--sentinel-->') === -1,
       'forced re-mount rebuilds the widget DOM');
 
     // Unmount clears the marker so the next mount of the same slot renders.
-    sb.sandbox.window.unmountNearEventsWidget(slot);
+    sb.sandbox.window.unmountCelestialOutlookWidget(slot);
     assert(slot.getAttribute('data-ne-mounted') === null, 'unmount clears the mount marker');
     assert(slot.innerHTML === '', 'unmount clears the slot');
-    sb.sandbox.window.mountNearEventsWidget(slot);
+    sb.sandbox.window.mountCelestialOutlookWidget(slot);
     await tick();
     assert(slot.innerHTML.length > 0, 'mount after unmount re-renders the widget');
   }
@@ -495,13 +495,13 @@ async function runTests() {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountNearEventsWidget(slot);
-    sb.sandbox.window.unmountNearEventsWidget(slot);
+    sb.sandbox.window.mountCelestialOutlookWidget(slot);
+    sb.sandbox.window.unmountCelestialOutlookWidget(slot);
     assert(slot.innerHTML === '', 'slot innerHTML cleared after unmount');
   }
 
   // WidgetRegistry.register called
-  assert(/WidgetRegistry\.register\('NearEvents'/.test(mjsSrc), 'WidgetRegistry.register called with NearEvents');
+  assert(/WidgetRegistry\.register\('CelestialOutlook'/.test(mjsSrc), 'WidgetRegistry.register called with CelestialOutlook');
 
   // Regression (2026-08): getSeasonInfo used to bump the next season a FULL
   // YEAR ahead unconditionally, so on Aug 4 the widget showed
@@ -535,7 +535,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { localStorageMock, i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountNearEventsWidget(slot);
+    sb.sandbox.window.mountCelestialOutlookWidget(slot);
     assert(true, 'mount does not crash when a category is disabled via localStorage');
   }
 
@@ -582,7 +582,7 @@ async function runTests() {
 
   // Behavioral regression (2026-09): clicking the card BODY opens the
   // Celestial Outlook inspector panel on the right. This used to open the
-  // dedicated NearEvents full widget, which was retired — the resolver must no
+  // dedicated CelestialOutlook full widget, which was retired — the resolver must no
   // longer be used for this card.
   {
     var homeLoc2 = { lat: 40.41, lon: -3.70, name: 'Madrid' };
@@ -651,7 +651,7 @@ async function runTests() {
     };
     slot2.__neListeners = [];
 
-    sb2.sandbox.window.mountNearEventsWidget(slot2);
+    sb2.sandbox.window.mountCelestialOutlookWidget(slot2);
     await tick2();
 
     const heroClick = heroListeners.click;
@@ -669,7 +669,7 @@ async function runTests() {
     assert(opened === null,
       'the generic panel opener is not used while the right inspector is available');
     assert(fullPanelOpened === null,
-      'the retired NearEvents full-panel resolver is not called for this card');
+      'the retired CelestialOutlook full-panel resolver is not called for this card');
     // Fallback: inspector unavailable (pre-boot) → the generic panel opener
     // still receives the event.
     delete sb2.sandbox.window.globalRightInspector;
@@ -704,7 +704,7 @@ async function runTests() {
       'tapping the next-up row opens THAT event\u2019s detail');
   }
 
-  console.log('\nNearEventsWidget.mjs: static source check (no ESM, window-attached)');
+  console.log('\nCelestialOutlookWidget.mjs: static source check (no ESM, window-attached)');
   console.log('mount renders widget markup');
   console.log('unmount clears the slot');
   console.log('WidgetRegistry.register called');

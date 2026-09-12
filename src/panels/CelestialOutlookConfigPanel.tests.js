@@ -1,5 +1,5 @@
 /**
- * NearEventsConfigPanel.tests.js — tests for the grouped Near Events config.
+ * CelestialOutlookConfigPanel.tests.js — tests for the grouped Celestial Outlook config.
  * ===========================================================================
  *
  * Locks the 2026-09 consolidation: nine flat category toggles became three
@@ -9,7 +9,7 @@
  * The user explicitly asked that the "Major Solar System" group include the
  * Moon and the Sun, so those membership assertions are the point of this file.
  *
- * Run with:  node src/panels/NearEventsConfigPanel.tests.js
+ * Run with:  node src/panels/CelestialOutlookConfigPanel.tests.js
  */
 
 'use strict';
@@ -19,8 +19,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const src = fs.readFileSync(path.join(__dirname, 'NearEventsConfigPanel.mjs'), 'utf8');
-const cssSrc = fs.readFileSync(path.join(__dirname, 'NearEventsConfigPanel.css'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, 'CelestialOutlookConfigPanel.mjs'), 'utf8');
+const cssSrc = fs.readFileSync(path.join(__dirname, 'CelestialOutlookConfigPanel.css'), 'utf8');
 const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
 
 /**
@@ -93,7 +93,7 @@ assert.equal(join(membersOf('satellites')), 'satellite',
   'Satellites contains the Starlink category');
 
 assert(!/deep sky|deepsky/i.test(src.split('_NEAR_EVENTS_GROUPS')[1] || ''),
-  'no Deep Sky group is offered — the Near Events card renders no deep-sky objects');
+  'no Deep Sky group is offered — the Celestial Outlook card renders no deep-sky objects');
 
 // Every category must belong to a real group, or its master switch silently
 // would not control it (the exact drift class this file exists to prevent).
@@ -105,7 +105,7 @@ categories.forEach((c) => {
 
 // ─── Rendered markup ───────────────────────────────────────────────────────
 
-const html = loadPanel({}).win.NearEventsConfigPanel.getContent();
+const html = loadPanel({}).win.CelestialOutlookConfigPanel.getContent();
 assert(typeof html === 'string' && html.length > 0, 'getContent returns non-empty markup');
 assert.equal((html.match(/class="pref-switch necfg-gswitch"/g) || []).length, 3,
   'one master switch per group');
@@ -126,12 +126,12 @@ assert(!/40\.41|-3\.70/.test(src),
   'no hardcoded fallback city — the panel shows no best-times strip without a real location');
 
 // Partial state: only two of the four major categories on → master is "mixed".
-const partial = loadPanel({ sun: false, moon: false }).win.NearEventsConfigPanel.getContent();
+const partial = loadPanel({ sun: false, moon: false }).win.CelestialOutlookConfigPanel.getContent();
 assert(/class="pref-switch necfg-gswitch" data-neg-key="major" aria-checked="mixed"/.test(partial),
   'a partially enabled group renders the mixed state');
 assert(/data-neg-count="major">2 of 4 on/.test(partial),
   'the group reports how many of its categories are on');
-const allOff = loadPanel({ sun: false, golden: false, moon: false, planet: false }).win.NearEventsConfigPanel.getContent();
+const allOff = loadPanel({ sun: false, golden: false, moon: false, planet: false }).win.CelestialOutlookConfigPanel.getContent();
 assert(/class="pref-switch necfg-gswitch" data-neg-key="major" aria-checked="false"/.test(allOff),
   'a fully disabled group renders aria-checked=false');
 
@@ -141,9 +141,9 @@ assert(/localStorage\.getItem\('ne_cat_' \+ key\) !== 'false'/.test(src),
   'category state reads the same ne_cat_* key the widget reads');
 assert(/localStorage\.setItem\('ne_cat_' \+ key, on \? 'true' : 'false'\)/.test(src),
   'category state writes the same ne_cat_* key (no second adapter)');
-assert(/widget\.nearEvents\.config\.atLeastOne/.test(src),
+assert(/widget\.celestialOutlook\.config\.atLeastOne/.test(src),
   'the at-least-one-category rule is still enforced');
-assert(/globalRegenerateNearEvents/.test(src),
+assert(/globalRegenerateCelestialOutlook/.test(src),
   'a change re-renders the dashboard card immediately');
 
 // ─── Group switch CSS + i18n ───────────────────────────────────────────────
@@ -158,19 +158,19 @@ assert(/\.necfg-group-items\[hidden\] \{ display: none; \}/.test(cssSrc),
   'the collapsed group container is actually hidden');
 
 for (const key of [
-  'widget.nearEvents.config.group.major',
-  'widget.nearEvents.config.group.majorDesc',
-  'widget.nearEvents.config.group.events',
-  'widget.nearEvents.config.group.eventsDesc',
-  'widget.nearEvents.config.group.satellites',
-  'widget.nearEvents.config.group.satellitesDesc',
-  'widget.nearEvents.config.groupCount',
-  'widget.nearEvents.config.toggleGroup',
-  'widget.nearEvents.config.showCats',
-  'widget.nearEvents.config.hideCats'
+  'widget.celestialOutlook.config.group.major',
+  'widget.celestialOutlook.config.group.majorDesc',
+  'widget.celestialOutlook.config.group.events',
+  'widget.celestialOutlook.config.group.eventsDesc',
+  'widget.celestialOutlook.config.group.satellites',
+  'widget.celestialOutlook.config.group.satellitesDesc',
+  'widget.celestialOutlook.config.groupCount',
+  'widget.celestialOutlook.config.toggleGroup',
+  'widget.celestialOutlook.config.showCats',
+  'widget.celestialOutlook.config.hideCats'
 ]) {
   const occurrences = dictSrc.split(key).length - 1;
   assert(occurrences >= 2, key + ' exists in both en and es dictionaries');
 }
 
-console.log('NearEventsConfigPanel grouped-options tests passed');
+console.log('CelestialOutlookConfigPanel grouped-options tests passed');

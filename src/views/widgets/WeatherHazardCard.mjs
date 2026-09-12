@@ -56,7 +56,7 @@
     + '.fcf-haz-time{flex-shrink:0;font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);margin-top:2px;white-space:nowrap;}'
     + '.fcf-haz-actions{display:none;gap:6px;padding:2px 12px 10px 40px;}'
     // Reveal rule is a plain sibling relation (not scoped to .fcf-haz-card):
-    // hosts that reuse the kit WITHOUT the hazard card wrapper (Near Events
+    // hosts that reuse the kit WITHOUT the hazard card wrapper (Celestial Outlook
     // event rows) get the same tap-to-reveal behavior — the actions div is
     // always the adjacent sibling of its toggle item.
     + '.fcf-haz-item[aria-expanded="true"] + .fcf-haz-actions{display:flex;flex-wrap:wrap;}'
@@ -269,7 +269,7 @@
     var atMs = Number(item.getAttribute && item.getAttribute('data-fcf-haz-at'));
     var name = (item.getAttribute && item.getAttribute('data-fcf-haz-name')) || 'Hazard alert';
     var sub = (item.getAttribute && item.getAttribute('data-fcf-haz-sub')) || '';
-    // Host-ownable schedule id + event title (Near Events reuses this kit
+    // Host-ownable schedule id + event title (Celestial Outlook reuses this kit
     // for celestial events, whose reminders must not be titled "Weather
     // hazard:"): titlePrefix labels the event kind, idPrefix keeps the
     // schedule ids in the host's own namespace so both hosts' ids stay

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   NearEventsConfigPanel — extracted from inline <style>
+   CelestialOutlookConfigPanel — extracted from inline <style>
    ═══════════════════════════════════════════════════════════════════ */
 .necfg { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }
 .necfg-intro { font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.5; margin-bottom: 12px; }
@@ -12,7 +12,7 @@
    The canonical .pref-switch track/knob styles live inside
    PreferencesPanel.html's <style> block. Defining them here (scoped to
    .necfg-switch) guarantees the panel renders the canonical track +
-   knob + ✓ toggle even when opened STANDALONE via the Near Events
+   knob + ✓ toggle even when opened STANDALONE via the Celestial Outlook
    widget's ⋯ → Settings (inspector sheet, no Preferences component
    loaded) — same self-contained pattern as InspirationConfigPanel
    and NotificationsConfigPanel. The width/height/margin/padding resets

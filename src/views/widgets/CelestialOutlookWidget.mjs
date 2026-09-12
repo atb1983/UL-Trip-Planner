@@ -1,6 +1,6 @@
 /**
- * NearEventsWidget.mjs — dashboard "Near Events" widget.
- * ======================================================
+ * CelestialOutlookWidget.mjs — dashboard "Celestial Outlook" widget.
+ * ================================================================
  * Shows interesting things happening today or soon:
  *   - Sunset/sunrise times
  *   - Upcoming celestial events (eclipses, meteor showers, etc.)
@@ -12,8 +12,8 @@
  * sequence, sun rays, moon phase, NEO radar, planet orbit, season leaf),
  * followed by ONE "Next up" row for the chronologically-nearest other
  * event. Mini preview carries the main event + when. Public contract:
- *   window.mountNearEventsWidget(slotEl, props) → fills slot.innerHTML
- *   window.unmountNearEventsWidget(slotEl)     → clears slot
+ *   window.mountCelestialOutlookWidget(slotEl, props) → fills slot.innerHTML
+ *   window.unmountCelestialOutlookWidget(slotEl)     → clears slot
  *   tap-through: tapping the hero / next-up row / mini preview opens THAT
  *               event's Celestial Outlook detail (props.event — see
  *               _neOpenCelestialEventDetail)
@@ -181,9 +181,9 @@
     ;
 
   var TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🔭', 'Near Events', null, {
+    var h = window.BaseWidget.header('🔭', 'Celestial Outlook', null, {
       titleId: 'ne-widget-title',
-      i18nKey: 'widget.title.nearEvents'
+      i18nKey: 'widget.title.celestialOutlook'
     });
     return '<style>' + NE_CSS + '</style>' + window.BaseWidget.container(
       h +
@@ -204,7 +204,7 @@
         '<div class="ne-hero-scene" aria-hidden="true"><div class="ne-hero-stars"></div></div>' +
         '<span class="ne-medal" aria-hidden="true">🔭</span>' +
         '<div class="ne-hero-body">' +
-          '<div class="ne-hero-tag" data-i18n="widget.nearEvents.mainEvent">Next main event</div>' +
+          '<div class="ne-hero-tag" data-i18n="widget.celestialOutlook.mainEvent">Next main event</div>' +
           '<div class="ne-hero-name" data-bind="ne-first-event">--</div>' +
           '<div class="ne-hero-when" data-bind="ne-first-when">--</div>' +
           '<div class="ne-visibility" data-bind="ne-visibility" style="display:none;">' +
@@ -215,9 +215,9 @@
         '</div>' +
       '</div>' +
       '<div class="ne-list" data-bind="ne-list" aria-live="polite" aria-busy="true">' +
-        '<div class="ne-empty ne-loading" data-bind="ne-empty" data-i18n="widget.nearEvents.loading">Loading events…</div>' +
+        '<div class="ne-empty ne-loading" data-bind="ne-empty" data-i18n="widget.celestialOutlook.loading">Loading events…</div>' +
       '</div>',
-      'near-events-widget',
+      'celestial-outlook-widget',
       { labelledBy: 'ne-widget-title' }
     );
   })();
@@ -374,8 +374,8 @@
       var day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
       var diffDays = Math.round((day - today) / (1000 * 60 * 60 * 24));
       var dayLbl;
-      if (diffDays === 0) dayLbl = _t('widget.nearEvents.today', 'Today');
-      else if (diffDays === 1) dayLbl = _t('widget.nearEvents.tomorrow', 'Tomorrow');
+      if (diffDays === 0) dayLbl = _t('widget.celestialOutlook.today', 'Today');
+      else if (diffDays === 1) dayLbl = _t('widget.celestialOutlook.tomorrow', 'Tomorrow');
       else dayLbl = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
       var t = '';
       if (opts.withTime) {
@@ -538,7 +538,7 @@
   }
 
   // A category is enabled unless the user explicitly disabled it in the
-  // Near Events config panel (localStorage key `ne_cat_<key>` = 'false').
+   // Celestial Outlook config panel (localStorage key `ne_cat_<key>` = 'false').
   function isCategoryEnabled(catKey) {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return true;
@@ -562,9 +562,9 @@
       // canonical LunarUtils convention (0 = new, 0.5 = full).
       phase = (phase + 0.5) % 1;
       if (phase < 0.025 || phase > 0.975) {
-        out.push({ name: _t('widget.nearEvents.newMoon', 'New Moon'), emoji: '🌑', type: 'moon', date: d });
+        out.push({ name: _t('widget.celestialOutlook.newMoon', 'New Moon'), emoji: '🌑', type: 'moon', date: d });
       } else if (Math.abs(phase - 0.5) < 0.025) {
-        out.push({ name: _t('widget.nearEvents.fullMoon', 'Full Moon'), emoji: '🌕', type: 'moon', date: d });
+        out.push({ name: _t('widget.celestialOutlook.fullMoon', 'Full Moon'), emoji: '🌕', type: 'moon', date: d });
       }
     }
     return out;
@@ -783,7 +783,7 @@
   // the loading template. When the slot ALREADY shows a freshly-rendered
   // widget for the SAME location, skip the re-render entirely — the data
   // can't have changed. Config/category toggles bypass the skip via
-  // props.force (globalRegenerateNearEvents), so explicit re-renders
+  // props.force (globalRegenerateCelestialOutlook), so explicit re-renders
   // always run. The marker is only set after a full render pass, so a
   // mid-render re-mount still re-renders (same-tick duplicates are
   // invisible anyway).
@@ -809,7 +809,7 @@
     } catch (_) { /* non-DOM slot (test mock) — skip */ }
   }
   // The skip may only reuse the existing DOM when the slot actually still
-  // holds a rendered Near Events widget (not foreign content that replaced
+   // holds a rendered Celestial Outlook widget (not foreign content that replaced
   // it without a proper unmount). Real DOM: query for the template's root
   // nodes. Non-DOM mocks without querySelector fall back to a cheap probe.
   function _neHasWidgetDom(slotEl) {
@@ -821,7 +821,7 @@
     } catch (_) { return false; }
   }
 
-  function mountNearEventsWidget(slotEl, props) {
+  function mountCelestialOutlookWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -1014,8 +1014,8 @@
         }
         if (dup) continue;
         var meUrgency = meDays <= 0 ? 'today' : (meDays === 1 ? 'tomorrow' : 'future');
-        var meLabel = meDays === 0 ? _t('widget.nearEvents.today', 'Today')
-          : _t('widget.nearEvents.inDays', 'In {n} days').replace('{n}', meDays);
+        var meLabel = meDays === 0 ? _t('widget.celestialOutlook.today', 'Today')
+          : _t('widget.celestialOutlook.inDays', 'In {n} days').replace('{n}', meDays);
         events.push({
           name: me.name,
           emoji: me.emoji,
@@ -1047,7 +1047,7 @@
             date: slWhen,
             urgency: slDays <= 0 ? 'today' : (slDays === 1 ? 'tomorrow' : 'future'),
             daysUntil: slDays,
-            desc: _t('widget.nearEvents.starlinkPassDetail', 'Passes over your location — {d} peak, visible about {m} min.')
+            desc: _t('widget.celestialOutlook.starlinkPassDetail', 'Passes over your location — {d} peak, visible about {m} min.')
               .replace('{d}', slPass.maxElev != null ? slPass.maxElev + '°' : '—')
               .replace('{m}', slPass.durationMin != null ? slPass.durationMin : '—'),
             when: _fmtWhen(slWhen, { withTime: true })
@@ -1066,7 +1066,7 @@
             reEntry: true,
             urgency: 'future',
             daysUntil: daysUntil(slReWhen),
-            desc: _t('widget.nearEvents.starlinkReentryDetail', 'Deorbiting — re-entry fireball possible. Watch the horizon.'),
+            desc: _t('widget.celestialOutlook.starlinkReentryDetail', 'Deorbiting — re-entry fireball possible. Watch the horizon.'),
             when: _fmtWhen(slReWhen, { withTime: false })
           });
         }
@@ -1153,7 +1153,7 @@
         return '<div class="ne-next" data-bind="ne-next-up" role="button" tabindex="0">' +
           '<span class="ne-next-tile ne-next-tile-' + nuType + '" data-mode="' + _esc(nextEv.type || 'default') + '" data-img-name="' + _esc(nextEv.name || '') + '" data-img-q="' + _esc((nextEv.name || '') + ' astronomy') + '" aria-hidden="true">' + (nextEv.emoji || '✨') + '</span>' +
           '<div class="ne-next-body">' +
-            '<div class="ne-next-kicker">' + _esc(_t('widget.nearEvents.nextUp', 'Next up')) + '</div>' +
+            '<div class="ne-next-kicker">' + _esc(_t('widget.celestialOutlook.nextUp', 'Next up')) + '</div>' +
             '<div class="ne-next-name" data-bind="ne-next-up-name">' + _esc(nextEv.name || '') + '</div>' +
             '<div class="ne-next-when" data-bind="ne-next-up-when">' + _esc(nextEv.when || nextEv.desc || '') + '</div>' +
           '</div>' +
@@ -1245,7 +1245,7 @@
         listEl.setAttribute('aria-busy', 'false');
         if (!mainEvent) {
           slotEl._neNextUp = null;
-          listEl.innerHTML = '<div class="ne-empty" data-bind="ne-empty" data-i18n="widget.nearEvents.empty">' + _esc(_t('widget.nearEvents.empty', 'No upcoming events')) + '</div>';
+          listEl.innerHTML = '<div class="ne-empty" data-bind="ne-empty" data-i18n="widget.celestialOutlook.empty">' + _esc(_t('widget.celestialOutlook.empty', 'No upcoming events')) + '</div>';
         } else if (nextUp) {
           slotEl._neNextUp = nextUp;
           var nuType = String(nextUp.type || 'default').replace(/[^a-z0-9_-]/gi, '');
@@ -1253,7 +1253,7 @@
             '<div class="ne-next" data-bind="ne-next-up" role="button" tabindex="0">' +
               '<span class="ne-next-tile ne-next-tile-' + nuType + '" data-mode="' + _esc(nextUp.type || 'default') + '" data-img-name="' + _esc(nextUp.name || '') + '" data-img-q="' + _esc((nextUp.name || '') + ' astronomy') + '" aria-hidden="true">' + (nextUp.emoji || '✨') + '</span>' +
               '<div class="ne-next-body">' +
-                '<div class="ne-next-kicker">' + _esc(_t('widget.nearEvents.nextUp', 'Next up')) + '</div>' +
+                '<div class="ne-next-kicker">' + _esc(_t('widget.celestialOutlook.nextUp', 'Next up')) + '</div>' +
                 '<div class="ne-next-name" data-bind="ne-next-up-name">' + _esc(nextUp.name || '') + '</div>' +
                 '<div class="ne-next-when" data-bind="ne-next-up-when">' + _esc(nextUp.when || nextUp.desc || '') + '</div>' +
               '</div>' +
@@ -1374,7 +1374,7 @@
     );
   }
 
-  function unmountNearEventsWidget(slotEl) {
+  function unmountCelestialOutlookWidget(slotEl) {
     if (!slotEl) return;
     // Clear the boot anti-flicker marker so a later mount of the SAME slot
     // re-renders (an empty slot must never be skipped as "already fresh").
@@ -1393,29 +1393,29 @@
     slotEl.innerHTML = '';
   }
 
-  // Re-render the dashboard Near Events card (called by the config panel
+   // Re-render the dashboard Celestial Outlook card (called by the config panel
   // after a category toggle). Prefers a TARGETED slot re-mount (light, no
   // full-dashboard re-render), then re-attaches the WAM ⋯ menu and re-applies
   // the persisted mini/collapsed state so the card keeps its layout. Only if
   // the targeted path found nothing to re-mount does it fall back to the
   // canonical global arrange path.
-  function globalRegenerateNearEvents() {
+  function globalRegenerateCelestialOutlook() {
     var handled = false;
     try {
       if (typeof document === 'undefined' || typeof window === 'undefined') return;
-      var slots = document.querySelectorAll('[data-widget="NearEvents"]');
+      var slots = document.querySelectorAll('[data-widget="CelestialOutlook"]');
       for (var i = 0; i < slots.length; i++) {
         var slot = slots[i];
-        if (typeof window.mountNearEventsWidget === 'function') {
+        if (typeof window.mountCelestialOutlookWidget === 'function') {
           handled = true;
           // force: an explicit config/category toggle must always re-render
           // even when the boot anti-flicker guard would otherwise skip.
-          window.mountNearEventsWidget(slot, { locale: detectLocale(), force: true });
+          window.mountCelestialOutlookWidget(slot, { locale: detectLocale(), force: true });
           // Re-attach WAM ⋯ menu — the re-mount wipes it.
           try {
             if (window.widgetActionMenu && typeof window.widgetActionMenu.attach === 'function') {
               slot.removeAttribute('data-wam-wired');
-              window.widgetActionMenu.attach(slot, 'NearEvents', 'celestial', slot.id || null);
+               window.widgetActionMenu.attach(slot, 'CelestialOutlook', 'celestial', slot.id || null);
             }
           } catch (_) {}
           // Re-apply persisted mini/collapsed state.
@@ -1424,7 +1424,7 @@
               var raw = window.localStorage.getItem('td_widget_state');
               if (raw) {
                 var st = JSON.parse(raw);
-                if (st && st.NearEvents === 'mini') window.WidgetRegistry.setWidgetState(slot, 'mini');
+                if (st && st.CelestialOutlook === 'mini') window.WidgetRegistry.setWidgetState(slot, 'mini');
               }
             }
           } catch (_) {}
@@ -1441,16 +1441,16 @@
   }
 
   if (typeof window !== 'undefined') {
-    window.mountNearEventsWidget = mountNearEventsWidget;
-    window.unmountNearEventsWidget = unmountNearEventsWidget;
-    window.globalRegenerateNearEvents = globalRegenerateNearEvents;
+    window.mountCelestialOutlookWidget = mountCelestialOutlookWidget;
+    window.unmountCelestialOutlookWidget = unmountCelestialOutlookWidget;
+    window.globalRegenerateCelestialOutlook = globalRegenerateCelestialOutlook;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('NearEvents', {
-        mount: mountNearEventsWidget,
-        unmount: unmountNearEventsWidget
+      window.WidgetRegistry.register('CelestialOutlook', {
+        mount: mountCelestialOutlookWidget,
+        unmount: unmountCelestialOutlookWidget
       });
     }
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { globalRegenerateNearEvents, mountNearEventsWidget, unmountNearEventsWidget };
+export { globalRegenerateCelestialOutlook, mountCelestialOutlookWidget, unmountCelestialOutlookWidget };

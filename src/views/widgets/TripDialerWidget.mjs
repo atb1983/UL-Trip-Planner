@@ -4148,7 +4148,7 @@ function mountTripDialerWidget(slotEl, props) {
 
   wireById('tp-dash-act-celestial', function () {
     dismissDashboardSuggestionId('nearby_celestial_event');
-    // The dedicated NearEvents full panel was retired; the Celestial Outlook
+    // The dedicated CelestialOutlook full panel was retired; the Celestial Outlook
     // FULL view is the single sky surface for this suggestion.
     _openCelestialOutlookFullPanel();
     mountTripDialerWidget(slotEl, props);
