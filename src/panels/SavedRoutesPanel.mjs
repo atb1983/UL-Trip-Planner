@@ -1313,7 +1313,7 @@
       '<div class="sr-popover-divider"></div>' +
       '<button type="button" class="sr-popover-clear" id="sr-filter-clear">' + _t('panel.savedRoutes.clearFilters', 'Clear filters') + '</button>' +
       '<div class="sr-popover-divider"></div>' +
-      '<button type="button" class="sr-popover-action" data-action="import-route">📥 ' + _t('panel.savedRoutes.importRouteFormats', 'Import route (GPX · KML/KMZ)') + '</button>' +
+      '<button type="button" class="sr-popover-action" data-action="import-route">📥 ' + _t('panel.savedRoutes.importRouteFormats', 'Import route') + '</button>' +
       '</div>' +
       '</div>' +
       '</div>' +

@@ -104,7 +104,7 @@ export function createRouteActions(host) {
       '<button type="button" class="ul-cta ul-cta--ghost" data-action="use-trip" data-route-id="' + id + '">🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
       // Danger group
-      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" data-action="delete" data-route-id="' + id + '">🗑️ ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>';
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" data-action="delete" data-route-id="' + id + '">' + _t('panel.savedRoutes.delete', 'Delete') + '</button>';
   }
 
   function _ensureActionsMenu() {
