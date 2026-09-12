@@ -265,9 +265,10 @@
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px;
 }
 .sr-popover-clear {
-  height: 28px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);
-  background: none; color: var(--text-tertiary, #64748b); font-size: 9px; font-weight: 700;
+  height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);
+  background: none; color: var(--text-tertiary, #64748b); font-size: 10px; font-weight: 700;
   cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 0.5px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
   transition: all 0.12s;
 }
 .sr-popover-clear:hover {
