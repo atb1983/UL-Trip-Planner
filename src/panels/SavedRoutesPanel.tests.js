@@ -300,7 +300,7 @@ async function runTests() {
     t.assert(/\.sr-filter-toggle\s*\{[^}]*margin: 0/.test(toggleCss),
       'toggle resets margin itself (excluded from the reset → defeats the legacy button margin-top:25px leak)');
     t.assert(/data-action="import-route"/.test(mjsSrc) && /_importGpxRoute\(\)/.test(mjsSrc),
-      '⋯ menu includes the unified Import route (GPX · KML/KMZ) action');
+      '⋯ menu includes the unified Import route action');
     t.assert(mjsSrc.indexOf('data-action="import-route"') > mjsSrc.indexOf('id="sr-filter-clear"'),
       'Import route sits BELOW the Clear filters button in the popover (user request)');
     t.assert(/data-filter-dist="10"/.test(mjsSrc), 'distance filter chips present');
@@ -1018,8 +1018,8 @@ async function runTests() {
     t.assert(/'panel\.savedRoutes\.importRoute': 'Import route'/.test(i18nSrc)
       && /'panel\.savedRoutes\.importRoute': 'Importar ruta'/.test(i18nSrc),
       'unified import-route i18n label in EN + ES');
-    t.assert(/'panel\.savedRoutes\.importRouteFormats': 'Import route \(GPX · KML\/KMZ\)'/.test(i18nSrc)
-      && /'panel\.savedRoutes\.importRouteFormats': 'Importar ruta \(GPX · KML\/KMZ\)'/.test(i18nSrc),
+    t.assert(/'panel\.savedRoutes\.importRouteFormats': 'Import route'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.importRouteFormats': 'Importar ruta'/.test(i18nSrc),
       'importRouteFormats i18n key in EN + ES');
     t.assert(/'panel\.savedRoutes\.importCapped': 'Large file/.test(i18nSrc)
       && /'panel\.savedRoutes\.importCapped': 'Archivo grande/.test(i18nSrc),
