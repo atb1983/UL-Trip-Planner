@@ -1628,6 +1628,55 @@ async function runTests() {
       'hydration bridge: water cell shows the canonical trip total (got ' + (water3 && water3.textContent) + ')');
   });
 
+  await tester.group('active phase: dark sky counts down to sunrise (not a past sunset)', (t) => {
+    const i18n = minimalI18nDict();
+    const nowMs = Date.now();
+    const sunsetPast = Math.floor((nowMs - 1800000) / 1000);     // 30m ago
+    const sunriseNext = Math.floor((nowMs + 7 * 3600000) / 1000); // 7h out
+    const lsMock = {
+      _store: { mission_deployed_at: new Date().toISOString() },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sb = buildSandbox({ overrides: {
+      i18nDict: i18n, localStorage: lsMock,
+      weatherData: { days: [{ sunsetRaw: sunsetPast, sunriseRaw: sunriseNext }] },
+    } });
+    sb.sandbox.window.isMissionLocked = true;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot('slot-trip-dialer-at');
+    sb.sandbox.window.mountTripDialerWidget(slot, {
+      draft: { origin: 'Trailhead', destination: 'Summit', distance: 10 }, span: 2,
+    });
+    const sun = slot.querySelector('[data-bind="tp-sun"]');
+    t.assert(sun && /^in 7h \dm$/.test(sun.textContent),
+      'dark: sun metric counts to the next sunrise (got ' + (sun && sun.textContent) + ')');
+    t.assert(slot._innerHTML.indexOf('🌅') !== -1,
+      'dark: the metric switches to the sunrise icon');
+    t.assert(slot._innerHTML.indexOf('Time until sunrise') !== -1,
+      'dark: the metric title explains the countdown');
+
+    // Sunrise present but the sun is still up → keep the sunset clock.
+    const sunsetFuture = Math.floor((nowMs + 3600000) / 1000);
+    const sb2 = buildSandbox({ overrides: {
+      i18nDict: i18n, localStorage: lsMock,
+      weatherData: { days: [{ sunsetRaw: sunsetFuture, sunriseRaw: sunriseNext }] },
+    } });
+    sb2.sandbox.window.isMissionLocked = true;
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot('slot-trip-dialer-at');
+    sb2.sandbox.window.mountTripDialerWidget(slot2, {
+      draft: { origin: 'Trailhead', destination: 'Summit', distance: 10 }, span: 2,
+    });
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    const d = new Date(sunsetFuture * 1000);
+    const expectClock = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const sun2 = slot2.querySelector('[data-bind="tp-sun"]');
+    t.assert(sun2 && sun2.textContent === expectClock,
+      'daylight: sun metric still shows the sunset clock (got ' + (sun2 && sun2.textContent) + ')');
+  });
+
   await tester.group('wrap phase: What\'s next prompt with View Summary and New Trip actions', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {
