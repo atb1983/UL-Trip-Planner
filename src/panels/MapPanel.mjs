@@ -840,8 +840,10 @@
     var wpItems = listEl.querySelectorAll('.mp-wp-item');
     for (var wi = 0; wi < wpItems.length; wi++) {
       wpItems[wi].addEventListener('click', function (e) {
-        // Ignore clicks on the name span (handled by dblclick for rename)
-        if (e.target && e.target.closest && e.target.closest('.mp-wp-name')) return;
+        // The row is tappable end-to-end (user request) — only the ⋮ actions
+        // button/menu keep their own behaviour; everything else (badge, name,
+        // role tag, distance) centers the map and shows the map label.
+        if (e.target && e.target.closest && e.target.closest('.mp-wp-ctx-wrap')) return;
         var lat = parseFloat(this.getAttribute('data-wp-lat'));
         var lon = parseFloat(this.getAttribute('data-wp-lon'));
         if (isNaN(lat) || isNaN(lon)) return;
@@ -849,6 +851,9 @@
           && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
           window.mapLeaflet.mapInstance.flyTo([lat, lon], 15, { duration: 0.6 });
         }
+        // Centering alone left the user without the waypoint's details — open
+        // its map label too (user request).
+        _openWaypointMarkerTooltip(this.getAttribute('data-wp-idx'));
       });
     }
     // Double-click on waypoint name → inline rename
@@ -1005,27 +1010,46 @@
       // a type set; otherwise fall back to the numbered badge. Tooltip shows
       // the order number + the type label when set.
       var ptInfo = _pointTypeInfo(wp);
-      var wpLabel = wp.name || (isFirstWp ? 'Start' : (isLastWp ? 'Destination' : ('Waypoint ' + markerNum)));
-      var tipParts = [wpLabel];
-      if (ptInfo) tipParts.push('Type: ' + ptInfo.label);
-      tipParts.push(wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5));
-      if (typeof wp.elev === 'number') {
-        if (w > 0 && typeof visible[w - 1].elev === 'number') {
-          var _delta = wp.elev - visible[w - 1].elev;
-          tipParts.push(Math.round(wp.elev) + ' m (' + (_delta >= 0 ? '+' : '') + Math.round(_delta) + ' m)');
-        } else {
-          tipParts.push(Math.round(wp.elev) + ' m');
-        }
-      }
-      var markerTip = tipParts.join('<br>');
       // The FIRST and LAST waypoints carry their role emojis (⛳ start, 🏁
       // destination) like the sidebar rows do — the role wins over the
       // point-type icon so the route's ends stay instantly recognizable
       // (user request). Middle waypoints keep their type icon / number.
+      // Resolved BEFORE the label: the old order read isFirstWp/isLastWp
+      // before their own `var` assignments, so the no-name fallback always
+      // said "Waypoint N".
       var isFirstWp = w === 0;
       var isLastWp = w === visible.length - 1 && visible.length >= 2;
+      var roleLabel = isFirstWp
+        ? _t('panel.map.startWaypoint', 'Start')
+        : (isLastWp ? _t('panel.map.destinationWaypoint', 'Destination')
+          : (_t('panel.map.waypointLabel', 'Waypoint') + ' ' + markerNum));
       var roleIcon = isFirstWp ? '⛳' : (isLastWp ? '🏁' : null);
       var markerIcon = roleIcon || (ptInfo ? ptInfo.icon : null);
+      var wpLabel = wp.name || roleLabel;
+      // Labeled tooltip fields (user request): the bare numbers (coordinates,
+      // the elevation delta) meant nothing without captions. Names + custom
+      // point types are user input and this string becomes Leaflet tooltip
+      // markup, so every value is escaped.
+      var tipLines = [
+        _t('panel.map.wpTooltipName', 'Name') + ': ' + _escM(wpLabel),
+        _t('panel.map.wpTooltipType', 'Type') + ': ' + _escM(ptInfo ? ptInfo.label : roleLabel),
+        _t('panel.map.wpTooltipCoords', 'Coordinates') + ': ' + wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5)
+      ];
+      // Leg distance from the PREVIOUS waypoint — the same number the sidebar
+      // row shows (→ X km). The start has no leg, so the line is omitted.
+      if (w > 0) {
+        tipLines.push(_t('panel.map.distance', 'Distance') + ': → '
+          + _fmtUnitDist(_haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon)));
+      }
+      if (typeof wp.elev === 'number') {
+        var elevLine = _t('panel.map.wpTooltipElevation', 'Elevation') + ': ' + Math.round(wp.elev) + ' m';
+        if (w > 0 && typeof visible[w - 1].elev === 'number') {
+          var _delta = wp.elev - visible[w - 1].elev;
+          elevLine += ' (' + (_delta >= 0 ? '+' : '') + Math.round(_delta) + ' m)';
+        }
+        tipLines.push(elevLine);
+      }
+      var markerTip = tipLines.join('<br>');
       // Label is tap/hover-only (user request): a pinned chip sat over the map
       // next to every marker.
       var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, color, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] });
@@ -1095,6 +1119,28 @@
     mi._mpWpGroup = group;
     // Apply marker colors via CSS custom properties (after they're in DOM)
     window.mapLeaflet.applyMarkerColors(group);
+  }
+
+  // Open a waypoint's map tooltip by sidebar list index (user request: tapping
+  // a row centers the map AND reveals the label). The markers are rebuilt on
+  // every render, so the group is scanned by its stored _mpWpIdx rather than
+  // cached per index. Only one label is left open — Leaflet keeps
+  // non-permanent tooltips on the map until something explicitly closes them.
+  function _openWaypointMarkerTooltip(idx) {
+    var wanted = parseInt(idx, 10);
+    if (isNaN(wanted)) return;
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!mi || !mi._mpWpGroup || typeof mi._mpWpGroup.eachLayer !== 'function') return;
+    mi._mpWpGroup.eachLayer(function (layer) {
+      if (!layer || layer._mpWpIdx == null) return;
+      if (String(layer._mpWpIdx) === String(wanted)) {
+        if (typeof layer.openTooltip === 'function') {
+          try { layer.openTooltip(); } catch (_) { /* label is best-effort */ }
+        }
+      } else if (typeof layer.closeTooltip === 'function') {
+        try { layer.closeTooltip(); } catch (_) { /* nothing to close */ }
+      }
+    });
   }
 
   // Highlight a waypoint in the sidebar list when its marker is clicked on

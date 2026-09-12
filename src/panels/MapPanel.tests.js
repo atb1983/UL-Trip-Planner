@@ -1624,6 +1624,39 @@ async function runTests() {
   t.assert(/if \(mi\._mpStepTooltip\) \{ try \{ mi\.removeLayer\(mi\._mpStepTooltip\); \}/.test(mpBootSrc),
     'clearing the route also clears the step label');
 
+  // ── Waypoint row tap + labeled map label (user request) ─────────────
+  // Tapping anywhere on a sidebar waypoint row centers the map AND opens that
+  // waypoint's map label; the label itself carries captions for every number
+  // (coordinates, elevation delta) so the values are readable.
+  t.assert(/e\.target\.closest\('\.mp-wp-ctx-wrap'\)\) return;/.test(mpBootSrc)
+    && /_openWaypointMarkerTooltip\(this\.getAttribute\('data-wp-idx'\)\);/.test(mpBootSrc),
+    'the whole waypoint row is tappable (only the ⋮ actions menu is excluded) and opens the map label');
+  t.assert(!/closest\('\.mp-wp-name'\)\) return;/.test(mpBootSrc),
+    'the name span no longer swallows the row tap');
+  t.assert(/function _openWaypointMarkerTooltip\(idx\)[\s\S]*?mi\._mpWpGroup\.eachLayer[\s\S]*?layer\.openTooltip\(\)/.test(mpBootSrc)
+    && /else if \(typeof layer\.closeTooltip === 'function'\)/.test(mpBootSrc),
+    '_openWaypointMarkerTooltip opens the tapped marker and closes the others (one label at a time)');
+  t.assert(/_t\('panel\.map\.wpTooltipName', 'Name'\) \+ ': ' \+ _escM\(wpLabel\)/.test(mpBootSrc)
+    && /_t\('panel\.map\.wpTooltipType', 'Type'\)/.test(mpBootSrc)
+    && /_t\('panel\.map\.wpTooltipCoords', 'Coordinates'\)/.test(mpBootSrc)
+    && /_t\('panel\.map\.wpTooltipElevation', 'Elevation'\)/.test(mpBootSrc)
+    && /_t\('panel\.map\.distance', 'Distance'\)/.test(mpBootSrc),
+    'the map label captions Name / Type / Coordinates / Distance / Elevation');
+  t.assert(/var tipLines = \[\s*_t\('panel\.map\.wpTooltipName'/.test(mpBootSrc)
+    && /if \(w > 0\) \{[\s\S]{0,200}?tipLines\.push\(_t\('panel\.map\.distance'/.test(mpBootSrc)
+    && /var markerTip = tipLines\.join\('<br>'\);/.test(mpBootSrc),
+    'label lines cover the leg distance from the previous waypoint (omitted for the start)');
+  t.assert(/_escM\(ptInfo \? ptInfo\.label : roleLabel\)/.test(mpBootSrc)
+    && /var wpLabel = wp\.name \|\| roleLabel;/.test(mpBootSrc),
+    'user-controlled name + custom point type are escaped into the tooltip markup');
+  t.assert(/'panel\.map\.wpTooltipName': 'Name'/.test(i18nDict)
+    && /'panel\.map\.wpTooltipName': 'Nombre'/.test(i18nDict)
+    && /'panel\.map\.wpTooltipElevation': 'Elevation'/.test(i18nDict)
+    && /'panel\.map\.wpTooltipElevation': 'Elevación'/.test(i18nDict)
+    && /'panel\.map\.wpTooltipCoords': 'Coordinates'/.test(i18nDict)
+    && /'panel\.map\.wpTooltipCoords': 'Coordenadas'/.test(i18nDict),
+    'tooltip caption keys exist in EN + ES');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);
