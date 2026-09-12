@@ -1104,6 +1104,9 @@
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 10px;
 }
+.cel-deepsky-tile.cel-item-clickable { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.cel-deepsky-tile.cel-item-clickable:hover { border-color: rgba(6,182,212,0.4); background: rgba(6,182,212,0.08); }
+.cel-deepsky-tile.cel-item-clickable:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .cel-deepsky-tile-top {
   display: flex;
   align-items: center;
@@ -1226,6 +1229,12 @@
   margin-bottom: 4px;
   font-size: 10px;
 }
+.cel-starlink-pass.cel-item-clickable,
+.cel-starlink-reentry.cel-item-clickable { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.cel-starlink-pass.cel-item-clickable:hover,
+.cel-starlink-reentry.cel-item-clickable:hover { border-color: rgba(6,182,212,0.4); background: rgba(6,182,212,0.08); }
+.cel-starlink-pass.cel-item-clickable:focus-visible,
+.cel-starlink-reentry.cel-item-clickable:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .cel-starlink-pass-name,
 .cel-starlink-reentry span:first-child {
   flex: 1;
