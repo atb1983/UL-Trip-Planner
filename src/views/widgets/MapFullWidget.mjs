@@ -45,16 +45,52 @@
     if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
     }
-    if (!draft) return;
 
-    var dist = draft.distance || draft.tripDistance || '--';
-    var asc = draft.ascent || draft.tripAscent || '--';
-    var days = draft.duration || draft.tripDays || '--';
-    var region = draft.region || draft.origin || '--';
+    // F24: this card used to read `draft.distance / draft.ascent /
+    // draft.duration / draft.region` — three of those fields do not exist on
+    // the designer draft (the field is `durationDays`), so Ascent, Days and
+    // the region badge were permanently '--' and "Distance" showed the
+    // planned trip distance. Read the SAME sources every other map surface
+    // uses: the canonical trip-route assembler for the route stats and the
+    // draft only for the trip length / place label.
+    var routeData = props.routeData || null;
+    if (!routeData && typeof window !== 'undefined' && typeof window.globalGetActiveTripRoute === 'function') {
+      try { routeData = window.globalGetActiveTripRoute(); } catch (_) { routeData = null; }
+    }
 
-    setBind(slotEl, 'at-insp-map-dist', typeof dist === 'number' ? dist + ' km' : dist);
-    setBind(slotEl, 'at-insp-map-asc', typeof asc === 'number' ? asc + ' m' : asc);
-    setBind(slotEl, 'at-insp-map-days', typeof days === 'number' ? days + ' d' : days);
+    var helpers = (typeof window !== 'undefined' && window.RouteUiHelpers) ? window.RouteUiHelpers : null;
+    var stats = null;
+    if (helpers && typeof helpers.computeRouteStats === 'function' && routeData && routeData.waypoints) {
+      try { stats = helpers.computeRouteStats(routeData); } catch (_) { stats = null; }
+    }
+
+    var dist = '--';
+    if (stats && typeof stats.dist === 'number' && isFinite(stats.dist)) {
+      dist = (helpers && typeof helpers.fmtRouteDist === 'function')
+        ? helpers.fmtRouteDist(stats.dist) : (stats.dist + ' km');
+    } else if (draft && typeof draft.distance === 'number' && draft.distance > 0) {
+      // Planned trip distance is the honest fallback when no route is loaded.
+      dist = (helpers && typeof helpers.fmtRouteDist === 'function')
+        ? helpers.fmtRouteDist(draft.distance) : (draft.distance + ' km');
+    }
+
+    var asc = '--';
+    if (stats && typeof stats.ascent === 'number' && isFinite(stats.ascent)) {
+      asc = (helpers && typeof helpers.fmtRouteElev === 'function')
+        ? helpers.fmtRouteElev(stats.ascent) : ('+' + Math.round(stats.ascent) + ' m');
+    }
+
+    // Days = the TRIP's length (`durationDays`), which is what the label says.
+    var days = (draft && typeof draft.durationDays === 'number' && isFinite(draft.durationDays))
+      ? draft.durationDays : null;
+    var daysTxt = (days == null) ? '--' : (days < 1 ? '<1' : String(Math.round(days * 10) / 10));
+
+    var region = (draft && (draft.destinationName || draft.destination || draft.originName || draft.origin))
+      || (routeData && routeData.routeName) || '--';
+
+    setBind(slotEl, 'at-insp-map-dist', dist);
+    setBind(slotEl, 'at-insp-map-asc', asc);
+    setBind(slotEl, 'at-insp-map-days', daysTxt);
     setBind(slotEl, 'at-insp-map-badge', region);
   }
 

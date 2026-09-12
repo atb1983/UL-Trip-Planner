@@ -176,30 +176,23 @@ import { WikiService } from '/js/services/WikiService.mjs';
     return WikiService.getSummary(query);
   }
 
-  function _fetchUnsplash(query) {
-    if (!query) return Promise.resolve('');
-    if (typeof window === 'undefined' || typeof window.cachedRpc !== 'function') {
-      return Promise.resolve('');
-    }
-    return window.cachedRpc('searchUnsplash', query)
-      .then(function (url) { return typeof url === 'string' ? url : ''; })
-      .catch(function () { return ''; });
-  }
-
+  // F27: this widget used to also request an Unsplash photo through the
+  // keyed `searchUnsplash` RPC and cache it in `unsplashImage` — which
+  // nothing ever renders (only the Wikipedia summary reaches the DOM). The
+  // request made a keyless location card depend on a keyed provider (and a
+  // failed fetch rejected the whole Promise.all, blanking the summary). The
+  // card now performs exactly one keyless lookup; `unsplashImage` stays in
+  // the cache shape for back-compat with previously written entries.
   function _fetchLocationData(locationName) {
     if (!locationName) return Promise.resolve(null);
-    return Promise.all([
-      _fetchWikipedia(locationName),
-      _fetchUnsplash(locationName)
-    ]).then(function (results) {
-      var wiki = results[0] || {};
-      var unsplashImg = results[1] || '';
+    return _fetchWikipedia(locationName).then(function (wiki) {
+      wiki = wiki || {};
       var cacheData = {
         locationName: locationName,
         wikiSummary: wiki.summary || '',
         wikiThumbnail: wiki.thumbnail || '',
         wikiUrl: wiki.url || '',
-        unsplashImage: unsplashImg,
+        unsplashImage: '',
         fetchedAt: Date.now()
       };
       _writeCache(cacheData);
