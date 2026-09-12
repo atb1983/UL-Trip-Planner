@@ -470,6 +470,13 @@ function _injectActiveTripStyles() {
     '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:19px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; }' +
     '.atf-status-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); font-weight:600; min-width:0; }' +
     '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }' +
+    '.atf-status-window { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:132px; max-width:200px; }' +
+    '.atf-status-ret { font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
+    '.atf-status-ret b { color:#fff; font-family:var(--font-mono, monospace); font-weight:800; }' +
+    '.atf-status-bar { width:100%; height:6px; border-radius:99px; background:rgba(255,255,255,0.10); overflow:hidden; }' +
+    '.atf-status-bar-fill { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg, #06b6d4, #22d3ee); transition:width 0.3s ease; }' +
+    '.atf-status-bar-lbl { font-size:9.5px; font-weight:700; color:var(--text-muted, #94a3b8); font-family:var(--font-mono, monospace); }' +
+    '@media (prefers-reduced-motion:reduce){ .atf-status-bar-fill { transition:none; } }' +
     '.atf-status-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.28); color:#a5f3fc; font-size:10px; font-weight:750; }' +
     // Compact card status strip (one glanceable line under the head).
     '.atf-status--compact { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:1px solid rgba(6, 182, 212, 0.28); border-radius:10px; background:rgba(6, 182, 212, 0.08); margin-bottom:10px; }' +
@@ -597,6 +604,46 @@ function _atfStateBadge(state) {
   if (state === 'active') return { label: 'Active Trail', cls: '' };
   if (state === 'complete') return { label: _t('widget.activeTrip.status.tripComplete', 'Trip Complete'), cls: 'atf-badge--complete' };
   return { label: 'Step 2c Depart', cls: '' };
+}
+
+// Planned return + window progress for the Trip Status card (user request:
+// show the return date/time beside the live hero, with a progress bar).
+// The window is the AT's OWN planned end (atTripWindowEndInfo = start +
+// durationDays) so the card, the countdown and the ending-soon/overdue rules
+// can never disagree; a draft with no resolvable start renders nothing rather
+// than inventing a window.
+function _atfWindowProgress(draft, state) {
+  try {
+    var startMs = (draft && draft.startDate) ? new Date(draft.startDate).getTime() : NaN;
+    if (isNaN(startMs)) return null;
+    var endMs = null;
+    if (typeof window !== 'undefined' && typeof window.atTripWindowEndInfo === 'function') {
+      var info = window.atTripWindowEndInfo();
+      if (info && info.plannedEndMs) endMs = info.plannedEndMs;
+    }
+    if (!endMs) {
+      var durDays = (draft && typeof draft.durationDays === 'number'
+        && isFinite(draft.durationDays) && draft.durationDays > 0) ? draft.durationDays : 1;
+      endMs = startMs + durDays * 86400000;
+    }
+    if (!(endMs > startMs)) return null;
+    var pct = state === 'complete'
+      ? 100
+      : Math.max(0, Math.min(100, Math.round((Date.now() - startMs) / (endMs - startMs) * 100)));
+    return { pct: pct, startMs: startMs, endMs: endMs, label: _atfReturnLabel(endMs) };
+  } catch (_) { return null; }
+}
+
+// "Sep 1, 18:00" (year only when it differs from the current one).
+function _atfReturnLabel(ms) {
+  try {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    var year = d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '';
+    return months[d.getMonth()] + ' ' + d.getDate() + year + ', ' + time;
+  } catch (_) { return ''; }
 }
 
 function _atfCondNum(v) {
@@ -1720,6 +1767,20 @@ function mountActiveTripFull(slotEl, props) {
   var statusChipsHtml = statusChips.map(function (c) {
     return '<span class="atf-status-chip">' + _esc(c) + '</span>';
   }).join('');
+  // Planned return + window progress (user request) — live trips only; the
+  // pre-deploy card already carries the countdown + duration chips.
+  var statusWin = (state === 'active' || state === 'complete') ? _atfWindowProgress(draft, state) : null;
+  var statusWindowHtml = statusWin
+    ? '<div class="atf-status-window">' +
+        '<span class="atf-status-ret">' + _esc(_t('widget.activeTrip.status.plannedReturn', 'Return')) +
+          ' <b>' + _esc(statusWin.label) + '</b></span>' +
+        '<div class="atf-status-bar" id="atf-status-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"' +
+          ' aria-valuenow="' + statusWin.pct + '" aria-label="' + _esc(_t('widget.activeTrip.status.windowProgress', 'Trip window progress')) + '">' +
+          '<span class="atf-status-bar-fill" id="atf-status-bar-fill" style="width:' + statusWin.pct + '%;"></span>' +
+        '</div>' +
+        '<span class="atf-status-bar-lbl" id="atf-status-bar-lbl">' + statusWin.pct + '% ' + _esc(_t('widget.activeTrip.status.elapsed', 'elapsed')) + '</span>' +
+      '</div>'
+    : '';
   var statusCardHtml =
     '<div class="atf-card" data-atf-card="status" style="--atf-acc:#06b6d4;">' +
       '<div class="atf-card-head">' +
@@ -1731,6 +1792,7 @@ function mountActiveTripFull(slotEl, props) {
       '<div class="atf-status-hero">' +
         '<div class="atf-status-big" id="atf-status-big">' + _esc(statusBig) + '</div>' +
         (statusSub ? '<div class="atf-status-sub" id="atf-status-sub">' + _esc(statusSub) + '</div>' : '') +
+        statusWindowHtml +
       '</div>' +
       (statusChipsHtml ? '<div class="atf-status-chips" id="atf-status-chips">' + statusChipsHtml + '</div>' : '') +
     '</div>';
@@ -2974,6 +3036,16 @@ function mountActiveTripFull(slotEl, props) {
               dlChip.textContent = dlSt.text;
             }
           }
+        } catch (_) { /* best-effort */ }
+        // Trip-window progress bar ticks with the same clock (user request).
+        try {
+          var wp = _atfWindowProgress(draft, state);
+          var fillEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-fill') : null;
+          if (wp && fillEl && fillEl.style) fillEl.style.width = wp.pct + '%';
+          var barEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar') : null;
+          if (wp && barEl && barEl.setAttribute) barEl.setAttribute('aria-valuenow', String(wp.pct));
+          var barLblEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-lbl') : null;
+          if (wp && barLblEl) barLblEl.textContent = wp.pct + '% ' + _t('widget.activeTrip.status.elapsed', 'elapsed');
         } catch (_) { /* best-effort */ }
       }
     }, 1000);
