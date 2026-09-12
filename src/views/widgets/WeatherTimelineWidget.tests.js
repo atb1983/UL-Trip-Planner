@@ -576,6 +576,43 @@ const tester = new SimpleTester();
       'verbose "Quick · …" label is gone from the row chip');
   });
 
+  // User request: the header ⚠️ chip must not count hazards that fall OUTSIDE
+  // the trip window. A quick trip returning at 12:00 with a 15:00 heat peak is
+  // not an active hazard — the row still lists it as informational, but the
+  // chip stays hidden.
+  await tester.group('5g. Hazard chip ignores hazards outside the quick-trip window', (t) => {
+    function mkQuickDay(returnTime) {
+      const hours = [];
+      for (let i = 0; i < 24; i++) {
+        hours.push({ h: (i < 10 ? '0' : '') + i, t: i === 15 ? 36 : 20, r: 0, g: 6, _real: true });
+      }
+      return {
+        date: 'Quick · Today',
+        quickTrip: true,
+        dawn: '05:45', dusk: '20:03',
+        departTime: '08:00', returnTime: returnTime, campTime: null,
+        coldest: { temp: '+12°C', time: '05:00', label: 'Dawn' },
+        hottest: { temp: '+36°C', time: '15:00', label: 'Peak' },
+        hours: hours,
+      };
+    }
+
+    const { sandbox } = runSandbox();
+    const outside = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(outside, { multiDayData: { 1: mkQuickDay('12:00') } });
+    t.assert(!outside.innerHTML.includes('wt-haz-chip show'),
+      'a heat peak after the return time does not raise the header chip');
+    t.assert(!/⚠️\s*1/.test(outside.innerHTML.replace(/<[^>]+>/g, ' ')),
+      'the chip count excludes the outside-trip hazard');
+
+    const inside = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(inside, { multiDayData: { 1: mkQuickDay('18:00') } });
+    t.assert(inside.innerHTML.includes('wt-haz-chip show'),
+      'the same hazard inside the trip window still raises the chip');
+    t.assert(/⚠️\s*1/.test(inside.innerHTML.replace(/<[^>]+>/g, ' ')),
+      'the in-trip hazard is counted');
+  });
+
   await tester.group('6. Card tap opens the full timeline in the right panel', (t) => {
     const opened = [];
     const { sandbox } = runSandbox({

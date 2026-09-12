@@ -1453,8 +1453,16 @@ function mountWeatherTimelineWidget(slotEl, props) {
     var hazInfo = null;
     if (!isDemo) {
       var b = buildEvents(d);
-      if (b.hazards.length) {
-        hazInfo = { count: b.hazards.length, severity: hazardSeverity(d) };
+      // Only hazards INSIDE the trip window raise the header chip (user
+      // request). buildEvents already flags a hazard outside a quick trip's
+      // depart→return window as informational (outsideTrip) — it stays listed
+      // in the timeline rows, but it must not headline the header: a 15:00
+      // heat peak after a 12:00 return is not an active hazard. The verdict
+      // (hazardSeverity) is already trip-window aware, so an in-trip hazard
+      // keeps its red/yellow grading. Full-widget behaviour is unchanged.
+      var inTripHazards = b.hazards.filter(function (hz) { return !hz.outsideTrip; });
+      if (inTripHazards.length) {
+        hazInfo = { count: inTripHazards.length, severity: hazardSeverity(d) };
       }
     }
 
