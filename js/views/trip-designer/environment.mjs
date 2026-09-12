@@ -187,6 +187,117 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
   return out;
 };;
 
+// ── Trip Weather Envelope (docs/trip-weather-envelope.md) ──────────────
+// The trip's OVERALL weather — coldest low, warmest high, peak wind and
+// hazards — rather than a forecast per waypoint. Samples are spread evenly
+// along the route, deduped by provider grid cell, and read at each point's
+// ETA day (so a multi-day trip is not today's weather projected forward).
+
+globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
+  if (!card || typeof card.querySelector !== 'function') return;
+  var row = card.querySelector('#td-env-envelope');
+  var list = card.querySelector('#td-env-envelope-list');
+  if (!row || !list) return;
+  var env = (typeof window !== 'undefined') ? window.__tdTripEnvelope : null;
+  if (!env || !(env.samples > 0)) {
+    row.hidden = true;
+    list.textContent = '';
+    return;
+  }
+  var t = (typeof tdI18nText === 'function')
+    ? tdI18nText
+    : function (key, fallback) { return fallback || key; };
+  var sum = (typeof tdTripEnvelopeSummary === 'function') ? tdTripEnvelopeSummary(env) : null;
+  if (!sum) { row.hidden = true; return; }
+  var parts = [
+    '\uD83E\uDDED ' + t('designer.env.envelope.title', 'Whole trip'),
+    sum.tempText,
+    '\uD83D\uDCA8 ' + sum.windText
+  ];
+  var haz = (sum.hazards || []).map(function (h) { return h.icon + ' ' + h.label; });
+  var text = parts.join(' \u00B7 ');
+  if (haz.length) text += ' \u00B7 ' + haz.join(' \u00B7 ');
+  if (sum.outOfRange > 0) {
+    text += ' \u00B7 ' + t('designer.env.envelope.outOfRange', '{n} beyond forecast')
+      .replace('{n}', String(sum.outOfRange));
+  }
+  list.textContent = text;
+  row.hidden = false;
+};;
+
+// Bounded multi-cell fetch → aggregate → window.__tdTripEnvelope. One
+// getWeatherForecast call per UNIQUE grid cell (≤ the sample cap), all
+// through the cached RPC path. Guarded by a trip signature so re-renders
+// don't refetch the same trip.
+globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts) {
+  opts = opts || {};
+  if (!state) return null;
+  if (typeof tdTripEnvelopeSamples !== 'function') return null;
+  var samples = tdTripEnvelopeSamples(state);
+  if (!samples.length) {
+    if (typeof window !== 'undefined') window.__tdTripEnvelope = null;
+    return null;
+  }
+  var total = samples[samples.length - 1].distKm || 0;
+  var sig = [state.routeId || '', state.destination || '', samples.length, total.toFixed(1),
+    typeof state.durationDays === 'number' ? state.durationDays : 1].join('|');
+  if (typeof window !== 'undefined') {
+    if (!opts.forceRefresh && window.__tdTripEnvelopeKey === sig) {
+      // Already resolved for this trip, or a fetch for it is in flight.
+      if (window.__tdTripEnvelope) return window.__tdTripEnvelope;
+      if (window.__tdTripEnvelopePending) return null;
+    }
+    window.__tdTripEnvelopeKey = sig;
+    window.__tdTripEnvelopePending = true;
+  }
+  // Group by unique cell so close helper points cost one call, not one each.
+  var byCell = {}, order = [];
+  for (var i = 0; i < samples.length; i++) {
+    var key = tdTripEnvelopeCellKey(samples[i].lat, samples[i].lon);
+    if (!key) continue;
+    if (!byCell[key]) { byCell[key] = { key: key, lat: samples[i].lat, lon: samples[i].lon }; order.push(key); }
+  }
+  if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function'
+      || typeof window.cachedRpc !== 'function') {
+    // No RPC path available (offline bootstrap, test sandbox): clear the
+    // in-flight flag so a later call with a live API can still fetch.
+    if (typeof window !== 'undefined') window.__tdTripEnvelopePending = false;
+    return null;
+  }
+  var fetches = order.map(function (k) {
+    var cell = byCell[k];
+    return window.cachedRpc('getWeatherForecast', { lat: cell.lat, lon: cell.lon }, 'live', false, { ttl: 900 })
+      .then(function (res) { return { key: k, days: (res && Array.isArray(res.days)) ? res.days : [] }; })
+      .catch(function () { return { key: k, days: [] }; });
+  });
+  return Promise.all(fetches).then(function (results) {
+    var daysByCell = {};
+    for (var r = 0; r < results.length; r++) daysByCell[results[r].key] = results[r].days;
+    var entries = samples.map(function (s) {
+      var key = tdTripEnvelopeCellKey(s.lat, s.lon);
+      var days = daysByCell[key] || [];
+      var dayIndex = tdTripEnvelopeEtaDay(state, s.distKm, total);
+      return {
+        lat: s.lat, lon: s.lon, name: s.name, distKm: s.distKm,
+        cellKey: key, dayIndex: dayIndex,
+        reading: tdTripEnvelopeReadingFromDay(days[dayIndex])
+      };
+    });
+    // Same hazard thresholds the Quick Risks card uses (TD_WT_HAZ) so the
+    // envelope can never contradict the rest of the Conditions card.
+    var env = tdTripEnvelopeAggregate(entries, TD_WT_HAZ);
+    if (typeof window !== 'undefined') {
+      window.__tdTripEnvelope = env;
+      window.__tdTripEnvelopePending = false;
+    }
+    try {
+      var card = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
+      if (card && typeof tdEnvRenderEnvelope === 'function') tdEnvRenderEnvelope(card);
+    } catch (_) { /* best-effort render */ }
+    return env;
+  });
+};;
+
 globalThis.tdEnvComputeBestTimes = function tdEnvComputeBestTimes(sun, state) {
   if (!sun || !state.startDate) return null;
   var start = new Date(state.startDate);
@@ -528,6 +639,31 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
     seen[t] = true;
     out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev });
   };
+  // Trip Weather Envelope (docs/trip-weather-envelope.md): hazards derived
+  // from the WHOLE route across the trip's days, additive to the selected
+  // location's window risks — a freezing night at a far node the origin never
+  // saw must still surface. Distinct copy so the two are never confused.
+  try {
+    if (typeof window !== 'undefined' && window.__tdTripEnvelope
+        && Array.isArray(window.__tdTripEnvelope.hazards)) {
+      var _envHazLabels = {
+        freeze: 'Freezing temperatures on the route',
+        heat: 'High heat on the route',
+        wind: 'High wind on the route',
+        rain: 'Heavy rain on the route'
+      };
+      var _envHazIcons = { freeze: '❄️', heat: '🥵', wind: '💨', rain: '🌧️' };
+      for (var _ehi = 0; _ehi < window.__tdTripEnvelope.hazards.length; _ehi++) {
+        var _eh = window.__tdTripEnvelope.hazards[_ehi];
+        if (!_eh) continue;
+        push({
+          title: _envHazLabels[_eh.key] || ('Trip-wide ' + _eh.key),
+          icon: _envHazIcons[_eh.key] || '⚠️',
+          severity: _eh.level === 'severe' ? 'high' : 'med'
+        });
+      }
+    }
+  } catch (_) { /* best-effort */ }
   var canonical = tdEnvWeatherRisks(state, wxRaw);
   var seamRows = [];
   var seamUsed = false;

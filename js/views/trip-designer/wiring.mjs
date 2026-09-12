@@ -119,6 +119,11 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           ascent: (typeof state.ascent === 'number') ? state.ascent : 0,
           startElev: (typeof state.startElev === 'number') ? state.startElev : null,
           endElev: (typeof state.endElev === 'number') ? state.endElev : null,
+          // Trip weather envelope (docs/trip-weather-envelope.md): the overall
+          // weather across the trip, carried into the deployed handoff so
+          // downstream cards reuse one aggregate instead of refetching per
+          // waypoint.
+          tripEnvelope: (typeof window !== 'undefined' && window.__tdTripEnvelope) ? window.__tdTripEnvelope : null,
           packWeight: state.packWeight || 0,
           savedAt: new Date().toISOString(),
         };
