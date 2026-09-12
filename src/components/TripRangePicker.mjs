@@ -397,16 +397,25 @@
             } else if (row === 'duration') {
               var startDay = Math.floor(startMins / 1440);
               var candidate;
+              // Each preset promises a LENGTH, and its end is anchored to a
+              // sunset (~20:30). The old flat 120-minute floor let a
+              // late-evening start collapse that promise: "Today" puts the
+              // start at now + 2h, so clicking "2-Day" at 20:30 produced an
+              // end of tomorrow's sunset — a 22h trip, under the single day
+              // the label sells. Multi-day presets are floored at their own
+              // day count so the span always matches the label; daytime
+              // starts keep the plain start-day + N calendar shape.
+              var minSpanMins = key === 'weekend' ? 1440 : (key === '3day' ? 2880 : 120);
               if (key === 'quick') candidate = startMins + 180;
               else if (key === 'daytrip') {
                 candidate = startDay * 1440 + SUNSET;
-                if (candidate < startMins + 120) candidate = (startDay + 1) * 1440 + SUNSET;
+                if (candidate < startMins + minSpanMins) candidate = (startDay + 1) * 1440 + SUNSET;
               } else if (key === 'weekend') {
                 candidate = (startDay + 1) * 1440 + SUNSET;
-                if (candidate < startMins + 120) candidate = (startDay + 2) * 1440 + SUNSET;
+                if (candidate < startMins + minSpanMins) candidate = (startDay + 2) * 1440 + SUNSET;
               } else if (key === '3day') {
                 candidate = (startDay + 2) * 1440 + SUNSET;
-                if (candidate < startMins + 120) candidate = (startDay + 3) * 1440 + SUNSET;
+                if (candidate < startMins + minSpanMins) candidate = (startDay + 3) * 1440 + SUNSET;
               } else return;
               endMins = clamp(candidate, startMins + MIN_GAP_MINS, TOTAL_MINS);
               syncUI();
