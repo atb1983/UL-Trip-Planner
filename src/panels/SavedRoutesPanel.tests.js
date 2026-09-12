@@ -894,11 +894,11 @@ async function runTests() {
       'sidebar + detail toggles share a consolidated base rule');
     t.assert(/\.sr-sidebar-toggle:hover, \.sr-detail-toggle:hover \{[\s\S]*?color: var\(--accent/.test(cssSrc),
       'both toggles share the hover-accent rule');
-    t.assert(/\.sr-detail\.collapsed \.sr-detail-toggle-chevron \{[\s\S]*?rotate\(-90deg\)/.test(cssSrc),
+    t.assert(/\.sr-detail\.collapsed \.sr-detail-toggle-chevron \{[\s\S]*?rotate\(180deg\)/.test(cssSrc),
       'detail chevron rotates on collapse');
     // The horizontal grip is a chevron-only bar (label removed per request):
     // an icon-only arrow, centered, pointing down when expanded and rotating
-    // right when collapsed. The shared base centers the chevron.
+    // up when collapsed. The shared base centers the chevron.
     t.assert(!/sr-detail-toggle-label/.test(mjsSrc) && /sr-detail-toggle-chevron/.test(mjsSrc)
       && /detail-collapse|justify-content: center/.test(cssSrc),
       'horizontal grip is chevron-only (no label) with the chevron centered');

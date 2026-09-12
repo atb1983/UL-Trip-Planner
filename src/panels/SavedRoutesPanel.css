@@ -489,7 +489,7 @@
   border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
 }
 /* Full-width grip-bar toggle across the top of the detail area. Only the
-   chevron (centered, pointing down when expanded, right when collapsed);
+   chevron (centered, pointing down when expanded, up when collapsed);
    text removed per request. Shared surface/hover/focus live in the
    consolidated .sr-sidebar-toggle, .sr-detail-toggle rule above. */
 .sr-detail-toggle {
@@ -507,7 +507,7 @@
   color: var(--text-secondary, #94a3b8);
 }
 .sr-detail-toggle:hover .sr-detail-toggle-chevron { color: var(--accent, #06b6d4); }
-.sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(-90deg); }
+.sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(180deg); }
 .sr-detail-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
 .sr-detail.collapsed .sr-detail-body { display: none; }
 /* Detail title + actions share one header row: title left, actions right. */
