@@ -501,9 +501,10 @@
   border: 1px solid rgba(255,255,255,0.1) !important;
   color: var(--text-primary, #f8fafc) !important;
   font-size: 9px !important; font-weight: 700 !important;
-  padding: 2px 7px !important; border-radius: 4px !important;
+  padding: 3px 8px !important; border-radius: 4px !important;
   box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
-  white-space: nowrap !important;
+  white-space: normal !important; line-height: 1.4 !important;
+  text-align: left !important;
 }
 .mp-wp-map-label::before { display: none !important; }
 
@@ -556,7 +557,7 @@
    color-matched to the number bubble + map markers (green start, amber
    dest). Distinct icon + label make the route endpoints unmistakable. */
 .mp-wp-role-tag {
-  flex-shrink: 0; align-self: center;
+  flex-shrink: 0; align-self: flex-start;
   padding: 1px 6px; border-radius: 999px;
   font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
   line-height: 1.5; white-space: nowrap;

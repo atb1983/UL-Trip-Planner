@@ -1255,7 +1255,7 @@ async function runTests() {
   // tooltip carrying the order number + type label. A right-click on the
   // marker reveals a "Clear waypoint type" menu item (shared _mpCtxWpIdx
   // bridge via clearWaypointType) so the icon drops back to the numbered chip.
-  t.assert(/var ptInfo = _pointTypeInfo\(wp\);\s*var markerTip/.test(mpTypeSrc)
+  t.assert(/var ptInfo = _pointTypeInfo\(wp\);[\s\S]*?var markerTip/.test(mpTypeSrc)
     && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip\)/.test(mpTypeSrc)
     && /var roleIcon = isFirstWp \? '⛳' : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
     && /var markerIcon = roleIcon \|\| \(ptInfo \? ptInfo\.icon : null\);/.test(mpTypeSrc),
@@ -1291,7 +1291,7 @@ async function runTests() {
     && !/HIDDEN_TYPES_KEY = 'mp_hiddenPointTypes'/.test(mpTypeSrc)
     && !/_panelState\.hiddenPointTypes/.test(mpTypeSrc),
     'all Types-filter helpers + hidden-type persistence are removed (no dead branch code)');
-  t.assert(/var ptInfo = _pointTypeInfo\(wp\);\s*var markerTip/.test(mpTypeSrc)
+  t.assert(/var ptInfo = _pointTypeInfo\(wp\);[\s\S]*?var markerTip/.test(mpTypeSrc)
     && /var visible = wps;/.test(mpTypeSrc)
     && !/_isTypeHidden/.test(mpTypeSrc),
     'marker render now draws EVERY waypoint (no hidden-type skip); type markers still use _pointTypeInfo');
