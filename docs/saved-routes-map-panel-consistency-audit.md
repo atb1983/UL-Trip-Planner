@@ -414,3 +414,48 @@ npm run audit:uikit
 ```
 
 **Baseline:** these suites pass today; nothing above is covered by them. `MapWidget.tests.js` and `WidgetRegistry.tests.js` assert mount/unmount/lifecycle, not ownership or key behaviour.
+
+---
+
+# Addendum v4 — four more user-reported bugs on the same surfaces (2026-09-12)
+
+Reported after the v3 addendum, all reproduced from the code. Fixed in `fix/route-consistency-map` (PR #24), commit `e147057d`.
+
+#### F28 (High) — A new route opened onto the previous route's overlays
+`src/components/mapLeaflet.js` + `src/panels/MapPanel.mjs` + `src/panels/SavedRoutesPanel.mjs`.
+
+The inline map is a singleton (`#map-view-modal`) whose container the shell never rebuilds, so `MapView.openMap` reuses the same `L.Map` across panel mounts. Every consumer therefore inherited the previous one's layers, and `MapPanel._initInlineMap`'s `onReady` only rendered waypoint markers when `_panelState.waypoints.length` was non-zero (`MapPanel.mjs:1919`) — a brand-new route (0 waypoints) never cleared the previous consumer's `mi._mpWpGroup` / `mi._mpRoute`, and the Saved-Routes preview (`mi._srPreviewGroup`) left them up too.
+
+**Impact:** "creating a new route shows the previously shown waypoints" (the report), with the old route still fitted in view.
+
+**Fix:** new `mapLeaflet.clearRouteOverlays(map)` drops every panel-owned route overlay (`_mpWpGroup`, `_mpRoute`, `_mpStepMarkers`, `_mpDistMarkers`, `_mpStepTooltip`, `_mpPendingMarker`, `_mpElevHoverMarker`, `_srPreviewGroup`) and nulls the slots; the Map panel calls it on every boot and renders markers unconditionally, and the Saved-Routes preview clears before drawing.
+
+#### F29 (High) — Saving a route still prompted "Discard changes?"
+`src/panels/MapPanel.mjs:2835` (`_persistRoute`).
+
+The save path wrote the route to `SavedRoutesPanel.saveRoute` but never adopted it: `_originalWaypoints` kept the entry snapshot, so `_hasUnsavedChanges()` (`:69`) stayed true for the rest of the session. The `_inspClose` / `beforeunload` guards (`:1569`, `:1573`) therefore fired over a clean save — and a second save would have created a duplicate, because `_editRouteId` was still null.
+
+**Fix:** a successful save re-snapshots `_originalWaypoints`, sets `_editRouteId` to the persisted id and leaves new-route mode, so the guard clears and the next save updates.
+
+#### F30 (Medium) — "Partial offline coverage" on a route that was never downloaded
+`src/panels/SavedRoutesPanel.mjs:346` (`_refreshCacheBadges`).
+
+The badge and the detail CTA derived their state from `mapLeaflet.isRouteCached`, which counts the *shared* SW tile cache: tiles fetched by ordinary browsing inside the route's bbox incremented `cached`, so any overlap reported `partial` (the 95% full-coverage ratio aside, `cached > 0` is enough for `partial`). Nothing distinguished "the user downloaded this route" from "these tiles happen to be cached".
+
+**Fix:** both surfaces require the persisted download marker (`route.mapCachedAt`, written by `_persistRouteCacheInfo`). A recorded download that has vanished from the tile store now clears its marker via `_clearRouteCacheInfo` instead of claiming an offline copy.
+
+#### F31 (High) — "Plan Trip" from a saved route did nothing visible and opened the trip without the route
+`src/panels/SavedRoutesPanel.mjs:1844` (`#sr-plan-btn`) + `js/views/trip-designer/mount.mjs`.
+
+The handler only called `globalShellMode.set('designing')` under the shared discard gate. Two defects: the Saved Routes panel is a **stacked** inspector panel, so flipping the shell mode underneath it left the user on the same full panel with the confirm dialog gone (exactly the report); and nothing ever passed the selected route to the designer, so the new trip mounted blank.
+
+**Fix:** the handler resolves its route (`data-route-id` → `_findRoute`), closes the inspector overlay, flips the mode, then mounts the designer with an explicit `{ route }` prop (deferred one tick, like every other create-trip caller). `mount.mjs` applies it through the canonical `tdApplyRoute` seam at the end of its deferred finalize block, so the origin / stops / destination, the applied-route chip and the map card are all populated. The handoff is a mount prop, not a new `window.__*` flag, so it cannot leak into a later fresh mount.
+
+### Coverage added for F28–F31
+
+- `mapLeaflet.tests.js` — `clearRouteOverlays` removes and nulls all 8 overlay slots, and is a no-op on a fresh map (behavioural).
+- `SavedRoutesPanel.tests.js` — cache badge/CTA gate on `mapCachedAt`; the preview clears stale overlays before drawing; Plan Trip closes the panel, hands the route over and still runs the discard gate.
+- `MapPanel.tests.js` — a successful save re-snapshots the baseline and enters edit mode; the boot clears overlays before an unconditional marker render.
+- `TripDesignerView.tests.js` — the mount applies the `{ route }` prop (id, name, origin, destination and stops) after the deferred finalize tick.
+
+**Verify with:** `node src/panels/SavedRoutesPanel.tests.js`, `node src/panels/MapPanel.tests.js`, `node src/components/mapLeaflet.tests.js`, `node src/views/TripDesignerView.tests.js`, `npm run audit:window-namespace:gate-repo`.
