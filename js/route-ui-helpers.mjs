@@ -204,6 +204,28 @@ export const ACTIVITY_LABELS = {
 export const TRANSPORT_EMOJI = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
 export const TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
 
+// Activity → transport-mode (route-algorithm profile). One mapping so an
+// imported route is stored with the activity the user actually picked instead
+// of always walking (F8).
+export const ACTIVITY_TRANSPORT = {
+  hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle'
+};
+// Flat base pace (km/h) per activity. The SAME numbers every estimate uses, so
+// an imported route's duration reflects its activity rather than a hardcoded
+// walking pace (F8). Cycling/running keep their own pace.
+export const ACTIVITY_BASE_KPH = {
+  hiking: 4.5, walking: 5, running: 9, cycling: 15
+};
+
+export function transportForActivity(act) {
+  return ACTIVITY_TRANSPORT[act] || 'walk';
+}
+
+export function baseKphForActivity(act, fallback) {
+  var v = ACTIVITY_BASE_KPH[act];
+  return (typeof v === 'number' && isFinite(v) && v > 0) ? v : (fallback || 4.5);
+}
+
 // Transitional bridge for classic inlined consumers (AGENTS §8). Delete
 // when every consumer imports (findings P4).
 if (typeof window !== 'undefined') {
@@ -224,5 +246,9 @@ if (typeof window !== 'undefined') {
     ACTIVITY_LABELS: ACTIVITY_LABELS,
     TRANSPORT_EMOJI: TRANSPORT_EMOJI,
     TRANSPORT_LABELS: TRANSPORT_LABELS,
+    ACTIVITY_TRANSPORT: ACTIVITY_TRANSPORT,
+    ACTIVITY_BASE_KPH: ACTIVITY_BASE_KPH,
+    transportForActivity: transportForActivity,
+    baseKphForActivity: baseKphForActivity,
   };
 }

@@ -172,6 +172,9 @@
   }
 
   var PaceEngine = {
+    // Exposed so every surface (importer, MapPanel, route helpers) references
+    // ONE walking base instead of hardcoding 4.5/5 in different places (F8).
+    DEFAULT_BASE_KPH: DEFAULT_BASE_KPH,
     paceForGrade: paceForGrade,
     timeAtDistance: timeAtDistance,
     etaForProfile: etaForProfile,

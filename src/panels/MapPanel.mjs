@@ -261,9 +261,22 @@
   // Persisted transport-mode selection ('walk' default). Written by the
   // header transport pill and used by the Calculate button + waypoint ETAs.
   var TRANSPORT_STORAGE_KEY = 'mp_transport_mode';
-  // Assumed hiking pace (km/h) — feeds the gradient-adjusted duration
-  // estimate (PaceEngine) for walking trips.
-  var WALK_SPEED_KPH = 4.5;
+  // Assumed walking pace (km/h) — feeds the gradient-adjusted duration
+  // estimate (PaceEngine). F8: this must equal PaceEngine.DEFAULT_BASE_KPH (5)
+  // so the same route doesn't render ~10% different times depending on which
+  // code path drew it; _walkBaseKph() reads the canonical value at runtime.
+  var WALK_SPEED_KPH = 5;
+  // Flat planning speeds (km/h) per transport for the pre-calc estimate — a
+  // cycle/car/bus draft is not walked at 5 km/h.
+  var TRANSPORT_SPEED_KPH = { walk: 5, cycle: 15, car: 45, bus: 30 };
+  function _walkBaseKph() {
+    return (typeof window !== 'undefined' && window.PaceEngine
+      && typeof window.PaceEngine.DEFAULT_BASE_KPH === 'number')
+      ? window.PaceEngine.DEFAULT_BASE_KPH : WALK_SPEED_KPH;
+  }
+  function _transportSpeedKph(mode) {
+    return TRANSPORT_SPEED_KPH[mode] || WALK_SPEED_KPH;
+  }
 
   // Waypoint point-type catalog (user request): the ⋮ context menu can tag a
   // waypoint as a landmark / water source / … with an icon, or with a custom
@@ -638,7 +651,7 @@
 
       // Map area
       + '<div class="mp-map' + (_readOnlyMode ? ' map-readonly' : '') + '" id="map-inline-container" aria-label="Read-only map">'
-      + '<div class="mp-map-lifecycle" data-map-lifecycle role="status" aria-live="polite">Preparing map…</div>'
+      + '<div class="mp-map-lifecycle" data-map-lifecycle role="status" aria-live="polite">' + _t('panel.map.mapPreparing', 'Preparing map…') + '</div>'
       + '<div class="mp-map-connectivity" data-map-connectivity role="status" aria-live="polite" hidden></div>'
       + '</div>'
 
@@ -1308,11 +1321,11 @@
       };
       xhr.onerror = function () {
         _stopSpinner();
-        _toast('Search failed — check connection', 'warn');
+        _toast(_t('panel.map.searchFailed', 'Search failed — check connection'), 'warn');
       };
       xhr.ontimeout = function () {
         _stopSpinner();
-        _toast('Search timed out', 'warn');
+        _toast(_t('panel.map.searchTimeout', 'Search timed out'), 'warn');
       };
       xhr.send();
     } catch (_) {
@@ -1828,7 +1841,7 @@
         var status = _slotEl && _slotEl.querySelector('[data-map-connectivity]');
         if (status) {
           status.hidden = snap.status === 'online';
-          status.textContent = snap.status === 'offline' ? 'Offline — showing cached map data' : 'Limited connection — map may load slowly';
+          status.textContent = _mapConnectivityText(snap.status);
         }
       });
       var initial = typeof monitor.getSnapshot === 'function' ? monitor.getSnapshot() : null;
@@ -1841,15 +1854,27 @@
     var status = _slotEl.querySelector('[data-map-connectivity]');
     if (!status) return;
     status.hidden = snap.status === 'online';
-    status.textContent = snap.status === 'offline' ? 'Offline — showing cached map data' : 'Limited connection — map may load slowly';
+    status.textContent = _mapConnectivityText(snap.status);
+  }
+
+  // Connectivity banner copy (F13) — localized, shared by both call sites.
+  function _mapConnectivityText(status) {
+    return status === 'offline'
+      ? _t('panel.map.statusOffline', 'Offline — showing cached map data')
+      : _t('panel.map.statusLimited', 'Limited connection — map may load slowly');
   }
 
   function _setMapLifecycleState(state) {
     if (!_slotEl) return;
     var status = _slotEl.querySelector('[data-map-lifecycle]');
     if (!status) return;
-    var labels = { waiting: 'Preparing map…', loading: 'Loading map…', ready: 'Map ready', error: 'Map unavailable' };
-    status.textContent = labels[state] || 'Preparing map…';
+    var labels = {
+      waiting: _t('panel.map.mapPreparing', 'Preparing map…'),
+      loading: _t('panel.map.mapLoading', 'Loading map…'),
+      ready: _t('panel.map.mapReady', 'Map ready'),
+      error: _t('panel.map.mapUnavailable', 'Map unavailable')
+    };
+    status.textContent = labels[state] || labels.waiting;
     status.dataset.state = state || 'waiting';
     status.hidden = state === 'ready';
   }
@@ -3821,7 +3846,7 @@
     // downhill shape is reflected, not just straight-line distance.
     var hasRealElev = false;
     var estAscent = Math.round(totalDist * 25);  // fallback stays flat
-    var estDurSec = Math.round((totalDist / 4.5) * 60 * 60);
+    var estDurSec = Math.round((totalDist / _transportSpeedKph(_currentTransport())) * 60 * 60);
     var estDur = _fmtDuration(estDurSec);
     var elevPts = _waypointElevPts(wps);
     if (elevPts.length >= 2) {
@@ -3840,7 +3865,7 @@
           && typeof window !== 'undefined' && window.PaceEngine
           && typeof window.PaceEngine.timeAtDistance === 'function') {
         try {
-          var _ec = window.PaceEngine.timeAtDistance(elevPts, totalDist, totalDist, WALK_SPEED_KPH);
+          var _ec = window.PaceEngine.timeAtDistance(elevPts, totalDist, totalDist, _walkBaseKph());
           if (_ec && isFinite(_ec.hours)) {
             estDurSec = Math.round(_ec.hours * 60 * 60);
             estDur = _fmtDuration(estDurSec);
@@ -4019,7 +4044,7 @@
         _updateStats();
       }
       _scheduleAutoRoute();
-      _toast('🗑️ ' + _escM(name) + ' removed', 'info');
+      _toast('🗑️ ' + _t('panel.map.itemRemoved', '{name} removed').replace('{name}', _escM(name)), 'info');
     },
     /** Called by MapView's right-click context menu — opens the waypoint
      *  point-type picker (icon grid + custom) for the given index, mirroring
@@ -4163,7 +4188,7 @@
       var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
       if (calcBtn) calcBtn.classList.remove('has-route');
     }
-    _toast('Route cleared', 'info');
+    _toast(_t('panel.map.routeCleared', 'Route cleared'), 'info');
   }
 
   /** Remove waypoint markers from the Leaflet map. */
@@ -4199,7 +4224,7 @@
     if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
       btn.classList.add('active');
       var shortCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
-      btn.innerHTML = '<span aria-hidden="true">📍</span> Add Selected (' + shortCoords + ')';
+      btn.innerHTML = '<span aria-hidden="true">📍</span> ' + _t('panel.map.addSelected', 'Add Selected') + ' (' + shortCoords + ')';
     } else {
       btn.classList.remove('active');
       btn.textContent = '+ Add Waypoint';

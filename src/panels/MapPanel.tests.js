@@ -503,6 +503,21 @@ async function runTests() {
   t.assert(/function _updateStatsFromRoute[\s\S]{0,4000}?_evaluateElevationVisibility\(\);\s*\}/.test(dlSrc),
     'F5: the route-stats path defers to real elevation (evaluate/fetch), never a ramp');
 
+  // F13: the map status banners + search/lifecycle toasts resolve through _t()
+  // (they were hardcoded English and unreachable by data-i18n).
+  t.assert(/panel\.map\.statusOffline/.test(dlSrc) && /panel\.map\.statusLimited/.test(dlSrc)
+    && /_t\('panel\.map\.mapPreparing'/.test(dlSrc)
+    && /_t\('panel\.map\.mapLoading'/.test(dlSrc)
+    && /_t\('panel\.map\.mapReady'/.test(dlSrc)
+    && /_t\('panel\.map\.mapUnavailable'/.test(dlSrc),
+    'F13: connectivity + lifecycle banner copy is localized');
+  t.assert(/_t\('panel\.map\.searchFailed'/.test(dlSrc)
+    && /_t\('panel\.map\.searchTimeout'/.test(dlSrc)
+    && /_t\('panel\.map\.routeCleared'/.test(dlSrc)
+    && /_t\('panel\.map\.itemRemoved'/.test(dlSrc)
+    && /_t\('panel\.map\.addSelected'/.test(dlSrc),
+    'F13: search/removal/clear toasts + the Add Selected label are localized');
+
   // ── 3f. Rain/radar/sight removed from the map (user request) ──────
   console.log('\n3e. Rain/radar/sight removed from the map');
   var radarWin = loadMapPanel();
@@ -808,8 +823,8 @@ async function runTests() {
   t.assert(mapPanelCss.indexOf('mp-wp-eta') === -1,
     'the .mp-wp-eta CSS rules are gone (no dead style for a removed chip)');
   var noEtaSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
-  t.assert(noEtaSrc.indexOf('TRANSPORT_SPEED_KPH') === -1,
-    'the transport-speed table that only fed the ETA is gone');
+  t.assert(noEtaSrc.indexOf('mp-wp-eta') === -1,
+    'no dead .mp-wp-eta markup remains (the transport-speed table now feeds the duration estimate, not a per-row ETA)');
 
   // ── 6. i18n attributes present in HTML ───────────────────────────────
   console.log('\n6. i18n attributes presence');
@@ -1598,8 +1613,8 @@ async function runTests() {
   t.assert(/var ascentStr = \(hasRealElev \? '\+' : '\+~'\) \+ estAscent/.test(mpBootSrc),
     'the ~ (estimate) marker drops from the Ascent once real elevation is used');
   t.assert(/_currentTransport\(\) === 'walk' && totalDist > 0/.test(mpBootSrc)
-    && /window\.PaceEngine\.timeAtDistance\(elevPts, totalDist, totalDist, WALK_SPEED_KPH\)/.test(mpBootSrc),
-    'walking duration uses the gradient PaceEngine with the real elevation profile');
+    && /window\.PaceEngine\.timeAtDistance\(elevPts, totalDist, totalDist, _walkBaseKph\(\)\)/.test(mpBootSrc),
+    'walking duration uses the gradient PaceEngine with the real elevation profile (F8: canonical base pace)');
 
   // God-file decoupling: MapPanel defers its geometry/format helpers to the
   // shared RouteUiHelpers seam (same formula) instead of duplicating them,

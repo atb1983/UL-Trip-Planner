@@ -554,6 +554,28 @@ tester.group('initRouteMap — lazy-loads Leaflet when window.L is absent', (t) 
   win.L = realL;
 });
 
+tester.group('F16: details strip honours the unit preference + descent fallback', (t) => {
+  const { win } = runModule({
+    Units: {
+      formatDistance: (km) => (km * 0.621371).toFixed(1) + ' mi',
+      formatElevation: (m) => Math.round(m * 3.28084).toLocaleString('en-US') + ' ft',
+    },
+  });
+  const { canvas, bySel } = buildCardTree();
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, {
+    name: 'Imperial Loop', activity: 'hiking',
+    distance: 10, duration: 3600, ascent: 500, descent: 300,
+    waypoints: [{ name: 'Start' }, { name: 'End' }],
+  });
+  t.assert(bySel['[data-bind="rd-dist"]'].textContent === '6.2 mi',
+    'distance rendered in the user\'s unit (miles)');
+  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '1,640 ft',
+    'ascent rendered in the user\'s unit (feet)');
+  // F16: descent now falls back to route.descent (it had none before).
+  t.assert(bySel['[data-bind="rd-descent"]'].textContent === '984 ft',
+    'descent falls back to route.descent and uses the unit preference');
+});
+
 tester.group('F11: preview map uses the shared basemap', (t) => {
   t.assert(/window\.mapLeaflet\.createBaseLayer\(window\.L, window\.mapLeaflet\.activeTileId\(\)\)/.test(MODULE_SRC),
     'the preview map layer comes from the shared tile config (honours the user choice)');
