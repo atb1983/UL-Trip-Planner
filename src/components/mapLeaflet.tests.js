@@ -1128,6 +1128,35 @@ function run() {
       const afterRoute = await ml.isRouteCached(routeForClear, clearOpts);
       t.assert(afterRoute === 'missing', 'isRouteCached reports missing after clearRouteCache');
 
+      // ── clearRouteOverlays (user report: "a new route showed the previously
+      // shown waypoints") ────────────────────────────────────────────────
+      // The inline map is a singleton the shell never rebuilds, so every
+      // consumer inherits the previous one's layers. The guard must drop ALL
+      // panel-owned route overlays and null their slots.
+      t.assert(typeof ml.clearRouteOverlays === 'function', 'clearRouteOverlays is exposed on window.mapLeaflet');
+      const removedLayers = [];
+      const staleMap = {
+        _mpWpGroup: { id: 'wp' },
+        _mpRoute: { id: 'route' },
+        _mpStepMarkers: { id: 'steps' },
+        _mpDistMarkers: { id: 'dist' },
+        _mpStepTooltip: { id: 'tooltip' },
+        _mpPendingMarker: { id: 'pending' },
+        _mpElevHoverMarker: { id: 'elev' },
+        _srPreviewGroup: { id: 'preview' },
+        removeLayer(l) { removedLayers.push(l); }
+      };
+      const clearedCount = ml.clearRouteOverlays(staleMap);
+      t.assert(clearedCount === 8 && removedLayers.length === 8,
+        'clearRouteOverlays removes every panel-owned overlay (got ' + clearedCount + ')');
+      t.assert(staleMap._mpWpGroup === null && staleMap._mpRoute === null
+        && staleMap._srPreviewGroup === null && staleMap._mpPendingMarker === null,
+        'clearRouteOverlays nulls every overlay slot so a later clear cannot re-remove a dead layer');
+      t.assert(ml.clearRouteOverlays({ removeLayer() {} }) === 0,
+        'clearRouteOverlays is a no-op on a map with no route overlays (fresh map)');
+      t.assert(ml.clearRouteOverlays(null) === 0 || typeof ml.clearRouteOverlays(null) === 'number',
+        'clearRouteOverlays tolerates a missing map (no throw)');
+
       // renderPdfMapImage (high-res PDF raster basemap): exposed on the bridge,
       // and bails gracefully to null when a canvas isn't available (this VM
       // sandbox's canvas stub has no 2D context) or there aren't 2 points — so

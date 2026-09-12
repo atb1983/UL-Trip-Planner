@@ -633,6 +633,47 @@ async function runTests() {
       'detected cache renders a 💾 Cached label (not ⬇️ Download map)');
   });
 
+  // ── User-reported regressions on the saved-route surfaces ─────────────
+  await tester.group('SavedRoutesPanel: cache truth only for downloaded routes (bug: premature "partial")', (t) => {
+    // The shared SW tile cache also holds tiles fetched by ordinary browsing,
+    // so coverage alone reported "Partial offline coverage" for a route the
+    // user never downloaded. Both the badge and the detail CTA now require the
+    // persisted download marker (mapCachedAt).
+    t.assert(/if \(detailRoute && detailRoute\.mapCachedAt\)/.test(mjsSrc),
+      'detail cache CTA only reflects a route that was actually downloaded');
+    t.assert(/if \(!route\.mapCachedAt\) \{ badge\.hidden = true; return; \}/.test(mjsSrc),
+      'course badge stays hidden for a route with no download marker');
+    t.assert(/_clearRouteCacheInfo\(detailRoute\.id\)/.test(mjsSrc),
+      'a recorded download that is gone from the tile store drops its marker (no stale claim)');
+  });
+
+  await tester.group('SavedRoutesPanel: preview map starts clean on the shared singleton (bug: stale waypoints)', (t) => {
+    // The inline map is a singleton the shell never rebuilds, so the Map
+    // editor's waypoint pins / polyline were still on screen when Saved
+    // Routes drew its preview.
+    const mlSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
+    t.assert(/clearRouteOverlays\(map\)/.test(mlSrc) && /clearRouteOverlays: clearRouteOverlays/.test(mlSrc),
+      'mapLeaflet exposes the shared clearRouteOverlays helper');
+    t.assert(/onReady: function \(\) \{[\s\S]{0,600}?clearRouteOverlays\(\)[\s\S]{0,400}?_drawPreviewRoute\(route\)/.test(mjsSrc),
+      'the preview boot drops stale route overlays BEFORE drawing this route');
+  });
+
+  await tester.group('SavedRoutesPanel: Plan Trip closes the panel and hands the route to the designer (bug: nothing happened, route missing)', (t) => {
+    const planBlock = mjsSrc.slice(mjsSrc.indexOf("querySelector('#sr-plan-btn')"), mjsSrc.indexOf("querySelector('#sr-draw-cancel')"));
+    t.assert(planBlock.length > 0, 'Plan Trip handler is locatable');
+    t.assert(/getAttribute\('data-route-id'\)/.test(planBlock) && /_findRoute\(_planId\)/.test(planBlock),
+      'Plan Trip resolves the route it belongs to (the detail CTA carries its id)');
+    t.assert(/globalRightInspector\.close\(\)/.test(planBlock),
+      'Plan Trip leaves the stacked Saved Routes panel so the designer is visible');
+    t.assert(/globalMountTripDesignerView\(canvas, _planRoute \? \{ route: _planRoute \} : \{\}\)/.test(planBlock),
+      'Plan Trip hands the route over as an explicit mount prop');
+    t.assert(/globalShellMode\.set\('designing'\)/.test(planBlock)
+      && /setTimeout\(function \(\)/.test(planBlock),
+      'Plan Trip flips to designing mode and mounts the designer on the next tick');
+    t.assert(/globalConfirmTripCreation\(go\)/.test(planBlock),
+      'the shared discard-active-trip gate still runs first');
+  });
+
   await tester.group('Route title inline rename (user request)', (t) => {
     // Detail title renders an editable name + pencil that renames via the
     // shared route-actions module (same storage adapter as other mutations).

@@ -903,6 +903,21 @@ async function runTests() {
     'persist re-attaches real elevation from the ORS geometry cache');
   t.assert(/\b_attachWaypointElevation\(_panelState\.waypoints, coords\)/.test(mpSrc),
     '_pushElevationData reuses the shared helper at route time');
+  // User report: "saving a route still says discard changes" — a successful
+  // save must adopt the persisted route as the new baseline, or
+  // _hasUnsavedChanges() stays true forever and the close/beforeunload guard
+  // fires after a clean save. It also flips the panel into edit mode so a
+  // second save UPDATES instead of duplicating.
+  t.assert(/if \(_saved && _saved\.id\) \{[\s\S]*?_editRouteId = String\(_saved\.id\);\s*\n\s*_newRouteMode = false;[\s\S]*?_originalWaypoints = _snapshotWaypoints\(_panelState\.waypoints\);/.test(mpSrc),
+    'a successful save re-snapshots the baseline + enters edit mode (no false discard prompt)');
+  // User report: "a new route showed the previously shown waypoints" — the
+  // inline map is a singleton, so the mount must drop the previous consumer's
+  // overlays before drawing, and it must render markers even for 0 waypoints
+  // (the empty case previously skipped rendering and left the old pins up).
+  t.assert(/clearRouteOverlays\(\)[\s\S]{0,600}?_renderWaypointMarkers\(\);/.test(mpSrc),
+    'the map boot clears stale route overlays before drawing this mount\'s waypoints');
+  t.assert(!/if \(_panelState\.waypoints\.length\) _renderWaypointMarkers\(\);/.test(mpSrc),
+    'marker rendering is unconditional on mount (empty route clears the old group)');
   t.assert(!/elev != null \? [^;]*: 500/.test(mpSrc),
     'no fake 500m elevation fallback in the panel');
   // Nearest-coordinate math survives (m/deg lat 111320 + cos-scaled lon).

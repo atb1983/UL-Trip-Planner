@@ -357,7 +357,12 @@
     // Update the detail cache button from the SELECTED route's real cache
     // state (so a reopened panel shows "Cached — click to delete" instead of
     // always "Download map"). Same tile/zoom opts the download used.
-    if (detailRoute) {
+    //
+    // Only for a route the user ACTUALLY downloaded (persisted `mapCachedAt`
+    // marker). The SW tile cache is shared with ordinary browsing, so coverage
+    // alone reported "partial" for a route nobody warmed (user report: "saved
+    // route says partial offline coverage but I haven't downloaded the map").
+    if (detailRoute && detailRoute.mapCachedAt) {
       window.mapLeaflet.isRouteCached(detailRoute, {
         tileId: detailRoute.mapCacheTileId || 'osm',
         minZoom: detailRoute.mapCacheZoomMin || 12,
@@ -379,6 +384,9 @@
           detailBtn.setAttribute('aria-label', _t('panel.savedRoutes.downloadMap', 'Download map'));
           detailBtn.title = _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use');
           detailBtn.classList.remove('sr-cache-btn--cached');
+          // The recorded download is gone from the tile store — forget it so
+          // the state stops claiming an offline copy.
+          _clearRouteCacheInfo(detailRoute.id);
         }
       }).catch(function () { /* keep default label */ });
     }
@@ -389,6 +397,11 @@
         var route = null;
         for (var r = 0; r < routes.length; r++) if (String(routes[r].id == null ? '' : routes[r].id) === String(id == null ? '' : id)) { route = routes[r]; break; }
         if (!route) { badge.hidden = true; return; }
+        // No download marker → this route was never warmed for offline use.
+        // Tiles cached by ordinary map browsing must not masquerade as
+        // coverage for it (user report: premature "Partial offline
+        // coverage").
+        if (!route.mapCachedAt) { badge.hidden = true; return; }
         // Check against the SAME tile/zoom the download used (persisted on the
         // route record) — detection must match what was actually warmed. A
         // non-OSM tile or custom zoom range would otherwise always report
@@ -1844,14 +1857,43 @@
     var planBtn = slotEl.querySelector('#sr-plan-btn');
     if (planBtn) {
       planBtn.addEventListener('click', function () {
-        // Flip the shell into designing (trip planning) mode — the
-        // 'plan' panel isn't registered with InspectorSlot, and the
-        // welcome banner's "Plan a Trip" CTA uses globalShellMode.
+        // The route this CTA belongs to (the detail view's Plan Trip button
+        // carries its id; fall back to the current selection).
+        var _planId = this.getAttribute('data-route-id') || _selectedRouteId;
+        var _planRoute = _planId ? _findRoute(_planId) : null;
         var go = function () {
+          // Leave the inspector overlay FIRST: the Saved Routes panel is a
+          // stacked panel, so flipping the shell mode underneath it left the
+          // user staring at the same full panel with nothing apparently
+          // happening (user report: "I confirm and the dialog disappears, I'm
+          // still on the saved routes panel").
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+              window.globalRightInspector.close();
+            }
+          } catch (_) { /* best-effort */ }
+          // Flip the shell into designing (trip planning) mode — the
+          // 'plan' panel isn't registered with InspectorSlot, and the
+          // welcome banner's "Plan a Trip" CTA uses globalShellMode.
           if (typeof window !== 'undefined' && window.globalShellMode
             && typeof window.globalShellMode.set === 'function') {
-            window.globalShellMode.set('designing');
+            try { window.globalShellMode.set('designing'); } catch (_) {}
           }
+          // Hand the route to the designer as an explicit mount prop: the
+          // designer applies it once its own form is wired, so the trip opens
+          // WITH the route. Without it the trip opened with the route missing
+          // (user report).
+          // Deferred exactly like every other create-trip caller (HistoryPanel,
+          // Discovery, Crew…): the shell needs the mode flip to land before the
+          // canvas can be mounted.
+          setTimeout(function () {
+            var canvas = document.getElementById('shell-canvas');
+            if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+              try {
+                window.globalMountTripDesignerView(canvas, _planRoute ? { route: _planRoute } : {});
+              } catch (_) {}
+            }
+          }, 50);
         };
         // Shared create-trip gate: confirm discard of an active trip first.
         if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
@@ -1920,7 +1962,16 @@
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window.
         cancelCheck: function () { return !_slotEl || !_slotEl.isConnected; },
-        onReady: function () { _drawPreviewRoute(route); }
+        onReady: function () {
+          // Drop every route overlay a previous consumer left on this shared
+          // singleton map (the Map editor's waypoint pins/polyline above all)
+          // before drawing this route's preview — otherwise opening Saved
+          // Routes after editing showed the old route's waypoints too.
+          if (typeof window.mapLeaflet.clearRouteOverlays === 'function') {
+            try { window.mapLeaflet.clearRouteOverlays(); } catch (_) {}
+          }
+          _drawPreviewRoute(route);
+        }
       });
       // Only mark initialized when the boot actually fired (container was
       // present) — otherwise leave the guard unset so we retry next render.

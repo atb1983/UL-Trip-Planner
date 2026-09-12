@@ -1917,10 +1917,23 @@
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 200);
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 450);
           }
+          // Stale-overlay guard (user report: "a new route showed the
+          // previously shown waypoints"): the inline map is a singleton the
+          // shell never rebuilds, so a previous panel's waypoint pins /
+          // polyline / Saved-Routes preview group are still attached. Drop
+          // them ALL before drawing this mount's own route — including the
+          // empty new-route case, which previously skipped marker rendering
+          // entirely and left the old pins on screen.
+          if (typeof window.mapLeaflet.clearRouteOverlays === 'function') {
+            try { window.mapLeaflet.clearRouteOverlays(); } catch (_) {}
+          } else {
+            _clearWaypointMarkers();
+          }
           // Draw waypoint markers for a loaded route — the inline map is
           // initialized async, so markers must be placed here (after the
-          // map exists) for both condensed + full views.
-          if (_panelState.waypoints.length) _renderWaypointMarkers();
+          // map exists) for both condensed + full views. Called even with
+          // zero waypoints so the group reference is reset.
+          _renderWaypointMarkers();
           // Restore the saved route polyline + stats + elevation when present.
           if (_routeFeature && _routeFeature.geometry) {
             _drawRoutePolyline(_routeFeature);
@@ -2886,7 +2899,22 @@
         activity: activity,
         routeFeature: _routeFeature || null
       });
-      return (_saved && _saved.id) ? _saved.id : null;
+      if (_saved && _saved.id) {
+        // The save SUCCEEDED — adopt the persisted route as this panel's
+        // baseline (user report: "saving a route still said discard
+        // changes"). Without this the entry snapshot kept differing from
+        // the live waypoints, so _hasUnsavedChanges() stayed true forever
+        // and the close/beforeunload guard fired after a clean save. Also
+        // switch into edit mode so a second save UPDATES this route instead
+        // of silently creating a duplicate.
+        _editRouteId = String(_saved.id);
+        _newRouteMode = false;
+        _editRouteName = _routeTitle || _editRouteName || _saved.name || '';
+        _routeTitle = _routeTitle || _editRouteName || '';
+        _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
+        return String(_saved.id);
+      }
+      return null;
     }
 
     // Return to the Saved Routes panel after persisting (navigation-stack
