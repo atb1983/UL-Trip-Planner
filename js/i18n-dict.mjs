@@ -1925,6 +1925,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.tripWindow': 'Trip window · hourly',
     'widget.activeTrip.conditions.recapTitle': 'Trip-Day Conditions',
     'widget.activeTrip.conditions.recapDay': 'Trip day',
+    'widget.activeTrip.conditions.toggleLive': 'Live',
+    'widget.activeTrip.conditions.toggleAll': 'All',
+    'widget.activeTrip.conditions.allHours': 'All hours · today',
     // Factual weather hazard rows (atDeriveWeatherOnlyAdvisories) — shown in
     // the hero bell, review-hazards dialog, briefing risks card + insights
     // card. Interpolated values: {n} number, {t} threshold.
@@ -6693,6 +6696,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.conditions.tripWindow': 'Ventana del viaje · por horas',
     'widget.activeTrip.conditions.recapTitle': 'Condiciones del día del viaje',
     'widget.activeTrip.conditions.recapDay': 'Día del viaje',
+    'widget.activeTrip.conditions.toggleLive': 'En vivo',
+    'widget.activeTrip.conditions.toggleAll': 'Todo',
+    'widget.activeTrip.conditions.allHours': 'Todas las horas · hoy',
     // Factual weather hazard rows (atDeriveWeatherOnlyAdvisories).
     'at.hazard.windsTitle': 'Vientos fuertes — ráfagas de {n} km/h',
     'at.hazard.freezingTitle': 'Mínima helada de {n}°C',

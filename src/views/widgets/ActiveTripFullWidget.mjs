@@ -585,7 +585,15 @@ function _injectActiveTripStyles() {
     '.atf-cc-haz.red { background:rgba(239, 68, 68, 0.16); border:1px solid rgba(239, 68, 68, 0.45); color:#fca5a5; }' +
     '.atf-cc-haz.yellow { background:rgba(245, 158, 11, 0.14); border:1px solid rgba(245, 158, 11, 0.4); color:#fde68a; }' +
     '.atf-cc-review { margin:0; padding:3px 10px; border-radius:99px; font-size:10px; font-weight:800; color:#fecaca; background:rgba(239, 68, 68, 0.16); border:1px solid rgba(248, 113, 113, 0.45); cursor:pointer; width:auto; box-sizing:border-box; }' +
-    '.atf-cc-review:hover { filter:brightness(1.15); }';
+    '.atf-cc-review:hover { filter:brightness(1.15); }' +
+
+    // Conditions card view toggle: Live (current reading + trip-window
+    // hourly) ⇄ All (full-day hourly). Segmented control in the card head.
+    '.atf-cond-toggle{display:inline-flex;border-radius:6px;border:1px solid var(--border-strong,rgba(255,255,255,0.13));background:rgba(255,255,255,0.03);overflow:hidden;margin:0;flex-shrink:0;}' +
+    '.atf-cond-toggle button{border:none;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Inter,sans-serif;font-size:9px;font-weight:700;padding:3px 8px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;transition:all 0.15s ease;width:auto;margin:0;flex:1 1 auto;min-width:0;box-sizing:border-box;white-space:nowrap;}' +
+    '.atf-cond-toggle button:hover{background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);}' +
+    '.atf-cond-toggle button.active{background:rgba(56,189,248,0.16);color:#38bdf8;box-shadow:inset 0 0 0 1px rgba(56,189,248,0.3);}' +
+    '.atf-cond-toggle button:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;}';
 
   var styleEl = document.createElement('style');
   styleEl.textContent = css;
@@ -935,16 +943,17 @@ function _atfClockOf(ms) {
 }
 
 // Hourly mini-forecast for the LIVE card (user request 2026-09): cells over
-// the trip's remaining clock window today (now → planned end), each with
-// local time, condition, temp and rain %. Data-gated — returns '' when the
-// payload has no hourly readings, so nothing is ever invented.
-function _atfLiveHourlyHtml(draft, wData) {
+// the trip's remaining clock window today (now → planned end) or the full
+// day (viewMode='all'), each with local time, condition, temp and rain %.
+// Data-gated — returns '' when the payload has no hourly readings.
+function _atfLiveHourlyHtml(draft, wData, viewMode) {
   try {
     if (!wData || !Array.isArray(wData.days) || !wData.days[0]) return '';
     var day = wData.days[0];
     if (!day || !Array.isArray(day.hourly) || !day.hourly.length) return '';
-    var win = _atfLiveWindowHours(draft);
-    if (!win) return '';
+    var showAll = viewMode === 'all';
+    var win = showAll ? null : _atfLiveWindowHours(draft);
+    if (!showAll && !win) return '';
     var nowMs = Date.now();
     var cells = '';
     var shown = 0;
@@ -954,24 +963,22 @@ function _atfLiveHourlyHtml(draft, wData) {
       if (!h || typeof h !== 'object') continue;
       var slot = (h.slot && typeof h.slot === 'object') ? h.slot : h;
       if (typeof slot.temp !== 'number') continue;
-      // Entry instant from the payload's dt (epoch secs) — ms-based so the
-      // window filter never drifts on minute-of-day wraparound.
       var entryMs = null;
       if (typeof h.dt === 'number') entryMs = h.dt * 1000;
       else {
         var tm = String(h.time || '').match(/^(\d{1,2}):(\d{2})/);
         if (tm) {
-          // No dt: rebuild the instant on today's date at the clock label.
           var bd = new Date();
           bd.setHours(parseInt(tm[1], 10), parseInt(tm[2], 10), 0, 0);
           entryMs = bd.getTime();
         }
       }
       if (entryMs == null || isNaN(entryMs)) continue;
-      // Skip already-past entries (a live card shows what's still ahead).
-      if (entryMs < nowMs - 15 * 60000) continue;
-      if (entryMs < win.startMs - 15 * 60000) continue;
-      if (entryMs > win.endMs) break;
+      if (!showAll) {
+        if (entryMs < nowMs - 15 * 60000) continue;
+        if (entryMs < win.startMs - 15 * 60000) continue;
+        if (entryMs > win.endMs) break;
+      }
       var isNow = Math.abs(entryMs - nowMs) <= 75 * 60000;
       var rain = typeof slot.rain === 'number' ? Math.round(slot.rain) : null;
       cells += '<div class="atf-hcell' + (isNow ? ' now' : '') + '" title="' + _esc(String(h.time || _atfClockOf(entryMs))) + ' · ' + (rain != null ? rain + '% rain' : '') + '">'
@@ -983,8 +990,13 @@ function _atfLiveHourlyHtml(draft, wData) {
       shown++;
     }
     if (!cells) return '';
-    return '<div class="atf-hourly-lbl"><span>' + _esc(_t('widget.activeTrip.conditions.tripWindow', 'Trip window · hourly')) + '</span>' +
-      '<span>' + _esc(_atfClockOf(nowMs)) + ' → ' + _esc(_atfClockOf(win.endMs)) + '</span></div>'
+    var lblText = showAll
+      ? _esc(_t('widget.activeTrip.conditions.allHours', 'All hours · today'))
+      : _esc(_t('widget.activeTrip.conditions.tripWindow', 'Trip window · hourly'));
+    var lblRight = showAll
+      ? ''
+      : '<span>' + _esc(_atfClockOf(nowMs)) + ' → ' + _esc(_atfClockOf(win.endMs)) + '</span>';
+    return '<div class="atf-hourly-lbl"><span>' + lblText + '</span>' + lblRight + '</div>'
       + '<div class="atf-hstrip">' + cells + '</div>';
   } catch (_) { return ''; }
 }
@@ -1127,6 +1139,8 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
       startDay = winDays[briefDayIdx];
     }
     var live = state === 'active' && briefDayIdx == null;
+    var condView = 'live';
+    try { if (live && typeof window !== 'undefined' && window.localStorage) { condView = window.localStorage.getItem('td_atf_cond_view') || 'live'; } } catch (_) {}
     var recap = state === 'complete';
     // Completed-trip recap reads the TRIP day, not "now" (user request
     // 2026-09): the card summarizes the start day the mission actually ran.
@@ -1232,6 +1246,10 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
         // Briefing companion card uses) grouped on the right so the head
         // stays a clean two-part row.
         + '<span class="atf-cond-head-right">'
+          + (live ? '<span class="atf-cond-toggle" role="tablist" aria-label="' + _esc(_t('widget.activeTrip.conditions.title', 'Conditions')) + '">'
+            + '<button type="button" data-atf-cond-view="live" class="' + (condView !== 'all' ? 'active' : '') + '" role="tab" aria-selected="' + (condView !== 'all' ? 'true' : 'false') + '">' + _esc(_t('widget.activeTrip.conditions.toggleLive', 'Live')) + '</button>'
+            + '<button type="button" data-atf-cond-view="all" class="' + (condView === 'all' ? 'active' : '') + '" role="tab" aria-selected="' + (condView === 'all' ? 'true' : 'false') + '">' + _esc(_t('widget.activeTrip.conditions.toggleAll', 'All')) + '</button>'
+            + '</span>' : '')
           + '<span class="atf-cond-day">' + _esc(recap ? _t('widget.activeTrip.conditions.recapDay', 'Trip day') : _atfDayLabel(dayMs)) + '</span>'
           + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
         + '</span>'
@@ -1267,7 +1285,7 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
     if (live) {
       var sunChips = _atfSunChipsHtml(wData);
       if (sunChips) html += sunChips;
-      var hourStrip = _atfLiveHourlyHtml(draft, wData);
+      var hourStrip = _atfLiveHourlyHtml(draft, wData, condView);
       if (hourStrip) html += hourStrip;
       var liveHaz = _atfLiveHazardsHtml(draft, wData);
       if (liveHaz) html += liveHaz;
@@ -1528,6 +1546,36 @@ function _wireAtfCardToggle(slotEl, cardSel, key) {
 function _wireAtfCardToggles(slotEl) {
   _wireAtfCardToggle(slotEl, '[data-atf-card="status"]', 'td_atf_status_card_expanded');
   _wireAtfCardToggle(slotEl, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
+}
+
+// Conditions card view toggle: Live (trip-window hourly) ⇄ All (full-day
+// hourly). Persists to localStorage and re-renders the conditions card in
+// place so the rest of the panel stays put.
+function _wireAtfCondViewToggle(slotEl, draft, state, originLabel) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btns = slotEl.querySelectorAll('.atf-cond-toggle button');
+    if (!btns || !btns.length) return;
+    var condSlot = slotEl.querySelector('[data-atf-cond-slot]');
+    btns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mode = btn.getAttribute('data-atf-cond-view') || 'live';
+        try { if (typeof window !== 'undefined' && window.localStorage) { window.localStorage.setItem('td_atf_cond_view', mode); } } catch (_) {}
+        btns.forEach(function (b) {
+          var on = b.getAttribute('data-atf-cond-view') === mode;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        if (condSlot) {
+          try {
+            condSlot.innerHTML = _atfConditionsCardHtml(draft, _getWeather(), state, originLabel) || '';
+            _wireAtfCardToggle(condSlot, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
+            _wireAtfCondViewToggle(condSlot, draft, state, originLabel);
+          } catch (_) {}
+        }
+      });
+    });
+  } catch (_) { /* best-effort */ }
 }
 
 // ── Mount Function ─────────────────────────────────────────────────────────
@@ -2380,6 +2428,8 @@ function mountActiveTripFull(slotEl, props) {
   _wireCompanionCard(slotEl);
   // Trip Status + Conditions cards: canonical ▾/▸ collapse (persisted).
   _wireAtfCardToggles(slotEl);
+  // Conditions card view toggle: Live ⇄ All hourly modes.
+  _wireAtfCondViewToggle(slotEl, draft, state, originLabel);
 
   // ── Wiring Interactions ──────────────────────────────────────────────────
 

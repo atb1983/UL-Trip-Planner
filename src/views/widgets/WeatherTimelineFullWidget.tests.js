@@ -297,7 +297,7 @@ const tester = new SimpleTester();
     const hud = view.innerHTML.indexOf('wt-scrub-hud');
     t.assert(hud !== -1 && !/wt-scrub-hud[\s\S]{0,400}NaN/.test(view.innerHTML),
       'scrub HUD contains the status row and NO stray NaN');
-    t.assert(slot.innerHTML.includes('.wt-scrub-hud{margin-top:8px;padding:8px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:wrap;'),
+    t.assert(slot.innerHTML.includes('.wt-scrub-hud{margin-top:8px;padding:6px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:wrap;'),
       'scrub HUD wraps the status readout to its own line');
     t.assert(slot.innerHTML.includes('.wt-scrub-hud .sh{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;'),
       'scrub HUD readouts do not shrink or wrap individually');
