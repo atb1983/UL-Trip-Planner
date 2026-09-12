@@ -16,11 +16,28 @@ const routeSchema = z.object({
 });
 
 // Per-waypoint elevation lookup (Open-Meteo, keyless). The MapPanel draws a
-// real elevation profile as soon as the user drops ≥2 waypoints — without
+// real elevation profile as soon as the user drops waypoints — without
 // waiting for a full ORS route calculation. Coordinates are [lon, lat] like
 // every other map provider call.
+//
+// One coordinate is a VALID elevation question ("how high is this point?")
+// and Open-Meteo answers it, so elevation deliberately has its own minimum of
+// 1 rather than borrowing the route schema's 2. The MapPanel's incremental
+// fetch sends only the waypoints that still lack elevation, and that set is
+// routinely a single point (the third waypoint of a route drawn one at a
+// time) — the route minimum used to reject it with the route-shaped message
+// "At least two route points are required.", which silently left those
+// waypoints without elevation. The 50 cap stays: it bounds upstream work per
+// request exactly as it does for /openrouteservice/route.
+const elevationCoordinatesSchema = z.array(
+  z.tuple([
+    z.number().finite().min(-180).max(180),
+    z.number().finite().min(-90).max(90),
+  ])
+).min(1, 'At least one coordinate is required.').max(50, 'Too many route points.');
+
 const elevationSchema = z.object({
-  coordinates: coordinatesSchema,
+  coordinates: elevationCoordinatesSchema,
 });
 
 const verifySchema = z.object({
@@ -448,4 +465,4 @@ export function createProvidersRouter({
   return router;
 }
 
-export { coordinatesSchema, elevationSchema, imageSearchSchema, routeSchema, verifySchema, WEATHER_MAP_LAYERS, WEATHER_MAP_MAX_ZOOM, weatherMapTileCacheGet, weatherMapTileCacheSet };
+export { coordinatesSchema, elevationCoordinatesSchema, elevationSchema, imageSearchSchema, routeSchema, verifySchema, WEATHER_MAP_LAYERS, WEATHER_MAP_MAX_ZOOM, weatherMapTileCacheGet, weatherMapTileCacheSet };
