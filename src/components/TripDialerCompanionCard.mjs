@@ -95,7 +95,7 @@ export function renderCompanionCardHtml(params) {
   var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? '' : ' ok') + '">'
     + (verdict.blocker
         ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
-          + escapeHtml(verdict.blocker.label)
+          + _tdccEsc(verdict.blocker.label)
         : '✅ No blockers — ready to depart')
     + '</div>';
 
@@ -107,27 +107,248 @@ export function renderCompanionCardHtml(params) {
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'
-    +     '<span class="br-tp-pill ' + pillClass + '">' + escapeHtml(pill) + '</span>'
+    +     '<span class="br-tp-pill ' + pillClass + '">' + _tdccEsc(pill) + '</span>'
     +     '<span class="br-tp-pct">' + verdict.pct + '%</span>'
     +   '</div>'
     +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + verdict.pct + '%;"></i></div>'
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
-    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + escapeHtml(departs) + '</strong></div>'
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + escapeHtml(crewTxt) + '</strong></div>' : '')
-    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + escapeHtml(gearTxt) + '</strong></div>' : '')
+    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + _tdccEsc(departs) + '</strong></div>'
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
+    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
 
+// ── Canonical param collector ───────────────────────────────────────────
+// Gathers every input the card needs from the app's canonical sources so
+// that EVERY surface rendering the card (Briefing side panel, Active Trip
+// inspector, …) feeds it the SAME numbers instead of re-deriving them and
+// drifting. opts:
+//   { state, isPluginEnabled, weatherData, peakWind, hazardsNeedAck }
+//   - state            'pre-deploy' | 'active' | 'complete' (optional;
+//                      derived from window.atDeriveTripState / the mission
+//                      stamps when omitted)
+//   - isPluginEnabled  (id) => boolean (optional; falls back to
+//                      window._isPluginEnabled, then the plugin_<id> key)
+//   - weatherData      live weather payload (optional; read from the shared
+//                      weather bridge for the draft's origin when omitted)
+//   - hazardsNeedAck   boolean (optional; read from
+//                      window.atHazardsNeedAcknowledgement when omitted)
+export function collectCompanionParams(draft, opts) {
+  opts = opts || {};
+  var pluginOn = (typeof opts.isPluginEnabled === 'function') ? opts.isPluginEnabled : _defaultPluginOn;
+  var phase = opts.state === 'active' ? 'active'
+    : (opts.state === 'complete' ? 'wrap' : _phaseFromEnvironment());
+  var gear = _gearFromChecklist();
+  var wData = (opts.weatherData !== undefined)
+    ? opts.weatherData : _weatherForDraft(draft, pluginOn);
+  var wind = (opts.peakWind !== undefined) ? opts.peakWind : _peakWind(wData);
+  var contact = _emergencyContact();
+  var hazNeedAck = (typeof opts.hazardsNeedAck === 'boolean')
+    ? opts.hazardsNeedAck : _hazardsNeedAck();
+  return {
+    draft: draft,
+    phase: phase,
+    gear: gear,
+    departs: _departsFromDate(draft && draft.startDate),
+    crewTxt: _crewTxt(draft, pluginOn),
+    env: {
+      isPluginEnabled: pluginOn,
+      weatherData: wData || null,
+      peakWind: wind,
+      emergencyContact: contact,
+      hazardsNeedAck: hazNeedAck
+    }
+  };
+}
+
 export const TripDialerCompanionCard = {
-  render: renderCompanionCardHtml
+  render: renderCompanionCardHtml,
+  collect: collectCompanionParams
 };
 
 if (typeof window !== 'undefined') window.TripDialerCompanionCard = TripDialerCompanionCard;
 
-function escapeHtml(str) {
+// Private helpers (not part of the public card API).
+
+function _defaultPluginOn(id) {
+  try {
+    if (typeof window !== 'undefined' && typeof window._isPluginEnabled === 'function') {
+      return !!window._isPluginEnabled(id);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem('plugin_' + id) !== 'false';
+    }
+  } catch (_) {}
+  return true;
+}
+
+// Trip phase from the live state machine, then the mission stamps — the same
+// ladder the Active Trip view and the briefing panel use.
+function _phaseFromEnvironment() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      var st = window.atDeriveTripState();
+      if (st === 'active') return 'active';
+      if (st === 'complete') return 'wrap';
+      return 'prep';
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (window.localStorage.getItem('mission_completed_at')) return 'wrap';
+      if (window.localStorage.getItem('mission_deployed_at')) return 'active';
+    }
+  } catch (_) {}
+  return 'prep';
+}
+
+// Packed / total from the canonical gear checklist key (td_gear_checklist),
+// which the Gear Closet + checklist surfaces write.
+function _gearFromChecklist() {
+  var out = { packed: 0, total: 0 };
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return out;
+    var raw = window.localStorage.getItem('td_gear_checklist');
+    if (!raw) return out;
+    var data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return out;
+    if (Array.isArray(data)) {
+      for (var i = 0; i < data.length; i++) {
+        var entry = data[i];
+        if (entry && typeof entry === 'object') { if (entry.packed) out.packed++; }
+        else if (entry) { out.packed++; }
+      }
+      out.total = data.length;
+      return out;
+    }
+    var keys = Object.keys(data);
+    for (var k = 0; k < keys.length; k++) if (data[keys[k]]) out.packed++;
+    out.total = keys.length;
+  } catch (_) {}
+  return out;
+}
+
+// Live weather for the draft's origin through the shared service bridge
+// (same seam the Trip Dialer widget reads).
+function _weatherForDraft(draft, pluginOn) {
+  try {
+    if (pluginOn && !pluginOn('weather')) return null;
+    var ws = (typeof window !== 'undefined') && (window.__tdWeatherService || window.WeatherInteractor);
+    if (ws && typeof ws.getWeatherData === 'function') {
+      return ws.getWeatherData((draft && draft.origin) || 'Mock City', false,
+        (draft && draft.forecastSource) || 'live') || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function _peakWind(wData) {
+  if (!wData) return null;
+  try {
+    if (wData.days && wData.days[0] && typeof wData.days[0].wind === 'number') return wData.days[0].wind;
+    if (wData.current && typeof wData.current.wind === 'number') return wData.current.wind;
+  } catch (_) {}
+  return null;
+}
+
+// Emergency contact the user stored on their profile (Crew & SOS pillar).
+function _emergencyContact() {
+  var out = { name: '', phone: '' };
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return out;
+    var raw = window.localStorage.getItem('td_user_profile');
+    if (raw) {
+      var parsed = JSON.parse(raw) || {};
+      out.name = String(parsed.emergencyName || '').trim();
+      out.phone = String(parsed.emergencyPhone || '').trim();
+    }
+  } catch (_) {}
+  return out;
+}
+
+// Serious (red) hazards still awaiting acknowledgement — the live confirm
+// state when the Active Trip view is mounted, else the DOM warn-red CTA.
+function _hazardsNeedAck() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function') {
+      return !!window.atHazardsNeedAcknowledgement();
+    }
+  } catch (_) {}
+  try {
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      var cta = document.getElementById('at-confirm-weather-cta');
+      if (cta && cta.className && String(cta.className).indexOf('warn-red') !== -1) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function _departsFromDate(iso) {
+  if (!iso) return '—';
+  try {
+    var ms = Date.parse(iso);
+    if (isNaN(ms)) return '—';
+    var diff = ms - Date.now();
+    if (diff <= 0) return 'Today';
+    return Math.max(1, Math.round(diff / 86400000)) + 'd left';
+  } catch (_) { return '—'; }
+}
+
+// Crew composition for the selected trip crew only (the draft's comma-
+// separated id list) — counting the whole roster inflated the cell.
+function _crewTxt(draft, pluginOn) {
+  try {
+    if (pluginOn && !pluginOn('adventureTeam')) return '';
+    var members = null;
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getCrewMembers === 'function') {
+        var m = window.appDataStore.getCrewMembers();
+        if (Array.isArray(m)) members = m;
+      }
+    } catch (_) {}
+    if (!members && typeof window !== 'undefined' && window.localStorage) {
+      var list = [];
+      ['crew_explorers_list', 'crew_partners_list'].forEach(function (key) {
+        try {
+          var raw = window.localStorage.getItem(key);
+          var parsed = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) list = list.concat(parsed);
+        } catch (_) {}
+      });
+      members = list;
+    }
+    var selected = String((draft && draft.crew) || '').split(',')
+      .map(function (id) { return String(id || '').trim(); })
+      .filter(function (id) { return !!id; });
+    var humans = 0, pets = 0;
+    if (Array.isArray(members)) {
+      var byId = {};
+      for (var mi = 0; mi < members.length; mi++) {
+        var cm = members[mi];
+        if (!cm || cm.isActive === false) continue;
+        byId[String(cm.id || cm.name || '').trim()] = cm;
+      }
+      for (var si = 0; si < selected.length; si++) {
+        var sm = byId[selected[si]];
+        if (!sm) { humans++; continue; }
+        if (sm.type === 'partner') pets++; else humans++;
+      }
+    } else if (selected.length) {
+      humans = selected.length;
+    }
+    humans = humans > 0 ? humans : 1;
+    if (humans > 1 && pets > 0) return humans + ' · ' + pets + ' pets';
+    if (humans > 1) return String(humans);
+    if (pets > 0) return pets + ' pet' + (pets > 1 ? 's' : '');
+    return '';
+  } catch (_) { return ''; }
+}
+
+function _tdccEsc(str) {
   if (str == null) return '';
   return String(str)
     .replace(/&/g, '&amp;')

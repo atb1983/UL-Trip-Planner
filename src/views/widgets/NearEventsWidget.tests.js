@@ -33,12 +33,6 @@ function buildMockSlot() {
       if (sel === '#ne-count' || sel === '#ne-empty') {
         return { textContent: '' };
       }
-      if (sel === '[data-bind="ne-obs-section"]' || sel === '[data-bind="ne-obs-list"]') {
-        return { textContent: '', setAttribute() {}, style: {}, getAttribute() { return null; } };
-      }
-      if (sel === '.ne-toggle-btn' || sel === '.ne-obs-preset' || sel === '.ne-obs-trigger') {
-        return { textContent: '', setAttribute() {}, style: {}, classList: { toggle() {} }, getAttribute() { return null; } };
-      }
       if (sel.startsWith('[data-bind="')) {
         // Used for the mini-preview visual (setAttribute data-mode) and
         // other data-bound nodes touched during the async render path.

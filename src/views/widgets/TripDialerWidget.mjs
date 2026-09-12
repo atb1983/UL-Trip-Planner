@@ -1317,26 +1317,6 @@ function sunsetMinutes(wData) {
 
 // Real on-trail pace from waypoint check-ins (td_waypoint_checkins) — the
 // same math as SummaryFullWidget's trip stats: distance ÷ elapsed time
-// between the first and last check-in. Returns null until 2+ check-ins
-// exist, so the metric never fabricates a pace.
-function readActivePace(draft) {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    var dist = draft && (typeof draft.distance === 'number' ? draft.distance : null);
-    if (!dist || dist <= 0) return null;
-    var raw = window.localStorage.getItem('td_waypoint_checkins');
-    if (!raw) return null;
-    var checkins = JSON.parse(raw);
-    if (!Array.isArray(checkins) || checkins.length < 2) return null;
-    var first = checkins[0];
-    var last = checkins[checkins.length - 1];
-    if (!first || !last || !first.timestamp || !last.timestamp) return null;
-    var elapsedHours = (new Date(last.timestamp).getTime() - new Date(first.timestamp).getTime()) / 3600000;
-    if (!(elapsedHours > 0)) return null;
-    return (dist / elapsedHours).toFixed(1) + ' km/h';
-  } catch (_) { return null; }
-}
-
 // Local sunset clock time from the weather timeline (days[0] or current).
 function readSunsetTime(wData) {
   if (!wData) return null;
@@ -1352,15 +1332,77 @@ function readSunsetTime(wData) {
   } catch (_) { return null; }
 }
 
-// Tracked water carried/consumed on the draft (waterConsumed/waterLiters) —
-// the same fields SummaryFullWidget's trip stats read.
-function readWaterMetric(draft) {
-  if (!draft) return null;
+// Live elapsed timer — seconds since the trip deployed. Reads the SAME
+// mission_deployed_at flag ActiveTripFullWidget._getElapsedSecs and the Timer
+// widget use (window mirror OR localStorage OR lastApiResult.deployedAt, epoch
+// ms or date string) so the dialer clock can never disagree with them.
+function readElapsedSecs() {
   try {
-    var w = (draft.waterConsumed != null) ? draft.waterConsumed : draft.waterLiters;
-    if (w == null) return null;
-    return typeof w === 'number' ? w.toFixed(1) + ' L' : String(w);
+    if (typeof window === 'undefined') return null;
+    var raw = (typeof window.mission_deployed_at !== 'undefined' && window.mission_deployed_at) ||
+      (window.localStorage && window.localStorage.getItem('mission_deployed_at')) ||
+      (window.lastApiResult && window.lastApiResult.deployedAt);
+    if (!raw) return null;
+    var deployed = new Date(isNaN(Number(raw)) ? raw : Number(raw));
+    if (isNaN(deployed.getTime())) return null;
+    return Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
   } catch (_) { return null; }
+}
+
+// HH:MM:SS — same format as the Active Trip status hero + Timer widget clock.
+function fmtClock(secs) {
+  if (secs == null || isNaN(secs) || secs < 0) return null;
+  secs = Math.floor(secs);
+  var h = Math.floor(secs / 3600);
+  var m = Math.floor((secs % 3600) / 60);
+  var s = secs % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+// Water to carry for the day — the canonical HydrationScenario result through
+// the existing window.HydrationScenarioCalculator bridge (the same number the
+// Hydration Tracker, Gear Pack and Active Trip conditions card show). No
+// bridge/no scenario → null → the cell renders '—'; never a fabricated litres.
+function readWaterTarget(draft) {
+  try {
+    if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
+    var hsc = window.HydrationScenarioCalculator;
+    if (typeof hsc.tripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
+    var r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
+    if (!r || typeof r.totalWater !== 'number' || !(r.totalWater > 0)) return null;
+    return (Math.round(r.totalWater * 10) / 10) + 'L';
+  } catch (_) { return null; }
+}
+
+// Real elevation availability — true only when the trip actually carries
+// elevation data (mission result, draft field, or route points with an elev
+// reading). Drives the active-phase terrain-contour track: without real
+// elevation that silhouette is fabricated scenery, so it must not render
+// (user request: "if elevation is not available do not show .tp-elevation-track").
+function hasElevationData(draft) {
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult &&
+        window.lastApiResult.elevationGain) return true;
+  } catch (_) {}
+  if (draft && draft.elevationGain) return true;
+  var _hasElev = function (arr) {
+    if (!Array.isArray(arr)) return false;
+    for (var i = 0; i < arr.length; i++) {
+      var p = arr[i];
+      if (p && (p.elev != null || p.elevation != null)) return true;
+    }
+    return false;
+  };
+  try {
+    if (draft && (_hasElev(draft.routePoints) || _hasElev(draft.route) || _hasElev(draft.waypoints))) return true;
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult) {
+      var r = window.lastApiResult;
+      if (_hasElev(r.route) || _hasElev(r.routePoints) || _hasElev(r.waypoints) || _hasElev(r.totalList)) return true;
+    }
+  } catch (_) {}
+  return false;
 }
 
 function readTripStats(draft) {
@@ -3003,21 +3045,28 @@ function mountTripDialerWidget(slotEl, props) {
     var _fillPct = Math.round((_doneCount / pips.length) * 100);
     // Live on-trail metrics — real data when available, '—' otherwise (never
     // a fabricated pace/sun/water reading).
-    var paceTxt = readActivePace(draft) || '—';
     var sunTxt = readSunsetTime(wData) || '—';
-    var waterTxt = readWaterMetric(draft) || '—';
+    var waterTxt = readWaterTarget(draft) || '—';
+    var elapsedTxt = fmtClock(readElapsedSecs()) || '—';
+    var stepperInner = '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
+      + pipHtml + '</div>';
+    // Terrain-contour silhouette only when REAL elevation data exists (user
+    // request): the contour is decorative and would otherwise imply a climb
+    // profile the trip does not have. No elevation → bare stepper.
+    var trackHtml = hasElevationData(draft)
+      ? '<div class="tp-elevation-track">'
+        + '<svg class="tp-contour-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+        + '<path d="' + _elevationContourPath(pips.length) + '" fill="rgba(6,182,212,0.12)" stroke="rgba(6,182,212,0.4)" stroke-width="1.5" />'
+        + '</svg>'
+        + stepperInner
+        + '</div>'
+      : stepperInner;
     trackerHtml = '<div class="tp-tracker-box">'
-      + '<div class="tp-elevation-track">'
-      + '<svg class="tp-contour-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-      + '<path d="' + _elevationContourPath(pips.length) + '" fill="rgba(6,182,212,0.12)" stroke="rgba(6,182,212,0.4)" stroke-width="1.5" />'
-      + '</svg>'
-      + '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
-      + pipHtml + '</div>'
-      + '</div>'
+      + trackHtml
       + '<div class="tp-metrics tp-live-metrics">'
-      + '<div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">' + paceTxt + '</strong></div>'
+      + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
+      + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
       + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">' + sunTxt + '</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
       + '</div></div>';
   } else { // wrap
     var stats = readTripStats(draft);
@@ -3150,9 +3199,9 @@ function mountTripDialerWidget(slotEl, props) {
   setBind(slotEl, 'tp-gearcheck', gearPkd);
   setBind(slotEl, 'tp-whats-next', whatsNext);
   // Live on-trail metrics (only meaningful in the active phase; '—' otherwise)
-  setBind(slotEl, 'tp-pace', (phase === 'active') ? paceTxt : '—');
   setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
   setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
+  setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
 
@@ -3992,6 +4041,26 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dash-dsm-appearance', function () { dismissDashboardSuggestionId('appearance_personalize'); mountTripDialerWidget(slotEl, props); });
 
+  // Live elapsed clock (active phase): tick just the bound tp-elapsed node
+  // every second — a full re-mount per second would be wasteful, so the
+  // seconds readout updates in place while the 30s timer below still drives
+  // the slower readiness/startPassed refresh.
+  if (slotEl) {
+    if (slotEl._tpClock) { try { clearInterval(slotEl._tpClock); } catch (_) {} slotEl._tpClock = null; }
+    if (phase === 'active' && typeof setInterval === 'function') {
+      slotEl._tpClock = setInterval(function () {
+        if (!slotEl || !slotEl.isConnected) {
+          if (slotEl && slotEl._tpClock) { try { clearInterval(slotEl._tpClock); } catch (_) {} slotEl._tpClock = null; }
+          return;
+        }
+        try {
+          var el = slotEl.querySelector('[data-bind="tp-elapsed"]');
+          if (el) el.textContent = fmtClock(readElapsedSecs()) || '—';
+        } catch (_) {}
+      }, 1000);
+    }
+  }
+
   // Set up live timer so readiness and startPassed update live as time passes
   if (slotEl) {
     if (slotEl._tpTimer) { try { clearInterval(slotEl._tpTimer); } catch (_) {} slotEl._tpTimer = null; }
@@ -4078,6 +4147,10 @@ function unmountTripDialerWidget(slotEl) {
     if (slotEl._tpTimer) {
       try { clearInterval(slotEl._tpTimer); } catch (_) {}
       slotEl._tpTimer = null;
+    }
+    if (slotEl._tpClock) {
+      try { clearInterval(slotEl._tpClock); } catch (_) {}
+      slotEl._tpClock = null;
     }
     if (slotEl.__tpFullWired) {
       try {

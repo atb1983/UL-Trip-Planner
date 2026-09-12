@@ -109,7 +109,13 @@
     position: relative;
 }
 
-.widget .w-h:active {
+/* Header press feedback. Excluded while the ⋯ action menu (a child of this
+   header) is open: `opacity` < 1 creates a stacking context, which would trap
+   the open dropdown's z-index inside the header and let the widget body paint
+   OVER it. The browser then hit-tests the body at mouseup, so the menu item
+   never received its click and the card-tap handler opened the widget's full
+   panel instead (user report: "I cannot click the Collapse action"). */
+.widget .w-h:active:not(:has(.wam-menu:not([hidden]))) {
     opacity: 0.8;
 }
 
@@ -1405,6 +1411,15 @@
    class on the SLOT (the grid item) while the menu is open, lifting the whole
    card above its siblings. Restored on close. */
 [data-widget].wam-open {
+    z-index: 1000;
+}
+
+/* While the ⋯ menu is open, the header row is the dropdown's containing block
+   and must outrank the widget body too. .widget creates a stacking context
+   (backdrop-filter), so any state that makes the body a positioned/painted
+   sibling (e.g. the header's own :active opacity) would otherwise cover the
+   open dropdown and swallow the click. */
+[data-widget].wam-open .w-h {
     z-index: 1000;
 }
 

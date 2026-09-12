@@ -635,6 +635,23 @@ async function runTests() {
       'moon tip excluded from the warning tiers (warnings: ' + warnings.map(function (a) { return a.title; }).join(', ') + ')');
   });
 
+  await tester.group('overdue trip window: stale advisory is a yellow (med) warning and leads the list', (t) => {
+    // User report: "Trip planned end passed" rendered as a green (low)
+    // advisory. A passed window is a warning the user must act on, so the
+    // stale advisory is severity 'med' (amber) AND sorts to the top — it
+    // reframes every windowed advisory.
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive({ origin: 'Test' }, { outOfRange: true });
+    const stale = adv.find(function (a) { return a.isStale; });
+    t.assert(!!stale, 'stale advisory derived for an out-of-range trip window');
+    t.assert(!!stale && stale.severity === 'med',
+      'stale advisory severity is med/yellow (got ' + (stale && stale.severity) + ')');
+    t.assert(adv[0] === stale, 'stale advisory sorts first so it leads the card');
+    const warnings = adv.filter(function (a) { return a.severity === 'high' || a.severity === 'med'; });
+    t.assert(warnings.indexOf(stale) !== -1, 'stale advisory counts as a warning tier');
+  });
+
   await tester.group('opportunities are advice (low), never yellow warnings', (t) => {
     // The TripOpportunityEngine golden-hour opportunity (icon 🌅) used to be
     // upgraded to severity 'med' by the icon classifier, so the briefing

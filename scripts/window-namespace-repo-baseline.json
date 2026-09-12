@@ -1780,6 +1780,7 @@
       "CoordFormatter",
       "HydrationScenarioCalculator",
       "SavedRoutesPanel",
+      "TripDialerCompanionCard",
       "__tdWeatherService",
       "addEventListener",
       "atDeriveWeatherOnlyAdvisories",
@@ -1789,6 +1790,7 @@
       "atWeatherStepSatisfied",
       "forecastTempGrade",
       "globalConfirmWeather",
+      "globalOpenWidgetFullPanel",
       "globalRightInspector",
       "globalShowConfirmDialogV2",
       "globalShowToast",
@@ -2237,6 +2239,7 @@
       "unmountTripDialerWidget"
     ],
     "src/views/widgets/TripDialerWidget.tests.js": [
+      "HydrationScenarioCalculator",
       "TripOpportunityEngine",
       "__userIdentity",
       "_firedEvents",

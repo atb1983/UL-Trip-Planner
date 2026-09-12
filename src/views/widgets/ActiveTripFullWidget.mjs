@@ -250,6 +250,19 @@ function _fmtCountdown(secs) {
   return m + 'm';
 }
 
+// HH:MM:SS clock — the SAME format the Timer widget's #ov-timer uses, so
+// the live status hero and the timer row read identically and tick together
+// (user report: the hero showed "2h 16m" while the timer row showed
+// "02:17:31", and the hero only refreshed every 30s).
+function _fmtClock(secs) {
+  if (secs == null || isNaN(secs) || secs < 0) return '';
+  secs = Math.floor(secs);
+  var h = Math.floor(secs / 3600);
+  var m = Math.floor((secs % 3600) / 60);
+  var s = secs % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
 // Seconds elapsed since the trip deployed (mirrors atElapsedSinceDeploy /
 // TimerWidget: window mirror OR localStorage, epoch ms or date string).
 function _getElapsedSecs() {
@@ -325,7 +338,7 @@ function _injectActiveTripStyles() {
     // read as the same chrome family (user request: match the briefing).
     '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:8px; }' +
     '.atf-title .emoji { font-size:16px; line-height:1; }' +
-    '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; min-height:26px; box-sizing:border-box; }' +
+    '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; height:26px; line-height:1; box-sizing:border-box; }' +
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
     
@@ -470,12 +483,14 @@ function _injectActiveTripStyles() {
 
     // Conditions card (real trailhead weather; user request 2026-09)
     '.atf-cond-now { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
-    '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +    '.atf-cond-temp.hot, .atf-cond-feel.hot { color:#f87171; }'
+    '.atf-cond-temp { font-family:var(--font-display, "Sora", sans-serif); font-size:30px; font-weight:850; letter-spacing:-0.03em; color:#fff; line-height:1; }' +    '.atf-cond-temp.hot, .atf-cond-feel.hot { color:#facc15; }'
     + '.atf-cond-temp.warn, .atf-cond-feel.warn { color:#fb923c; }'
     + '.atf-cond-temp.severe, .atf-cond-feel.severe { color:#ef4444; }'
     + '.atf-cond-temp.extreme, .atf-cond-feel.extreme { color:#dc2626; }'
-    + '.atf-cond-temp.warm, .atf-cond-feel.warm { color:#fbbf24; }'
-    + '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#7dd3fc; }'
+    // Canon palette: the 15–30°C band is the comfortable band (white), not
+    // amber — see WeatherGrades.tempColor / GearKit.tempColorForDisplay.
+    + '.atf-cond-temp.warm, .atf-cond-feel.warm { color:#ffffff; }'
+    + '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#67e8f9; }'
     + '.atf-cond-temp.freezing, .atf-cond-feel.freezing { color:#93c5fd; }' +
     '.atf-cond-copy { font-size:11.5px; color:var(--text-secondary, #94a3b8); font-weight:700; }' +
     '.atf-cond-day { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary, #64748b); white-space:nowrap; }' +
@@ -483,13 +498,16 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell { background:rgba(8, 14, 28, 0.5); border:1px solid rgba(255, 255, 255, 0.07); border-radius:8px; padding:7px 4px; text-align:center; min-width:0; }' +
     '.atf-cond-cell .lbl { font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary, #64748b); }' +
     '.atf-cond-cell .val { font-family:var(--font-mono, monospace); font-size:11.5px; font-weight:800; color:#e2e8f0; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }' +
-    // Same grade palette as the designer env card (forecastTempGrade):
-    // freezing/cold → cool blues, warm → amber, hot → red, mild → neutral.    '.atf-cond-cell .val.hot { color:#f87171; }'
+    // Canon temperature palette (WeatherGrades.tempColor → GearKit): the
+    // inline color wins, these classes are the CSS-only fallback and must
+    // use the SAME hexes (freezing #93c5fd, cold #67e8f9, comfortable
+    // 15–30 #ffffff, 31–34 #facc15, 35–36 #fb923c, 37–38 #ef4444, >38 #dc2626).
+    '.atf-cond-cell .val.hot { color:#facc15; }'
     + '.atf-cond-cell .val.warn { color:#fb923c; }'
     + '.atf-cond-cell .val.severe { color:#ef4444; }'
     + '.atf-cond-cell .val.extreme { color:#dc2626; }'
-    + '.atf-cond-cell .val.warm { color:#fbbf24; }'
-    + '.atf-cond-cell .val.cold { color:#7dd3fc; }'
+    + '.atf-cond-cell .val.warm { color:#ffffff; }'
+    + '.atf-cond-cell .val.cold { color:#67e8f9; }'
     + '.atf-cond-cell .val.freezing { color:#93c5fd; }' +
     // Wind severity grading — same thresholds as inspector.mjs windColor.
     '.atf-cond-cell .val.wx-calm { color:#6ee7b7; }' +
@@ -1097,6 +1115,25 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
         return g === 'mild' ? '' : g;
       } catch (_) { return ''; }
     };
+    // Canonical temperature COLOR (WeatherGrades.tempColor → GearKit
+    // palette). The grade CLASSES above only carry a coarse hint; the
+    // authoritative hue for a reading is this hex, applied inline so the
+    // conditions card can never drift from the designer env card / GearKit
+    // legend (user request: 29° read amber "warm" while canon says the
+    // 15–30 band is the comfortable/white band).
+    var atfTempColor = function (t) {
+      try {
+        if (typeof _WG.tempColor === 'function') {
+          var c = _WG.tempColor(t);
+          if (c) return c;
+        }
+        if (typeof window !== 'undefined' && window.GearKit &&
+            typeof window.GearKit.tempColorForDisplay === 'function') {
+          return window.GearKit.tempColorForDisplay(t) || '';
+        }
+      } catch (_) {}
+      return '';
+    };
     // Wind/rain severity grading — delegates to the canonical WeatherGrades module.
     var atfWindGrade = function (w) {
       if (_WG.windGrade) return _WG.windGrade(w);
@@ -1134,21 +1171,23 @@ function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
     // the mission is over).
     if (hasCur && !recap) {
       var curGrade = atfTempGrade(temp);
+      var curColor = temp != null ? atfTempColor(temp) : '';
       var feelGrade = feel != null ? atfTempGrade(feel) : '';
+      var feelColor = feel != null ? atfTempColor(feel) : '';
       html += '<div class="atf-cond-now">'
-        + '<span class="atf-cond-temp' + (curGrade ? ' ' + curGrade : '') + '">' + temp + '°</span>'
+        + '<span class="atf-cond-temp' + (curGrade ? ' ' + curGrade : '') + '"' + (curColor ? ' style="color:' + curColor + '"' : '') + '>' + temp + '°</span>'
         + '<span class="atf-cond-copy">' + _esc(emoji + ' ' + condTxt)
-          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' <span class="atf-cond-feel' + (feelGrade ? ' ' + feelGrade : '') + '">' + feel + '°C</span>' : '')
+          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' <span class="atf-cond-feel' + (feelGrade ? ' ' + feelGrade : '') + '"' + (feelColor ? ' style="color:' + feelColor + '"' : '') + '>' + feel + '°C</span>' : '')
         + '</span>'
       + '</div>';
     }
-    var cell = function (val, key, fb, unit, cls) {
+    var cell = function (val, key, fb, unit, cls, color) {
       return '<div class="atf-cond-cell"><div class="lbl">' + _esc(_t(key, fb)) + '</div>'
-        + '<div class="val' + (cls ? ' ' + cls : '') + '">' + (val != null ? val + unit : '—') + '</div></div>';
+        + '<div class="val' + (cls ? ' ' + cls : '') + '"' + (color ? ' style="color:' + color + '"' : '') + '>' + (val != null ? val + unit : '—') + '</div></div>';
     };
     html += '<div class="atf-cond-grid">'
-      + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', hiGrade)
-      + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', loGrade)
+      + cell(hi, 'widget.activeTrip.conditions.hi', 'Hi', '°C', hiGrade, atfTempColor(hi))
+      + cell(lo, 'widget.activeTrip.conditions.lo', 'Lo', '°C', loGrade, atfTempColor(lo))
       + cell(windVal, 'widget.activeTrip.conditions.wind', 'Wind', ' km/h', windGrade)
       + cell(rainVal, 'widget.activeTrip.conditions.rain', 'Rain', '%', rainGrade)
     + '</div>';
@@ -1272,6 +1311,100 @@ function _atfConditionsCompactHtml(draft, wData, state) {
       + (feel != null ? '<span class="atf-cc-chip">' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' ' + feel + '°</span>' : '')
       + chips + review + '</div>';
   } catch (_) { return ''; }
+}
+
+// ── Trip Dialer companion card ─────────────────────────────────────────────
+// The Active Trip inspector is the Trip Dialer's companion surface, so its
+// briefing column renders the SAME canonical card the Briefing side panel
+// renders (window.TripDialerCompanionCard, loaded by the shell from
+// src/components/TripDialerCompanionCard.mjs) — one readiness model (route /
+// weather / gear / pitch / SOS pillars + top blocker + departs · crew · gear
+// telemetry) instead of a second, drifting one. Gated on the Trip Dialer
+// plugin (the card of a disabled surface is a dead card) and silently absent
+// when the bridge isn't loaded, so the card is additive and never empty.
+function _companionCardHtml(draft, state, wData) {
+  try {
+    if (!draft || !_pluginEnabled('tripDialer')) return '';
+    var renderer = (typeof window !== 'undefined') && window.TripDialerCompanionCard;
+    if (!renderer || typeof renderer.render !== 'function') return '';
+    var params;
+    if (typeof renderer.collect === 'function') {
+      params = renderer.collect(draft, {
+        state: state,
+        isPluginEnabled: _pluginEnabled,
+        weatherData: wData || null,
+        hazardsNeedAck: (typeof window.atHazardsNeedAcknowledgement === 'function')
+          ? !!window.atHazardsNeedAcknowledgement() : undefined
+      });
+    } else {
+      // Pre-collector bridge (older shell): still render, with the widget's
+      // own gear pack numbers instead of the checklist model.
+      var gp = _getGearPack();
+      params = {
+        draft: draft,
+        phase: state === 'active' ? 'active' : (state === 'complete' ? 'wrap' : 'prep'),
+        gear: { packed: gp.packedCount || 0, total: gp.total || 0 },
+        env: { isPluginEnabled: _pluginEnabled, weatherData: wData || null }
+      };
+    }
+    return renderer.render(params);
+  } catch (_) { return ''; }
+}
+
+// Wire the companion card inside the Active Trip body: the ▾/▸ toggle
+// collapses it (same behaviour + persistence pattern as the Briefing card) and
+// tapping the card opens the Trip Dialer full panel — never an interactive-
+// looking card that does nothing.
+function _wireCompanionCard(slotEl) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var host = slotEl.querySelector('.atf-companion-host');
+    var card = host && host.querySelector ? host.querySelector('[data-trip-dialer-companion="1"]') : null;
+    if (!card) return;
+    var toggle = card.querySelector ? card.querySelector('.br-card-toggle') : null;
+    if (toggle && typeof toggle.addEventListener === 'function') {
+      var apply = function (expanded) {
+        if (typeof toggle.setAttribute === 'function') toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        toggle.textContent = expanded ? '▾' : '▸';
+        var children = card.children;
+        for (var i = 0; i < children.length; i++) {
+          var cl = children[i].classList;
+          if (cl && (cl.contains('br-card-head') || cl.contains('br-card-sep'))) continue;
+          children[i].style.display = expanded ? '' : 'none';
+        }
+      };
+      var expanded = true;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          expanded = window.localStorage.getItem('td_atf_companion_expanded') !== '0';
+        }
+      } catch (_) {}
+      apply(expanded);
+      toggle.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        expanded = !expanded;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem('td_atf_companion_expanded', expanded ? '1' : '0');
+          }
+        } catch (_) {}
+        apply(expanded);
+      });
+    }
+    var activate = function (ev) {
+      if (ev && ev.target && ev.target.closest && ev.target.closest('.br-card-toggle')) return;
+      if (ev && ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      try {
+        if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('TripDialer');
+        else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip');
+      } catch (_) { /* nav is best-effort — never break the panel */ }
+    };
+    if (typeof card.addEventListener === 'function') {
+      card.addEventListener('click', activate);
+      card.addEventListener('keydown', activate);
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 // ── Mount Function ─────────────────────────────────────────────────────────
@@ -1500,7 +1633,7 @@ function mountActiveTripFull(slotEl, props) {
   var statusSub = '';
   var statusChips = [];
   if (state === 'active') {
-    var liveTxt = elapsedSecs != null ? _fmtCountdown(elapsedSecs) : '';
+    var liveTxt = elapsedSecs != null ? _fmtClock(elapsedSecs) : '';
     statusBig = '⏱ ' + (liveTxt || _t('widget.activeTrip.status.liveNow', 'Live'));
     statusSub = _t('widget.activeTrip.status.onTrail', 'On trail');
     if (nextWp) {
@@ -1757,6 +1890,10 @@ function mountActiveTripFull(slotEl, props) {
     return;
   }
 
+  // Trip Dialer companion card (user request): the canonical readiness card
+  // renders at the top of the briefing column in every trip state.
+  var companionCardHtml = _companionCardHtml(draft, state, wData);
+
   var html =
     '<div class="atf-widget">' +
       
@@ -1801,6 +1938,11 @@ function mountActiveTripFull(slotEl, props) {
           // panel is reopened. The card renders in every state: pre-trip
           // hazards, LIVE sun/hourly enrichment, and a completed-trip recap.
           (wxEnabled ? '<div data-atf-cond-slot>' + (condCardHtml || '') + '</div>' : '') +
+
+          // Trip Dialer companion card (user request): the same readiness card
+          // the Briefing side panel shows — phase pill, readiness bar, pillar
+          // radar, top blocker and departs/crew/gear telemetry.
+          (companionCardHtml ? '<div class="atf-companion-host">' + companionCardHtml + '</div>' : '') +
 
           // Active trail: Next Waypoint Card with elevation remaining (+/- meters)
           (state === 'active' && nextWp ? (
@@ -2092,6 +2234,9 @@ function mountActiveTripFull(slotEl, props) {
     '</div>';
 
   slotEl.innerHTML = html;
+
+  // Trip Dialer companion card: collapse toggle + open-the-dialer tap.
+  _wireCompanionCard(slotEl);
 
   // ── Wiring Interactions ──────────────────────────────────────────────────
 
@@ -2742,9 +2887,15 @@ function mountActiveTripFull(slotEl, props) {
   // widget reads as a live mission status. Cleaned up on unmount / re-mount.
   var statusBigEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-big') : null;
   if (statusBigEl && (state === 'active' || state === 'pre-deploy')) {
+    // 1s cadence (user request): the elapsed hero must tick in lockstep with
+    // the Timer widget's clock, not lag it by up to 30s. The active reading
+    // uses the timer row's HH:MM:SS format; the pre-deploy countdown keeps
+    // the friendlier "2d 4h 12m" shape.
     var ticker = setInterval(function () {
       var nextSecs = state === 'active' ? _getElapsedSecs() : _getStartsInSecs(draft);
-      var txt = nextSecs != null ? _fmtCountdown(nextSecs) : '';
+      var txt = nextSecs != null
+        ? (state === 'active' ? _fmtClock(nextSecs) : _fmtCountdown(nextSecs))
+        : '';
       var nextBig = state === 'active'
         ? ('⏱ ' + (txt || _t('widget.activeTrip.status.liveNow', 'Live')))
         : ('⏳ ' + (txt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart')));
@@ -2765,7 +2916,7 @@ function mountActiveTripFull(slotEl, props) {
           }
         } catch (_) { /* best-effort */ }
       }
-    }, 30000);
+    }, 1000);
     slotEl.__atfCleanup = function () {
       clearInterval(ticker);
       slotEl.__atfCleanup = null;
