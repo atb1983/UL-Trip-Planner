@@ -281,6 +281,14 @@ async function runTests() {
       '.tp-btn-dismiss neutralizes the _forms.css button leak (width:auto;margin:0;box-sizing:border-box)');
     t.assert(!/\.tp-btn-dismiss\{[^}]*margin-top/.test(mjsSrc),
       '.tp-btn-dismiss carries no residual margin-top from the _forms.css leak');
+    // Same leak on the waypoint stepper's <button> pips: without the reset the
+    // leak stretched them to the full row and pushed them 25px down, so the
+    // dots dropped below the connecting line (user report: the Return pip sat
+    // "pushed downwards").
+    t.assert(/\.tp-pip\{[^}]*width:auto;margin:0;box-sizing:border-box/.test(mjsSrc),
+      '.tp-pip neutralizes the _forms.css button leak (width:auto;margin:0;box-sizing:border-box)');
+    t.assert(!/\.tp-pip\{[^}]*margin-top/.test(mjsSrc),
+      '.tp-pip carries no residual margin-top from the _forms.css leak');
   });
 
   await tester.group('card background rides the shared widget contract (normalized)', (t) => {

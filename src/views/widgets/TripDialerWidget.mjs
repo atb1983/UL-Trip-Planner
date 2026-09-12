@@ -168,7 +168,12 @@ var TP_CSS = ''
   + '.tp-pip-stepper{display:flex;align-items:center;justify-content:space-between;position:relative;padding:2px 6px}'
   + '.tp-pip-line{position:absolute;top:50%;left:12px;right:12px;height:2px;background:rgba(255,255,255,0.1);z-index:1;transform:translateY(-50%)}'
   + '.tp-pip-line-fill{height:100%;background:linear-gradient(90deg,var(--success,#10b981),var(--accent,#06b6d4));width:50%;transition:width 0.4s}'
-  + '.tp-pip{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;background:transparent;border:none;padding:0;font-family:inherit}'
+  // Neutralize the legacy unscoped _forms.css `button { width:100%; padding:20px; margin-top:10px }` /
+  // `button { margin-top:25px }` leaks (AGENTS §5.2). The stepper's pips are
+  // <button>s too, so without width:auto/margin:0 each one was stretched to the
+  // full row and pushed 25px down, dropping the dots below the connecting
+  // line (user report: the Return pip sat "pushed downwards").
+  + '.tp-pip{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;background:transparent;border:none;padding:0;font-family:inherit;width:auto;margin:0;box-sizing:border-box}'
   + '.tp-pip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}'
   + '.tp-pip-dot{width:13px;height:13px;border-radius:99px;background:#111a2e;border:2px solid var(--border-medium,rgba(255,255,255,0.2));display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:800;color:transparent;transition:all 0.2s}'
   + '.tp-pip.done .tp-pip-dot{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
