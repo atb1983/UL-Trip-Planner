@@ -266,7 +266,7 @@ import {
     + '.wt-scrub-hud .sh{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;color:var(--text-secondary,#94a3b8);}'
     + '.wt-scrub-hud .sh strong{font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);}'
     + '.wt-scrub-hud .sh-ico{font-size:14px;line-height:1;}'
-    + '.wt-scrub-hud .sh-status{flex-basis:100%;margin:4px 0 0;display:flex;justify-content:flex-end;gap:10px;}'
+    + '.wt-scrub-hud .sh-status{flex-basis:100%;margin:4px 0 0;display:flex;align-items:center;justify-content:flex-end;gap:10px;}'
     + '.wt-scrub-hud .sh-status .sh-time-strong{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:var(--font-mono,monospace);}'
     + '.card-badge{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;padding:3px 10px;border-radius:99px;white-space:nowrap;}'
     + '.card-badge.cyan{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);}'
