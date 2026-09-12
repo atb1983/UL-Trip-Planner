@@ -884,11 +884,22 @@ async function runTests() {
     // The handler routes to Preferences → API Keys. Pin both branches:
     //   - already-open dialog: scrolls to #sec-apikeys + marks nav active
     //   - no open dialog: closes + reopens via globalOpenPreferencesModal('apikeys')
-    const handlerBody = commSrc.slice(gbhIdx, gbhIdx + 4500);
+    // Slice to the handler's real end (its closing brace) instead of a magic
+    // character window: the handler is mostly comments, and a fixed window
+    // silently stopped covering the routing logic as the comments grew — the
+    // pin then failed on a source that was correct.
+    const gbhEnd = commSrc.indexOf('\n  }', gbhIdx);
+    const handlerBody = gbhEnd === -1 ? commSrc.slice(gbhIdx, gbhIdx + 9000) : commSrc.slice(gbhIdx, gbhEnd);
     t.assert(handlerBody.includes("sec-apikeys"),
       'Phase 13.7: click handler scroll-targets #sec-apikeys when the Preferences dialog is already open');
-    t.assert(handlerBody.includes("globalOpenPreferencesModal('apikeys')"),
+    // 2026-08 unified demo badge: the non-Preferences branch opens the shared
+    // DemoDataDialog first and only falls back to Preferences. The call is
+    // scoped through `w` (the parent realm when the badge lives in an iframe),
+    // so pin the call itself rather than the receiver.
+    t.assert(/globalOpenPreferencesModal\('apikeys'\)/.test(handlerBody),
       'Phase 13.7: click handler opens Preferences → API Keys when no dialog is open');
+    t.assert(handlerBody.includes('DemoDataDialog'),
+      'Phase 13.7: click handler opens the shared DemoDataDialog explainer first (widget parity)');
     t.assert(handlerBody.includes('closest(') && handlerBody.includes('.pref-root'),
       'Phase 13.7: click handler detects the already-open dialog via .closest(".pref-root")');
     // Phase 13.7 review fix — pin the bubble-prevention calls so a future
@@ -904,14 +915,25 @@ async function runTests() {
     t.assert(commSrc.includes('cursor:pointer') && !commSrc.includes('cursor:help;user-select'),
       'Phase 13.7: plugin-demo-badge CSS uses cursor:pointer (was cursor:help) — visual click affordance');
     const applyIdx = commSrc.indexOf('function applyDemoRender(pluginId');
-    // Phase 13.7 review fix — extend the slice to 3500 chars so the new
-    // comment header + .pref-tile-title target + setAttribute('onclick',
-    // getBadgeClickHandler()) call all fit inside the inspected window.
-    const applySrc = applyIdx !== -1 ? commSrc.slice(applyIdx, applyIdx + 3500) : '';
-    t.assert(applyIdx !== -1 && applySrc.includes('getBadgeClickHandler()'),
-      'Phase 13.7: applyDemoRender calls getBadgeClickHandler() on the badge — single wiring source');
-    t.assert(applyIdx !== -1 && applySrc.includes("setAttribute('onclick'"),
-      'Phase 13.7: applyDemoRender wires the handler via setAttribute("onclick", ...) — defense against CSP blocking inline onclick');
+    // Slice to the function's real end (its 4-space closing brace) so the pin
+    // cannot be defeated by a growing comment block — a magic character window
+    // silently stopped covering the badge wiring.
+    const applyEnd = commSrc.indexOf('\n    }', applyIdx);
+    const applySrc = applyIdx !== -1
+      ? commSrc.slice(applyIdx, applyEnd === -1 ? applyIdx + 6000 : applyEnd)
+      : '';
+    // 2026-08 unified demo badge: applyDemoRender binds ONE real click listener
+    // (openDemoDialog) instead of injecting an inline onclick string. The
+    // original pin guarded "single wiring source + CSP-safe", and both hold —
+    // the wiring is now asserted by presence of the shared listener and by the
+    // ABSENCE of any inline handler attribute on the badge (stronger: an inline
+    // onclick would be blocked by CSP, the exact failure the old pin feared).
+    t.assert(applyIdx !== -1 && applySrc.includes("addEventListener('click', openDemoDialog)"),
+      'Phase 13.7: applyDemoRender binds the shared click listener on the badge — single wiring source');
+    t.assert(applyIdx !== -1 && !applySrc.includes("setAttribute('onclick'"),
+      'Phase 13.7: applyDemoRender writes NO inline onclick (CSP-safe real listeners, not attribute strings)');
+    t.assert(applyIdx !== -1 && applySrc.includes("addEventListener('keydown'"),
+      'Phase 13.7: the badge is keyboard-operable (Enter/Space) alongside click');
     // The target fallback chain must include .pref-tile-title so the
     // badge can also anchor inside the Preferences dialog.
     t.assert(applyIdx !== -1 && applySrc.includes('.pref-tile-title'),

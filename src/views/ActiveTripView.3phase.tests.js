@@ -82,8 +82,18 @@ assert(triggersIdx !== -1 && popIdx !== -1 && triggersIdx < popIdx &&
   popIdx < source.indexOf('at-side-briefing-content'),
   'Triggers pop sits inside the head wrap (anchored to the button), before the briefing content');
 const railSource = fs.readFileSync(__dirname + '/../shell/chrome/RailMounts.mjs', 'utf8');
-assert(railSource.includes("DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary']") &&
-  railSource.includes("DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch']"),
+assert(railSource.includes("DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary']"),
+  'sidebar keeps exactly the mandatory journey tabs (Briefing / Active / Wrap) as primary');
+// The tool list is allowed to GROW (the Map tool joined it), so pin the
+// separation instead of an exact string: every tool id is present and no
+// journey tab leaks into the optional group.
+const railToolIds = (() => {
+  const m = railSource.match(/DEPLOYED_TOOL_TAB_IDS = \[([^\]]*)\]/);
+  if (!m) return [];
+  return m[1].split(',').map(function (s) { return s.trim().replace(/'/g, ''); }).filter(Boolean);
+})();
+assert(['gear-checklist', 'journal', 'pitch'].every(function (id) { return railToolIds.indexOf(id) !== -1; }) &&
+  !railToolIds.some(function (id) { return ['briefing', 'active', 'summary'].indexOf(id) !== -1; }),
   'sidebar separates the mandatory journey from optional Gear/Journal/Pitch tools');
 assert(!source.includes('at-journal-nudge') && !source.includes('at-wrap-audit'),
   'the legacy Journal nudge and Wrap audit blocks are removed (the Wrap hub owns the finish checklist)');
