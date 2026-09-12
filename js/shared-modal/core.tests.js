@@ -107,7 +107,11 @@ test('globalRenderSharedModal returns overlay markup with id + z-index contract'
   const html = core.globalRenderSharedModal({ id: 'smc-test', bodyHtml: '<p>hi</p>' });
   assert.match(html, /id="smc-test"/, 'overlay must carry the input id');
   assert.match(html, /class="shared-modal-overlay"/, 'overlay must carry the shared-modal-overlay class');
-  assert.match(html, /z-index: 100050/, 'z-index must be 100050 (above legacy webapp-modal 10002 + tooltips 99999)');
+  // The overlay ships the STACK BASE; applyStackZIndex raises it per stack
+  // position once mounted (100040 + stackIndex). The base still clears the
+  // legacy layers the contract cares about (webapp-modal 10002, tooltips 99999).
+  assert.match(html, /z-index: 100040;/, 'overlay carries the shared-modal stack base z-index (100040)');
+  assert.match(html, /100040 \+ stackIndex/, 'overlay documents the stack-derived z-index contract');
   assert.match(html, /<p>hi<\/p>/, 'bodyHtml must be embedded in the rendered output');
   assert.match(html, /data-state="idle"/, 'save-indicator must start in idle state');
   assert.match(html, /data-action="close-modal"/, 'must include the X close button with delegated-action attr');
@@ -269,19 +273,34 @@ test('globalRenderSharedModal with opts.panel:true omits the modal-tier z-index 
   assert.equal(html.includes('z-index: 100050'), false, 'no modal z-index constant for panels');
 });
 
+/** The overlay's class attribute only — `opts.fullscreen` also puts
+ *  "toggle-fullscreen" in the markup, so a whole-HTML substring check cannot
+ *  tell the CLASS from the capability button. */
+function overlayClassOf(html) {
+  return (/class="(shared-modal-overlay[^"]*)"/.exec(html) || [])[1] || '';
+}
+
 test('globalRenderSharedModal with opts.panel:true + fullscreen:true keeps panel class (panel wins)', () => {
   const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', panel: true, fullscreen: true });
-  assert.match(html, /class="shared-modal-overlay panel"/, 'panel class is set');
-  assert.equal(html.includes('fullscreen'), false, 'fullscreen class deferred when panel:true (panel visually wins; fullscreen is mutually exclusive semantically)');
+  const cls = overlayClassOf(html);
+  assert.equal(cls, 'shared-modal-overlay panel', 'the panel variant wins the class');
+  assert.equal(cls.includes('fullscreen'), false, 'no fullscreen class on a panel overlay (panel wins visually)');
+  // The capability is still offered: `fullscreen` opts the surface IN, while
+  // `initialFullscreen` carries the current state.
+  assert.match(html, /data-action="toggle-fullscreen"/, 'fullscreen capability still emitted inside a panel');
 });
 
-test('globalRenderSharedModal with opts.panel:false + fullscreen:true still emits fullscreen class (sanity)', () => {
-  // Sanity check that the panel branch doesn't break the existing
-  // fullscreen path. panel:false is the default; fullscreen:true
-  // emits the existing fullscreen class as documented.
+test('globalRenderSharedModal: the fullscreen class follows initialFullscreen, not the capability', () => {
+  // panel:false is the default. Requiring the CAPABILITY (fullscreen:true) must
+  // not itself paint the overlay as fullscreen — only the initial STATE does.
   const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', fullscreen: true });
-  assert.match(html, /class="shared-modal-overlay fullscreen"/, 'fullscreen class preserved when panel is omitted');
-  assert.equal(html.includes('panel'), false, 'no panel class without opts.panel');
+  const cls = overlayClassOf(html);
+  assert.equal(cls, 'shared-modal-overlay', 'no panel class without opts.panel');
+  assert.match(html, /data-action="toggle-fullscreen"/, 'the toggle button is emitted for the capability');
+  const startedFullscreen = overlayClassOf(
+    core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', fullscreen: true, initialFullscreen: true })
+  );
+  assert.equal(startedFullscreen, 'shared-modal-overlay fullscreen', 'initialFullscreen:true carries the fullscreen class');
 });
 
 test('globalShowSharedModal supports the localMount opt (mount + resolve in the local document)', () => {
