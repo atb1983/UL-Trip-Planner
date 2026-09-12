@@ -875,7 +875,12 @@
         if (zoomBar.querySelector('.map-fit-zoom-btn')) return;
         var fitBtn = L2.DomUtil.create('a', 'leaflet-control-zoom-out map-fit-zoom-btn', zoomBar);
         fitBtn.href = '#'; fitBtn.title = 'Fit all waypoints'; fitBtn.setAttribute('aria-label', 'Fit all waypoints');
-        fitBtn.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M21 3l-6 6M8 21H3v-5M3 21l6-6"/></svg></span>';
+        // Icon comes from the shared mapLeaflet definition (same shape the
+        // Saved Routes preview renders on its first waypoint) — never a
+        // second copy of the path.
+        var fitIconHtml = (window.mapLeaflet && typeof window.mapLeaflet.expandIconSvg === 'function')
+          ? window.mapLeaflet.expandIconSvg() : '';
+        fitBtn.innerHTML = '<span aria-hidden="true">' + fitIconHtml + '</span>';
         L2.DomEvent.on(fitBtn, 'click', function (e) {
           L2.DomEvent.preventDefault(e); L2.DomEvent.stopPropagation(e);
           _fitAllWaypoints();

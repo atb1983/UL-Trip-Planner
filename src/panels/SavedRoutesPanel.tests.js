@@ -1169,16 +1169,19 @@ async function runTests() {
     // (fit-to-route) glyph instead of the numbered badge, so the route start is
     // identifiable at a glance. Every other marker keeps its number, and the
     // glyph is not applied to the draw-mode or list-preview markers.
-    t.assert(/var PREVIEW_FIRST_WP_ICON =\s*'<svg viewBox="0 0 24 24"[\s\S]*?M8 21H3v-5M3 21l6-6"\/><\/svg>';/.test(mjsSrc),
-      'the expand-arrows glyph (same shape as MapView\'s fit-to-route button) is defined');
-    t.assert(/makeWaypointMarker\(\s*L, wp\.lat, wp\.lon, w \+ 1, color, isFirst \? PREVIEW_FIRST_WP_ICON : null\)/.test(mjsSrc),
+    t.assert(/function _previewFirstWpIcon\(\)[\s\S]*?window\.mapLeaflet\.expandIconSvg\(\{ stroke: '#0b0f19' \}\)/.test(mjsSrc),
+      'the preview borrows the shared mapLeaflet expand glyph (MapView\'s fit icon)');
+    t.assert(mjsSrc.indexOf('<path d="M16 3h5v5') === -1,
+      'the panel keeps NO local copy of the glyph path (single definition in mapLeaflet)');
+    t.assert(/makeWaypointMarker\([\s\S]{0,160}?isFirst \? _previewFirstWpIcon\(\) : null/.test(mjsSrc),
       'only the first waypoint (isFirst) passes the icon; the rest keep the numbered badge');
-    t.assert((mjsSrc.match(/PREVIEW_FIRST_WP_ICON/g) || []).length === 2,
-      'the glyph is declared once and used once (draw-mode markers unaffected)');
     // Ink must match the numbered badge it replaces — a currentColor stroke
     // would inherit the panel's light text and wash out on the green chip.
-    t.assert(/stroke="#0b0f19"/.test(mjsSrc),
+    t.assert(/stroke: '#0b0f19'/.test(mjsSrc),
       'the glyph is stroked in the badge ink so it reads on the coloured chip');
+    // User request: the waypoint tooltip appears on tap, never pinned.
+    t.assert(/isFirst \? \{ permanent: false, direction: 'top'/.test(mjsSrc),
+      'the first waypoint\'s label is tap/hover-only (no pinned chip over the map)');
   });
 
   return tester.report();
