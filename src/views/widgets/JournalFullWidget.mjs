@@ -2362,7 +2362,17 @@ function _jfExportTripPackPdf(state, trip) {
         var mission = _jfPackMission(state, trip);
         var gear = (mission && Array.isArray(mission.totalList) && mission.totalList.length) ? mission.totalList : null;
         var pitch = mission && mission.pitch ? mission.pitch : null;
-        opened = window.PrintExport.openTripPackPdf(mission, { journal: payload, gear: gear, pitch: pitch });
+        // Feature gating (user request): only include plugin pages for features
+        // that were enabled/shown during the active trip. Follows the same
+        // atIsPluginEnabled gate the AT deploy row / tabs use, plus the
+        // pitch-specific td_pitch_guide_shown marker.
+        var _enabled = typeof window.atIsPluginEnabled === 'function' ? window.atIsPluginEnabled : function () { return true; };
+        var jrnPayload = _enabled('journal') ? payload : null;
+        var gearPayload = _enabled('gearManager') ? gear : null;
+        var pitchShown = false;
+        try { pitchShown = typeof window.atPitchGuideShown === 'function' && !!window.atPitchGuideShown(); } catch (_) {}
+        var pitchPayload = _enabled('pitch') && pitchShown ? pitch : null;
+        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload });
       }
       if (!opened && typeof window.PrintExport.openJournalPdf === 'function') {
         opened = window.PrintExport.openJournalPdf(payload);

@@ -109,8 +109,8 @@ async function runTests() {
     t.assert(/function _jfExportTripPackPdf/.test(mjsSrc) && /_jfPackMission/.test(mjsSrc),
       'summary export builds a composed trip-pack (mission + journal + gear + pitch)');
     t.assert(mjsSrc.indexOf('window.PrintExport.openTripPackPdf') !== -1
-      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: payload, gear: gear, pitch: pitch })') !== -1,
-      'composed export passes journal + gear + pitch to the shared pack renderer');
+      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload })') !== -1,
+      'composed export passes gated journal + gear + pitch to the shared pack renderer');
     t.assert(mjsSrc.indexOf('_jfExportJournalPdf(state, trip)') !== -1 && mjsSrc.indexOf('openJournalPdf') !== -1,
       'journal-only export retained as the journal plugin\'s own PDF path');
   });
