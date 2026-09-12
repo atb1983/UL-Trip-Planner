@@ -25,6 +25,10 @@ var TD_ENV_MAX_SAMPLES = 5;
 var TD_ENV_MAX_NODES = 5;
 // Fallback pace (km/h) when a trip has no usable duration to spread ETAs over.
 var TD_ENV_DEFAULT_PACE_KMH = 4;
+// Provider forecast horizon (days). Past it a sample has no real forecast, so
+// it is counted out-of-range and the envelope falls back to seasonal normals
+// rather than extending the last known day (which would be a fabrication).
+var TD_ENV_FORECAST_HORIZON_DAYS = 16;
 // Canonical hazard thresholds. Keep in sync with TD_WT_HAZ in environment.mjs
 // and WT_HAZ in WeatherTimelineWidget.mjs (the single weather-hazard engine).
 var TD_ENV_HAZ = {
@@ -253,10 +257,108 @@ globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, t
     days: maxDay + 1,
     samples: contributed,
     outOfRange: outOfRange,
-    hazards: []
+    hazards: [],
+    // Per-sample readings are carried so a surface can RE-ANCHOR the envelope
+    // (drop the days already walked) without refetching — see
+    // tdTripEnvelopeRemaining.
+    entries: entries
   };
   env.hazards = globalThis.tdTripEnvelopeHazards({ low: lo, high: hi, wind: wind, rain: rainHi }, thresholds);
   return env;
+};
+
+/**
+ * Re-anchor an envelope to the trip's REMAINING route after a check-in.
+ * `checkins` are WaypointCheckins records (route-scoped, may carry lat/lon).
+ * The last check-in that has coordinates anchors progress: every envelope
+ * sample up to and including the nearest one is dropped, and the rest is
+ * re-aggregated. Records without coordinates leave the envelope untouched
+ * (never re-anchor on a guess). Returns the original envelope when there is
+ * nothing to re-anchor.
+ */
+globalThis.tdTripEnvelopeRemaining = function tdTripEnvelopeRemaining(env, checkins, opts) {
+  opts = opts || {};
+  if (!env || !Array.isArray(env.entries) || !env.entries.length) return env || null;
+  var list = Array.isArray(checkins) ? checkins : [];
+  var anchor = null;
+  for (var i = list.length - 1; i >= 0; i--) {
+    var c = list[i];
+    if (c && _tdEnvNum(c.lat) != null && _tdEnvNum(c.lon) != null) { anchor = c; break; }
+  }
+  if (!anchor) return env;
+  var best = -1, bestD = Infinity;
+  for (var e = 0; e < env.entries.length; e++) {
+    var n = env.entries[e];
+    if (!n || _tdEnvNum(n.lat) == null || _tdEnvNum(n.lon) == null) continue;
+    var d = _tdEnvHaversineKm(anchor.lat, anchor.lon, n.lat, n.lon);
+    if (d < bestD) { bestD = d; best = e; }
+  }
+  if (best < 0) return env;
+  var remaining = env.entries.slice(best + 1);
+  if (!remaining.length) {
+    return {
+      lo: null, hi: null, wind: null, days: env.days,
+      samples: 0, outOfRange: 0, hazards: [], entries: [],
+      basis: 'complete', reanchored: true, dropped: env.entries.length
+    };
+  }
+  var re = globalThis.tdTripEnvelopeAggregate(remaining, opts.thresholds);
+  re.reanchored = true;
+  re.dropped = best + 1;
+  // Keep an explicit non-forecast basis (normals / mixed) from the source; a
+  // plain forecast recomputes from whether the remaining samples are in range.
+  if (env.basis === 'normals') re.basis = (re.outOfRange === remaining.length) ? 'normals' : 'mixed';
+  else re.basis = (re.outOfRange > 0) ? 'mixed' : 'forecast';
+  return re;
+};
+
+/**
+ * Seasonal (climate) normals over the trip's own days — the honest answer for
+ * a trip whose window is past the forecast horizon. Uses the SAME
+ * deterministic formula the Conditions card already falls back to
+ * (tdEnvWindowAggregate) so normals never disagree with the rest of the card.
+ * Explicitly NOT a forecast: basis 'normals', no hazards, no real readings.
+ */
+globalThis.tdTripEnvelopeSeasonalNormals = function tdTripEnvelopeSeasonalNormals(state, samples) {
+  if (!state || !Array.isArray(samples) || !samples.length) return null;
+  var start = new Date(state.startDate || Date.now());
+  if (isNaN(start.getTime())) start = new Date();
+  var total = samples[samples.length - 1].distKm || 0;
+  var days = Math.max(1, Math.ceil(
+    (typeof state.durationDays === 'number' && state.durationDays > 0) ? state.durationDays : 1));
+  var lo = Infinity, hi = -Infinity;
+  for (var i = 0; i < samples.length; i++) {
+    var dayIndex = globalThis.tdTripEnvelopeEtaDay(state, samples[i].distKm, total);
+    var day = new Date(start.getTime() + dayIndex * 86400000);
+    var d0 = new Date(day.getFullYear(), 0, 0);
+    var doy = Math.floor((day - d0) / 86400000);
+    var season = Math.sin((doy - 80) / 365 * 2 * Math.PI);
+    var avg = Math.round(8 + season * 10);
+    lo = Math.min(lo, avg - 8);
+    hi = Math.max(hi, avg + 5);
+  }
+  if (!isFinite(lo) || !isFinite(hi)) return null;
+  return {
+    lo: lo, hi: hi,
+    wind: null, windLo: null, windHi: null,
+    rainLo: null, rainHi: null, humLo: null, humHi: null,
+    days: days, samples: 0, outOfRange: samples.length,
+    hazards: [], basis: 'normals'
+  };
+};
+
+/**
+ * Decide which envelope a surface should show, and label its basis:
+ *   'forecast' — every sample had a real reading.
+ *   'mixed'    — some in range, some past the horizon (real figures + note).
+ *   'normals'  — nothing in range; seasonal normals only (never fabricated).
+ */
+globalThis.tdTripEnvelopeResolve = function tdTripEnvelopeResolve(forecastEnv, normalsEnv) {
+  if (forecastEnv && forecastEnv.samples > 0) {
+    forecastEnv.basis = (forecastEnv.outOfRange > 0) ? 'mixed' : 'forecast';
+    return forecastEnv;
+  }
+  return normalsEnv || null;
 };
 
 /**
@@ -278,10 +380,19 @@ globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
       label: t('designer.env.envelope.haz.' + h.key, labels[h.key] || h.key)
     };
   });
+  var basis = env.basis || 'forecast';
+  var basisFallback = {
+    forecast: 'Forecast', mixed: 'Forecast + normals',
+    normals: 'Seasonal normals', complete: 'Trip complete'
+  };
   return {
     tempText: tempText,
     windText: windText,
     hazards: hazards,
+    basis: basis,
+    basisLabel: t('designer.env.envelope.basis.' + basis, basisFallback[basis] || basisFallback.forecast),
+    reanchored: env.reanchored === true,
+    reanchoredLabel: t('designer.env.envelope.reanchored', 'remaining route'),
     daysText: t('designer.env.envelope.days', '{n}-day trip').replace('{n}', String(env.days || 1)),
     outOfRange: env.outOfRange || 0,
     samples: env.samples || 0

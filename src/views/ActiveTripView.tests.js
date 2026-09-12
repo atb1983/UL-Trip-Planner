@@ -1538,6 +1538,49 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   tester.assertEq(chips2['duration']._txt, 'Day Trip · 1d', 'duration chip still hydrates from remaining draft fields (with type)');
 });
 
+// ─── Group 4-C: trip weather envelope chip ─────────────────────────────
+// The Active Trip overview surfaces the WHOLE-trip weather from the deployed
+// handoff, re-anchored to the remaining route from the check-ins
+// (docs/trip-weather-envelope.md). The envelope helpers live in the Trip
+// Designer bundle, so this test stubs that seam and pins the AT WIRING (draft
+// read → re-anchor call → format → hide when absent); the helpers themselves
+// are covered in the designer suite.
+tester.group('Group 4-C — trip weather envelope chip reads the handoff and re-anchors on check-in', function () {
+  const sw = makeDefaultSandboxWindow();
+  const env = {
+    lo: 2, hi: 22, wind: 55, days: 3, samples: 3, outOfRange: 0, basis: 'forecast',
+    hazards: [{ key: 'wind', level: 'severe', value: 55, icon: '💨' }],
+    entries: [
+      { lat: 54.45, lon: -3.05, dayIndex: 0, reading: { low: 2, high: 10, wind: 20, rain: 5 } },
+      { lat: 54.50, lon: -3.07, dayIndex: 1, reading: { low: 12, high: 22, wind: 30, rain: 40 } },
+      { lat: 54.60, lon: -3.05, dayIndex: 2, reading: { low: 8, high: 18, wind: 55, rain: 10 } },
+    ],
+  };
+  sw.tdTripEnvelopeSummary = function (e) {
+    return {
+      tempText: e.lo + '–' + e.hi + '°C',
+      windText: (e.wind != null ? e.wind : '—') + ' km/h',
+      hazards: (e.hazards || []).map(function (h) { return { icon: h.icon, label: h.key }; }),
+      basis: e.basis || 'forecast',
+      basisLabel: 'Forecast',
+      reanchored: e.reanchored === true,
+      reanchoredLabel: 'remaining route',
+    };
+  };
+  sw.tdTripEnvelopeRemaining = function (e, checkins) {
+    if (!checkins || !checkins.length) return e;
+    return Object.assign({}, e, { lo: 8, hi: 18, wind: 55, reanchored: true });
+  };
+  sw.WaypointCheckins = { loadCheckins: function () { return [{ wpId: 'r-1', lat: 54.5, lon: -3.07, timestamp: 1 }]; } };
+  const sandbox = runOrchestratorInSandbox(sw);
+  const w = sandbox.window;
+  const full = w.atTripEnvelopeChipText({ routeId: 'r', tripEnvelope: env });
+  tester.assert(full.indexOf('8–18°C') !== -1, 'envelope chip: re-anchored range (got "' + full + '")');
+  tester.assert(full.indexOf('remaining route') !== -1, 'envelope chip: notes the remaining route');
+  tester.assert(full.indexOf('💨') !== -1, 'envelope chip: carries the hazard icon');
+  tester.assertEq(w.atTripEnvelopeChipText({}), '', 'envelope chip: no envelope → empty (badge hidden)');
+});
+
 // ─── Group 5: atHydrateHeaderFromDraft handles missing draft gracefully ─────
 
 tester.group('Group 5 — atHydrateHeaderFromDraft handles missing/malformed draft without crashing', function () {

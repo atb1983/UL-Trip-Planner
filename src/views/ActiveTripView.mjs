@@ -905,6 +905,12 @@ var AT_HERO_TEMPLATE = `
          user request: two badges must not share the same icon). -->
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+    <!-- Trip weather envelope chip (docs/trip-weather-envelope.md): the WHOLE
+         trip's weather from the deployed handoff — coldest→warmest, peak wind,
+         hazards. Re-anchored to the remaining route as the user checks in.
+         Hidden when the handoff carries no envelope. 🌤️ keeps the row
+         icon-unique. Hydrated by atTripEnvelopeChipText. -->
+    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">🌤️</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the SAME
          read as the sc-gear tool chip (Review gear first when nothing is
@@ -9565,6 +9571,43 @@ function globalActiveTripOnModeChange(mode) {
 
 // ─── Trip-designer draft hydration (unchanged from P4.1) ─────────────────────
 
+// Trip weather envelope → the hero's whole-trip weather chip
+// (docs/trip-weather-envelope.md). Reads the envelope persisted in the
+// deployed handoff, RE-ANCHORS it to the trip's remaining route from the
+// route-scoped check-ins (the same routeKey the WaypointCheckIn widget and
+// ActiveTripFullWidget use), and renders a compact label. Returns '' (chip
+// hidden) when the handoff has no envelope, or no envelope helper loaded.
+function atTripEnvelopeChipText(draft) {
+  if (!draft || !draft.tripEnvelope) return '';
+  var env = draft.tripEnvelope;
+  try {
+    if (typeof window !== 'undefined' && window.WaypointCheckins && window.localStorage
+        && typeof window.tdTripEnvelopeRemaining === 'function') {
+      var routeKey = draft.routeId ? String(draft.routeId) : 'default';
+      var checkins = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey);
+      env = window.tdTripEnvelopeRemaining(env, checkins) || env;
+    }
+  } catch (_) { /* best-effort — fall back to the full-trip envelope */ }
+  var label = '';
+  if (typeof window !== 'undefined' && typeof window.tdTripEnvelopeSummary === 'function') {
+    try {
+      var sum = window.tdTripEnvelopeSummary(env);
+      if (sum) {
+        label = sum.tempText + ' · 💨' + sum.windText;
+        var hz = (sum.hazards || []).map(function (h) { return h.icon; }).join('');
+        if (hz) label += ' · ' + hz;
+        if (sum.reanchored) label += ' · ' + sum.reanchoredLabel;
+        else if (sum.basis !== 'forecast') label += ' · ' + sum.basisLabel;
+      }
+    } catch (_) { /* fall through to the minimal format below */ }
+  }
+  if (!label && env && env.lo != null && env.hi != null) {
+    label = Math.round(env.lo) + '–' + Math.round(env.hi) + '°C';
+    if (env.wind != null) label += ' · 💨' + Math.round(env.wind) + ' km/h';
+  }
+  return label;
+}
+
 function atHydrateHeaderFromDraft(canvas) {
   if (!canvas) return;
   let draft = null;
@@ -9705,6 +9748,14 @@ function atHydrateHeaderFromDraft(canvas) {
   // draft.ascent, so the badge renders instead of staying permanently hidden.
   atHydrateHeroStat(canvas, 'elevation', draft && typeof draft.ascent === 'number' && draft.ascent > 0
     ? String(Math.round(draft.ascent)) + ' m' : '');
+  // Trip weather envelope chip — the whole trip's weather, re-anchored to the
+  // remaining route from the check-ins (docs/trip-weather-envelope.md).
+  var atEnvText = atTripEnvelopeChipText(draft);
+  atHydrateHeroStat(canvas, 'envelope', atEnvText);
+  try {
+    var atEnvChip = canvas.querySelector('.ha-stat[data-stat="envelope"]');
+    if (atEnvChip && atEnvText && atEnvChip.setAttribute) atEnvChip.setAttribute('title', atEnvText);
+  } catch (_) { /* badge may be missing in test stubs */ }
   // Mockup v2 BPW chip: base pack weight from the REAL pack (see
   // atHydrateHeroBpw) — hidden when nothing is packed, green (UL) when
   // under the 4.5 kg target.
@@ -13696,6 +13747,8 @@ if (typeof window !== 'undefined') {
   window.atHydrateBriefingNotes = atHydrateBriefingNotes;
   window.atRenderBriefingNotesInto = atRenderBriefingNotesInto;
   window.atHydrateHeroStat = atHydrateHeroStat;
+  // Trip weather envelope chip helper — exported for tests.
+  window.atTripEnvelopeChipText = atTripEnvelopeChipText;
   window.atSyncChipPairs = atSyncChipPairs;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;
   window.atHydrateHeroJournaled = atHydrateHeroJournaled;
