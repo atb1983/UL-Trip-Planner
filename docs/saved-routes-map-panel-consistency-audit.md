@@ -4,7 +4,9 @@
 **Branch audited:** `polishing`
 **Type:** read-only consistency/feature audit (source trace + test runs)
 **Environment caveat:** Windows `core.autocrlf=true` checkout. The repo stores LF; local working copies are CRLF, and `public/` is generated build output (gitignored) that can lag `src/`.
-**Revision:** v3 (same date) — §1–§10 cover the panels/cards/widgets; **§11–§17 add the My Location widget key-requirement trace and the trip router audit (F18–F27)**. Issue status: F1–F17 are implemented in the stacked fix PRs #21 / #22 / #23 (unmerged at the time of writing); F12 and F18–F27 remain open.
+**Revision:** v3 (same date) — §1–§10 cover the panels/cards/widgets; **§11–§17 add the My Location widget key-requirement trace and the trip router audit (F18–F27)**. Issue status: F1–F17 are implemented in the stacked fix PRs #21 / #22 / #23 and F18–F27 in #24 (all unmerged at the time of writing); F12 remains open.
+
+**Implemented in #24 (`fix/route-consistency-map`).** Every F18–F27 finding above is fixed in that PR: the `map` plugin key is now `optional` (no demo badge, no `⚠️ Configure key`, no "key required" copy for the keyless surfaces); `js/map-router.mjs` owns one key probe / coordinate cap / profile map / missing-key policy / error taxonomy / stale-response guard for both routers; the 50-coordinate cap is named in the UI and elevation requests are chunked; MapPanel stamps route requests; the Active Trip Route Map inspector reads the real `durationDays` draft + the canonical route assembler; and the My Location card's unused keyed Unsplash lookup is gone. F12 (map-panel duration precision, Low) is the only open finding.
 
 ---
 
