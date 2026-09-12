@@ -166,6 +166,13 @@
   }
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
+  // F3: canonical NUMERIC route stats (km / metres / seconds) as last written
+  // by the stats renderer. _displayedRouteStats used to re-parse the on-screen
+  // strings, which are unit-formatted (miles/feet under the Imperial
+  // preference) — saving an Imperial route therefore persisted miles as km and
+  // feet as metres. These fields are the persistence/export source of truth;
+  // the DOM text is display only.
+  var _lastNumericStats = null;  // { distance:km, ascent:m, duration:sec } | null
   // Auto-fetch guard for per-waypoint elevation (user request: freshly
   // dropped waypoints should show a profile without waiting for Calculate
   // Route). In-flight flag prevents duplicate requests; failedAt backs off
@@ -2193,6 +2200,17 @@
     // _currentRouteForExport (what the export dialog summarizes), so both
     // agree with the on-screen numbers.
     function _displayedRouteStats() {
+      // F3: prefer the canonical numeric stats the renderer recorded. The
+      // string parse below remains only as a legacy fallback for state that
+      // predates the first render; those strings are unit-formatted, so they
+      // must never be the persistence source.
+      if (_lastNumericStats) {
+        return {
+          distance: _lastNumericStats.distance,
+          ascent: _lastNumericStats.ascent,
+          duration: _lastNumericStats.duration
+        };
+      }
       if (!slotEl) return { distance: 0, ascent: 0, duration: 0 };
       var distEl = slotEl.querySelector('#mp-stat-dist');
       var elevEl = slotEl.querySelector('#mp-stat-elev');
@@ -3620,9 +3638,13 @@
     if (!_slotEl) return;
     var summary = feature.properties && feature.properties.summary;
     if (!summary) return;
-    var km = (summary.distance / 1000).toFixed(1);
-    var durStr = _fmtDuration(Math.round(summary.duration || 0));
+    var kmNum = summary.distance / 1000;
+    var durSec = Math.round(summary.duration || 0);
+    var km = kmNum.toFixed(1);
+    var durStr = _fmtDuration(durSec);
     var elevGain = Math.round(summary.ascent || _computeAscentFromCoords(feature) || 0);
+    // F3: record the canonical numbers (km / m / sec) — what a save/export uses.
+    _lastNumericStats = { distance: kmNum, ascent: elevGain, duration: durSec };
     var distEl = _slotEl.querySelector('#mp-stat-dist');
     var elevEl = _slotEl.querySelector('#mp-stat-elev');
     var durEl = _slotEl.querySelector('#mp-stat-dur');
@@ -3736,6 +3758,7 @@
       // Hide route details when stats reset
       _routeFeature = null;
       _routeElevCoords = null;
+      _lastNumericStats = null;
       _renderRouteDetails();
       _hideTransportBadge();
       return;
@@ -3753,9 +3776,14 @@
     var savedStats = _savedRouteStats();
     if (savedStats) {
       if (calcBtn) calcBtn.classList.add('has-route');
-      var sDist = _fmtUnitDist(parseFloat(savedStats.distance));
-      var sAscent = '+' + _fmtUnitElev(Math.round(parseFloat(savedStats.ascent) || 0));
-      var sDur = _fmtDuration(Math.round(parseFloat(savedStats.duration) || 0));
+      var sDistNum = parseFloat(savedStats.distance) || 0;
+      var sAscentNum = Math.round(parseFloat(savedStats.ascent) || 0);
+      var sDurNum = Math.round(parseFloat(savedStats.duration) || 0);
+      // F3: the stored route IS the canonical source here (already metric).
+      _lastNumericStats = { distance: sDistNum, ascent: sAscentNum, duration: sDurNum };
+      var sDist = _fmtUnitDist(sDistNum);
+      var sAscent = '+' + _fmtUnitElev(sAscentNum);
+      var sDur = _fmtDuration(sDurNum);
       if (distEl) distEl.textContent = sDist;
       if (elevEl) elevEl.textContent = sAscent;
       if (durEl) durEl.textContent = '~' + sDur;
@@ -3776,7 +3804,8 @@
     // downhill shape is reflected, not just straight-line distance.
     var hasRealElev = false;
     var estAscent = Math.round(totalDist * 25);  // fallback stays flat
-    var estDur = _fmtDuration(Math.round((totalDist / 4.5) * 60 * 60));
+    var estDurSec = Math.round((totalDist / 4.5) * 60 * 60);
+    var estDur = _fmtDuration(estDurSec);
     var elevPts = _waypointElevPts(wps);
     if (elevPts.length >= 2) {
       var ascent = 0;
@@ -3795,10 +3824,16 @@
           && typeof window.PaceEngine.timeAtDistance === 'function') {
         try {
           var _ec = window.PaceEngine.timeAtDistance(elevPts, totalDist, totalDist, WALK_SPEED_KPH);
-          if (_ec && isFinite(_ec.hours)) estDur = _fmtDuration(Math.round(_ec.hours * 60 * 60));
+          if (_ec && isFinite(_ec.hours)) {
+            estDurSec = Math.round(_ec.hours * 60 * 60);
+            estDur = _fmtDuration(estDurSec);
+          }
         } catch (_) { /* keep the flat estimate */ }
       }
     }
+    // F3: record the estimate's canonical numbers (km / m / sec). The strings
+    // below are display only and must never be parsed back into the record.
+    _lastNumericStats = { distance: totalDist, ascent: estAscent, duration: estDurSec };
     var distStr = totalDist < 1 ? (Math.round(totalDist * 1000) + ' m') : (totalDist.toFixed(0) + ' km');
     var ascentStr = (hasRealElev ? '+' : '+~') + estAscent.toLocaleString() + ' m';
     if (calcBtn) calcBtn.classList.add('has-route');

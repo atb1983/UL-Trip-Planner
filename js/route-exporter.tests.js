@@ -132,9 +132,12 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(src), 'no import statements (classic module script)');
     t.assert(!/^\s*export\s+/m.test(src), 'no export statements (uses window attach)');
     t.assert(/window\.RouteExporter\s*=/.test(src), 'window.RouteExporter attached');
-    t.assert(/var RouteExporter = \{ start: start \}/.test(src), 'exposes RouteExporter.start');
+    t.assert(/var RouteExporter = \{\s*start: start,/.test(src), 'exposes RouteExporter.start');
     t.assert(/function start\(route, opts\)/.test(src), 'start(route, opts) entry exists');
-    t.assert(/RouteExporter = \{ start: start \}/.test(src), 'module export object contains start');
+    t.assert(/RouteExporter = \{[\s\S]{0,200}?start: start,/.test(src), 'module export object contains start');
+    t.assert(/buildGpxDocument: buildGpxDocument/.test(src)
+      && /buildKmlDocument: buildKmlDocument/.test(src),
+      'pure document builders are exposed for the round-trip contract');
     // Share section removed (user request): no share markup, native-share
     // binding, share-body builder, or navigator.share flow may remain.
     t.assert(!/sr-export-share|data-share-action|wa\.me|mailto|_shareBody|_doNativeShare|navigator\.share/.test(src),
@@ -171,6 +174,65 @@ async function runTests() {
     t.assert(/sr-export-stat-ico\" aria-hidden=\"true\"/.test(src)
       && (src.match(/ico: '/g) || []).length >= 6,
       'every export summary stat carries an aria-hidden icon');
+  });
+
+  await tester.group('RouteExporter: exports the REAL geometry + elevation (F1)', (t) => {
+    // A route whose saved waypoints are just the two ends but whose ORS
+    // geometry has four vertices with elevation. The export must carry the
+    // geometry (not a 2-point polyline) and keep the elevation, so export →
+    // import round-trips the route the user actually sees.
+    const kmlRoute = {
+      name: 'Ridge Traverse', activity: 'hiking',
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin', elev: 300 },
+        { lat: 40.1, lon: -3.1, name: 'End', type: 'dest', elev: 380 }
+      ],
+      routeFeature: { geometry: { coordinates: [
+        [-3.0, 40.0, 300],
+        [-3.04, 40.04, 340],
+        [-3.08, 40.08, 360],
+        [-3.1, 40.1, 380]
+      ] } }
+    };
+    const captured = [];
+    const { exporter } = loadExporter({
+      mapLeaflet: {
+        buildGpx: (opts) => { captured.push(opts); return '<gpx/>'; },
+        downloadTextFile: () => {}
+      }
+    });
+    const gpx = exporter.buildGpxDocument(kmlRoute);
+    t.assert(gpx === '<gpx/>', 'GPX document is produced through the shared builder');
+    const opts = captured[0] || {};
+    t.assert(Array.isArray(opts.track) && opts.track.length === 4,
+      'GPX export passes the full geometry as the track (4 vertices, not 2 waypoints)');
+    t.assert(opts.track[1].elev === 340, 'track keeps per-vertex elevation');
+    const named = (opts.track || []).filter((p) => p.name);
+    t.assert(named.length === 2 && named[0].name === 'Start' && named[1].name === 'End',
+      'stop names are stamped onto the nearest track vertices');
+
+    const kml = exporter.buildKmlDocument(kmlRoute);
+    t.assert(/<LineString>/.test(kml)
+      && (kml.match(/^ {10}-\d/gm) || []).length === 4,
+      'KML LineString carries every geometry vertex');
+    t.assert(/-3\.040000,40\.040000,340\.0/.test(kml), 'KML keeps per-vertex altitude');
+    t.assert(!/<Point>/.test(kml),
+      'KML emits no duplicate Point placemarks (no doubled route on re-import)');
+    t.assert(/<altitudeMode>absolute<\/altitudeMode>/.test(kml),
+      'absolute altitude mode when elevation exists');
+
+    // Waypoints-only route (no ORS geometry) → falls back to the waypoints,
+    // and a flat route uses clampToGround (never a fabricated sea-level line).
+    const flat = { name: 'Flat', waypoints: [
+      { lat: 1, lon: 2 }, { lat: 2, lon: 3 }
+    ] };
+    const flatKml = exporter.buildKmlDocument(flat);
+    t.assert(/<altitudeMode>clampToGround<\/altitudeMode>/.test(flatKml),
+      'no elevation → clampToGround');
+    t.assert(!/\d+\.\d+,\d+\.\d+,\d/.test(flatKml.replace(/.[\s\S]*<coordinates>/, '')),
+      'no altitude column when nothing is known');
+    t.assert(exporter._routeTrack(flat).length === 2,
+      'waypoint fallback still yields a track');
   });
 
   await tester.group('RouteExporter: guarded entry (no route → nothing crashes)', (t) => {

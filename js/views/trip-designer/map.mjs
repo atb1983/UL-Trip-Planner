@@ -93,7 +93,7 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   var stops = Math.max(0, wps.length - 2);
   var name = String(route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route'));
   var dist = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
-  var dur = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  var dur = (typeof route.duration === 'number' && route.duration > 0) ? tdFormatRouteDuration(route.duration) : '—';
   var escId = tdEscapeHtml(String(route.id || ''));
   var escName = tdEscapeHtml(name);
   return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
@@ -630,7 +630,7 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   var wps = route.waypoints || [];
   var stops = Math.max(0, wps.length - 2);
   var distTxt = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
-  var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  var durTxt = (typeof route.duration === 'number' && route.duration > 0) ? tdFormatRouteDuration(route.duration) : '—';
   var startLabel = wps.length ? tdRouteWaypointLabel(wps[0]) : '';
   var endLabel = wps.length >= 2 ? tdRouteWaypointLabel(wps[wps.length - 1]) : '';
   var set = function (root, sel, txt) {

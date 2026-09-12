@@ -1260,6 +1260,34 @@ function run() {
         'no-icon variant keeps the numbered badge (no point-type emoji)');
     })();
 
+    // ── F1: GPX export carries real geometry + elevation (round trip) ──
+    (function () {
+      const mlx = loadMapLeafletV2().mapLeaflet;
+      const gpxSb = { module: { exports: {} }, console: { log() {}, warn() {}, error() {} } };
+      vm.createContext(gpxSb);
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'gpx.mjs'), 'utf8'), gpxSb);
+      const GpxParser = gpxSb.module.exports;
+      const track = [
+        { lat: 40.0, lon: -3.0, elev: 300 },
+        { lat: 40.05, lon: -3.05, elev: 420 },
+        { lat: 40.1, lon: -3.1, elev: 510 },
+      ];
+      const gpx = mlx.buildGpx({ name: 'Loop', waypoints: [], track: track });
+      t.assert(!!gpx && (gpx.match(/<trkpt/g) || []).length === 3,
+        'buildGpx emits one <trkpt> per track vertex (F1)');
+      t.assert(/<ele>420\.0<\/ele>/.test(gpx), 'buildGpx emits per-vertex <ele>');
+      const parsed = GpxParser.parse(gpx);
+      t.assert(parsed.waypoints.length === 3,
+        'export → import round trip preserves the geometry vertex count');
+      t.assert(parsed.waypoints[1].elev === 420 && parsed.waypoints[2].elev === 510,
+        'round trip preserves per-vertex elevation');
+      t.assert(parsed.waypoints[0].lat === 40.0 && parsed.waypoints[0].lon === -3.0,
+        'round trip preserves coordinates');
+      const legacy = mlx.buildGpx({ name: 'Legacy', waypoints: [{ lat: 1, lon: 2, name: 'A' }] });
+      t.assert((legacy.match(/<trkpt/g) || []).length === 1,
+        'buildGpx without a track still exports the waypoints');
+    })();
+
     if (!t.report()) process.exit(1);
   })();
 }

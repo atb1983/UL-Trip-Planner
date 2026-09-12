@@ -43,6 +43,26 @@ globalThis.tdFormatDuration = function tdFormatDuration(days) {
   return days + 'd';
 };
 
+// Route durations are stored in SECONDS (the td_saved_routes contract — see
+// TripRouteWidget "route.duration is stored in SECONDS"), while
+// tdFormatDuration above formats a TRIP length in DAYS. They are different
+// quantities: feeding route.duration to the days formatter rendered a 90-min
+// route as "5400d". This is the route-side formatter — it delegates to the
+// shared RouteUiHelpers.fmtDuration (the same source the Saved Routes panel,
+// the exporter and the AT Trip Route widget use) with a local fallback so the
+// designer stays self-contained before that bridge boots.
+globalThis.tdFormatRouteDuration = function tdFormatRouteDuration(totalSec) {
+  if (typeof totalSec !== 'number' || !isFinite(totalSec) || totalSec <= 0) return '';
+  if (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.fmtDuration === 'function') {
+    return window.RouteUiHelpers.fmtDuration(totalSec);
+  }
+  var mins = Math.round(totalSec / 60);
+  if (mins < 60) return mins + 'm';
+  var hrs = Math.floor(mins / 60), rem = mins % 60;
+  return rem ? hrs + 'h ' + rem + 'm' : hrs + 'h';
+};
+
 globalThis.tdFormatLocation = function tdFormatLocation(value, fallback) {
   if (!value) return fallback || '';
   var s = String(value).trim();

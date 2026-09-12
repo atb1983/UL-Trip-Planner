@@ -35,9 +35,9 @@
    * Parse KML text (or KMZ whose inner content is KML/XML) into a waypoint
    * list. Pure function over a string; throws on malformed XML.
    *
-   * @param {string} text  raw file text (KMZ → the decompressed KML, which is
-   *                       itself XML; callers that get a zipped KMZ should
-   *                       decompress first and pass the inner KML string)
+   * @param {string} text  raw file text. For a zipped .kmz, pass the inner KML
+   *                       string — RouteImporter unzips it first (see
+   *                       RouteImporter.unzipKmz) and hands the KML here.
    * @param {object} [opts] { limit } max waypoints
    * @returns {{ waypoints: Array<{lat,lon,name,type}>, truncatedTo?: number }}
    */
