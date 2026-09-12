@@ -9669,7 +9669,10 @@ function atHydrateHeaderFromDraft(canvas) {
   // canonical chip row (TripSummaryChips) — never duplicated here.
   atHydrateHeroStat(canvas, 'distance', draft && typeof draft.distance === 'number' && draft.distance > 0
     ? String(draft.distance) + ' km' : '');
-  atHydrateHeroStat(canvas, 'elevation', ''); // no draft field today — hidden until route data lands
+  // Elevation: the designer now stores the loaded route's ascent as
+  // draft.ascent, so the badge renders instead of staying permanently hidden.
+  atHydrateHeroStat(canvas, 'elevation', draft && typeof draft.ascent === 'number' && draft.ascent > 0
+    ? String(Math.round(draft.ascent)) + ' m' : '');
   // Mockup v2 BPW chip: base pack weight from the REAL pack (see
   // atHydrateHeroBpw) — hidden when nothing is packed, green (UL) when
   // under the 4.5 kg target.

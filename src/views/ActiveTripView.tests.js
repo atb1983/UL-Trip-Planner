@@ -1373,6 +1373,9 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
     startDate: '2026-08-14T06:00',
     durationDays: 2,
     distance: 21,
+    // Total ascent from a loaded route — the designer now stores it, so the
+    // hero elevation badge has a field to read.
+    ascent: 640,
     forecastSource: 'live',
   }));
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
@@ -1471,7 +1474,8 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   // AT-only extras keep the ha-stat contract.
   tester.assertEq(pills['distance']._vl, '21 km', 'distance badge shows 21 km from draft');
   tester.assert(pills['distance']._hidden === false, 'distance badge visible when distance > 0');
-  tester.assert(pills['elevation']._hidden === true, 'elevation badge stays hidden (no draft field today)');
+  tester.assertEq(pills['elevation']._vl, '640 m', 'elevation badge shows the draft ascent');
+  tester.assert(pills['elevation']._hidden === false, 'elevation badge visible when draft.ascent > 0');
   // No distance in the draft → badge stays hidden; canonical chips still
   // hydrate from the remaining draft fields.
   const sandboxWindow2 = makeDefaultSandboxWindow();
@@ -1530,6 +1534,7 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   };
   sandbox2.window.atHydrateHeaderFromDraft(canvas2);
   tester.assert(pills2['distance']._hidden === true, 'no distance in draft → badge stays hidden');
+  tester.assert(pills2['elevation']._hidden === true, 'no ascent in draft → elevation badge stays hidden');
   tester.assertEq(chips2['duration']._txt, 'Day Trip · 1d', 'duration chip still hydrates from remaining draft fields (with type)');
 });
 

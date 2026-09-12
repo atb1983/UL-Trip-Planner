@@ -35,11 +35,13 @@ const ROUTE = {
   distance: 12.4,
   duration: 12600, // seconds → "3h 30m"
   ascent: 640,
+  // `elev` is the canonical per-waypoint elevation key (MapPanel stores it
+  // there); it backs the trip's start/end elevation labels.
   waypoints: [
-    { lat: 54.45, lon: -3.05, name: 'Trailhead' },
-    { lat: 54.47, lon: -3.08, name: 'Beck Head', pointType: 'water' },
-    { lat: 54.49, lon: -3.11, name: 'Summit Cairn', pointType: 'summit' },
-    { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'camp' },
+    { lat: 54.45, lon: -3.05, name: 'Trailhead', elev: 120 },
+    { lat: 54.47, lon: -3.08, name: 'Beck Head', pointType: 'water', elev: 210 },
+    { lat: 54.49, lon: -3.11, name: 'Summit Cairn', pointType: 'summit', elev: 780 },
+    { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'camp', elev: 340 },
   ],
   routeFeature: {
     type: 'Feature',
@@ -81,6 +83,13 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
           tripNameAuto: st.tripNameAuto,
           routeId: st.routeId,
           destinations: (st.destinations || []).slice(),
+          originLat: st.originLat,
+          originLon: st.originLon,
+          destinationLat: st.destinationLat,
+          destinationLon: st.destinationLon,
+          ascent: st.ascent,
+          startElev: st.startElev,
+          endElev: st.endElev,
         },
         tripNameInput: (() => {
           const el = canvas.querySelector('#td-trip-name');
@@ -148,6 +157,17 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     expect(applied.chip.meta).toContain('3h 30m');
     expect(applied.chip.meta).not.toContain('12600d');
     expect(applied.chip.ascent).toBe('640 m');
+    // Location COORDINATES come from the route's own waypoints, not the
+    // home-location prefill — the labels and the coords must name the same
+    // place, or every downstream surface that reads lat/lon points elsewhere.
+    expect(applied.state.originLat).toBe(54.45);
+    expect(applied.state.originLon).toBe(-3.05);
+    expect(applied.state.destinationLat).toBe(54.52);
+    expect(applied.state.destinationLon).toBe(-3.07);
+    // Elevation travels with the route: total ascent + end-point elevations.
+    expect(applied.state.ascent).toBe(640);
+    expect(applied.state.startElev).toBe(120);
+    expect(applied.state.endElev).toBe(340);
     // Waypoint badge counts the waypoints by their type.
     expect(applied.chip.waypoints).toContain('4 waypoints');
     expect(applied.chip.waypoints).toContain('💧1');
@@ -175,6 +195,10 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     expect(cleared.state.tripNameAuto).toBe(before.state.tripNameAuto);
     expect(cleared.state.routeId).toBe('');
     expect(cleared.state.destinations).toEqual([]);
+    // The route's coords + elevation go with it.
+    expect(cleared.state.originLat).toBe(null);
+    expect(cleared.state.destinationLat).toBe(null);
+    expect(cleared.state.ascent).toBe(before.state.ascent);
     expect(cleared.distancePill).toBe('No distance set');
     expect(cleared.activityChecked).toBe(before.activityChecked);
     expect(cleared.chip.hidden).toBe(true);
@@ -184,5 +208,46 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     // shows its optional placeholder again, never the removed route's end point.
     expect(cleared.summary.destination).toEqual({ complete: false, text: 'Optional' });
     expect(cleared.summary.origin.text).toBe('Pending');
+  });
+
+  test('carries the route coordinates and elevation into the deployed-trip handoff', async ({ page }) => {
+    await page.evaluate((route) => {
+      window.tdApplyRoute(document.getElementById('shell-canvas'), route);
+    }, ROUTE);
+    await page.waitForTimeout(300);
+
+    // Fill only what the route does not own (the Create CTA stays disabled
+    // otherwise), then deploy for real through the sticky bar button.
+    await page.evaluate(() => {
+      const st = window.tdGetState();
+      st.crew = '2';
+      st.durationDays = 2;
+      st.startDate = '2026-09-21T08:00:00.000Z';
+      if (typeof window.tdRefreshCompletion === 'function') {
+        window.tdRefreshCompletion(document.getElementById('shell-canvas'), st);
+      }
+    });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      const btn = document.getElementById('td-btn-deploy-sticky') || document.getElementById('td-btn-create');
+      if (btn) btn.click();
+    });
+    await page.waitForTimeout(1500);
+
+    // The stored handoff is what ActiveTripView builds the trip from: the
+    // route's coords and elevation must be in it, not just in live state.
+    const draft = await page.evaluate(() => {
+      try { return JSON.parse(localStorage.getItem('td_shell_designer_draft') || 'null'); } catch (_) { return null; }
+    });
+    expect(draft).toBeTruthy();
+    expect(draft.routeId).toBe('sr-apply-1');
+    expect(draft.distance).toBe(12.4);
+    expect(draft.originLat).toBe(54.45);
+    expect(draft.originLon).toBe(-3.05);
+    expect(draft.destinationLat).toBe(54.52);
+    expect(draft.destinationLon).toBe(-3.07);
+    expect(draft.ascent).toBe(640);
+    expect(draft.startElev).toBe(120);
+    expect(draft.endElev).toBe(340);
   });
 });
