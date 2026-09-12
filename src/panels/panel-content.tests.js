@@ -1477,9 +1477,9 @@ async function runTests() {
       'data path: weight line + trips bars carry unit data for the tooltip');
   });
 
-  // ─── Near Events config + Favourites fullscreen-layout contracts ──
-  // User requests: (1) the Near Events widget ⋯ → Settings opened a
-  // near-events-config that relied on .pref-switch styles only loaded by the
+  // ─── Celestial Outlook config + Favourites fullscreen-layout contracts ──
+  // User requests: (1) the Celestial Outlook widget ⋯ → Settings opened a
+  // celestial-outlook-config that relied on .pref-switch styles only loaded by the
   // Preferences component — opened standalone the switches were unstyled /
   // over-wide (broken CSS). Fix: self-contained switch visuals scoped to
   // .necfg (same pattern as InspirationConfigPanel). (2) Favourites "Open
@@ -1488,21 +1488,21 @@ async function runTests() {
   // inspector-width layout classes against a fullscreen container (hero
   // banner looked shortened + grid single-column). Fix: the panel watches
   // the wrapper class via MutationObserver and re-applies the layout class.
-  await tester.group('Near Events config self-contained switches + Favourites fullscreen layout observer', (t) => {
-    const neCss = fs.readFileSync(path.join(__dirname, 'NearEventsConfigPanel.css'), 'utf8');
+  await tester.group('Celestial Outlook config self-contained switches + Favourites fullscreen layout observer', (t) => {
+    const neCss = fs.readFileSync(path.join(__dirname, 'CelestialOutlookConfigPanel.css'), 'utf8');
     // The switches must be self-contained (rendered even when the
     // Preferences component's .pref-switch styles aren't loaded) and the
     // width/margin/padding resets neutralize the _forms.css button leak.
     t.assert(neCss.indexOf('.necfg-row .pref-switch {') !== -1
       && /necfg-row \.pref-switch \{[\s\S]*?width: 44px;[\s\S]*?min-height: 44px;[\s\S]*?margin: 0;[\s\S]*?padding: 0;[\s\S]*?border: 0/.test(neCss),
-      'near-events config switch is a 44px self-contained control with margin/padding/border resets');
+      'celestial-outlook config switch is a 44px self-contained control with margin/padding/border resets');
     t.assert(/necfg-row \.necfg-switch::before \{[\s\S]*?width: 44px;[\s\S]*?height: 24px/.test(neCss)
       && /necfg-row \.necfg-switch::after \{[\s\S]*?content: '';[\s\S]*?background: #94a3b8/.test(neCss),
-      'near-events config switch renders its own track + knob (no reliance on Preferences styles)');
+      'celestial-outlook config switch renders its own track + knob (no reliance on Preferences styles)');
     t.assert(/necfg-row \.necfg-switch\[aria-checked="true"\]::after \{[\s\S]*?content: '✓'/.test(neCss),
-      'near-events ON switch shows the ✓ inside the knob (not color-only)');
+      'celestial-outlook ON switch shows the ✓ inside the knob (not color-only)');
     t.assert(/necfg-row \.necfg-switch:focus-visible \{[\s\S]*?outline: 2px solid/.test(neCss),
-      'near-events config switch has a visible keyboard focus outline');
+      'celestial-outlook config switch has a visible keyboard focus outline');
 
     const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
     // The panel must observe the .rail-sheet-wrapper class (so the sheet

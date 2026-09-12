@@ -125,7 +125,7 @@
   // globalArrangeDashboardWidgets(), which REMOUNTS every dashboard
   // widget (wipe slot DOM + re-render). A cold load re-rendered the
   // whole widget grid ~10+ times for identical flag state — visible as a
-  // burst of repeated widget-mount logs (Forecast, Near Events cache
+  // burst of repeated widget-mount logs (Forecast, Celestial Outlook cache
   // hits, etc.). Two mitigations:
   //  1. Fingerprint gate — globalApplyPlugins records the effective
   //     plugin-flag + tier state and only re-arranges when it changed.

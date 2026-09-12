@@ -64,7 +64,7 @@ if (fs.existsSync(path.join(__dirname, 'DiscoveryRotorWidget.mjs'))) {
 // ── Widget tier + plugin gating (widgets gallery) ──────────────────
 // Celestial / sky widgets are Pro-tier: the catalogue marks them, and the
 // gallery renders them locked (badge + disabled toggle) for Basic users.
-const celestialPro = widgetCatalogue.match(/id: 'slot-(lunar-phase|near-events|skyline)'[^\n]*tier: 'pro'/g) || [];
+const celestialPro = widgetCatalogue.match(/id: 'slot-(lunar-phase|celestial-outlook|skyline)'[^\n]*tier: 'pro'/g) || [];
 if (celestialPro.length < 3) {
   throw new Error('widget-catalogue.mjs: celestial widgets must be tier:\'pro\' (found ' + celestialPro.length + ' of 3)');
 }

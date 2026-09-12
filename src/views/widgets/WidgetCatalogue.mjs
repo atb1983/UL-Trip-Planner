@@ -357,14 +357,14 @@
     dependsOn: ['celestial']
   });
 
-  // Near Events is the celestial plugin's widget surface (plugin-surfaces.json5
-  // declares slot-near-events under 'celestial'). Metadata is required so the
+  // Celestial Outlook is the celestial plugin's widget surface (plugin-surfaces.json5
+  // declares slot-celestial-outlook under 'celestial'). Metadata is required so the
   // dashboard/rail customize menus render the real label + icon instead of
-  // falling back to the raw widget id ('NearEvents') and the generic puzzle
+  // falling back to the raw widget id ('CelestialOutlook') and the generic puzzle
   // emoji (user report). pluginId also drives the celestial brand SVG and the
   // canonical _pluginUnavailable gate, matching its sibling Celestial card.
-  WR.registerMeta('NearEvents', {
-    label: 'Near Events', icon: '🔭', accent: '#a78bfa',
+  WR.registerMeta('CelestialOutlook', {
+    label: 'Celestial Outlook', icon: '🔭', accent: '#a78bfa',
     category: 'cond', type: 'grid',
     desc: 'Upcoming celestial events, sun times, and seasonal markers.',
     pluginId: 'celestial', tier: 'pro',

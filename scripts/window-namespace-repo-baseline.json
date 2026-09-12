@@ -996,8 +996,8 @@
       "MapPanel",
       "_mpCtxWpIdx"
     ],
-    "src/panels/NearEventsConfigPanel.mjs": [
-      "NearEventsConfigPanel"
+    "src/panels/CelestialOutlookConfigPanel.mjs": [
+      "CelestialOutlookConfigPanel"
     ],
     "src/panels/NetworkConfigPanel.mjs": [
       "NetworkConfigPanel"
@@ -2052,12 +2052,12 @@
       "refreshMapWidget",
       "unmountMapWidget"
     ],
-    "src/views/widgets/NearEventsWidget.mjs": [
-      "globalRegenerateNearEvents",
-      "mountNearEventsWidget",
-      "unmountNearEventsWidget"
+    "src/views/widgets/CelestialOutlookWidget.mjs": [
+      "globalRegenerateCelestialOutlook",
+      "mountCelestialOutlookWidget",
+      "unmountCelestialOutlookWidget"
     ],
-    "src/views/widgets/NearEventsWidget.tests.js": [
+    "src/views/widgets/CelestialOutlookWidget.tests.js": [
       "API",
       "AppCache",
       "appDataStore",

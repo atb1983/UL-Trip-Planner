@@ -1236,7 +1236,7 @@ async function runTests() {
 
   // Group 10 — Dashboard profile system: returning/active profiles are
   // derived from WIDGET_FOCUS_MAP at module init; the welcome profile is a
-  // hard product default (Forecast → NearEvents → Tips).
+  // hard product default (Forecast → CelestialOutlook → Tips).
   // determineDashboardProfile returns the correct profile based on state.
   await tester.group('dashboard profile system: derive from WIDGET_FOCUS_MAP + determineDashboardProfile', (t) => {
     const i18n = minimalI18nDict();
@@ -1278,7 +1278,7 @@ async function runTests() {
       // default: TripDialer → Forecast → Inspiration. The Trip
       // Dialer leads EVERY dashboard profile (incl. welcome) since its idle
       // state is the launch prompt for the first trip (user request 2026-08).
-      // My Notes, Today's Tips AND Near Events live in "Everything else" and
+      // My Notes, Today's Tips AND Celestial Outlook live in "Everything else" and
       // never join the Focus grid (user requests).
       var welcome = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-welcome');
       var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
@@ -1289,8 +1289,8 @@ async function runTests() {
         'at-dashboard-welcome is exactly [TripDialer, Forecast, Inspiration] in order (got ' + JSON.stringify(welcome) + ')');
       t.assert(welcome.indexOf('Tips') === -1,
         'at-dashboard-welcome excludes Tips (Today\'s Tips lives in Everything else)');
-      t.assert(welcome.indexOf('NearEvents') === -1,
-        'at-dashboard-welcome excludes NearEvents (Near Events lives in Everything else)');
+      t.assert(welcome.indexOf('CelestialOutlook') === -1,
+        'at-dashboard-welcome excludes CelestialOutlook (Celestial Outlook lives in Everything else)');
       t.assert(Array.isArray(returning) && returning.length > 0,
         'at-dashboard-returning has ' + (returning ? returning.length : 0) + ' widgets');
       t.assert(Array.isArray(active) && active.length > 0,
@@ -1304,8 +1304,8 @@ async function runTests() {
         'at-dashboard-welcome excludes Notes (My Notes lives in Everything else)');
       t.assert(returning.indexOf('Notes') === -1,
         'at-dashboard-returning excludes Notes (My Notes lives in Everything else)');
-      t.assert(returning.indexOf('NearEvents') === -1,
-        'at-dashboard-returning excludes NearEvents (Near Events lives in Everything else)');
+      t.assert(returning.indexOf('CelestialOutlook') === -1,
+        'at-dashboard-returning excludes CelestialOutlook (Celestial Outlook lives in Everything else)');
 
       // 'returning' widgets mapped to returning profile.
       t.assert(returning.indexOf('Forecast') !== -1,
@@ -1359,9 +1359,9 @@ async function runTests() {
       t.assert(fn('Sponsor', false) === 'mini', 'Sponsor (Everything else) defaults to mini now');
       t.assert(fn('Support', false) === 'mini', 'Support (Everything else) defaults to mini (user request: all of them)');
       t.assert(fn('Forecast', true) === undefined, 'Forecast (Focus) defaults to expanded');
-      // User request: Near Events moved to "Everything else" — it defaults
+      // User request: Celestial Outlook moved to "Everything else" — it defaults
       // to mini (collapsed) like the other secondary widgets.
-      t.assert(fn('NearEvents', false) === 'mini', 'NearEvents (Everything else) defaults to mini');
+      t.assert(fn('CelestialOutlook', false) === 'mini', 'CelestialOutlook (Everything else) defaults to mini');
       // User request: Today's Tips lives in "Everything else", so it
       // defaults to mini (collapsed) like the other secondary widgets.
       t.assert(fn('Tips', false) === 'mini', 'Tips (Everything else) defaults to mini');

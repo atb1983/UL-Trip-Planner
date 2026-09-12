@@ -280,8 +280,8 @@
   //      without a configuration path.
   // Discovery absorbed the retired Inspiration Card plugin (2026-08), so
   // its Configure action opens the inspiration-config panel. Celestial's
-  // Configure action opens the Near Events widget configuration.
-  const CONFIG_PANEL_FOR = { discovery: 'inspiration-config', celestial: 'near-events-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config', weather: 'weather-config' };
+  // Configure action opens the Celestial Outlook widget configuration.
+  const CONFIG_PANEL_FOR = { discovery: 'inspiration-config', celestial: 'celestial-outlook-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config', weather: 'weather-config' };
   // Per-config-panel display metadata for the wg-detail-body config card.
   const CONFIG_PANEL_META = {
     'inspiration-config': {
@@ -290,11 +290,11 @@
       descKey: 'preferences.surface.discoveryConfigDesc', desc: 'Discovery controls the Inspiration sources and configuration.',
       ctaKey: 'preferences.surface.openInspirationSettings', cta: 'Open Inspiration settings'
     },
-    'near-events-config': {
+    'celestial-outlook-config': {
       icon: '🔭',
-      titleKey: 'preferences.surface.nearEventsSettings', title: 'Near Events settings',
-      descKey: 'preferences.surface.nearEventsConfigDesc', desc: 'Celestial controls the Near Events widget and its sources.',
-      ctaKey: 'preferences.surface.openNearEventsSettings', cta: 'Open Near Events settings'
+      titleKey: 'preferences.surface.celestialOutlookSettings', title: 'Celestial Outlook settings',
+      descKey: 'preferences.surface.celestialOutlookConfigDesc', desc: 'Celestial controls the Celestial Outlook widget and its sources.',
+      ctaKey: 'preferences.surface.openCelestialOutlookSettings', cta: 'Open Celestial Outlook settings'
     },
     'network-config': {
       icon: '📡',
@@ -632,7 +632,7 @@
   }
 
   // Extension config cards (discovery → inspiration-config, celestial →
-  // near-events-config) open their dedicated inspector panel. Keep this CTA
+  // celestial-outlook-config) open their dedicated inspector panel. Keep this CTA
   // delegated because the detail panel is injected after Preferences is
   // mounted. The button carries data-pref-config="<panelId>" and the meta
   // (title/icon) comes from CONFIG_PANEL_META above.
@@ -2424,7 +2424,7 @@
       if (!raw) return 'Extension surface';
       var known = {
         'inspiration-config': ['preferences.surface.inspirationSettings', 'Inspiration settings'],
-        'near-events-config': ['preferences.surface.nearEventsSettings', 'Near Events settings'],
+        'celestial-outlook-config': ['preferences.surface.celestialOutlookSettings', 'Celestial Outlook settings'],
         'discovery': ['preferences.surface.discovery', 'Discovery'],
         'activities-config': ['preferences.surface.activitiesSettings', 'Activities Customisation'],
         'notifications-config': ['preferences.surface.notificationSettings', 'Notification settings'],
@@ -2570,7 +2570,7 @@
     }
 
     // Extension config card — one per CONFIG_PANEL_FOR entry (discovery →
-    // Inspiration settings, celestial → Near Events settings). The CTA opens
+    // Inspiration settings, celestial → Celestial Outlook settings). The CTA opens
     // the dedicated config inspector panel via the delegated listener.
     function _renderConfigCard() {
       var cfgPanel = CONFIG_PANEL_FOR[p.id];

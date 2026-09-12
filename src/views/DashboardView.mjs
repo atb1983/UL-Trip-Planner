@@ -514,7 +514,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="yellow"></div>
       <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="emerald"></div>
-      <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="violet"></div>
+      <div id="slot-celestial-outlook" data-widget="CelestialOutlook" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="violet"></div>
     </div>
     <!-- AT-37 parity (user request): per-section empty state — shown only
          when the Focus grid has no visible widget card. Synced by
@@ -555,7 +555,7 @@ var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-weather-map', 'sl
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
   'slot-support', 'slot-sponsor',
-  'slot-achievements', 'slot-map', 'slot-near-events'];
+  'slot-achievements', 'slot-map', 'slot-celestial-outlook'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (notes, support) are
@@ -579,7 +579,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'achievements',
   'slot-map': 'map',
-  'slot-near-events': 'celestial',
+  'slot-celestial-outlook': 'celestial',
   'slot-gear-closet': 'gearManager',
   'slot-hydration': 'weather',
 };
@@ -631,7 +631,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
   'Map': 'slot-map',
-  'NearEvents': 'slot-near-events',
+  'CelestialOutlook': 'slot-celestial-outlook',
   'GearCloset': 'slot-gear-closet',
   'HydrationTracker': 'slot-hydration',
 };
@@ -678,7 +678,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-sponsor': 'Sponsor',
   'slot-achievements': 'Achievements',
   'slot-map': 'DashboardMap',
-  'slot-near-events': 'NearEvents',
+  'slot-celestial-outlook': 'CelestialOutlook',
   'slot-water-radar': 'WaterRadar',
   'slot-weather-timeline': 'WeatherTimeline'
 };
@@ -687,7 +687,7 @@ var DASHBOARD_SLOT_CATEGORIES = {
   'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
   'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
-  'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-near-events': 'celestial',
+  'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-celestial-outlook': 'celestial',
   'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather'
 };
 
@@ -797,7 +797,7 @@ function _registerDashboardProfiles() {
   // section on EVERY dashboard profile — including the welcome/new-user
   // profile — as the highest-priority slot (its idle state is the launch
   // prompt for the first trip).
-  // User request: Near Events lives in "Everything else" — every profile's
+  // User request: Celestial Outlook lives in "Everything else" — every profile's
   // Focus grid stays without the celestial-event widget.
   var profile_welcome = ['TripDialer', 'Forecast', 'Inspiration'];
 
@@ -1083,7 +1083,7 @@ function globalArrangeDashboardWidgets() {
 
   // User request: Today's Tips (slot-tips) stays in "Everything else" on
   // the welcome profile too — it never joins the Focus grid.
-  // User request: Near Events (slot-near-events) also lives in "Everything
+  // User request: Celestial Outlook (slot-celestial-outlook) also lives in "Everything
   // else" — removed from the Focus grid on every profile.
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-weather-map', 'slot-inspiration'],
@@ -1095,17 +1095,17 @@ function globalArrangeDashboardWidgets() {
     'at-dashboard-welcome': [
       'slot-notes',
       'slot-gear-closet', 'slot-gear-optimizer', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
-      'slot-lunar-phase', 'slot-tips', 'slot-near-events', 'slot-support', 'slot-sponsor'
+      'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
       'slot-gear-closet', 'slot-map',
-      'slot-skyline', 'slot-near-events', 'slot-hydration',
+      'slot-skyline', 'slot-celestial-outlook', 'slot-hydration',
       'slot-saved-routes', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
       'slot-notes',
       'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-achievements',
-      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-near-events', 'slot-support', 'slot-sponsor', 'slot-map'
+      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };
 
@@ -1470,11 +1470,11 @@ function _wireWidgetFullPanelClicks() {
       var widgetName = slot.getAttribute('data-widget');
       if (!widgetName) return;
 
-      // Open the Full panel (best-effort). Near Events passes the
+      // Open the Full panel (best-effort). Celestial Outlook passes the
       // currently-shown event so the full panel can highlight it.
       try {
         var selProps = {};
-        if (widgetName === 'NearEvents' && slot._neEvents && slot._neEvents.length) {
+        if (widgetName === 'CelestialOutlook' && slot._neEvents && slot._neEvents.length) {
           selProps = { selected: slot._neEvents[slot._neRotationIndex % slot._neEvents.length].name };
         }
         globalOpenWidgetFullPanel(widgetName, selProps);
@@ -3357,7 +3357,7 @@ if (typeof window !== 'undefined') {
   //   'active'     → at-dashboard-active
 
   // The welcome profile is a hard no-trips product default
-  // (Forecast → NearEvents → Tips), NOT derived from the focus map.
+  // (Forecast → CelestialOutlook → Tips), NOT derived from the focus map.
   // Registration happens at module init so mount() can use
   // mountProfile() immediately. When WIDGET_FOCUS_MAP is unavailable
   // (edge envs like tests), returning/active profiles are empty arrays.

@@ -1291,7 +1291,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-water-radar-at" data-widget="WaterRadar" data-widget-cat="activity"></div>
       <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-celestial-at" data-widget="Skyline" data-widget-cat="celestial"></div>
-      <div id="slot-near-events-at" data-widget="NearEvents" data-widget-cat="celestial"></div>
+      <div id="slot-celestial-outlook-at" data-widget="CelestialOutlook" data-widget-cat="celestial"></div>
       <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" class="span-2"></div>
@@ -5148,7 +5148,7 @@ var AT_STEP_HIDDEN_SLOTS = {
   'summary': ['slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at', 'slot-debrief-at',
     'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-trends-at', 'slot-lunar-at',
-    'slot-mission-tips-at', 'slot-near-events-at', 'slot-trip-route-at', 'slot-briefing-notes-at']
+    'slot-mission-tips-at', 'slot-celestial-outlook-at', 'slot-trip-route-at', 'slot-briefing-notes-at']
 };
 
 // Step → Right Inspector Panel auto-activation default
@@ -9256,7 +9256,7 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'NearEvents', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -9273,7 +9273,7 @@ function globalActiveTripOnModeChange(mode) {
         // started. The score reads live weather + packed gear, so it stays
         // meaningful on trail; only the completed/Summary recap drops it.
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'Score', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'NearEvents', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
+        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
       // recap — the live/pre-trip planning widgets (Trip Score, Forecast,
@@ -9284,7 +9284,7 @@ function globalActiveTripOnModeChange(mode) {
       // here.
       wr.setProfile('at-complete', [
         'Debrief', 'Journal', 'GearPack', 'Notes',
-        'WaypointCheckIn', 'WaterRadar', 'NearEvents',
+        'WaypointCheckIn', 'WaterRadar', 'CelestialOutlook',
         // Map + Elevation Profile mount on the Summary step too — the
         // summary step layout arranges their slots into Everything Else
         // (AT_STEP_HIDDEN_SLOTS.summary does not hide them), and
@@ -12338,7 +12338,7 @@ function atComposeArchiveEntry(draftOrEntry, result) {
     // Celestial Outlook snapshot (user request): persist the astro events
     // that fall inside the trip's window, read synchronously from the
     // canonical AppCache getAstroEventsData payload (the same cached data
-    // the Near Events widget renders), so Trip Details' Celestial Outlook
+    // the Celestial Outlook widget renders), so Trip Details' Celestial Outlook
     // card shows THIS trip's events. Best-effort: no cached payload for the
     // trip location → no snapshot (never fabricated).
     try {
