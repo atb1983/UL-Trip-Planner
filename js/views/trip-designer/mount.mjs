@@ -94,8 +94,13 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     window.__tripDesignerLocale = locale;
   }
 
-  // Apply i18n first so the final innerHTML is locale-correct.
-  let localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
+  // Apply i18n first so the final innerHTML is locale-correct. The shared Trip
+  // Map Preview card is swapped in here — NOT at module-eval time — because its
+  // component is an include-loaded global that ESM hoisting can define after
+  // this module's import graph evaluates (see tdResolveCanvasMapCard in
+  // state.mjs). Resolved before i18n so the card's own data-i18n hooks are
+  // localized in the same pass.
+  let localized = tdApplyI18n(tdResolveCanvasMapCard(TRIPDESIGNER_TEMPLATE), locale);
   // Plugin-truthful first paint: the static templates hardcode the
   // 5-field baseline (hero ring + summary counter). Swap in the live
   // active-required total so a mount with Adventure Team / Activities off

@@ -489,9 +489,30 @@ globalThis.TD_INSPECTOR_TEMPLATE = '<div class="td-inspector">' +
     MAP_PREVIEW_TEMPLATE +
     WEATHER_MAP_PREVIEW_TEMPLATE +
   '</div>';
-globalThis.MAP_PREVIEW_CANVAS_PLACEHOLDER = (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE)
-    ? window.TripMapPreviewCard.TEMPLATE
-    : '';
+/* Shared Trip Map Preview card (TripMapPreviewCard.mjs). It is include-loaded
+ * and attaches window.TripMapPreviewCard — but ESM hoisting evaluates this
+ * module's ENTIRE import graph before the inlined include ever runs, so the
+ * global is still undefined at this point. Reading its TEMPLATE here therefore
+ * resolved to '' and silently dropped the card from the canvas side (user
+ * report: the designer had no trip map). Emit an inert host instead and let
+ * the mount swap the real card in via tdResolveCanvasMapCard — by mount time
+ * the include has definitely executed, whatever the include order.
+ * (TripSummaryChips/HeroRing above survive the same trap only because they
+ * carry a static fallback; this card is too large to duplicate, so it is
+ * resolved lazily instead.)
+ */
+globalThis.MAP_PREVIEW_CANVAS_PLACEHOLDER = '<div id="td-canvas-map-host" hidden></div>';
+/** Swap the host for the shared card's template. No-op when the component
+ *  hasn't loaded (partial bootstrap), leaving the inert hidden host behind
+ *  rather than breaking the canvas-side markup. */
+globalThis.tdResolveCanvasMapCard = function (html) {
+  var tpl = (typeof window !== 'undefined' && window.TripMapPreviewCard
+    && window.TripMapPreviewCard.TEMPLATE) || '';
+  // Both halves must be non-empty: split('') explodes the string into
+  // per-character parts and joins the template between every one of them.
+  if (!tpl || !MAP_PREVIEW_CANVAS_PLACEHOLDER) return html;
+  return String(html).split(MAP_PREVIEW_CANVAS_PLACEHOLDER).join(tpl);
+};
 globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
 <div class="td-insp-card td-canvas-env-card" id="td-canvas-env">
   <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
