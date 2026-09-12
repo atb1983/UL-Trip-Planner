@@ -227,6 +227,7 @@ Newly detected during the 2026-08 audit pass (not part of the original trail-fea
 - **Evidence:** `js/kml.mjs` (`window.KmlParser`) parses KML Placemark Points, LineStrings, and gx:Tracks into the waypoint model; MapPanel More menu offers "Import KML/KMZ" alongside the existing GPX import.
 - **Code references:** `src/panels/MapPanel.mjs`, `src/panels/SavedRoutesPanel.mjs`, `js/kml.mjs`
 - **Gaps:** KMZ (zipped KML) requires a zip library not present in the repo; FIT/TCX for device exports not scoped.
+- **Consistency audit:** see [`docs/saved-routes-map-panel-consistency-audit.md`](saved-routes-map-panel-consistency-audit.md) — the importer advertises `.kmz` while the exporter writes KMZ, so the round trip is currently one-directional (F4).
 - **Related PR:** PR-TF.26
 
 ### Weather Layer on the Map
@@ -449,6 +450,7 @@ The following scoped PRs close the gaps identified above. Each PR maps to the mi
 
 ### PR-TF.26: Route Import Beyond GPX (KML/KMZ)
 - **Status:** ✅ Implemented (2026-08, KML; KMZ is a zip so requires a decompress dep — KML-first platforms export KML directly)
+- **Follow-up:** [`docs/saved-routes-map-panel-consistency-audit.md`](saved-routes-map-panel-consistency-audit.md) tracks the KMZ import gap (F4) plus export fidelity (F1).
 - **Scope:** New canonical `js/kml.mjs` (`window.KmlParser`) parses KML Placemark Points, LineStrings, and gx:Tracks into the existing waypoint model (`{lat,lon,name,type}`), with coordinate dedupe, 500-waypoint cap, dest marking on the tail, and a regex fallback for headless parsing. MapPanel's More (⋮) menu gained "📥 Import KML/KMZ", and the import file-picker + ingestion steps were extracted into shared `_pickImportFile` / `_ingestImportedWaypoints` helpers reused by both GPX and KML.
 - **Files:** new `js/kml.mjs` (+ `.tests.js`) included in `index-shell.html`, `src/panels/MapPanel.mjs`, `js/i18n-dict.mjs` (`panel.map.importKml`/`kmlUnavailable`, EN+ES)
 - **Validation:** ✅ `js/kml.tests.js` 20 pass; `MapPanel.tests.js` 100 pass; i18n parity + gas-style + mirror-pairs clean
