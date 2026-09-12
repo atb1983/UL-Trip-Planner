@@ -1604,6 +1604,26 @@ async function runTests() {
     && /'panel\.map\.exportUnavailable': 'Exportador de rutas no disponible\. Actualiza la aplicación\.'/.test(i18nDict),
     'exportUnavailable i18n key in EN + ES');
 
+  // ── Tap-only map labels (user request) ──────────────────────────────
+  // The per-km distance chips and the route step label no longer appear
+  // unless the user asks: chips are non-permanent and the step label opens on
+  // click/tap instead of following the pointer across the route.
+  t.assert(/dot\.bindTooltip\(kmTarget \+ 'km', \{\s*permanent: false, direction: 'top'/.test(mpBootSrc),
+    'distance-marker chips are tap/hover-only (permanent: false)');
+  var _mmHandler = mpBootSrc.match(/mi\._mpRoute\.on\('mousemove', function \(e\) \{([\s\S]*?)\n    \}\);/);
+  t.assert(_mmHandler
+    && /_showElevCursor\(chartX, routeDist\);/.test(_mmHandler[1])
+    && _mmHandler[1].indexOf('_stepTooltip') === -1,
+    'route hover still links the elevation cursor but no longer pops the step label');
+  t.assert(/mi\._mpRoute\.on\('click', function \(e\) \{\s*L\.DomEvent\.stopPropagation\(e\);/.test(mpBootSrc)
+    && /_stepTooltip\.setLatLng\(e\.latlng\)\.setContent\(/.test(mpBootSrc),
+    'the step label opens on click/tap and stops the map waypoint-draft click');
+  t.assert(/mi\._mpStepTooltip = _stepTooltip;/.test(mpBootSrc)
+    && /mi\._mpStepTipDismissWired = true;/.test(mpBootSrc),
+    'the step label is tracked on the map and dismissed by a click elsewhere');
+  t.assert(/if \(mi\._mpStepTooltip\) \{ try \{ mi\.removeLayer\(mi\._mpStepTooltip\); \}/.test(mpBootSrc),
+    'clearing the route also clears the step label');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);
