@@ -439,7 +439,7 @@ globalThis.SUMMARY_TEMPLATE = `
     </div>
     <div class="td-insp-summary-row incomplete" data-field="destination" tabindex="0" role="button" aria-label="Edit destination">
       <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">End point</span></span>
-      <span class="sr-status" data-bind="insp-sum-dest">Optional</span>
+      <span class="sr-status" data-bind="insp-sum-destination">Optional</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="activity" tabindex="0" role="button" aria-label="Edit activity">

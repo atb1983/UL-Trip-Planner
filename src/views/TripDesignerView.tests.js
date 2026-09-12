@@ -1415,7 +1415,7 @@ async function runTests() {
   await tester.group('inspector trip summary mirrors filled fields via tdRefreshTripSummary', (t) => {
     // (a) Static: SUMMARY_TEMPLATE declares the expected rows + counter bind.
     t.assert(/id="td-insp-summary"/.test(mjsSrc), 'source has inspector summary root #td-insp-summary');
-    for (const bind of ['insp-sum-origin', 'insp-sum-dest', 'insp-sum-distance', 'insp-sum-activity', 'insp-sum-crew', 'insp-sum-start', 'insp-sum-duration']) {
+    for (const bind of ['insp-sum-origin', 'insp-sum-destination', 'insp-sum-distance', 'insp-sum-activity', 'insp-sum-crew', 'insp-sum-start', 'insp-sum-duration']) {
       t.assert(new RegExp('data-bind="' + bind + '"').test(mjsSrc),
         'SUMMARY_TEMPLATE declares data-bind="' + bind + '"');
     }
@@ -1450,6 +1450,21 @@ async function runTests() {
       return true;
     });
     t.assert(ordered, 'SUMMARY_TEMPLATE rows ordered: Where → What → Who → When → Details (distance last)');
+    // Row/dial match (user report): tdRefreshTripSummary looks a row up as
+    // 'insp-sum-' + field.key, so a row whose status bind id drifts from its
+    // own data-field is NEVER hydrated — the destination row shipped as
+    // data-field="destination" + data-bind="insp-sum-dest", so it kept the
+    // template's "Optional" text and `.incomplete` class even with an end
+    // point set (including a loaded route, which fills one). Pin the 1:1
+    // mapping for every row so the two can't drift again.
+    const rowBinds = [...tpl.matchAll(/data-field="([a-z]+)"[\s\S]{0,400}?data-bind="(insp-sum-[a-z-]+)"/g)];
+    t.assert(rowBinds.length >= 7, 'every summary row is parsed for the bind check (got ' + rowBinds.length + ')');
+    const driftedBinds = rowBinds
+      .filter(function (m) { return m[2] !== 'insp-sum-' + m[1]; })
+      .map(function (m) { return m[1] + ' → ' + m[2]; });
+    t.assert(driftedBinds.length === 0,
+      'every summary row binds insp-sum-<its data-field> so tdRefreshTripSummary can hydrate it'
+      + (driftedBinds.length ? ': ' + driftedBinds.join(', ') : ''));
 
     // (b) Functional: host the summary rows in a mock canvas, fill state,
     // call tdRefreshTripSummary directly, assert each bind mirrors the value.
@@ -1461,6 +1476,8 @@ async function runTests() {
       '<div class="td-insp-summary" id="td-insp-summary">' +
         '<span data-bind="insp-summary-counter">0/5 required</span>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-origin">Pending</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-destination">Optional</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-distance">Pending</span></div>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-activity">Pending</span></div>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-crew">Pending</span></div>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-start">Pending</span></div>' +
@@ -1468,6 +1485,8 @@ async function runTests() {
       '</div>';
     const state = {
       origin: 'Lone Pine, CA',
+      destination: 'Whitney Portal',
+      distance: 12.4,
       activity: 'hike',
       intensity: 'mod',
       crew: 'solo',
@@ -1479,6 +1498,11 @@ async function runTests() {
 
     const reads = {
       'insp-sum-origin': 'Lone Pine, CA',
+      // The end point is the value a loaded route fills (user report: this
+      // row stayed on "Optional" because its bind id did not match the
+      // field key tdRefreshTripSummary looks up).
+      'insp-sum-destination': 'Whitney Portal',
+      'insp-sum-distance': '12.4 km',
       'insp-sum-activity': 'Hike · Mod',
       'insp-sum-crew': 'Solo',
       'insp-sum-duration': '4d · Multi-Day Trek',
