@@ -575,7 +575,8 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
         distance: state.distance,
         activity: state.activity,
         tripName: state.tripName,
-        tripNameAuto: state.tripNameAuto
+        tripNameAuto: state.tripNameAuto,
+        ascent: state.ascent
       },
       applied: {}
     };
@@ -631,6 +632,35 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
     tdSetField(canvasEl, 'destination', '');
     if (state) state.destination = '';
   }
+  // Location COORDINATES come from the route's own waypoints. The labels
+  // above may be place names, and a name never carries coords, so without
+  // this the trip kept the home-location coords the mount had prefilled — a
+  // trip whose origin label read "Trailhead" but whose stored lat/lon
+  // pointed at home. ActiveTripView (and the conditions preview) read
+  // originLat/Lon + destinationLat/Lon, so those must describe the same
+  // place the labels name. The route's elevation rides along too: its total
+  // `ascent` backs ActiveTripView's hero/debrief/map-ascent, and the
+  // first/last waypoint elevations back the map card's start/end labels.
+  if (state) {
+    var _oWp = wps[0];
+    if (_oWp && typeof _oWp.lat === 'number' && typeof _oWp.lon === 'number') {
+      state.originLat = _oWp.lat;
+      state.originLon = _oWp.lon;
+      state.originObj = { lat: _oWp.lat, lon: _oWp.lon };
+      if (typeof _oWp.elev === 'number') state.startElev = _oWp.elev;
+    }
+    var _dWp = wps.length > 1 ? wps[wps.length - 1] : null;
+    if (_dWp && typeof _dWp.lat === 'number' && typeof _dWp.lon === 'number') {
+      state.destinationLat = _dWp.lat;
+      state.destinationLon = _dWp.lon;
+      state.destinationObj = { lat: _dWp.lat, lon: _dWp.lon };
+      if (typeof _dWp.elev === 'number') state.endElev = _dWp.elev;
+    }
+    if (typeof route.ascent === 'number' && isFinite(route.ascent) && route.ascent > 0) {
+      state.ascent = route.ascent;
+      if (_routeApplied) _routeApplied.ascent = route.ascent;
+    }
+  }
   // Middle waypoints → extra stops (dedupe the pill list first).
   var extraContainer = canvasEl.querySelector('#td-extra-dests');
   if (extraContainer) extraContainer.innerHTML = '';
@@ -679,6 +709,12 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
     state.destinationName = '';
     state.destinationLat = null;
     state.destinationLon = null;
+    // Coords/objects the route supplied go with it, so the trip never keeps a
+    // coordinate that described a route the user already dropped.
+    state.originObj = null;
+    state.destinationObj = null;
+    state.startElev = null;
+    state.endElev = null;
     state.destinations = [];
     // Route-derived trip fields: restore what tdApplyRoute took over, so load →
     // remove is a round trip and the trip never keeps a distance, activity or
@@ -687,7 +723,7 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
     // changed after loading the route is theirs and must survive the removal.
     var backup = canvasEl._tdRouteFieldBackup;
     if (backup && backup.before && backup.applied) {
-      var RESTORE_FIELDS = ['distance', 'activity', 'tripName'];
+      var RESTORE_FIELDS = ['distance', 'activity', 'tripName', 'ascent'];
       for (var ri = 0; ri < RESTORE_FIELDS.length; ri++) {
         var rk = RESTORE_FIELDS[ri];
         if (!Object.prototype.hasOwnProperty.call(backup.applied, rk)) continue;

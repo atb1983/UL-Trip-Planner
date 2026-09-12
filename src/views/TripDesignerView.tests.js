@@ -7412,10 +7412,10 @@ async function runTests() {
       id: 'sr-fill-1', name: 'Fells Loop', activity: 'hiking', transportMode: 'walk',
       distance: 12.4, duration: 12600, ascent: 640,
       waypoints: [
-        { lat: 54.45, lon: -3.05, name: 'Trailhead' },
-        { lat: 54.47, lon: -3.08, name: 'Beck Head', pointType: 'water' },
-        { lat: 54.49, lon: -3.11, name: 'Summit Cairn', pointType: 'summit' },
-        { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'camp' },
+        { lat: 54.45, lon: -3.05, name: 'Trailhead', elev: 120 },
+        { lat: 54.47, lon: -3.08, name: 'Beck Head', pointType: 'water', elev: 210 },
+        { lat: 54.49, lon: -3.11, name: 'Summit Cairn', pointType: 'summit', elev: 780 },
+        { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'camp', elev: 340 },
       ],
     };
     const preName = st.tripName;
@@ -7446,6 +7446,18 @@ async function runTests() {
       && badgeTxt.indexOf('💧1') !== -1 && badgeTxt.indexOf('⛰️1') !== -1 && badgeTxt.indexOf('⛺1') !== -1,
       'apply: waypoint badge counts the waypoints by type (got "' + badgeTxt + '")');
 
+    // Location COORDINATES come from the route's own waypoints. A place-name
+    // label never carries coords, so without this the trip kept whatever
+    // home-location coords the mount prefilled and the stored lat/lon pointed
+    // somewhere else than the label said.
+    t.assert(st.originLat === 54.45 && st.originLon === -3.05,
+      'apply: origin coords come from the route start (got ' + st.originLat + ',' + st.originLon + ')');
+    t.assert(st.destinationLat === 54.52 && st.destinationLon === -3.07,
+      'apply: destination coords come from the route end (got ' + st.destinationLat + ',' + st.destinationLon + ')');
+    // Elevation travels with the route: total ascent + end-point elevations.
+    t.assert(st.ascent === 640 && st.startElev === 120 && st.endElev === 340,
+      'apply: route elevation lands on the trip (got ascent=' + st.ascent + ' start=' + st.startElev + ' end=' + st.endElev + ')');
+
     // The conditions-card strip reads in travel order with the route's OWN
     // point types — previously it listed the destination first, backwards.
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
@@ -7464,6 +7476,10 @@ async function runTests() {
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(st.distance === 0, 'clear: distance restored to the pre-load value (got ' + st.distance + ')');
     t.assert(st.activity === '', 'clear: activity restored to the pre-load value (got ' + st.activity + ')');
+    t.assert(st.originLat === null && st.destinationLat === null && st.destinationLon === null,
+      'clear: the route\u2019s coords go with it (got originLat=' + st.originLat + ' destLat=' + st.destinationLat + ')');
+    t.assert(typeof st.ascent === 'undefined',
+      'clear: the route\u2019s ascent is restored to the pre-load value (got ' + st.ascent + ')');
     t.assert(st.tripName === preName && st.tripNameAuto === preNameAuto,
       'clear: trip name + its auto flag restored (got "' + st.tripName + '"/' + st.tripNameAuto + ')');
     const distPillAfter = sb.canvas.querySelector('#td-distance-pill-val');
