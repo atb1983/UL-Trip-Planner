@@ -101,6 +101,23 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
           const el = card.querySelector('#td-env-waypoints-list');
           return el ? Array.from(el.querySelectorAll('.td-env-wp')).map((w) => w.textContent.trim()) : [];
         })(),
+        // Trip Summary rows (Where → What → Who → When → Details). Each row's
+        // status span is bound as `insp-sum-<data-field>`, which is exactly how
+        // tdRefreshTripSummary looks it up — a drifted id leaves the row on its
+        // template "Optional"/incomplete state forever.
+        summary: (() => {
+          const row = (field) => {
+            const all = Array.from(document.querySelectorAll('.td-insp-summary-row'));
+            const el = all.find((r) => r.getAttribute('data-field') === field);
+            if (!el) return null;
+            const status = el.querySelector('.sr-status');
+            return {
+              complete: el.className.indexOf('complete') !== -1 && el.className.indexOf('incomplete') === -1,
+              text: status ? String(status.textContent || '').trim() : null,
+            };
+          };
+          return { origin: row('origin'), destination: row('destination'), distance: row('distance'), activity: row('activity') };
+        })(),
         leafletHostHidden: (() => {
           const el = canvas.querySelector('#td-canvas-leaflet-host');
           return el ? el.hidden : null;
@@ -140,6 +157,12 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     expect(applied.strip.join('→')).toBe('💧 Beck Head→⛰️ Summit Cairn→⛺ Base Camp');
     // The real map preview renders the route.
     expect(applied.leafletHostHidden).toBe(false);
+    // Trip Summary mirrors it — the end point row is the one a loaded route
+    // fills, and it used to stay "Optional"/incomplete even with one set.
+    expect(applied.summary.origin.text).toBe('Trailhead');
+    expect(applied.summary.destination).toEqual({ complete: true, text: 'Base Camp' });
+    expect(applied.summary.distance).toEqual({ complete: true, text: '12.4 km' });
+    expect(applied.summary.activity.text).toBe('Hike');
 
     // Removing the route is a round trip — no route data left on the trip.
     await page.evaluate(() => window.tdClearRoute(document.getElementById('shell-canvas')));
@@ -157,5 +180,9 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     expect(cleared.chip.hidden).toBe(true);
     expect(cleared.strip).toEqual([]);
     expect(cleared.leafletHostHidden).toBe(true);
+    // The summary rows drop back to their empty state — the destination row
+    // shows its optional placeholder again, never the removed route's end point.
+    expect(cleared.summary.destination).toEqual({ complete: false, text: 'Optional' });
+    expect(cleared.summary.origin.text).toBe('Pending');
   });
 });
