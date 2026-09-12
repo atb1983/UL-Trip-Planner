@@ -459,3 +459,44 @@ The handler only called `globalShellMode.set('designing')` under the shared disc
 - `TripDesignerView.tests.js` — the mount applies the `{ route }` prop (id, name, origin, destination and stops) after the deferred finalize tick.
 
 **Verify with:** `node src/panels/SavedRoutesPanel.tests.js`, `node src/panels/MapPanel.tests.js`, `node src/components/mapLeaflet.tests.js`, `node src/views/TripDesignerView.tests.js`, `npm run audit:window-namespace:gate-repo`.
+
+---
+
+# Addendum v5 — elevation arrived for the first waypoints only (2026-09-12)
+
+Reported after v4 ("I created a few waypoints using the map editor but I'm not able to get the elevation data"). Reproduced in a sandbox driving the real panel — 5 dropped waypoints resolved 2. Fixed in `fix/waypoint-elevation-fetch` (PR #25), commit `f9235cba`, stacked on #24.
+
+#### F32 (High) — The waypoint elevation fetch is one-shot, so it resolves only the first pair
+`src/panels/MapPanel.mjs:4078` (`_evaluateElevationVisibility`) + `:4101` (`_fetchWaypointElevation`).
+
+The keyless Open-Meteo backfill that feeds the elevation profile was gated on `if (!hasData)` where `hasData = _hasElevationData()` — i.e. it fired **only while fewer than two waypoints had an elevation**. Drawing waypoints one at a time: the second waypoint fetches `[w1, w2]`; from then on `_hasElevationData()` is true, so waypoints 3..n are never looked up (the in-flight flag covers the same window, and the resolve handler's own `_evaluateElevationVisibility()` re-reads the same gate). The fetch also mapped results by *index into the whole waypoint list* while only reading the response prefix, and the ORS-geometry path (`_routeElevCoords`) — the only other source — never runs without an ORS key.
+
+**Impact:** the profile, the Ascent stat and the per-waypoint map labels silently covered the **first leg only**. Measured: 5 waypoints → `A` and `B` resolved, `C`/`D`/`E` `undefined`. Nothing errored and nothing hinted at partial data, which is why it read as "elevation isn't available" — and it matches F18's context (the reporter has no ORS key, so keyless backfill is the only elevation source).
+
+**Secondary defect in the same path:** the resolve handler never revisited the stats. Even when values did land, the Ascent readout and the gradient-adjusted duration kept the flat `+~25 m/km` estimate, so a successful lookup could still leave the numbers estimated.
+
+**Fix:**
+
+- `_waypointsMissingElevation(wps)` selects the waypoints that still lack a finite `.elev`; only those coordinates are sent, and each value is merged onto the exact waypoint object it was requested for — no index drift when the list grows or shrinks mid-flight.
+- `_evaluateElevationVisibility()` now triggers the fetch whenever **any** waypoint is missing elevation (the strip stays permanently visible as before).
+- On success the handler calls `_updateStats()` (recomputing the canonical numeric stats from the real elevations, which itself re-checks for a remaining backlog) before `_renderElevationChart()`.
+- Unresolvable points are remembered per coordinate in `_elevBlockedUntil` for 20s, so the resolve → re-evaluate cycle cannot loop on a null; a request that throws blocks all of its coordinates. The backoff is cleared on `unmount()` so it is per-route, not permanent.
+- `_hasElevationData()` is now the single "can a profile be drawn" gate used by the chart's waypoint fallback (it was a second, parallel count).
+
+#### F32b — `/providers/elevation` inherited the route schema's two-point minimum
+`server/api/providers.routes.mjs:5` (`coordinatesSchema`, used by both `routeSchema` and `elevationSchema`).
+
+The incremental fetch routinely asks for a **single** point (the third waypoint of a route drawn one at a time), which the shared `2..50` schema rejected — with the route-shaped message *"At least two route points are required."*, a string nobody would connect to an elevation lookup. One coordinate is a valid elevation question and Open-Meteo answers it.
+
+**Fix:** `/providers/elevation` gets its own `elevationCoordinatesSchema` (`1..50`, exported for tests); `/openrouteservice/route` keeps `2..50`. The cap is unchanged, so upstream work per request is still bounded, and the endpoint stays authenticated + rate-limited. `providers.routes.tests.js` previously asserted the accidental `400` for a single coordinate — that assertion is replaced with the corrected contract (single coordinate reaches Open-Meteo, empty list and 51 points rejected before any upstream call), and the upstream mock now answers with exactly one elevation per requested point, mirroring the real API.
+
+### Coverage added for F32
+
+- `MapPanel.tests.js` — **behavioural**: 5 dropped waypoints all end up with a real elevation (was 2); each request contains only the missing waypoints (never the whole route again); the Ascent readout is recomputed (`+…`, no `+~` estimate marker); a provider answering `null` is asked exactly once and never fabricates a value; a remount clears the backoff and asks again.
+- `providers.routes.tests.js` — single coordinate accepted and forwarded to Open-Meteo with the right lat/lon order; empty coordinate list rejected; 51 coordinates rejected before any upstream call.
+
+**Verify with:** `node src/panels/MapPanel.tests.js`, `node server/api/providers.routes.tests.js`, `node js/map-router.tests.js`, `node js/elevation-profile.tests.js`.
+
+### Still open
+
+F12 (grade/ETA assume uniform segment spacing) remains the only finding from v1–v5 without a landed fix.
