@@ -2988,6 +2988,7 @@
     if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} }
     if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
     if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} }
+    if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
     var routeCoords = (feature.geometry && feature.geometry.coordinates) || [];
     var latlngs = window.mapLeaflet.routeCoordsToLatLngs(routeCoords);
     if (latlngs.length < 2) return;
@@ -3021,8 +3022,10 @@
           color: '#fff', weight: 1.5, opacity: 1,
           className: 'mp-dist-marker-dot'
         });
+        // Tap/hover-only (user request): the distance chip used to sit pinned
+        // over the map for every kilometre of the route.
         dot.bindTooltip(kmTarget + 'km', {
-          permanent: true, direction: 'top', offset: [0, -2],
+          permanent: false, direction: 'top', offset: [0, -2],
           className: 'mp-dist-marker'
         });
         distGroup.addLayer(dot);
@@ -3055,34 +3058,50 @@
         _stepLookup[wi] = ss;
       }
     }
-    // Create a shared tooltip for step hover (created once, repositioned on mousemove)
-    var _stepTooltip = L.tooltip({ direction: 'top', offset: [0, -8], className: 'mp-route-step-tooltip', opacity: 0.92 });
-    mi._mpRoute.on('mousemove', function (e) {
-      // Find the closest vertex on the route to the hovered latlng
-      var hLat = e.latlng.lat, hLon = e.latlng.lng;
+    // Nearest route vertex → index. Shared by the hover linkage and the
+    // tap-to-show step label.
+    function _nearestRouteIdx(latlng) {
       var bestIdx = 0, bestDist = Infinity;
       for (var ri = 0; ri < latlngs.length; ri++) {
-        var d = _haversineKm(hLat, hLon, latlngs[ri][0], latlngs[ri][1]);
+        var d = _haversineKm(latlng.lat, latlng.lng, latlngs[ri][0], latlngs[ri][1]);
         if (d < bestDist) { bestDist = d; bestIdx = ri; }
       }
+      return bestIdx;
+    }
+    // Shared step tooltip — tap/click-only (user request): a follow-the-cursor
+    // label appeared just from moving the pointer across the route.
+    var _stepTooltip = L.tooltip({ direction: 'top', offset: [0, -8], className: 'mp-route-step-tooltip', opacity: 0.92 });
+    mi._mpStepTooltip = _stepTooltip;
+    // Map → chart hover linkage (unchanged): hovering the route still
+    // highlights the matching point on the elevation profile. No label here.
+    mi._mpRoute.on('mousemove', function (e) {
+      var bestIdx = _nearestRouteIdx(e.latlng);
       var routeDist = cumDists[bestIdx];
       var chartX = _elevVB.padX + (routeDist / _routeTotalDist) * (_elevVB.W - _elevVB.padX * 2);
       _showElevCursor(chartX, routeDist);
-      // Show step tooltip
-      var stepIdx = _stepLookup[bestIdx];
-      if (stepIdx >= 0 && stepIdx < allSteps.length) {
-        var stp = allSteps[stepIdx];
-        var distM = stp.distance || 0;
-        var distStr = distM >= 1000 ? (distM / 1000).toFixed(1) + ' km' : Math.round(distM) + ' m';
-        _stepTooltip.setLatLng(e.latlng).setContent('<b>' + (stepIdx + 1) + '.</b> ' + (stp.instruction || 'Continue') + ' <span style="color:var(--text-secondary, #94a3b8);font-size:9px;">· ' + distStr + '</span>');
-        if (!mi.hasLayer(_stepTooltip)) _stepTooltip.addTo(mi);
-      } else {
-        if (mi.hasLayer(_stepTooltip)) mi.removeLayer(_stepTooltip);
-      }
     });
+    // Show the step label on tap/click. stopPropagation keeps the map's own
+    // click handler (which drafts a waypoint) from firing on the same tap.
+    mi._mpRoute.on('click', function (e) {
+      L.DomEvent.stopPropagation(e);
+      var stepIdx = _stepLookup[_nearestRouteIdx(e.latlng)];
+      if (stepIdx < 0 || stepIdx >= allSteps.length) return;
+      var stp = allSteps[stepIdx];
+      var distM = stp.distance || 0;
+      var distStr = distM >= 1000 ? (distM / 1000).toFixed(1) + ' km' : Math.round(distM) + ' m';
+      _stepTooltip.setLatLng(e.latlng).setContent('<b>' + (stepIdx + 1) + '.</b> ' + (stp.instruction || 'Continue') + ' <span style="color:var(--text-secondary, #94a3b8);font-size:9px;">· ' + distStr + '</span>');
+      if (!mi.hasLayer(_stepTooltip)) _stepTooltip.addTo(mi);
+    });
+    // A click anywhere else dismisses the label (touch devices fire no
+    // mouseout). Wired once per map instance.
+    if (!mi._mpStepTipDismissWired) {
+      mi._mpStepTipDismissWired = true;
+      mi.on('click', function () {
+        if (mi._mpStepTooltip && mi.hasLayer(mi._mpStepTooltip)) mi.removeLayer(mi._mpStepTooltip);
+      });
+    }
     mi._mpRoute.on('mouseout', function () {
       _showElevCursor(-1, 0);
-      if (mi.hasLayer(_stepTooltip)) mi.removeLayer(_stepTooltip);
     });
   }
 
@@ -4037,6 +4056,7 @@
       if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
       if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
+      if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
     }
     // Hide route-dependent UI
     _renderRouteDetails();
@@ -4058,6 +4078,7 @@
       if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
       if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
+      if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
     }
   }
 
