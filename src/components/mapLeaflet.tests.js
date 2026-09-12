@@ -826,7 +826,8 @@ function run() {
     // tile cache name from window.OfflineCache (§0.2/§0.4/§0.5).
     console.log('\nOffline tile warming + coverage (offline-map proposal)');
 
-    function loadWarm() {
+    function loadWarm(hOpts) {
+      hOpts = hOpts || {};
       const imgs = [];
       const document = {
         head: { appendChild() {} },
@@ -861,18 +862,28 @@ function run() {
         localStorage: { getItem: () => null, setItem() {} }
       };
       const sandbox = { window, document, caches, console, setTimeout, clearTimeout };
+      // hOpts.navigator lets a test drive the SW-control gate (a worker that
+      // never activates must fail closed, not hang the warm).
+      if (hOpts.navigator) sandbox.navigator = hOpts.navigator;
       vm.createContext(sandbox);
       vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sandbox);
       return { mapLeaflet: window.mapLeaflet, imgs, cacheStore };
     }
 
-    function drainImgs(imgs) {
+    // Fire every pending <img> preload until the warm settles. The preloads
+    // are only created after the coverage scan resolves (microtasks), so a
+    // synchronous drain sees an empty list and the awaited warm would never
+    // settle — the old drainImgs left the whole offline block hanging (node
+    // exited before t.report(), so those assertions silently never ran).
+    async function drainWarm(imgs, promise) {
+      let settled = false;
+      promise.then(() => { settled = true; }, () => { settled = true; });
       let guard = 0;
-      while (imgs.some((i) => i.onload && !i._fired)) {
-        const snap = imgs.filter((i) => i.onload && !i._fired);
-        snap.forEach((i) => { i._fired = true; i.onload(); });
-        if (++guard > 2000) break;
+      while (!settled && guard++ < 4000) {
+        await new Promise((r) => setTimeout(r, 0));
+        imgs.filter((i) => i.onload && !i._fired).forEach((i) => { i._fired = true; i.onload(); });
       }
+      return promise;
     }
 
     {
@@ -937,8 +948,7 @@ function run() {
         tileId: 'osm', minZoom: 12, maxZoom: 12,
         onComplete: () => {}
       });
-      drainImgs(h.imgs);
-      const warmRes = await warmP;
+      const warmRes = await drainWarm(h.imgs, warmP);
       t.assert(warmRes.attempted === missing.length && warmRes.skipped > 0,
         'warm skips already-cached tiles and preloads only the missing ones');
       const srcs = h.imgs.map((i) => i.src);
@@ -958,8 +968,7 @@ function run() {
       const warmP2 = ml.warmTilesForBbox(small, {
         tileId: 'osm', minZoom: 12, maxZoom: 12, onComplete: () => {}
       });
-      drainImgs(h.imgs);
-      const warmRes2 = await warmP2;
+      const warmRes2 = await drainWarm(h.imgs, warmP2);
       t.assert(typeof warmRes2.verified === 'number' && warmRes2.verified >= 0
         && warmRes2.verified <= warmRes2.total,
         'warm result reports verified count from the real cache (got ' + warmRes2.verified + '/' + warmRes2.total + ')');
@@ -1010,6 +1019,49 @@ function run() {
       t.assert(tooFew === null, 'renderPdfMapImage resolves null for a single point');
       const empty = await ml.renderPdfMapImage([], {});
       t.assert(empty === null, 'renderPdfMapImage resolves null for no points');
+
+      // ── Warm-deadline regressions (user report: "download map, caching…
+      // is stuck — no error is shown") ─────────────────────────────────────
+      // `navigator.serviceWorker.ready` never settles when no worker can
+      // activate (blocked registration, storage disabled, worker script
+      // failure). The warm must fail closed with `cacheUnavailable` after a
+      // bounded wait instead of leaving the button on “Caching…” forever.
+      const dead = loadWarm({
+        navigator: { serviceWorker: { controller: null, ready: new Promise(() => {}) } }
+      });
+      let deadCompletes = 0;
+      const deadRes = await dead.mapLeaflet.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12, swReadyTimeoutMs: 30,
+        onComplete: () => { deadCompletes++; }
+      });
+      t.assert(deadRes.cacheUnavailable === true && deadCompletes === 1,
+        'a never-activating service worker fails closed with cacheUnavailable (no hang)');
+
+      // A tile <img> that never fires load/error (hung socket, dead proxy)
+      // counts as failed after the per-tile ceiling instead of freezing the
+      // whole download.
+      const stalled = loadWarm();
+      const stalledRes = await stalled.mapLeaflet.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12, concurrency: 4, tileTimeoutMs: 30,
+        onComplete: () => {}
+      });
+      t.assert(stalledRes.attempted > 0 && stalledRes.failed === stalledRes.attempted,
+        'stalled tile preloads are counted as failed (got ' + stalledRes.failed + '/' + stalledRes.attempted + ')');
+
+      // The overall watchdog always settles the warm exactly once with
+      // `timedOut`, so every caller can leave the in-flight state and show a
+      // real error.
+      const slow = loadWarm();
+      let slowCompletes = 0;
+      const slowRes = await slow.mapLeaflet.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12, timeoutMs: 40, tileTimeoutMs: 5000,
+        onComplete: () => { slowCompletes++; }
+      });
+      t.assert(slowRes.timedOut === true && slowCompletes === 1,
+        'the overall deadline settles the warm once with timedOut');
+      // And nothing fires a second onComplete after the watchdog settled.
+      slow.imgs.forEach((i) => { if (i.onload) i.onload(); });
+      t.assert(slowCompletes === 1, 'post-deadline tile events never double-report onComplete');
     }
 
     // ── Waypoint point-type icon marker (MapPanel map canvas) ────────────
@@ -1040,9 +1092,17 @@ function run() {
         'icon variant renders the type emoji with the icon marker class');
       t.assert(iconCalls[0].indexOf('font-weight:900') === -1
           && iconCalls[0].indexOf('💧') !== -1, 'icon variant drops the numbered-badge style');
+      // Both variants share the chip class: mapLeaflet sets
+      // 'mp-wp-map-marker mp-wp-map-marker-icon' unconditionally and
+      // .mp-wp-map-marker-icon is just the shared white border on the chip
+      // (MapPanel.css), not an icon-only flag. The distinction that matters is
+      // the badge CONTENT — the numbered variant renders the number and never
+      // the point-type emoji. (This assertion used to also require the class to
+      // be absent, which never matched the source; it went unnoticed because
+      // the offline block above hung, so this test never executed.)
       t.assert(typeof iconCalls[1] === 'string' && iconCalls[1].indexOf('>2</span>') !== -1
-          && iconCalls[1].indexOf('mp-wp-map-marker-icon') === -1,
-        'no-icon variant keeps the numbered badge class');
+          && iconCalls[1].indexOf('💧') === -1,
+        'no-icon variant keeps the numbered badge (no point-type emoji)');
     })();
 
     if (!t.report()) process.exit(1);

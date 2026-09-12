@@ -448,6 +448,16 @@
         // `verified`/`verifiedAll`; here we surface that truth (§ review).
         var verified = result && typeof result.verified === 'number' ? result.verified : null;
         var verifiedAll = !!(result && result.verifiedAll);
+        // Deadline hit (stalled tiles or no usable service worker): the warm
+        // always settles now, so surface it as a real error + Retry instead of
+        // leaving the button on “Caching…” forever (user report).
+        if (result && result.timedOut) {
+          btn.disabled = false;
+          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
+          _toast(_t('panel.savedRoutes.cacheTimeout', 'Map download timed out — try again'), 'error');
+          _refreshCacheBadges(slotEl);
+          return;
+        }
         if (cacheUnavailable) {
           btn.disabled = false;
           btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');

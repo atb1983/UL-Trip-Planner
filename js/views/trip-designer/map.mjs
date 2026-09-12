@@ -378,7 +378,18 @@ globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
         onProgress: function (done, total) {
           btn.textContent = '⏳ ' + tdResolveBadgeText('designer.where.caching', 'Caching…') + ' ' + done + '/' + total;
         },
-      }).then(function () {
+      }).then(function (result) {
+        // Deadline hit — the warm always settles now, so report it and offer
+        // Retry rather than leaving the button on “Caching…” forever.
+        if (result && result.timedOut) {
+          btn.disabled = false;
+          btn.textContent = '↻ ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
+          if (typeof window !== 'undefined' && window.globalShowToast) {
+            try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheTimeout', 'Map download timed out — try again'), 'error'); } catch (_) {}
+          }
+          tdRefreshCacheReadiness(canvasEl);
+          return;
+        }
         if (typeof window !== 'undefined' && window.globalShowToast) {
           try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheDone', 'Map cached for offline use'), 'success'); } catch (_) {}
         }
