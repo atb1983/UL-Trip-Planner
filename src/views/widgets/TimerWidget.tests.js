@@ -240,6 +240,34 @@ async function runTests() {
     sb.sandbox.window.unmountTimerWidget(slot);
   });
 
+  await tester.group('planned trip window: return date/time from the canonical range seam', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Test', startDate: '2026-08-23T10:00', durationDays: 3 }),
+      },
+    });
+    // The canonical AT label (start – return, sub-day / multi-day aware).
+    // The hero, the briefing and Insights/Score all read this same string.
+    sb.sandbox.window.atTripRangeLabel = function () { return 'Aug 23 10:00 – Aug 25 18:00'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerWidget(slot);
+    t.assert(slot._innerHTML.indexOf('id="ov-stat-range"') !== -1,
+      'trip-window stat row is in the template');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-range"'] === 'Aug 23 10:00 – Aug 25 18:00',
+      'trip window shows the canonical start – return range (return date/time included, got "'
+      + slot._textByFingerprint['data-bind="ov-timer-range"'] + '")');
+
+    // No draft start / no seam → the row stays empty, never fabricated.
+    const sb2 = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountTimerWidget(slot2);
+    t.assert(slot2._textByFingerprint['data-bind="ov-timer-range"'] === undefined,
+      'no range seam / no start date: the trip-window row is not filled');
+    sb.sandbox.window.unmountTimerWidget(slot);
+  });
+
   await tester.group('live trip without deploy timestamp reads Live on Trail', (t) => {
     // Item 22: a resumed/legacy trip with confirm state only (no deploy
     // stamp) must not read "Not started yet" — the card labels it Live.
