@@ -47,7 +47,7 @@ jobs:
     # CSC_LINK secret (base64 of the Developer ID .p12) is configured — see
     # desktop/README.md → "Signing & notarization (Phase 2)" → CI.
     name: Signed macOS release (notarized DMG)
-    if: startsWith(github.ref, 'refs/tags/') && secrets.CSC_LINK != ''
+    if: startsWith(github.ref, 'refs/tags/') && github.event_name == 'push'
     runs-on: macos-latest
     defaults:
       run:
