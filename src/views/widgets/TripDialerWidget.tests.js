@@ -2493,6 +2493,95 @@ async function runTests() {
       'heat Hydration action does NOT touch the water_refill rule');
   });
 
+  // ── Canonical trip-window grading (single source of truth) ─────────────
+  // User report: a 35°C afternoon peak headlined a RED "High Heat Alert" for a
+  // 06:00–08:30 quick loop while the Active Trip graded the same forecast as a
+  // MED / after-trip warning. The dialer now runs the day extreme through
+  // window.WeatherHazards.applyTripWindowRule: an out-of-window peak downgrades
+  // to amber and carries the canonical "after your trip ends" note, while an
+  // in-window peak keeps its native red.
+  await tester.group('trip window: out-of-window heat peak downgrades to amber (AT parity)', (t) => {
+    const i18n = minimalI18nDict();
+    const day = '2027-09-01';
+    const at6 = Math.floor(new Date(day + 'T06:00').getTime() / 1000);
+    const at15 = Math.floor(new Date(day + 'T15:00').getTime() / 1000);
+
+    function mountHeat(draft) {
+      const lsMock = {
+        _store: {
+          td_shell_designer_draft: JSON.stringify(draft),
+          td_guide_dismissed_suggestions: JSON.stringify(['crew_sos', 'pre_trip_check', 'camp_pitch'])
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+      const sb = buildSandbox({ overrides: {
+        i18nDict: i18n, localStorage: lsMock,
+        weatherData: {
+          days: [{
+            peak: { temp: 35 },
+            hourly: [
+              { dt: at6, slot: { temp: 28, rain: 0, wind: 5 } },
+              { dt: at15, slot: { temp: 35, rain: 0, wind: 5 } }
+            ]
+          }],
+          current: { temp: 28 }
+        },
+      } });
+      // The canonical rule module — the SAME source the Active Trip reads.
+      vm.runInContext(stripEsm(fs.readFileSync(
+        path.join(__dirname, '..', '..', 'services', 'WeatherHazards.mjs'), 'utf8')), sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
+      return { slot: slot, api: sb.sandbox.window };
+    }
+
+    function heatHtml(slot) {
+      let guard = 0;
+      while (guard++ < 30) {
+        if (slot._innerHTML.includes('id="tp-sug-heat"')) return slot._innerHTML;
+        const next = slot.querySelector('#tp-sug-next');
+        if (!next || !next._handlers || !next._handlers.click || !next._handlers.click.length) return '';
+        next._handlers.click.forEach(function (fn) { fn({}); });
+      }
+      return '';
+    }
+
+    // The widget inlines its own <style> block into the slot html, which also
+    // carries every `.tp-sug-*` selector — so read the heat card's OWN opening
+    // tag (and its rendered note span) instead of a bare substring match.
+    function heatClass(html) {
+      const i = html.indexOf('id="tp-sug-heat"');
+      if (i === -1) return '';
+      const m = /class="tp-sug-box ([a-z-]+)"/.exec(html.slice(Math.max(0, i - 120), i));
+      return m ? m[1] : '';
+    }
+    const HEAT_NOTE = '<span class="tp-sug-out">';
+
+    // Quick loop: 06:00 start, 2.4h duration → window ends 08:24. The 35° peak
+    // at 15:00 is AFTER the trip, so it must not be a red hazard.
+    const quick = mountHeat({ origin: 'Yosemite', destination: 'Half Dome', startDate: day + 'T06:00', durationDays: 0.1 });
+    t.assert(quick.api.WeatherHazards && typeof quick.api.WeatherHazards.applyTripWindowRule === 'function',
+      'canonical WeatherHazards bridge is the grading source');
+    const quickHtml = heatHtml(quick.slot);
+    t.assert(quickHtml.includes('id="tp-sug-heat"'), 'heat card renders for the quick loop');
+    t.assert(heatClass(quickHtml) === 'tp-sug-warn',
+      'out-of-window heat peak renders amber (tp-sug-warn), not red (got: ' + heatClass(quickHtml) + ')');
+    t.assert(quickHtml.indexOf(HEAT_NOTE) !== -1 && quickHtml.indexOf('after your trip ends') !== -1,
+      'out-of-window heat peak carries the canonical after-trip note');
+
+    // Whole-day trip: the 15:00 peak is INSIDE the window → red survives.
+    const full = mountHeat({ origin: 'Yosemite', destination: 'Half Dome', startDate: day + 'T06:00', durationDays: 1 });
+    const fullHtml = heatHtml(full.slot);
+    t.assert(fullHtml.includes('id="tp-sug-heat"'), 'heat card renders for the whole-day trip');
+    t.assert(heatClass(fullHtml) === 'tp-sug-red',
+      'in-window heat peak keeps its native red severity (got: ' + heatClass(fullHtml) + ')');
+    t.assert(fullHtml.indexOf(HEAT_NOTE) === -1,
+      'in-window heat peak gets no outside-trip note');
+  });
+
   await tester.group('audit: water_refill Hydration action dismisses water_refill', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {

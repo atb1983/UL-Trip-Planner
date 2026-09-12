@@ -105,6 +105,7 @@ var TP_CSS = ''
   // Important advice emphasis (freeze/heat/water/pre-trip instructions):
   // warning amber so the critical instruction stands out (user request).
   + '.tp-sug-text strong{font-weight:700;color:var(--text-warning,#fbbf24)}'
+  + '.tp-sug-out{display:block;margin-top:3px;font-size:10.5px;line-height:1.3;color:var(--text-muted,#94a3b8);font-style:italic}'
   // Departure-Window Diff (comparison dialog inside the weather suggestion)
   + '.tp-compare{display:flex;flex-direction:column;gap:3px;margin-top:5px;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:6px 8px;background:rgba(0,0,0,0.25)}'
   + '.tp-compare-title{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-muted,#94a3b8);margin-bottom:2px}'
@@ -532,6 +533,75 @@ function isHeatSevere(maxTemp) {
     }
   } catch (_) { /* AT seam unavailable — local threshold below */ }
   return maxTemp != null && maxTemp >= 35;
+}
+
+// ── Canonical trip-window grading (single source of truth) ──────────────
+// The dialer's hazard cards read a whole-DAY extreme out of the forecast
+// payload (day[0].peak / tempMax / day[0].cold / tempMin), but the Active
+// Trip grades a hazard RED only when it falls INSIDE the trip's own window —
+// window.WeatherHazards.applyTripWindowRule forces out-of-window hazards to
+// YELLOW (user report: a 35°C afternoon peak headlined a red "High Heat
+// Alert" for a 06:00–08:30 quick loop while the Active Trip showed the same
+// day as a MED / after-trip warning). These helpers reuse the canonical
+// window + rule so the two surfaces can never disagree.
+function dialerTripWindow(draft) {
+  try {
+    var wh = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+    if (!wh || typeof wh.tripWindowFromDraft !== 'function') return null;
+    return wh.tripWindowFromDraft(draft) || null;
+  } catch (_) { return null; }
+}
+
+// Whole-payload extreme of a numeric hourly field ('temp' etc.) across
+// wData.days, with the slot's epoch ms so the canonical rule can place it in
+// (or outside) the trip window. mode 'max' (heat) | 'min' (freeze). Reads the
+// same shapes as rainAtStart: real service hourly[i].slot.*, legacy hourly[i].*.
+function dialerHourlyPeak(wData, field, mode) {
+  var best = null;
+  try {
+    if (!wData || !Array.isArray(wData.days)) return null;
+    for (var d = 0; d < wData.days.length; d++) {
+      var day = wData.days[d];
+      if (!day || !Array.isArray(day.hourly)) continue;
+      for (var i = 0; i < day.hourly.length; i++) {
+        var h = day.hourly[i];
+        if (!h) continue;
+        var s = (h.slot && typeof h.slot === 'object') ? h.slot : h;
+        var v = (typeof s[field] === 'number') ? s[field] : ((typeof h[field] === 'number') ? h[field] : null);
+        if (v == null) continue;
+        if (best && (mode === 'min' ? v >= best.value : v <= best.value)) continue;
+        var dt = (typeof h.dt === 'number') ? h.dt * 1000
+          : ((typeof s.dt === 'number') ? s.dt * 1000 : null);
+        best = { value: v, whenMs: dt };
+      }
+    }
+  } catch (_) { return null; }
+  return best;
+}
+
+// Canonical display grade for a day-extreme hazard: a severe (red) hazard
+// stays red only when its peak hour resolves INSIDE the trip window;
+// out-of-window peaks downgrade to yellow and carry the canonical
+// "outside your trip" note. Falls back to the caller's own severity whenever
+// the bridge / window / peak time is unavailable — never fabricates a
+// downgrade (or an upgrade) it cannot justify from the forecast.
+function dialerWindowGradedSeverity(draft, whenMs, severe) {
+  if (!severe) return { severe: false, outsideTrip: false, noteHtml: '' };
+  try {
+    var wh = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+    var win = dialerTripWindow(draft);
+    if (!wh || !win || whenMs == null || typeof wh.applyTripWindowRule !== 'function') {
+      return { severe: true, outsideTrip: false, noteHtml: '' };
+    }
+    var rule = wh.applyTripWindowRule({ severity: 'red', whenMs: whenMs }, win);
+    if (!rule.outsideTrip) return { severe: rule.displaySeverity === 'red', outsideTrip: false, noteHtml: '' };
+    var note = (typeof wh.outsideTripNote === 'function')
+      ? String(wh.outsideTripNote({ whenMs: whenMs }, win) || '') : '';
+    return {
+      severe: false, outsideTrip: true,
+      noteHtml: note ? ' <span class="tp-sug-out">' + _esc(note) + '</span>' : ''
+    };
+  } catch (_) { return { severe: true, outsideTrip: false, noteHtml: '' }; }
 }
 
 // Open the Active Trip's canonical serious-hazard review dialog
@@ -2331,6 +2401,13 @@ function mountTripDialerWidget(slotEl, props) {
         // ≤ 2°C, so this branch is effectively unreachable) keeps the old
         // amber OK layout.
         var severe = isFreezeSevere(lowTemp);
+        // Same canonical trip-window rule as the heat card. Only the FORECAST
+        // freezing hour can be placed in the trip window — "now" (current
+        // temp) has no trip hour, so it keeps the native severity.
+        if (curTemp == null) {
+          var _freezePeak = dialerHourlyPeak(wData, 'temp', 'min');
+          severe = dialerWindowGradedSeverity(draft, _freezePeak && _freezePeak.whenMs, severe).severe;
+        }
         var freezeSug = {
           cls: severe ? 'tp-sug-red' : 'tp-sug-warn',
           icon: '❄️', id: 'tp-sug-freeze',
@@ -2383,16 +2460,24 @@ function mountTripDialerWidget(slotEl, props) {
         // dialer heat card is red with a Review Hazard primary at ≥ 35 (same
         // flow as freeze/rain), and keeps the amber 💧 Hydration layout below.
         var heatSevere = isHeatSevere(maxTemp);
+        // Trip-window grading (user request): the day's hottest hour can sit
+        // AFTER the trip ends — for a sub-day loop that peak must not headline
+        // a RED hazard. window.WeatherHazards.applyTripWindowRule downgrades it
+        // to amber and we append the canonical "after your trip ends" note, so
+        // the dialer and the Active Trip grade the same forecast identically.
+        var _heatPeak = dialerHourlyPeak(wData, 'temp', 'max');
+        var heatGrade = dialerWindowGradedSeverity(draft, _heatPeak && _heatPeak.whenMs, heatSevere);
+        heatSevere = heatGrade.severe;
         var heatSug = {
           cls: heatSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: '☀️', id: 'tp-sug-heat',
           title: _t(locale, 'dashboard.widget.tripDialer.titleHeat', 'High Heat Alert'),
-          html: hasHydration
+          html: (hasHydration
             ? _t(locale, 'dashboard.widget.tripDialer.sugHeat',
                 'High heat expected (' + Math.round(maxTemp) + '°C). Pack extra hydration & sun protection.',
                 { temp: Math.round(maxTemp) })
             : _t(locale, 'dashboard.widget.tripDialer.sugHeatAdvice',
                 'High heat expected (' + Math.round(maxTemp) + '°C). <strong>Pack extra hydration & sun protection.</strong>',
-                { temp: Math.round(maxTemp) }),
+                { temp: Math.round(maxTemp) })) + heatGrade.noteHtml,
           dismissId: 'tp-dsm-heat', rule: 'heat_hazard'
         };
         if (heatSevere) {
