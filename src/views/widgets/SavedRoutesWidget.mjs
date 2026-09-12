@@ -107,6 +107,12 @@
   }
 
   function _activityBadge(act, customName) {
+    // Routes imported from a file (or written before the activity field
+    // existed) can carry no activity. Default it here instead of throwing on
+    // act.charAt — the throw aborted the whole widget mount (user report:
+    // "mount \"SavedRoutes\" threw: Cannot read properties of undefined
+    // (reading 'charAt')").
+    act = act ? String(act) : 'hiking';
     if (act === 'custom') {
       var customLabel = (customName && String(customName).trim()) ? String(customName).trim() : 'Custom';
       return '<span class="sr-route-badge walking">' + _esc(customLabel) + '</span>';
@@ -217,11 +223,14 @@
       for (var di = 0; di < 3; di++) {
         if (di < top.length) {
           var r = top[di];
+          // One normalized activity feeds both the row icon and the badge, so
+          // a route with no activity reads as Hiking in both (not 📍 + Hiking).
+          var rAct = r.activity ? String(r.activity) : 'hiking';
           rowsHtml += '<div class="sr-route-row" data-route-id="' + _esc(r.id || '') + '" role="button" tabindex="0" aria-label="Open route ' + _esc(r.name || 'Untitled') + '">' +
-            '<span class="sr-route-ico" aria-hidden="true">' + _activityIco(r.activity) + '</span>' +
+            '<span class="sr-route-ico" aria-hidden="true">' + _activityIco(rAct) + '</span>' +
             '<span class="sr-route-name">' + _esc(r.name || 'Untitled') + '</span>' +
             '<span class="sr-route-meta">' + (r.distance != null ? r.distance.toFixed(1) + ' km' : '--') + '</span>' +
-            _activityBadge(r.activity, r.customActivityName) +
+            _activityBadge(rAct, r.customActivityName) +
           '</div>';
         }
       }

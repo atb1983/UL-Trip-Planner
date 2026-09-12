@@ -284,6 +284,28 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="sr-sum-routes"'] === '1', 'summary chip updated to 1 route');
   });
 
+  await tester.group('mounts routes that carry no activity (no charAt throw)', (t) => {
+    // Regression (user report): "[WidgetRegistry] mount \"SavedRoutes\" threw:
+    // Cannot read properties of undefined (reading 'charAt')". A route without
+    // an activity (file imports / older records) hit _activityBadge(r.activity)
+    // and aborted the whole widget mount.
+    const noAct = [{ id: 'na1', name: 'Legacy Track', distance: 5.2, duration: 3600, createdAt: Date.now() }];
+    const sb = buildSandbox({ storage: { td_saved_routes: JSON.stringify(noAct) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let threw = null;
+    try {
+      sb.sandbox.window.mountSavedRoutesWidget(slot, { routes: noAct });
+    } catch (err) {
+      threw = err;
+    }
+    t.assert(threw === null, 'mount does not throw for a route without activity (got ' + (threw && threw.message) + ')');
+    const cards = slot._textByFingerprint['#sr-cards'] || '';
+    t.assert(cards.indexOf('Legacy Track') !== -1, 'the route still renders');
+    t.assert(cards.indexOf('Hiking') !== -1, 'missing activity falls back to the Hiking badge');
+    t.assert(cards.indexOf('📍') === -1, 'row icon matches the badge fallback (no unexplained 📍)');
+  });
+
   return tester.report();
 }
 

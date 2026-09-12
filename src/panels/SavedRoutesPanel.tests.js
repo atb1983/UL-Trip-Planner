@@ -1051,9 +1051,14 @@ async function runTests() {
     t.assert(/function _activityDisplay/.test(mjsSrc) && /act === 'custom'/.test(mjsSrc),
       'panel resolves custom activity to its saved name everywhere');
     const widgetSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'src', 'views', 'widgets', 'SavedRoutesWidget.mjs'), 'utf8');
-    t.assert(/_activityBadge\(r\.activity, r\.customActivityName\)/.test(widgetSrc)
+    // The widget normalizes a missing activity once (rAct) and feeds the same
+    // value to the row icon and the badge — a route without activity reads as
+    // Hiking in both, and _activityBadge can no longer throw on act.charAt
+    // (user report: the widget mount died with "reading 'charAt'").
+    t.assert(/_activityBadge\(rAct, r\.customActivityName\)/.test(widgetSrc)
+      && /var rAct = r\.activity \? String\(r\.activity\) : 'hiking';/.test(widgetSrc)
       && /if \(act === 'custom'\) return '✏️'/.test(widgetSrc),
-      'dashboard widget shows the custom activity name + pencil icon');
+      'dashboard widget shows the custom activity name + pencil icon (and defaults a missing activity)');
     const routeActionsSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
     t.assert(/act === 'custom' && route\.customActivityName/.test(routeActionsSrc),
       'route PDF meta shows the custom activity name');
