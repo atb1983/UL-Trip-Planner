@@ -1140,8 +1140,17 @@ async function runTests() {
   var mpTypeSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   var i18nDict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
   var routeImporterSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-importer.mjs'), 'utf8');
-  t.assert(/var POINT_TYPES = \[[\s\S]*?key: 'landmark'[\s\S]*?key: 'water'[\s\S]*?key: 'trailhead'[\s\S]*?key: 'hazard'/.test(mpTypeSrc),
-    'POINT_TYPES catalog has icon-backed built-in waypoint types (landmark, water, trailhead, hazard)');
+  // The catalog is canonical in the shared route-presentation module
+  // (js/route-ui-helpers.mjs → window.RouteUiHelpers) so the Map panel picker
+  // and the Trip Designer's applied-route waypoint badge share ONE vocabulary;
+  // the panel reads it from that bridge instead of keeping a local copy.
+  var routeHelpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+  t.assert(/export const POINT_TYPES = \[[\s\S]*?key: 'landmark'[\s\S]*?key: 'water'[\s\S]*?key: 'trailhead'[\s\S]*?key: 'hazard'/.test(routeHelpersSrc),
+    'shared POINT_TYPES catalog has icon-backed built-in waypoint types (landmark, water, trailhead, hazard)');
+  t.assert(/window\.RouteUiHelpers = \{[\s\S]*?POINT_TYPES: POINT_TYPES/.test(routeHelpersSrc),
+    'the catalog is exposed on the RouteUiHelpers bridge');
+  t.assert(/window\.RouteUiHelpers[\s\S]{0,120}POINT_TYPES/.test(mpTypeSrc) && !/var POINT_TYPES = \[/.test(mpTypeSrc),
+    'MapPanel consumes the shared catalog (no second copy to drift)');
   t.assert(/data-action="set-type"/.test(mpTypeSrc) && /panel\.map\.setType/.test(mpTypeSrc),
     'context menu includes a "Set type" action');
   // Context-menu options are grouped with separators (user request):

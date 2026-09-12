@@ -41,10 +41,12 @@
  *
  * Duplication note: this module carries its own copies of the tiny
  * waypoint-label / duration / activity-meta / looks-like-coords helpers
- * (the Trip Designer keeps its tdRouteWaypointLabel / tdFormatDuration /
+ * (the Trip Designer keeps its tdRouteWaypointLabel / tdRouteDurationText /
  * tdRouteActivityMeta / tdLooksLikeCoords for legacy call sites). The
  * module MUST stay self-contained (it loads before both views with no
- * cross-dependency), so keep the pairs in sync when one of them changes.
+ * cross-dependency), so keep the pairs in sync when one of them changes —
+ * note both route-duration formatters are SECONDS-based and share the
+ * RouteUiHelpers.fmtDuration output shape.
  */
 
 (function () {
@@ -84,10 +86,22 @@
     return '';
   }
 
-  function formatDuration(days) {
-    if (typeof days !== 'number' || days <= 0) return '';
-    if (days < 1) return Math.round(days * 24) + 'h';
-    return days + 'd';
+  // Saved routes carry their duration in SECONDS, so this formats seconds
+  // ("3h 30m") — NOT the designer's day-count tdFormatDuration, which rendered
+  // a multi-hour route as e.g. "12600d". Prefers the shared RouteUiHelpers
+  // formatter (the same one the Saved Routes panel and the PDF use) and falls
+  // back to an identical inline copy so the card stays self-contained.
+  function formatDuration(totalSec) {
+    if (totalSec == null || typeof totalSec !== 'number' || !isFinite(totalSec) || totalSec <= 0) return '—';
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.fmtDuration === 'function') {
+      try { return window.RouteUiHelpers.fmtDuration(totalSec); } catch (_) { /* fall through */ }
+    }
+    var hrs = Math.floor(totalSec / 3600);
+    var mins = Math.round((totalSec % 3600) / 60);
+    if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
+    if (hrs > 0) return hrs + 'h';
+    return mins + 'm';
   }
 
   function activityMeta(act) {
@@ -304,7 +318,7 @@
     var descentTxt = (st && typeof st.descent === 'number' && !isNaN(st.descent) && st.descent > 0)
       ? st.descent + ' m'
       : '—';
-    var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? formatDuration(route.duration) : '—';
+    var durTxt = formatDuration(route.duration);
     var startLabel = wps.length ? waypointLabel(wps[0]) : '';
     var endLabel = wps.length >= 2 ? waypointLabel(wps[wps.length - 1]) : '';
     var modeLabel = '';

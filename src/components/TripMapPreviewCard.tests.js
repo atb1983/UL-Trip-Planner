@@ -284,7 +284,7 @@ tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   const { win } = runModule();
   const { canvas, bySel } = buildCardTree();
   const route = {
-    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 2, ascent: 800,
+    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 7200, ascent: 800,
     waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
   };
   win.TripMapPreviewCard.refreshRouteDetails(canvas, route);
@@ -294,9 +294,18 @@ tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   t.assert(bySel['#td-route-details-act'].textContent === '🚴 Cycle', 'activity meta');
   t.assert(bySel['#td-route-details-path'].textContent === 'Start → End', 'start → end path');
   t.assert(bySel['[data-bind="rd-dist"]'].textContent === '12.5 km', 'distance');
-  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '2d', 'duration (days)');
+  // A route's duration is SECONDS: 7200 → "2h", 12600 → "3h 30m". Formatting
+  // it as a day count printed "12600d" for a multi-hour route.
+  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '2h', 'duration in seconds (7200 → 2h)');
   t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent');
   t.assert(bySel['[data-bind="rd-stops"]'].textContent === '1', 'stops = waypoints - 2');
+
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, {
+    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 12600, ascent: 800,
+    waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
+  });
+  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '3h 30m',
+    'duration in seconds (12600 → 3h 30m, never "12600d")');
 });
 
 tester.group('refreshRouteDetails — shared stats drive descent + transport mode', (t) => {
