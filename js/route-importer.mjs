@@ -33,7 +33,8 @@
  *
  * opts:
  *   { container,       // element to mount the overlay into (positioned ancestor)
- *     maxWaypoints,    // parser + summary cap (SavedRoutes 1000, Map 500)
+ *     maxWaypoints,    // user-facing cap on IMPORTED waypoints (default 1000,
+ *                      //   shared by both panels — see RouteImporter.MAX_WAYPOINTS)
  *     showActivity,    // render the activity picker (persisted routes only)
  *     doneSub,         // resolved string under "Import complete"
  *     viewLabel,       // label for the primary done button
@@ -44,6 +45,15 @@
 
 (function () {
   'use strict';
+
+  // The user-facing import cap. ONE value for every caller (F6) so the same
+  // file imported through Saved Routes or the Map panel yields the same route.
+  var MAX_WAYPOINTS = 1000;
+  // Safety ceiling for the parse step: stats (distance / duration / ascent)
+  // are computed over everything the parser returns, BEFORE the user-facing
+  // cap is applied — so a truncated import never understates the route's real
+  // numbers. Beyond this the list is genuinely too big for the browser.
+  var PARSE_SAFETY_LIMIT = 20000;
 
   // Shared helpers from js/route-ui-helpers.mjs (sanctioned window bridge);
   // local fallbacks keep headless tests + degraded loads working.
@@ -640,47 +650,59 @@
         _renderOverlay(flow, container);
         return;
       }
+      var maxWp = (typeof opts.maxWaypoints === 'number' && opts.maxWaypoints > 0)
+        ? opts.maxWaypoints : MAX_WAYPOINTS;
       var result;
       try {
+        // Parse up to the SAFETY ceiling so the summary stats cover the whole
+        // file; the user-facing cap is applied below, after the math (F6).
         result = isKml
-          ? window.KmlParser.parse(text, { limit: opts.maxWaypoints || 1000 })
-          : window.GpxParser.parse(text, { limit: opts.maxWaypoints || 1000 });
+          ? window.KmlParser.parse(text, { limit: PARSE_SAFETY_LIMIT })
+          : window.GpxParser.parse(text, { limit: PARSE_SAFETY_LIMIT });
       } catch (_) {
         flow.stage = 'error';
         flow.error = _t('panel.savedRoutes.gpxParseError', 'Invalid route file');
         _renderOverlay(flow, container);
         return;
       }
-      var wps = result && result.waypoints ? result.waypoints : [];
-      // True point count BEFORE the cap + whether it truncated, so the
-      // review/done summaries tell the honest story ("1,000 of 2,431").
-      flow.totalWps = (result && typeof result.total === 'number') ? result.total : wps.length;
-      flow.truncatedTo = (result && result.truncatedTo != null) ? result.truncatedTo : null;
-      if (!wps || !wps.length) {
+      var parsedWps = result && result.waypoints ? result.waypoints : [];
+      // True point count BEFORE the cap, so the review/done summaries tell the
+      // honest story ("1,000 of 2,431").
+      flow.totalWps = (result && typeof result.total === 'number') ? result.total : parsedWps.length;
+      if (!parsedWps.length) {
         flow.stage = 'error';
         flow.error = _t('panel.savedRoutes.gpxEmpty', 'No waypoints found in file');
         _renderOverlay(flow, container);
         return;
       }
-      if (wps.length) wps[0].type = 'origin';
-      if (wps.length) wps[wps.length - 1].type = 'dest';
-      flow.name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
-      flow.wps = wps;
+      // Stats over the FULL parsed list (pre-cap) so a capped import still
+      // reports the real distance/ascent of the whole file.
       var km = 0;
-      for (var i = 1; i < wps.length; i++) {
-        km += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wps[i].lat, wps[i].lon);
+      for (var i = 1; i < parsedWps.length; i++) {
+        km += _haversineKm(parsedWps[i - 1].lat, parsedWps[i - 1].lon, parsedWps[i].lat, parsedWps[i].lon);
       }
-      flow.km = km;
-      flow.durMin = (km / 4.5) * 60; // walking pace
       // Best-effort ascent from real per-waypoint elevation (GPX <ele> / KML
       // altitude — both parsers emit `.elev`; `.z` tolerated for legacy
       // records). GPX rarely carries elevation; flat estimate otherwise.
       var ascent = 0;
-      for (var j = 1; j < wps.length; j++) {
-        var z0 = wps[j - 1] && (wps[j - 1].z != null ? wps[j - 1].z : wps[j - 1].elev);
-        var z1 = wps[j] && (wps[j].z != null ? wps[j].z : wps[j].elev);
+      for (var j = 1; j < parsedWps.length; j++) {
+        var z0 = parsedWps[j - 1] && (parsedWps[j - 1].z != null ? parsedWps[j - 1].z : parsedWps[j - 1].elev);
+        var z1 = parsedWps[j] && (parsedWps[j].z != null ? parsedWps[j].z : parsedWps[j].elev);
         if (z0 != null && z1 != null && z1 > z0) ascent += (z1 - z0);
       }
+      // NOW apply the user-facing cap (the honest numbers above are kept).
+      var wps = parsedWps;
+      flow.truncatedTo = null;
+      if (wps.length > maxWp) {
+        wps = wps.slice(0, maxWp);
+        flow.truncatedTo = maxWp;
+      }
+      if (wps.length) wps[0].type = 'origin';
+      if (wps.length) wps[wps.length - 1].type = 'dest';
+      flow.name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
+      flow.wps = wps;
+      flow.km = km;
+      flow.durMin = (km / 4.5) * 60; // walking pace
       flow.ascent = ascent;
       flow.activity = opts.showActivity === false ? (opts.defaultActivity || 'hiking') : _activityDefault();
       flow.customName = String((typeof localStorage !== 'undefined' && localStorage.getItem('customActivityName')) || '').trim() || null;
@@ -752,6 +774,8 @@
     start: start,
     startWithFile: startWithFile,
     pickFile: pickFile,
+    // The one import cap both panels use (F6).
+    MAX_WAYPOINTS: MAX_WAYPOINTS,
     // Pure ZIP reader for .kmz (STORE + DEFLATE via DecompressionStream).
     // Exposed for the export → import round-trip contract; resolves to the
     // inner KML string or null.

@@ -124,6 +124,9 @@ group('parse: ordering, dedupe, defaults', (t) => {
   const r = KP.parse(KML);
   // total: Point(1) + LineString(3) + Track(2) = 6 distinct points
   assert(t, r.waypoints.length === 6, 'all unique points collected');
+  // F7: `total` mirrors GpxParser's pre-cap count so KML imports report the
+  // honest "N of M" truncation note.
+  assert(t, r.total === 6, 'reports the pre-cap total (F7)');
   // last waypoint typed as dest (finalize semantics)
   assert(t, r.waypoints[r.waypoints.length - 1].type === 'dest', 'trailing waypoint is dest');
   const dupe = KP.parse('<Placemark><Point><coordinates>1,2</coordinates></Point></Placemark>' +
@@ -138,6 +141,7 @@ group('parse: truncation to limit', (t) => {
   const r = KP.parse('<kml>' + many + '</kml>', { limit: 5 });
   assert(t, r.waypoints.length === 5, 'truncates above limit');
   assert(t, r.truncatedTo === 5, 'reports truncatedTo=5');
+  assert(t, r.total === 20, 'F7: total is the pre-cap count (20), not the capped 5');
   assert(t, r.waypoints[4].type === 'dest', 'truncated tail marked dest');
 });
 

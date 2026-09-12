@@ -487,8 +487,12 @@ async function runTests() {
     // Honest elevation (user request): the chart renders ONLY when every
     // waypoint carries real elevation data — the old fake `: 500` and
     // midpoint fallbacks are gone, so no fabricated profile is shown.
-    t.assert(/for \(var k = 0; k < wps\.length; k\+\+\) \{[\s\S]*?if \(wps\[k\]\.elev == null\) return ''/.test(mjsSrc),
-      'chart gated: omits the section when waypoints lack real elevation');
+    // F9: the chart consumes the SAME ElevationProfile.extractPoints the route
+    // sparkline uses (ORS geometry z-values first, per-waypoint `.elev` as
+    // fallback) and still omits the section when no real profile exists.
+    t.assert(/ElevationProfile\.extractPoints\(route\)/.test(mjsSrc)
+      && /if \(pts\.length < 2\) return ''/.test(mjsSrc),
+      'chart gated: omits the section unless real elevation points exist');
     t.assert(!/wps\[i\]\.elev != null \? wps\[i\]\.elev : 500/.test(mjsSrc),
       'no fake 500m elevation fallback');
     t.assert(!/minE \+ eRange \/ 2/.test(mjsSrc),

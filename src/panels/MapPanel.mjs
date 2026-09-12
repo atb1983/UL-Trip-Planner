@@ -2091,7 +2091,10 @@
     // to "💾 Cached" when the waypoint bbox is already stored offline).
     _refreshDownloadMapItem();
     // ── Import helpers (shared with the guided route importer) ──
-    var MAX_WP = 500;                       // waypoint cap
+    // ONE import cap for BOTH panels (F6) — the shared importer owns the
+    // number; fall back to its default when that bridge isn't up yet.
+    var MAX_WP = (typeof window !== 'undefined' && window.RouteImporter
+      && window.RouteImporter.MAX_WAYPOINTS) || 1000;
 
     // Commit a parsed waypoint list into the panel (truncate, render, toast,
     // recentre). Called by the shared RouteImporter's onConfirm.
@@ -2302,6 +2305,20 @@
         minZoom: 12, maxZoom: 16, maxTiles: 2000
       };
     }
+    // Persist the tile/zoom we just warmed onto the SAVED route record (F10),
+    // so Saved Routes checks the same basemap instead of the 'osm' default —
+    // otherwise a non-OSM download from the Map panel reads "missing" there.
+    function _persistMapCacheHint() {
+      if (!_editRouteId) return;  // only a saved route can carry the hint
+      var SRP = (typeof window !== 'undefined' && window.SavedRoutesPanel) || null;
+      if (!SRP || typeof SRP.updateRouteCacheInfo !== 'function') return;
+      try {
+        SRP.updateRouteCacheInfo(_editRouteId, {
+          tileId: _panelState.activeTileId || 'osm',
+          zoomMin: 12, zoomMax: 16, at: Date.now()
+        });
+      } catch (_) { /* hint only — never block the toast */ }
+    }
     function _refreshDownloadMapItem() {
       var item = (_headerRoot() || slotEl).querySelector('#mp-more-dlmap');
       if (!item) return;
@@ -2390,6 +2407,8 @@
                 ? _t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
                 : _t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), cacheCapped ? 'warn' : 'success');
             }
+            // Record which basemap/zoom landed in the SW cache (F10).
+            _persistMapCacheHint();
             _refreshDownloadMapItem();
           },
           onError: function () {
@@ -3667,15 +3686,13 @@
     if (!elevGain) {
       _toast(_t('panel.map.noElevation', 'No elevation data from server — ascent shown as estimate.'), 'info');
     }
-    // Also push approximate elevation data into waypoints for the elevation profile
-    var wps = _panelState.waypoints;
-    if (wps.length >= 2 && elevGain > 0) {
-      var stepElev = Math.round(elevGain / (wps.length - 1));
-      for (var w = 0; w < wps.length; w++) {
-        wps[w].elev = w * stepElev;
-      }
-      _evaluateElevationVisibility();
-    }
+    // Never fabricate per-waypoint elevation from a route SUM (F5): writing a
+    // synthetic linear ramp here overwrote the real profile (and fed the
+    // elevation readout, duration and the KML/JPG export path with invented
+    // data). The real per-waypoint profile comes from ORS geometry via
+    // _attachWaypointElevation/_pushElevationData, or — when nothing is known
+    // yet — _evaluateElevationVisibility triggers the real elevation fetch.
+    _evaluateElevationVisibility();
   }
 
   /** Show the transport mode badge next to "Route Statistics" title. */

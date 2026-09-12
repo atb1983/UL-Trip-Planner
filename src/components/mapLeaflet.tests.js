@@ -931,6 +931,23 @@ function run() {
       t.assert(ml.routeBbox({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] })[0] === ptsBb[0],
         'routeBbox and bboxForPoints share the same padded math');
 
+      // F10: geometry WINS when both exist — a route polyline can bow outside
+      // the waypoint bbox, so warming from the stops alone misses tiles.
+      const geomBb = ml.routeBbox({
+        waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }],
+        feature: { geometry: { coordinates: [[-3, 39], [-3.2, 41]] } }
+      });
+      t.assert(geomBb && geomBb[0] < 39 && geomBb[2] > 41,
+        'F10: routeBbox prefers the real geometry over the waypoint bbox');
+      t.assert(ml.routeBbox({ routeFeature: { geometry: { coordinates: [[-3, 39], [-3.2, 41]] } } })[0] < 39,
+        'F10: routeBbox also reads a saved route\'s routeFeature geometry');
+
+      // F11: the previews (widget/card) share the user's basemap choice.
+      t.assert(typeof ml.activeTileId === 'function' && typeof ml.createBaseLayer === 'function',
+        'F11: mapLeaflet exposes activeTileId + createBaseLayer for the previews');
+      t.assert(typeof ml.activeTileId() === 'string' && ml.activeTileId().length > 0,
+        'F11: activeTileId resolves a basemap id');
+
       // tilesForBbox: {s} enumeration (a/b/c) + Esri {z}/{y}/{x} order.
       const small = [40, -3.1, 40.1, -3];
       const osmUrls = ml.tilesForBbox(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });

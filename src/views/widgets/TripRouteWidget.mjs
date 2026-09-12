@@ -521,7 +521,13 @@
         dragging: true, scrollWheelZoom: false, doubleClickZoom: false,
         boxZoom: true, keyboard: true, tap: true, touchZoom: true
       });
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+      // Same basemap the map panel uses (F11) — honours the user's tile
+      // choice and stays inside the shared SW tile whitelist.
+      if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
+        window.mapLeaflet.createBaseLayer(window.L, window.mapLeaflet.activeTileId()).addTo(map);
+      } else {
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+      }
       // Start-only mode: a single route start has no polyline — the map
       // shows the origin pin alone (user request: at least use the start
       // point info instead of a dead empty state).

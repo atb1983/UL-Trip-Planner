@@ -276,6 +276,15 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('No location set') !== -1 || slot._innerHTML.indexOf('My Location') !== -1, 'shows fallback');
   });
 
+  // F11 — the mini-map must honour the user's basemap and stay inside the
+  // shared SW tile whitelist instead of a hardcoded CartoDB layer.
+  await tester.group('mini-map uses the shared basemap', (t) => {
+    t.assert(/window\.mapLeaflet\.createBaseLayer\(L, window\.mapLeaflet\.activeTileId\(\)\)/.test(mjsSrc),
+      'the mini-map layer comes from the shared tile config (honours the user choice)');
+    t.assert(!/basemaps\.cartocdn/.test(mjsSrc),
+      'no hardcoded CartoDB layer remains (SW tile whitelist)');
+  });
+
   return tester.report();
 }
 

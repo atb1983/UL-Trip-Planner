@@ -183,6 +183,34 @@ function syncFileReader(loadFn) {
       'flow exposes render(container) + close() for panel re-mount/cleanup');
   });
 
+  // F6 — stats must cover the WHOLE file, and both panels must share one cap.
+  await group('route-importer.mjs: pre-cap stats + unified cap', (t) => {
+    const total = 5000;
+    const parser = {
+      parse: function (text, opts) {
+        const limit = (opts && opts.limit) || 500;
+        const all = [];
+        for (let i = 0; i < total; i++) all.push({ lat: 1 + i * 0.001, lon: 2 + i * 0.001, type: 'waypt' });
+        return { waypoints: all.slice(0, limit), total: total, truncatedTo: limit < total ? limit : null };
+      }
+    };
+    const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });
+    const { importer } = loadImporter({
+      routeUiHelpers: { haversineKm: () => 1, fmtRouteDist: (k) => k.toFixed(1) + ' km', fmtRouteElev: (m) => '+' + m + ' m', esc: (s) => String(s), t: (k, fb) => fb || k, toast: function () {} },
+      gpxParser: parser,
+      FileReader: FileReader,
+      localStorage: { getItem: function () { return null; } }
+    });
+    // No maxWaypoints passed → the shared default cap applies.
+    const flow = importer.startWithFile({ name: 'big.gpx', size: 100 }, { showActivity: false });
+    t.equal(importer.MAX_WAYPOINTS, 1000, 'RouteImporter exposes the one shared import cap');
+    t.equal(flow.wps.length, 1000, 'imported waypoints are capped at the shared default');
+    t.equal(flow.totalWps, total, 'totalWps reports the true pre-cap point count');
+    t.equal(flow.truncatedTo, 1000, 'truncatedTo records the applied cap');
+    t.equal(flow.km, 4999, 'distance covers the WHOLE file, not the capped slice (F6)');
+    t.equal(flow.ascent, 0, 'no elevation in the file → no fabricated ascent');
+  });
+
   await group('route-importer.mjs: empty parse lands on the error stage', (t) => {
     const emptyParser = { parse: function () { return { waypoints: [], total: 0 }; } };
     const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });

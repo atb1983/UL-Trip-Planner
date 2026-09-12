@@ -412,7 +412,13 @@
           scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
           keyboard: false, tap: false, touchZoom: false
         });
-        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+        // Same basemap the map panel uses (F11) — honours the user's tile
+        // choice and stays inside the shared SW tile whitelist.
+        if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
+          window.mapLeaflet.createBaseLayer(window.L, window.mapLeaflet.activeTileId()).addTo(map);
+        } else {
+          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+        }
         var poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 }).addTo(map);
         var startM = window.L.marker(latlngs[0], {
           icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })

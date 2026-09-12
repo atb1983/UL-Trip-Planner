@@ -1391,6 +1391,23 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       return urls;
     }
 
+    // The user's selected basemap id (persisted by the Map panel in
+    // localStorage['mp_activeTile']) — shared with the preview widgets/cards
+    // so they honour the same choice and stay inside the SW tile whitelist
+    // (F11). Falls back to the first configured tile when nothing is saved.
+    function activeTileId() {
+      var config = getConfig();
+      var tiles = (config && config.tiles) || [];
+      var saved = null;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) saved = window.localStorage.getItem('mp_activeTile');
+      } catch (_) { /* private mode — use the default */ }
+      if (saved) {
+        for (var i = 0; i < tiles.length; i++) if (tiles[i].id === saved) return saved;
+      }
+      return (tiles[0] && tiles[0].id) || 'osm';
+    }
+
     // Resolve the tile config for a tileId (defaults to osm/first).
     function _tileConfig(tileId) {
       var config = getConfig();
@@ -1440,10 +1457,17 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
 
     function routeBbox(route) {
       var pts = [];
-      if (route && Array.isArray(route.waypoints) && route.waypoints.length) pts = route.waypoints;
-      else if (route && Array.isArray(route.points) && route.points.length) pts = route.points;
-      else if (route && route.feature && route.feature.geometry && route.feature.geometry.coordinates) {
-        pts = route.feature.geometry.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
+      // Prefer the REAL geometry when present (F10): a route polyline bows
+      // outside the bbox of its stops, so warming from the waypoints alone can
+      // miss tiles the route actually crosses. Accepts `feature` (Map panel
+      // draft / warm route) or `routeFeature` (saved route record).
+      var geom = route && ((route.feature && route.feature.geometry) || (route.routeFeature && route.routeFeature.geometry));
+      if (geom && Array.isArray(geom.coordinates) && geom.coordinates.length) {
+        pts = geom.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
+      } else if (route && Array.isArray(route.waypoints) && route.waypoints.length) {
+        pts = route.waypoints;
+      } else if (route && Array.isArray(route.points) && route.points.length) {
+        pts = route.points;
       }
       return bboxForPoints(pts);
     }
@@ -1960,6 +1984,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
       createBaseLayer: createBaseLayer,
+      activeTileId: activeTileId,
       switchBaseLayer: switchBaseLayer,
       setActiveTileButton: setActiveTileButton,
       getConfig: getConfig,
