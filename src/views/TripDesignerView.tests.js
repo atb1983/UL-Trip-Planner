@@ -91,9 +91,11 @@ const inspectorSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-d
 // breadcrumb (wired in ActiveTripView, consumed by the designer mount).
 const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
 // Shared Trip Map Preview card — the designer delegates to it (extracted
-// for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the
-// designer source: MAP_PREVIEW_CANVAS_PLACEHOLDER reads
-// window.TripMapPreviewCard.TEMPLATE at module-eval time.
+// for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the designer
+// is MOUNTED: the canvas-side card is swapped in at mount time, not at
+// module-eval time (state.mjs resolves it via tdResolveCanvasMapCard), because
+// in production ESM import hoisting evaluates the designer's modules before
+// the inlined component include defines window.TripMapPreviewCard.
 const mapCardSrc = fs.readFileSync(path.join(VIEW_DIR, '../components/TripMapPreviewCard.mjs'), 'utf8');
 // A stable FUTURE start date for "filled required field" fixtures. The
 // past-start guard (tdWhenStartIsPast) treats dates before now as MISSING
@@ -8406,6 +8408,40 @@ async function runTests() {
       'map off again: canvas Trip Map Preview hidden');
     t.assert(cacheReadiness && cacheReadiness.hidden,
       'map off again: cache readiness banner hidden');
+  });
+
+  await tester.group('Canvas Trip Map Preview resolves at MOUNT when TripMapPreviewCard loads late (ESM hoisting)', async (t) => {
+    // Production ordering: the designer is consumed from an ESM import graph,
+    // so its modules evaluate BEFORE the inlined TripMapPreviewCard include
+    // defines the global. Reading the card's TEMPLATE at module-eval time
+    // therefore resolved to '' and the canvas-side trip map was silently
+    // dropped (user report: the designer had no trip map). The card must be
+    // swapped in at MOUNT time, whatever the include order.
+    const sbLate = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sbLate.sandbox);
+    // The sandbox keeps the vm global and the `window` mock as separate
+    // objects, so module-eval globals are read off the context.
+    const lateTemplate = String(sbLate.sandbox.TRIPDESIGNER_TEMPLATE);
+    t.assert(!/id="td-canvas-map-card"/.test(lateTemplate),
+      'component not loaded yet: the card is NOT baked into the template at module-eval time');
+    t.assert(/id="td-canvas-map-host"/.test(lateTemplate),
+      'component not loaded yet: the template carries the inert host placeholder instead');
+    vm.runInContext(stripEsm(mapCardSrc), sbLate.sandbox);
+    sbLate.sandbox.window.globalMountTripDesignerView(sbLate.canvas);
+    t.assert(/id="td-canvas-map-card"/.test(sbLate.canvas._innerHTML),
+      'late component load: mount swaps the shared Trip Map Preview card into the canvas side');
+    t.assert(!!sbLate.canvas.querySelector('#td-canvas-map-card'),
+      'late component load: mounted canvas exposes #td-canvas-map-card');
+    t.assert(!/id="td-canvas-map-host"/.test(sbLate.canvas._innerHTML),
+      'late component load: the host placeholder is fully replaced (no leftover)');
+
+    // The original ordering (component first) must keep working — that is the
+    // order the rest of the suite and the dev server use.
+    const sbEarly = buildSandbox();
+    runDesigner(sbEarly);
+    sbEarly.sandbox.window.globalMountTripDesignerView(sbEarly.canvas);
+    t.assert(!!sbEarly.canvas.querySelector('#td-canvas-map-card'),
+      'early component load: card still present when the component loads before the designer');
   });
 
   await tester.group('Surprise Me + recommended WHEN chips are BASE-plugin features (visible with Discovery off)', async (t) => {
