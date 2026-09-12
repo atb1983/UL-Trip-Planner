@@ -1366,6 +1366,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
 
     // Coverage against the REAL SW tile cache (cache truth, §0.5). Resolves
     // { state: 'cached'|'partial'|'missing', cached, total, missingUrls }.
+    //
+    // Matching runs with bounded concurrency (COVERAGE_CONCURRENCY in flight)
+    // — the previous one-at-a-time promise chain issued a `cache.match` per
+    // tile serially, so a zoom 12–16 bbox (thousands of URLs, ×{s} subdomains)
+    // left the "Caching…" state frozen for minutes with no error surfaced
+    // (user report: "download map / caching is stuck, no error").
+    var COVERAGE_CONCURRENCY = 32;
     function checkCacheCoverage(bbox, opts) {
       opts = opts || {};
       var urls = tilesForBbox(bbox, opts);
@@ -1375,21 +1382,30 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         return Promise.resolve(noCache);
       }
       return caches.open(cacheName).then(function (cache) {
-        var cached = 0;
-        var missingUrls = [];
-        var chain = Promise.resolve();
-        for (var i = 0; i < urls.length; i++) {
-          (function (u) {
-            chain = chain.then(function () {
-              return cache.match(u).then(function (hit) {
+        return new Promise(function (resolve) {
+          var cached = 0;
+          var missingUrls = [];
+          var idx = 0;
+          var active = 0;
+          function settleIfDone() {
+            if (idx < urls.length || active > 0) return;
+            var state = cached === urls.length ? 'cached' : cached > 0 ? 'partial' : 'missing';
+            resolve({ state: state, cached: cached, total: urls.length, missingUrls: missingUrls });
+          }
+          function pump() {
+            while (active < COVERAGE_CONCURRENCY && idx < urls.length) {
+              var u = urls[idx++];
+              active++;
+              cache.match(u).then(function (hit) {
                 if (hit) cached++; else missingUrls.push(u);
-              });
-            });
-          })(urls[i]);
-        }
-        return chain.then(function () {
-          var state = cached === urls.length ? 'cached' : cached > 0 ? 'partial' : 'missing';
-          return { state: state, cached: cached, total: urls.length, missingUrls: missingUrls };
+              }, function () {
+                // A single unusable entry never fails the whole scan.
+                missingUrls.push(u);
+              }).then(function () { active--; pump(); });
+            }
+            settleIfDone();
+          }
+          pump();
         });
       }).catch(function () { return noCache; });
     }
@@ -1413,6 +1429,15 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       var onComplete = typeof opts.onComplete === 'function' ? opts.onComplete : function () {};
       var concurrency = opts.concurrency || 8;
       var maxTiles = opts.maxTiles || 2000;
+      // Hard ceilings, all overridable so tests/exotic callers stay fast.
+      // Without them a browser that can never activate a service worker
+      // (`navigator.serviceWorker.ready` stays pending forever when
+      // registration is blocked, storage is disabled, or the worker script
+      // fails) or a tile host that never answers left the caller stuck on
+      // "Caching…" with NO error — the user-reported silent freeze.
+      var swReadyTimeoutMs = opts.swReadyTimeoutMs != null ? opts.swReadyTimeoutMs : 5000;
+      var tileTimeoutMs = opts.tileTimeoutMs != null ? opts.tileTimeoutMs : 20000;
+      var totalTimeoutMs = opts.timeoutMs != null ? opts.timeoutMs : 120000;
       // Wait until a service worker controls this page (or resolve true when
       // there's no SW API / control is already established — unit tests and
       // browsers without offline support must not hang here).
@@ -1422,12 +1447,23 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
           return Promise.resolve(true);
         }
         if (navigator.serviceWorker.controller) return Promise.resolve(true);
-        return navigator.serviceWorker.ready.then(function () {
+        // `ready` never settles while no worker can activate (registration
+        // blocked, storage disabled, worker script failure), so race it against
+        // a deadline — the caller then fails closed with `cacheUnavailable`
+        // instead of hanging forever. A rejected registration can never grant
+        // control, so that path bails out immediately.
+        var readyRace = Promise.race([
+          Promise.resolve(navigator.serviceWorker.ready).then(function () { return 'ready'; }, function () { return 'failed'; }),
+          new Promise(function (resolveRace) { setTimeout(function () { resolveRace('timeout'); }, swReadyTimeoutMs); })
+        ]).catch(function () { return 'failed'; });
+        return readyRace.then(function (why) {
+          if (why === 'failed') return false;
           return new Promise(function (resolveWait) {
             var attempts = 0;
+            var maxAttempts = Math.max(1, Math.ceil(swReadyTimeoutMs / 100));
             var poll = function () {
               if (navigator.serviceWorker.controller) return resolveWait(true);
-              if (attempts++ >= 20) return resolveWait(false);
+              if (attempts++ >= maxAttempts) return resolveWait(false);
               setTimeout(poll, 100);
             };
             poll();
@@ -1441,17 +1477,39 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
           return rNc;
         }
         return new Promise(function (resolve, reject) {
+          var loaded = 0, failedC = 0, idx = 0, active = 0;
+          var settled = false;
+          var skipped = 0;
+          var covRef = null;
+          var watchdog = setTimeout(function () {
+            finalize({ attempted: loaded + failedC, skipped: skipped, failed: failedC, cached: 0,
+              total: covRef ? covRef.total : 0, capped: false, timedOut: true,
+              coverage: covRef && covRef.total ? Math.round((covRef.cached / covRef.total) * 100) : 0 });
+          }, totalTimeoutMs);
+          // Single settle point: onComplete + resolve fire exactly once (the
+          // watchdog and the normal path race each other).
+          function finalize(result) {
+            if (settled) return;
+            settled = true;
+            if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+            onComplete(loaded, failedC, result);
+            resolve(result);
+          }
           checkCacheCoverage(bbox, opts).then(function (cov) {
+            covRef = cov;
             var queue = (cov.missingUrls || []).slice(0, maxTiles);
-            var skipped = cov.total - queue.length;
+            skipped = cov.total - queue.length;
             var doc = (typeof document !== 'undefined') ? document : null;
             if (!doc || typeof doc.createElement !== 'function') {
-              var r0 = { attempted: 0, skipped: skipped, failed: 0, cached: 0, total: cov.total, cacheUnavailable: true, coverage: cov.cached ? Math.round((cov.cached / cov.total) * 100) : 0 };
-              onComplete(0, 0, r0);
-              resolve(r0);
+              finalize({ attempted: 0, skipped: skipped, failed: 0, cached: 0, total: cov.total, cacheUnavailable: true, coverage: cov.cached ? Math.round((cov.cached / cov.total) * 100) : 0 });
               return;
             }
-            var loaded = 0, failedC = 0, idx = 0, active = 0;
+            function finishTile(ok) {
+              if (ok) loaded++; else failedC++;
+              active--;
+              onProgress(loaded + failedC, queue.length);
+              pump();
+            }
             function pump() {
               while (active < concurrency && idx < queue.length) {
                 var url = queue[idx++];
@@ -1464,8 +1522,28 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
                 // same signal the default strict-origin-when-cross-origin policy
                 // sends for the interactive map's own tiles.
                 img.referrerPolicy = 'origin';
-                img.onload = function () { loaded++; active--; onProgress(loaded + failedC, queue.length); pump(); };
-                img.onerror = function () { failedC++; active--; onProgress(loaded + failedC, queue.length); pump(); };
+                // A preload that never fires load/error (hung socket, dead
+                // proxy, flaky tile host) must not hold the warm open forever —
+                // after tileTimeoutMs it counts as failed and the queue keeps
+                // moving, so the user gets an error/retry instead of a freeze.
+                var done = false;
+                var tileTimer = setTimeout(function () {
+                  if (done) return;
+                  done = true;
+                  finishTile(false);
+                }, tileTimeoutMs);
+                img.onload = function () {
+                  if (done) return;
+                  done = true;
+                  clearTimeout(tileTimer);
+                  finishTile(true);
+                };
+                img.onerror = function () {
+                  if (done) return;
+                  done = true;
+                  clearTimeout(tileTimer);
+                  finishTile(false);
+                };
                 img.src = url;
               }
               if (idx >= queue.length && active === 0) {
@@ -1483,17 +1561,18 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
                   result.verified = after.cached;
                   result.verifiedAll = after.state === 'cached';
                   result.coverage = cov.total ? Math.round((after.cached / cov.total) * 100) : 0;
-                  onComplete(loaded, failedC, result);
-                  resolve(result);
+                  finalize(result);
                 }).catch(function () {
-                  onComplete(loaded, failedC, result);
-                  resolve(result);
+                  finalize(result);
                 });
               }
             }
             pump();
           }).catch(function (err) {
             if (typeof opts.onError === 'function') opts.onError(err);
+            if (settled) return;
+            settled = true;
+            if (watchdog) { clearTimeout(watchdog); watchdog = null; }
             reject(err);
           });
         });

@@ -2289,6 +2289,13 @@
             var cacheCapped = !!(result && result.capped);
             var verified = result && typeof result.verified === 'number' ? result.verified : null;
             var verifiedAll = !!(result && result.verifiedAll);
+            // Deadline hit (stalled tiles / no usable service worker) — the
+            // warm always settles, so report it instead of a silent freeze.
+            if (result && result.timedOut) {
+              _toast(_t('panel.savedRoutes.cacheTimeout', 'Map download timed out — try again'), 'error');
+              _refreshDownloadMapItem();
+              return;
+            }
             if (cacheUnavailable) {
               _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
               _refreshDownloadMapItem();
