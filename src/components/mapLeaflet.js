@@ -635,6 +635,59 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
+     * Captioned waypoint label body — ONE definition for every surface that
+     * shows a waypoint label (Map panel markers, Saved Routes preview).
+     * Values are captioned (Name / Type / Coordinates / Distance / Elevation)
+     * so the numbers are readable, and user input (waypoint names, custom
+     * point types) is escaped because this string becomes tooltip markup.
+     *
+     * values: { name, type, lat, lon, distanceKm?, elev?, prevElev? }
+     *   distanceKm — leg distance from the PREVIOUS waypoint (omit for start)
+     *   prevElev   — previous waypoint's elevation (omit to hide the delta)
+     */
+    function waypointTooltipHtml(values) {
+      values = values || {};
+      var UH = (typeof window !== 'undefined' && window.RouteUiHelpers) || {};
+      function esc(s) {
+        if (typeof UH.esc === 'function') return UH.esc(s);
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function t(key, fallback) {
+        if (typeof UH.t === 'function') return UH.t(key, fallback) || fallback || key;
+        return fallback || key;
+      }
+      function dist(km) {
+        if (typeof UH.fmtRouteDist === 'function') return UH.fmtRouteDist(km);
+        return km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km';
+      }
+      // null/'' must not coerce to 0 — Number(null) === 0 would print a bogus
+      // 0.00000 for a waypoint that has no coordinates at all.
+      function coord(v) {
+        if (v == null || v === '') return '--';
+        var n = Number(v);
+        return isFinite(n) ? n.toFixed(5) : '--';
+      }
+      var lines = [
+        t('panel.map.wpTooltipName', 'Name') + ': ' + esc(values.name),
+        t('panel.map.wpTooltipType', 'Type') + ': ' + esc(values.type),
+        t('panel.map.wpTooltipCoords', 'Coordinates') + ': ' + coord(values.lat) + ', ' + coord(values.lon)
+      ];
+      if (typeof values.distanceKm === 'number' && isFinite(values.distanceKm)) {
+        lines.push(t('panel.map.distance', 'Distance') + ': → ' + dist(values.distanceKm));
+      }
+      if (typeof values.elev === 'number' && isFinite(values.elev)) {
+        var elevLine = t('panel.map.wpTooltipElevation', 'Elevation') + ': ' + Math.round(values.elev) + ' m';
+        if (typeof values.prevElev === 'number' && isFinite(values.prevElev)) {
+          var delta = values.elev - values.prevElev;
+          elevLine += ' (' + (delta >= 0 ? '+' : '') + Math.round(delta) + ' m)';
+        }
+        lines.push(elevLine);
+      }
+      return lines.join('<br>');
+    }
+
+    /**
      * Numbered waypoint marker (shared by MapPanel + SavedRoutesPanel).
      * Stores the color on marker._wpColor for applyMarkerColors().
      * `tipTooltip` overrides the tooltip options (e.g. { permanent: false } for
@@ -1400,7 +1453,17 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     // left the "Caching…" state frozen for minutes with no error surfaced
     // (user report: "download map / caching is stuck, no error").
     var COVERAGE_CONCURRENCY = 32;
-    function checkCacheCoverage(bbox, opts) {
+    // A bbox counts as "cached" once this share of its tiles is stored. Some
+    // tiles are simply unavailable upstream (404, host throttling, sub-domain
+    // gaps), so demanding 100% reported a fully usable download as "partial"
+    // forever (user report). Kept as a ratio so it also behaves for small
+    // bboxes where one missing tile is a big percentage.
+    var COVERAGE_FULL_RATIO = 0.95;
+    // onProgress (optional) is called with (checked, total) as the scan walks.
+    // The scan runs `cache.match` per tile, so over a warmed bbox (hundreds of
+    // entries) it takes tens of seconds — without progress the caller's label
+    // sat on the last warm count and looked frozen (user report).
+    function checkCacheCoverage(bbox, opts, onProgress) {
       opts = opts || {};
       var urls = tilesForBbox(bbox, opts);
       var cacheName = _tileCacheName();
@@ -1408,27 +1471,51 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (!cacheName || typeof caches === 'undefined' || typeof caches.open !== 'function') {
         return Promise.resolve(noCache);
       }
+      var report = typeof onProgress === 'function' ? onProgress : function () {};
       return caches.open(cacheName).then(function (cache) {
         return new Promise(function (resolve) {
           var cached = 0;
           var missingUrls = [];
           var idx = 0;
           var active = 0;
+          var checked = 0;
+          function classify() {
+            if (!cached) return 'missing';
+            return (cached === urls.length || (cached / urls.length) >= COVERAGE_FULL_RATIO)
+              ? 'cached' : 'partial';
+          }
           function settleIfDone() {
             if (idx < urls.length || active > 0) return;
-            var state = cached === urls.length ? 'cached' : cached > 0 ? 'partial' : 'missing';
-            resolve({ state: state, cached: cached, total: urls.length, missingUrls: missingUrls });
+            resolve({ state: classify(), cached: cached, total: urls.length, missingUrls: missingUrls });
+          }
+          // One tile per call, so the async handlers close over THAT tile's
+          // URL. Declaring `url` in the while body with `var` hoists it to
+          // pump()'s scope, so every callback in a batch resolved against
+          // whichever URL was assigned last: a miss was counted correctly but
+          // `missingUrls` named the WRONG tile (a scan with 4 misses pushed the
+          // same URL 4×). Since warmTilesForBbox warms exactly `missingUrls`,
+          // the warm re-fetched tiles that were already cached and left the
+          // genuinely missing ones on the shelf — a download could never
+          // converge to “Cached” (user report: stuck / partial forever).
+          function classifyOne(url) {
+            active++;
+            cache.match(url).then(function (hit) {
+              if (hit) cached++; else missingUrls.push(url);
+            }, function () {
+              // A single unusable entry never fails the whole scan.
+              missingUrls.push(url);
+            }).then(function () {
+              active--;
+              checked++;
+              if (checked === urls.length || checked % COVERAGE_CONCURRENCY === 0) {
+                try { report(checked, urls.length); } catch (_) {}
+              }
+              pump();
+            });
           }
           function pump() {
             while (active < COVERAGE_CONCURRENCY && idx < urls.length) {
-              var u = urls[idx++];
-              active++;
-              cache.match(u).then(function (hit) {
-                if (hit) cached++; else missingUrls.push(u);
-              }, function () {
-                // A single unusable entry never fails the whole scan.
-                missingUrls.push(u);
-              }).then(function () { active--; pump(); });
+              classifyOne(urls[idx++]);
             }
             settleIfDone();
           }
@@ -1509,6 +1596,11 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
           var skipped = 0;
           var covRef = null;
           var watchdog = setTimeout(function () {
+            // Diagnostic for the tail stall: name how far the warm got so the
+            // console shows why it bailed instead of silently flipping to
+            // Retry (console.warn is a sanctioned seam, AGENTS §4.5).
+            console.warn('[mapLeaflet] tile warm timed out after ' + totalTimeoutMs + 'ms — '
+              + (loaded + failedC) + ' settled, ' + active + ' still in flight');
             finalize({ attempted: loaded + failedC, skipped: skipped, failed: failedC, cached: 0,
               total: covRef ? covRef.total : 0, capped: false, timedOut: true,
               coverage: covRef && covRef.total ? Math.round((covRef.cached / covRef.total) * 100) : 0 });
@@ -1534,44 +1626,58 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
             function finishTile(ok) {
               if (ok) loaded++; else failedC++;
               active--;
-              onProgress(loaded + failedC, queue.length);
+              onProgress(loaded + failedC, queue.length, 'warming');
               pump();
+            }
+            // One tile per call so `done`/`tileTimer` are scoped to THAT tile.
+            // Declaring them in the while body with `var` hoists them to
+            // pump()'s scope, so every tile started in the same batch shared a
+            // single `done` flag and a single timer: the first tile of the
+            // batch to settle flipped `done`, and every sibling's
+            // onload/onerror then early-returned WITHOUT calling finishTile —
+            // its `active` slot was never released. `active` therefore stayed
+            // pegged at `concurrency`, the queue drained one tile per network
+            // round-trip, and the final batch's leaked slots meant
+            // `active === 0` never became true, so a warm with a handful of
+            // tiles left hung on “Caching… N/N” until the watchdog fired
+            // (user report: stuck almost at the end).
+            function startTile(url) {
+              active++;
+              var img = doc.createElement('img');
+              // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
+              // valid HTTP Referer, and blocks requests with none ("Access blocked
+              // — referer is required…"). Sending only the site origin keeps the
+              // privacy intent (no full path/query) while satisfying the policy —
+              // same signal the default strict-origin-when-cross-origin policy
+              // sends for the interactive map's own tiles.
+              img.referrerPolicy = 'origin';
+              // A preload that never fires load/error (hung socket, dead
+              // proxy, flaky tile host) must not hold the warm open forever —
+              // after tileTimeoutMs it counts as failed and the queue keeps
+              // moving, so the user gets an error/retry instead of a freeze.
+              var done = false;
+              var tileTimer = setTimeout(function () {
+                if (done) return;
+                done = true;
+                finishTile(false);
+              }, tileTimeoutMs);
+              img.onload = function () {
+                if (done) return;
+                done = true;
+                clearTimeout(tileTimer);
+                finishTile(true);
+              };
+              img.onerror = function () {
+                if (done) return;
+                done = true;
+                clearTimeout(tileTimer);
+                finishTile(false);
+              };
+              img.src = url;
             }
             function pump() {
               while (active < concurrency && idx < queue.length) {
-                var url = queue[idx++];
-                active++;
-                var img = doc.createElement('img');
-                // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
-                // valid HTTP Referer, and blocks requests with none ("Access blocked
-                // — referer is required…"). Sending only the site origin keeps the
-                // privacy intent (no full path/query) while satisfying the policy —
-                // same signal the default strict-origin-when-cross-origin policy
-                // sends for the interactive map's own tiles.
-                img.referrerPolicy = 'origin';
-                // A preload that never fires load/error (hung socket, dead
-                // proxy, flaky tile host) must not hold the warm open forever —
-                // after tileTimeoutMs it counts as failed and the queue keeps
-                // moving, so the user gets an error/retry instead of a freeze.
-                var done = false;
-                var tileTimer = setTimeout(function () {
-                  if (done) return;
-                  done = true;
-                  finishTile(false);
-                }, tileTimeoutMs);
-                img.onload = function () {
-                  if (done) return;
-                  done = true;
-                  clearTimeout(tileTimer);
-                  finishTile(true);
-                };
-                img.onerror = function () {
-                  if (done) return;
-                  done = true;
-                  clearTimeout(tileTimer);
-                  finishTile(false);
-                };
-                img.src = url;
+                startTile(queue[idx++]);
               }
               if (idx >= queue.length && active === 0) {
                 var attempted = loaded + failedC;
@@ -1583,7 +1689,12 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
                 // response is never stored. Re-check coverage and report the
                 // real stored count as `cached` / `verified` so callers never
                 // claim success for tiles that aren't cached (§ review).
-                checkCacheCoverage(bbox, opts).then(function (after) {
+                // The verification scan is the long tail of a warm, so report
+                // it as its own phase — the caller can then show movement
+                // instead of a progress label stuck on the last warm count.
+                checkCacheCoverage(bbox, opts, function (checked, totalCov) {
+                  onProgress(checked, totalCov, 'verifying');
+                }).then(function (after) {
                   result.cached = after.cached;
                   result.verified = after.cached;
                   result.verifiedAll = after.state === 'cached';
@@ -1851,6 +1962,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       validateMapOpenOpts: validateMapOpenOpts,
       get isOpenerRegistered() { return typeof _mapOpener === 'function'; },
       makeWaypointMarker: makeWaypointMarker,
+      waypointTooltipHtml: waypointTooltipHtml,
       expandIconSvg: expandIconSvg,
       applyMarkerColors: applyMarkerColors,
       resetModalToFullscreen: resetModalToFullscreen,

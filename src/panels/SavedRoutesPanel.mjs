@@ -432,8 +432,14 @@
       warmPromise = window.mapLeaflet.warmRouteTiles(route, {
       tileId: tileId, minZoom: zoomMin, maxZoom: zoomMax,
       maxTiles: 2000,
-      onProgress: function (done, total) {
-        btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…') + ' ' + done + '/' + total;
+      // Two phases: fetching the tiles, then verifying what really landed in
+      // the SW cache. The verification pass over a warmed bbox is slow, so it
+      // gets its own label instead of leaving "Caching… n/N" frozen on screen
+      // (user report).
+      onProgress: function (done, total, phase) {
+        btn.innerHTML = phase === 'verifying'
+          ? '🔎 ' + _t('panel.savedRoutes.verifying', 'Verifying…') + ' ' + done + '/' + total
+          : '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…') + ' ' + done + '/' + total;
       },
       onComplete: function (loaded, failed, result) {
         var attempted = result && typeof result.attempted === 'number' ? result.attempted : loaded + failed;
@@ -1915,6 +1921,37 @@
     return window.mapLeaflet.expandIconSvg({ stroke: '#0b0f19' });
   }
 
+  // Captioned label for a preview marker (user request: tapping a saved-route
+  // waypoint shows the same kind of label the Map panel shows). The body comes
+  // from the SHARED builder (mapLeaflet.js) so the two surfaces agree — this
+  // only resolves the preview's own name/type/role wording.
+  function _previewWpLabel(wp, prev, index, total) {
+    if (!wp || typeof window === 'undefined' || !window.mapLeaflet
+      || typeof window.mapLeaflet.waypointTooltipHtml !== 'function') return undefined;
+    var roleLabel = index === 0
+      ? _t('panel.map.startWaypoint', 'Start')
+      : ((index === total - 1 && total >= 2)
+        ? _t('panel.map.destinationWaypoint', 'Destination')
+        : (_t('panel.map.waypointLabel', 'Waypoint') + ' ' + (index + 1)));
+    // Point types are stored as a key ('water_source') on this surface (the
+    // Map panel owns the icon/translated catalog), so humanise the key and let
+    // an explicit custom name win.
+    var typeLabel = '';
+    if (wp.customPointType && String(wp.customPointType).trim()) typeLabel = String(wp.customPointType).trim();
+    else if (wp.pointType) typeLabel = String(wp.pointType).replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    if (!typeLabel) typeLabel = roleLabel;
+    return window.mapLeaflet.waypointTooltipHtml({
+      name: wp.name || roleLabel,
+      type: typeLabel,
+      lat: wp.lat,
+      lon: wp.lon,
+      distanceKm: (prev && typeof prev.lat === 'number' && typeof prev.lon === 'number')
+        ? _haversineKm(prev.lat, prev.lon, wp.lat, wp.lon) : null,
+      elev: typeof wp.elev === 'number' ? wp.elev : null,
+      prevElev: (prev && typeof prev.elev === 'number') ? prev.elev : null
+    });
+  }
+
   // Draw numbered waypoint markers + connecting polyline, fit bounds.
   function _drawPreviewRoute(route) {
     var L = window.L;
@@ -1939,11 +1976,22 @@
       var color = isFirst ? 'var(--success, #10b981)' : (isLast ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)');
       // Only the FIRST waypoint swaps its number for the glyph — every other
       // marker keeps the numbered badge so the route order stays readable.
-      // Its "1" label is tap/hover-only (user request): a pinned chip sat over
-      // the map next to the start marker.
+      var prev = w > 0 ? wps[w - 1] : null;
       var marker = window.mapLeaflet.makeWaypointMarker(
         L, wp.lat, wp.lon, w + 1, color, isFirst ? _previewFirstWpIcon() : null,
-        undefined, isFirst ? { permanent: false, direction: 'top', offset: [0, -10] } : undefined);
+        _previewWpLabel(wp, prev, w, wps.length), { permanent: false, direction: 'top', offset: [0, -10] });
+      // One label at a time (user request): tapping a marker opens its label,
+      // tapping another closes the first — Leaflet keeps non-permanent
+      // tooltips on the map until something explicitly closes them. `this` is
+      // the tapped marker (a loop `var` would be shared by every handler).
+      marker.on('click', function () {
+        var self = this;
+        group.eachLayer(function (layer) {
+          if (layer !== self && typeof layer.closeTooltip === 'function') {
+            try { layer.closeTooltip(); } catch (_) {}
+          }
+        });
+      });
       group.addLayer(marker);
     }
     // Apply marker colors via CSS custom properties (after icons attach)

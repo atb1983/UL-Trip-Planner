@@ -375,8 +375,14 @@ globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
       btn.disabled = true;
       btn.textContent = '⏳ ' + tdResolveBadgeText('designer.where.caching', 'Caching…');
       tdCacheTripArea(canvasEl, {
-        onProgress: function (done, total) {
-          btn.textContent = '⏳ ' + tdResolveBadgeText('designer.where.caching', 'Caching…') + ' ' + done + '/' + total;
+        // Two phases (see warmTilesForBbox): tile fetching, then the slower
+        // cache verification — surfaced separately so the label never looks
+        // frozen on the last warm count.
+        onProgress: function (done, total, phase) {
+          var verifying = phase === 'verifying';
+          btn.textContent = (verifying ? '🔎 ' : '⏳ ')
+            + tdResolveBadgeText(verifying ? 'designer.where.verifying' : 'designer.where.caching', verifying ? 'Verifying…' : 'Caching…')
+            + ' ' + done + '/' + total;
         },
       }).then(function (result) {
         // Deadline hit — the warm always settles now, so report it and offer
