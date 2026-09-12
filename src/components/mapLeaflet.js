@@ -617,10 +617,31 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
+     * Shared expand / fit-to-route glyph — ONE definition for every surface
+     * that renders it (MapView's toolbar fit button, the Saved Routes preview's
+     * first-waypoint marker). Consumers pass only the ink/size they need, so
+     * the shape can never drift between surfaces.
+     * opts: { size?: number (default 16), stroke?: string (default currentColor) }
+     */
+    var EXPAND_ICON_PATH = 'M16 3h5v5M21 3l-6 6M8 21H3v-5M3 21l6-6';
+    function expandIconSvg(opts) {
+      opts = opts || {};
+      var size = opts.size != null ? opts.size : 16;
+      var stroke = opts.stroke || 'currentColor';
+      return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '"'
+        + ' fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"'
+        + ' stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        + '<path d="' + EXPAND_ICON_PATH + '"/></svg>';
+    }
+
+    /**
      * Numbered waypoint marker (shared by MapPanel + SavedRoutesPanel).
      * Stores the color on marker._wpColor for applyMarkerColors().
+     * `tipTooltip` overrides the tooltip options (e.g. { permanent: false } for
+     * a tap/hover-only label); the default keeps the label pinned next to the
+     * marker, which MapPanel's detail label relies on.
      */
-    function makeWaypointMarker(L, lat, lon, num, color, icon, tip) {
+    function makeWaypointMarker(L, lat, lon, num, color, icon, tip, tipTooltip) {
       // When an icon (emoji point-type) is provided, render it in place of the
       // numbered badge while keeping the colored chip look. The tooltip shows
       // the order number (plus an optional type label) for traceability.
@@ -635,14 +656,20 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         })
       });
       marker._wpColor = color || '#3b82f6';
-      // Permanent tooltip only when it ADDS info beyond the badge: the badge
-      // already shows the number (or the point-type icon). When an icon
-      // replaces the number, the tooltip preserves traceability with the
-      // order number; when an explicit tip label is passed it shows that.
-      // A plain numbered badge gets NO duplicate numeric tooltip (user
-      // report: "marker 2 shows twice — orange badge + black tooltip").
+      // Tooltip only when it ADDS info beyond the badge: the badge already
+      // shows the number (or the point-type icon). When an icon replaces the
+      // number, the tooltip preserves traceability with the order number; when
+      // an explicit tip label is passed it shows that. A plain numbered badge
+      // gets NO duplicate numeric tooltip (user report: "marker 2 shows twice
+      // — orange badge + black tooltip").
       var tipText = icon ? (tip || String(num)) : (tip || null);
-      if (tipText) marker.bindTooltip(tipText, { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
+      if (tipText) {
+        var tipCfg = Object.assign(
+          { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' },
+          tipTooltip || {}
+        );
+        marker.bindTooltip(tipText, tipCfg);
+      }
       return marker;
     }
 
@@ -1824,6 +1851,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       validateMapOpenOpts: validateMapOpenOpts,
       get isOpenerRegistered() { return typeof _mapOpener === 'function'; },
       makeWaypointMarker: makeWaypointMarker,
+      expandIconSvg: expandIconSvg,
       applyMarkerColors: applyMarkerColors,
       resetModalToFullscreen: resetModalToFullscreen,
       inlineMapModal: inlineMapModal,

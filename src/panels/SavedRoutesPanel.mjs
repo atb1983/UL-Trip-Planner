@@ -1902,14 +1902,18 @@
     }, 50);
   }
 
-  // First waypoint of the detail map preview (user request): the expand-arrows
-  // glyph MapView uses for its fit-to-route button, rendered in place of the
-  // numbered badge so the route start reads at a glance. The ink matches the
-  // badge it replaces (#0b0f19 text on the coloured chip); the chip keeps the
-  // first-waypoint green via makeWaypointMarker's colour argument.
-  var PREVIEW_FIRST_WP_ICON =
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#0b0f19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-    '<path d="M16 3h5v5M21 3l-6 6M8 21H3v-5M3 21l6-6"/></svg>';
+  // First waypoint of the detail map preview (user request): the shared
+  // expand-arrows glyph (mapLeaflet.expandIconSvg — the SAME definition
+  // MapView's fit-to-route button renders) in place of the numbered badge, so
+  // the route start reads at a glance. The ink matches the badge it replaces
+  // (#0b0f19 text on the coloured chip); the chip keeps the first-waypoint
+  // green via makeWaypointMarker's colour argument. Returns null when the map
+  // helper is absent — the caller then falls back to the numbered badge.
+  function _previewFirstWpIcon() {
+    if (typeof window === 'undefined' || !window.mapLeaflet
+      || typeof window.mapLeaflet.expandIconSvg !== 'function') return null;
+    return window.mapLeaflet.expandIconSvg({ stroke: '#0b0f19' });
+  }
 
   // Draw numbered waypoint markers + connecting polyline, fit bounds.
   function _drawPreviewRoute(route) {
@@ -1934,10 +1938,12 @@
       var isLast = w === wps.length - 1 && wps.length >= 2;
       var color = isFirst ? 'var(--success, #10b981)' : (isLast ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)');
       // Only the FIRST waypoint swaps its number for the glyph — every other
-      // marker keeps the numbered badge so the route order stays readable
-      // (makeWaypointMarker keeps the "1" tooltip for traceability).
+      // marker keeps the numbered badge so the route order stays readable.
+      // Its "1" label is tap/hover-only (user request): a pinned chip sat over
+      // the map next to the start marker.
       var marker = window.mapLeaflet.makeWaypointMarker(
-        L, wp.lat, wp.lon, w + 1, color, isFirst ? PREVIEW_FIRST_WP_ICON : null);
+        L, wp.lat, wp.lon, w + 1, color, isFirst ? _previewFirstWpIcon() : null,
+        undefined, isFirst ? { permanent: false, direction: 'top', offset: [0, -10] } : undefined);
       group.addLayer(marker);
     }
     // Apply marker colors via CSS custom properties (after icons attach)

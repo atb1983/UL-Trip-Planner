@@ -1072,10 +1072,14 @@ function run() {
     (function iconMarkerTest() {
       const iconCalls = [];
       const tips = [];
+      const tipOpts = [];
       const L = {
         marker: (ll, opts) => {
           iconCalls.push(opts.icon);
-          return { bindTooltip(t) { tips.push(t); return this; }, on() {}, addTo() {} };
+          return {
+            bindTooltip(t, o) { tips.push(t); tipOpts.push(o); return this; },
+            on() {}, addTo() {}
+          };
         },
         divIcon: (o) => (o ? o.html + ' %%' + (o.className || '') : '')
       };
@@ -1083,10 +1087,33 @@ function run() {
       ml2.makeWaypointMarker(L, 40, -3, 1, '#10b981', '💧');
       ml2.makeWaypointMarker(L, 40, -3, 2, '#3b82f6', null);
       ml2.makeWaypointMarker(L, 40, -3, 3, '#e67e22', '⛺', '3 · Camp');
-      t.assert(iconCalls.length === 3, 'makeWaypointMarker called for every variant');
+      // User request: a caller can make the waypoint label tap/hover-only
+      // (the Saved Routes preview does) while the default stays pinned
+      // (MapPanel's detail label).
+      ml2.makeWaypointMarker(L, 40, -3, 4, '#3b82f6', '💧', null, { permanent: false, direction: 'top' });
+      t.assert(iconCalls.length === 4, 'makeWaypointMarker called for every variant');
       t.assert(tips[0] === '1', 'no-tip icon marker keeps the numeric tooltip');
-      t.assert(tips.length === 2, 'plain numbered badge gets NO duplicate numeric tooltip');
+      t.assert(tips.length === 3, 'plain numbered badge gets NO duplicate numeric tooltip');
       t.assert(tips[1] === '3 · Camp', 'tip arg overrides the tooltip with number + type label');
+      t.assert(tipOpts[0] && tipOpts[0].permanent === true
+          && tipOpts[0].direction === 'right' && tipOpts[0].className === 'mp-wp-map-label',
+        'tooltip defaults stay pinned next to the marker (MapPanel label contract)');
+      t.assert(tipOpts[2] && tipOpts[2].permanent === false && tipOpts[2].direction === 'top'
+          && tipOpts[2].className === 'mp-wp-map-label',
+        'per-call tooltip opts override permanent/direction but keep the shared label class');
+
+      // Shared expand/fit glyph: ONE definition for MapView's fit button and
+      // the Saved Routes preview marker (no second copy of the path).
+      const glyph = ml2.expandIconSvg();
+      t.assert(typeof glyph === 'string' && glyph.indexOf('M16 3h5v5M21 3l-6 6M8 21H3v-5M3 21l6-6') !== -1,
+        'expandIconSvg carries the shared glyph path');
+      t.assert(glyph.indexOf('viewBox="0 0 24 24"') !== -1 && glyph.indexOf('width="16"') !== -1
+          && glyph.indexOf('stroke="currentColor"') !== -1 && glyph.indexOf('aria-hidden="true"') !== -1,
+        'expandIconSvg defaults: 24-unit viewBox, 16px, currentColor ink, aria-hidden');
+      const glyphCustom = ml2.expandIconSvg({ size: 20, stroke: '#0b0f19' });
+      t.assert(glyphCustom.indexOf('width="20"') !== -1 && glyphCustom.indexOf('height="20"') !== -1
+          && glyphCustom.indexOf('stroke="#0b0f19"') !== -1,
+        'expandIconSvg honours size + stroke overrides (preview uses the badge ink)');
       t.assert(typeof iconCalls[0] === 'string' && iconCalls[0].indexOf('💧') !== -1
           && iconCalls[0].indexOf('mp-wp-map-marker-icon') !== -1,
         'icon variant renders the type emoji with the icon marker class');
