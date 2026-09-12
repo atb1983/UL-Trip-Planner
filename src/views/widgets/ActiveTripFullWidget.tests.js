@@ -1487,6 +1487,55 @@ async function runTests() {
       'tapping the card opens the Trip Dialer full panel (got ' + JSON.stringify(opened) + ')');
   });
 
+  await tester.group('Trip Status: planned return + trip-window progress bar (user request)', (t) => {
+    const startMs = Date.now() - 6 * 3600000;
+    const startIso = (() => {
+      const d = new Date(startMs);
+      const p = (n) => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+    })();
+
+    const sb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', startDate: startIso, durationDays: 0.5 }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('id="atf-status-bar"') !== -1 && html.indexOf('id="atf-status-bar-fill"') !== -1,
+      'active trip renders the trip-window progress bar beside the hero');
+    t.assert(html.indexOf('role="progressbar"') !== -1 && /aria-valuenow="\d+"/.test(html),
+      'the bar is a real progressbar carrying aria-valuenow');
+    t.assert(html.indexOf('atf-status-ret') !== -1 && html.indexOf('>Return <b>') !== -1,
+      'planned return date/time renders next to the live elapsed hero');
+    const pct = /aria-valuenow="(\d+)"/.exec(html);
+    t.assert(!!pct && Number(pct[1]) === 50,
+      '6h into a 12h window reads 50% (got: ' + (pct && pct[1]) + ')');
+
+    // Single source of truth: the AT's own planned end (atTripWindowEndInfo)
+    // wins over the draft duration when the view is mounted.
+    const sb2 = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', startDate: startIso, durationDays: 4 }),
+    } });
+    sb2.sandbox.window.atTripWindowEndInfo = function () { return { plannedEndMs: startMs + 12 * 3600000 }; };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountActiveTripFull(slot2, { state: 'active' });
+    const pct2 = /aria-valuenow="(\d+)"/.exec(slot2._innerHTML);
+    t.assert(!!pct2 && Number(pct2[1]) === 50,
+      'the bar follows the AT planned end, not the draft duration (got: ' + (pct2 && pct2[1]) + ')');
+
+    // No resolvable start → never fabricate a window.
+    const sb3 = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra' }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    sb3.sandbox.window.mountActiveTripFull(slot3, { state: 'active' });
+    t.assert(slot3._innerHTML.indexOf('id="atf-status-bar"') === -1,
+      'no start date → no invented progress bar / return line');
+  });
+
   await tester.group('Trip Status + Conditions cards collapse with the canonical ▾ toggle', (t) => {
     // Both summary cards reuse the Briefing companion card's .br-card-toggle
     // contract: ▾/▸, aria-expanded, body hidden except the head, persisted
