@@ -908,20 +908,20 @@ async function runTests() {
   t.assert(escContent.indexOf('<script>') === -1, 'Location name is HTML-escaped (no raw <script>)');
   t.assert(escContent.indexOf('&lt;script&gt;') !== -1, 'Location name uses HTML entities');
 
-  // ── 10. PR-TF.9 gradient-adjusted walking duration ─────────────────
+  // ── 10. Gradient-adjusted walking duration ─────────────────────────
   // The per-waypoint ETA chip is gone (user request); the gradient pace engine
   // now only shapes the TRIP duration estimate, still gated to walking.
-  console.log('\n10. PR-TF.9 gradient-adjusted walking duration');
+  console.log('\n10. Gradient-adjusted walking duration');
   var mpSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
-  t.assert(/function _paceProfile\(\)/.test(mpSrc), 'MapPanel exposes the _paceProfile helper');
   t.assert(/PaceEngine\.timeAtDistance/.test(mpSrc),
     'walking duration delegates to PaceEngine.timeAtDistance');
   t.assert(/_currentTransport\(\) === 'walk' && totalDist > 0\s*&& typeof window !== 'undefined' && window\.PaceEngine/.test(mpSrc),
     'the pace engine is gated to walk mode with a real distance/profile');
-  t.assert(/summary\.distance/.test(mpSrc) && /c\[2\]/.test(mpSrc),
-    '_paceProfile reads total km from the ORS summary + z-values from geometry');
-  t.assert(/_paceProfileCache = null/.test(mpSrc),
-    'pace-profile cache resets alongside _routeFeature');
+  t.assert(/function _waypointElevPts\(wps\)/.test(mpSrc)
+    && /var elevPts = _waypointElevPts\(wps\);/.test(mpSrc),
+    'walking duration builds its elevation profile from the waypoints');
+  t.assert(!/_paceProfile\b/.test(mpSrc) && !/_paceProfileCache\b/.test(mpSrc),
+    'the unused route-geometry pace profile is gone');
 
   // ── 11. Unified demo badge (2026-08) ───────────────────────────────
   console.log('\n11. Unified demo badge (canonical widget-style markup)');
@@ -1262,10 +1262,12 @@ async function runTests() {
   // marker reveals a "Clear waypoint type" menu item (shared _mpCtxWpIdx
   // bridge via clearWaypointType) so the icon drops back to the numbered chip.
   t.assert(/var ptInfo = _pointTypeInfo\(wp\);[\s\S]*?var markerTip/.test(mpTypeSrc)
-    && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip\)/.test(mpTypeSrc)
+    && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip, \{ permanent: false/.test(mpTypeSrc)
     && /var roleIcon = isFirstWp \? '⛳' : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
     && /var markerIcon = roleIcon \|\| \(ptInfo \? ptInfo\.icon : null\);/.test(mpTypeSrc),
     'marker icon = role emoji for first/last (⛳/🏁), else point-type icon, else number');
+  t.assert(/makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip, \{ permanent: false, direction: 'top'/.test(mpTypeSrc),
+    'waypoint labels are tap/hover-only, not pinned over the map');
   t.assert(/clearTypeBtn\.style\.display = \(wp\.pointType \|\| wp\.customPointType\) \? '' : 'none'/.test(mpTypeSrc),
     'the clear-type menu item shows only when the waypoint has a type');
   // Right-clicking an EXISTING waypoint is editing it, so "Add as Waypoint"
@@ -1570,6 +1572,37 @@ async function runTests() {
     && /window\.RouteUiHelpers\.haversineKm/.test(mpBootSrc)
     && /window\.RouteUiHelpers\.fmtRouteDist/.test(mpBootSrc),
     'MapPanel delegates ascentFromCoords / haversineKm / fmtRouteDist to RouteUiHelpers');
+
+  // ── Shared export dialog (user request) ──────────────────────────────
+  // The Map panel's export no longer downloads GPX directly: both the ⋯
+  // popover item and the route-details button open the SAME guided exporter
+  // the Saved Routes menu uses, summarizing the CURRENT (possibly unsaved)
+  // draft and offering GPX · KML · KMZ · PDF · JPG.
+  t.assert(/data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel\.map\.exportGpx"/.test(mpBootSrc),
+    'the ⋯ popover exposes an export-route action');
+  t.assert(/case 'export-route':\s*_exportRoute\(\);/.test(mpBootSrc),
+    'the popover action dispatches to _exportRoute');
+  t.assert(/window\.RouteExporter\.start\(_currentRouteForExport\(\), \{/.test(mpBootSrc),
+    '_exportRoute opens the shared RouteExporter dialog with the current route');
+  t.assert(/exportBtn\.addEventListener\('click', function \(\) \{\s*_exportRoute\(\);/.test(mpBootSrc),
+    'the route-details export button opens the shared dialog');
+  t.assert(!/downloadTextFile\(/.test(mpBootSrc) && !/buildGpx\(/.test(mpBootSrc),
+    'MapPanel no longer builds/downloads GPX itself — the exporter owns every format');
+  t.assert(/function _currentRouteForExport\(\)[\s\S]*?waypoints: _panelState\.waypoints/.test(mpBootSrc)
+    && /activity: _effectiveActivity\(\)/.test(mpBootSrc)
+    && /distance: stats\.distance/.test(mpBootSrc),
+    'the export route object carries the live waypoints + activity + displayed stats');
+  t.assert(/typeof window\.createRouteActions !== 'function'/.test(mpBootSrc)
+    && /actions\.exportPdfObject\(route, 'auto'\)/.test(mpBootSrc),
+    'the dialog\'s PDF format delegates to the shared print-window export');
+  // Stats parsing is shared with the save path so the dialog summary and a
+  // saved route agree (and sub-hour durations no longer parse to 0).
+  t.assert(/function _displayedRouteStats\(\)/.test(mpBootSrc)
+    && /var _stats = _displayedRouteStats\(\);/.test(mpBootSrc),
+    '_persistRoute + the export dialog share one displayed-stats parser');
+  t.assert(/'panel\.map\.exportUnavailable': 'Route exporter unavailable\. Please update the app\.'/.test(i18nDict)
+    && /'panel\.map\.exportUnavailable': 'Exportador de rutas no disponible\. Actualiza la aplicación\.'/.test(i18nDict),
+    'exportUnavailable i18n key in EN + ES');
 
   // ── Done ──
   const ok = t.report();

@@ -204,6 +204,19 @@ async function runTests() {
     t.assert(/export: _exportRoute/.test(raSrc), 'created route actions expose export()');
   });
 
+  await tester.group('route-actions prints a route OBJECT (Map panel draft export)', (t) => {
+    const raSrc = fs.readFileSync(path.join(__dirname, 'route-actions.mjs'), 'utf8');
+    // The Map panel's export dialog prints its current (possibly unsaved)
+    // draft, so the print flow must accept a route object — not only a stored
+    // id — while the saved-route menu keeps its id lookup.
+    t.assert(/exportPdfObject: _exportRoutePdfObject/.test(raSrc),
+      'created route actions expose exportPdfObject()');
+    t.assert(/function _exportRoutePdfObject\(route, detail\)/.test(raSrc),
+      'the print-window flow has an object-taking implementation');
+    t.assert(/function _exportRoutePdf\(id, detail\) \{\s*var route = _findRoute\(id\);\s*if \(!route\) return;\s*_exportRoutePdfObject\(route, detail\);/.test(raSrc),
+      'exportPdf(id) resolves the stored route then delegates to the object flow');
+  });
+
   return tester.report();
 }
 

@@ -372,6 +372,12 @@ export function createRouteActions(host) {
     return { tileId: (route && route.mapCacheTileId) || undefined, zoom: zoom, scale: 2 };
   }
 
+  function _exportRoutePdf(id, detail) {
+    var route = _findRoute(id);
+    if (!route) return;
+    _exportRoutePdfObject(route, detail);
+  }
+
   // Export a route as a printable PDF via the browser print dialog — builds a
   // small print-optimised report (stats + high-res raster map + elevation
   // profile) and opens it in a new window. detail: 'auto' | 'overview' |
@@ -379,8 +385,11 @@ export function createRouteActions(host) {
   // (tiles + stamped route, offline-cache-aware through the SW); any failure
   // falls back to the offline vector schematic — the export never blocks on
   // or crashes over tiles.
-  function _exportRoutePdf(id, detail) {
-    var route = _findRoute(id);
+  //
+  // Takes the route OBJECT (not an id) so the Map panel's export dialog can
+  // print its current unsaved draft through the SAME implementation the saved
+  // route menu uses. Exposed as exportPdfObject on the public surface.
+  function _exportRoutePdfObject(route, detail) {
     if (!route) return;
     // Detect a blocked popup BEFORE claiming 'no waypoints' — a browser
     // that returns null from window.open has suppressed the print window,
@@ -838,6 +847,7 @@ export function createRouteActions(host) {
     export: _exportRoute,
     exportGpx: _exportGpx,
     exportPdf: _exportRoutePdf,
+    exportPdfObject: _exportRoutePdfObject,
     useInTrip: _useInTrip,
     remove: _deleteRoute,
     buildPdfHtml: _buildRoutePdfHtml,
