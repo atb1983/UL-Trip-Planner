@@ -3,13 +3,22 @@
  * =================================================================================
  *
  * The Near Events widget shows celestial events (sunrise/sunset, golden hour,
- * full & new moon, meteor showers, eclipses, planets, NEOs, seasonal markers).
- * This panel lets the user show/hide each event category, persisted via the
- * SAME localStorage keys (`ne_cat_<key>`) the dashboard widget reads — so no
- * contract changes elsewhere. Mirrors the InspirationConfigPanel pattern
- * (pref-switch toggles + "at least one enabled" rule + save badge).
+ * full & new moon, meteor showers, eclipses, planets, NEOs, seasonal markers,
+ * Starlink passes / re-entries).
  *
- * After each toggle the panel calls `window.globalRegenerateNearEvents()`
+ * Grouped options (user request, 2026-09): nine flat toggles was too many, so
+ * the categories are grouped into three master switches — **Major Solar System**
+ * (which is what puts the Sun and the Moon in the group), **Events & Watches**
+ * and **Satellites** — with the individual categories available inside each
+ * group's disclosure. The master switch writes the SAME `ne_cat_<key>`
+ * localStorage keys the dashboard widget reads, so there is no persistence
+ * contract change and no second adapter.
+ *
+ * Note there is deliberately no "Deep sky" group: the Near Events card does not
+ * render deep-sky objects (that is the Celestial Outlook / Visible Tonight
+ * surface), so offering a deep-sky toggle here would be a dead option.
+ *
+ * After each change the panel calls `window.globalRegenerateNearEvents()`
  * (defined in NearEventsWidget.mjs) so the card re-renders immediately.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
@@ -17,17 +26,40 @@
 
 var NEAR_EVENTS_CONFIG_PANEL_ID = 'near-events-config';
 
+/**
+ * Canonical category metadata. `group` maps each category to its master switch.
+ * Order here is the render order inside a group.
+ */
 var _NEAR_EVENTS_CATEGORIES = [
-  { key: 'sun',     titleKey: 'widget.nearEvents.cat.sun',     title: 'Sunrise & Sunset',   icon: '🌅', descKey: 'widget.nearEvents.cat.sunDesc',     desc: 'Daily sun rise/set times.' },
-  { key: 'golden',  titleKey: 'widget.nearEvents.cat.golden',  title: 'Golden Hour',        icon: '🌇', descKey: 'widget.nearEvents.cat.goldenDesc',  desc: 'Best light windows around dawn and dusk.' },
-  { key: 'moon',    titleKey: 'widget.nearEvents.cat.moon',    title: 'Full & New Moon',    icon: '🌕', descKey: 'widget.nearEvents.cat.moonDesc',    desc: 'Full and new moon phases in the week ahead.' },
-  { key: 'meteor',  titleKey: 'widget.nearEvents.cat.meteor',  title: 'Meteor Showers',     icon: '🌠', descKey: 'widget.nearEvents.cat.meteorDesc',  desc: 'Peak meteor shower activity.' },
-  { key: 'eclipse', titleKey: 'widget.nearEvents.cat.eclipse', title: 'Eclipses',           icon: '🌑', descKey: 'widget.nearEvents.cat.eclipseDesc', desc: 'Solar and lunar eclipses.' },
-  { key: 'planet',  titleKey: 'widget.nearEvents.cat.planet',  title: 'Major Solar System Objects',  icon: '🪐', descKey: 'widget.nearEvents.cat.planetDesc',  desc: 'Sun, Moon, planets — positions and visibility.' },
-  { key: 'neo',     titleKey: 'widget.nearEvents.cat.neo',     title: 'NEO Approaches',     icon: '☄️', descKey: 'widget.nearEvents.cat.neoDesc',     desc: 'Near-Earth object flybys.' },
-  { key: 'satellite', titleKey: 'widget.nearEvents.cat.satellite', title: 'Satellites',   icon: '🛰️', descKey: 'widget.nearEvents.cat.satelliteDesc', desc: 'Starlink re-entries and passes.' },
-  { key: 'season',  titleKey: 'widget.nearEvents.cat.season',  title: 'Seasons & Solstices', icon: '🍂', descKey: 'widget.nearEvents.cat.seasonDesc', desc: 'Equinoxes, solstices and seasonal markers.' }
+  { key: 'sun',     group: 'major',      titleKey: 'widget.nearEvents.cat.sun',     title: 'Sunrise & Sunset',   icon: '🌅', descKey: 'widget.nearEvents.cat.sunDesc',     desc: 'Daily sun rise/set times.' },
+  { key: 'golden',  group: 'major',      titleKey: 'widget.nearEvents.cat.golden',  title: 'Golden Hour',        icon: '🌇', descKey: 'widget.nearEvents.cat.goldenDesc',  desc: 'Best light windows around dawn and dusk.' },
+  { key: 'moon',    group: 'major',      titleKey: 'widget.nearEvents.cat.moon',    title: 'Full & New Moon',    icon: '🌕', descKey: 'widget.nearEvents.cat.moonDesc',    desc: 'Full and new moon phases in the week ahead.' },
+  { key: 'planet',  group: 'major',      titleKey: 'widget.nearEvents.cat.planet',  title: 'Planets',            icon: '🪐', descKey: 'widget.nearEvents.cat.planetDesc',  desc: 'Planet positions and visibility.' },
+  { key: 'meteor',  group: 'events',     titleKey: 'widget.nearEvents.cat.meteor',  title: 'Meteor Showers',     icon: '🌠', descKey: 'widget.nearEvents.cat.meteorDesc',  desc: 'Peak meteor shower activity.' },
+  { key: 'eclipse', group: 'events',     titleKey: 'widget.nearEvents.cat.eclipse', title: 'Eclipses',           icon: '🌑', descKey: 'widget.nearEvents.cat.eclipseDesc', desc: 'Solar and lunar eclipses.' },
+  { key: 'neo',     group: 'events',     titleKey: 'widget.nearEvents.cat.neo',     title: 'NEO Approaches',     icon: '☄️', descKey: 'widget.nearEvents.cat.neoDesc',     desc: 'Near-Earth object flybys.' },
+  { key: 'season',  group: 'events',     titleKey: 'widget.nearEvents.cat.season',  title: 'Seasons & Solstices', icon: '🍂', descKey: 'widget.nearEvents.cat.seasonDesc', desc: 'Equinoxes, solstices and seasonal markers.' },
+  { key: 'satellite', group: 'satellites', titleKey: 'widget.nearEvents.cat.satellite', title: 'Starlink passes & re-entries', icon: '🛰️', descKey: 'widget.nearEvents.cat.satelliteDesc', desc: 'Starlink passes and re-entry fireballs for your location.' }
 ];
+
+/**
+ * The master switches. Keys are the `ne_cat_*` category keys each group owns —
+ * a group toggle turns all of them on or off at once.
+ */
+var _NEAR_EVENTS_GROUPS = [
+  { key: 'major',      icon: '🪐', titleKey: 'widget.nearEvents.config.group.major',      title: 'Major Solar System', descKey: 'widget.nearEvents.config.group.majorDesc',      desc: 'The Sun, the Moon, the golden hours and the planets.' },
+  { key: 'events',     icon: '🌠', titleKey: 'widget.nearEvents.config.group.events',     title: 'Events & Watches',   descKey: 'widget.nearEvents.config.group.eventsDesc',     desc: 'Meteor showers, eclipses, near-Earth objects and seasonal markers.' },
+  { key: 'satellites', icon: '🛰️', titleKey: 'widget.nearEvents.config.group.satellites', title: 'Satellites',         descKey: 'widget.nearEvents.config.group.satellitesDesc', desc: 'Starlink passes and re-entry fireballs.' }
+];
+
+/** Category keys belonging to a group, in render order. */
+function _nearEventsConfigGroupKeys(groupKey) {
+  var keys = [];
+  for (var i = 0; i < _NEAR_EVENTS_CATEGORIES.length; i++) {
+    if (_NEAR_EVENTS_CATEGORIES[i].group === groupKey) keys.push(_NEAR_EVENTS_CATEGORIES[i].key);
+  }
+  return keys;
+}
 
 function _nearEventsConfigDetectLocale() {
   if (typeof window === 'undefined') return 'en';
@@ -52,6 +84,40 @@ function _nearEventsConfigT(key, fallback) {
   return fallback || key;
 }
 
+/** Read one category flag (default on, mirroring the widget). */
+function _nearEventsConfigIsOn(key) {
+  try {
+    return localStorage.getItem('ne_cat_' + key) !== 'false';
+  } catch (_) { return true; }
+}
+
+/** Write one category flag — the ONLY persistence contract (`ne_cat_<key>`). */
+function _nearEventsConfigSetOn(key, on) {
+  try { localStorage.setItem('ne_cat_' + key, on ? 'true' : 'false'); } catch (_) {}
+}
+
+/** Aggregate state of a group's member categories. */
+function _nearEventsConfigGroupState(groupKey) {
+  var keys = _nearEventsConfigGroupKeys(groupKey);
+  var on = 0;
+  for (var i = 0; i < keys.length; i++) if (_nearEventsConfigIsOn(keys[i])) on++;
+  return { on: on, total: keys.length, all: keys.length > 0 && on === keys.length, none: on === 0 };
+}
+
+/** How many categories are enabled across every group. */
+function _nearEventsConfigTotalOn() {
+  var on = 0;
+  for (var i = 0; i < _NEAR_EVENTS_CATEGORIES.length; i++) {
+    if (_nearEventsConfigIsOn(_NEAR_EVENTS_CATEGORIES[i].key)) on++;
+  }
+  return on;
+}
+
+/**
+ * Read the home location, or null when none is set. Deliberately does NOT fall
+ * back to a hardcoded city — a wrong "best viewing times" strip for a location
+ * the user is not at is worse than showing nothing (2026-09 audit).
+ */
 function _nearEventsConfigGetLocation() {
   try {
     if (typeof window !== 'undefined' && window.appDataStore && window.appDataStore.getHomeLocation) {
@@ -68,7 +134,7 @@ function _nearEventsConfigGetLocation() {
       }
     }
   } catch (_) {}
-  return { lat: 40.41, lon: -3.70, name: 'Current Location' };
+  return null;
 }
 
 function _nearEventsConfigFetchBestTimes() {
@@ -77,6 +143,7 @@ function _nearEventsConfigFetchBestTimes() {
     if (typeof window !== 'undefined' && window.AstroEventsService &&
         typeof window.AstroEventsService.getEnrichedSkyData === 'function') {
       var loc = _nearEventsConfigGetLocation();
+      if (!loc) return null;
       var data = window.AstroEventsService.getEnrichedSkyData(loc);
       if (data && data.sun && data.sun.sunrise && data.sun.sunset) {
         var sunrise = data.sun.sunrise;
@@ -110,12 +177,8 @@ function _nearEventsConfigFormatTime(ts) {
   try {
     var d = new Date(ts);
     if (isNaN(d.getTime())) return '';
-    var h = d.getHours();
-    var m = d.getMinutes();
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    h = h % 12 || 12;
-    m = m < 10 ? '0' + m : m;
-    return h + ':' + m + ' ' + ampm;
+    // Locale-aware 24h/12h formatting instead of a hand-rolled AM/PM clock.
+    return new Intl.DateTimeFormat(_nearEventsConfigDetectLocale(), { hour: '2-digit', minute: '2-digit' }).format(d);
   } catch (_) { return ''; }
 }
 
@@ -157,58 +220,158 @@ function _nearEventsConfigBuildBestTimesHtml() {
   return html;
 }
 
+function _nearEventsConfigCategoryRow(item) {
+  var on = _nearEventsConfigIsOn(item.key);
+  var title = _nearEventsConfigT(item.titleKey, item.title);
+  var desc = _nearEventsConfigT(item.descKey, item.desc);
+  return ''
+    + '<div class="necfg-row">'
+    +   '<button type="button" role="switch" class="pref-switch necfg-switch" data-necat-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"></button>'
+    +   '<div class="necfg-body">'
+    +     '<div class="necfg-title">' + item.icon + ' ' + title + '</div>'
+    +     '<div class="necfg-desc">' + desc + '</div>'
+    +   '</div>'
+    + '</div>';
+}
+
+function _nearEventsConfigGroupHtml(group) {
+  var keys = _nearEventsConfigGroupKeys(group.key);
+  var state = _nearEventsConfigGroupState(group.key);
+  var checked = state.all ? 'true' : (state.none ? 'false' : 'mixed');
+  var countLabel = _nearEventsConfigT('widget.nearEvents.config.groupCount', '{n} of {m} on')
+    .replace('{n}', state.on).replace('{m}', state.total);
+  var rows = '';
+  for (var i = 0; i < _NEAR_EVENTS_CATEGORIES.length; i++) {
+    var item = _NEAR_EVENTS_CATEGORIES[i];
+    if (item.group !== group.key) continue;
+    rows += _nearEventsConfigCategoryRow(item);
+  }
+  return ''
+    + '<section class="necfg-group" data-neg-key="' + group.key + '">'
+    +   '<div class="necfg-row necfg-ghead">'
+    +     '<button type="button" role="switch" class="pref-switch necfg-gswitch" data-neg-key="' + group.key + '"'
+    +       ' aria-checked="' + checked + '"'
+    +       ' aria-label="' + _nearEventsConfigT('widget.nearEvents.config.toggleGroup', 'Toggle all {group} events').replace('{group}', group.title) + '"></button>'
+    +     '<div class="necfg-body">'
+    +       '<div class="necfg-title">' + group.icon + ' ' + _nearEventsConfigT(group.titleKey, group.title) + '</div>'
+    +       '<div class="necfg-desc">' + _nearEventsConfigT(group.descKey, group.desc) + '</div>'
+    +       '<div class="necfg-gsub" data-neg-count="' + group.key + '">' + countLabel + '</div>'
+    +     '</div>'
+    +     '<button type="button" class="necfg-gexpand" data-neg-expand="' + group.key + '"'
+    +       ' aria-expanded="false" aria-controls="necfg-items-' + group.key + '"'
+    +       ' aria-label="' + _nearEventsConfigT('widget.nearEvents.config.showCats', 'Show categories') + '"'
+    +       ' title="' + _nearEventsConfigT('widget.nearEvents.config.showCats', 'Show categories') + '">'
+    +       '<span aria-hidden="true">⌄</span>'
+    +     '</button>'
+    +   '</div>'
+    +   '<div class="necfg-group-items" id="necfg-items-' + group.key + '" hidden>' + rows + '</div>'
+    + '</section>';
+}
+
 function _nearEventsConfigBuildBodyHtml() {
-  var rows = _NEAR_EVENTS_CATEGORIES.map(function (item) {
-    var on = localStorage.getItem('ne_cat_' + item.key) !== 'false';
-    var title = _nearEventsConfigT(item.titleKey, item.title);
-    var desc = _nearEventsConfigT(item.descKey, item.desc);
-    return ''
-      + '<div class="necfg-row">'
-      +   '<button type="button" role="switch" class="pref-switch necfg-switch" data-necat-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"></button>'
-      +   '<div class="necfg-body">'
-      +     '<div class="necfg-title">' + item.icon + ' ' + title + '</div>'
-      +     '<div class="necfg-desc">' + desc + '</div>'
-      +   '</div>'
-      + '</div>';
-  }).join('');
+  var groups = _NEAR_EVENTS_GROUPS.map(_nearEventsConfigGroupHtml).join('');
 
   return ''
     + '<div class="necfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
-    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.nearEvents.config.intro', 'Pick which celestial events the Near Events card shows. At least one category must stay enabled. Changes apply immediately.') + '</div>'
+    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.nearEvents.config.intro', 'Pick which celestial events the Near Events card shows. Switch a whole group on or off, or open a group to fine-tune each category. At least one category must stay enabled. Changes apply immediately.') + '</div>'
     +   _nearEventsConfigBuildBestTimesHtml()
-    +   rows
+    +   groups
     + '</div>';
+}
+
+/** Keep a group's master switch + "n of m on" label in sync with its members. */
+function _nearEventsConfigSyncGroup(slotEl, groupKey) {
+  var state = _nearEventsConfigGroupState(groupKey);
+  var checked = state.all ? 'true' : (state.none ? 'false' : 'mixed');
+  var master = slotEl.querySelector('.necfg-gswitch[data-neg-key="' + groupKey + '"]');
+  if (master) master.setAttribute('aria-checked', checked);
+  var countEl = slotEl.querySelector('[data-neg-count="' + groupKey + '"]');
+  if (countEl) {
+    countEl.textContent = _nearEventsConfigT('widget.nearEvents.config.groupCount', '{n} of {m} on')
+      .replace('{n}', state.on).replace('{m}', state.total);
+  }
 }
 
 function nearEventsConfigPanelMount(slotEl) {
   if (!slotEl) return;
   slotEl.innerHTML = _nearEventsConfigBuildBodyHtml();
 
-  slotEl.querySelectorAll('.necfg-switch').forEach(function (cb) {
-    cb.addEventListener('click', function () {
-      var key = cb.getAttribute('data-necat-key');
-      var wasOn = cb.getAttribute('aria-checked') === 'true';
-      var desired = !wasOn;
+  function regenerate() {
+    if (typeof window.globalRegenerateNearEvents === 'function') {
+      try { window.globalRegenerateNearEvents(); } catch (_) {}
+    }
+  }
+
+  // ── Group master switches: turn every member category on / off at once ──
+  slotEl.querySelectorAll('.necfg-gswitch').forEach(function (master) {
+    master.addEventListener('click', function () {
+      var groupKey = master.getAttribute('data-neg-key');
+      var keys = _nearEventsConfigGroupKeys(groupKey);
+      var state = _nearEventsConfigGroupState(groupKey);
+      var desired = !state.all; // mixed or all-on → turn off; all-off → turn on
       if (!desired) {
-        var stillOn = Array.prototype.filter.call(
-          slotEl.querySelectorAll('.necfg-switch'),
-          function (el) { return el !== cb && el.getAttribute('aria-checked') === 'true'; }
-        ).length;
-        if (stillOn === 0) {
+        var keeps = _nearEventsConfigTotalOn() - state.on;
+        if (keeps === 0) {
           if (typeof globalShowToast === 'function') {
             globalShowToast(_nearEventsConfigT('widget.nearEvents.config.atLeastOne', 'At least one Near Events category must remain enabled.'), 'error');
           }
           return;
         }
       }
-      cb.setAttribute('aria-checked', desired ? 'true' : 'false');
-      try { localStorage.setItem('ne_cat_' + key, desired ? 'true' : 'false'); } catch (_) {}
-      _nearEventsConfigFlashSave(slotEl);
-      // Re-render the dashboard Near Events card so the change shows immediately.
-      if (typeof window.globalRegenerateNearEvents === 'function') {
-        try { window.globalRegenerateNearEvents(); } catch (_) {}
+      for (var i = 0; i < keys.length; i++) _nearEventsConfigSetOn(keys[i], desired);
+      var rows = slotEl.querySelectorAll('.necfg-switch[data-necat-key]');
+      for (var r = 0; r < rows.length; r++) {
+        var k = rows[r].getAttribute('data-necat-key');
+        if (keys.indexOf(k) !== -1) rows[r].setAttribute('aria-checked', desired ? 'true' : 'false');
       }
+      _nearEventsConfigSyncGroup(slotEl, groupKey);
+      _nearEventsConfigFlashSave(slotEl);
+      regenerate();
+    });
+  });
+
+  // ── Group disclosures: reveal the individual categories on demand ──
+  slotEl.querySelectorAll('.necfg-gexpand').forEach(function (toggle) {
+    toggle.addEventListener('click', function () {
+      var groupKey = toggle.getAttribute('data-neg-expand');
+      var items = slotEl.querySelector('#necfg-items-' + groupKey);
+      if (!items) return;
+      var expanded = toggle.getAttribute('aria-expanded') === 'true';
+      items.hidden = expanded;
+      toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+      var label = _nearEventsConfigT(expanded ? 'widget.nearEvents.config.showCats' : 'widget.nearEvents.config.hideCats',
+        expanded ? 'Show categories' : 'Hide categories');
+      toggle.setAttribute('aria-label', label);
+      toggle.setAttribute('title', label);
+      toggle.classList.toggle('is-open', !expanded);
+    });
+  });
+
+  slotEl.querySelectorAll('.necfg-switch[data-necat-key]').forEach(function (cb) {
+    cb.addEventListener('click', function () {
+      var key = cb.getAttribute('data-necat-key');
+      var wasOn = cb.getAttribute('aria-checked') === 'true';
+      var desired = !wasOn;
+      if (!desired && _nearEventsConfigTotalOn() <= 1) {
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(_nearEventsConfigT('widget.nearEvents.config.atLeastOne', 'At least one Near Events category must remain enabled.'), 'error');
+        }
+        return;
+      }
+      cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+      _nearEventsConfigSetOn(key, desired);
+      // Keep the owning group's master switch + count label honest.
+      var owner = null;
+      for (var gi = 0; gi < _NEAR_EVENTS_GROUPS.length; gi++) {
+        if (_nearEventsConfigGroupKeys(_NEAR_EVENTS_GROUPS[gi].key).indexOf(key) !== -1) {
+          owner = _NEAR_EVENTS_GROUPS[gi].key;
+          break;
+        }
+      }
+      if (owner) _nearEventsConfigSyncGroup(slotEl, owner);
+      _nearEventsConfigFlashSave(slotEl);
+      regenerate();
     });
   });
 }

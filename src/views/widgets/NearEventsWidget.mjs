@@ -501,6 +501,9 @@
     meteor: 20,
     planet: 30,
     neo: 40,
+    // Satellites sit between a close-approach NEO and a routine moon phase:
+    // a re-entry fireball is worth leading the card with, a routine pass is not.
+    satellite: 45,
     moon: 50,
     season: 60,
     sun: 70,
@@ -953,6 +956,24 @@
       try { window.__bootLog('NE-GUARD', 'served from snapshot/cache (0 RPCs) @' + fetchLocKey); } catch (_) {}
     }
 
+    // Starlink passes / re-entries. Only fetched when the Satellites category
+    // is on, because the server sweep is the most expensive call of the three
+    // (CelesTrak + SGP4 over the whole fleet) — a disabled category must not
+    // pay for it. StarlinkDataService owns transport, snapshot + cache key.
+    var starlinkPromise = Promise.resolve(null);
+    try {
+      if (isCategoryEnabled('satellite') && typeof window !== 'undefined' &&
+          window.StarlinkDataService &&
+          typeof window.StarlinkDataService.getStarlinkData === 'function') {
+        starlinkPromise = Promise.resolve(
+          window.StarlinkDataService.getStarlinkData({ lat: fetchLoc.lat, lon: fetchLoc.lon })
+        ).then(function (res) {
+          if (!res || res.error) return null;
+          return res;
+        }).catch(function () { return null; });
+      }
+    } catch (_) { starlinkPromise = Promise.resolve(null); }
+
     var weatherPromise, astroPromise;
     if (fresh) {
       // Rapid re-mount (or reload) within the fresh window at the same
@@ -986,9 +1007,10 @@
       } catch (_) {}
     }
 
-    Promise.all([weatherPromise, astroPromise]).then(function (results) {
+    Promise.all([weatherPromise, astroPromise, starlinkPromise]).then(function (results) {
       var weather = results[0];
       var astro = results[1];
+      var starlink = results[2];
 
       // Snapshot the REAL fetch (fresh path never reaches here with new
       // data) so the next rapid re-mount renders from memory AND survives
@@ -1028,6 +1050,7 @@
           else if (ev.type === 'neo') typeEmoji = '☄️';
           else if (ev.type === 'planet') typeEmoji = '🪐';
           else if (ev.type === 'moon') typeEmoji = '🌙';
+          else if (ev.type === 'satellite') typeEmoji = ev.reEntry ? '🔥' : '🛰️';
 
           events.push({
             name: ev.name,
@@ -1066,6 +1089,48 @@
           desc: meLabel,
           when: _fmtWhen(me.date, { withTime: false })
         });
+      }
+
+      // Starlink passes (next 24h from the caller's location) and re-entry
+      // fireballs — the `satellite` category. These used to be a no-op toggle:
+      // the config panel offered "Satellites" but no producer ever emitted a
+      // satellite event, so flipping it changed nothing (2026-09 audit).
+      if (starlink && isCategoryEnabled('satellite')) {
+        var slPasses = (starlink.passes && Array.isArray(starlink.passes.passes))
+          ? starlink.passes.passes : [];
+        for (var spi = 0; spi < slPasses.length && spi < 3; spi++) {
+          var slPass = slPasses[spi];
+          var slWhen = new Date(slPass.timeMs != null ? slPass.timeMs : slPass.time);
+          if (isNaN(slWhen.getTime())) continue;
+          var slDays = daysUntil(slWhen);
+          events.push({
+            name: slPass.name,
+            emoji: '🛰️',
+            type: 'satellite',
+            urgency: slDays <= 0 ? 'today' : (slDays === 1 ? 'tomorrow' : 'future'),
+            daysUntil: slDays,
+            desc: _t('widget.nearEvents.starlinkPassDetail', 'Passes over your location — {d} peak, visible about {m} min.')
+              .replace('{d}', slPass.maxElev != null ? slPass.maxElev + '°' : '—')
+              .replace('{m}', slPass.durationMin != null ? slPass.durationMin : '—'),
+            when: _fmtWhen(slWhen, { withTime: true })
+          });
+        }
+        var slReEntries = Array.isArray(starlink.reEntries) ? starlink.reEntries : [];
+        for (var sri = 0; sri < slReEntries.length && sri < 2; sri++) {
+          var slRe = slReEntries[sri];
+          var slReWhen = new Date(slRe.epoch || slRe.date);
+          if (isNaN(slReWhen.getTime())) continue;
+          events.push({
+            name: slRe.name,
+            emoji: '🔥',
+            type: 'satellite',
+            reEntry: true,
+            urgency: 'future',
+            daysUntil: daysUntil(slReWhen),
+            desc: _t('widget.nearEvents.starlinkReentryDetail', 'Deorbiting — re-entry fireball possible. Watch the horizon.'),
+            when: _fmtWhen(slReWhen, { withTime: false })
+          });
+        }
       }
 
       // Category visibility filter (ne_cat_* localStorage keys, default on)
