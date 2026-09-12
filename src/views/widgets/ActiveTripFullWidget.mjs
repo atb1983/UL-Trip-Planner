@@ -411,7 +411,7 @@ function _injectActiveTripStyles() {
     '.atf-dw-toggle:hover { filter:brightness(1.2); transform:translateY(-1px); }' +
 
     // Launch CTA Footer
-    '.atf-footer { padding:14px 18px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
+    '.atf-footer { padding:14px 16px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
     // User request: #atf-launch-btn matches #at-deploy-btn chrome.
     // Pre-deploy = amber gradient (same as .btn-step-action.amber).
     // Active state (LOG MY TRIP / FINISH) = emerald.

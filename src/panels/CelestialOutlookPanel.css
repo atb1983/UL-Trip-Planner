@@ -68,7 +68,7 @@
 }
 .cel-mini-sub {
     font-size: 10.5px;
-    color: #cbd5e1;
+    color: var(--text-secondary, #cbd5e1);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cel-mini-date {
@@ -82,7 +82,7 @@
 .cel-sky-section { padding: 12px 0 4px; }
 .cel-sky-title {
     font-size: 11px; font-weight: 800;
-    color: #cbd5e1;
+    color: var(--text-secondary, #cbd5e1);
     text-transform: uppercase; letter-spacing: 0.8px;
     margin-bottom: 8px;
 }
@@ -1144,8 +1144,8 @@
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
-.cel-deepsky-badge-ok { color: #34d399; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); }
-.cel-deepsky-badge-warn { color: #fbbf24; background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.28); }
+.cel-deepsky-badge-ok { color: var(--success, #34d399); background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); }
+.cel-deepsky-badge-warn { color: var(--warning, #fbbf24); background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.28); }
 
 /* ── Full view: Starlink fleet card (nested in .cel-solar-context) ──
    Native <details>/<summary> disclosure, collapsed by default, mirroring the

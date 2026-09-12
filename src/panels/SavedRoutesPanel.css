@@ -559,7 +559,7 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  vertical-align: -2px;
+  vertical-align: middle;
   animation: sr-cache-spin .7s linear infinite;
 }
 @keyframes sr-cache-spin { to { transform: rotate(360deg); } }
