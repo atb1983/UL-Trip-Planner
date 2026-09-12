@@ -1332,6 +1332,53 @@ function readSunsetTime(wData) {
   } catch (_) { return null; }
 }
 
+// Sunrise / sunset epoch ms from the weather timeline (days[0] or current) —
+// the same seam readSunsetTime reads.
+function sunEpochMs(wData, which) {
+  if (!wData) return null;
+  try {
+    var d0 = (wData.days && wData.days[0]) ? wData.days[0] : null;
+    var raw = which === 'sunrise'
+      ? ((d0 && (d0.sunriseRaw || d0.sunrise)) || (wData.current && wData.current.sunrise))
+      : ((d0 && (d0.sunsetRaw || d0.sunset)) || (wData.current && wData.current.sunset));
+    if (!raw) return null;
+    var ms = typeof raw === 'number' ? raw * 1000 : Date.parse(String(raw));
+    return isNaN(ms) ? null : ms;
+  } catch (_) { return null; }
+}
+
+// Active-phase sun metric (user request): while the sun is up it shows the
+// sunset clock time; once it is dark it counts down to the NEXT sunrise, so a
+// night hike reads time-to-first-light instead of a sunset that already
+// happened. Falls back to the sunset clock when the payload carries no
+// sunrise (never fabricates a countdown).
+function readSunState(wData, locale) {
+  var sunsetMs = sunEpochMs(wData, 'sunset');
+  var sunriseMs = sunEpochMs(wData, 'sunrise');
+  var now = Date.now();
+  if (sunsetMs != null && now >= sunsetMs && sunriseMs != null) {
+    var sr = sunriseMs;
+    // days[0] is the trip day; roll forward so the countdown is never
+    // negative when that sunrise has already passed.
+    while (sr <= now) sr += 86400000;
+    var mins = Math.max(1, Math.round((sr - now) / 60000));
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return {
+      ico: '\uD83C\uDF05',
+      txt: h > 0
+        ? _t(locale, 'dashboard.widget.tripDialer.sunriseCountdownHm', 'in {h}h {m}m', { h: h, m: m })
+        : _t(locale, 'dashboard.widget.tripDialer.sunriseCountdownM', 'in {m}m', { m: m }),
+      title: _t(locale, 'dashboard.widget.tripDialer.sunriseCountdownTitle', 'Time until sunrise')
+    };
+  }
+  return {
+    ico: '☀️',
+    txt: readSunsetTime(wData) || '—',
+    title: _t(locale, 'dashboard.widget.tripDialer.sunsetTitle', 'Sunset')
+  };
+}
+
 // Live elapsed timer — seconds since the trip deployed. Reads the SAME
 // mission_deployed_at flag ActiveTripFullWidget._getElapsedSecs and the Timer
 // widget use (window mirror OR localStorage OR lastApiResult.deployedAt, epoch
@@ -3045,7 +3092,8 @@ function mountTripDialerWidget(slotEl, props) {
     var _fillPct = Math.round((_doneCount / pips.length) * 100);
     // Live on-trail metrics — real data when available, '—' otherwise (never
     // a fabricated pace/sun/water reading).
-    var sunTxt = readSunsetTime(wData) || '—';
+    var sunState = readSunState(wData, locale);
+    var sunTxt = sunState.txt;
     var waterTxt = readWaterTarget(draft) || '—';
     var elapsedTxt = fmtClock(readElapsedSecs()) || '—';
     var stepperInner = '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
@@ -3066,7 +3114,7 @@ function mountTripDialerWidget(slotEl, props) {
       + '<div class="tp-metrics tp-live-metrics">'
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>'
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
-      + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">' + sunTxt + '</strong></div>'
+      + '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + sunState.ico + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>'
       + '</div></div>';
   } else { // wrap
     var stats = readTripStats(draft);
