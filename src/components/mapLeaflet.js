@@ -1778,6 +1778,35 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       return checkCacheCoverage(bbox, opts).then(function (cov) { return cov.state; });
     }
 
+    // ─── Route-overlay cleanup (bug: stale waypoints on a shared map) ──
+    // The inline map is a SINGLETON modal whose container lives in the shell,
+    // so it is never rebuilt between panel mounts. Every consumer therefore
+    // inherits whatever the previous one drew: the Map panel's waypoint group
+    // (`_mpWpGroup`), its route polyline/steps (`_mpRoute`, `_mpStepMarkers`,
+    // `_mpDistMarkers`, `_mpStepTooltip`), its draft pin and elevation hover
+    // marker, and the Saved Routes preview group (`_srPreviewGroup`).
+    // User report: "creating a new route showed the previously shown
+    // waypoints". Each consumer now drops ALL route overlays before drawing
+    // its own, so a fresh route (or another route's preview) starts blank.
+    var ROUTE_OVERLAY_KEYS = [
+      '_mpWpGroup', '_mpRoute', '_mpStepMarkers', '_mpDistMarkers',
+      '_mpStepTooltip', '_mpPendingMarker', '_mpElevHoverMarker',
+      '_srPreviewGroup'
+    ];
+    function clearRouteOverlays(map) {
+      var mi = map || (typeof window !== 'undefined' && window.mapLeaflet
+        ? window.mapLeaflet.mapInstance : null);
+      if (!mi || typeof mi.removeLayer !== 'function') return 0;
+      var removed = 0;
+      for (var i = 0; i < ROUTE_OVERLAY_KEYS.length; i++) {
+        var key = ROUTE_OVERLAY_KEYS[i];
+        if (!mi[key]) continue;
+        try { mi.removeLayer(mi[key]); removed++; } catch (_) {}
+        mi[key] = null;
+      }
+      return removed;
+    }
+
     // Delete every cached tile covering a bbox from the REAL SW tile cache
     // (the inverse of warmTilesForBbox — cache truth, §0.5). Resolves
     // { deleted, total } — callers surface a toast. No-op on the network;
@@ -2042,6 +2071,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       isRouteCached: isRouteCached,
       deleteTilesForBbox: deleteTilesForBbox,
       clearRouteCache: clearRouteCache,
+      // Stale-layer guard for the shared inline map (every route consumer
+      // calls this before drawing its own overlays).
+      clearRouteOverlays: clearRouteOverlays,
       renderPdfMapImage: renderPdfMapImage,
     };
     window.ensureLeaflet = ensureLeaflet;

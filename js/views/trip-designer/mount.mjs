@@ -52,6 +52,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     var resumePending = false;
     var inspirationPending = false;
     var editActivePending = false;
+    // Saved Routes → "Plan Trip" hands the selected ROUTE over as an explicit
+    // mount prop (user request): the panel closes itself, flips to
+    // 'designing' and mounts the designer with `{ route }`. Applied at the
+    // end of the mount (see below) once the form is wired — a prop, not a
+    // window flag, so it can never leak into a later fresh mount.
+    var routePending = (props && props.route) || null;
     if (typeof window !== 'undefined') {
       resumePending = !!window.__tdResumePending;
       window.__tdResumePending = false;
@@ -491,6 +497,20 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     // all; a preset/Surprise reveals only the still-missing required
     // sections). Drafts already expanded synchronously in tdSetStartingPoint
     // at mount, so nothing re-expands here.
+
+    // Saved Routes → "Plan Trip": apply the handed-over route (props.route)
+    // to THIS fresh trip (origin / stops / end point + the applied-route chip
+    // + map card + completion ring), then refresh. Runs after the form is
+    // wired so every field the apply touches exists (user report: the trip
+    // opened with the route missing).
+    if (routePending) {
+      try {
+        var applyRoute = (typeof globalThis !== 'undefined' && typeof globalThis.tdApplyRoute === 'function')
+          ? globalThis.tdApplyRoute
+          : (typeof window !== 'undefined' ? window.tdApplyRoute : null);
+        if (typeof applyRoute === 'function') applyRoute(canvasEl, routePending);
+      } catch (_) { /* best-effort — never break the mount */ }
+    }
 
     // Refresh inspector (handles canvas-side map + env preview)
     tdScheduleInspectorRefresh(canvasEl);

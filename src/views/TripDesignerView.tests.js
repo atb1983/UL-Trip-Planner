@@ -2930,6 +2930,56 @@ async function runTests() {
       'edit: AT wires the designer button to set __tdEditActivePending');
   });
 
+  // Group 23b5 — Saved Routes → "Plan Trip" route handoff (user report:
+  // "I confirm the discard dialog, the dialog disappears, I'm still on the
+  // saved routes panel, and when I close it the route hasn't been loaded").
+  // The panel mounts the designer with an explicit `{ route }` prop; the mount
+  // must apply that route to the fresh trip (Where chain + applied-route
+  // state) once its own form is wired.
+  await tester.group('saved-route Plan Trip handoff static contract', (t) => {
+    t.assert(/routePending = \(props && props\.route\) \|\| null/.test(mjsSrc),
+      'handoff: mount reads the route prop');
+    t.assert(/if \(routePending\) \{[\s\S]{0,600}?applyRoute\(canvasEl, routePending\)/.test(mjsSrc),
+      'handoff: mount applies the handed-over route to the fresh trip');
+    t.assert(/tdApplyRoute/.test(mjsSrc),
+      'handoff: the apply goes through the designer\'s canonical tdApplyRoute seam');
+  });
+
+  await tester.group('saved-route Plan Trip handoff loads the route into the trip', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas, {
+      route: {
+        id: 'sr-plan-1',
+        name: 'Peak Loop',
+        distance: 14.2,
+        ascent: 620,
+        duration: 5400,
+        transportMode: 'walk',
+        waypoints: [
+          { lat: 40.1, lon: -3.1, name: 'Trailhead' },
+          { lat: 40.2, lon: -3.2, name: 'Summit' },
+          { lat: 40.3, lon: -3.3, name: 'Valley' }
+        ]
+      }
+    });
+    // The apply runs in the mount's deferred (setTimeout 0) finalize block, so
+    // let that tick land before reading the state back.
+    await new Promise(function (resolve) { setTimeout(resolve, 25); });
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st && st.routeId === 'sr-plan-1',
+      'handoff: the trip adopts the route id (got: ' + (st && st.routeId) + ')');
+    t.assert(st && st.routeName === 'Peak Loop',
+      'handoff: the trip adopts the route name (got: ' + (st && st.routeName) + ')');
+    t.assert(st && st.origin === 'Trailhead',
+      'handoff: origin is filled from the route\'s first waypoint (got: ' + (st && st.origin) + ')');
+    t.assert(st && st.destination === 'Valley',
+      'handoff: destination is filled from the route\'s last waypoint (got: ' + (st && st.destination) + ')');
+    t.assert(st && Array.isArray(st.destinations) && st.destinations[0] === 'Summit',
+      'handoff: middle waypoints become stops (got: ' + JSON.stringify(st && st.destinations) + ')');
+  });
+
   // Group 23b4 — Active Trip → Trip Designer edit flow (user request):
   // the AT breadcrumb sets __tdEditActivePending, and the designer mount
   // restores the FULL deployed draft — INCLUDING the What selection —
