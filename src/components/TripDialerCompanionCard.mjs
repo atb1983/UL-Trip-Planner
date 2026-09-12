@@ -72,6 +72,7 @@ export function renderCompanionCardHtml(params) {
   var gear = params.gear || { packed: 0, total: 0 };
   var verdict = params.verdict || computeCompanionReadiness(draft, gear, params.env);
   var departs = params.departs || '—';
+  var tripWindow = params.tripWindow || '';
   var crewTxt = params.crewTxt || '';
   var isPluginEnabled = (params.env && params.env.isPluginEnabled) || (function () { return true; });
 
@@ -115,6 +116,7 @@ export function renderCompanionCardHtml(params) {
     +   blockerHtml
     +   '<div class="br-tp-grid">'
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + _tdccEsc(departs) + '</strong></div>'
+    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> Window</span><strong class="br-tp-val">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
     +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
     +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
@@ -153,6 +155,7 @@ export function collectCompanionParams(draft, opts) {
     phase: phase,
     gear: gear,
     departs: _departsFromDate(draft && draft.startDate),
+    tripWindow: _tripWindowLabel(draft),
     crewTxt: _crewTxt(draft, pluginOn),
     env: {
       isPluginEnabled: pluginOn,
@@ -293,8 +296,35 @@ function _departsFromDate(iso) {
     if (isNaN(ms)) return '—';
     var diff = ms - Date.now();
     if (diff <= 0) return 'Today';
-    return Math.max(1, Math.round(diff / 86400000)) + 'd left';
+    // Sub-day aware (user report): the old whole-day rounding collapsed
+    // anything under half a day to a floor of 1, so a departure minutes
+    // away read "1d left". Under 24h the countdown now counts hours and
+    // minutes instead of lying about a whole day.
+    var mins = Math.round(diff / 60000);
+    if (mins < 60) return 'in ' + Math.max(1, mins) + 'm';
+    var hours = Math.floor(mins / 60);
+    if (hours < 24) {
+      var rem = mins % 60;
+      return 'in ' + hours + 'h' + (rem > 0 ? ' ' + rem + 'm' : '');
+    }
+    return Math.round(diff / 86400000) + 'd left';
   } catch (_) { return '—'; }
+}
+
+// Planned trip window — the canonical `atTripRangeLabel` string
+// ("<departure> – <return>", sub-day / multi-day aware) that the hero, the
+// briefing panel and the status cards read, so the companion card can never
+// disagree about the departure time or the planned return date/time. Returns
+// '' when the seam is not loaded (pre-bridge boot) rather than inventing a
+// window from different math.
+function _tripWindowLabel(draft) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
+      var rl = window.atTripRangeLabel(draft);
+      if (rl) return String(rl);
+    }
+  } catch (_) {}
+  return '';
 }
 
 // Crew composition for the selected trip crew only (the draft's comma-

@@ -127,3 +127,58 @@ test('TripDialerCompanionCard: 100% readiness when all items packed', () => {
   assert.match(html, /100% Ready/);
   assert.match(html, /No blockers — ready to depart/);
 });
+
+test('TripDialerCompanionCard: departure countdown is sub-day aware', () => {
+  const store = {};
+  const collect = (startIso) => withWindow({
+    localStorage: mkLocalStorage(store),
+    atDeriveTripState: () => 'pre-deploy',
+    atHazardsNeedAcknowledgement: () => false,
+    atTripRangeLabel: () => 'Aug 23 10:00 – Aug 25 18:00',
+  }, () => collectCompanionParams({ origin: 'Sierra', startDate: startIso }, { isPluginEnabled: () => true }));
+
+  // Minutes away: the old whole-day rounding collapsed this to "1d left".
+  const minutes = collect(new Date(Date.now() + 10 * 60000).toISOString());
+  assert.match(minutes.departs, /^in \d+m$/, 'minutes-away departure counts minutes (got ' + minutes.departs + ')');
+
+  // Hours away (under a day) counts hours + minutes.
+  const hours = collect(new Date(Date.now() + 3 * 3600000 + 20 * 60000).toISOString());
+  assert.match(hours.departs, /^in 3h \d+m$/, 'sub-day departure counts hours + minutes (got ' + hours.departs + ')');
+
+  // Multi-day keeps the day countdown (no regression).
+  const days = collect(new Date(Date.now() + 3 * 86400000).toISOString());
+  assert.match(days.departs, /^\d+d left$/, 'multi-day departure still reads Nd left (got ' + days.departs + ')');
+
+  // Already departed → Today.
+  const past = collect(new Date(Date.now() - 60000).toISOString());
+  assert.equal(past.departs, 'Today', 'passed start reads Today');
+});
+
+test('TripDialerCompanionCard: Window cell carries the canonical trip range', () => {
+  const store = {};
+  const params = withWindow({
+    localStorage: mkLocalStorage(store),
+    atDeriveTripState: () => 'pre-deploy',
+    atHazardsNeedAcknowledgement: () => false,
+    atTripRangeLabel: () => 'Aug 23 10:00 – Aug 25 18:00',
+  }, () => collectCompanionParams(
+    { origin: 'Sierra', startDate: '2099-08-23T10:00', durationDays: 3 },
+    { isPluginEnabled: () => true }
+  ));
+  assert.equal(params.tripWindow, 'Aug 23 10:00 – Aug 25 18:00',
+    'collector forwards the canonical atTripRangeLabel (departure + return date/time)');
+
+  const html = renderCompanionCardHtml(Object.assign({}, params, {
+    gear: { packed: 1, total: 2 },
+  }));
+  assert.match(html, /Window/, 'the Window cell renders');
+  assert.match(html, /Aug 23 10:00 – Aug 25 18:00/, 'the Window cell shows the departure + return date/time');
+
+  // No seam / no start → the cell is omitted rather than fabricated.
+  const noSeam = withWindow({ localStorage: mkLocalStorage(store) }, () => collectCompanionParams(
+    { origin: 'Sierra' }, { isPluginEnabled: () => true }
+  ));
+  assert.equal(noSeam.tripWindow, '', 'no range seam → empty tripWindow');
+  assert.doesNotMatch(renderCompanionCardHtml(Object.assign({}, noSeam, { gear: { packed: 0, total: 0 } })), /br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️/,
+    'no Window cell when there is no range');
+});
