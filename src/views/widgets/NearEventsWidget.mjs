@@ -14,6 +14,9 @@
  * event. Mini preview carries the main event + when. Public contract:
  *   window.mountNearEventsWidget(slotEl, props) → fills slot.innerHTML
  *   window.unmountNearEventsWidget(slotEl)     → clears slot
+ *   tap-through: tapping the hero / next-up row / mini preview opens THAT
+ *               event's Celestial Outlook detail (props.event — see
+ *               _neOpenCelestialEventDetail)
  *   data-binds: ne-first-event / ne-first-when / ne-mini-when /
  *               ne-mini-visual / ne-list / ne-empty / ne-next-up-*
  *
@@ -27,7 +30,8 @@
   //    TEMPLATE reference NE_CSS before its var declaration) ──────────
   var NE_CSS = ''
     // ── Mini preview (collapsed) — compact teaser with a live scene tile ──
-    + '.ne-mini{display:flex;align-items:center;gap:9px;padding:6px 8px;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm,10px);background:linear-gradient(105deg,rgba(167,139,250,0.10),rgba(255,255,255,0.03));transition:border-color 0.18s ease,background 0.18s ease,transform 0.18s ease}'
+    + '.ne-mini{display:flex;align-items:center;gap:9px;padding:6px 8px;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm,10px);background:linear-gradient(105deg,rgba(167,139,250,0.10),rgba(255,255,255,0.03));cursor:pointer;transition:border-color 0.18s ease,background 0.18s ease,transform 0.18s ease}'
+    + '.ne-mini:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ne-mini:hover{border-color:rgba(167,139,250,0.45);background:linear-gradient(105deg,rgba(167,139,250,0.16),rgba(255,255,255,0.04));transform:translateY(-1px)}'
     + '.ne-mini-visual{position:relative;display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border-radius:10px;font-size:16px;background:rgba(167,139,250,0.16);border:1px solid rgba(167,139,250,0.4);overflow:hidden;transition:transform 0.18s ease,box-shadow 0.18s ease}'
     + '.ne-mini:hover .ne-mini-visual{transform:scale(1.07)}'
@@ -53,8 +57,9 @@
     + '.ne-mini-first{font-size:10.5px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.ne-mini-when{font-size:8.5px;color:var(--text-tertiary,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     // ── Hero — the next MAIN event on a cinematic night-sky stage ──
-    + '.ne-hero{position:relative;display:flex;align-items:center;gap:14px;padding:16px 16px 18px;border-radius:var(--radius-lg,18px);border:1px solid rgba(167,139,250,0.35);background:linear-gradient(150deg,#0b1024 0%,#131c3d 52%,#0d1526 100%);overflow:hidden;margin-bottom:10px;min-height:118px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 10px 26px rgba(0,0,0,0.28);cursor:default;transition:border-color 0.22s ease,box-shadow 0.22s ease,transform 0.22s ease}'
+    + '.ne-hero{position:relative;display:flex;align-items:center;gap:14px;padding:16px 16px 18px;border-radius:var(--radius-lg,18px);border:1px solid rgba(167,139,250,0.35);background:linear-gradient(150deg,#0b1024 0%,#131c3d 52%,#0d1526 100%);overflow:hidden;margin-bottom:10px;min-height:118px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 10px 26px rgba(0,0,0,0.28);cursor:pointer;transition:border-color 0.22s ease,box-shadow 0.22s ease,transform 0.22s ease}'
     + '.ne-hero:hover{border-color:rgba(167,139,250,0.55);box-shadow:inset 0 1px 0 rgba(255,255,255,0.1),0 14px 32px rgba(0,0,0,0.34),0 0 26px rgba(167,139,250,0.16);transform:translateY(-1px)}'
+    + '.ne-hero:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // Scene canvas: layered night sky; per-type art animates on hover
     + '.ne-hero-scene{position:absolute;inset:0;pointer-events:none;overflow:hidden}'
     + '.ne-hero-scene::before,.ne-hero-scene::after{content:"";position:absolute;display:block}'
@@ -148,8 +153,9 @@
     + '.ne-visibility-value{font-size:8px;font-weight:800;color:var(--text-secondary,#94a3b8);min-width:22px;text-align:right}'
     // ── Next-up card (the single row below the hero) ──
     + '.ne-list{display:flex;flex-direction:column;gap:8px}'
-    + '.ne-next{display:flex;align-items:center;gap:11px;padding:9px 11px;background:linear-gradient(105deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius,12px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.04);transition:background 0.18s ease,border-color 0.18s ease,transform 0.18s ease,box-shadow 0.18s ease}'
+    + '.ne-next{display:flex;align-items:center;gap:11px;padding:9px 11px;background:linear-gradient(105deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius,12px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.04);cursor:pointer;transition:background 0.18s ease,border-color 0.18s ease,transform 0.18s ease,box-shadow 0.18s ease}'
     + '.ne-next:hover{background:linear-gradient(105deg,rgba(167,139,250,0.1),rgba(255,255,255,0.03));border-color:rgba(167,139,250,0.42);transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,0.2)}'
+    + '.ne-next:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ne-next-tile{position:relative;display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;border-radius:12px;font-size:18px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.045);overflow:hidden;transition:transform 0.18s ease}'
     + '.ne-next:hover .ne-next-tile{transform:scale(1.08)}'
     + '.ne-next-tile[data-mode="sun"],.ne-next-tile[data-mode="golden"]{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.32)}'
@@ -187,14 +193,14 @@
       // when it is a routine sunrise/full moon. Nothing else renders (no
       // 3-card list, no events-ahead count badge). The collapsed (mini)
       // preview is a compact teaser for the main event with its when line.
-      '<div class="widget-mini-preview ne-mini">' +
+      '<div class="widget-mini-preview ne-mini" role="button" tabindex="0">' +
         '<span class="ne-mini-visual" data-bind="ne-mini-visual" data-mode="default" aria-hidden="true">🔭</span>' +
         '<span class="ne-mini-body">' +
           '<span class="ne-mini-first" data-bind="ne-first-event">--</span>' +
           '<span class="ne-mini-when" data-bind="ne-mini-when"></span>' +
         '</span>' +
       '</div>' +
-      '<div class="ne-hero" data-mode="default">' +
+      '<div class="ne-hero" data-mode="default" role="button" tabindex="0">' +
         '<div class="ne-hero-scene" aria-hidden="true"><div class="ne-hero-stars"></div></div>' +
         '<span class="ne-medal" aria-hidden="true">🔭</span>' +
         '<div class="ne-hero-body">' +
@@ -208,7 +214,7 @@
           '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="ne-list" data-bind="ne-list" role="list" aria-live="polite" aria-busy="true">' +
+      '<div class="ne-list" data-bind="ne-list" aria-live="polite" aria-busy="true">' +
         '<div class="ne-empty ne-loading" data-bind="ne-empty" data-i18n="widget.nearEvents.loading">Loading events…</div>' +
       '</div>',
       'near-events-widget',
@@ -387,6 +393,7 @@
       events.push({
         name: 'Sunrise',
         time: sunrise,
+        date: _parseTime(sunrise),
         emoji: '🌅',
         type: 'sun',
         urgency: 'today',
@@ -400,6 +407,7 @@
       events.push({
         name: 'Golden Hour (morning)',
         time: sunrise,
+        date: _parseTime(sunrise),
         emoji: '🌄',
         type: 'golden',
         urgency: 'today',
@@ -416,6 +424,7 @@
       events.push({
         name: 'Golden Hour (evening)',
         time: sunset,
+        date: _parseTime(sunset),
         emoji: '🌇',
         type: 'golden',
         urgency: 'today',
@@ -427,6 +436,7 @@
       events.push({
         name: 'Sunset',
         time: sunset,
+        date: _parseTime(sunset),
         emoji: '🌇',
         type: 'sun',
         urgency: 'today',
@@ -558,6 +568,64 @@
       }
     }
     return out;
+  }
+
+  // ── Tap-through to the Celestial Outlook event detail (2026-09) ──────
+  // The card used to open the Celestial panel with no context, so the right
+  // inspector showed the condensed sky overview and the user had to find the
+  // event again in the list. Now every event surface on the card (hero,
+  // next-up row, mini preview) hands the panel the event it was showing via
+  // `props.event`, and the panel opens THAT event's detail sub-panel.
+  // The payload is flat and stays matchable: the panel looks the name up in
+  // its own event list (richer astronomy fields: altitude, magnitude, ZHR,
+  // viewing window) and falls back to the payload when there is no
+  // counterpart — sunrise / sunset / golden hour / solstice are card-only
+  // events the panel does not list.
+  function _neEventPayload(ev) {
+    if (!ev || !ev.name) return null;
+    var ms = null;
+    try {
+      if (ev.date && typeof ev.date.getTime === 'function') ms = ev.date.getTime();
+    } catch (_) { ms = null; }
+    if (ms == null && typeof ev.date === 'string') {
+      var parsedDate = _parseTime(ev.date);
+      if (parsedDate) ms = parsedDate.getTime();
+    }
+    return {
+      name: String(ev.name),
+      type: String(ev.type || 'other'),
+      emoji: ev.emoji || '',
+      dateMs: ms,
+      when: ev.when || ev.bestTime || '',
+      desc: ev.desc || '',
+      zhr: ev.zhr,
+      reEntry: !!ev.reEntry
+    };
+  }
+
+  // Inner interactive controls inside a tappable card surface own their own
+  // clicks — a tap on one must never open the detail panel.
+  var NE_INNER_CTRL_SEL = 'button, a, input, select, textarea, [data-ne-no-open]';
+
+  // Open the tapped event in the right inspector. `globalRightInspector` is
+  // the canonical seam (it mounts the panel AND opens the sheet); the generic
+  // `globalShowPanel` stays as the degraded fallback (it opens the condensed
+  // panel when the inspector is unavailable, e.g. before the shell boots).
+  function _neOpenCelestialEventDetail(ev) {
+    var payload = _neEventPayload(ev);
+    try {
+      var insp = window.globalRightInspector;
+      if (insp && typeof insp.mountPanel === 'function' &&
+          typeof insp.getPanel === 'function' && insp.getPanel('celestial')) {
+        insp.mountPanel('celestial', { event: payload });
+        return;
+      }
+    } catch (_) { /* fall through to the generic panel opener */ }
+    try {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('celestial', { event: payload });
+      }
+    } catch (_) { /* best-effort — never break the widget */ }
   }
 
   // Swap the next-up tile's emoji for a resolved thumbnail when the shared
@@ -807,6 +875,7 @@
           name: season.next.name,
           emoji: season.next.emoji,
           type: 'season',
+          date: season.next.date,
           urgency: urgency,
           daysUntil: days,
           desc: 'In ' + days + ' day' + (days !== 1 ? 's' : ''),
@@ -922,6 +991,7 @@
             name: ev.name,
             emoji: typeEmoji,
             type: ev.type,
+            date: evDate,
             urgency: urgency2,
             daysUntil: days2,
             desc: days2 === 0 ? 'Today' : 'In ' + days2 + ' day' + (days2 !== 1 ? 's' : ''),
@@ -950,6 +1020,7 @@
           name: me.name,
           emoji: me.emoji,
           type: 'moon',
+          date: me.date,
           urgency: meUrgency,
           daysUntil: meDays,
           desc: meLabel,
@@ -973,6 +1044,7 @@
             name: slPass.name,
             emoji: '🛰️',
             type: 'satellite',
+            date: slWhen,
             urgency: slDays <= 0 ? 'today' : (slDays === 1 ? 'tomorrow' : 'future'),
             daysUntil: slDays,
             desc: _t('widget.nearEvents.starlinkPassDetail', 'Passes over your location — {d} peak, visible about {m} min.')
@@ -990,6 +1062,7 @@
             name: slRe.name,
             emoji: '🔥',
             type: 'satellite',
+            date: slReWhen,
             reEntry: true,
             urgency: 'future',
             daysUntil: daysUntil(slReWhen),
@@ -1077,7 +1150,7 @@
       // removed). The interval is stored on the slot so unmount can clear it.
       var _neRenderNextUpRow = function (nextEv) {
         var nuType = String(nextEv.type || 'default').replace(/[^a-z0-9_-]/gi, '');
-        return '<div class="ne-next" data-bind="ne-next-up" role="listitem">' +
+        return '<div class="ne-next" data-bind="ne-next-up" role="button" tabindex="0">' +
           '<span class="ne-next-tile ne-next-tile-' + nuType + '" data-mode="' + _esc(nextEv.type || 'default') + '" data-img-name="' + _esc(nextEv.name || '') + '" data-img-q="' + _esc((nextEv.name || '') + ' astronomy') + '" aria-hidden="true">' + (nextEv.emoji || '✨') + '</span>' +
           '<div class="ne-next-body">' +
             '<div class="ne-next-kicker">' + _esc(_t('widget.nearEvents.nextUp', 'Next up')) + '</div>' +
@@ -1124,6 +1197,7 @@
           // Next-up row — rebuilt with the following event on the SAME tick.
           var rotList = slotEl.querySelector('.ne-list, [data-bind="ne-list"]');
           if (rotList && rotNext) {
+            slotEl._neNextUp = rotNext;
             rotList.innerHTML = _neRenderNextUpRow(rotNext);
             if (typeof _wireNextThumbnail === 'function') _wireNextThumbnail(rotList);
           }
@@ -1170,11 +1244,13 @@
       if (listEl) {
         listEl.setAttribute('aria-busy', 'false');
         if (!mainEvent) {
+          slotEl._neNextUp = null;
           listEl.innerHTML = '<div class="ne-empty" data-bind="ne-empty" data-i18n="widget.nearEvents.empty">' + _esc(_t('widget.nearEvents.empty', 'No upcoming events')) + '</div>';
         } else if (nextUp) {
+          slotEl._neNextUp = nextUp;
           var nuType = String(nextUp.type || 'default').replace(/[^a-z0-9_-]/gi, '');
           listEl.innerHTML =
-            '<div class="ne-next" data-bind="ne-next-up" role="listitem">' +
+            '<div class="ne-next" data-bind="ne-next-up" role="button" tabindex="0">' +
               '<span class="ne-next-tile ne-next-tile-' + nuType + '" data-mode="' + _esc(nextUp.type || 'default') + '" data-img-name="' + _esc(nextUp.name || '') + '" data-img-q="' + _esc((nextUp.name || '') + ' astronomy') + '" aria-hidden="true">' + (nextUp.emoji || '✨') + '</span>' +
               '<div class="ne-next-body">' +
                 '<div class="ne-next-kicker">' + _esc(_t('widget.nearEvents.nextUp', 'Next up')) + '</div>' +
@@ -1185,12 +1261,70 @@
           _wireNextThumbnail(listEl);
         } else {
           // Only one event is in the horizon — the hero already shows it.
+          slotEl._neNextUp = null;
           listEl.innerHTML = '';
         }
       }
 
+      // Tap-through for the next-up row: same detail-open as the hero, for the
+      // row's OWN event. The row is rebuilt on every rotation tick, so the
+      // handler is delegated from the persistent list container instead of
+      // being bound (and leaked) per row.
+      if (listEl && typeof listEl.addEventListener === 'function') {
+        var nextRowOpen = function (e) {
+          var tgt = e && e.target;
+          if (!tgt || typeof tgt.closest !== 'function' || !tgt.closest('.ne-next')) return;
+          if (tgt.closest(NE_INNER_CTRL_SEL)) return;
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          _neOpenCelestialEventDetail(slotEl._neNextUp);
+        };
+        var nextRowKeydown = function (e) {
+          if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+          var tgt = e.target;
+          if (!tgt || typeof tgt.closest !== 'function' || !tgt.closest('.ne-next')) return;
+          e.preventDefault();
+          if (typeof e.stopPropagation === 'function') e.stopPropagation();
+          _neOpenCelestialEventDetail(slotEl._neNextUp);
+        };
+        listEl.addEventListener('click', nextRowOpen);
+        listEl.addEventListener('keydown', nextRowKeydown);
+        slotEl.__neListeners.push({ el: listEl, type: 'click', fn: nextRowOpen });
+        slotEl.__neListeners.push({ el: listEl, type: 'keydown', fn: nextRowKeydown });
+      }
+
       // Hero medal parallax: subtle tilt toward the cursor inside the widget.
       slotEl.__neListeners = slotEl.__neListeners || [];
+      // The event the card is currently showing (rotation-aware) — the tap
+      // payload for the hero surface and the collapsed mini preview.
+      var _neMainEventNow = function () {
+        var rotEvents = slotEl._neEvents || [];
+        var rotIdx = typeof slotEl._neRotationIndex === 'number' ? slotEl._neRotationIndex : 0;
+        return rotEvents[rotIdx] || (events && events[0]) || null;
+      };
+      // Wire a card surface (hero / mini preview) as a tap-through to the
+      // detail of the event it is showing. Click + Enter/Space, with inner
+      // interactive controls keeping their own clicks.
+      var _neWireTapThrough = function (el, getEvent) {
+        if (!el || typeof el.addEventListener !== 'function') return;
+        var onClick = function (e) {
+          var tgt = e && e.target;
+          if (tgt && typeof tgt.closest === 'function' && tgt.closest(NE_INNER_CTRL_SEL)) return;
+          // Stop propagation so the grid-level widget-click delegate (which
+          // also opens a panel on a non-interactive card tap) does not
+          // double-mount for this surface.
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          _neOpenCelestialEventDetail(getEvent());
+        };
+        var onKeydown = function (e) {
+          if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          onClick(e);
+        };
+        el.addEventListener('click', onClick);
+        el.addEventListener('keydown', onKeydown);
+        slotEl.__neListeners.push({ el: el, type: 'click', fn: onClick });
+        slotEl.__neListeners.push({ el: el, type: 'keydown', fn: onKeydown });
+      };
       var heroEl = slotEl.querySelector('.ne-hero');
       if (heroEl) {
         var moveHandler = function (e) {
@@ -1210,24 +1344,15 @@
         heroEl.addEventListener('mouseleave', leaveHandler);
         slotEl.__neListeners.push({ el: heroEl, type: 'mousemove', fn: moveHandler });
         slotEl.__neListeners.push({ el: heroEl, type: 'mouseleave', fn: leaveHandler });
-        // User request: clicking the Near Events card opens the Celestial
-        // Outlook inspector panel. This used to open the dedicated
-        // NearEventsFull widget, which was retired (its content and the
-        // consolidated sky surfaces now live in the Celestial panels).
-        var heroClickHandler = function (e) {
-          // Stop propagation so the grid-level widget-click delegate (which
-          // also opens the Full panel on any non-interactive card tap) does
-          // not double-mount the panel for hero taps. The delegate still
-          // covers the rest of the widget body (mini preview, next-up row)
-          // for the whole-card-open behavior.
-          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-            try { window.globalShowPanel('celestial'); } catch (_) {}
-          }
-        };
-        heroEl.addEventListener('click', heroClickHandler);
-        slotEl.__neListeners.push({ el: heroEl, type: 'click', fn: heroClickHandler });
+        // User request (2026-09): tapping the card opens the Celestial Outlook
+        // detail for the event it is showing (it used to open the panel with
+        // no context). The cursor + role/tabindex live on the markup.
+        _neWireTapThrough(heroEl, _neMainEventNow);
       }
+
+      // Collapsed (mini) card: the hero is hidden and the mini preview is what
+      // the user sees, so it carries the same tap-through for the main event.
+      _neWireTapThrough(slotEl.querySelector('.ne-mini'), _neMainEventNow);
 
       // A full render pass completed — record location + locale so a
       // redundant boot re-arrange can skip re-rendering (see the guard

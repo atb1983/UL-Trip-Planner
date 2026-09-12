@@ -144,11 +144,19 @@ assert.match(cssSrc, /\.cel-deepsky-toggle::after\s*\{\s*content:\s*none/,
 // removed with its sub-panel; the shared card variant remains.
 assert.match(cssSrc, /\.cel-card-inspect-btn[\s\S]+?width:auto[\s\S]+?margin:0 !important[\s\S]+?display:inline-flex/,
   'in-card inspect button resets the _forms.css width/margin leaks');
-assert.ok(panelSrc.includes("constellation: '✨ Constellation'")
+// The type pill resolves from the canonical taxonomy (`_celTypeOne`) — the
+// hardcoded per-type English map this assertion used to key off is gone; the
+// contract being checked is unchanged: constellation details run through the
+// shared right-inspector detail flow with a localized type pill.
+assert.ok(panelSrc.includes('_celTypeOne(typeLabel)')
   && panelSrc.includes("eventObj.type === 'constellation'")
   && panelSrc.includes("globalRightInspector.openSubPanel('celestial-detail'"),
   'Constellation details use the right-inspector detail flow');
-assert.match(panelSrc, /eventObj\.type === 'planet'[\s\S]+?eventObj\.altitude/,
+// The altitude fact renders in the SHARED detail body for every solar body
+// (Sun / Moon / planets) — the per-type planet branch this assertion used to
+// key off was consolidated into `_celDetailBodyHtml`; the contract (planet
+// details state the altitude) is unchanged.
+assert.match(panelSrc, /isSolarBody \|\| isDeepSkyEvent\) && eventObj\.altitude != null/,
   'Planet details include visibility altitude in the right inspector');
 assert.match(panelSrc, /cel-card-inspect-btn[\s\S]+?gridInspectButtons[\s\S]+?_openCelestialEventDetail\(events\[idx\]\)/,
   'constellation and other grid card Inspect actions open the shared detail view');
@@ -425,5 +433,27 @@ for (const key of [
   const occurrences = dictSrc.split(key).length - 1;
   assert.ok(occurrences >= 2, `${key} exists in both en and es dictionaries`);
 }
+
+// ── Tap-through detail (`props.event`) ─────────────────────────────────────
+// The dashboard Near Events card hands over the event the user tapped and the
+// panel opens THAT event's detail instead of the condensed sky overview.
+assert.match(panelSrc, /function _celOpenPendingEventDetail\(slotEl, props, events\)/,
+  'the panel resolves a tap-through event after mount');
+assert.match(panelSrc, /var body = _celestialPanelBuildBodyHtml\(props\);[\s\S]+?_celOpenPendingEventDetail\(slotEl, props, events\)/,
+  'the tap-through runs against the same events array the body was built with');
+assert.match(panelSrc, /function _celMatchIncomingEvent\(events, payload\)[\s\S]+?_celSameDay\(evDate, wantDate\)/,
+  'a tap-through event is matched to this panel\u2019s own record by name AND night');
+assert.match(panelSrc, /function _celEventFromPayload\(payload\)[\s\S]+?description: payload\.desc \|\| payload\.when/,
+  'a payload with no counterpart in the panel still opens a usable detail');
+assert.match(panelSrc, /function _celDismissOpenDetail\(\)[\s\S]+?closeSubPanel\(\)/,
+  'an already-open detail is dismissed before the tapped event opens');
+assert.match(panelSrc, /if \(slotEl && slotEl\.__celDetailEvent === props\.event\) return;/,
+  're-mounts with the same props never re-open a dismissed detail');
+assert.ok(panelSrc.includes('if (slotEl) slotEl.__celDetailEvent = null;'),
+  'the tap-through marker is cleared on unmount');
+// The detail body honors an explicit `description` (the grid Inspect action
+// already passes one) so cross-surface events describe themselves.
+assert.match(panelSrc, /var descValue = \(eventObj\.description != null && eventObj\.description !== ''\)/,
+  'detail body prefers an explicit event description');
 
 console.log('CelestialOutlookPanel Cards & Group by tests passed');

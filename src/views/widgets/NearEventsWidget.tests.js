@@ -13,22 +13,28 @@ function stripEsm(src) {
 
 function buildMockSlot() {
   var _innerHTML = '';
+  // Stable list-container mock: the mount keeps a reference to it (delegated
+  // next-up row wiring is bound to `listEl`, which survives rotation rebuilds),
+  // so repeated querySelector calls must return the SAME node and it must
+  // record its listeners for the tap-through assertions.
+  var listListeners = {};
+  var listEl = {
+    _html: '',
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = String(v); },
+    setAttribute() {},
+    addEventListener(type, fn) { listListeners[type] = fn; },
+    removeEventListener(type) { delete listListeners[type]; },
+    __listeners: listListeners,
+    querySelectorAll() { return []; }
+  };
   return {
     _innerHTML: _innerHTML,
     get innerHTML() { return _innerHTML; },
     set innerHTML(v) { _innerHTML = String(v); },
     querySelector(sel) {
       if (sel === '#ne-list' || sel === '[data-bind="ne-list"]') {
-        var self = this;
-        return {
-          get innerHTML() { return self._innerHTML; },
-          set innerHTML(v) { self._innerHTML = String(v); },
-          setAttribute() {},
-          querySelectorAll(sel) {
-            if (sel === '.ne-card') return [];
-            return [];
-          }
-        };
+        return listEl;
       }
       if (sel === '#ne-count' || sel === '#ne-empty') {
         return { textContent: '' };
@@ -150,6 +156,18 @@ async function runTests() {
   assert(/ne-hero-stars/.test(mjsSrc), 'hero stage has a starfield layer');
   assert(/ne-mini-when/.test(mjsSrc), 'mini preview carries the main event when line');
   assert(/data-bind="ne-next-up"/.test(mjsSrc), 'next-up row is rendered as the single list item');
+  // Tap-through contract (2026-09): the tappable event surfaces are real
+  // keyboard targets and hand the panel `props.event`.
+  assert(/class="ne-hero"[^>]*role="button"[^>]*tabindex="0"/.test(mjsSrc),
+    'hero is a keyboard focus target');
+  assert(/class="ne-next"[^>]*role="button"[^>]*tabindex="0"/.test(mjsSrc),
+    'next-up row is a keyboard focus target');
+  assert(/function _neOpenCelestialEventDetail/.test(mjsSrc) &&
+    /mountPanel\('celestial', \{ event: payload \}\)/.test(mjsSrc),
+    'tapped events open their Celestial detail through the right inspector');
+  assert(/function _neEventPayload/.test(mjsSrc) &&
+    /date: _parseTime\(sunrise\)/.test(mjsSrc) && /date: evDate/.test(mjsSrc),
+    'events carry a resolved date so the detail shows the right night');
   assert(/widget\.nearEvents\.mainEvent/.test(mjsSrc), 'hero tag uses the next-main-event i18n key');
   assert(/widget\.nearEvents\.nextUp/.test(mjsSrc), 'next-up kicker uses the i18n key');
   assert(/EVENT_LOOKAHEAD_DAYS\s*=\s*180/.test(mjsSrc), 'widget uses a 180-day planning horizon');
@@ -570,6 +588,7 @@ async function runTests() {
     var homeLoc2 = { lat: 40.41, lon: -3.70, name: 'Madrid' };
     let opened = null;
     let fullPanelOpened = null;
+    var inspectorCalls = [];
     const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     sb2.sandbox.window.appDataStore = {
       getHomeLocation: function () { return homeLoc2; }
@@ -592,6 +611,15 @@ async function runTests() {
       fullPanelOpened = name;
       return true;
     };
+    // Canonical seam: the right inspector. The widget prefers it (it mounts
+    // the panel AND opens the sheet) and only falls back to globalShowPanel.
+    sb2.sandbox.window.globalRightInspector = {
+      getPanel: function (id) { return id === 'celestial' ? { mount: function () {} } : null; },
+      mountPanel: function (id, props) {
+        inspectorCalls.push({ id: id, props: props || {} });
+        return true;
+      }
+    };
     // Rotation timer stub — the module guards on typeof window.setInterval
     // being a function; a fake id keeps the interval from ever firing.
     sb2.sandbox.window.setInterval = function () { return 0; };
@@ -612,8 +640,13 @@ async function runTests() {
       closest: function () { return null; }
     };
     const origQuery = slot2.querySelector;
+    var listMock = null;
     slot2.querySelector = function (sel) {
       if (sel === '.ne-hero') return hero;
+      if (sel === '[data-bind="ne-list"]' || sel === '#ne-list') {
+        if (!listMock) listMock = origQuery.call(this, sel);
+        return listMock;
+      }
       return origQuery.call(this, sel);
     };
     slot2.__neListeners = [];
@@ -623,19 +656,52 @@ async function runTests() {
 
     const heroClick = heroListeners.click;
     assert(typeof heroClick === 'function', 'hero click handler is wired after the async render');
+    assert(typeof heroListeners.keydown === 'function',
+      'hero is keyboard-operable (Enter/Space keydown handler wired)');
     heroClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
-    assert(opened !== null && opened.id === 'celestial',
-      'card body click opens the Celestial Outlook inspector panel via globalShowPanel');
+    assert(inspectorCalls.length === 1 && inspectorCalls[0].id === 'celestial',
+      'hero tap opens the Celestial Outlook panel through the right inspector');
+    var heroPayload = inspectorCalls[0] && inspectorCalls[0].props && inspectorCalls[0].props.event;
+    assert(heroPayload && heroPayload.name && typeof heroPayload.dateMs === 'number',
+      'hero tap hands over the tapped event (props.event with a resolved date)');
+    assert(heroPayload && heroPayload.name === slot2._neEvents[0].name && heroPayload.type === slot2._neEvents[0].type,
+      'the payload is the event the hero is currently showing');
+    assert(opened === null,
+      'the generic panel opener is not used while the right inspector is available');
     assert(fullPanelOpened === null,
       'the retired NearEvents full-panel resolver is not called for this card');
-    // Inner interactive controls still must not open the panel.
+    // Fallback: inspector unavailable (pre-boot) → the generic panel opener
+    // still receives the event.
+    delete sb2.sandbox.window.globalRightInspector;
+    heroClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
+    assert(opened !== null && opened.id === 'celestial' && opened.props.event,
+      'inspector-less fallback still opens the Celestial panel with the tapped event');
+    sb2.sandbox.window.globalRightInspector = {
+      getPanel: function (id) { return id === 'celestial' ? { mount: function () {} } : null; },
+      mountPanel: function (id, props) { inspectorCalls.push({ id: id, props: props || {} }); return true; }
+    };
     opened = null;
+    // Inner interactive controls must not open the panel (the guard matches the
+    // widget's interactive-element selector, which always includes 'button').
     heroClick({
-      target: { closest: function (sel) { return sel === '.ne-obs-trigger' ? {} : null; } },
+      target: { closest: function (sel) { return sel && String(sel).indexOf('button') !== -1 ? {} : null; } },
       stopPropagation: function () {}
     });
-    assert(opened === null && fullPanelOpened === null,
-      'click on an inner observation control does not open the panel');
+    assert(inspectorCalls.length === 1 && opened === null && fullPanelOpened === null,
+      'click on an inner interactive control does not open the panel');
+    // Next-up row: delegated tap-through for the row's OWN event (the row is
+    // rebuilt on every rotation tick, so the handler lives on the container).
+    var nextRowClick = listMock && listMock.__listeners && listMock.__listeners.click;
+    assert(typeof nextRowClick === 'function', 'next-up row tap-through is delegated from the list container');
+    assert(slot2._neNextUp && slot2._neNextUp.name,
+      'the container knows which event the next-up row is showing');
+    nextRowClick({
+      target: { closest: function (sel) { return sel === '.ne-next' ? {} : null; } },
+      stopPropagation: function () {}
+    });
+    var nextPayload = inspectorCalls[inspectorCalls.length - 1].props.event;
+    assert(nextPayload && nextPayload.name === slot2._neNextUp.name,
+      'tapping the next-up row opens THAT event\u2019s detail');
   }
 
   console.log('\nNearEventsWidget.mjs: static source check (no ESM, window-attached)');

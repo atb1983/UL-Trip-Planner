@@ -1826,8 +1826,14 @@ function _celDetailBodyHtml(S, eventObj, peakTime, flags) {
   var isSolarBody = !!(flags && flags.isSolarBody);
   var isObservingType = !!(flags && flags.isObservingType);
 
+  // An explicit `description` wins — cross-surface callers (the Near Events
+  // card tap-through, the grid Inspect action) compute it for the event they
+  // already resolved, so the detail never re-derives a generic sentence.
+  var descValue = (eventObj.description != null && eventObj.description !== '')
+    ? String(eventObj.description)
+    : _celDescTranslated(S, eventObj);
   var html = '<p><strong>' + t('panel.celestial.detailDescription', 'Description:') + '</strong> '
-    + _escCele(_celDescTranslated(S, eventObj)) + '</p>';
+    + _escCele(descValue) + '</p>';
 
   // Altitude is meaningful for anything you can point at: Sun / Moon / planets
   // and the deep-sky catalog objects.
@@ -2084,6 +2090,122 @@ function _cleanupCelestialMount(slotEl) {
     slotEl.__celPopoverCleanup();
     slotEl.__celPopoverCleanup = null;
   }
+}
+
+/**
+ * Tap-through detail (`props.event`).
+ *
+ * Other surfaces (the dashboard Near Events card) hand over the event the
+ * user tapped as `props.event`, and the panel opens THAT event's detail
+ * sub-panel instead of leaving the user on the condensed sky overview.
+ */
+
+/** True when two Date objects land on the same calendar day. */
+function _celSameDay(a, b) {
+  if (!a || !b) return false;
+  return a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+}
+
+/**
+ * Resolve an incoming tap-through payload to one of THIS panel's own events.
+ *
+ * The panel's events carry the astronomy sweep's rich fields (altitude,
+ * magnitude, viewing window, moon illumination) that the card payload lacks,
+ * so a name match is preferred — but only when the nights agree, otherwise a
+ * recurring same-named event (a nightly planet window, next month's full
+ * moon) would show the wrong night's data. Returns null when the payload has
+ * no counterpart here; the caller then falls back to the payload itself.
+ *
+ * @param {Array} events — the panel's canonical event list.
+ * @param {Object} payload — `{ name, type, dateMs, ... }` from the caller.
+ * @returns {Object|null}
+ */
+function _celMatchIncomingEvent(events, payload) {
+  if (!Array.isArray(events) || !events.length || !payload) return null;
+  var wantName = String(payload.name || '').trim().toLowerCase();
+  if (!wantName) return null;
+  var wantType = String(payload.type || '');
+  var wantDate = _celDate(payload.dateMs != null ? payload.dateMs : payload.date);
+  var undated = null;
+  for (var i = 0; i < events.length; i++) {
+    var ev = events[i];
+    if (!ev || !ev.name) continue;
+    if (String(ev.name).trim().toLowerCase() !== wantName) continue;
+    var evDate = _celDate(ev.date);
+    if (wantDate && evDate) {
+      if (_celSameDay(evDate, wantDate) && (!wantType || String(ev.type || '') === wantType)) return ev;
+      continue; // a different night — never answer the tapped event with it
+    }
+    if (!undated) undated = ev;
+  }
+  // A dated payload without a same-night match keeps its own (card) truth.
+  return wantDate ? null : undated;
+}
+
+/**
+ * Build a detail-compatible event from a tap-through payload — used when the
+ * panel has no counterpart (sunrise / sunset / golden hour / solstice are
+ * card-only events the panel never lists). Everything the detail renders
+ * gracefully degrades when absent.
+ */
+function _celEventFromPayload(payload) {
+  if (!payload || !payload.name) return null;
+  return {
+    name: String(payload.name),
+    type: payload.type || 'other',
+    date: _celDate(payload.dateMs != null ? payload.dateMs : payload.date),
+    icon: payload.emoji || null,
+    // _celDetailBodyHtml honors an explicit `description` — the same contract
+    // the grid Inspect action uses — so a cross-surface event describes
+    // itself instead of showing a generic per-type sentence.
+    description: payload.desc || payload.when || '',
+    link: payload.link || null,
+    zhr: payload.zhr,
+    reEntry: !!payload.reEntry
+  };
+}
+
+/**
+ * Dismiss an already-open detail sub-panel.
+ *
+ * The sub-panel is keyed by a fixed id and openSubPanel() is idempotent, so
+ * without this the previous event's detail would stay on screen when the user
+ * taps a different event. Closes through the shared close path so the
+ * sub-panel's ESC listener is unbound too.
+ */
+function _celDismissOpenDetail() {
+  try {
+    if (typeof document === 'undefined') return;
+    var overlays = document.querySelectorAll('[data-subpanel="celestial-detail"]');
+    if (!overlays || !overlays.length) return;
+    var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (insp && typeof insp.closeSubPanel === 'function') {
+      insp.closeSubPanel();
+    } else if (overlays[0].parentNode) {
+      overlays[0].parentNode.removeChild(overlays[0]);
+    }
+  } catch (_) { /* best-effort — never break the mount */ }
+}
+
+/**
+ * Open the detail for a tap-through event (`props.event`) once the panel is
+ * mounted and its event list is available.
+ */
+function _celOpenPendingEventDetail(slotEl, props, events) {
+  if (!props || !props.event) return;
+  // Re-mounts (refresh, group/range change, the post-fetch re-render) pass the
+  // SAME props object — never re-open a detail the user already dismissed.
+  if (slotEl && slotEl.__celDetailEvent === props.event) return;
+  // Cold cache: wait for the fetched events so the payload can resolve to the
+  // panel's richer record; the post-fetch re-mount calls back in here.
+  if (!events || !events.length) return;
+  if (slotEl) slotEl.__celDetailEvent = props.event;
+  var target = _celMatchIncomingEvent(events, props.event) || _celEventFromPayload(props.event);
+  if (!target) return;
+  _celDismissOpenDetail();
+  _openCelestialEventDetail(target);
 }
 
 /**
@@ -2626,11 +2748,20 @@ function celestialPanelMount(slotEl, props) {
       });
     })(calBtns[cbi]);
   }
+
+  // Tap-through: when the mount was requested WITH an event (the Near Events
+  // card hands over the tapped event as props.event), open its detail now
+  // that the list + panel chrome are live.
+  _celOpenPendingEventDetail(slotEl, props, events);
 }
 
 function celestialPanelUnmount(slotEl) {
   if (_setlocStop) { _setlocStop(); _setlocStop = null; }
   _cleanupCelestialMount(slotEl);
+  // The tap-through marker is per-mount: a fresh open of the panel may show
+  // the requested event's detail again (re-mounts of the SAME mount keep it
+  // set so a dismissed detail never pops back open).
+  if (slotEl) slotEl.__celDetailEvent = null;
 }
 function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }
 var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPanelUnmount, refresh: celestialPanelRefresh, getContent: function (props) { return _celestialPanelBuildBodyHtml(props).html; } };
