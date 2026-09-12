@@ -480,7 +480,10 @@ async function runTests() {
     && /window\.mapLeaflet\.isRouteCached/.test(dlSrc)
     && /window\.mapLeaflet\.clearRouteCache\(route, opts\)/.test(dlSrc),
     'download/check/clear route through the shared mapLeaflet offline path');
-  t.assert(/case 'download-map':\n[\s\S]*?if \(_mapCacheAvailable\) _deleteCurrentMapCache\(\);\n\s*else _downloadCurrentMap\(\);/.test(dlSrc),
+  // Line-ending agnostic (\r?\n): the repo stores LF, but a Windows checkout
+  // with core.autocrlf=true materializes CRLF, which made the literal-\n
+  // variant fail locally while passing on LF CI.
+  t.assert(/case 'download-map':\r?\n[\s\S]*?if \(_mapCacheAvailable\) _deleteCurrentMapCache\(\);\r?\n\s*else _downloadCurrentMap\(\);/.test(dlSrc),
     'clicking Download map deletes when the bbox is already cached, else warms');
   t.assert(/_t\('panel\.savedRoutes\.caching', 'Caching map…'\)/.test(dlSrc)
     && /_t\('panel\.savedRoutes\.cacheUnavailable'/.test(dlSrc),
@@ -1543,9 +1546,28 @@ async function runTests() {
     '_savedRouteStats looks the edited route up in the shared store (by id)');
   t.assert(/var savedStats = _savedRouteStats\(\);\s*if \(savedStats\)/.test(mpBootSrc),
     '_updateStats prefers the saved route\'s real stats before the estimate');
-  t.assert(/sAscent = '\+' \+ _fmtUnitElev\(Math\.round\(parseFloat\(savedStats\.ascent\)/.test(mpBootSrc)
-    && /sDist = _fmtUnitDist\(parseFloat\(savedStats\.distance\)\)/.test(mpBootSrc),
+  t.assert(/sAscent = '\+' \+ _fmtUnitElev\(sAscentNum\)/.test(mpBootSrc)
+    && /sDist = _fmtUnitDist\(sDistNum\)/.test(mpBootSrc),
     'the saved route path formats real distance + ascent (not the x25 estimate)');
+
+  // F3 — unit-safe persistence. The panel used to parse its own UNIT-FORMATTED
+  // stat strings ("8.8 mi"/"2,690 ft" under the Imperial preference) back into
+  // the route record, so an Imperial save stored miles as km and feet as
+  // metres. The renderer must record canonical numbers (km / m / sec) and the
+  // persistence/export source must read those numbers — never the DOM text.
+  t.assert(/var _lastNumericStats = null;/.test(mpBootSrc),
+    'F3: the panel tracks canonical numeric stats (_lastNumericStats)');
+  t.assert(/_lastNumericStats = \{ distance: kmNum, ascent: elevGain, duration: durSec \};/.test(mpBootSrc)
+    && /_lastNumericStats = \{ distance: totalDist, ascent: estAscent, duration: estDurSec \};/.test(mpBootSrc)
+    && /_lastNumericStats = \{ distance: sDistNum, ascent: sAscentNum, duration: sDurNum \};/.test(mpBootSrc),
+    'F3: every stats path (route feature / saved route / fresh estimate) records km·m·sec');
+  t.assert(/function _displayedRouteStats\(\) \{\s*\/\/[\s\S]{0,900}?if \(_lastNumericStats\) \{\s*return \{\s*distance: _lastNumericStats\.distance/.test(mpBootSrc),
+    'F3: _displayedRouteStats prefers the numeric stats over parsing display strings');
+  t.assert(/_lastNumericStats = null;/.test(mpBootSrc),
+    'F3: numeric stats reset with the waypoints (no stale save after clearing)');
+  t.assert(/var kmNum = summary\.distance \/ 1000;/.test(mpBootSrc)
+    && /var durSec = Math\.round\(summary\.duration \|\| 0\);/.test(mpBootSrc),
+    'F3: the ORS path keeps km + seconds as numbers (no toFixed before persisting)');
 
   // Real stats from waypoint elevation (user request): on a fresh draw the
   // Ascent is computed from real per-waypoint gains (sum of ups) instead of

@@ -9629,7 +9629,7 @@ async function runTests() {
       activity: 'hiking',
       difficulty: 2,
       distance: 55.2,
-      duration: 2,
+      duration: 5400,
       ascent: 1240,
       waypoints: [
         { lat: 37.7456, lon: -119.5337, name: 'Yosemite Valley', type: 'origin' },
@@ -9675,8 +9675,10 @@ async function runTests() {
     const rowHtml = sandbox.tdBuildRouteRow(savedRoute);
     t.assert(rowHtml.indexOf('Sierra Grand Loop') !== -1
       && rowHtml.indexOf('55.2 km') !== -1
+      // F2: the picker row formats route.duration as seconds (5400 → 1h 30m).
+      && rowHtml.indexOf('1h 30m') !== -1
       && rowHtml.indexOf('td-route-spark') !== -1,
-      'route row shows name, distance and the real-elevation sparkline');
+      'route row shows name, distance, duration and the real-elevation sparkline');
     // Honesty: a route without per-point elevation data renders NO sparkline
     // (the bars are sampled from real routeFeature z-values, never fabricated).
     const noElevRoute = Object.assign({}, savedRoute, { id: 'sr-flat', routeFeature: null });
@@ -9732,10 +9734,12 @@ async function runTests() {
     t.assert(applied && applied.querySelector('#td-route-name')
       && applied.querySelector('#td-route-name').textContent === 'Sierra Grand Loop'
       && applied.querySelector('#td-route-meta').textContent.indexOf('55.2 km') !== -1
+      // F2: route.duration is seconds (5400 → 1h 30m) — never days.
+      && applied.querySelector('#td-route-meta').textContent.indexOf('1h 30m') !== -1
       && applied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
       && applied.querySelector('#td-route-detail-stops').textContent === '2 stops'
       && applied.querySelector('#td-route-detail-ascent').textContent === '1240 m',
-      'apply: applied chip is filled — name · meta · activity · stops · ascent (no repeated path)');
+      'apply: applied chip is filled — name · meta (dist · dur) · activity · stops · ascent (no repeated path)');
     t.assert(details && details.hidden === false
       && details.querySelector('#td-route-details-name') && details.querySelector('#td-route-details-name').textContent === 'Sierra Grand Loop',
       'apply: map card saved-route mode shows the route name');

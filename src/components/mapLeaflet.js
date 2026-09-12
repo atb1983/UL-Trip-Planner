@@ -847,21 +847,35 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
-     * Build a GPX 1.1 document string from waypoints.
-     * opts: { name: string, waypoints: [{lat, lon, name?}] }
-     * Returns the GPX XML string, or null when waypoints is empty.
+     * Build a GPX 1.1 document string from a route.
+     *
+     * opts: {
+     *   name: string,
+     *   waypoints: [{lat, lon, name?, elev?}],  // fallback track
+     *   track:     [{lat, lon, elev?, name?}]    // full route geometry (wins)
+     * }
+     *
+     * The FULL geometry (when supplied) is written as the <trk> with per-point
+     * <ele>, so export → import preserves the real route and its elevation
+     * instead of a coarse polyline through the stops. Without `track` the
+     * waypoints still form the track (legacy behaviour) — plus <ele> when they
+     * carry elevation. Returns the GPX XML string, or null when nothing exists.
      */
     function buildGpx(opts) {
       var name = (opts && opts.name) || 'UL Trip Planner Route';
       var wps = (opts && opts.waypoints) || [];
-      if (!wps.length) return null;
+      var track = (opts && Array.isArray(opts.track) && opts.track.length) ? opts.track : null;
+      if (!wps.length && !track) return null;
+      var pts = track || wps;
       var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
         + '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1">\n'
         + '  <trk>\n    <name>' + _xmlEsc(name) + '</name>\n    <trkseg>\n';
-      for (var i = 0; i < wps.length; i++) {
-        var wp = wps[i];
+      for (var i = 0; i < pts.length; i++) {
+        var wp = pts[i];
         if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+        var ele = (typeof wp.elev === 'number' && isFinite(wp.elev)) ? wp.elev : null;
         gpx += '      <trkpt lat="' + wp.lat.toFixed(6) + '" lon="' + wp.lon.toFixed(6) + '">\n'
+          + (ele != null ? '        <ele>' + ele.toFixed(1) + '</ele>\n' : '')
           + '        <name>' + _xmlEsc(wp.name || ('WP' + (i + 1))) + '</name>\n'
           + '      </trkpt>\n';
       }

@@ -185,10 +185,68 @@
 
   function ml() { return (typeof window !== 'undefined' && window.mapLeaflet) || null; }
 
+  // The route's REAL geometry: ORS GeoJSON LineString coordinates
+  // ([lon, lat, elev]) when present, else the named waypoints. Every format
+  // builder draws from this so an export carries the route the user SEES —
+  // not a coarse polyline through the stops — and elevation survives a
+  // re-import (F1).
+  function _routeTrack(route) {
+    var out = [];
+    var coords = route && route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (Array.isArray(coords)) {
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+        out.push(typeof c[2] === 'number' ? { lat: c[1], lon: c[0], elev: c[2] } : { lat: c[1], lon: c[0] });
+      }
+    }
+    if (out.length < 2) {
+      out = [];
+      var wps = (route && route.waypoints) || [];
+      for (var w = 0; w < wps.length; w++) {
+        var wp = wps[w];
+        if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+        out.push(typeof wp.elev === 'number' ? { lat: wp.lat, lon: wp.lon, elev: wp.elev } : { lat: wp.lat, lon: wp.lon });
+      }
+    }
+    return out;
+  }
+
+  // Stamp stop labels onto the track vertex nearest each waypoint (in route
+  // order) so the exported track keeps the user's stop names WITHOUT emitting
+  // a second set of points that would double the route on re-import.
+  function _trackWithNames(track, waypoints) {
+    var pts = track.slice();
+    var wps = waypoints || [];
+    if (!pts.length || !wps.length) return pts;
+    var cursor = 0;
+    for (var i = 0; i < wps.length; i++) {
+      var wp = wps[i];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      var best = -1, bestD = Infinity;
+      for (var j = cursor; j < pts.length; j++) {
+        var dy = pts[j].lat - wp.lat, dx = pts[j].lon - wp.lon;
+        var d = dy * dy + dx * dx;
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      if (best >= 0) {
+        pts[best].name = String(wp.name || ('WP' + (i + 1)));
+        if (wp.type) pts[best].type = wp.type;
+        cursor = best;
+      }
+    }
+    return pts;
+  }
+
   function _buildGpx(f) {
     var m = ml();
     if (m && typeof m.buildGpx === 'function' && typeof m.downloadTextFile === 'function') {
-      var gpx = m.buildGpx({ name: (f.route && f.route.name) || 'Route', waypoints: (f.route && f.route.waypoints) || [] });
+      var gpx = m.buildGpx({
+        name: (f.route && f.route.name) || 'Route',
+        waypoints: (f.route && f.route.waypoints) || [],
+        track: _trackWithNames(_routeTrack(f.route), f.route && f.route.waypoints)
+      });
       if (gpx) { m.downloadTextFile({ filename: _filename(f, 'gpx'), text: gpx }); return true; }
     }
     return false;
@@ -197,22 +255,25 @@
   function _xmlEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   function _buildKmlString(f) {
-    var wps = (f.route && f.route.waypoints) || [];
-    if (!wps.length) return '';
+    // Draw the route's REAL geometry (F1) with per-vertex altitude, so the
+    // KML/KMZ export matches the map and keeps elevation. Emitting BOTH a
+    // LineString and per-waypoint Point placemarks would duplicate the
+    // route on re-import (the importer appends every vertex, then every
+    // point), so a geometry-bearing route exports as one clean LineString.
+    var pts = _routeTrack(f.route);
+    if (pts.length < 2) return '';
     var name = _xmlEsc((f.route && f.route.name) || 'Trip route');
-    var out = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>' + name + '</name>\n    <Placemark>\n      <name>' + name + '</name>\n      <LineString>\n        <tessellate>1</tessellate>\n        <coordinates>\n';
-    for (var i = 0; i < wps.length; i++) {
-      var wp = wps[i];
-      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
-      out += '          ' + wp.lon.toFixed(6) + ',' + wp.lat.toFixed(6) + (typeof wp.elev === 'number' ? ',' + wp.elev.toFixed(1) : ',0') + '\n';
+    var hasElev = false;
+    for (var e = 0; e < pts.length; e++) {
+      if (typeof pts[e].elev === 'number' && isFinite(pts[e].elev)) { hasElev = true; break; }
     }
-    out += '        </coordinates>\n      </LineString>\n    </Placemark>';
-    for (var p = 0; p < wps.length; p++) {
-      var pw = wps[p];
-      if (!pw || typeof pw.lat !== 'number' || typeof pw.lon !== 'number') continue;
-      out += '\n    <Placemark>\n      <name>WP' + (p + 1) + '</name>\n      <Point>\n        <coordinates>' + pw.lon.toFixed(6) + ',' + pw.lat.toFixed(6) + ',0</coordinates>\n      </Point>\n    </Placemark>';
+    var out = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>' + name + '</name>\n    <Placemark>\n      <name>' + name + '</name>\n      <LineString>\n        <tessellate>1</tessellate>\n        <altitudeMode>' + (hasElev ? 'absolute' : 'clampToGround') + '</altitudeMode>\n        <coordinates>\n';
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      out += '          ' + p.lon.toFixed(6) + ',' + p.lat.toFixed(6)
+        + (hasElev ? ',' + (typeof p.elev === 'number' && isFinite(p.elev) ? p.elev.toFixed(1) : '0') : '') + '\n';
     }
-    out += '\n  </Document>\n</kml>';
+    out += '        </coordinates>\n      </LineString>\n    </Placemark>\n  </Document>\n</kml>';
     return out;
   }
 
@@ -255,9 +316,11 @@
     for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); if (c > 255) { c = 0xFFFD; } out.push(c); }
     return Uint8Array.from(out);
   }
-  function _buildKmz(f) {
+  // Pure KMZ bytes (no download) — reused by the download action and exposed
+  // for the KMZ export → import round-trip test.
+  function _buildKmzBytes(f) {
     var kml = _buildKmlString(f);
-    if (!kml) return false;
+    if (!kml) return null;
     try {
       var name = 'doc.kml';
       var data = _strToBuf(kml);
@@ -302,8 +365,14 @@
       total.set(central, off); off += central.length;
       total.set(nameBuf, off); off += nameBuf.length;
       total.set(eocd, off);
-      return _downloadBlob(_filename(f, 'kmz'), total, 'application/vnd.google-earth.kmz');
-    } catch (_) { return false; }
+      return total;
+    } catch (_) { return null; }
+  }
+
+  function _buildKmz(f) {
+    var total = _buildKmzBytes(f);
+    if (!total) return false;
+    return _downloadBlob(_filename(f, 'kmz'), total, 'application/vnd.google-earth.kmz');
   }
   function little(u8, off, val) {
     u8[off] = val & 0xFF; u8[off + 1] = (val >>> 8) & 0xFF; u8[off + 2] = (val >>> 16) & 0xFF; u8[off + 3] = (val >>> 24) & 0xFF;
@@ -317,11 +386,8 @@
   function _buildJpg(f) {
     var m = ml();
     if (!m || typeof m.renderPdfMapImage !== 'function') { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return false; }
-    var wps = (f.route && f.route.waypoints) || [];
-    var pts = [];
-    for (var i = 0; i < wps.length; i++) {
-      if (wps[i] && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') pts.push({ lat: wps[i].lat, lon: wps[i].lon });
-    }
+    // Snapshot the REAL route geometry when available (F1), else the waypoints.
+    var pts = _routeTrack(f.route);
     if (pts.length < 2) { _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn'); return false; }
     m.renderPdfMapImage(pts, { scale: 2 }).then(function (pngDataUrl) {
       if (!pngDataUrl || typeof document === 'undefined' || !document.createElement('canvas')) {
@@ -386,7 +452,27 @@
     return f;
   }
 
-  var RouteExporter = { start: start };
+  // Pure document builders (no download side effects) — the format actions use
+  // them AND they are exposed so an export → import round trip can be asserted
+  // directly (same posture as mapLeaflet's exported internals).
+  function buildGpxDocument(route) {
+    var m = ml();
+    if (!m || typeof m.buildGpx !== 'function') return null;
+    return m.buildGpx({
+      name: (route && route.name) || 'Route',
+      waypoints: (route && route.waypoints) || [],
+      track: _trackWithNames(_routeTrack(route), route && route.waypoints)
+    });
+  }
+  function buildKmlDocument(route) { return _buildKmlString({ route: route }); }
+
+  var RouteExporter = {
+    start: start,
+    buildGpxDocument: buildGpxDocument,
+    buildKmlDocument: buildKmlDocument,
+    buildKmzBytes: function (route) { return _buildKmzBytes({ route: route }); },
+    _routeTrack: _routeTrack
+  };
 
   if (typeof window !== 'undefined') window.RouteExporter = RouteExporter;
   if (typeof module !== 'undefined' && module.exports) module.exports = RouteExporter;

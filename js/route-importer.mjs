@@ -485,6 +485,100 @@
     };
   }
 
+  // ── KMZ (zipped KML) reader ──────────────────────────────────────────
+  // The exporter writes a STORE-only KMZ; real Google Earth KMZ usually
+  // DEFLATE-compresses doc.kml. A KMZ is a plain ZIP: read the End Of Central
+  // Directory, walk the central directory to the first .kml entry, then read
+  // its local header. STORE entries (method 0) decode directly; DEFLATE
+  // entries (method 8) inflate through DecompressionStream('deflate-raw')
+  // when the platform provides it. Dependency-free and never throws — it
+  // resolves to null so the caller can show a clean error.
+  function _u16(u8, off) { return u8[off] | (u8[off + 1] << 8); }
+  function _u32(u8, off) { return (u8[off] | (u8[off + 1] << 8) | (u8[off + 2] << 16) | (u8[off + 3] << 24)) >>> 0; }
+
+  function _kmzFindEntry(u8) {
+    var minOff = Math.max(0, u8.length - 65557);
+    var eocd = -1;
+    for (var i = u8.length - 22; i >= minOff; i--) {
+      if (_u32(u8, i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return null;
+    var count = _u16(u8, eocd + 10);
+    var p = _u32(u8, eocd + 16);
+    var first = null;
+    for (var e = 0; e < count; e++) {
+      if (_u32(u8, p) !== 0x02014b50) break;
+      var method = _u16(u8, p + 10);
+      var compSize = _u32(u8, p + 20);
+      var nameLen = _u16(u8, p + 28);
+      var extraLen = _u16(u8, p + 30);
+      var commentLen = _u16(u8, p + 32);
+      var localOff = _u32(u8, p + 42);
+      var name = '';
+      for (var n = 0; n < nameLen; n++) name += String.fromCharCode(u8[p + 46 + n]);
+      if (/\.kml$/i.test(name)) {
+        var entry = { method: method, compSize: compSize, localOff: localOff, name: name };
+        if (/^doc\.kml$/i.test(name)) return entry;
+        if (!first) first = entry;
+      }
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return first;
+  }
+
+  function _kmzEntryBytes(u8, entry) {
+    var p = entry.localOff;
+    if (_u32(u8, p) !== 0x04034b50) return null;
+    var nameLen = _u16(u8, p + 26);
+    var extraLen = _u16(u8, p + 28);
+    var start = p + 30 + nameLen + extraLen;
+    // Trust the central directory's size: some writers leave the local
+    // header's size fields at 0 behind a data descriptor.
+    var end = entry.compSize ? start + entry.compSize : u8.length;
+    return u8.subarray(start, Math.min(end, u8.length));
+  }
+
+  function _decodeUtf8(u8) {
+    if (typeof TextDecoder !== 'undefined') {
+      try { return new TextDecoder('utf-8').decode(u8); } catch (_) { /* fall through */ }
+    }
+    var s = '';
+    for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+    return s;
+  }
+
+  // Resolves to the inner KML string, or null when the archive can't be read.
+  function _unzipKmz(data) {
+    try {
+      var u8 = (data instanceof Uint8Array) ? data : new Uint8Array(data);
+      var entry = _kmzFindEntry(u8);
+      if (!entry) return Promise.resolve(null);
+      var raw = _kmzEntryBytes(u8, entry);
+      if (!raw || !raw.length) return Promise.resolve(null);
+      if (entry.method === 0) return Promise.resolve(_decodeUtf8(raw));
+      if (entry.method === 8 && typeof DecompressionStream === 'function') {
+        var ds = new DecompressionStream('deflate-raw');
+        var writer = ds.writable.getWriter();
+        writer.write(raw).then(function () { return writer.close(); }).catch(function () {});
+        var reader = ds.readable.getReader();
+        var chunks = [], total = 0;
+        var pump = function () {
+          return reader.read().then(function (r) {
+            if (r.done) {
+              var out = new Uint8Array(total), off = 0;
+              for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+              return _decodeUtf8(out);
+            }
+            chunks.push(r.value); total += r.value.length;
+            return pump();
+          });
+        };
+        return pump();
+      }
+      return Promise.resolve(null);
+    } catch (_) { return Promise.resolve(null); }
+  }
+
   // Entry point for BOTH the file picker and drag-and-drop. Reads + parses
   // the file, then shows the pre-import review. Returns the flow object.
   function startWithFile(file, opts, flow) {
@@ -514,6 +608,8 @@
       return flow;
     }
     if (container) _renderOverlay(flow, container);
+    // .kmz is a ZIP — read it as bytes and unzip to the inner KML first.
+    var isKmz = /\.kmz$/i.test(String(file && file.name || ''));
     var reader = new FileReader();
     reader.onprogress = function (e) {
       if (flow.stage !== 'progress') return;
@@ -525,14 +621,13 @@
         }
       }
     };
-    reader.onload = function () {
+    // Decode the document text into the review/preview state. `isKml` routes
+    // to KmlParser (used for .kml AND the inner KML of a .kmz), else GpxParser.
+    var _handleText = function (text, isKml) {
       flow.stage = 'progress';
       flow.pct = 52;
       flow.progressMsg = _t('panel.savedRoutes.parsing', 'Parsing waypoints…');
       _renderOverlay(flow, container);
-      // Route by the selected filename: .kml/.kmz → KmlParser, else GpxParser.
-      // Keeps a single import entry accepting every supported route format.
-      var isKml = /(\.km[lz])$/i.test(String(file && file.name || ''));
       if (isKml && (!window.KmlParser || typeof window.KmlParser.parse !== 'function')) {
         flow.stage = 'error';
         flow.error = _t('panel.savedRoutes.gpxUnavailable', 'KML importer unavailable. Please update the app.');
@@ -548,8 +643,8 @@
       var result;
       try {
         result = isKml
-          ? window.KmlParser.parse(reader.result, { limit: opts.maxWaypoints || 1000 })
-          : window.GpxParser.parse(reader.result, { limit: opts.maxWaypoints || 1000 });
+          ? window.KmlParser.parse(text, { limit: opts.maxWaypoints || 1000 })
+          : window.GpxParser.parse(text, { limit: opts.maxWaypoints || 1000 });
       } catch (_) {
         flow.stage = 'error';
         flow.error = _t('panel.savedRoutes.gpxParseError', 'Invalid route file');
@@ -592,12 +687,27 @@
       flow.stage = 'preview';
       _renderOverlay(flow, container);
     };
+    reader.onload = function () {
+      if (isKmz) {
+        _unzipKmz(reader.result).then(function (kml) {
+          if (kml == null) {
+            flow.stage = 'error';
+            flow.error = _t('panel.savedRoutes.kmzUnreadable', 'Could not read the KMZ archive');
+            _renderOverlay(flow, container);
+            return;
+          }
+          _handleText(kml, true);
+        });
+        return;
+      }
+      _handleText(reader.result, /(\.km[lz])$/i.test(String(file && file.name || '')));
+    };
     reader.onerror = function () {
       flow.stage = 'error';
       flow.error = _t('panel.savedRoutes.gpxReadError', 'Failed to read file');
       _renderOverlay(flow, container);
     };
-    reader.readAsText(file);
+    if (isKmz) reader.readAsArrayBuffer(file); else reader.readAsText(file);
     return flow;
   }
 
@@ -641,7 +751,11 @@
   var RouteImporter = {
     start: start,
     startWithFile: startWithFile,
-    pickFile: pickFile
+    pickFile: pickFile,
+    // Pure ZIP reader for .kmz (STORE + DEFLATE via DecompressionStream).
+    // Exposed for the export → import round-trip contract; resolves to the
+    // inner KML string or null.
+    unzipKmz: _unzipKmz
   };
 
   if (typeof window !== 'undefined') window.RouteImporter = RouteImporter;

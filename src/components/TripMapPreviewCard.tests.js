@@ -221,7 +221,7 @@ tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => 
   const { canvas, bySel, mapCont } = buildCardTree();
   const route = {
     id: 'r1', name: 'Waypoint 1 → Waypoint 2', activity: 'hiking',
-    distance: 1.0, duration: 0.25, ascent: 40,
+    distance: 1.0, duration: 900, ascent: 40,
     waypoints: [
       { name: 'Waypoint 1', lat: 40.1, lon: -3.1 },
       { name: 'Waypoint 2', lat: 40.2, lon: -3.0 },
@@ -284,7 +284,7 @@ tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   const { win } = runModule();
   const { canvas, bySel } = buildCardTree();
   const route = {
-    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 2, ascent: 800,
+    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 5400, ascent: 800,
     waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
   };
   win.TripMapPreviewCard.refreshRouteDetails(canvas, route);
@@ -294,7 +294,10 @@ tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   t.assert(bySel['#td-route-details-act'].textContent === '🚴 Cycle', 'activity meta');
   t.assert(bySel['#td-route-details-path'].textContent === 'Start → End', 'start → end path');
   t.assert(bySel['[data-bind="rd-dist"]'].textContent === '12.5 km', 'distance');
-  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '2d', 'duration (days)');
+  // F2 regression: route.duration is SECONDS — a 5400s route is 1h 30m, not
+  // "5400d" (the days formatter must never be applied to a route duration).
+  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '1h 30m',
+    'duration formats seconds (5400 → 1h 30m), not days');
   t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent');
   t.assert(bySel['[data-bind="rd-stops"]'].textContent === '1', 'stops = waypoints - 2');
 });
@@ -316,7 +319,7 @@ tester.group('refreshRouteDetails — shared stats drive descent + transport mod
   const { canvas, bySel } = buildCardTree();
   const route = {
     name: 'Sierra Loop', activity: 'hiking', transportMode: 'cycle',
-    distance: 12.4, duration: 2, ascent: 800, descent: 420,
+    distance: 12.4, duration: 5400, ascent: 800, descent: 420,
     waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
   };
   win.TripMapPreviewCard.refreshRouteDetails(canvas, route);
@@ -330,7 +333,7 @@ tester.group('refreshRouteDetails — shared stats drive descent + transport mod
   const { win: win2 } = runModule();
   const { canvas: c2, bySel: b2 } = buildCardTree();
   win2.TripMapPreviewCard.refreshRouteDetails(c2, {
-    name: 'Plain', activity: 'hiking', distance: 5, duration: 1, ascent: 100,
+    name: 'Plain', activity: 'hiking', distance: 5, duration: 1800, ascent: 100,
     waypoints: [{ name: 'Start' }, { name: 'End' }],
   });
   t.assert(b2['#td-route-details-act'].textContent === '🥾 Hike',
