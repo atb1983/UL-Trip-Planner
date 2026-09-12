@@ -1764,14 +1764,19 @@
     // PR-TF.2 (slice 1): offline app-shell + map-tile cache via a module
     // service worker (imports the tested classifier /js/offline-cache.mjs).
     // HTTPS or localhost only; best-effort — registration failure never
-    // breaks the app (offline caching is progressive enhancement). Dev
-    // serves the worker at its source path; prod at /sw.js (public root).
+    // breaks the app (offline caching is progressive enhancement).
+    //
+    // The worker is ALWAYS at the public root (/sw.js): `vite build` mirrors
+    // src/sw.js there and `npm run dev` runs that build in watch mode, so both
+    // the dev server (publicDir) and the production express route serve it.
+    // The previous hostname check sent every localhost run to /src/sw.js — a
+    // dev-only path that 404s against the built app, so no worker ever
+    // controlled the page and "Download map" could only fail with
+    // "Offline maps are not available on this device" (user report).
     if ('serviceWorker' in navigator
       && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])/.test(location.hostname || ''))) {
       window.addEventListener('load', function () {
-        var swPath = (location.protocol === 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1')
-          ? '/sw.js' : '/src/sw.js';
-        navigator.serviceWorker.register(swPath, { type: 'module', scope: '/' })
+        navigator.serviceWorker.register('/sw.js', { type: 'module', scope: '/' })
           .catch(function () { /* best-effort */ });
       });
     }
