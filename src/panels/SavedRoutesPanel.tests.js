@@ -1159,6 +1159,23 @@ async function runTests() {
       'the waypoint loop iterates the declared wps (no bare wps reference)');
   });
 
+  await tester.group('SavedRoutesPanel: preview map marks the first waypoint with the expand glyph', (t) => {
+    // User request: the detail map preview's first waypoint renders the expand
+    // (fit-to-route) glyph instead of the numbered badge, so the route start is
+    // identifiable at a glance. Every other marker keeps its number, and the
+    // glyph is not applied to the draw-mode or list-preview markers.
+    t.assert(/var PREVIEW_FIRST_WP_ICON =\s*'<svg viewBox="0 0 24 24"[\s\S]*?M8 21H3v-5M3 21l6-6"\/><\/svg>';/.test(mjsSrc),
+      'the expand-arrows glyph (same shape as MapView\'s fit-to-route button) is defined');
+    t.assert(/makeWaypointMarker\(\s*L, wp\.lat, wp\.lon, w \+ 1, color, isFirst \? PREVIEW_FIRST_WP_ICON : null\)/.test(mjsSrc),
+      'only the first waypoint (isFirst) passes the icon; the rest keep the numbered badge');
+    t.assert((mjsSrc.match(/PREVIEW_FIRST_WP_ICON/g) || []).length === 2,
+      'the glyph is declared once and used once (draw-mode markers unaffected)');
+    // Ink must match the numbered badge it replaces — a currentColor stroke
+    // would inherit the panel's light text and wash out on the green chip.
+    t.assert(/stroke="#0b0f19"/.test(mjsSrc),
+      'the glyph is stroked in the badge ink so it reads on the coloured chip');
+  });
+
   return tester.report();
 }
 
