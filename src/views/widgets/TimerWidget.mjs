@@ -53,6 +53,15 @@
           '<span class="ts-k">Daylight left</span>' +
           '<span class="ts-v" data-bind="ov-timer-daylight">--</span>' +
         '</div>' +
+        // Planned trip window (user request): the card must answer "when do
+        // I get back?", not just "how long have I been out?". Canonical
+        // "start – return" label from the AT seam (sub-day / multi-day
+        // aware), so the card never disagrees with the hero / briefing.
+        '<div class="ov-timer-stat" id="ov-stat-range" style="display:none;">' +
+          '<span class="ts-ico" aria-hidden="true">🗓️</span>' +
+          '<span class="ts-k">Trip window</span>' +
+          '<span class="ts-v" data-bind="ov-timer-range">--</span>' +
+        '</div>' +
       '</div>' +
     '</div>';
 
@@ -356,6 +365,20 @@
 
     // Live stat rows (pace + daylight) — real data only.
     var live = refreshLiveRows(slotEl, draft, state);
+
+    // Planned trip window (start – return). Reuses the canonical
+    // `window.atTripRangeLabel` seam (ActiveTripView) that the hero, the
+    // briefing and Insights/Score read; hidden when the draft has no
+    // resolvable start date rather than fabricating a window.
+    var rangeLabel = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
+        rangeLabel = window.atTripRangeLabel(draft);
+      }
+    } catch (_) {}
+    setShow(slotEl, 'ov-stat-range', !!rangeLabel);
+    setBind(slotEl, 'ov-timer-range', rangeLabel);
+
     setBind(slotEl, 'ov-mp-timer', timerText);
     setBind(slotEl, 'ov-mp-meta', live.pace || (state === 'active' ? 'Elapsed' : subText));
 
