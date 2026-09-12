@@ -126,7 +126,6 @@
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
-  var _paceProfileCache = null; // PR-TF.9: { pts, totalKm } from the route geometry, or false
   var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
   var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
@@ -611,7 +610,7 @@
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
       + '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import</div>'
-      + '<div class="mp-popover-item" data-action="export-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export</div>'
+      + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export</div>'
       // Offline map (user request): same warm/check/clear path as Saved
       // Routes, scoped to the route being edited here. Label flips to
       // "💾 Cached (click to delete)" when the waypoint bbox is already in
@@ -1027,7 +1026,9 @@
       var isLastWp = w === visible.length - 1 && visible.length >= 2;
       var roleIcon = isFirstWp ? '⛳' : (isLastWp ? '🏁' : null);
       var markerIcon = roleIcon || (ptInfo ? ptInfo.icon : null);
-      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, color, markerIcon, markerTip);
+      // Label is tap/hover-only (user request): a pinned chip sat over the map
+      // next to every marker.
+      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, color, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] });
       marker._mpWpIdx = wpOrigIdx;  // ORIGINAL waypoints index for right-click delete (visible array is filtered)
       // Click on an EXISTING waypoint marker → highlight that waypoint in the
       // sidebar list so it can be edited (rename/type), instead of letting the
@@ -1169,31 +1170,6 @@
   }
 
   // ── Haversine distance (km) ──
-  // PR-TF.9 — cached elevation profile for gradient-adjusted walking ETA.
-  // Extracts { elev } points from the ORS route geometry (z-values) and the
-  // route's total distance (km) from the ORS summary. Returns null when
-  // either is missing — callers fall back to flat pace.
-  function _paceProfile() {
-    if (_paceProfileCache !== null) return _paceProfileCache;
-    _paceProfileCache = false;
-    try {
-      if (!_routeFeature || !_routeFeature.geometry ||
-          !_routeFeature.geometry.coordinates || !_routeFeature.properties ||
-          !_routeFeature.properties.summary) return false;
-      var coords = _routeFeature.geometry.coordinates;
-      var pts = [];
-      for (var i = 0; i < coords.length; i++) {
-        var c = coords[i];
-        if (c && typeof c[2] === 'number') pts.push({ elev: c[2] });
-      }
-      var totalKm = (_routeFeature.properties.summary.distance || 0) / 1000;
-      if (pts.length >= 2 && totalKm > 0) {
-        _paceProfileCache = { pts: pts, totalKm: totalKm };
-      }
-    } catch (_) { /* malformed geometry — stay flat */ }
-    return _paceProfileCache;
-  }
-
   function _haversineKm(lat1, lon1, lat2, lon2) {
     try {
       if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
@@ -1348,7 +1324,6 @@
       // inheriting its temporary reference markers.
       _panelState.waypoints = [];
       _routeFeature = null;
-      _paceProfileCache = null;
       _routeElevCoords = null;
       _routeLoadFromProps = false;
       // Not an edit drill-in — a later "draw + save" must create a NEW route.
@@ -1362,7 +1337,6 @@
       // module singleton. Keep only the supplied Favourite locations.
       _panelState.waypoints = [];
       _routeFeature = null;
-      _paceProfileCache = null;
       _routeElevCoords = null;
       _routeLoadFromProps = false;
       _lastTransportMode = '';
@@ -1392,7 +1366,6 @@
     } else if (_newRouteMode) {
       _panelState.waypoints = [];
       _routeFeature = null;
-      _paceProfileCache = null;
       _routeElevCoords = null;
       _geocodedName = '';
       _editRouteName = '';
@@ -1457,7 +1430,6 @@
         _routeFeature = props.routeFeature;
       } else {
         _routeFeature = null;
-      _paceProfileCache = null;
       }
       // Snapshot the original waypoints so back/close can warn on unsaved edits.
       _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
@@ -1750,7 +1722,6 @@
       // Favourite markers are transient viewer state, not an editable route.
       _panelState.waypoints = [];
       _routeFeature = null;
-      _paceProfileCache = null;
       _routeElevCoords = null;
     }
     _clearPendingWaypoint();
@@ -2180,19 +2151,80 @@
       });
     }
 
-    // ── GPX Export ──
-    function _exportGpx() {
+    // Read the numeric route stats the panel is currently displaying
+    // ("12.4 km" / "+840 m" / "5h 20m") back into the numeric fields a route
+    // record stores. Shared by _persistRoute (what a save writes) and
+    // _currentRouteForExport (what the export dialog summarizes), so both
+    // agree with the on-screen numbers.
+    function _displayedRouteStats() {
+      if (!slotEl) return { distance: 0, ascent: 0, duration: 0 };
+      var distEl = slotEl.querySelector('#mp-stat-dist');
+      var elevEl = slotEl.querySelector('#mp-stat-elev');
+      var durEl = slotEl.querySelector('#mp-stat-dur');
+      var distance = parseFloat(distEl ? distEl.textContent.trim() : '') || 0;
+      var ascent = parseFloat(elevEl ? elevEl.textContent.trim() : '') || 0;
+      var durText = durEl ? durEl.textContent.trim() : '';
+      // _fmtDuration emits "5h 20m" (>= 1h) or "45m" (< 1h) — parse both.
+      var duration = 0;
+      var durHm = durText.match(/(\d+)\s*h\s*(\d*)\s*m?/);
+      var durM = durText.match(/^(\d+)\s*m$/);
+      if (durHm) duration = parseInt(durHm[1], 10) * 3600 + parseInt(durHm[2] || '0', 10) * 60;
+      else if (durM) duration = parseInt(durM[1], 10) * 60;
+      return { distance: distance, ascent: ascent, duration: duration };
+    }
+
+    // Route object for the shared export dialog (js/route-exporter.mjs): the
+    // panel's CURRENT draft, so unsaved waypoints export too. Mirrors
+    // _persistRoute's name/activity/stats derivation for consistency.
+    function _currentRouteForExport() {
+      var stats = _displayedRouteStats();
+      var saved = _savedRouteStats();
+      return {
+        id: _editRouteId || undefined,
+        name: (_routeTitle && _routeTitle.trim())
+          ? _routeTitle.trim()
+          : ((_editRouteId ? (_editRouteName || _geocodedName) : _geocodedName) || _routeDefaultTitle()),
+        activity: _effectiveActivity(),
+        transportMode: _currentTransport(),
+        waypoints: _panelState.waypoints,
+        distance: stats.distance,
+        duration: stats.duration,
+        ascent: stats.ascent,
+        routeFeature: _routeFeature || null,
+        // Carry the saved record's identity/date so the PDF report and the
+        // offline tile hint match the route being edited.
+        createdAt: saved ? saved.createdAt : undefined,
+        mapCacheTileId: saved ? saved.mapCacheTileId : undefined
+      };
+    }
+
+    // ── Export route (shared guided dialog) ──
+    // Opens the SAME exporter the Saved Routes ⋯ menu uses (user request): a
+    // summary + format picker (GPX · KML · KMZ · PDF · JPG) instead of a direct
+    // GPX download.
+    function _exportRoute() {
       var wps = _panelState.waypoints;
       if (!wps.length) {
         _toast(_t('panel.map.gpxNoWaypoints', 'No waypoints to export'), 'warn');
         return;
       }
-      // Shared GPX builder + download helper (mapLeaflet.js) — no local XML.
-      window.mapLeaflet.downloadTextFile({
-        filename: 'ul-trip-route.gpx',
-        text: window.mapLeaflet.buildGpx({ name: 'UL Trip Planner Route', waypoints: wps })
+      if (typeof window === 'undefined' || !window.RouteExporter
+          || typeof window.RouteExporter.start !== 'function') {
+        _toast(_t('panel.map.exportUnavailable', 'Route exporter unavailable. Please update the app.'), 'warn');
+        return;
+      }
+      window.RouteExporter.start(_currentRouteForExport(), {
+        container: _slotEl && (_slotEl.querySelector('.mp-full') || _slotEl),
+        // PDF delegates to the same print-window report the Saved Routes menu
+        // uses, so the format stays in one place.
+        onPdf: function (route) {
+          if (typeof window.createRouteActions !== 'function') return;
+          var actions = window.createRouteActions({});
+          if (actions && typeof actions.exportPdfObject === 'function') {
+            actions.exportPdfObject(route, 'auto');
+          }
+        }
       });
-      _toast(_t('panel.map.gpxExported', 'GPX exported'), 'success');
     }
 
     // ── Offline map cache (mirrors SavedRoutesPanel, user request) ────────
@@ -2353,8 +2385,8 @@
         case 'import-route':
           _importRoute();
           break;
-        case 'export-gpx':
-          _exportGpx();
+        case 'export-route':
+          _exportRoute();
           break;
         case 'download-map':
           if (_mapCacheAvailable) _deleteCurrentMapCache();
@@ -2666,11 +2698,11 @@
         });
       })(actItems[ai]);
     }
-    // Export route — downloads waypoints + route as GPX
+    // Export route — opens the shared guided export dialog
     var exportBtn = slotEl.querySelector('#mp-export-route-btn');
     if (exportBtn) {
       exportBtn.addEventListener('click', function () {
-        _exportGpx();
+        _exportRoute();
       });
     }
 
@@ -2698,17 +2730,12 @@
       if (!window.SavedRoutesPanel || typeof window.SavedRoutesPanel.saveRoute !== 'function') {
         return null;
       }
-      var distEl = slotEl.querySelector('#mp-stat-dist');
-      var elevEl = slotEl.querySelector('#mp-stat-elev');
-      var durEl = slotEl.querySelector('#mp-stat-dur');
-      var distText = distEl ? distEl.textContent.trim() : '';
-      var elevText = elevEl ? elevEl.textContent.trim() : '';
-      var durText = durEl ? durEl.textContent.trim() : '';
-      // Parse numeric values from stat display strings like "12.4 km", "+840 m", "5h 20m"
-      var distance = parseFloat(distText) || 0;
-      var ascent = parseFloat(elevText) || 0;
-      var durParts = durText.match(/(\d+)\s*h\s*(\d*)\s*m?/);
-      var duration = durParts ? (parseInt(durParts[1], 10) * 3600 + parseInt(durParts[2] || '0', 10) * 60) : 0;
+      // Parse numeric values from the stat display strings ("12.4 km",
+      // "+840 m", "5h 20m") — shared with the export dialog's summary.
+      var _stats = _displayedRouteStats();
+      var distance = _stats.distance;
+      var ascent = _stats.ascent;
+      var duration = _stats.duration;
       // The route profile saved to the route: the last explicit/derived
       // transport (the calc-time chooser or the activity default) — a saved
       // route remembers how it was (or is meant to be) routed.
@@ -3644,7 +3671,6 @@
       }
       // Hide route details when stats reset
       _routeFeature = null;
-      _paceProfileCache = null;
       _routeElevCoords = null;
       _renderRouteDetails();
       _hideTransportBadge();

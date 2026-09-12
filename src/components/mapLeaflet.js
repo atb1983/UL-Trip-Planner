@@ -638,8 +638,8 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * Numbered waypoint marker (shared by MapPanel + SavedRoutesPanel).
      * Stores the color on marker._wpColor for applyMarkerColors().
      * `tipTooltip` overrides the tooltip options (e.g. { permanent: false } for
-     * a tap/hover-only label); the default keeps the label pinned next to the
-     * marker, which MapPanel's detail label relies on.
+     * a tap/hover-only label). The default stays pinned, so a caller that wants
+     * a tap/hover label must opt in with { permanent: false }.
      */
     function makeWaypointMarker(L, lat, lon, num, color, icon, tip, tipTooltip) {
       // When an icon (emoji point-type) is provided, render it in place of the
