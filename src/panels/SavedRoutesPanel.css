@@ -1025,7 +1025,7 @@
   text-transform: uppercase; letter-spacing: 0.5px;
 }
 .sr-import-pick-chips {
-  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px;
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-bottom: 12px;
 }
 .sr-import-pick-chip {
   padding: 7px 12px; border-radius: 999px; cursor: pointer;
