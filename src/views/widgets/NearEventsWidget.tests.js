@@ -165,6 +165,24 @@ async function runTests() {
   assert(/phase = \(phase \+ 0\.5\) % 1/.test(mjsSrc), 'moon cycle normalizes the known full-moon reference to the canonical phase scale');
   assert(/formatTime[\s\S]+?return \(h < 10 \? '0' : ''\) \+ h/.test(mjsSrc), 'Near Events uses 24-hour time formatting');
 
+  // Regression (2026-09 audit): the config panel offered a "Satellites" toggle
+  // that did nothing — no producer ever emitted a `satellite` event, so flipping
+  // it changed nothing and `satellite` was missing from CATEGORY_PRIORITY.
+  assert(/satellite:\s*45/.test(mjsSrc), 'satellite has a ranking priority in CATEGORY_PRIORITY');
+  assert(/isCategoryEnabled\('satellite'\)/.test(mjsSrc),
+    'the Starlink fetch is gated on the Satellites category (no expensive sweep when off)');
+  assert(/window\.StarlinkDataService[\s\S]{0,120}?getStarlinkData/.test(mjsSrc),
+    'Starlink data comes from the canonical StarlinkDataService, not hardcoded values');
+  assert(/type: 'satellite'/.test(mjsSrc), 'the widget emits satellite events');
+  assert(/'widget\.nearEvents\.starlinkPassDetail'/.test(mjsSrc),
+    'pass rows reuse the existing localized pass detail key');
+  assert(/'widget\.nearEvents\.starlinkReentryDetail'/.test(mjsSrc),
+    're-entry rows reuse the existing localized re-entry detail key');
+  assert(/spi < slPasses\.length && spi < 3/.test(mjsSrc) && /sri < slReEntries\.length && sri < 2/.test(mjsSrc),
+    'pass/re-entry counts are capped so the card stays calm');
+  assert(/ev\.type === 'satellite'\) typeEmoji = ev\.reEntry \? '🔥' : '🛰️'/.test(mjsSrc),
+    'satellite events get a re-entry-aware emoji');
+
   // Regression (2026-08): every widget re-mount (dashboard render/arrange,
   // config toggles) used to re-fire getCurrentWeather + getAstroEventsData.
   // A module-level fresh-window guard now renders rapid re-mounts from the

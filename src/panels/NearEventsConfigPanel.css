@@ -136,3 +136,77 @@
   color: var(--text-primary, #f8fafc);
   margin-top: 1px;
 }
+/* ── Grouped options (2026-09 user request) ─────────────────────────
+   Nine flat category toggles was too many. Categories are now grouped
+   under three master switches (Major Solar System / Events & Watches /
+   Satellites); each group's individual categories live in a disclosure
+   so the first glance shows three switches instead of nine.
+
+   The master switch reuses the canonical .necfg-row .necfg-switch track
+   and knob styles above by sharing the .necfg-row class (no duplicated
+   switch CSS), plus a "mixed" state for a partially-enabled group. */
+.necfg-group { margin-bottom: 10px; }
+.necfg-ghead {
+  margin-bottom: 0;
+  background: linear-gradient(135deg, rgba(56,189,248,0.06) 0%, rgba(255,255,255,0.01) 100%);
+  border-color: rgba(56,189,248,0.16);
+}
+.necfg-ghead .necfg-title { font-size: 12.5px; }
+.necfg-gsub {
+  margin-top: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+}
+/* Partially-enabled group: amber half state, distinct from the green ✓. */
+.necfg-ghead .necfg-switch[aria-checked="mixed"]::before {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.6);
+}
+.necfg-ghead .necfg-switch[aria-checked="mixed"]::after {
+  content: '–';
+  background: #f59e0b;
+  transform: translateX(20px);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+  color: #0f1225;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Disclosure chevron — 44x44 target; the !important resets neutralize the
+   legacy unscoped `button { width: 100%; padding: 20px; margin-top: 25px }`
+   leak from _forms.css (same reason as the switch resets above). */
+.necfg-gexpand {
+  flex: 0 0 44px;
+  align-self: flex-start;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary, #cbd5e1);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.necfg-gexpand:hover,
+.necfg-gexpand:focus-visible { background: rgba(255, 255, 255, 0.1); }
+.necfg-gexpand:focus-visible { outline: 2px solid rgba(6, 182, 212, 0.55); outline-offset: 2px; }
+.necfg-gexpand span { display: inline-block; transition: transform 0.2s ease; }
+.necfg-gexpand[aria-expanded="true"] span { transform: rotate(180deg); }
+.necfg-group-items {
+  margin-left: 6px;
+  padding: 8px 0 0 12px;
+  border-left: 2px solid rgba(56, 189, 248, 0.2);
+}
+.necfg-group-items[hidden] { display: none; }

@@ -147,27 +147,36 @@ function _celViewIdx() {
  *               moon phase / eclipse kind / meteor shower / re-entry).
  *   avatar    — cel-ava-* gradient class (CSS below).
  *   accent    — flow-card stage glow / accent color.
- *   chipKey   — i18n key for the filter-chip label.
+ *   chipKey   — i18n key for the filter-chip label (plural).
  *   chipLabel — English fallback for that key.
+ *   oneKey    — i18n key for the SINGULAR label used by the detail type pill
+ *               ("Galaxy", not "Galaxies").
+ *   one       — English fallback for that key.
  *   chip      — 'always' renders even at 0; 'conditional' renders only with
  *               ≥1 entry (a dead 0-count chip just adds filter-row height).
  * Ordering here IS the Type-group order and the filter-chip order.
  */
 var CEL_TYPES = [
-  { id: 'meteor',        icon: '\uD83C\uDF20', avatar: 'cel-ava-meteor',        accent: '#f59e0b', chipKey: 'panel.celestial.meteors',        chipLabel: 'Meteors',        chip: 'always' },
-  { id: 'moon',          icon: '\uD83C\uDF19', avatar: 'cel-ava-moon',          accent: '#38bdf8', chipKey: 'panel.celestial.moon',           chipLabel: 'Moon',           chip: 'always' },
-  { id: 'eclipse',       icon: '\uD83C\uDF11', avatar: 'cel-ava-eclipse',       accent: '#ef4444', chipKey: 'panel.celestial.eclipses',       chipLabel: 'Eclipses',       chip: 'always' },
-  { id: 'neo',           icon: '\u2604\uFE0F', avatar: 'cel-ava-neo',           accent: '#06b6d4', chipKey: 'panel.celestial.neos',           chipLabel: 'NEOs',           chip: 'conditional' },
-  { id: 'sun',           icon: '\u2600\uFE0F', avatar: 'cel-ava-sun',           accent: '#fbbf24', chipKey: 'panel.celestial.type.sun',       chipLabel: 'Sun',            chip: 'conditional' },
-  { id: 'planet',        icon: '\uD83E\uDE90', avatar: 'cel-ava-planet',        accent: '#a78bfa', chipKey: 'panel.celestial.planets',        chipLabel: 'Planets',        chip: 'always' },
-  { id: 'constellation', icon: '\u2728', avatar: 'cel-ava-constellation', accent: '#10b981', chipKey: 'panel.celestial.constellations', chipLabel: 'Constellations', chip: 'always' },
-  { id: 'milky-way',     icon: '\uD83C\uDF0C', avatar: 'cel-ava-milky-way',     accent: '#8b5cf6', chipKey: 'panel.celestial.milkyWay',       chipLabel: 'Milky Way',      chip: 'always' },
-  { id: 'galaxy',        icon: '\uD83C\uDF00', avatar: 'cel-ava-galaxy',        accent: '#c084fc', chipKey: 'panel.celestial.type.galaxy',    chipLabel: 'Galaxies',       chip: 'conditional' },
-  { id: 'nebula',        icon: '\uD83C\uDF2B\uFE0F', avatar: 'cel-ava-nebula',        accent: '#f472b6', chipKey: 'panel.celestial.type.nebula',    chipLabel: 'Nebulae',        chip: 'conditional' },
-  { id: 'cluster',       icon: '\u2728', avatar: 'cel-ava-cluster',       accent: '#34d399', chipKey: 'panel.celestial.type.cluster',   chipLabel: 'Clusters',       chip: 'conditional' },
-  { id: 'star',          icon: '\u2B50', avatar: 'cel-ava-star',          accent: '#facc15', chipKey: 'panel.celestial.type.star',      chipLabel: 'Stars',          chip: 'conditional' },
-  { id: 'satellite',     icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-satellite',     accent: '#22d3ee', chipKey: 'panel.celestial.starlink',       chipLabel: 'Starlink',       chip: 'conditional' }
+  { id: 'meteor',        icon: '\uD83C\uDF20', avatar: 'cel-ava-meteor',        accent: '#f59e0b', chipKey: 'panel.celestial.meteors',        chipLabel: 'Meteors',        oneKey: 'panel.celestial.one.meteor',        one: 'Meteor shower',        chip: 'always' },
+  { id: 'moon',          icon: '\uD83C\uDF19', avatar: 'cel-ava-moon',          accent: '#38bdf8', chipKey: 'panel.celestial.moon',           chipLabel: 'Moon',           oneKey: 'panel.celestial.one.moon',          one: 'Moon event',           chip: 'always' },
+  { id: 'eclipse',       icon: '\uD83C\uDF11', avatar: 'cel-ava-eclipse',       accent: '#ef4444', chipKey: 'panel.celestial.eclipses',       chipLabel: 'Eclipses',       oneKey: 'panel.celestial.one.eclipse',       one: 'Eclipse',              chip: 'always' },
+  { id: 'neo',           icon: '\u2604\uFE0F', avatar: 'cel-ava-neo',           accent: '#06b6d4', chipKey: 'panel.celestial.neos',           chipLabel: 'NEOs',           oneKey: 'panel.celestial.one.neo',           one: 'Near-Earth object',    chip: 'conditional' },
+  { id: 'sun',           icon: '\u2600\uFE0F', avatar: 'cel-ava-sun',           accent: '#fbbf24', chipKey: 'panel.celestial.type.sun',       chipLabel: 'Sun',            oneKey: 'panel.celestial.one.sun',           one: 'Sun',                  chip: 'conditional' },
+  { id: 'planet',        icon: '\uD83E\uDE90', avatar: 'cel-ava-planet',        accent: '#a78bfa', chipKey: 'panel.celestial.planets',        chipLabel: 'Planets',        oneKey: 'panel.celestial.one.planet',        one: 'Planet',               chip: 'always' },
+  { id: 'constellation', icon: '\u2728', avatar: 'cel-ava-constellation', accent: '#10b981', chipKey: 'panel.celestial.constellations', chipLabel: 'Constellations', oneKey: 'panel.celestial.one.constellation', one: 'Constellation',        chip: 'always' },
+  { id: 'milky-way',     icon: '\uD83C\uDF0C', avatar: 'cel-ava-milky-way',     accent: '#8b5cf6', chipKey: 'panel.celestial.milkyWay',       chipLabel: 'Milky Way',      oneKey: 'panel.celestial.one.milky-way',     one: 'Milky Way',            chip: 'always' },
+  { id: 'galaxy',        icon: '\uD83C\uDF00', avatar: 'cel-ava-galaxy',        accent: '#c084fc', chipKey: 'panel.celestial.type.galaxy',    chipLabel: 'Galaxies',       oneKey: 'panel.celestial.one.galaxy',        one: 'Galaxy',               chip: 'conditional' },
+  { id: 'nebula',        icon: '\uD83C\uDF2B\uFE0F', avatar: 'cel-ava-nebula',        accent: '#f472b6', chipKey: 'panel.celestial.type.nebula',    chipLabel: 'Nebulae',        oneKey: 'panel.celestial.one.nebula',        one: 'Nebula',               chip: 'conditional' },
+  { id: 'cluster',       icon: '\u2728', avatar: 'cel-ava-cluster',       accent: '#34d399', chipKey: 'panel.celestial.type.cluster',   chipLabel: 'Clusters',       oneKey: 'panel.celestial.one.cluster',       one: 'Cluster',              chip: 'conditional' },
+  { id: 'star',          icon: '\u2B50', avatar: 'cel-ava-star',          accent: '#facc15', chipKey: 'panel.celestial.type.star',      chipLabel: 'Stars',          oneKey: 'panel.celestial.one.star',          one: 'Star',                 chip: 'conditional' },
+  { id: 'satellite',     icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-satellite',     accent: '#22d3ee', chipKey: 'panel.celestial.starlink',       chipLabel: 'Starlink',       oneKey: 'panel.celestial.one.satellite',     one: 'Starlink pass',        chip: 'conditional' }
 ];
+
+/** Singular, localized label for an event type (detail pill + table cells). */
+function _celTypeOne(id) {
+  var meta = _celTypeMeta(id);
+  return meta ? { key: meta.oneKey, fallback: meta.one } : null;
+}
 
 /** Look up a type's canonical metadata (null for unknown types). */
 function _celTypeMeta(id) {
@@ -1790,6 +1799,102 @@ function _celestialPanelBuildBodyHtml(props) {
 }
 
 /** Open detail subpanel overlay for a selected event — enhanced with type pill, external links, Unsplash image, and resource links. */
+/**
+ * Fact rows for the Celestial detail sub-panel.
+ *
+ * Everything here is driven by data the event already carries (the astronomy
+ * sweep attaches altitude / magnitude / window / moon illumination), so the
+ * panel stops repeating one generic paragraph and instead says the specific
+ * true things: how high the object gets, how bright it is, when the window is,
+ * and whether moonlight will wash it out.
+ *
+ * @param {Object} S - shared panel helper (i18n).
+ * @param {Object} eventObj - event being inspected.
+ * @param {string} peakTime - pre-computed peak-time label ('' when unknown).
+ * @param {Object} flags - { isDeepSkyEvent, isSolarBody, isObservingType }.
+ * @returns {string} HTML
+ */
+function _celDetailBodyHtml(S, eventObj, peakTime, flags) {
+  var t = function (key, fallback) {
+    return (S && typeof S.t === 'function') ? S.t(key, fallback) : fallback;
+  };
+  var fact = function (labelKey, labelFallback, valueHtml, extraCls) {
+    return '<p class="cel-detail-fact' + (extraCls ? ' ' + extraCls : '') + '"><strong>'
+      + t(labelKey, labelFallback) + '</strong> ' + valueHtml + '</p>';
+  };
+  var isDeepSkyEvent = !!(flags && flags.isDeepSkyEvent);
+  var isSolarBody = !!(flags && flags.isSolarBody);
+  var isObservingType = !!(flags && flags.isObservingType);
+
+  var html = '<p><strong>' + t('panel.celestial.detailDescription', 'Description:') + '</strong> '
+    + _escCele(_celDescTranslated(S, eventObj)) + '</p>';
+
+  // Altitude is meaningful for anything you can point at: Sun / Moon / planets
+  // and the deep-sky catalog objects.
+  if ((isSolarBody || isDeepSkyEvent) && eventObj.altitude != null) {
+    var altValue = _escCele(eventObj.altitude + '°');
+    if (isDeepSkyEvent && eventObj.constellation) altValue += ' · ' + _escCele(eventObj.constellation);
+    html += fact('panel.celestial.altitudeLabel', 'Altitude:', altValue);
+  }
+
+  // Apparent magnitude — carried by deep-sky objects (and anything else that
+  // supplies one); previously computed and then thrown away.
+  if (typeof eventObj.magnitude === 'number') {
+    html += fact('panel.celestial.magnitude', 'Magnitude:', _escCele(eventObj.magnitude.toFixed(1)));
+  }
+
+  if (eventObj.type === 'constellation') {
+    html += '<p class="cel-detail-fact"><strong>' + t('panel.celestial.constellationVisibility', 'Visibility:') + '</strong> '
+      + (eventObj.circumpolar
+        ? t('panel.celestial.circumpolar', 'Circumpolar from this location.')
+        : t('panel.celestial.bestPositioned', 'Best positioned near local midnight.'))
+      + '</p>';
+    if (typeof eventObj.bestFrom === 'number') {
+      html += fact('panel.celestial.bestViewed', 'Best viewed:', _escCele(_celConstBestLabel(eventObj)));
+    }
+  }
+
+  // Overnight window when the astronomy sweep supplied one (epoch ms).
+  if (eventObj.windowStart && eventObj.windowEnd) {
+    var wStart = new Date(eventObj.windowStart);
+    var wEnd = new Date(eventObj.windowEnd);
+    if (!isNaN(wStart.getTime()) && !isNaN(wEnd.getTime())) {
+      html += fact('panel.celestial.viewWindow', 'Best window:',
+        _escCele(_celTimeLabel(wStart) + ' – ' + _celTimeLabel(wEnd)));
+    }
+  }
+
+  if (eventObj.type === 'satellite' && eventObj.bestAlt != null) {
+    html += fact('panel.celestial.passElevation', 'Peak elevation:', _escCele(eventObj.bestAlt + '°'));
+  }
+
+  // Moonlight interference — the sweep already flags it, so say it out loud.
+  if (typeof eventObj.moonIllumPct === 'number' && eventObj.moonIllumPct >= 50) {
+    html += '<p class="cel-detail-fact cel-detail-fact-warn"><strong>' + t('panel.celestial.moonlight', 'Moonlight:')
+      + '</strong> ' + _escCele(eventObj.moonIllumPct + '%') + ' · '
+      + t('panel.celestial.moonBright', 'Moon bright — wait for new moon') + '</p>';
+  }
+
+  // The dark-site advice only applies to objects you actually observe — it used
+  // to be appended to every event, including sunrise and solstices.
+  if (isObservingType) {
+    html += '<p class="cel-detail-fact cel-detail-fact-sky"><strong>' + t('panel.celestial.detailDarkSky', 'Dark-Sky Recommendation:')
+      + '</strong> ' + t('panel.celestial.detailDarkSkyBody', 'Best viewed in Bortle 1\u20134 zones away from city light pollution. Peak viewing between midnight and twilight.') + '</p>';
+  }
+
+  if (peakTime) {
+    html += '<p class="cel-detail-fact cel-detail-fact-peak"><strong>' + t('panel.celestial.peakTime', 'Peak Viewing:')
+      + '</strong> ' + _escCele(peakTime) + '</p>';
+  }
+
+  if (eventObj.zhr) {
+    html += '<p class="cel-detail-fact cel-detail-fact-zhr"><strong>' + t('panel.celestial.detailZHR', 'Zenithal Hourly Rate (ZHR):')
+      + '</strong> ' + t('panel.celestial.detailZHBody', 'Approx. {n} meteors per hour at peak under clear skies.').replace('{n}', eventObj.zhr) + '</p>';
+  }
+
+  return html;
+}
+
 function _openCelestialEventDetail(eventObj) {
   if (!eventObj) return;
   var S = window._sharedPanel;
@@ -1798,23 +1903,22 @@ function _openCelestialEventDetail(eventObj) {
   var dateStr = eventObj.date ? _celDateLabel(eventObj.date) : (S && typeof S.t === 'function' ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'Upcoming');
   var typeLabel = eventObj.type || 'other';
 
-  // Map event type to display label + emoji for the type pill
-  var typeDisplayMap = {
-    meteor: '🌠 Meteor Shower',
-    neo: '☄️ Near-Earth Object',
-    eclipse: '🌗 Eclipse',
-    planet: '🪐 Planetary Event',
-    moon: '🌙 Lunar Event',
-    constellation: '✨ Constellation',
-    'milky-way': '🌌 Milky Way',
-    galaxy: '🌀 Galaxy',
-    nebula: '🌫️ Nebula',
-    star: '⭐ Star',
-    cluster: '✨ Cluster',
-    satellite: '🛰️ Starlink'
-  };
+  // Type pill + icon resolve from the canonical taxonomy, so the pill is
+  // localized (EN + ES) and a new CEL_TYPES entry can never fall back to raw
+  // English here — the previous hardcoded map was English-only.
+  var tmeta = _celTypeMeta(typeLabel);
+  var tOne = _celTypeOne(typeLabel);
+  var typeDisplay = tmeta
+    ? tmeta.icon + ' ' + ((S && typeof S.t === 'function' && tOne) ? S.t(tOne.key, tOne.fallback) : (tOne ? tOne.fallback : typeLabel))
+    : '🌟 ' + (typeLabel.charAt(0).toUpperCase() + typeLabel.slice(1));
   var isDeepSkyEvent = eventObj.type === 'galaxy' || eventObj.type === 'nebula' || eventObj.type === 'star' || eventObj.type === 'cluster';
-  var typeDisplay = typeDisplayMap[typeLabel] || '🌟 ' + (typeLabel.charAt(0).toUpperCase() + typeLabel.slice(1));
+  var isSolarBody = eventObj.type === 'sun' || eventObj.type === 'moon' || eventObj.type === 'planet';
+  // The generic "view it from a dark site" advice only makes sense for objects
+  // you actually observe — it used to be appended to every event, including
+  // sunrise and solstices.
+  var isObservingType = isDeepSkyEvent || eventObj.type === 'meteor' || eventObj.type === 'milky-way' ||
+    eventObj.type === 'constellation' || eventObj.type === 'neo' || eventObj.type === 'satellite';
+
 
   // Compute approximate peak time (for transit) if event has a date
   var peakTime = '';
@@ -1859,19 +1963,13 @@ function _openCelestialEventDetail(eventObj) {
     + '<div class="cel-detail-image-wrap"><div class="cel-detail-image-container" id="cel-detail-img-' + (eventObj.date ? eventObj.date.getTime() : '0') + '"><div class="cel-detail-image-loading">🔄</div></div></div>'
     // ── External event link (if available from API) ──
     + (eventObj.link ? '<a href="' + _escCele(eventObj.link) + '" target="_blank" rel="noopener" class="cel-detail-ext-link">🔗 ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.viewEventPage', 'View event page') : 'View event page') + ' →</a>' : '')
-    // ── Body: description + dark-sky + ZHR + peak time ──
+    // ── Body: description + type-aware facts + dark-sky + ZHR + peak time ──
     + '<div class="cel-detail-body">'
-    +   '<p><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDescription', 'Description:') : 'Description:') + '</strong> ' + _escCele(_celDescTranslated(S, eventObj)) + '</p>'    + (eventObj.type === 'constellation' ? '<p class="cel-detail-fact"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.constellationVisibility', 'Visibility:') : 'Visibility:') + '</strong> ' + (eventObj.circumpolar ? (S && typeof S.t === 'function' ? S.t('panel.celestial.circumpolar', 'Circumpolar from this location.') : 'Circumpolar from this location.') : (S && typeof S.t === 'function' ? S.t('panel.celestial.bestPositioned', 'Best positioned near local midnight.') : 'Best positioned near local midnight.')) + '</p>' : '')
-    + (eventObj.type === 'constellation' && typeof eventObj.bestFrom === 'number' ? '<p class="cel-detail-fact"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.bestViewed', 'Best viewed:') : 'Best viewed:') + '</strong> ' + _escCele(_celConstBestLabel(eventObj)) + '</p>' : '')
-    + (eventObj.type === 'planet' ? '<p class="cel-detail-fact"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.altitudeLabel', 'Altitude:') : 'Altitude:') + '</strong> ' + (eventObj.altitude != null ? _escCele(eventObj.altitude + '°') : '—') + '</p>' : '')
-    + (isDeepSkyEvent ? '<p class="cel-detail-fact"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.altitudeLabel', 'Altitude:') : 'Altitude:') + '</strong> ' + (eventObj.altitude != null ? _escCele(eventObj.altitude + '°') : '—') + (eventObj.constellation ? ' · ' + _escCele(eventObj.constellation) : '') + '</p>' : '')
-    + '<p class="cel-detail-fact cel-detail-fact-sky"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDarkSky', 'Dark-Sky Recommendation:') : 'Dark-Sky Recommendation:') + '</strong> ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDarkSkyBody', 'Best viewed in Bortle 1\u20134 zones away from city light pollution. Peak viewing between midnight and twilight.') : 'Best viewed in Bortle 1\u20134 zones away from city light pollution. Peak viewing between midnight and twilight.') + '</p>'
-    +   (peakTime ? '<p class="cel-detail-fact cel-detail-fact-peak"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.peakTime', 'Peak Viewing:') : 'Peak Viewing:') + '</strong> ' + _escCele(peakTime) + '</p>' : '')
-    +   (eventObj.zhr ? '<p class="cel-detail-fact cel-detail-fact-zhr"><strong>' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailZHR', 'Zenithal Hourly Rate (ZHR):') : 'Zenithal Hourly Rate (ZHR):') + '</strong> ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailZHBody', 'Approx. {n} meteors per hour at peak under clear skies.').replace('{n}', eventObj.zhr) : 'Approx. ' + eventObj.zhr + ' meteors per hour at peak under clear skies.') + '</p>' : '')
+    +   _celDetailBodyHtml(S, eventObj, peakTime, { isDeepSkyEvent: isDeepSkyEvent, isSolarBody: isSolarBody, isObservingType: isObservingType })
     + '</div>'
     // ── Resource links (collapsible, matches lunar pattern) ──
     + '<div class="cel-detail-resources">'
-    + '<button class="cel-detail-resources-toggle" onclick="var n=this.nextElementSibling;n.hidden=!n.hidden;this.setAttribute(\'aria-expanded\',!n.hidden)" type="button" aria-expanded="false">📚 ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.learnMore', 'Learn more about this event') : 'Learn more about this event') + '</button>'
+    + '<button class="cel-detail-resources-toggle" data-cel-res-toggle="1" type="button" aria-expanded="false">📚 ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.learnMore', 'Learn more about this event') : 'Learn more about this event') + '</button>'
     + '<div class="cel-detail-resources-list" hidden>';
   for (var ri = 0; ri < resourceLinks.length; ri++) {
     detailHtml += '<a href="' + resourceLinks[ri].url + '" target="_blank" rel="noopener" class="cel-detail-resource-link">' + resourceLinks[ri].icon + ' ' + resourceLinks[ri].label + '</a>';
@@ -1879,8 +1977,8 @@ function _openCelestialEventDetail(eventObj) {
   detailHtml += '</div>'
     + '</div>'
     // ── Action buttons ──
-    + '<button type="button" id="cel-detail-add-cal" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_openCelestialGoogleCalendar(this)" class="cel-detail-cta">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar') + '</button>'
-    + '<button type="button" id="cel-detail-plan-trip" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_planTripFromEvent(this)" class="cel-detail-plan">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip') + '</button>'
+    + '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar') + '</button>'
+    + '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip') + '</button>'
     + '</div>';
 
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
@@ -1889,6 +1987,35 @@ function _openCelestialEventDetail(eventObj) {
       icon: icon,
       props: { html: detailHtml, event: eventObj }
     });
+
+    // ── Action wiring ─────────────────────────────────────────────────
+    // The detail markup used to carry inline onclick handlers; those are gone
+    // (AGENTS §5.3 bans new inline handlers), so bind the sub-panel's controls
+    // here instead. Scoped to the open sub-panel, so re-opening the detail
+    // attaches to the fresh DOM rather than duplicating listeners.
+    var detailScope = (typeof document !== 'undefined' &&
+      document.querySelector('[data-subpanel="celestial-detail"]')) || document;
+    var resToggle = detailScope.querySelector('[data-cel-res-toggle]');
+    if (resToggle) {
+      resToggle.addEventListener('click', function () {
+        var list = resToggle.nextElementSibling;
+        if (!list) return;
+        list.hidden = !list.hidden;
+        resToggle.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+      });
+    }
+    var addCalBtn = detailScope.querySelector('[data-cel-detail-add-cal]');
+    if (addCalBtn) {
+      addCalBtn.addEventListener('click', function () {
+        if (window._openCelestialGoogleCalendar) window._openCelestialGoogleCalendar(addCalBtn);
+      });
+    }
+    var planTripBtn = detailScope.querySelector('[data-cel-detail-plan-trip]');
+    if (planTripBtn) {
+      planTripBtn.addEventListener('click', function () {
+        if (window._planTripFromEvent) window._planTripFromEvent(planTripBtn);
+      });
+    }
     // ── Detail image — Wikipedia thumbnail (key-less) → Unsplash → placeholder ──
     // The legacy path only called searchUnsplash, which returns '' when no
     // UNSPLASH_KEY is configured — so the image slot stayed a spinner forever.
