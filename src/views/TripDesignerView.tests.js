@@ -7290,6 +7290,56 @@ async function runTests() {
       'stop removed: ghost destination-1 selection reset to origin (got ' + st.envForecastLoc + ')');
   });
 
+  // Group 23b3b — Removing a loaded route leaves NO locations behind in the
+  // conditions card. tdClearRoute() wipes origin/stops/end from state and the
+  // inspector refresh re-renders the card, but the forecast-location chips are
+  // pure DOM: hiding the row was not enough, because the removed route's chips
+  // stayed populated and flashed back the next time the row was shown (user
+  // report: the conditions card kept listing the removed route's locations,
+  // and the city list — origin / waypoints / destination — never updated).
+  await tester.group('Conditions Preview: removing a loaded route empties the location chips', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.destination = '51.6,-0.2';
+    st.destinationName = 'Beta Camp';
+    st.destinations = ['Alpha Stop'];
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 2;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    let sel = sb.canvas.querySelector('#td-env-loc-chips');
+    t.assert(sel && sel._children && sel._children.length === 3,
+      'route applied: chips list Home + Waypoint + Destination (got ' +
+      (sel && sel._children && sel._children.length) + ')');
+    const wpStripBefore = sb.canvas.querySelector('#td-env-waypoints');
+    t.assert(wpStripBefore && wpStripBefore.hidden === false,
+      'route applied: waypoint strip visible');
+
+    // Remove the loaded route, then the refresh the clear path triggers.
+    sb.sandbox.tdClearRoute(sb.canvas);
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    sel = sb.canvas.querySelector('#td-env-loc-chips');
+    const chipsHtml = String(sel && sel.innerHTML);
+    t.assert(!/td-env-loc-chip/.test(chipsHtml),
+      'route cleared: chip list emptied (no ghost locations left rendered)');
+    t.assert(!/Beta Camp|Alpha Stop|Mock City/.test(chipsHtml),
+      'route cleared: the removed route\u2019s locations are gone from the chips');
+    t.assert(sel && sel.hidden === true,
+      'route cleared: chips hidden with nothing to choose');
+    const locInner = sb.canvas.querySelector('.td-env-loc-row-inner');
+    t.assert(locInner && locInner.hidden === true,
+      'route cleared: location row inner hidden');
+    const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
+    t.assert(wpStrip && wpStrip.hidden === true,
+      'route cleared: waypoint strip hidden');
+  });
+
   // Group 23b4 — Demo-data badge on the Conditions Preview (canonical widget
   // pattern): when the weather plugin is disabled or its API key is missing,
   // the card header shows the gold .plugin-demo-badge (same as the dashboard
