@@ -10,16 +10,19 @@
  *   - generateSocialShareHtml / getAdventureNarrative /
  *     getShortAdventureNarrative delegate to the boot-time JournalService
  *     (or return '' when absent — the legacy fallback).
- *   - exportJournalOnlyPdf / exportMissionPdf are Phase 32 no-op stubs
- *     ({ url: null, filename, skipped: true, note }).
+ *
+ * J10: `exportJournalOnlyPdf` / `exportMissionPdf` were Phase 32 no-op stubs
+ * ({ url: null, filename, skipped: true }) that the allowlist, the schemas and
+ * this handler all described as a capability the product does not have. No
+ * caller remained (js/print-export.mjs builds the PDFs client-side through
+ * PrintExport), so the three descriptions were removed together rather than
+ * left as a dead surface a client could still invoke.
  */
 
 const JOURNAL_METHODS = new Set([
   'generateSocialShareHtml',
   'getAdventureNarrative',
   'getShortAdventureNarrative',
-  'exportJournalOnlyPdf',
-  'exportMissionPdf',
 ]);
 
 function createJournalHandler({ getJournalService, logger = console }) {
@@ -65,13 +68,6 @@ function createJournalHandler({ getJournalService, logger = console }) {
           logger.warn('[journal] getShortAdventureNarrative failed:', e && e.message);
           return '';
         }
-      }
-
-      if (method === 'exportJournalOnlyPdf') {
-        return { url: null, filename: 'journal.pdf', skipped: true, note: 'Phase 32 no-op stub' };
-      }
-      if (method === 'exportMissionPdf') {
-        return { url: null, filename: 'mission.pdf', skipped: true, note: 'Phase 32 no-op stub' };
       }
 
       throw new Error(`Unsupported journal RPC method: ${method}`);

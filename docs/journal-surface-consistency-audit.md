@@ -303,7 +303,7 @@ Neither is a live regression — both are reachable, and the legacy wizard still
 | **J7** | Four dead `TripLogsRepository` (sync) reads; `trip_logs` has no live writer or reader — trip history is localStorage-only | **Persistence gap** | Open — needs the product decision (see §11.5) |
 | **J8** | `JournalView.html` is a parallel journal on a different key and model; `journalRepo` a third store | Legacy fork | Open — deferred |
 | **J9** | Both text exports cover only the active day and disagree on hazards; titles use raw `D0` keys | Export | Open — deferred |
-| **J10** | `exportJournalOnlyPdf` / `exportMissionPdf` are allowlisted RPC stubs with no caller | Dead surface | Open — deferred |
+| **J10** | `exportJournalOnlyPdf` / `exportMissionPdf` are allowlisted RPC stubs with no caller | Dead surface | **Fixed** — the three descriptions were removed together, see §13 |
 | **J11** | `td_trips` / `td_trip_logs` / `td_past_trips` are read by five consumers and written by nothing | Dead keys | Open — blocked on J8 |
 | **J12** | `sec1Toc…sec10Toc` key names contradict render order (`sec3Toc` renders first); a second hardcoded `keyMap` in `_journalApplyEditorTweaks` | Naming hazard | Partly fixed — the TOC now derives order from the model; the dict key names and the `_journalApplyEditorTweaks` map remain |
 
@@ -361,3 +361,43 @@ The rendered numbers are hardcoded correctly at each site (`sec-num` 1…10 in D
 - Cover-photo URLs are protocol-checked (`http`/`https`/`data:image/`) before being stored.
 - Only `http(s)` links render in the Trip Details journal tab (AGENTS.md §3.6).
 - `migrateJournalState` fills every field, so no old or partial object can produce an `undefined` field access.
+
+---
+
+## 13. J10 closed (2026-09-13) — the PDF RPC stubs are gone
+
+`exportJournalOnlyPdf` / `exportMissionPdf` were allowlisted, schema-validated
+and answered by a handler branch that returned
+`{ url: null, filename, skipped: true, note: 'Phase 32 no-op stub' }`, with no
+caller anywhere (the PDF is built client-side by `js/print-export.mjs` through
+`PrintExport`). Three descriptions of a capability the product does not have —
+the allowlist entry, the Zod schema and the handler branch — were removed
+together rather than left as a surface a client could still invoke.
+
+**Removed:** `JOURNAL_METHODS` entries, the two `execute()` branches and their
+doc comment in `server/rpc/journal.js`; both `z.tuple([looseObj])` schemas and
+their export entries in `server/rpc-schemas.js`.
+
+**Pinned, not just deleted:** `server/rpc/journal.tests.js` now asserts
+`canHandle()` is false and `execute()` **rejects** with `Unsupported journal RPC
+method` for both names, and `server/rpc-schemas.tests.js` asserts the schema
+entries are `undefined`. A "restore the stub" edit therefore fails loudly
+instead of quietly reintroducing a dead capability.
+
+**Left in place, deliberately:** the two Phase-32 seed lines in
+`server/server.js` (`context.exportJournalOnlyPdf` / `exportMissionPdf`) belong
+to the retired legacy VM-context block, which no dispatch path reaches after
+PR-A8, and that block's prose counts its own stubs. Removing two lines from it
+would rewrite a legacy comment block for no behavioural gain; they are recorded
+here as the only remaining mentions.
+
+### J9 remains open
+
+The two text serializers (`JournalWidget._exportJournalText`,
+`JournalFullWidget._exportJournalTextFull`) are untouched: they still export the
+active day only, they still disagree on the Hazards block, and the file is still
+titled with the raw zero-based day key (`":: D0"`). The work is understood —
+one shared all-days serializer in `JournalService` (the module both surfaces
+already resolve through `window.JournalService`), hazards included, day headings
+humanized the way `_dayLabel` already does it — but it was not started in this
+pass, so nothing about the export behaviour has changed.

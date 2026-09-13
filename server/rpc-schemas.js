@@ -273,8 +273,9 @@ const getAdventureNarrative = narrativeArgs;
 const getShortAdventureNarrative = narrativeArgs;
 
 // ── pdf / exports / sharing ─────────────────────────────────────────
-const exportJournalOnlyPdf = z.tuple([looseObj]);
-const exportMissionPdf = z.tuple([looseObj]);
+// J10: `exportJournalOnlyPdf` / `exportMissionPdf` schemas were removed with
+// their handler branches — the methods were allowlisted no-op stubs with no
+// caller (the PDF export is built client-side by js/print-export.mjs).
 const generateSocialShareHtml = narrativeArgs;
 
 // ── imports sidecar (verified loose-shape methods) ───────────────────
@@ -420,8 +421,6 @@ const rpcSchemas = {
   getShortAdventureNarrative,
 
   // ── pdf / exports / sharing ─────────────────────────────────────────
-  exportJournalOnlyPdf,
-  exportMissionPdf,
   generateSocialShareHtml,
 
   // ── imports sidecar (verified loose-shape methods + permissive) ─────

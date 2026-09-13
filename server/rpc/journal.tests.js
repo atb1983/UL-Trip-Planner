@@ -13,12 +13,20 @@ async function run() {
   const journalHandler = createJournalHandler({ getJournalService: () => fakeJournalService });
 
   assert.deepEqual([...JOURNAL_METHODS].sort(), [
-    'exportJournalOnlyPdf', 'exportMissionPdf', 'generateSocialShareHtml',
-    'getAdventureNarrative', 'getShortAdventureNarrative',
+    'generateSocialShareHtml', 'getAdventureNarrative', 'getShortAdventureNarrative',
   ]);
   assert.equal(journalHandler.canHandle('generateSocialShareHtml'), true);
-  assert.equal(journalHandler.canHandle('exportJournalOnlyPdf'), true);
   assert.equal(journalHandler.canHandle('nope'), false);
+
+  // J10 — the PDF stubs are GONE from the surface, not merely unreachable: the
+  // allowlist, the schemas and the handler all used to describe them. Pinned so
+  // a "restore the stub" edit cannot quietly reintroduce a dead capability.
+  assert.equal(journalHandler.canHandle('exportJournalOnlyPdf'), false);
+  assert.equal(journalHandler.canHandle('exportMissionPdf'), false);
+  await assert.rejects(() => journalHandler.execute('exportJournalOnlyPdf', [{}], 'user-a'),
+    /Unsupported journal RPC method/);
+  await assert.rejects(() => journalHandler.execute('exportMissionPdf', [{}], 'user-a'),
+    /Unsupported journal RPC method/);
 
   // Delegation to JournalService
   assert.equal(await journalHandler.execute('generateSocialShareHtml', [{ title: 'X' }, null], 'user-a'), '<share/>');
@@ -35,12 +43,6 @@ async function run() {
   // Service throws → '' (graceful)
   const errHandler = createJournalHandler({ getJournalService: () => ({ generateSocialShareHtml: () => { throw new Error('boom'); } }) });
   assert.equal(await errHandler.execute('generateSocialShareHtml', [], 'user-a'), '');
-
-  // PDF stubs
-  assert.deepEqual(await journalHandler.execute('exportJournalOnlyPdf', [{}], 'user-a'),
-    { url: null, filename: 'journal.pdf', skipped: true, note: 'Phase 32 no-op stub' });
-  assert.deepEqual(await journalHandler.execute('exportMissionPdf', [{}], 'user-a'),
-    { url: null, filename: 'mission.pdf', skipped: true, note: 'Phase 32 no-op stub' });
 
   await assert.rejects(() => journalHandler.execute('nope', [], 'user-a'), /Unsupported journal RPC method/);
   assert.throws(() => createJournalHandler({}), /requires getJournalService/);
