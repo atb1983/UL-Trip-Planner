@@ -10134,6 +10134,90 @@ tester.group('Group 34 — atUpdateCanvasTools builds pills + filters the ov gri
     'persisted-hidden slot still hidden under the override seed');
 });
 
+// ─── Group 34-B — a COLLAPSED widget is still a visible card ────────────────
+// The AT collapses every "Everything else" slot to mini by default, so this
+// is the common case, not an edge one: a collapsed card keeps its header +
+// mini preview on screen, so it must keep its category pill, its share of the
+// All/section counts, and must NOT disappear when a category pill is clicked.
+// (It used to be dropped from all three, which emptied the grid on any
+// filter click — and the registry now mirrors data-widget-state onto the
+// mounted wrapper, so every collapsed card hits this predicate.)
+tester.group('Group 34-B — collapsed (mini) widgets count + filter as visible', function () {
+  function mkWidget(mini) {
+    return {
+      style: { display: '' },
+      getAttribute: function (n) { return (mini && n === 'data-widget-state') ? 'mini' : null; },
+    };
+  }
+  function mkSlot(id, cat, mini) {
+    return {
+      id: id, style: { display: '' }, _cat: cat,
+      widget: mkWidget(mini),
+      getAttribute: function (n) { return n === 'data-widget-cat' ? this._cat : null; },
+      querySelector: function (sel) { return sel === ':scope > .widget' ? this.widget : null; },
+    };
+  }
+  function mkGrid(id, slots) {
+    return {
+      id: id,
+      querySelectorAll: function (sel) { return sel === '[data-widget-cat]' ? slots.slice() : []; },
+    };
+  }
+  const secSlots = [
+    mkSlot('slot-elevation-at', 'trips', true),   // collapsed by default
+    mkSlot('slot-notes-at', 'trips', false),
+  ];
+  const allCount = { textContent: '' };
+  const allPill = {
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+    getAttribute: function () { return 'all'; },
+    setAttribute: function () {},
+    querySelector: function () { return allCount; },
+  };
+  const tripsPill = {
+    classList: { toggle: function () {} },
+    getAttribute: function (n) { return n === 'data-filter' ? 'trips' : null; },
+    setAttribute: function () {},
+  };
+  const pillsRef = [allPill, tripsPill];
+  const bar = {
+    id: 'at-filters-bar', _attrs: {}, _clicks: [],
+    setAttribute: function (n, v) { this._attrs[n] = String(v); },
+    getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+    addEventListener: function (t, fn) { this._clicks.push({ type: t, fn: fn }); },
+    querySelector: function (sel) { return sel === '.pill[data-filter="all"]' ? allPill : null; },
+    querySelectorAll: function (sel) { return sel === '.pill[data-filter]' ? pillsRef.slice() : []; },
+  };
+  const catContainer = { innerHTML: '' };
+  const secGrid = mkGrid('ov-secondary-grid', secSlots);
+  const focusGrid = mkGrid('ov-focus-grid', []);
+  const win = makeDefaultSandboxWindow();
+  win.__document__ = {
+    getElementById: function (id) {
+      if (id === 'at-filters-bar') return bar;
+      if (id === 'at-canvas-tools') return {};
+      if (id === 'at-cat-pills') return catContainer;
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(win);
+  sandbox.window.atUpdateCanvasTools();
+
+  tester.assert(catContainer.innerHTML.indexOf('dashboard.canvas.filter.trips">Trips</span>') !== -1,
+    'a collapsed widget still contributes its category pill');
+  tester.assert(String(allCount.textContent) === '2',
+    'All counts the collapsed card too (got ' + allCount.textContent + ')');
+
+  bar._clicks[0].fn({ target: tripsPill });
+  tester.assert(secSlots[0].style.display === '',
+    'a collapsed widget stays on screen when its category is filtered (was hidden before)');
+  tester.assert(secSlots[1].style.display === '',
+    'the expanded widget of the same category stays on screen');
+});
+
 // ─── Group 32 removed: atHydrateInspectorPanels was removed in P4.X ────────────
 // Inspector panel hydration moved to individual *FullWidget mount functions
 // (mountWeatherFull, mountInsightsFull, etc.). The monolithic atHydrateInspectorPanels
@@ -13954,6 +14038,12 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
   const reapplyBlock = atSrc.slice(reapplyIdx, atSrc.indexOf('setTimeout(_atReapplyAfterAsync, 500)', reapplyIdx));
   tester.assert(reapplyBlock.indexOf('atSyncSectionEmptyStates') !== -1,
     'deferred re-apply re-syncs the section empty states (async widget renders)');
+  // The step layout collapses the whole "Everything else" grid by default and
+  // only user-set choices get a td_widget_state entry, so a persisted-only gate
+  // left every async secondary widget with a clipped full body. The deferred
+  // pass must restore the slot's CURRENT state (falling back to getWidgetState).
+  tester.assert(reapplyBlock.indexOf('getWidgetState') !== -1,
+    'deferred re-apply restores the slot\'s live state, not only persisted mini entries');
   // CSS: the author display:flex on .ov-empty-state would override the UA
   // [hidden] display:none, leaving the message visible even when JS sets
   // the hidden attribute — the explicit [hidden] rule is what actually

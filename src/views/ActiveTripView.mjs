@@ -5581,7 +5581,13 @@ function _atSlotHasVisibleWidget(el) {
   var widgetEl = (typeof el.querySelector === 'function') ? el.querySelector(':scope > .widget') : null;
   if (!widgetEl) return false;
   if (widgetEl.style && widgetEl.style.display === 'none') return false;
-  if (widgetEl.getAttribute && widgetEl.getAttribute('data-widget-state') === 'mini') return false;
+  // A COLLAPSED (mini) widget is still on screen — its header + mini preview
+  // occupy the card, so it must keep its category pill, its share of the
+  // All/section counts, and stay visible when its category is filtered. This
+  // is the same rule the section empty-state check below applies. (It used to
+  // exclude mini, which hid every collapsed "Everything else" card the moment
+  // a category pill was clicked — the AT collapses that whole grid by
+  // default.)
   return true;
 }
 
@@ -9474,14 +9480,22 @@ function globalActiveTripOnModeChange(mode) {
           var as = atSlots[ai];
           var an = as.getAttribute('data-widget');
           if (!an || !as.isConnected || as.style.display === 'none') continue;
-          // Mini-state re-apply
-          if (state[an] === 'mini' &&
-              typeof window.WidgetRegistry === 'object' &&
+          // Mini-state re-apply. The DESIRED state is a persisted per-widget
+          // choice when there is one, else whatever the slot currently
+          // carries — the step layout collapses the whole "Everything else"
+          // grid by default and only user-set choices get a
+          // td_widget_state entry, so a persisted-only check missed every
+          // async widget that re-rendered itself back to a full (clipped)
+          // body. setWidgetState re-applies the DOM state on every call, so
+          // only the stale-wrapper case actually reaches it.
+          if (typeof window.WidgetRegistry === 'object' &&
               typeof window.WidgetRegistry.setWidgetState === 'function') {
+            var desired = (state[an] === 'mini' || state[an] === 'expanded')
+              ? state[an]
+              : window.WidgetRegistry.getWidgetState(as);
             var wrapper = as.querySelector(':scope > .widget');
-            if (wrapper && !wrapper.hasAttribute('data-widget-state')) {
-              as.removeAttribute('data-widget-state');
-              window.WidgetRegistry.setWidgetState(as, 'mini');
+            if (wrapper && wrapper.getAttribute('data-widget-state') !== desired) {
+              window.WidgetRegistry.setWidgetState(as, desired);
             }
           }
           // WAM re-attach (async renders wipe the ⋯ menu)
