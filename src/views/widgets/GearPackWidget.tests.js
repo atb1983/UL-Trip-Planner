@@ -172,6 +172,12 @@ function makeFakeEl(tag) {
         '[data-gp-em-close]', '[data-gp-em-update]'].forEach((sel) => {
         if (html.indexOf(sel.slice(1, -1)) !== -1) this._els[sel] = makeFakeEl('div');
       });
+      // Modal foot (class-only selector) — the edit-mode foot swaps in the
+      // shared gw-progress-card markup (Pack All / Unpack All / Summary /
+      // Confirm), so tests can drive those buttons off the modal.
+      if (html.indexOf('gp-em-foot') !== -1 && !this._els['.gp-em-foot']) {
+        this._els['.gp-em-foot'] = makeFakeEl('footer');
+      }
       // Segmented control buttons (EDIT PACK / DEAD WEIGHT / SUMMARY) parsed
       // from the header so tests can drive mode switching. aria-selected
       // mirrors the real header markup (edit is active by default).
@@ -6075,6 +6081,69 @@ async function runTests() {
     const after = slot._innerHTML;
     t.assert(after.indexOf('data-gp-item="Water Carry 3.6L"') !== -1 && after !== before,
       'hydration-changed re-derives rows from the announced scenario');
+  });
+
+  await tester.group('Edit Pack modal foot: progress card + Pack All use the CANONICAL pack list (Active Trip, plan cache nulled)', (t) => {
+    // User report class: on the Active Trip the plan cache is null
+    // (window.lastApiResult = null when a fresh draft supersedes a completed
+    // trip) and the widgets list the OWNED CLOSET. The modal foot used to
+    // source lastApiResult.totalList alone, so it read "Confirm gear packed
+    // (0/0)" and Pack All wrote an EMPTY checklist — silently wiping the pack.
+    const closet = [
+      { name: 'Tent', category: 'Shelter', weight: 900 },
+      { name: 'Quilt', category: 'Sleep', weight: 500 },
+      { name: 'Stove', category: 'Cook', weight: 120 },
+    ];
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+        'td_gear_closet': JSON.stringify(closet),
+        'td_gear_checklist': JSON.stringify({ 'Tent': true }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    let footArgs = null;
+    // Shared foot renderer (GearWeightWidget exposes it in production; the
+    // widget bails out when it is absent). Capture the args it receives.
+    sb.sandbox.window._gwBuildProgressCardHtml = function (args) {
+      footArgs = args;
+      return '<div class="gw-progress-card"></div>';
+    };
+    sb.sandbox.window.mountGearWeightWidget = function (el) { el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
+    sb.sandbox.window.mountGearCategoryWidget = function (el) { el.innerHTML = '<div class="gc-card">Categories</div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    // The Active Trip route into the modal (rail tab / stepper chip /
+    // ✏️ Edit Pack button all land here): read-only summary props, and the
+    // modal forces its own editable canvas.
+    sb.sandbox.window.gearPackOpenEditModal(slot, {
+      mode: 'summary', readOnly: true, activeTripSummary: true, showConfirm: false, compact: true,
+    });
+
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    t.assert(!!ov, 'Edit Pack modal opens from the Active-Trip-style slot');
+    t.assert(!!footArgs, 'edit-mode foot renders through the shared progress-card builder');
+    t.assert(footArgs && footArgs.totalCount === 3,
+      'foot totalCount counts the canonical list (closet 3) instead of 0 (got ' + (footArgs && footArgs.totalCount) + ')');
+    t.assert(footArgs && footArgs.packedCount === 1,
+      'foot packedCount counts the live checklist against that list (got ' + (footArgs && footArgs.packedCount) + ')');
+    t.assert(footArgs && footArgs.ctaLbl === 'Confirm gear packed (1/3)',
+      'CTA label matches the Gear Weight card (got "' + (footArgs && footArgs.ctaLbl) + '")');
+
+    // Pack All must fill the checklist with the items the user can SEE.
+    const foot = ov.querySelector('.gp-em-foot');
+    const packAllBtn = { getAttribute: function () { return null; } };
+    foot.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gw-pack-all]' ? packAllBtn : null; } },
+      stopPropagation: function () {},
+    });
+    const written = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(written.Tent === true && written.Quilt === true && written.Stove === true,
+      'Pack All packs every item in the canonical list (got ' + JSON.stringify(written) + ')');
   });
 
   return tester.report();

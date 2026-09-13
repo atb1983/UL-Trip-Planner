@@ -72,6 +72,10 @@ var AT_ACTIVE_TRIP_KEYS = [
   'td_gear_checklist',        // packed-item checklist — cleared at teardown so
                               // a new trip must be packed again (user request)
   'td_gear_used_state',       // packed-item used/unused audit state
+  'td_camp_checklist',        // end-of-day camp setup ticks (js/camp-checklist.mjs)
+                              // — cleared for the same reason as the pack
+                              // checklist: a new trip starts with an unticked
+                              // camp routine, not the finished trip's ticks
   AT_JOURNAL_NOTES_KEY,       // quick-add notes (split from the structured
                               // journal key — see AT_JOURNAL_NOTES_KEY docs)
   'td_active_trip_dead_weight_audit',
@@ -4307,13 +4311,25 @@ function atGearNothingPacked() {
   return true;
 }
 
-// Packed/unpacked counts for the gear stepper chip label (user request):
-// the live `td_gear_checklist` key (name → true/false) is authoritative
-// when present; else the plan-time `lastApiResult.packedItems` snapshot;
-// else an empty { packed: 0, unpacked: 0 } so the label can stay hidden.
+// Packed/unpacked counts for the gear stepper chip label (user request).
+// Prefers the CANONICAL package accounting (atGearPackedRatio: the trip list
+// ∪ owned closet ∪ ghost-packed rows, which is what the Gear Pack widget and
+// the Gear Weight card count), so "N packed · M left" can never disagree with
+// the surfaces the user is looking at — and a checklist left over from a
+// PREVIOUS trip (stale keys) can never inflate "packed" past the real total.
+// Falls back to the raw `td_gear_checklist` key counts (then the plan-time
+// `lastApiResult.packedItems` snapshot) when no list is resolvable, which is
+// the context-less/early-boot case.
 function atGearPackCounts() {
   var packed = 0;
   var unpacked = 0;
+  try {
+    var union = atGearPackedRatio();
+    if (union && union.total > 0) {
+      var unionPacked = Math.min(Number(union.packed) || 0, Number(union.total) || 0);
+      return { packed: unionPacked, unpacked: Number(union.total) - unionPacked };
+    }
+  } catch (_) {}
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
     if (raw !== null && raw !== undefined) {
@@ -9160,6 +9176,7 @@ function globalActiveTripOnModeChange(mode) {
       if (isFreshGearSession) {
         window.localStorage.setItem('td_gear_checklist', '{}');
         window.localStorage.removeItem('td_gear_used_state');
+        window.localStorage.removeItem('td_camp_checklist');
         window.localStorage.removeItem('td_active_trip_dead_weight_audit');
         window.localStorage.removeItem('td_active_trip_dead_weight_reviewed');
       }

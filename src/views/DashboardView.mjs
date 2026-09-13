@@ -2793,7 +2793,8 @@ function globalMountDashboardView(canvasEl, props) {
               'td_active_trip_journal', 'td_active_trip_journal_notes',
               'lastApiResult', 'is_mission_locked',
               'is_mission_completed', 'mission_deployed_at',
-              'td_gear_checklist', 'td_gear_used_state', 'gear_checklist_state'];
+              'td_gear_checklist', 'td_gear_used_state', 'gear_checklist_state',
+              'td_camp_checklist'];
           for (var ki = 0; ki < keys.length; ki++) {
             try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
           }
