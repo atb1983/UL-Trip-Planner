@@ -23,6 +23,37 @@ function _esc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// RT-3/RT-4: every distance label in this companion goes through the
+// canonical Units module (the same formatter the Saved Routes panel, the map
+// card and the Trip Route widget use), so an imperial user never reads
+// kilometres here. Coerces a non-numeric distance, which would otherwise throw
+// on `.toFixed`. Numeric math (leg distances, done/total) stays in km; only
+// display converts.
+function _fmtKm(v) {
+  var n = (typeof v === 'number') ? v : parseFloat(v);
+  if (!isFinite(n)) return '--';
+  try {
+    if (typeof window !== 'undefined' && window.Units
+        && typeof window.Units.formatDistance === 'function') {
+      return window.Units.formatDistance(n, { inKm: true });
+    }
+  } catch (_) { /* fall through to metric */ }
+  return (Math.round(n * 10) / 10).toFixed(1) + ' km';
+}
+
+// RT-3: elevation labels go through the same preference (m/ft).
+function _fmtElev(v) {
+  var n = (typeof v === 'number') ? v : parseFloat(v);
+  if (!isFinite(n)) return '--';
+  try {
+    if (typeof window !== 'undefined' && window.Units
+        && typeof window.Units.formatElevation === 'function') {
+      return window.Units.formatElevation(n);
+    }
+  } catch (_) { /* fall through to metric */ }
+  return Math.round(n) + ' m';
+}
+
 // i18n (established in-shell pattern — window._sharedPanel.t wraps
 // window.globalT against TD_ATTR_BRIDGE_DICT; falls back to the English
 // fallback string when the helper isn't wired).
@@ -1692,8 +1723,14 @@ function mountActiveTripFull(slotEl, props) {
       });
     }
     routeDist = (typeof route.distance === 'number') ? route.distance : null;
-  } else if (draft && typeof draft.distance === 'number') {
-    routeDist = draft.distance;
+  } else if (draft && draft.distance != null && draft.distance !== '') {
+    // RT-4: the draft distance has been stored as a STRING (the designer's
+    // distance field is user-entered text). A strict `typeof === 'number'`
+    // check silently dropped it — the badge fell back to the origin pin,
+    // the distance label vanished and every leg/progress distance went with
+    // it. Coerce once; a genuinely non-numeric value still yields no distance.
+    var _draftKm = (typeof draft.distance === 'number') ? draft.distance : parseFloat(draft.distance);
+    if (isFinite(_draftKm)) routeDist = _draftKm;
   }
   // Real drawn geometry (saved-route lat/lon) for the preview polyline —
   // the same normalized projection TripMapPreviewCard draws for its SVG
@@ -1711,7 +1748,7 @@ function mountActiveTripFull(slotEl, props) {
     ? ''
     : '<div class="atf-map-empty"><span class="ico" aria-hidden="true">🗺️</span><span>' + _esc(_t('widget.activeTrip.map.noCoords', 'Route has no drawn coordinates yet — the waypoint list shows the itinerary.')) + '</span></div>';
   var routeBadge = routeDist != null
-    ? '📍 ' + routeDist.toFixed(1) + ' km' + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
+    ? '📍 ' + _fmtKm(routeDist) + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
     : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
 
   // ── Active-leg companion: check-in progress + next waypoint ────────
@@ -1789,7 +1826,7 @@ function mountActiveTripFull(slotEl, props) {
       durLabel = window.tdFormatDuration(draft.durationDays);
     }
   } catch (_) {}
-  var distLabel = routeDist != null ? routeDist.toFixed(1) + ' km' : '';
+  var distLabel = routeDist != null ? _fmtKm(routeDist) : '';
   // "Next waypoint": the first real stop after the start (waypoint[0] is
   // the trailhead); single-waypoint routes fall back to that one stop.
   var nextWp = null;
@@ -2003,7 +2040,7 @@ function mountActiveTripFull(slotEl, props) {
       var elevBadge = dElev != null ? ' <span style="color:' + (dElev >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-size:9.5px; font-weight:700;">(' + (dElev >= 0 ? '+' : '') + dElev + ' m)</span>' : '';
       routeWpsHtml += '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:' + cl + ';">' + ic + '</span>' +
         '<div><strong>' + _esc(rw.name) + '</strong>' +
-        (rw.dist != null ? '<div style="font-size:9.5px; color:#94a3b8;">' + rw.dist.toFixed(1) + ' km' + elevBadge + '</div>' : (elevBadge ? '<div style="font-size:9.5px;">' + elevBadge + '</div>' : '')) +
+        (rw.dist != null ? '<div style="font-size:9.5px; color:#94a3b8;">' + _fmtKm(rw.dist) + elevBadge + '</div>' : (elevBadge ? '<div style="font-size:9.5px;">' + elevBadge + '</div>' : '')) +
         '</div></div>' +
         (rw.elev != null ? '<div style="text-align:right;"><div class="atf-wp-elev">' + Math.round(rw.elev) + ' m</div></div>' : '') +
         '</div>';
@@ -2306,7 +2343,7 @@ function mountActiveTripFull(slotEl, props) {
               '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
                 '<div style="height:100%; width:' + _progressPct + '%; background:linear-gradient(90deg,#06b6d4,' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + '); border-radius:99px; transition:width 0.3s ease;"></div>' +
               '</div>' +
-              (routeDist != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + routeDist.toFixed(1) + ' km total' + (_legDistances[_currentWpIdx] != null ? ' · ' + (routeDist - _legDistances[_currentWpIdx]).toFixed(1) + ' km done' : '') + '</div>' : '') +
+              (routeDist != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + _fmtKm(routeDist) + ' total' + (_legDistances[_currentWpIdx] != null ? ' · ' + _fmtKm(routeDist - _legDistances[_currentWpIdx]) + ' done' : '') + '</div>' : '') +
             '</div>' +
 
             // Next waypoint card
@@ -2330,10 +2367,10 @@ function mountActiveTripFull(slotEl, props) {
                   '</div>' +
                 '</div>' +
                 '<div style="display:flex; gap:12px; flex-wrap:wrap;">' +
-                  (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _nwpDist.toFixed(1) + '</span> km to go</div>' : '') +
-                  (_nwpCumDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _nwpCumDist.toFixed(1) + '</span> km total</div>' : '') +
-                  (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _nwpElevDiff + '</span> m elev</div>' : '') +
-                  (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + Math.round(_nwp.elev) + '</span> m elev</div>' : '') +
+                  (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> to go</div>' : '') +
+                  (_nwpCumDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpCumDist) + '</span> total</div>' : '') +
+                  (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> elev</div>' : '') +
+                  (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> elev</div>' : '') +
                 '</div>' +
               '</div>';
             })() : '') +
@@ -2359,8 +2396,8 @@ function mountActiveTripFull(slotEl, props) {
                   var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
                   var _ico = _isFirst ? '🅰️' : (_isLastT ? '🏁' : '📍');
                   var _dist = _legDistances[_ti] != null && _legDistances[_ti - 1] != null
-                    ? (_legDistances[_ti] - _legDistances[_ti - 1]).toFixed(1) + ' km'
-                    : (_legDistances[_ti] != null && _ti === 0 ? '0 km' : '');
+                    ? _fmtKm(_legDistances[_ti] - _legDistances[_ti - 1])
+                    : (_legDistances[_ti] != null && _ti === 0 ? _fmtKm(0) : '');
                   _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
                     '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
                       '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +

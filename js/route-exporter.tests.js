@@ -174,6 +174,14 @@ async function runTests() {
     t.assert(/sr-export-stat-ico\" aria-hidden=\"true\"/.test(src)
       && (src.match(/ico: '/g) || []).length >= 6,
       'every export summary stat carries an aria-hidden icon');
+    // RT-1: the summary reports the SAME numbers the in-app cards do — descent
+    // included, and an honest '--' (not a fabricated '0 m') for a route that
+    // carries no elevation. The exporter reads route.descent, the field
+    // MapPanel now persists and the importer now derives.
+    t.assert(/panel\.savedRoutes\.descent/.test(src),
+      'RT-1: the export summary carries a Descent row');
+    t.assert(/route\.descent === 'number'[\s\S]{0,80}descent > 0 \? _fmtElev\(route\.descent\) : '--'/.test(src),
+      'RT-1: descent renders -- when the route has no measured drop (never a fake 0 m)');
   });
 
   await tester.group('RouteExporter: exports the REAL geometry + elevation (F1)', (t) => {

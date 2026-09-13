@@ -207,14 +207,23 @@ export const TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car'
 // Activity → transport-mode (route-algorithm profile). One mapping so an
 // imported route is stored with the activity the user actually picked instead
 // of always walking (F8).
+//
+// Both vocabularies are covered on purpose (RT-2): saved routes/imports carry
+// the route ids (hiking/walking/running/cycling) while the Trip Designer draft
+// carries the designer ids (walk/hike/run/cycle). Before the alias entries, a
+// designeR-side `cycle` fell through to the 'walk' default — a cycling trip
+// would be routed on foot and priced at walking pace.
 export const ACTIVITY_TRANSPORT = {
-  hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle'
+  hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle',
+  hike: 'walk', walk: 'walk', run: 'walk', cycle: 'cycle'
 };
 // Flat base pace (km/h) per activity. The SAME numbers every estimate uses, so
 // an imported route's duration reflects its activity rather than a hardcoded
-// walking pace (F8). Cycling/running keep their own pace.
+// walking pace (F8). Cycling/running keep their own pace. Aliases share their
+// route-vocabulary twin's pace (RT-2).
 export const ACTIVITY_BASE_KPH = {
-  hiking: 4.5, walking: 5, running: 9, cycling: 15
+  hiking: 4.5, walking: 5, running: 9, cycling: 15,
+  hike: 4.5, walk: 5, run: 9, cycle: 15
 };
 
 export function transportForActivity(act) {

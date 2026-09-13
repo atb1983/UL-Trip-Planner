@@ -313,12 +313,27 @@
     return [];
   }
 
+  // RT-4: a non-numeric route.distance threw on `.toFixed` and dropped the
+  // whole saved-route card from the feed. Coerce, and format through the
+  // canonical Units module so the card matches the panel.
+  function _fmtRouteKm(v) {
+    var n = (typeof v === 'number') ? v : parseFloat(v);
+    if (!isFinite(n)) return '';
+    try {
+      if (typeof window !== 'undefined' && window.Units
+          && typeof window.Units.formatDistance === 'function') {
+        return window.Units.formatDistance(n, { inKm: true });
+      }
+    } catch (_) { /* fall through to metric */ }
+    return (Math.round(n * 10) / 10).toFixed(1) + ' km';
+  }
+
   function formatRoute(route) {
     if (!route) return null;
     var name = route.name || 'Untitled Route';
     var activity = route.activity || 'hiking';
     var emoji = (activity === 'hiking' ? '⛰️' : activity === 'cycling' ? '🚴' : activity === 'running' ? '🏃' : activity === 'walking' ? '🚶' : '📍');
-    var dist = route.distance ? route.distance.toFixed(1) + ' km' : '';
+    var dist = _fmtRouteKm(route.distance);
     var dur = route.duration ? (route.duration >= 60 ? Math.round(route.duration / 60) + 'h' : route.duration + 'm') : '';
     var parts = [dist, dur].filter(Boolean);
     var details = parts.join(' · ') || activity.charAt(0).toUpperCase() + activity.slice(1);

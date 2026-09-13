@@ -47,6 +47,24 @@ function loadElevationProfile() {
   return win.ElevationProfile;
 }
 
+// Load a real browser module's source into an EXISTING sandbox window (the
+// same vm-source pattern as loadElevationProfile). The unit-preference
+// assertions use this to exercise the canonical `Units` / `RouteUiHelpers`
+// chain instead of writing a test-double global into the sandbox — the
+// modules attach their own sanctioned global (AGENTS.md §4.1).
+function loadModuleIntoWindow(relPath, win) {
+  const src = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
+  const sb = {
+    console: console,
+    window: win,
+    localStorage: win.localStorage,
+    module: { exports: {} },
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(src), sb);
+  return win;
+}
+
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
   group(name, fn) {
@@ -9731,6 +9749,28 @@ async function runTests() {
       'route row shows name, distance, duration and the real-elevation sparkline');
     // Honesty: a route without per-point elevation data renders NO sparkline
     // (the bars are sampled from real routeFeature z-values, never fabricated).
+    // RT-3: the row's distance goes through the canonical Units preference
+    // (tdFormatRouteDist → RouteUiHelpers.fmtRouteDist), not a hardcoded ' km'
+    // literal — the row sits beside a feet/m elevation badge for imperial
+    // users. The REAL modules load into a THROWAWAY sandbox (the same
+    // vm-source pattern as loadElevationProfile) and the preference is driven
+    // through the store Units actually reads, so this exercises the production
+    // formatter chain — and cannot leak a test double into the group sandbox.
+    const sbImp = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbImp);
+    loadModuleIntoWindow('js/units.mjs', sbImp.sandbox.window);
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sbImp.sandbox.window);
+    sbImp.sandbox.window.localStorage.setItem('pref_dist_unit', 'imperial');
+    const imperialRow = sbImp.sandbox.tdBuildRouteRow(savedRoute);
+    t.assert(imperialRow.indexOf(' mi') !== -1 && imperialRow.indexOf(' km') === -1,
+      'RT-3: the designer route row honours the imperial distance preference (no km literal)');
+    sbImp.sandbox.window.localStorage.removeItem('pref_dist_unit');
+    t.assert(sbImp.sandbox.tdBuildRouteRow(savedRoute).indexOf('55.2 km') !== -1,
+      'RT-3: metric users still read kilometres (no regression)');
+    t.assert(typeof sb.sandbox.tdFormatRouteDist === 'function'
+      && sb.sandbox.tdFormatRouteDist(null) === '—',
+      'RT-3: the designer distance formatter reports — for an unknown distance (never NaN km)');
+
     const noElevRoute = Object.assign({}, savedRoute, { id: 'sr-flat', routeFeature: null });
     t.assert(sandbox.tdBuildRouteRow(noElevRoute).indexOf('td-route-spark') === -1,
       'route without elevation data renders no sparkline (no fabricated bars)');

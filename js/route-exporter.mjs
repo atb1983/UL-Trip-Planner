@@ -95,7 +95,10 @@
       { ico: '📍', label: _t('panel.savedRoutes.waypoints', 'Waypoints'), val: String(wps.length) },
       { ico: '📏', label: _t('panel.savedRoutes.distance', 'Distance'), val: _fmtDist(route && route.distance) },
       { ico: '⏱️', label: _t('panel.savedRoutes.duration', 'Duration'), val: _fmtDur(route && route.duration) },
-      { ico: '⛰️', label: _t('panel.savedRoutes.ascent', 'Ascent'), val: (route && route.ascent != null ? _fmtElev(route.ascent) : '-- m') }
+      { ico: '⛰️', label: _t('panel.savedRoutes.ascent', 'Ascent'), val: (route && route.ascent != null ? _fmtElev(route.ascent) : '--') },
+      // RT-1: the exported summary carries descent too, so a shared/printed
+      // route reports the same four numbers the in-app cards do.
+      { ico: '⛷️', label: _t('panel.savedRoutes.descent', 'Descent'), val: (route && typeof route.descent === 'number' && isFinite(route.descent) && route.descent > 0 ? _fmtElev(route.descent) : '--') }
     ];
     var rows = '';
     for (var i = 0; i < stats.length; i++) {
