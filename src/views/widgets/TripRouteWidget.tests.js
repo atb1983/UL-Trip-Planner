@@ -193,6 +193,75 @@ const FALLBACK_DATA = {
   ]
 };
 
+// ── Check-in fixtures (the REAL WaypointCheckins module, one shared store) ──
+
+function checkinGlobals(seed, mem) {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'waypoint-checkins.mjs'), 'utf8');
+  const sb = { window: { CustomEvent: function () {}, dispatchEvent: function () {} }, console };
+  sb.module = { exports: {} };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  const WC = sb.module.exports;
+  const store = mem || {};
+  const localStorage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; }
+  };
+  if (seed) WC.saveCheckins(seed, localStorage);
+  return { WaypointCheckins: WC, localStorage: localStorage, store: store };
+}
+
+// A recording Leaflet stub: enough of L.* for _initMap to draw and for the
+// checks to read back each marker's icon className/html and bound popup.
+function fakeLeaflet() {
+  const markers = [];
+  const map = {
+    fitBounds: function () {}, setView: function () {}, invalidateSize: function () {},
+    getZoom: function () { return 13; }, flyTo: function () {}, remove: function () {}
+  };
+  return {
+    _markers: markers,
+    map: function () { return map; },
+    tileLayer: function () { return { addTo: function () { return this; } }; },
+    polyline: function () { return { addTo: function () { return this; }, setLatLngs: function () {} }; },
+    latLngBounds: function (ll) { return { _ll: ll }; },
+    divIcon: function (o) { return o; },
+    marker: function (latlng, o) {
+      const m = {
+        _latlng: latlng, _icon: o && o.icon, _popup: '',
+        addTo: function () { markers.push(m); return m; },
+        bindPopup: function (html) { m._popup = html; return m; },
+        on: function () { return m; }, openPopup: function () {},
+        setLatLng: function () {}, setIcon: function (icon) { m._icon = icon; return m; }
+      };
+      return m;
+    }
+  };
+}
+
+// window event bus stub (add/remove/dispatch) for the live re-mark path.
+function fakeEventBus() {
+  const listeners = {};
+  return {
+    addEventListener: function (t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+    removeEventListener: function (t, fn) {
+      const a = listeners[t] || []; const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1);
+    },
+    dispatchEvent: function (ev) { (listeners[ev && ev.type] || []).slice().forEach(function (fn) { fn(ev); }); return true; },
+    _count: function (t) { return (listeners[t] || []).length; }
+  };
+}
+
+// Only the pill row's markup — the widget's own <style> block names the same
+// state classes, so a whole-string indexOf would match the CSS instead.
+function pillMarkup(html) {
+  const body = html.replace(/<style>[\s\S]*?<\/style>/g, '');
+  const i = body.indexOf('class="tr-wp-row"');
+  const j = body.indexOf('tr-open-map', i);
+  return (i === -1 || j === -1) ? '' : body.slice(i, j);
+}
+
 const tester = new SimpleTester();
 
 (async function () {
@@ -434,6 +503,139 @@ const tester = new SimpleTester();
   await tester.group('10. Shared basemap (F11)', (t) => {
     t.assert(/window\.mapLeaflet\.createBaseLayer\(window\.L, window\.mapLeaflet\.activeTileId\(\)\)/.test(widgetSrc),
       'the route map layer comes from the shared tile config (honours the user choice)');
+  });
+
+  // ── Check-in awareness: the widget marks where the trip IS ─────────────
+  // User request: the Trip Route widget must know the current checked-in
+  // waypoint. It resolves the CANONICAL pointer (WaypointCheckins.current-
+  // Waypoint) over its own waypoint list and the same route-scoped bucket
+  // every other surface uses, then marks the pills + map markers.
+  await tester.group('11. Check-in awareness — current + passed waypoints', (t) => {
+    // a) Nothing checked in yet → the pointer is the FIRST waypoint ("you are
+    //    at the start"), the same thing the AT hero band shows.
+    const g0 = checkinGlobals(null);
+    const L0 = fakeLeaflet();
+    const s0 = runSandbox({ L: L0, localStorage: g0.localStorage, WaypointCheckins: g0.WaypointCheckins });
+    const slot0 = createMockElement('div');
+    slot0.setAttribute('data-widget-state', 'expanded');
+    s0.sandbox.mountTripRouteWidget(slot0, { routeData: ROUTE_DATA });
+    const pills0 = pillMarkup(slot0.innerHTML);
+    t.assert(pills0.indexOf('tr-wp-pill--current') !== -1, 'the first waypoint is marked current before any check-in');
+    t.assert(pills0.indexOf('aria-current="step"') !== -1, 'the current pill carries aria-current="step"');
+    t.assert(pills0.indexOf('tr-wp-pill--done') === -1, 'nothing is marked done without a check-in');
+    t.assert(L0._markers.length === 3, 'the map drew a marker per waypoint (got ' + L0._markers.length + ')');
+    t.assert(L0._markers[0]._icon.className.indexOf('tr-marker--active') !== -1,
+      'the current waypoint marker carries tr-marker--active');
+    t.assert(L0._markers[1]._icon.className.indexOf('tr-marker--active') === -1, 'other markers stay plain');
+    t.assert(L0._markers[0]._popup.indexOf('You are here') !== -1, 'the current marker popup names the position');
+    t.assert(L0._markers[0]._icon.html === '<span>1</span>', 'an unchecked marker keeps its ordinal');
+
+    // b) One check-in at the first waypoint (routeKey from data.routeId).
+    const g1 = checkinGlobals(null);
+    g1.WaypointCheckins.saveCheckins([{ wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 }], g1.localStorage);
+    const L1 = fakeLeaflet();
+    const s1 = runSandbox({ L: L1, localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins });
+    const slot1 = createMockElement('div');
+    slot1.setAttribute('data-widget-state', 'expanded');
+    s1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
+    const pills1 = pillMarkup(slot1.innerHTML);
+    t.assert(pills1.indexOf('tr-wp-pill--done') !== -1, 'the checked-in waypoint is marked done');
+    // The pointer moved off #1 — prove it by counting the current marks.
+    t.assert((pills1.match(/tr-wp-pill--current/g) || []).length === 1, 'exactly one pill is current');
+    t.assert((pills1.match(/tr-wp-pill--done/g) || []).length === 1, 'exactly one pill is done');
+    t.assert(L1._markers[0]._icon.html === '<span>✓</span>', 'a checked-in marker shows a tick');
+    t.assert(L1._markers[0]._icon.className.indexOf('tr-marker--active') === -1,
+      'the passed marker is no longer the active one');
+    t.assert(L1._markers[1]._icon.className.indexOf('tr-marker--active') !== -1,
+      'the pointer advanced to the NEXT waypoint marker');
+    t.assert(L1._markers[1]._popup.indexOf('You are here') !== -1, 'the new current popup moved too');
+    t.assert(L1._markers[0]._popup.indexOf('Checked in') !== -1, 'the passed popup says checked in');
+
+    // c) Every waypoint checked in → nothing current, progress reads n/n.
+    const g2 = checkinGlobals([
+      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 },
+      { wpId: 'wp-1', routeKey: 'r1', timestamp: 2000 },
+      { wpId: 'wp-2', routeKey: 'r1', timestamp: 3000 }
+    ]);
+    const s2 = runSandbox({ localStorage: g2.localStorage, WaypointCheckins: g2.WaypointCheckins });
+    const slot2 = createMockElement('div');
+    s2.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
+    const pills2 = pillMarkup(slot2.innerHTML);
+    t.assert(pills2.indexOf('tr-wp-pill--current') === -1, 'a finished route has no current pill');
+    t.assert((pills2.match(/tr-wp-pill--done/g) || []).length === 3, 'every pill is done when every waypoint is checked in');
+    t.assert(slot2.innerHTML.indexOf('3/3') !== -1, 'the mini preview carries the check-in progress');
+
+    // d) Check-ins from a DIFFERENT route must not leak into this one.
+    const g3 = checkinGlobals([{ wpId: 'wp-0', routeKey: 'other-route', timestamp: 1000 }]);
+    const s3 = runSandbox({ localStorage: g3.localStorage, WaypointCheckins: g3.WaypointCheckins });
+    const slot3 = createMockElement('div');
+    s3.sandbox.mountTripRouteWidget(slot3, { routeData: ROUTE_DATA });
+    t.assert(pillMarkup(slot3.innerHTML).indexOf('tr-wp-pill--done') === -1, 'another route\'s check-ins never mark this route');
+  });
+
+  // The store announces every write (js/waypoint-checkins.mjs → saveCheckins),
+  // and the widget re-marks in place instead of re-mounting (a re-mount would
+  // tear down and re-boot Leaflet on every check-in).
+  await tester.group('12. Live re-mark on a check-in recorded elsewhere', (t) => {
+    const g = checkinGlobals(null);
+    const bus = fakeEventBus();
+    const L = fakeLeaflet();
+    const sb = runSandbox({
+      L: L, localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
+      addEventListener: bus.addEventListener, removeEventListener: bus.removeEventListener,
+      dispatchEvent: bus.dispatchEvent
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    t.assert(bus._count(g.WaypointCheckins.EVENT) === 1, 'one listener per mount (got ' + bus._count(g.WaypointCheckins.EVENT) + ')');
+    t.assert(L._markers[0]._icon.className.indexOf('tr-marker--active') !== -1, 'waypoint 1 starts as the current one');
+
+    // Another surface records the check-in, then announces it.
+    g.WaypointCheckins.saveCheckins([{ wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 }], g.localStorage);
+    bus.dispatchEvent({ type: g.WaypointCheckins.EVENT });
+    t.assert(L._markers[0]._icon.html === '<span>✓</span>', 'the passed marker re-iconed to a tick');
+    t.assert(L._markers[1]._icon.className.indexOf('tr-marker--active') !== -1, 'the current marker moved to waypoint 2');
+
+    sb.sandbox.unmountTripRouteWidget(slot);
+    t.assert(bus._count(g.WaypointCheckins.EVENT) === 0, 'unmount removes the listener (no leak)');
+  });
+
+  // The listener is registered ONCE per slot, so a re-mount (route switched in
+  // the Routes panel / a refresh) must re-bind the route it reads — otherwise
+  // the marks would be computed against the previous route's bucket forever.
+  await tester.group('13. Re-mount re-binds the check-in sync to the new route', (t) => {
+    const g = checkinGlobals(null);
+    const bus = fakeEventBus();
+    const L = fakeLeaflet();
+    const sb = runSandbox({
+      L: L, localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
+      addEventListener: bus.addEventListener, removeEventListener: bus.removeEventListener,
+      dispatchEvent: bus.dispatchEvent
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    t.assert(bus._count(g.WaypointCheckins.EVENT) === 1, 'one listener after the first mount');
+
+    const ROUTE_2 = Object.assign({}, ROUTE_DATA, { routeId: 'r2', routeName: 'Ridge Traverse' });
+    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_2 });
+    t.assert(bus._count(g.WaypointCheckins.EVENT) === 1, 'a re-mount does not stack a second listener');
+    t.assert(slot.innerHTML.indexOf('Ridge Traverse') !== -1, 'the re-mounted slot renders the new route');
+
+    // The r1 bucket is empty, so this is unambiguously the r2 pointer. A
+    // listener still bound to the first route would read the 'r1' bucket and
+    // mark nothing.
+    g.WaypointCheckins.saveCheckins([{ wpId: 'wp-0', routeKey: 'r2', timestamp: 1000 }], g.localStorage);
+    bus.dispatchEvent({ type: g.WaypointCheckins.EVENT });
+    // The fake Leaflet accumulates across mounts; the re-mount's markers are
+    // the last three.
+    const fresh = L._markers.slice(-3);
+    t.assert(fresh.length === 3, 'the re-mounted map drew the new route\'s markers');
+    t.assert(fresh[0]._icon.html === '<span>✓</span>',
+      'the new route\'s check-in re-iconed its marker (the listener re-bound to r2)');
+    t.assert(fresh[1]._icon.className.indexOf('tr-marker--active') !== -1,
+      'the pointer advanced inside the new route');
   });
 
   process.exit(tester.report() ? 0 : 1);

@@ -44,7 +44,10 @@
     + '.tr-marker>span{transform:rotate(45deg)}'
     + '.tr-marker.tr-marker--start{background:linear-gradient(140deg,#22d3ee,#0e7490)}'
     + '.tr-marker.tr-marker--dest{background:linear-gradient(140deg,#f43f5e,#be123c)}'
-    + '.tr-marker.tr-marker--active{box-shadow:0 0 0 4px rgba(16,185,129,0.25)}'
+    // "You are here" marker — the check-in pointer (the first waypoint with no
+    // check-in). Cyan, the colour every other surface gives the current
+    // waypoint (the Waypoint Check-In widget's current row, the AT hero band).
+    + '.tr-marker.tr-marker--active{box-shadow:0 0 0 4px rgba(6,182,212,0.35)}'
     // Stats strip — 5 chips (descent added: user request).
     + '.tr-stats{display:flex;gap:6px;flex-wrap:wrap}'
     + '.tr-stat{flex:1;min-width:64px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center}'
@@ -71,6 +74,14 @@
     + '.tr-wp-type{font-size:7px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-tertiary,#64748b);line-height:1.2}'
     + '.tr-wp-pill[aria-pressed="true"] .tr-wp-type{color:var(--success,#10b981)}'
     + '.tr-wp-name{font-size:10.5px;font-weight:700;color:inherit;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // Check-in state (state classes are toggled in place on a check-in, so the
+    // "here" dot is always in the markup and CSS decides whether it shows).
+    + '.tr-wp-pill--done{border-color:rgba(16,185,129,0.35)}'
+    + '.tr-wp-pill--done .tr-wp-type::after{content:" ✓";color:var(--success,#10b981)}'
+    + '.tr-wp-pill--current{border-color:rgba(6,182,212,0.55);background:rgba(6,182,212,0.12);color:#e0f7ff}'
+    + '.tr-wp-pill--current .tr-wp-type{color:var(--accent,#06b6d4)}'
+    + '.tr-wp-here{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 0 3px rgba(6,182,212,0.22);flex-shrink:0}'
+    + '.tr-wp-pill--current .tr-wp-here{display:block}'
     // Footer — open full map.
     + '.tr-open-map{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 8px;border-radius:8px;border:1px dashed rgba(16,185,129,0.35);background:rgba(16,185,129,0.05);color:var(--success,#10b981);font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;transition:all 0.15s ease;font-family:inherit}'
     + '.tr-open-map:hover{border-color:rgba(16,185,129,0.6);background:rgba(16,185,129,0.12)}'
@@ -179,6 +190,81 @@
     if (i === 0) return 'start';
     if (i === total - 1) return 'dest';
     return 'stop';
+  }
+
+  // ── Check-in state ("where are we on this route?") ─────────────────
+
+  // Canonical waypoint id: the waypoint's own id, else 'wp-<index>' — the SAME
+  // derivation WaypointCheckins.waypointId uses, so a record written by the
+  // check-in widget resolves here. The local form is the pre-boot fallback.
+  function _wpId(WC, wp, i) {
+    if (WC && typeof WC.waypointId === 'function') {
+      try { return WC.waypointId(wp, i); } catch (_) { /* fall through */ }
+    }
+    return (wp && wp.id != null && String(wp.id)) ? String(wp.id) : 'wp-' + i;
+  }
+
+  // The trip's route-scoped check-in bucket. Same rule the Active Trip and the
+  // check-in widget use (route-ui-helpers.activeRouteKey): the saved route's
+  // id, else 'default'. `data.routeId` is preferred when the assembler already
+  // resolved one (tests / pre-assembled hosts pass routeData directly).
+  function _routeKey(data) {
+    if (data && data.routeId) return String(data.routeId);
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+      var draft = raw ? JSON.parse(raw) : null;
+      if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+        return window.RouteUiHelpers.activeRouteKey(draft);
+      }
+      return (draft && draft.routeId) ? String(draft.routeId) : 'default';
+    } catch (_) { return 'default'; }
+  }
+
+  /**
+   * Where the trip is on THIS route: the canonical check-in pointer —
+   * `WaypointCheckins.currentWaypoint(waypoints, checkins)` — resolved over the
+   * widget's OWN waypoint list and the route-scoped bucket every surface reads
+   * and writes (the Waypoint Check-In widget, the AT hero band, the My Location
+   * card). Deriving it from the list being rendered means the marks can never
+   * disagree with the pills, and no second "where am I" model is introduced.
+   *
+   * Returns null when the check-ins module isn't loaded (pre-boot / sandbox) or
+   * the route has no waypoints; `{ passed:{}, currentId:null }` when nothing is
+   * checked in yet.
+   */
+  function _checkinState(data) {
+    var wps = (data && data.waypoints) || [];
+    if (!wps.length || typeof window === 'undefined') return null;
+    var WC = window.WaypointCheckins;
+    if (!WC || typeof WC.loadCheckins !== 'function'
+        || typeof WC.currentWaypoint !== 'function') return null;
+    var checkins = [];
+    try { checkins = WC.loadCheckins(window.localStorage, _routeKey(data)) || []; } catch (_) { checkins = []; }
+    var passed = {};
+    for (var c = 0; c < checkins.length; c++) {
+      if (checkins[c] && checkins[c].wpId != null && String(checkins[c].wpId)) {
+        passed[String(checkins[c].wpId)] = true;
+      }
+    }
+    var current = null;
+    // Always resolved, even with no records: before the first check-in the
+    // pointer is the FIRST waypoint ("you are at the start"), which is exactly
+    // what the AT hero band shows — the two must not disagree.
+    try { current = WC.currentWaypoint(wps, checkins); } catch (_) { current = null; }
+    var done = 0;
+    for (var i = 0; i < wps.length; i++) {
+      if (passed[_wpId(WC, wps[i], i)]) done++;
+    }
+    return {
+      passed: passed,
+      currentId: current ? current.id : null,
+      currentIndex: current ? current.index : -1,
+      done: done,
+      total: wps.length,
+      // Every waypoint checked in. Needs at least one record, otherwise "not
+      // started" is indistinguishable from "finished" (both give no pointer).
+      complete: checkins.length > 0 && !current
+    };
   }
 
   // ── Data ───────────────────────────────────────────────────────────
@@ -291,28 +377,44 @@
       + '</div>';
   }
 
-  function _wpPillHtml(wp, i, total) {
+  function _wpPillHtml(wp, i, total, state) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
       : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
       : _t('widget.tripRoute.stop', 'Stop');
     var ico = type === 'start' ? '📍' : (type === 'dest' ? '🏁' : '🔹');
     var jumpAria = _t('widget.tripRoute.jumpAria', 'Jump to {name}').replace('{name}', _wpLabel(wp) || String(i + 1));
-    return '<button type="button" class="tr-wp-pill" data-tr-wp="' + i + '" aria-pressed="false" aria-label="' + _esc(jumpAria) + '">'
+    // Check-in state, baked at render so it survives a re-render and can be
+    // toggled in place (classes + aria-current) when the pointer moves.
+    var id = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wp, i);
+    var done = !!(state && state.passed[id]);
+    var current = !!(state && state.currentId != null && state.currentId === id);
+    var cls = 'tr-wp-pill' + (done ? ' tr-wp-pill--done' : '') + (current ? ' tr-wp-pill--current' : '');
+    return '<button type="button" class="' + cls + '" data-tr-wp="' + i + '" aria-pressed="false"'
+      + (current ? ' aria-current="step"' : '')
+      + ' aria-label="' + _esc(jumpAria) + '">'
       + '<span class="tr-wp-ico" aria-hidden="true">' + ico + '</span>'
       + '<span class="tr-wp-txt">'
       + '<span class="tr-wp-type">' + _esc(typeLabel) + '</span>'
       + '<span class="tr-wp-name">' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</span>'
       + '</span>'
+      + '<span class="tr-wp-here" aria-hidden="true"></span>'
       + '</button>';
   }
 
-  function _popupHtml(wp, i, total, stats) {
+  function _popupHtml(wp, i, total, stats, state) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
       : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
       : _t('widget.tripRoute.stop', 'Stop');
     var extra = '';
+    // Check-in state — the same pointer the pills mark.
+    var id = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wp, i);
+    if (state && state.currentId != null && state.currentId === id) {
+      extra += '<br><span style="font-size:10px;opacity:0.85">📍 ' + _esc(_t('widget.tripRoute.here', 'You are here')) + '</span>';
+    } else if (state && state.passed[id]) {
+      extra += '<br><span style="font-size:10px;opacity:0.85">✓ ' + _esc(_t('widget.tripRoute.checkedIn', 'Checked in')) + '</span>';
+    }
     // km-along-route + proportional leg duration (user request: richer
     // waypoint popups). Both only render when real data exists.
     var legs = stats && stats.legs;
@@ -320,7 +422,8 @@
       var kmTxt = _fmtDist(legs[i]);
       var legDur = _legDurationSec(stats, i);
       var durTxt = legDur != null ? ' · ' + _fmtDur(legDur) : '';
-      extra = '<br><span style="font-size:10px;opacity:0.75">' + _esc(kmTxt + ' along route' + durTxt) + '</span>';
+      // Append — the check-in line above must survive.
+      extra += '<br><span style="font-size:10px;opacity:0.75">' + _esc(kmTxt + ' along route' + durTxt) + '</span>';
     }
     return '<strong>' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</strong><br><span style="font-size:10px;opacity:0.75">' + _esc(typeLabel) + '</span>' + extra;
   }
@@ -336,13 +439,13 @@
     return '';
   }
 
-  function _buildBody(slotEl, data, opts) {
+  function _buildBody(slotEl, data, opts, state) {
     opts = opts || {};
     var stats = _computeStats(data);
     var name = _routeName(data);
     var pills = '';
     var wps = data.waypoints || [];
-    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length);
+    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length, state);
     var mode = _modeMeta(data.transportMode);
     var modeHtml = mode.label
       ? '<span class="tr-mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">' + _esc(mode.emoji) + ' ' + _esc(mode.label) + '</span>'
@@ -383,6 +486,10 @@
     opts = opts || {};
     var name = _routeName(data);
     var stats = _computeStats(data);
+    // "Where are we on this route" — the check-in pointer, resolved once and
+    // handed to the pills, the mini preview and the map markers so all three
+    // name the same waypoint.
+    var state = _checkinState(data);
     var meta = data.routeName ? _esc(name.length > 22 ? name.substring(0, 21) + '…' : name) : '';
     var h = window.BaseWidget.header('🗺️', _t('widget.title.tripRoute', 'Trip Route'), meta, {
       titleId: 'trip-route-widget-title',
@@ -396,15 +503,18 @@
         : _t('widget.title.tripRoute', 'Trip Route'))) + '</div>'
       + '<div class="tr-mp-sub" data-bind="tr-mp-sub">' + (opts.startOnly
         ? _esc(_t('widget.tripRoute.startOnlyMiniSub', '📍 Trip start set — add a destination'))
-        : _esc(_fmtDist(stats.dist) + ' · ' + stats.count + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints'))) + '</div>'
+        : _esc(_fmtDist(stats.dist) + ' · ' + stats.count + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints')
+          + (state && state.done ? ' · ' + state.done + '/' + state.total : '')))
+      + '</div>'
       + '</div>'
       + '</div>';
     slotEl.innerHTML = '<style>' + TR_CSS + '</style>' + window.BaseWidget.container(
-      h + mini + '<div class="tr-widget-root">' + _buildBody(slotEl, data, opts).body + '</div>',
+      h + mini + '<div class="tr-widget-root">' + _buildBody(slotEl, data, opts, state).body + '</div>',
       null,
       { labelledBy: 'trip-route-widget-title' }
     );
     _wire(slotEl, props, data);
+    _wireCheckinSync(slotEl, data);
     // Deferred so the synchronous AT step-layout mini pass (which runs right
     // after mountProfile) has applied data-widget-state="mini" before we
     // decide — a card that is about to collapse must not boot Leaflet.
@@ -472,6 +582,22 @@
 
   // ── Map ────────────────────────────────────────────────────────────
 
+  // ONE definition of a waypoint marker's icon, used for the initial draw and
+  // for the live re-mark after a check-in (a second copy would drift).
+  function _markerIconOpts(i, total, done, current) {
+    var type = _wpType(i, total);
+    var cls = 'tr-marker'
+      + (type === 'start' ? ' tr-marker--start' : (type === 'dest' ? ' tr-marker--dest' : ''))
+      + (current ? ' tr-marker--active' : '');
+    return {
+      className: cls,
+      // A checked-in waypoint shows the ✓ the check-in widget's list uses;
+      // otherwise its ordinal.
+      html: '<span>' + (done ? '\u2713' : (i + 1)) + '</span>',
+      iconSize: [22, 22], iconAnchor: [11, 22]
+    };
+  }
+
   // Lazy Leaflet init — only when the widget is EXPANDED (the AT secondary
   // grid collapses to mini by default; a 0-height map would mis-fit). The
   // slot attribute is set by WidgetRegistry.setWidgetState; the wrapper
@@ -535,18 +661,17 @@
         ? window.L.polyline(latlngs, { color: '#10b981', weight: 3, opacity: 0.9 }).addTo(map)
         : null;
       var markers = [];
+      var checkState = _checkinState(data);
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
       for (var i = 0; i < wps.length; i++) {
-        var type = _wpType(i, wps.length);
-        var cls = 'tr-marker' + (type === 'start' ? ' tr-marker--start' : (type === 'dest' ? ' tr-marker--dest' : ''));
+        var mid = _wpId(WC, wps[i], i);
+        var mDone = !!(checkState && checkState.passed[mid]);
+        var mCurrent = !!(checkState && checkState.currentId != null && checkState.currentId === mid);
         var m = window.L.marker(latlngs[i], {
-          icon: window.L.divIcon({
-            className: cls + ' tr-marker',
-            html: '<span>' + (i + 1) + '</span>',
-            iconSize: [22, 22], iconAnchor: [11, 22]
-          }),
+          icon: window.L.divIcon(_markerIconOpts(i, wps.length, mDone, mCurrent)),
           riseOnHover: true
         }).addTo(map);
-        m.bindPopup(_popupHtml(wps[i], i, wps.length, stats), { closeButton: false });
+        m.bindPopup(_popupHtml(wps[i], i, wps.length, stats, checkState), { closeButton: false });
         m.on('click', function (idx) {
           return function () { _setActivePill(slotEl, idx); };
         }(i));
@@ -571,9 +696,15 @@
         if (host._trPolyline && typeof host._trPolyline.setLatLngs === 'function') {
           host._trPolyline.setLatLngs(latlngs);
         }
+        var restate = _checkinState(data);
+        var rWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
         for (var mi = 0; mi < host._trMarkers.length && mi < wps.length; mi++) {
+          var rid = _wpId(rWC, wps[mi], mi);
           host._trMarkers[mi].setLatLng(latlngs[mi]);
-          host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats), { closeButton: false });
+          host._trMarkers[mi].setIcon(window.L.divIcon(_markerIconOpts(mi, wps.length,
+            !!(restate && restate.passed[rid]),
+            !!(restate && restate.currentId != null && restate.currentId === rid))));
+          host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats, restate), { closeButton: false });
         }
         host._trBounds = window.L.latLngBounds(latlngs);
         if (wps.length >= 2) {
@@ -698,6 +829,72 @@
     }
   }
 
+  // The announcement the check-ins store fires on every write (its own
+  // constant when loaded, so a rename there cannot silently unsync this).
+  function _checkinEventName() {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    return (WC && WC.EVENT) ? WC.EVENT : 'td:waypoint-checkin';
+  }
+
+  // Re-mark the pills + markers from the store as it is NOW. The marks are
+  // baked at render, so a check-in recorded elsewhere has to be applied in
+  // place — re-mounting would tear down and re-boot Leaflet on every check-in.
+  function _applyCheckinMarks(slotEl, data) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var wps = (data && data.waypoints) || [];
+    if (!wps.length) return;
+    var state = _checkinState(data);
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var pills = slotEl.querySelectorAll('.tr-wp-pill');
+    for (var i = 0; i < pills.length && i < wps.length; i++) {
+      var id = _wpId(WC, wps[i], i);
+      var done = !!(state && state.passed[id]);
+      var current = !!(state && state.currentId != null && state.currentId === id);
+      var p = pills[i];
+      if (p && p.classList) {
+        if (typeof p.classList.toggle === 'function') {
+          p.classList.toggle('tr-wp-pill--done', done);
+          p.classList.toggle('tr-wp-pill--current', current);
+        } else {
+          if (done) p.classList.add('tr-wp-pill--done');
+          if (current) p.classList.add('tr-wp-pill--current');
+        }
+      }
+      if (p && typeof p.setAttribute === 'function') {
+        if (current) p.setAttribute('aria-current', 'step');
+        else if (typeof p.removeAttribute === 'function') p.removeAttribute('aria-current');
+      }
+    }
+    var host = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('.tr-map-host') : null;
+    if (host && host._trMarkers && typeof window !== 'undefined' && window.L) {
+      for (var m = 0; m < host._trMarkers.length && m < wps.length; m++) {
+        var mid = _wpId(WC, wps[m], m);
+        try {
+          host._trMarkers[m].setIcon(window.L.divIcon(_markerIconOpts(m, wps.length,
+            !!(state && state.passed[mid]),
+            !!(state && state.currentId != null && state.currentId === mid))));
+        } catch (_) { /* marker gone / Leaflet partial — the pills still moved */ }
+      }
+    }
+  }
+
+  // Keep the marks in step with check-ins made on any surface. Registered once
+  // per slot and removed on unmount (the slot owns the handler identity), but
+  // the route it reads is re-bound on every render — a re-mount with a
+  // DIFFERENT route must not keep marking the previous route's waypoints.
+  function _wireCheckinSync(slotEl, data) {
+    if (!slotEl) return;
+    if (slotEl.__trCheckinHandler) { slotEl.__trCheckinHandler.data = data; return; }
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    var event = _checkinEventName();
+    var slot = { event: event, data: data, fn: null };
+    slot.fn = function () {
+      try { _applyCheckinMarks(slotEl, slot.data); } catch (_) { /* cosmetic only */ }
+    };
+    slotEl.__trCheckinHandler = slot;
+    try { window.addEventListener(event, slot.fn); } catch (_) { slotEl.__trCheckinHandler = null; }
+  }
+
   // ── Mount / unmount / refresh ─────────────────────────────────────
 
   function mountTripRouteWidget(slotEl, props) {
@@ -731,6 +928,11 @@
       try { slotEl.__trStateObs.disconnect(); } catch (_) {}
       slotEl.__trStateObs = null;
     }
+    if (slotEl.__trCheckinHandler && typeof window !== 'undefined'
+        && typeof window.removeEventListener === 'function') {
+      try { window.removeEventListener(slotEl.__trCheckinHandler.event, slotEl.__trCheckinHandler.fn); } catch (_) {}
+    }
+    slotEl.__trCheckinHandler = null;
     var pillRow = slotEl.querySelector && slotEl.querySelector('.tr-wp-row');
     if (pillRow) pillRow.__trWired = false;
     if (typeof window !== 'undefined' && window.PluginEventBus &&
