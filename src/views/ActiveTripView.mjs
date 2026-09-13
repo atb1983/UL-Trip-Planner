@@ -7060,17 +7060,21 @@ function atHydrateDeployBtn(canvas) {
     // still pending the weather message keeps priority — the gear signal is
     // carried by the amber tints + the footer gear button (scenario 3).
     var gearHintActive = !!(gearPending && wxSatisfied && !redPending);
-    var hintText = state === 'complete' ? 'Review your trip summary, journal, and gear audit.'
-      : (state === 'active' ? 'Your trip is live. Add notes anytime, then finish when you are done.'
-      : (redPending ? 'Serious hazards require review before you can continue.'
+    var _hHigh = warnCounts.high || 0;
+    var _hMed = warnCounts.med || 0;
+    var _hSevereT = _atT('at.hint.severe', _hHigh + ' severe advisories \u2014 review required before starting.');
+    var _hCautionT = _atT('at.hint.caution', _hMed + ' caution advisories \u2014 you can start now, or review them first.');
+    var hintText = state === 'complete' ? _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.')
+      : (state === 'active' ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
+      : (redPending ? _atT('at.hint.redPending', 'Serious hazards require review before you can continue.')
       : (gearHintActive ? (gearCaution.detail + '.')
       : (wxSatisfied
-        ? (ackSummary || 'No major concerns. Ready to start.')
-        : (warnCounts.high > 0
-          ? warnCounts.high + ' severe advisories — review required before starting.'
-          : (warnCounts.med > 0
-            ? warnCounts.med + ' caution advisories — you can start now, or review them first.'
-            : 'Review conditions, then continue.'))))));
+        ? (ackSummary || _atT('at.hint.ready', 'No major concerns. Ready to start.'))
+        : (_hHigh > 0
+          ? _hSevereT
+          : (_hMed > 0
+            ? _hCautionT
+            : _atT('at.hint.reviewConditions', 'Review conditions, then continue.')))))));
     var hintTarget = (typeof hint.querySelector === 'function')
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
@@ -7105,7 +7109,8 @@ function atHydrateDeployBtn(canvas) {
         // Journal plugin OFF → there is no notes surface, so the hint falls
         // back to plain text (no button injected).
         if (atIsPluginEnabled('journal')) {
-          hintTarget.innerHTML = 'Your trip is live. <button type="button" class="hint-link" id="at-hint-open-journal">Add notes</button> anytime, then finish when you are done.';
+          var _addNotesBtn = _atT('at.hint.addNotes', 'Add notes');
+          hintTarget.innerHTML = _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.').replace(_addNotesBtn, '<button type="button" class="hint-link" id="at-hint-open-journal">' + _addNotesBtn + '</button>');
           var hintLink = hint.querySelector ? hint.querySelector('#at-hint-open-journal') : null;
           if (hintLink && hintLink.getAttribute('data-hint-wired') !== '1') {
             hintLink.setAttribute('data-hint-wired', '1');
@@ -7133,9 +7138,9 @@ function atHydrateDeployBtn(canvas) {
       if (warnBtn.classList && typeof warnBtn.classList.add === 'function') {
         warnBtn.classList.add('warn-amber');
       }
-      var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;
-      if (typeof warnLabel.textContent !== 'undefined') {
-        warnLabel.textContent = 'Review ' + warnCounts.med + ' Warning' + (warnCounts.med !== 1 ? 's' : '') + ' (optional)';
+      var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;        if (typeof warnLabel.textContent !== 'undefined') {
+        var _wS = warnCounts.med !== 1 ? 's' : '';
+        warnLabel.textContent = _atT('at.cta.reviewWarnings', 'Review {n} Warning{s} (optional)', { n: warnCounts.med, s: _wS });
       }
     } else if (typeof warnBtn.setAttribute === 'function') {
       warnBtn.setAttribute('hidden', '');

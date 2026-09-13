@@ -277,7 +277,7 @@ import { WikiService } from '/js/services/WikiService.mjs';
     var summaryEl = slotEl.querySelector('[data-bind="map-summary"]');
     if (summaryEl) {
       if (loading) {
-        summaryEl.textContent = 'Loading location info…';
+        summaryEl.textContent = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.map.loadingLocation') || 'Loading location info…' : 'Loading location info…';
       } else if (error) {
         summaryEl.textContent = error;
       } else if (cache && cache.wikiSummary) {
