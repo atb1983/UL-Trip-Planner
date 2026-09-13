@@ -851,37 +851,23 @@
     var pts = _routePreviewPoints(route);
     if (pts.length < 2) return '';
     var W = 100, H = 40, pad = 5;
-    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (var i = 0; i < pts.length; i++) {
-      if (pts[i].x < minX) minX = pts[i].x;
-      if (pts[i].x > maxX) maxX = pts[i].x;
-      if (pts[i].y < minY) minY = pts[i].y;
-      if (pts[i].y > maxY) maxY = pts[i].y;
-    }
-    var spanX = Math.max(1e-9, maxX - minX);
-    var spanY = Math.max(1e-9, maxY - minY);
-    var d = '', sx = 0, sy = 0, ex = 0, ey = 0;
-    for (var j = 0; j < pts.length; j++) {
-      var px = pad + ((pts[j].x - minX) / spanX) * (W - pad * 2);
-      // Invert lat so north is up.
-      var py = pad + ((maxY - pts[j].y) / spanY) * (H - pad * 2);
-      px = Math.max(pad, Math.min(W - pad, px));
-      py = Math.max(pad, Math.min(H - pad, py));
-      if (j === 0) {
-        d += 'M' + px.toFixed(1) + ' ' + py.toFixed(1);
-        sx = px; sy = py;
-      } else {
-        d += 'L' + px.toFixed(1) + ' ' + py.toFixed(1);
-      }
-      ex = px; ey = py;
-    }
+    // Shared projection (RouteUiHelpers.projectRouteSvg) — the same bounds
+    // math the Trip Map Preview card, the AT Route Map card and the PDF export
+    // draw with, so one route renders one shape across the surfaces. The
+    // SVG's own preserveAspectRatio="xMidYMid meet" keeps the thumbnail's
+    // drawn shape honest (no axis stretch at display time).
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    var proj = (RU && typeof RU.projectRouteSvg === 'function')
+      ? RU.projectRouteSvg(pts.map(function (p) { return { lat: p.y, lon: p.x }; }),
+          { width: W, height: H, pad: pad, aspect: 'stretch' })
+      : null;
+    if (!proj || proj.empty) return '';
+    var sx = proj.start.x, sy = proj.start.y, ex = proj.end.x, ey = proj.end.y;
     // Decorative (aria-hidden): the row's name/meta carry the real info.
     // Start/end dots mirror the map preview colours (green start, amber end).
-    // xMidYMid meet keeps the drawn shape honest (no axis stretch) — the
-    // strip's background/border still read as a mini map chip.
     return '<div class="sr-route-preview">' +
       '<svg class="sr-route-preview-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">' +
-      '<path d="' + d + '" fill="none" stroke="var(--accent, #06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>' +
+      '<path d="' + proj.pathD + '" fill="none" stroke="var(--accent, #06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>' +
       '<circle cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="3" fill="var(--success, #10b981)" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="1"/>' +
       '<circle cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="3" fill="var(--sr-dest, #e67e22)" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="1"/>' +
       '</svg></div>';

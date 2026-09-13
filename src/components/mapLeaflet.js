@@ -764,20 +764,27 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
-     * Create the shared cyan route polyline layer.
-     * opts: { color, weight, opacity }
+     * Create the shared cyan route polyline layer — the canonical route line
+     * every surface draws (one colour, one cap style), so a widget cannot fork
+     * the route colour. opts: { color, weight, opacity, dashArray }.
+     * opts.color is for the rare non-route overlay (a measurement line), not
+     * for per-widget route branding.
      * Returns an L.Polyline (NOT added — caller adds/stores it) or null when
      * fewer than 2 valid points.
      */
     function createRoutePolyline(latlngs, opts) {
       var L = window.L;
       if (!L || !latlngs || latlngs.length < 2) return null;
-      return L.polyline(latlngs, {
+      var style = {
         color: (opts && opts.color) || '#06b6d4',
         weight: (opts && opts.weight) || 5,
         opacity: (opts && opts.opacity) != null ? opts.opacity : 0.85,
         lineCap: 'round', lineJoin: 'round'
-      });
+      };
+      // Dashed variant (the un-routed / straight-line preview). Only set when
+      // asked, so a solid route never carries a stray dash pattern.
+      if (opts && opts.dashArray) style.dashArray = opts.dashArray;
+      return L.polyline(latlngs, style);
     }
 
     /**

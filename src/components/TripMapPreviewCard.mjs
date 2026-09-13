@@ -58,6 +58,11 @@
  * cross-dependency), so keep the pairs in sync when one of them changes —
  * note both route-duration formatters are SECONDS-based and share the
  * RouteUiHelpers.fmtDuration output shape.
+ *
+ * The drawing projection is NOT a local copy: refresh() calls the shared
+ * RouteUiHelpers.projectRouteSvg (loaded before this card), the same math the
+ * AT Full widget's Route Map card, the Saved Routes row thumbnails and the
+ * PDF export use — one route renders one shape everywhere.
  */
 
 (function () {
@@ -293,31 +298,21 @@
         // never leave it overlapping the route line.
         if (routeSvg) routeSvg.hidden = true;
       } else {
-        // Normalize waypoints into the 100×100 viewBox with a small inset pad.
-        var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-        for (var wi = 0; wi < routePts.length; wi++) {
-          if (routePts[wi].lat < minLat) minLat = routePts[wi].lat;
-          if (routePts[wi].lat > maxLat) maxLat = routePts[wi].lat;
-          if (routePts[wi].lon < minLon) minLon = routePts[wi].lon;
-          if (routePts[wi].lon > maxLon) maxLon = routePts[wi].lon;
+        // Shared projection (RouteUiHelpers.projectRouteSvg): the SAME math
+        // the AT Route Map card, the Saved Routes row thumbnails and the PDF
+        // export draw with, so one route can never render a different shape
+        // per surface. The bridge loads before this card in index-shell.html,
+        // exactly like computeRouteStats / orderedTripPoints.
+        var RUproj = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+        var proj = (RUproj && typeof RUproj.projectRouteSvg === 'function')
+          ? RUproj.projectRouteSvg(routePts, { width: 100, height: 100, pad: 10, aspect: 'stretch' })
+          : null;
+        if (proj && !proj.empty) {
+          if (routeLine) routeLine.setAttribute('d', proj.pathD);
+          if (routeStart && proj.start) { routeStart.setAttribute('cx', proj.start.x); routeStart.setAttribute('cy', proj.start.y); }
+          if (routeEnd && proj.end) { routeEnd.setAttribute('cx', proj.end.x); routeEnd.setAttribute('cy', proj.end.y); }
+          if (routeSvg) routeSvg.hidden = false;
         }
-        var spanLat = (maxLat - minLat) || 0.0001;
-        var spanLon = (maxLon - minLon) || 0.0001;
-        var pad = 10;
-        var d = '';
-        var startXY = null;
-        var endXY = null;
-        for (var wj = 0; wj < routePts.length; wj++) {
-          var x = pad + ((routePts[wj].lon - minLon) / spanLon) * (100 - pad * 2);
-          var y = pad + ((maxLat - routePts[wj].lat) / spanLat) * (100 - pad * 2); // lat up = y down
-          d += (wj === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
-          if (wj === 0) startXY = { x: x, y: y };
-          if (wj === routePts.length - 1) endXY = { x: x, y: y };
-        }
-        if (routeLine) routeLine.setAttribute('d', d);
-        if (routeStart && startXY) { routeStart.setAttribute('cx', startXY.x); routeStart.setAttribute('cy', startXY.y); }
-        if (routeEnd && endXY) { routeEnd.setAttribute('cx', endXY.x); routeEnd.setAttribute('cy', endXY.y); }
-        if (routeSvg) routeSvg.hidden = false;
       }
       var stops = Math.max(0, routePts.length - 2);
       // The trip's OWN chain has no name and no routed distance — say what it
@@ -488,7 +483,15 @@
         } else {
           window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
         }
-        var poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 }).addTo(map);
+        // Canonical route line (mapLeaflet.createRoutePolyline) so this mini
+        // surface and the map panel / AT Route card share one colour + cap
+        // style. Fallback keeps the card self-contained if the helper is not
+        // loaded yet.
+        var poly = (window.mapLeaflet && typeof window.mapLeaflet.createRoutePolyline === 'function')
+          ? window.mapLeaflet.createRoutePolyline(latlngs, { weight: 3 })
+          : null;
+        if (!poly) poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 });
+        poly.addTo(map);
         var startM = window.L.marker(latlngs[0], {
           icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
         }).addTo(map);

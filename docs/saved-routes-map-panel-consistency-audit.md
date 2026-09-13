@@ -691,3 +691,53 @@ The inspector's Route Map card hardcoded `"Route Map"`, `"Full map →"` and its
 - **`check:parse5-fragile` is red on `polishing` on a file this change never touched** (`src/shell/chrome/RailMounts.mjs:447`, `durationDays <= 1` in a comment) — pre-existing, not from v9.
 
 **Verify with:** `node js/route-ui-helpers.tests.js`, `node src/panels/MapPanel.tests.js`, `node src/views/TripDesignerView.tests.js`, `node src/views/ActiveTripView.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/panels/BriefingPanel.tests.js`, `node src/panels/panel-content.tests.js`, `npm run lint`.
+
+---
+
+# Addendum v10 — duplicated route map rendering (2026-09-13)
+
+Asked, after v9, to audit the *remaining route surfaces for duplicated map rendering*. One read-only sweep mapped every route-geometry renderer, then v10 collapsed the duplicated **projection** into one shared helper.
+
+### v10-a (High) — four private lat/lon → SVG projections became one
+
+Each of these normalized bounds and inverted latitude itself, with its own pad/dot/aspect choices:
+
+- `src/components/TripMapPreviewCard.mjs` `refresh()` — viewBox 100×100, pad 10, `preserveAspectRatio="none"`, start/end dots.
+- `src/views/widgets/ActiveTripFullWidget.mjs` `_atfRouteMapSvg()` — byte-identical math to the card, own all-dots policy.
+- `src/panels/SavedRoutesPanel.mjs` `_buildRoutePreview()` — viewBox 100×40, pad 5, `xMidYMid meet`.
+- `js/route-actions.mjs` `_buildRoutePdfMapSvg()` — viewBox 600×340, uniform fit + centre.
+
+The first two were the same algorithm copy-pasted (the AT card's own comment said so), so a change to one could silently diverge the other.
+
+**Fix:** `RouteUiHelpers.projectRouteSvg(points, opts)` is now the ONE owner of the bounds math, with an explicit `aspect: 'stretch' | 'meet'` and a `{ pathD, start, end, dots, empty }` result. Stretch covers the in-app mini maps; meet fits uniformly and centres (the PDF export, where an honest shape is the point). Surfaces keep only their own dot/chrome policy.
+
+| Surface | Before | After |
+| --- | --- | --- |
+| `TripMapPreviewCard.refresh` | inline min/max + `toFixed` loop | `projectRouteSvg(pts, {100×100, pad 10, stretch})` → `pathD` + start/end |
+| `ActiveTripFullWidget._atfRouteMapSvg` | inline copy of the card's math | `projectRouteSvg(pts, {100×100, pad 10, stretch})` + its dot policy |
+| `SavedRoutesPanel._buildRoutePreview` | inline min/max + per-point clamp | `projectRouteSvg(pts, {100×40, pad 5, stretch})` |
+| `route-actions._buildRoutePdfMapSvg` | inline uniform scale + offset | `projectRouteSvg(pts, {600×340, pad 30, meet})` |
+
+Guards: non-finite coordinates are skipped before the bounds math, `<2` valid points returns `empty:true` (the honest empty state is unchanged), and identical points fall back to a 1e-9 span so the projection never divides by zero. The preview-card test harness now loads the real `route-ui-helpers` in index-shell's include order, so its projection assertion exercises the shipping helper rather than a stub.
+
+### v10-b (Medium) — the mini surfaces now draw the one canonical route line
+
+`mapLeaflet.createRoutePolyline` + `bootInlineMap` are the canonical Leaflet seams (MapPanel and SavedRoutesPanel use them), but `TripMapPreviewCard.initRouteMap` and `TripRouteWidget._initMap` built `L.polyline()` themselves — and `TripRouteWidget` drew a private emerald (`#10b981`) while every other surface draws the canonical cyan (`#06b6d4`).
+
+`createRoutePolyline` gained an opt-in `dashArray` (for an un-routed straight-line preview) and both mini surfaces now build their line through it, with an `L.polyline` fallback for the pre-bridge case. The Trip Route widget's route line is now the canonical cyan, so one route reads one colour in the preview card, the Route widget, the AT Route Map card and the map panel.
+
+### v10-c (Medium) — the briefing Route Map card draws the shared shape
+
+`src/panels/BriefingPanel.mjs` / `src/panels/BriefingPanel.css`. The briefing card was the one route surface that drew no shape — just a text `origin ↓ destination` list. It now resolves the same coordinate chain the other surfaces use (`findSavedRoute` → `orderedTripPoints`) and renders the shared `projectRouteSvg` mini-map (aspect `meet`, so the card's shape is honest rather than stretched), keeping the origin/destination labels under it. A trip with no coordinates still falls back to the text chain — never a fabricated shape. New `briefing.routeMap`-adjacent CSS: `.br-route-svg` / `.br-route-path` / `.br-route-node` / `.br-route-ends`.
+
+### What checked out (v10)
+
+- `js/route-ui-helpers.tests.js` 108 → 120 — new `projectRouteSvg` group (stretch/meet maths, first/last flags, empty + non-finite guards, bridge exposure).
+- `BriefingPanel` 44 → 50 (new mini-map group), `TripRouteWidget` 107 → 109, `TripMapPreviewCard` 89 → 92, `mapLeaflet` 207 → 213 (new `createRoutePolyline` dash variant), `ActiveTripFullWidget` 247, `SavedRoutesPanel` 325, `MapPanel` 362 — all pass; eslint clean; `check:mirror-pairs`, `audit:console`, `audit:gas-style` green.
+
+### Still open (v10)
+
+- **`MapView.html` still draws its route line in its own `#00f2fe` theme accent** (that hex is also the legacy full-screen map's UI accent, so decoupling it is a theme decision, not a de-duplication). Raw `L.map()` scaffolding also remains in `MapView.html`, `MapWidget.mjs`, `QuickMapPanel.mjs` and `js/views/trip-designer/map.mjs` (all pre-date v10 and still share the same interaction options by hand).
+- v9's open items stand: two activity vocabularies, descent never aggregated, `ActiveTripFullWidget._getRoute()` saved-route-only, `audit:window-namespace:gate-repo` (9, pre-existing), `check:parse5-fragile` (`src/shell/chrome/RailMounts.mjs:447`, pre-existing).
+
+**Verify with:** `node js/route-ui-helpers.tests.js`, `node src/components/TripMapPreviewCard.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/panels/SavedRoutesPanel.tests.js`, `node src/panels/MapPanel.tests.js`, `npm run lint`.

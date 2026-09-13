@@ -19,7 +19,7 @@
 // Shared formatting/escaping/activity helpers come from js/route-ui-helpers.mjs
 // (single source of truth — findings F2/P1); no per-file redefinitions.
 
-import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, ACTIVITY_EMOJI, ACTIVITY_LABELS } from '/js/route-ui-helpers.mjs';
+import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, projectRouteSvg as _projectRouteSvg, ACTIVITY_EMOJI, ACTIVITY_LABELS } from '/js/route-ui-helpers.mjs';
 
 export const ROUTE_STORAGE_KEY = 'td_saved_routes';
 
@@ -754,20 +754,15 @@ export function createRouteActions(host) {
         '<p style="color:#888;font-size:12px;">' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') + '</p>';
     }
     var W = 600, H = 340, pad = 30;
-    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-    for (var b = 0; b < pts.length; b++) {
-      if (pts[b].lat < minLat) minLat = pts[b].lat;
-      if (pts[b].lat > maxLat) maxLat = pts[b].lat;
-      if (pts[b].lon < minLon) minLon = pts[b].lon;
-      if (pts[b].lon > maxLon) maxLon = pts[b].lon;
+    // Shared projection (js/route-ui-helpers.mjs) — aspect 'meet' fits the
+    // shape uniformly and centres it, so this PDF vector map is the same shape
+    // the in-app mini maps draw (no per-axis stretch) instead of a private
+    // copy of the bounds math.
+    var proj = _projectRouteSvg(pts, { width: W, height: H, pad: pad, aspect: 'meet' });
+    if (proj.empty) {
+      return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.routeMap', 'Route Map') + '</h2>' +
+        '<p style="color:#888;font-size:12px;">' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') + '</p>';
     }
-    var spanLat = Math.max(1e-9, maxLat - minLat);
-    var spanLon = Math.max(1e-9, maxLon - minLon);
-    var scale = Math.min((W - pad * 2) / spanLon, (H - pad * 2) / spanLat);
-    var drawW = spanLon * scale, drawH = spanLat * scale;
-    var offX = (W - drawW) / 2, offY = (H - drawH) / 2;
-    function mx(lon) { return offX + (lon - minLon) * scale; }
-    function my(lat) { return offY + (maxLat - lat) * scale; }
     var grid = '';
     for (var gx = 0; gx <= 6; gx++) {
       var gxp = (pad + (W - pad * 2) * gx / 6).toFixed(1);
@@ -777,22 +772,18 @@ export function createRouteActions(host) {
       var gyp = (pad + (H - pad * 2) * gy / 4).toFixed(1);
       grid += '<line x1="' + pad + '" y1="' + gyp + '" x2="' + (W - pad) + '" y2="' + gyp + '" stroke="#e2e8f0" stroke-width="0.5"/>';
     }
-    var d = '';
-    for (var p = 0; p < pts.length; p++) {
-      d += (p === 0 ? 'M' : 'L') + mx(pts[p].lon).toFixed(1) + ' ' + my(pts[p].lat).toFixed(1) + ' ';
-    }
     var markers = '';
-    for (var mm = 0; mm < pts.length; mm++) {
-      var cx = mx(pts[mm].lon).toFixed(1), cy = my(pts[mm].lat).toFixed(1);
-      var isEnd = (mm === 0 || mm === pts.length - 1);
-      var fill = (mm === 0) ? '#10b981' : (mm === pts.length - 1 ? '#e67e22' : '#06b6d4');
-      markers += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (isEnd ? 5 : 3.5) + '" fill="' + fill + '" stroke="#0b0c10" stroke-width="1"/>';
+    for (var mm = 0; mm < proj.dots.length; mm++) {
+      var dt = proj.dots[mm];
+      var cx = dt.x.toFixed(1), cy = dt.y.toFixed(1);
+      var fill = dt.isFirst ? '#10b981' : (dt.isLast ? '#e67e22' : '#06b6d4');
+      markers += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((dt.isFirst || dt.isLast) ? 5 : 3.5) + '" fill="' + fill + '" stroke="#0b0c10" stroke-width="1"/>';
       markers += '<text x="' + cx + '" y="' + (cy - 8) + '" fill="#334155" font-size="9" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">' + (mm + 1) + '</text>';
     }
     return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.routeMap', 'Route Map') + '</h2>' +
       '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;" role="img" aria-label="' + _esc(route.name) + ' route map">' +
       grid +
-      '<path d="' + d + '" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="' + proj.pathD + '" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
       markers +
       '</svg>';
   }
