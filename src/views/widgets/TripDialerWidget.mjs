@@ -2,8 +2,9 @@
  * TripDialerWidget.mjs — Adaptive Mission Guide & Trip Preparation Widget.
  * =====================================================================
  *
- * Implements the 4-state Mission Guide & Readiness Navigator (1:1 port of
- * proposal/trip_guide_companion_mockup.html, audited 2026-08-22):
+ * Implements the 4-state Mission Guide & Readiness Navigator (the original
+ * proposal mockup was removed from the repo as obsolete — the shipped
+ * behaviour below, and docs/trip-guide-widget-spec.md, are the contract):
  *   - State 1: Idle   (no trip draft → designer launch prompt)
  *   - State 2: Prep   (draft + pre-deploy → 5-pillar Verification Radar)
  *   - State 3: Active (draft + on-trail → Live Waypoint Stepper)
@@ -100,6 +101,7 @@ var TP_CSS = ''
   + '.tp-sug-nav-btn:hover{color:#fff;background:rgba(255,255,255,0.15);border-color:var(--accent,#06b6d4)}'
   + '.tp-sug-nav-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
   + '.tp-sug-body{width:100%}'
+  + '.tp-sug-draft-meta{display:block;margin-top:3px;font-family:JetBrains Mono,monospace;font-size:10.5px;letter-spacing:0.3px;color:var(--text-secondary,#94a3b8)}'
   + '.tp-sug-text{font-size:11.5px;color:var(--text-primary,#f8fafc);line-height:1.35}'
   + '.tp-span-2 .tp-sug-text{white-space:normal}'
   // Important advice emphasis (freeze/heat/water/pre-trip instructions):
@@ -400,13 +402,21 @@ function _t(locale, key, fallback, vars) {
   var out = (fallback != null) ? fallback : key;
   try {
     if (typeof window !== 'undefined') {
+      // Resolution order: the flat bridge dict (globalT) wins, then the
+      // per-locale object dict (window.i18nDict) — a key present in only one
+      // of the two sources must still resolve (see the matching note in
+      // TripDialerFullWidget._t).
+      var resolved = false;
       if (typeof window.globalT === 'function') {
         var g = window.globalT(key);
-        if (typeof g === 'string' && g && g !== key) out = g;
-      } else if (window.i18nDict && window.i18nDict[key]) {
+        if (typeof g === 'string' && g && g !== key) { out = g; resolved = true; }
+      }
+      if (!resolved && window.i18nDict && window.i18nDict[key]) {
         var entry = window.i18nDict[key];
         if (entry && typeof entry === 'object') {
           out = (entry[locale] || entry.en) || out;
+        } else if (typeof entry === 'string') {
+          out = entry;
         }
       }
     }
@@ -1377,6 +1387,12 @@ function peakWind(wData) {
   return null;
 }
 
+// How close to sunset the sunset_pitch rule starts firing. The rule used to
+// have NO time gate at all, so it claimed "plan the sunset camp pitch" at
+// 09:00 with generic copy whenever the sunset time was unknown (audit 2026-09
+// D4). A window with a real sunset time is the only honest trigger.
+var SUNSET_PITCH_WINDOW_MINUTES = 180;
+
 function sunsetMinutes(wData) {
   if (!wData) return null;
   try {
@@ -1682,6 +1698,76 @@ function _openFullPanel() {
 // than the active trip"). Rules are strictly plugin-gated + data-gated, and
 // dismissal lives under its own key (td_guide_dashboard_dismissed).
 // Returns { sugs: [], total: n } so the mount can reuse the shared carousel.
+// Draft-in-progress card copy (audit 2026-09 recommendation): the generic
+// one-liner became a line that names WHAT is being planned — the widget
+// already holds the draft, so "continue planning" can point at the trip.
+// Every draft value is escaped: the card body is injected as HTML.
+function _draftCardHtml(locale, draft) {
+  var base = _t(locale, 'dashboard.widget.tripDialerDash.draftInProgress',
+    'You have a trip draft in progress. Continue planning when you\u2019re ready.');
+  var bits = [];
+  var from = (draft && draft.origin) ? String(draft.origin) : '';
+  var to = (draft && draft.destination) ? String(draft.destination) : '';
+  if (from || to) {
+    bits.push(_esc(_t(locale, 'dashboard.widget.tripDialerDash.draftRoute', '{from} → {to}', {
+      from: from || '—', to: to || '—'
+    })));
+  }
+  if (draft && draft.startDate) {
+    var ms = Date.parse(draft.startDate);
+    if (!isNaN(ms)) {
+      var label = '';
+      try {
+        label = new Date(ms).toLocaleDateString(locale === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'short' });
+      } catch (_) {}
+      if (label) bits.push(_esc(_t(locale, 'dashboard.widget.tripDialerDash.draftDate', 'Departure {date}', { date: label })));
+    }
+  }
+  if (!bits.length) return base;
+  return base + ' <span class="tp-sug-draft-meta">' + bits.join(' · ') + '</span>';
+}
+
+// How many dashboard cards the feed surfaces before summarising the rest.
+var DASH_SUGGESTION_CAP = 4;
+
+// On-trail progress seams (audit 2026-09 D9). The REAL check-in store is
+// js/waypoint-checkins.mjs (window.WaypointCheckins, key `td_wp_checkins`) and
+// the REAL pace math is window.PaceEngine.checkInPace. Both are optional: when
+// a seam is absent, or the route has no waypoints / fewer than two located
+// check-ins, the rules below render NOTHING rather than inventing progress.
+var PACE_BEHIND_MINUTES = 30;
+
+// The route's waypoints — same resolution order as WaypointCheckInWidget
+// (an explicit list wins, then draft.route.waypoints, then draft.waypoints).
+function readTrailWaypoints(draft) {
+  try {
+    if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
+    if (draft && draft.route && Array.isArray(draft.route.waypoints)) return draft.route.waypoints;
+  } catch (_) {}
+  return [];
+}
+
+function readTrailCheckins() {
+  try {
+    if (typeof window !== 'undefined' && window.WaypointCheckins &&
+        typeof window.WaypointCheckins.loadCheckins === 'function') {
+      return window.WaypointCheckins.loadCheckins(window.localStorage, 'default') || [];
+    }
+  } catch (_) {}
+  return [];
+}
+
+function readTrailPace() {
+  try {
+    if (typeof window !== 'undefined' && window.PaceEngine &&
+        typeof window.PaceEngine.checkInPace === 'function') {
+      var res = window.PaceEngine.checkInPace(readTrailCheckins(), {});
+      if (res && res.ok) return res;
+    }
+  } catch (_) {}
+  return null;
+}
+
 function buildDashboardSuggestions(locale, draft, opts) {
   var sugs = [];
   var push = function (s) { sugs.push(s); };
@@ -1711,17 +1797,23 @@ function buildDashboardSuggestions(locale, draft, opts) {
   if (!draftHere && draft && typeof draft === 'object') {
     draftHere = draft;
   }
+  // A live trip is not a suggestion — it is the state of the world. Resolve it
+  // BEFORE the draft collapse so a running trip can never be hidden behind a
+  // "continue planning" card (audit 2026-09).
+  var liveTrip = hasActiveTripInProgress();
   if (draftHere && !isDashboardSuggestionDismissed('draft_in_progress')) {
     push({
       cls: '', icon: '🧭', id: 'tp-dash-sug-draft',
       title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
-      html: _t(locale, 'dashboard.widget.tripDialerDash.draftInProgress',
-        'You have a trip draft in progress. Continue planning when you\u2019re ready.'),
+      html: _draftCardHtml(locale, draftHere),
       actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actContinuePlanning', '🧭 Continue Planning'), actionId: 'tp-dash-act-draft',
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
       weight: 50, dashRule: true, pluginId: 'system', action: 'Continue Planning'
     });
-    if (!(opts && opts.all)) {
+    // The draft collapse is skipped while a trip is live: the feed keeps the
+    // active-trip card (weighted above the info tier) alongside it, instead of
+    // replacing the live-trip message with a planning nudge.
+    if (!(opts && opts.all) && !liveTrip) {
       return { sugs: sugs, total: sugs.length };
     }
   }
@@ -1911,8 +2003,12 @@ function buildDashboardSuggestions(locale, draft, opts) {
   // dashboard must NEVER fall through to "plan your next adventure". It
   // surfaces the live trip instead and outranks all_set_ready + the onboarding
   // fillers. Fires whenever the dashboard is configured (no blocking gap).
+  // Weight 95: a live trip outranks every card that can coexist with it (the
+  // setup gap at 80, appearance at 70, achievements at 60 …). It sat at 12,
+  // below the cosmetic fillers, so "your trip is live" was never the first
+  // thing the user saw (audit 2026-09).
   if (!blockingGap && !isDashboardSuggestionDismissed('active_trip_inprogress')
-      && hasActiveTripInProgress()) {
+      && liveTrip) {
     push({
       cls: 'tp-sug-succ', icon: '🎯', id: 'tp-dash-sug-active-trip',
       title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
@@ -1920,7 +2016,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
         'Your trip is live — track progress on the Active Trip surface.'),
       actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewActiveTrip', '🎯 View Active Trip'), actionId: 'tp-dash-act-active-trip',
       dismissId: 'tp-dash-dsm-active-trip', rule: 'active_trip_inprogress',
-      weight: 12, dashRule: true, pluginId: 'system', action: 'View Active Trip'
+      weight: 95, dashRule: true, pluginId: 'system', action: 'View Active Trip'
     });
   }
 
@@ -2064,6 +2160,32 @@ function buildDashboardSuggestions(locale, draft, opts) {
 
   // Deterministic sort by priority (highest first).
   sugs.sort(function (a, b) { return (b.weight || 0) - (a.weight || 0); });
+
+  // Cap the feed (audit 2026-09 recommendation): a brand-new dashboard can
+  // queue a dozen eligible cards, and paging through them one at a time buried
+  // the important ones. Surface the top N and ONE summary card for the rest,
+  // so "there is more to do" is visible without turning the carousel into a
+  // chore. The summary is a real card with a real action — never an action-less
+  // tally (same rule as D4).
+  // opts.all (the full-eligible-feed seam the debug surface and the tests use)
+  // bypasses the cap, exactly as it bypasses the draft collapse.
+  if (!(opts && opts.all) && sugs.length > DASH_SUGGESTION_CAP) {
+    var hiddenCount = sugs.length - DASH_SUGGESTION_CAP;
+    sugs = sugs.slice(0, DASH_SUGGESTION_CAP);
+    sugs.push({
+      cls: 'tp-tint-slate', icon: '➕', id: 'tp-dash-sug-more',
+      title: _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'),
+      html: _t(locale, 'dashboard.widget.tripDialerDash.moreItems',
+        '{n} more setup items are queued — work through them a few at a time.',
+        { n: hiddenCount }),
+      actionCls: 'tp-btn-action tp-btn-sec',
+      actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actReviewAll', '⚙️ Review Preferences'),
+      actionId: 'tp-dash-act-more',
+      dismissId: 'tp-dash-dsm-more', rule: 'more_items',
+      weight: 1, dashRule: true, pluginId: 'system', action: 'Review Preferences'
+    });
+  }
+
   return { sugs: sugs, total: sugs.length };
 }
 
@@ -2611,64 +2733,57 @@ function mountTripDialerWidget(slotEl, props) {
         dismissId: 'tp-dsm-gear', rule: 'gear_pack'
       });
     }
-    // crew_sos: solo trip without a satellite SOS / emergency contact
-    // (adventureTeam owns crew + SOS surfaces; the emergency contact is the
-    // canonical SOS channel from td_user_profile).
-    if (isPluginEnabled('adventureTeam') && !isSuggestionDismissed('crew_sos')) {
-      var _sosContact = readEmergencyContact();
-      var _sosCrew = readCrewCount();
-      if (_sosCrew === 1 && !(_sosContact.name || _sosContact.phone)) {
-        sugs.push({
-          cls: 'tp-sug-warn', icon: '📡', id: 'tp-sug-sos',
-          title: _t(locale, 'dashboard.widget.tripDialer.titleSos', 'Satellite SOS'),
-          html: _t(locale, 'dashboard.widget.tripDialer.sugSos',
-            'Solo trip without a satellite SOS contact. Configure an emergency contact.'),
-          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actSos', '📡 Configure SOS'), actionId: 'tp-act-sos',
-          dismissId: 'tp-dsm-sos', rule: 'crew_sos'
-        });
+    // crew_check — crew_sos / crew_pets / crew_size MERGED into ONE card
+    // (audit 2026-09 recommendation). Three slots for one topic filled the
+    // carousel with crew trivia and made the user dismiss the same subject
+    // three times; one card carries a combined checklist with a single
+    // dismissal. It ranks as LOGISTICS — below the physical hazards — so an
+    // SOS gap never outranks a freezing/heat hazard.
+    if (isPluginEnabled('adventureTeam') && !isSuggestionDismissed('crew_check')) {
+      var crewContact = readEmergencyContact();
+      var crewTotal = readCrewCount();
+      var crewPets = readActivePets();
+      var crewHumans = readActiveHumans();
+      var crewLines = [];
+      // Canonical count semantics (readCrewCount): the configured humans ARE
+      // the crew total (floor 1). Solo + no contact is the safety gap.
+      var soloNoSos = crewTotal === 1 && !(crewContact.name || crewContact.phone);
+      if (soloNoSos) {
+        crewLines.push(_esc(_t(locale, 'dashboard.widget.tripDialer.crewLineSos',
+          'Solo trip without a satellite SOS contact — configure an emergency contact.')));
       }
-    }
-    // crew_pets: an active pet (trail partner) is on the trip — pet-specific
-    // packing advisory, data-gated on the crew lists (never a fabricated
-    // pet). adventureTeam owns crew surfaces, so it shares the crew_sos gate.
-    if (isPluginEnabled('adventureTeam') && !isSuggestionDismissed('crew_pets')) {
-      var _pets = readActivePets();
-      if (_pets.length > 0) {
-        var _petNames = [];
-        for (var pi = 0; pi < _pets.length; pi++) {
-          var _pn = String(_pets[pi].name || '').trim();
-          if (_pn) _petNames.push(_pn);
+      if (crewPets.length > 0) {
+        var petNames = [];
+        for (var pi = 0; pi < crewPets.length; pi++) {
+          var petName = String(crewPets[pi].name || '').trim();
+          if (petName) petNames.push(petName);
         }
-        var _petTxt = _petNames.length > 0
-          ? _t(locale, 'dashboard.widget.tripDialer.sugCrewPetsNamed',
-            '{names} {verb} on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.',
-            { names: _petNames.join(', '), verb: _petNames.length > 1 ? 'are' : 'is' })
-          : _t(locale, 'dashboard.widget.tripDialer.sugCrewPets',
-            'Your trail partner is on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.');
-        sugs.push({
-          cls: 'tp-tint-navy', icon: '🐕', id: 'tp-sug-pets',
-          title: _t(locale, 'dashboard.widget.tripDialer.titleCrewPets', 'Trail Partner Packing'),
-          html: _petTxt,
-          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCrew', '👥 Manage Crew'), actionId: 'tp-act-pets',
-          dismissId: 'tp-dsm-pets', rule: 'crew_pets'
-        });
+        crewLines.push(_esc(petNames.length > 0
+          ? _t(locale, 'dashboard.widget.tripDialer.crewLinePetsNamed',
+            '{names} on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.',
+            { names: petNames.join(', ') })
+          : _t(locale, 'dashboard.widget.tripDialer.crewLinePets',
+            'Your trail partner is on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.')));
       }
-    }
-    // crew_size: 2+ active humans — scale water/food/pack weight for
-    // everyone and confirm each member's gear + roles.
-    if (isPluginEnabled('adventureTeam') && !isSuggestionDismissed('crew_size')) {
-      var _humans = readActiveHumans();
-      if (_humans.length >= 2) {
+      if (crewHumans.length >= 2) {
+        crewLines.push(_esc(_t(locale, 'dashboard.widget.tripDialer.crewLineSize',
+          'Crew of {n} — scale water, food, and pack weight for everyone; confirm each member\u2019s gear and roles.',
+          { n: crewHumans.length })));
+      }
+      if (crewLines.length) {
         sugs.push({
-          cls: 'tp-tint-navy', icon: '👥', id: 'tp-sug-crew',
-          title: _t(locale, 'dashboard.widget.tripDialer.titleCrewSize', 'Crew Coordination'),
-          html: _t(locale, 'dashboard.widget.tripDialer.sugCrewSize',
-            'Crew of {n} — scale water, food, and pack weight for everyone; confirm each member\u2019s gear and roles.',
-            // Canonical count semantics (readCrewCount): the configured
-            // humans ARE the crew total (floor 1).
-            { n: _humans.length }),
-          actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCrew', '👥 Manage Crew'), actionId: 'tp-act-crew-size',
-          dismissId: 'tp-dsm-crew-size', rule: 'crew_size'
+          cls: soloNoSos ? 'tp-sug-warn' : 'tp-tint-navy',
+          icon: soloNoSos ? '📡' : '👥', id: 'tp-sug-crew',
+          title: soloNoSos
+            ? _t(locale, 'dashboard.widget.tripDialer.titleCrewSos', 'Crew & SOS')
+            : _t(locale, 'dashboard.widget.tripDialer.titleCrewCheck', 'Crew Coordination'),
+          html: crewLines.join('<br>'),
+          actionCls: soloNoSos ? 'tp-btn-action tp-btn-warn' : 'tp-btn-action tp-btn-sec',
+          actionLabel: soloNoSos
+            ? _t(locale, 'dashboard.widget.tripDialer.actSos', '📡 Configure SOS')
+            : _t(locale, 'dashboard.widget.tripDialer.actCrew', '👥 Manage Crew'),
+          actionId: 'tp-act-crew',
+          dismissId: 'tp-dsm-crew', rule: 'crew_check'
         });
       }
     }
@@ -2707,35 +2822,102 @@ function mountTripDialerWidget(slotEl, props) {
       } catch (_) {}
     }
   } else if (phase === 'active') {
-    // sunset_pitch: weather + pitch on
+    // sunset_pitch: weather + pitch on AND a real sunset within the carry
+    // window. Unknown sunset ⇒ no card: the old advisory fired at any hour
+    // with no actionable target.
     if (isPluginEnabled('weather') && isPluginEnabled('pitch') && !isSuggestionDismissed('sunset_pitch')) {
       var mins = sunsetMinutes(wData);
-      sugs.push({
-        cls: 'tp-sug-warn', icon: '🌅', id: 'tp-sug-sunset',
-        title: _t(locale, 'dashboard.widget.tripDialer.titleSunset', 'Sunset Camp Pitch'),
-        html: mins != null
-          ? _t(locale, 'dashboard.widget.tripDialer.sugSunset', 'Sunset in ' + mins + ' min. Check the camp pitch.', { min: mins })
-          : _t(locale, 'dashboard.widget.tripDialer.sugSunsetPlan', 'Plan the sunset camp pitch ahead.'),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCampPitch', '🏕️ Camp Pitch'), actionId: 'tp-act-sunset',
-        dismissId: 'tp-dsm-sunset', rule: 'sunset_pitch'
-      });
+      if (mins != null && mins <= SUNSET_PITCH_WINDOW_MINUTES) {
+        sugs.push({
+          cls: 'tp-sug-warn', icon: '🌅', id: 'tp-sug-sunset',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleSunset', 'Sunset Camp Pitch'),
+          html: _t(locale, 'dashboard.widget.tripDialer.sugSunset', 'Sunset in {min} min. Check the camp pitch.', { min: mins }),
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCampPitch', '🏕️ Camp Pitch'), actionId: 'tp-act-sunset',
+          dismissId: 'tp-dsm-sunset', rule: 'sunset_pitch'
+        });
+      }
     }
-    // water_refill: map plugin on
-    if (isPluginEnabled('map') && !isSuggestionDismissed('water_refill')) {
-      var hasWaterHydration = isPluginEnabled('weather');
+    // behind_pace (audit 2026-09 D9): a real on-trail schedule problem, ranked
+    // above packing/logistics but below the physical hazards. Needs two located
+    // check-ins, so a trip with no GPS check-ins renders nothing.
+    if (!isSuggestionDismissed('behind_pace')) {
+      var trailPace = readTrailPace();
+      if (trailPace && typeof trailPace.minutesAhead === 'number' &&
+          trailPace.minutesAhead <= -PACE_BEHIND_MINUTES) {
+        sugs.push({
+          cls: 'tp-sug-warn', icon: '🐢', id: 'tp-sug-pace',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleBehindPace', 'Behind the Plan'),
+          html: _t(locale, 'dashboard.widget.tripDialer.sugBehindPace',
+            '{min} min behind the planned pace — consider a shorter day or an earlier camp.',
+            { min: Math.abs(trailPace.minutesAhead) }),
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewRoute', '🗺️ Review Route'), actionId: 'tp-act-behind-pace',
+          dismissId: 'tp-dsm-behind-pace', rule: 'behind_pace'
+        });
+      }
+    }
+    // waypoint_checkin (audit 2026-09 D9): progress-driven — how many of the
+    // route's waypoints are actually logged. Data-gated on the real check-in
+    // store AND a route that has waypoints; a route-less trip renders nothing.
+    if (!isSuggestionDismissed('waypoint_checkin')) {
+      var trailWps = readTrailWaypoints(draft);
+      if (trailWps.length > 0) {
+        var trailCheckins = readTrailCheckins();
+        var loggedWp = {};
+        var loggedCount = 0;
+        for (var wi = 0; wi < trailCheckins.length; wi++) {
+          var wpId = trailCheckins[wi] && trailCheckins[wi].wpId;
+          if (wpId && !loggedWp[wpId]) { loggedWp[wpId] = true; loggedCount++; }
+        }
+        if (loggedCount < trailWps.length) {
+          sugs.push({
+            cls: 'tp-tint-sky', icon: '📍', id: 'tp-sug-checkin',
+            title: _t(locale, 'dashboard.widget.tripDialer.titleWaypoint', 'Waypoint Check-In'),
+            html: _t(locale, 'dashboard.widget.tripDialer.sugWaypoint',
+              '{done} of {total} waypoints logged — check in at the next one.',
+              { done: Math.min(loggedCount, trailWps.length), total: trailWps.length }),
+            actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'), actionId: 'tp-act-checkin',
+            dismissId: 'tp-dsm-checkin', rule: 'waypoint_checkin'
+          });
+        }
+      }
+    }
+    // water_refill: the WEATHER plugin owns the Hydration surface
+    // (slot-hydration), which is where this card's action goes — the map gate
+    // it used to carry was the wrong owner and left the card action-less
+    // whenever weather was off (audit 2026-09 D4). The action always renders:
+    // a nudge with nothing to tap is a dead card.
+    if (isPluginEnabled('weather') && !isSuggestionDismissed('water_refill')) {
       sugs.push({
         cls: 'tp-tint-emerald', icon: '💧', id: 'tp-sug-water',
         title: _t(locale, 'dashboard.widget.tripDialer.titleWater', 'Hydration Log'),
-        html: hasWaterHydration
-          ? _t(locale, 'dashboard.widget.tripDialer.sugWater', 'Stay hydrated — log your next water refill.')
-          : _t(locale, 'dashboard.widget.tripDialer.sugWaterAdvice', 'Stay hydrated — <strong>log your next water refill.</strong>'),
-        actionCls: hasWaterHydration ? 'tp-btn-action' : '',
-        actionLabel: hasWaterHydration ? _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration') : '',
-        actionId: hasWaterHydration ? 'tp-act-water' : '',
+        html: _t(locale, 'dashboard.widget.tripDialer.sugWater', 'Stay hydrated — log your next water refill.'),
+        actionCls: 'tp-btn-action',
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration'),
+        actionId: 'tp-act-water',
         dismissId: 'tp-dsm-water', rule: 'water_refill'
       });
     }
   } else if (phase === 'wrap') {
+    // Wrap debrief SET (audit 2026-09 recommendation): the wrap phase used to
+    // offer a single generic "review your gear" card. A finished trip needs
+    // three things — its own numbers, the unpack / dead-weight review, and the
+    // journal entry — so each is its own dismissible card and none of them
+    // depends on the gear plugin being on.
+    //
+    // trip_stats: the trip's own numbers from the canonical readTripStats seam
+    // (lastApiResult → draft fallback). Always available: unknown values render
+    // the honest '—' rather than a fabricated figure.
+    if (!isSuggestionDismissed('trip_stats')) {
+      var wrapStats = readTripStats(draft);
+      sugs.push({
+        cls: 'tp-sug-succ', icon: '📊', id: 'tp-sug-wrap-stats',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleWrapStats', 'Trip Numbers'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugWrapStats',
+          '{dist} · {time} · {gain}', { dist: wrapStats.dist, time: wrapStats.time, gain: wrapStats.gain }),
+        actionCls: 'tp-btn-action tp-btn-succ', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actOpenDebrief', '📊 Open Debrief'), actionId: 'tp-act-wrap-stats',
+        dismissId: 'tp-dsm-wrap-stats', rule: 'trip_stats'
+      });
+    }
     // dead_weight: gearManager on + real checklist
     if (isPluginEnabled('gearManager') && gc.total > 0 && !isSuggestionDismissed('dead_weight')) {
       sugs.push({
@@ -2746,27 +2928,43 @@ function mountTripDialerWidget(slotEl, props) {
         dismissId: 'tp-dsm-dead', rule: 'dead_weight'
       });
     }
+    // journal_entry: capture the trip while it is fresh.
+    if (!isSuggestionDismissed('journal_entry')) {
+      sugs.push({
+        cls: 'tp-tint-sky', icon: '📓', id: 'tp-sug-wrap-journal',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleWrapJournal', 'Trip Journal'),
+        html: _t(locale, 'dashboard.widget.tripDialer.sugWrapJournal',
+          'Write down what you learned while the trip is still fresh.'),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actWriteJournal', '📓 Journal Entry'), actionId: 'tp-act-wrap-journal',
+        dismissId: 'tp-dsm-wrap-journal', rule: 'journal_entry'
+      });
+    }
   }
 
   // Sort suggestions deterministically according to the priority matrix
   var RULE_PRIORITIES = {
+    // Physical hazards first, advisories and logistics after (audit 2026-09
+    // rebalance): the score advisory used to outrank a real freezing hazard,
+    // and crew trivia outranked permits/prep.
     start_time_passed: 100,
-    score_hazard: 95,
-    freezing_hazard: 90,
-    weather_shift: 90,
+    freezing_hazard: 96,
+    heat_hazard: 94,
+    weather_shift: 92,
+    score_hazard: 90,
     priority_notes: 88,
-    heat_hazard: 85,
-    sunset_pitch: 85,
+    sunset_pitch: 86,
+    behind_pace: 84,
     gear_pack: 80,
-    prime_opportunity: 78,
-    crew_sos: 75,
-    crew_pets: 72,
-    pre_trip_check: 70,
-    crew_size: 65,
+    prime_opportunity: 79,
+    pre_trip_check: 78,
+    crew_check: 76,
     camp_pitch: 60,
+    waypoint_checkin: 52,
     water_refill: 50,
     celestial_event: 40,
-    dead_weight: 30
+    dead_weight: 36,
+    trip_stats: 34,
+    journal_entry: 30
   };
   sugs.sort(function (a, b) {
     var pa = a.weight || RULE_PRIORITIES[a.rule] || 50;
@@ -3469,31 +3667,13 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-celestial', function () { dismissSuggestionId('celestial_event'); mountTripDialerWidget(slotEl, props); });
 
-  // crew_sos → open User Profile → Emergency Contact (same seam as the hero
-  // SOS chip's setup flow, _atOpenEmergencySetup in ActiveTripView).
-  wireById('tp-act-sos', function () {
-    dismissSuggestionId('crew_sos');
-    try {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) {
-          mountTripDialerWidget(slotEl, props);
-          return;
-        }
-      }
-    } catch (_) {}
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Profile');
-    }
-    mountTripDialerWidget(slotEl, props);
-  });
-  wireById('tp-dsm-sos', function () { dismissSuggestionId('crew_sos'); mountTripDialerWidget(slotEl, props); });
-
-  // Crew suggestions (crew_pets / crew_size) → open the Crew panel (the
-  // rail's canonical right-inspector seam; same mountPanel mechanism the
-  // crew_sos action uses). Each action dismisses only its OWN rule.
-  function openCrewPanel(rule) {
-    dismissSuggestionId(rule);
+  // crew_check → the merged Crew & SOS card. A solo-no-SOS gap opens
+  // Profile → Emergency (same seam as the hero SOS chip's setup flow,
+  // _atOpenEmergencySetup in ActiveTripView); any other combination opens the
+  // Crew panel (the rail's canonical right-inspector seam). One action, one
+  // dismissal, one rule.
+  function openCrewPanel() {
+    dismissSuggestionId('crew_check');
     try {
       if (typeof window !== 'undefined' && window.globalRightInspector &&
           typeof window.globalRightInspector.mountPanel === 'function') {
@@ -3505,10 +3685,28 @@ function mountTripDialerWidget(slotEl, props) {
     } catch (_) {}
     mountTripDialerWidget(slotEl, props);
   }
-  wireById('tp-act-pets', function () { openCrewPanel('crew_pets'); });
-  wireById('tp-dsm-pets', function () { dismissSuggestionId('crew_pets'); mountTripDialerWidget(slotEl, props); });
-  wireById('tp-act-crew-size', function () { openCrewPanel('crew_size'); });
-  wireById('tp-dsm-crew-size', function () { dismissSuggestionId('crew_size'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-act-crew', function () {
+    var contact = readEmergencyContact();
+    if (readCrewCount() === 1 && !(contact.name || contact.phone)) {
+      dismissSuggestionId('crew_check');
+      try {
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) {
+            mountTripDialerWidget(slotEl, props);
+            return;
+          }
+        }
+      } catch (_) {}
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Profile');
+      }
+      mountTripDialerWidget(slotEl, props);
+      return;
+    }
+    openCrewPanel();
+  });
+  wireById('tp-dsm-crew', function () { dismissSuggestionId('crew_check'); mountTripDialerWidget(slotEl, props); });
 
   function openTripDesigner() {
     if (typeof document !== 'undefined') {
@@ -3916,6 +4114,30 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-water', function () { dismissSuggestionId('water_refill'); mountTripDialerWidget(slotEl, props); });
 
+  // On-trail progress cards (audit 2026-09 D9). Check In opens the real
+  // Waypoint Check-In widget (the Map full panel is the fallback seam the
+  // What's-next button already used); Review Route opens the Map.
+  wireById('tp-act-checkin', function () {
+    dismissSuggestionId('waypoint_checkin');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('WaypointCheckIn');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dsm-checkin', function () { dismissSuggestionId('waypoint_checkin'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-act-behind-pace', function () {
+    dismissSuggestionId('behind_pace');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Map');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dsm-behind-pace', function () { dismissSuggestionId('behind_pace'); mountTripDialerWidget(slotEl, props); });
+
   wireById('tp-act-dead', function () {
     dismissSuggestionId('dead_weight');
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
@@ -3924,6 +4146,32 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-dead', function () { dismissSuggestionId('dead_weight'); mountTripDialerWidget(slotEl, props); });
+
+  // Wrap debrief set companions (audit 2026-09): trip_stats opens the Debrief
+  // surface (same seam as the What's-next summary), journal_entry opens the
+  // Journal tool. Each dismisses only its own rule.
+  wireById('tp-act-wrap-stats', function () {
+    dismissSuggestionId('trip_stats');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Debrief');
+    } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('summary');
+    }
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dsm-wrap-stats', function () { dismissSuggestionId('trip_stats'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-act-wrap-journal', function () {
+    dismissSuggestionId('journal_entry');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('journal', { tool: true });
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('JournalFull');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dsm-wrap-journal', function () { dismissSuggestionId('journal_entry'); mountTripDialerWidget(slotEl, props); });
 
   // Suggestion Carousel navigation (1-by-1 focused view)
   wireById('tp-sug-prev', function () {
@@ -4173,6 +4421,24 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dash-dsm-plugins', function () { dismissDashboardSuggestionId('plugins_discover'); mountTripDialerWidget(slotEl, props); });
+
+  // more_items (the capped-feed summary card) → Preferences, the surface where
+  // the remaining setup items live. Same seam as Manage Plugins.
+  wireById('tp-dash-act-more', function () {
+    dismissDashboardSuggestionId('more_items');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('preferences');
+      } else if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences');
+      } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('preferences');
+      }
+    } catch (_) {}
+    mountTripDialerWidget(slotEl, props);
+  });
+  wireById('tp-dash-dsm-more', function () { dismissDashboardSuggestionId('more_items'); mountTripDialerWidget(slotEl, props); });
 
   // api_key_missing Connect API Key → the Preferences API-keys section.
   wireById('tp-dash-act-apikey', function () {

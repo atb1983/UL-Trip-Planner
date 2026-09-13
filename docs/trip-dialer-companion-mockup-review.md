@@ -1,7 +1,7 @@
 # Trip Dialer Companion — Mockup vs Real-App Review
 
-**Review date:** 2026-08-25  
-**Mockup reviewed:** `proposal/trip_dialer_briefing_companion_mockup.html`  
+**Review date:** 2026-08-25 (mockup references removed 2026-09-13 — see the note below)  
+**Mockup reviewed:** `proposal/trip_dialer_briefing_companion_mockup.html` — **no longer in the repo**  
 **Real-app surfaces reviewed:**
 
 - `src/components/TripDialerCompanionCard.mjs`
@@ -11,6 +11,8 @@
 - `src/views/widgets/TripDialerWidget.mjs`
 - `src/views/widgets/TripDialerFullWidget.mjs`
 - related focused tests and panel wiring
+
+> **Note (2026-09-13):** the `proposal/` mockup files this review compares against were **deliberately deleted** as obsolete — they had drifted far enough from the shipped app that they were misleading as a contract. Read the mockup rows below as a historical record of a review that happened, not as a specification. The live contract for these surfaces is `docs/trip-guide-widget-spec.md`; the validation counts further down this file are also stale (the compact suite is now 450 assertions and the Full suite 167, up from the 374/48 recorded here).
 
 ## Executive verdict
 
