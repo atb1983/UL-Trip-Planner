@@ -238,15 +238,241 @@
     return stop;
   }
 
+  // ── One owner, two surfaces ──────────────────────────────────────────
+  // `viewOnly` selects the read-only place view below instead of the home-base
+  // editor. It is set by the Active Trip's My Location card (which names the
+  // trip's CURRENT waypoint, so the editor would describe a different place);
+  // every other caller keeps the editor it has always opened. Both ids are
+  // registered to this one object so the module stays the single owner and no
+  // second `window.*` panel global is introduced.
   var SetLocationPanel = {
-    mount: mount,
-    unmount: unmount,
-    refresh: mount,
-    getContent: function() {
+    mount: function(slotEl, props) {
+      if (props && props.viewOnly) return mountPlaceDetails(slotEl, props);
+      return mount(slotEl, props);
+    },
+    unmount: function(slotEl) {
+      // Either surface may have embedded the shared inline map modal — hand it
+      // back before clearing, then run the picker's own teardown (a no-op when
+      // the read-only view was showing).
+      unmountPlaceDetails(slotEl);
+      return unmount();
+    },
+    refresh: function(slotEl, props) { return SetLocationPanel.mount(slotEl, props); },
+    getContent: function(props) {
+      if (props && props.viewOnly) return _placeDetailsHtml(_resolvePlacePh(props));
       var home = _readHome();
       return _getContentHtml(home.lat !== null, home);
     }
   };
+
+  // ── Read-only place details ('place-details') ─────────────────────────
+  // Owner of the LOOK-AT-A-PLACE surface, as opposed to the set-home EDITOR
+  // above. The Active Trip's My Location card names the trip's CURRENT
+  // waypoint, so opening a "Set Home Location" editor from it was incoherent;
+  // the AT mount opens this instead.
+  //
+  // Nothing is fetched here: the widget that opened the panel already resolved
+  // the place, and it passes what it has. When it has nothing, the saved home
+  // + its wiki cache stand in, and the matching favourite supplies the photo,
+  // the extract and the notes the user wrote. Only blocks with real content
+  // render, and the extract appears ONCE (a favourite's description is itself
+  // seeded from the Wikipedia summary, so rendering both would duplicate it).
+  //
+  // Styling note: sibling AT inspector panels (MapFullWidget) paint with inline
+  // `style=` attributes rather than a panel stylesheet; this follows that
+  // convention instead of introducing a new CSS pipeline entry.
+  function _escPh(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /** http(s)-only image/link URLs — other schemes never reach src/href. */
+  function _safeUrlPh(u) {
+    var s = String(u == null ? '' : u).trim();
+    return /^https?:\/\//i.test(s) ? s : '';
+  }
+
+  /** Normalized name key — the same shape used to pair places across surfaces. */
+  function _nameKeyPh(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function _readPlacesPh() {
+    // The canonical store wins, but an EMPTY store falls through to the raw
+    // key rather than short-circuiting: the store can still be unhydrated when
+    // this panel opens, and a lookup that finds the saved place there is
+    // strictly better than showing nothing.
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore
+          && typeof window.appDataStore.getFavourites === 'function') {
+        var favs = window.appDataStore.getFavourites();
+        if (Array.isArray(favs) && favs.length) return favs;
+      }
+    } catch (_) { /* fall through to the raw key */ }
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_favourite_places');
+      if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) return p; }
+    } catch (_) { /* treat as none saved */ }
+    return [];
+  }
+
+  /** The saved favourite describing `name` — exact normalized match only. */
+  function _matchPlacePh(name) {
+    var key = _nameKeyPh(name);
+    if (!key) return null;
+    var places = _readPlacesPh();
+    for (var i = 0; i < places.length; i++) {
+      var p = places[i] || {};
+      if (_nameKeyPh(p.name || p.title) === key) return p;
+    }
+    return null;
+  }
+
+  /** The home card's cached wiki entry, when it describes this place. */
+  function _readCachedWikiPh(name) {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('user_location_info_cache');
+      if (!raw) return null;
+      var c = JSON.parse(raw);
+      if (c && _nameKeyPh(c.locationName) === _nameKeyPh(name)) return c;
+    } catch (_) { /* no cache is a valid state */ }
+    return null;
+  }
+
+  function _mapPluginOnPh() {
+    try {
+      if (typeof window.globalIsPluginEnabled === 'function') return window.globalIsPluginEnabled('map') !== false;
+    } catch (_) { /* assume on */ }
+    return true;
+  }
+
+  function _placeDetailsHtml(place) {
+    var CARD = 'background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px 12px;margin-bottom:10px;';
+    var K = 'font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-tertiary,#64748b);margin-bottom:5px;';
+    var V = 'font-size:12px;line-height:1.55;color:var(--text-secondary,#94a3b8);margin:0;';
+
+    if (!place.name) {
+      return '<div style="padding:16px;font-family:Inter,sans-serif;color:var(--text-secondary,#94a3b8);font-size:12px;">'
+        + _escPh(_t('placeDetails.empty', 'No location to show yet. Set a home base or start a trip with a route.'))
+        + '</div>';
+    }
+
+    var html = '<div style="padding:16px;font-family:Inter,sans-serif;">';
+
+    // Place name + coordinates (the two things every reader wants first).
+    html += '<div style="margin-bottom:12px;">'
+      + '<div style="font-family:Sora,sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + _escPh(place.name) + '</div>'
+      + (place.coordText ? '<div style="font-size:10px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:2px;">' + _escPh(place.coordText) + '</div>' : '')
+      + (place.category ? '<div style="display:inline-block;margin-top:6px;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.3);border-radius:999px;padding:2px 8px;">' + _escPh(place.category) + '</div>' : '')
+      + '</div>';
+
+    // Photo — present only when the place actually has one.
+    if (place.photo) {
+      html += '<img src="' + _escPh(place.photo) + '" alt="' + _escPh(place.photoAlt) + '" loading="lazy"'
+        + ' style="width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--border-mockup,rgba(255,255,255,0.06));margin-bottom:10px;display:block;"/>';
+    }
+
+    // Map — a read-only inline Leaflet preview (shared boot path), when the
+    // In-App Map plugin is on. Coordinates are already printed above, so a
+    // disabled plugin costs nothing but the picture.
+    if (place.hasCoords && place.mapEnabled) {
+      html += '<div id="pd-map" style="width:100%;height:150px;border-radius:10px;border:1px solid var(--border-mockup,rgba(255,255,255,0.06));background:#0b0f19;margin-bottom:10px;overflow:hidden;"></div>';
+    }
+
+    // Wikipedia — one extract, one link.
+    if (place.extract || place.wikipediaUrl) {
+      html += '<div style="' + CARD + '">'
+        + '<div style="' + K + '">' + _escPh(_t('placeDetails.wikipedia', 'Wikipedia')) + '</div>'
+        + (place.extract ? '<p style="' + V + '">' + _escPh(place.extract) + '</p>' : '')
+        + (place.wikipediaUrl ? '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:var(--accent,#06b6d4);text-decoration:none;">'
+            + _escPh(_t('placeDetails.openWikipedia', 'Read on Wikipedia')) + ' ↗</a>' : '')
+        + '</div>';
+    }
+
+    // Notes — the user's own words on the matching saved favourite.
+    if (place.notes) {
+      html += '<div style="' + CARD + '">'
+        + '<div style="' + K + '">' + _escPh(_t('placeDetails.notes', 'Notes')) + '</div>'
+        + '<p style="' + V + ';white-space:pre-wrap;">' + _escPh(place.notes) + '</p>'
+        + '</div>';
+    }
+    return html + '</div>';
+  }
+
+  /** Collect every field the read-only card can render, from props then storage. */
+  function _resolvePlacePh(props) {
+    props = props || {};
+    var home = _readHome();
+    var name = props.name || home.name || '';
+    var lat = (typeof props.lat === 'number') ? props.lat : home.lat;
+    var lon = (typeof props.lon === 'number') ? props.lon : home.lon;
+    var hasCoords = (typeof lat === 'number' && typeof lon === 'number');
+
+    var wiki = props.wiki || null;
+    if (!wiki || (!wiki.wikiSummary && !wiki.wikiThumbnail && !wiki.wikiUrl)) {
+      wiki = _readCachedWikiPh(name) || wiki || {};
+    }
+    var fav = _matchPlacePh(name) || {};
+
+    return {
+      name: name,
+      lat: hasCoords ? lat : null,
+      lon: hasCoords ? lon : null,
+      hasCoords: hasCoords,
+      coordText: hasCoords ? lat.toFixed(4) + ', ' + lon.toFixed(4) : '',
+      category: fav.category || '',
+      // The user's own photo wins over the Wikipedia thumbnail.
+      photo: _safeUrlPh(fav.image || fav.imgUrl) || _safeUrlPh(wiki.wikiThumbnail),
+      photoAlt: name,
+      // One extract only: a favourite's description is seeded FROM the
+      // Wikipedia summary, so preferring the live lookup and falling back to
+      // the stored copy avoids printing the same paragraph twice.
+      extract: String(wiki.wikiSummary || fav.description || '').trim(),
+      wikipediaUrl: _safeUrlPh(fav.wikipedia) || _safeUrlPh(wiki.wikiUrl),
+      notes: String(fav.notes || '').trim(),
+      mapEnabled: !!_mapPluginOnPh()
+    };
+  }
+
+  var _pdMapBound = null;
+
+  function _bootPlaceMapPh(slotEl, place) {
+    if (!slotEl || !place.hasCoords || !place.mapEnabled) return;
+    if (typeof window === 'undefined' || !window.mapLeaflet
+        || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
+    var container = slotEl.querySelector('#pd-map');
+    if (!container || !container.isConnected) return;
+    try {
+      var booted = window.mapLeaflet.bootInlineMap({
+        home: { lat: place.lat, lon: place.lon, name: place.name },
+        container: container,
+        cancelCheck: function () { return !container || !container.isConnected; }
+      });
+      if (booted) _pdMapBound = container;
+    } catch (_) { /* the preview is best-effort — coordinates are already shown */ }
+  }
+
+  function mountPlaceDetails(slotEl, props) {
+    if (!slotEl) return;
+    // A previously-embedded shared map modal must leave before this panel
+    // claims it (same handshake SetLocationPanel uses).
+    if (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.rescueMapModal === 'function') {
+      try { window.mapLeaflet.rescueMapModal(slotEl); } catch (_) {}
+    }
+    var place = _resolvePlacePh(props);
+    slotEl.innerHTML = _placeDetailsHtml(place);
+    _bootPlaceMapPh(slotEl, place);
+  }
+
+  function unmountPlaceDetails(slotEl) {
+    _pdMapBound = null;
+    if (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.rescueMapModal === 'function') {
+      try { window.mapLeaflet.rescueMapModal(slotEl); } catch (_) {}
+    }
+    if (slotEl) slotEl.innerHTML = '';
+  }
 
   if (typeof window !== 'undefined') {
     window.SetLocationPanel = SetLocationPanel;

@@ -2,10 +2,22 @@
  * MapWidget.mjs — dashboard location + mini-map preview.
  * ======================================================
  *
- * Shows the user's home location with a compact Leaflet map preview,
- * Wikipedia summary. The mini map is rendered via
+ * Shows a location with a compact Leaflet map preview and a Wikipedia
+ * summary. The mini map is rendered via
  * window.mapLeaflet.ensureLeaflet() and remains a visual preview; map
  * review and location editing are owned by the dedicated map/location panels.
+ *
+ * WHICH location (two mounts, one card):
+ *   • Dashboard / gallery preview → the user's saved home base.
+ *   • Active Trip (props.activeTripSummary) → the TRIP's current location, i.e.
+ *     the first route waypoint with no check-in, read through
+ *     window.atCurrentLocation() — the same pointer the AT hero band and the
+ *     Waypoint Check-In widget use. Falls back to the home base when the trip
+ *     carries no route geometry.
+ *
+ * The AT card deliberately does NOT write `user_location_info_cache`: that key
+ * is the home card's single-entry cache, and the AT pointer moves as the user
+ * checks in (WikiService already TTL-caches the lookup).
  *
  * Mount contract:
  *   window.mountMapWidget(slotEl, props) → fills slot.innerHTML
@@ -16,6 +28,7 @@
  */
 
 import { WikiService } from '/js/services/WikiService.mjs';
+import { resolveText } from '/js/i18n-bridge.mjs';
 
   'use strict';
 
@@ -31,11 +44,9 @@ import { WikiService } from '/js/services/WikiService.mjs';
     + '.dash-map-preview .leaflet-container{background:#0b0f19!important;font-family:inherit}'
     + '.dash-map-preview .leaflet-control-zoom{display:none}'
     + '.dash-map-preview .leaflet-popup{font-family:Inter,sans-serif;font-size:11px}'
-    // Bottom gradient veil so the name chip stays legible over any tile
-    + '.dash-map-veil{position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(to top,rgba(7,10,19,0.92),rgba(7,10,19,0));pointer-events:none;z-index:500}'
-    // Location chip pinned to the preview's bottom-left
-    + '.dash-map-preview-chip{position:absolute;left:10px;bottom:9px;z-index:600;display:inline-flex;align-items:center;gap:6px;max-width:70%;padding:4px 10px;border-radius:999px;background:rgba(7,10,19,0.72);border:1px solid rgba(255,255,255,0.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:Sora,sans-serif;font-weight:800;font-size:10.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.dash-map-preview-chip .dash-map-chip-dot{width:7px;height:7px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.9);flex-shrink:0}'
+    // (The map-overlay veil + name chip were removed: the chip re-rendered the
+    // place name directly above the card's own name line, so the same string
+    // appeared twice. The name lives once, in normal text flow, below.)
     // Map pin — glowing cyan dot with soft pulse
     + '.dash-map-pin{width:22px;height:22px;border-radius:50%;background:var(--accent,#06b6d4);border:3px solid #fff;box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7);display:flex;align-items:center;justify-content:center;font-size:9px;color:#06222b;font-weight:900;font-family:Sora,sans-serif;animation:dashMapPinPulse 2.2s ease-in-out infinite}'
     + '@keyframes dashMapPinPulse{0%,100%{box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7)}50%{box-shadow:0 0 0 9px rgba(6,182,212,0.06),0 2px 16px rgba(6,182,212,0.95)}}'
@@ -118,12 +129,10 @@ import { WikiService } from '/js/services/WikiService.mjs';
       + window.BaseWidget.container(
         h + miniPreview +
         '<div class="dash-map-root">' +
-          '<div class="dash-map-preview" id="dash-map-preview" role="img" aria-label="Map preview of your saved location">' +
-            '<div class="dash-map-veil" aria-hidden="true"></div>' +
-            '<span class="dash-map-preview-chip" aria-hidden="true">' +
-              '<span class="dash-map-chip-dot"></span>' +
-              '<span data-bind="map-name">--</span>' +
-            '</span>' +
+          // The :role="img" aria-label is written at render time with the real
+          // name + coordinates (see _renderPopulated) so assistive tech reads the
+          // place, not a static English string.
+          '<div class="dash-map-preview" id="dash-map-preview" role="img">' +
           '</div>' +
           '<div class="dash-map-loc" data-bind="map-name">--</div>' +
           '<div class="dash-map-coords" data-bind="map-coords">--</div>' +
@@ -144,6 +153,49 @@ import { WikiService } from '/js/services/WikiService.mjs';
   function _readHomeCoords() {
     if (typeof window === 'undefined' || !window.globalLocationStore) return null;
     try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
+  }
+
+  /**
+   * Coordinates of a route waypoint, tolerating both `lon` and `lng` spellings
+   * (saved routes and designer drafts have historically carried either).
+   * Returns null when the point has no usable pair.
+   */
+  function _wpCoords(wp) {
+    if (!wp) return null;
+    var lat = Number(wp.lat);
+    var lon = Number(typeof wp.lon === 'number' ? wp.lon : wp.lng);
+    if (!isFinite(lat) || !isFinite(lon)) return null;
+    return { lat: lat, lon: lon };
+  }
+
+  /**
+   * The trip's CURRENT location — the first route waypoint with no check-in,
+   * i.e. the SAME pointer `window.atCurrentLocation()` hands the Active Trip
+   * hero band and the Waypoint Check-In widget. This widget must never grow a
+   * second "where am I" model.
+   *
+   * When every waypoint is checked in the pointer is null, so the last
+   * waypoint stands in as where the trip finished. Returns null when the trip
+   * carries no route geometry — the caller then keeps the home base.
+   */
+  function _readActiveLocation() {
+    if (typeof window === 'undefined' || typeof window.atCurrentLocation !== 'function') return null;
+    var draft = null;
+    try {
+      if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
+    } catch (_) { draft = null; }
+    var info = null;
+    try { info = window.atCurrentLocation(draft); } catch (_) { return null; }
+    if (!info) return null;
+    var wp = info.current;
+    if (!wp && info.complete && Array.isArray(info.waypoints)) {
+      for (var i = info.waypoints.length - 1; i >= 0; i--) {
+        if (_wpCoords(info.waypoints[i])) { wp = info.waypoints[i]; break; }
+      }
+    }
+    var c = _wpCoords(wp);
+    if (!c) return null;
+    return { name: (wp && wp.name) ? String(wp.name) : '', lat: c.lat, lon: c.lon };
   }
 
   function _readCache() {
@@ -183,7 +235,12 @@ import { WikiService } from '/js/services/WikiService.mjs';
   // failed fetch rejected the whole Promise.all, blanking the summary). The
   // card now performs exactly one keyless lookup; `unsplashImage` stays in
   // the cache shape for back-compat with previously written entries.
-  function _fetchLocationData(locationName) {
+  // `persist` is false for the Active Trip card: `user_location_info_cache` is
+  // the single-entry HOME card cache, and an AT card tracks a checkpoint that
+  // changes as the user checks in. Letting it write would evict the home entry
+  // on every AT mount (and the dashboard would then evict the AT one back) —
+  // WikiService already TTL-caches the lookup, so skipping the write is free.
+  function _fetchLocationData(locationName, persist) {
     if (!locationName) return Promise.resolve(null);
     return _fetchWikipedia(locationName).then(function (wiki) {
       wiki = wiki || {};
@@ -195,7 +252,7 @@ import { WikiService } from '/js/services/WikiService.mjs';
         unsplashImage: '',
         fetchedAt: Date.now()
       };
-      _writeCache(cacheData);
+      if (persist !== false) _writeCache(cacheData);
       return cacheData;
     });
   }
@@ -262,15 +319,15 @@ import { WikiService } from '/js/services/WikiService.mjs';
     for (var i = 0; i < els.length; i++) { els[i].textContent = String(val == null ? '' : val); }
   }
 
-  function _renderPopulated(slotEl, name, lat, lon, cache, loading, error) {
+  function _renderPopulated(slotEl, name, lat, lon, cache, loading, error, isActive) {
     slotEl.innerHTML = POPULATED_TEMPLATE;
     setText(slotEl, 'map-name', name);
     // Guard: a name-only home can carry null coords — show the name, never
     // crash on lat.toFixed (lat is null).
-    setText(slotEl, 'map-coords',
-      (typeof lat === 'number' && typeof lon === 'number')
-        ? lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°'
-        : '');
+    var coordTxt = (typeof lat === 'number' && typeof lon === 'number')
+      ? lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°'
+      : '';
+    setText(slotEl, 'map-coords', coordTxt);
 
     var summaryEl = slotEl.querySelector('[data-bind="map-summary"]');
     if (summaryEl) {
@@ -288,16 +345,39 @@ import { WikiService } from '/js/services/WikiService.mjs';
     }
 
     var previewEl = slotEl.querySelector('#dash-map-preview');
-    if (previewEl && !loading) _bootMiniMap(previewEl, lat, lon, name);
+    if (previewEl) {
+      // role="img": the aria-label is the only place the place name and
+      // coordinates reach assistive tech, so it carries the live values. The
+      // prefix differs on the Active Trip (it describes the trip's current
+      // location, not a saved home base).
+      if (typeof previewEl.setAttribute === 'function') {
+        var prefix = isActive
+          ? _wtext('widget.map.previewAriaActive', 'Map preview of the current trip location')
+          : _wtext('widget.map.previewAria', 'Map preview of your saved location');
+        previewEl.setAttribute('aria-label',
+          coordTxt ? prefix + ': ' + name + ' — ' + coordTxt : prefix + ': ' + name);
+      }
+      if (!loading) _bootMiniMap(previewEl, lat, lon, name);
+    }
 
     // User request: tapping the map widget (populated state) opens the
     // set-home / set-location right panel — same surface as the topbar
     // location chip and the empty-state Set Location CTA. A delegated
     // listener on the widget root keeps it working across re-renders
     // (re-mount rewrites innerHTML).
+    // What the card currently shows, so the click handler opens the matching
+    // panel (trip place vs home base) without re-deriving anything, and can
+    // hand the panel the Wikipedia data this card already resolved.
+    slotEl._dashMapPlace = { name: name, lat: lat, lon: lon, active: isActive === true };
+    slotEl._dashMapWiki = cache || null;
+
     slotEl.setAttribute('role', 'button');
     slotEl.setAttribute('tabindex', '0');
-    slotEl.setAttribute('aria-label', 'Set home base location');
+    // The accessible name must describe what the card opens — a live trip opens
+    // the place, not the home-base editor.
+    slotEl.setAttribute('aria-label', isActive
+      ? _wtext('widget.map.openPlaceAria', 'Open details for the current trip location')
+      : 'Set home base location');
     slotEl.classList.add('dash-map-widget--clickable');
     if (!slotEl._dashMapOpenHomeWired) {
       slotEl._dashMapOpenHomeWired = true;
@@ -305,12 +385,12 @@ import { WikiService } from '/js/services/WikiService.mjs';
         // Ignore clicks on interactive children (mini-map leaflet, links).
         var t = e.target;
         if (t && t.closest && t.closest('a, button, .leaflet-container')) return;
-        _openSetHome();
+        _openPlacePanel(slotEl);
       });
       slotEl.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          _openSetHome();
+          _openPlacePanel(slotEl);
         }
       });
     }
@@ -327,25 +407,39 @@ import { WikiService } from '/js/services/WikiService.mjs';
     } catch (_) { /* best-effort */ }
   }
 
+  /**
+   * Open the right panel for whatever this card is currently showing.
+   *
+   * Active Trip → the read-only `place-details` panel: the card names the
+   * TRIP's current waypoint, so the "Set Home Location" editor would be
+   * describing (and letting the user overwrite) a different place entirely.
+   * The place this card already resolved travels with the call, so the panel
+   * never re-fetches what is already on screen.
+   *
+   * Everywhere else → the home-base editor, unchanged.
+   */
+  function _openPlacePanel(slotEl) {
+    var place = (slotEl && slotEl._dashMapPlace) || null;
+    if (!place || !place.active) { _openSetHome(); return; }
+    try {
+      if (typeof window === 'undefined' || !window.globalRightInspector ||
+          typeof window.globalRightInspector.mountPanel !== 'function') return;
+      window.globalRightInspector.mountPanel('place-details', {
+        viewOnly: true,
+        name: place.name,
+        lat: place.lat,
+        lon: place.lon,
+        wiki: (slotEl && slotEl._dashMapWiki) || null
+      }, { push: true });
+    } catch (_) { /* best-effort — the card stays a usable preview */ }
+  }
+
   // Dynamic i18n (data-i18n only covers static markup): resolve the same flat
   // dict the shell walker uses, so runtime status text is translated too (F13).
+  // Delegates to the ONE shared resolver in js/i18n-bridge.mjs, which reads
+  // the app's persisted locale (localStorage.td_locale).
   function _wtext(key, fallback) {
-    // The canonical translator first (the shell's globalT, which every other
-    // runtime string in this widget family resolves through), then the flat
-    // dict directly — the fallback that keeps runtime status text translated
-    // when globalT is absent or hasn't loaded the key yet.
-    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      try {
-        var viaGlobal = window.globalT(key);
-        if (viaGlobal && viaGlobal !== key) return viaGlobal;
-      } catch (_) { /* fall through to the dict */ }
-    }
-    if (typeof window === 'undefined' || !window.i18nDict) return fallback;
-    try {
-      var locale = window.__shellLocale || 'en';
-      var entry = window.i18nDict[key];
-      return (entry && (entry[locale] || entry.en)) || fallback;
-    } catch (_) { return fallback; }
+    return resolveText(key, fallback);
   }
 
   // ── Mount ────────────────────────────────────────────────────
@@ -354,10 +448,20 @@ import { WikiService } from '/js/services/WikiService.mjs';
     props = props || {};
     if (!slotEl) return;
 
-    var home = _readHomeCoords();
-    var coords = (home && typeof home.lat === 'number' && typeof home.lon === 'number')
-      ? { lat: home.lat, lon: home.lon } : null;
-    var name = home ? (home.name || '') : '';
+    // Where am I? On the Active Trip this card tracks the trip's check-in
+    // pointer (the SAME one the AT hero band names) — the home base is where
+    // the user lives, not where the trip is, and showing it on a live trip is
+    // simply wrong. The AT entry point flags its mounts with activeTripSummary
+    // (the same signal JournalWidget uses); a dashboard/gallery mount keeps the
+    // home base, and a trip with no route geometry falls back to it too.
+    var source = (props.activeTripSummary === true) ? _readActiveLocation() : null;
+    var usingActive = !!source;
+    var home = usingActive ? null : _readHomeCoords();
+    var coords = usingActive
+      ? { lat: source.lat, lon: source.lon }
+      : ((home && typeof home.lat === 'number' && typeof home.lon === 'number')
+        ? { lat: home.lat, lon: home.lon } : null);
+    var name = usingActive ? (source.name || '') : (home ? (home.name || '') : '');
 
     if (!coords || !name) {
       slotEl.innerHTML = EMPTY_TEMPLATE;
@@ -384,25 +488,26 @@ import { WikiService } from '/js/services/WikiService.mjs';
 
     var lat = coords.lat;
     var lon = coords.lon;
-    var cache = _readCache();
+    var cache = usingActive ? null : _readCache();
     var needsFetch = !cache || cache.locationName !== name;
 
-    _renderPopulated(slotEl, name, lat, lon, cache, needsFetch && !cache, null);
+    _renderPopulated(slotEl, name, lat, lon, cache, needsFetch && !cache, null, usingActive);
 
     if (needsFetch) {
       if (!slotEl._dashMapFetchId) slotEl._dashMapFetchId = 0;
       var thisFetch = ++slotEl._dashMapFetchId;
 
-      _fetchLocationData(name)
+      _fetchLocationData(name, !usingActive)
         .then(function (freshCache) {
           if (!slotEl || !slotEl.parentNode) return;
           if (slotEl._dashMapFetchId !== thisFetch) return;
-          _renderPopulated(slotEl, name, lat, lon, freshCache, false, null);
+          slotEl._dashMapWiki = freshCache;
+          _renderPopulated(slotEl, name, lat, lon, freshCache, false, null, usingActive);
         })
         .catch(function () {
           if (!slotEl || !slotEl.parentNode) return;
           if (slotEl._dashMapFetchId !== thisFetch) return;
-          _renderPopulated(slotEl, name, lat, lon, cache, false, _wtext('widget.map.locationError', 'Could not load location info.'));
+          _renderPopulated(slotEl, name, lat, lon, cache, false, _wtext('widget.map.locationError', 'Could not load location info.'), usingActive);
         });
     }
   }

@@ -121,8 +121,16 @@ const mapCardSrc = fs.readFileSync(path.join(VIEW_DIR, '../components/TripMapPre
 // date that drifts into the past (2026-08-14 fixtures predate the guard).
 const FUTURE_START = new Date(Date.now() + 90 * 86400000).toISOString();
 
+// The shared runtime string resolver (js/i18n-bridge.mjs). In production both
+// consumers get it from an import — the card from index-shell's module block,
+// misc-utils from the designer's own ESM graph. The card is evaluated here as
+// raw source (stripEsm), so its binding is provided by running the REAL bridge
+// source in the same sandbox first (the designer bundle wires its own).
+const i18nBridgeSrc = stripEsm(fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-bridge.mjs'), 'utf8'));
+
 /** Run the shared map-card module then the designer in the sandbox. */
 function runDesigner(sb) {
+  vm.runInContext(i18nBridgeSrc, sb.sandbox, { filename: 'i18n-bridge.mjs' });
   vm.runInContext(stripEsm(mapCardSrc), sb.sandbox);
   vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 }
@@ -10729,6 +10737,44 @@ async function runTests() {
       'envelope re-anchor: peak wind from the remaining route (got ' + reanchored.wind + ')');
     t.assert(w.tdTripEnvelopeRemaining(geoEnv, []).dropped === undefined,
       'envelope re-anchor: no geo check-ins → envelope untouched (never re-anchor on a guess)');
+  });
+
+  // Regression: every PRODUCTION host mounts this view without a `locale`
+  // prop (DashboardView, the panels, _shared-panel, the auto-mount fallback).
+  // `props.locale || 'en'` therefore pinned the whole designer — its template
+  // pass and every dynamic `__tripDesignerLocale` reader — to English, making
+  // the Spanish branches unreachable. The persisted locale is the real source.
+  await tester.group('designer locale falls back to the persisted td_locale', (t) => {
+    const sb = buildSandbox({
+      overrides: {
+        i18nDict: {
+          'designer.insp.map.setOrigin': { en: 'Set an origin to pin the map', es: 'Fija un punto de inicio para anclar el mapa' }
+        }
+      }
+    });
+    runDesigner(sb);
+    sb.sandbox.window.localStorage.setItem('td_locale', 'es');
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas); // no locale prop
+    t.assert(sb.sandbox.window.__tripDesignerLocale === 'es',
+      'a mount with no locale prop adopts the persisted locale (got '
+        + sb.sandbox.window.__tripDesignerLocale + ')');
+    t.assert(sb.sandbox.tdResolveBadgeText('designer.insp.map.setOrigin', 'EN')
+        === 'Fija un punto de inicio para anclar el mapa',
+      'designer strings resolve ES from the persisted locale');
+
+    // An explicit prop still wins (the tests and any embedding host).
+    const sb2 = buildSandbox({
+      overrides: {
+        i18nDict: {
+          'designer.insp.map.setOrigin': { en: 'Set an origin to pin the map', es: 'Fija un punto de inicio para anclar el mapa' }
+        }
+      }
+    });
+    runDesigner(sb2);
+    sb2.sandbox.window.localStorage.setItem('td_locale', 'en');
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas, { locale: 'es' });
+    t.assert(sb2.sandbox.window.__tripDesignerLocale === 'es',
+      'an explicit locale prop still overrides the persisted one');
   });
 
   return tester.report();

@@ -60,6 +60,12 @@ const vm = require('vm');
 const path = require('path');
 
 const MODULE_SRC = fs.readFileSync(__dirname + '/TripMapPreviewCard.mjs', 'utf8');
+// The card resolves its dynamic strings through the host-provided `resolveText`
+// (js/i18n-bridge.mjs, imported by index-shell's module block in the app).
+// Evaluate that SAME module source in the sandbox so these tests exercise the
+// shipping resolver rather than a stub.
+const BRIDGE_SRC = fs.readFileSync(__dirname + '/../../js/i18n-bridge.mjs', 'utf8')
+  .replace(/^\s*export\s+/gm, '');
 
 // ─── Minimal DOM mock for the card tree ─────────────────────────────────────
 
@@ -160,6 +166,7 @@ function runModule(windowOverrides) {
     console: console,
   };
   vm.createContext(sandbox);
+  vm.runInContext(BRIDGE_SRC, sandbox, { filename: 'i18n-bridge.mjs' });
   vm.runInContext(MODULE_SRC, sandbox);
   return { sandbox, win };
 }

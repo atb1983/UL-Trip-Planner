@@ -33,6 +33,11 @@
  * returns the raw key), same setAttribute-based attr resolution
  * (works for HTML and SVG uniformly), same flat-key dict contract.
  *
+ * Sibling exports: `tdGetLocale()` (the persisted locale) and
+ * `resolveText()` (the single runtime string resolver) live here too, so
+ * every consumer shares one implementation instead of copying the
+ * `globalT → flat dict → locale` chain into its own module.
+ *
  * Cross-realm contract: callers pass the `doc` to walk; the returned
  * walker is stateless. `Document`-typed only — no support for
  * `DocumentFragment` or shadow root, since the bridge is intended
@@ -140,6 +145,89 @@ export function applyI18nBridge(doc, dict, locale) {
       el.textContent = v;
     }
   });
+}
+
+/**
+ * The app's CURRENT interface locale: `'en' | 'es'`, read from the one place
+ * every locale writer persists it (`localStorage.td_locale`).
+ *
+ * Owners of that key: the language panel (`src/panels/LanguagePanel.mjs`),
+ * the preferences panel + onboarding/language toggles in the included HTML,
+ * and `userPreferencesStore.setLocale()`. The shell's own locale reader
+ * (`tdGetLocale()` in `src/views/index-shell.html`, which `window.globalT`
+ * closes over) reads the exact same key — this export is that reader, shared
+ * with the widget/panel/shell modules that used to carry their own copy.
+ *
+ * Historical trap this replaces: several resolvers selected the language from
+ * `window.__shellLocale` / `window.i18nCurrentLocale` (never written anywhere
+ * — the Spanish branch was dead) or from `window.__tripDesignerLocale`
+ * (written only while the Trip Designer is mounted, so every shell/widget
+ * surface fell back to English until the user happened to open the designer).
+ *
+ * @returns {'en'|'es'} persisted locale, or `'en'` when unavailable.
+ */
+export function tdGetLocale() {
+  try {
+    const ls = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage
+      : (typeof localStorage !== 'undefined' ? localStorage : null);
+    const saved = ls && ls.getItem('td_locale');
+    if (saved === 'es' || saved === 'en') return saved;
+  } catch (_) { /* private mode / storage disabled */ }
+  return 'en';
+}
+
+/**
+ * Resolve one flat-key string for the current locale — the SINGLE runtime
+ * resolver for dynamically built text (status lines, aria-labels, toasts).
+ *
+ * Resolution order:
+ *   1. `window.globalT` — the shell's canonical translator (bridge dict ×
+ *      the persisted locale). Used when it returns a real string.
+ *   2. `window.i18nDict[key]` — the key-first runtime dict (`{en, es}`),
+ *      indexed with `tdGetLocale()`.
+ *   3. `fallback` — the caller's English literal.
+ *
+ * `{name}` placeholders in the resolved string (or in the fallback) are
+ * interpolated from `vars`.
+ *
+ * @param {string} key      — flat dotted key, e.g. 'widget.map.locationError'.
+ * @param {string} [fallback] — English string used when the key is absent.
+ * @param {Object} [vars]   — `{ name: value }` placeholder values.
+ * @returns {string}
+ */
+export function resolveText(key, fallback, vars) {
+  let out = (fallback != null) ? fallback : key;
+  try {
+    if (typeof window !== 'undefined') {
+      let resolved = false;
+      if (typeof window.globalT === 'function') {
+        const viaGlobal = window.globalT(key);
+        if (typeof viaGlobal === 'string' && viaGlobal && viaGlobal !== key) {
+          out = viaGlobal;
+          resolved = true;
+        }
+      }
+      if (!resolved) {
+        const entry = window.i18nDict && window.i18nDict[key];
+        if (entry && typeof entry === 'object') {
+          const localized = entry[tdGetLocale()];
+          if (typeof localized === 'string' && localized) out = localized;
+          else if (typeof entry.en === 'string' && entry.en) out = entry.en;
+        } else if (typeof entry === 'string' && entry) {
+          out = entry;
+        }
+      }
+    }
+  } catch (_) { /* fall back to the English literal */ }
+  if (vars && typeof out === 'string') {
+    for (const vk in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, vk)) {
+        out = out.split('{' + vk + '}').join(String(vars[vk]));
+      }
+    }
+  }
+  return out;
 }
 
 export { lookupKey };

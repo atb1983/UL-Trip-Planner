@@ -2,6 +2,7 @@
  * Decomposed from TripDesignerView.mjs. Helpers imported first so their
  * globalThis functions exist before ./state.mjs initializers run.
  */
+import { tdGetLocale } from '../../i18n-bridge.mjs';
 import './presets.mjs';
 import './gate.mjs';
 import './layout.mjs';
@@ -95,7 +96,15 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   // the helper module isn't loaded yet in a partial bootstrap state.
   try { window.globalClearShellHeader(); } catch (_) { /* best-effort */ }
 
-  const locale = props.locale || 'en';
+  // Locale for the designer's private globals (`__tripDesignerLocale`, read by
+  // tdResolveBadgeText / tdI18nText / tdEnvDayLabel / the clock formatters) and
+  // for the template-wide tdApplyI18n pass below. Hosts mount this view WITHOUT a
+  // `locale` prop — every production call site passes either nothing or an
+  // unrelated prop — so `props.locale || 'en'` pinned every designer string to
+  // English and made the Spanish branches unreachable. The persisted locale
+  // (localStorage.td_locale, written by the language switcher) is the real
+  // source; an explicit prop still wins for hosts that want to force one.
+  const locale = props.locale || tdGetLocale();
   // Store locale for tdResolveBadgeText + tdDurationLabel lookups.
   if (typeof window !== 'undefined') {
     window.__tripDesignerLocale = locale;

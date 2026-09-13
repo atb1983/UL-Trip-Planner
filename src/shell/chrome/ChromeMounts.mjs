@@ -61,26 +61,17 @@ function _isCoordLikeName(name) {
   return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
 }
 
-/** Shell-locale string lookup (module-scope twin of the t() helper used
- *  inside the setup-card renderer, which lives in a different scope).
- *  Prefers the shell bridge (window.globalT → TD_ATTR_BRIDGE_DICT, where
- *  the shell.* keys live) and falls back to window.i18nDict. */
+/** Shell-locale string lookup. Delegates to the ONE shared resolver
+ *  (js/i18n-bridge.mjs, imported by the host module block): the globalT
+ *  bridge (where the shell.* keys live) → the runtime dict → the English
+ *  literal, all against the app's persisted locale (localStorage.td_locale).
+ *
+ * The previous body resolved the dict's locale from `__tripDesignerLocale` /
+ * `globalUserPreferencesStore` — neither is set outside the Trip Designer, so
+ * every shell string fell back to its English literal until the user opened
+ * the designer at least once. */
 function _topbarT(key, enVal) {
-  if (typeof window === 'undefined') return enVal;
-  try {
-    if (typeof window.globalT === 'function') {
-      var bridged = window.globalT(key);
-      if (bridged) return bridged;
-    }
-    var dict = window.i18nDict;
-    if (dict && dict[key]) {
-      var locale = window.__tripDesignerLocale
-        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
-        || 'en';
-      return dict[key][locale] || dict[key].en || enVal;
-    }
-  } catch (_) { /* best-effort */ }
-  return enVal;
+  return resolveText(key, enVal);
 }
 
 /**
@@ -797,18 +788,6 @@ if (typeof window !== 'undefined') {
   const showNoLocationTask = showNoLocation && _isSetupPluginEnabled('geolocation');
   const showApiKeyTask = showApiKey && _isSetupPluginEnabled('weather');
 
-  let locale = 'en';
-  if (typeof window !== 'undefined') {
-    locale = window.__tripDesignerLocale || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale()) || 'en';
-  }
-
-  const t = function (key, enVal) {
-    if (window.i18nDict && window.i18nDict[key]) {
-      return window.i18nDict[key][locale] || window.i18nDict[key].en || enVal;
-    }
-    return enVal;
-  };
-
   // Dismissals are PERMANENT per account (user decision): a dismissed
   // reminder must never resurface, even when the underlying condition
   // temporarily "resolves" — e.g. the user disables and re-enables the
@@ -828,17 +807,14 @@ if (typeof window !== 'undefined') {
         return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
       });
     };
+    // Both locales travel with the call (the setup.card.* copy is authored
+    // inline, not in the dict), so the shared resolver takes the locale-picked
+    // literal as its fallback and still prefers the bridge dict when the key
+    // resolves there. Locale comes from the app's persisted key — the old
+    // chain used `__tripDesignerLocale` / `globalUserPreferencesStore`, both
+    // unset on a plain dashboard boot, so the esValue literals were dead.
     const setupT = function (key, enValue, esValue) {
-      try {
-        if (typeof window.globalT === 'function') {
-          const localized = window.globalT(key);
-          if (localized && localized !== key) return localized;
-        }
-      } catch (_) {}
-      const locale = window.__tripDesignerLocale
-        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale && window.globalUserPreferencesStore.getLocale())
-        || 'en';
-      return locale === 'es' ? esValue : enValue;
+      return resolveText(key, tdGetLocale() === 'es' ? esValue : enValue);
     };
     const taskCandidates = [];
     if (showNoLocationTask) {
@@ -1240,17 +1216,7 @@ function _netStatusT(raw) {
       if (v && v !== key) return v;
     }
   } catch (_) { /* best-effort */ }
-  try {
-    var dict = window.i18nDict;
-    if (dict && dict[key]) {
-      var locale = window.__tripDesignerLocale
-        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
-        || 'en';
-      var r = dict[key][locale] || dict[key].en;
-      if (r) return r;
-    }
-  } catch (_) { /* best-effort */ }
-  return raw;
+  return resolveText(key, raw);
 }
 
 /**
@@ -2212,12 +2178,10 @@ function globalMountFooter(container) {
     } catch (_) { /* best-effort */ }
   };
   const _footerClockLocale = function () {
-    try {
-      var loc = window.__tripDesignerLocale
-        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
-        || 'en';
-      return loc === 'es' ? 'es-ES' : 'en-US';
-    } catch (_) { return 'en-US'; }
+    // BCP-47 tag for the app's persisted locale, so the footer clock's
+    // weekday/month abbreviations follow the UI language (see
+    // js/i18n-bridge.mjs::tdGetLocale).
+    return tdGetLocale() === 'es' ? 'es-ES' : 'en-US';
   };
   const _footerClockParts = function (d) {
     try {

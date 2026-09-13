@@ -88,7 +88,14 @@ const mountShellSrc  = fs.readFileSync(path.join(SHELL_DIR, 'globalMountShell.mj
 // then InspectorSlot (unchanged), then ChromeMounts (registers 'topbar' +
 // 'footer' mount functions), then globalMountShell (defines globalMountShell,
 // called by bootstrap).
+// The included chrome modules (ChromeMounts, RailMounts) resolve their runtime
+// strings through `resolveText` + `tdGetLocale`, imported by the real
+// index-shell module block from js/i18n-bridge.mjs. The sandbox has no import
+// graph, so evaluate that SAME source first — the chrome then calls the
+// shipping resolver (and the locale it reads is localStorage.td_locale).
+const i18nBridgeSrc = stripEsm(fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-bridge.mjs'), 'utf8'));
 const combined =
+  i18nBridgeSrc + '\n' +
   stripEsm(bridgeSrc) + '\n' +
   stripEsm(registrySrc) + '\n' +
   stripEsm(shellModeSrc) + '\n' +

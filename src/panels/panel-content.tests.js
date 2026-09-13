@@ -2190,6 +2190,70 @@ async function runTests() {
       'identical layout restores from overlapping boot paths do not schedule a dashboard re-arrange (only real changes remount the grid)');
   });
 
+  // ─── Read-only place panel ('place-details') ────────────────────────
+  // Opened by the Active Trip's My Location card: the card names the trip's
+  // CURRENT waypoint, so the home-base editor would describe (and let the
+  // user overwrite) a different place. This panel renders what the product
+  // actually has for a place — map, coordinates and, only when they exist,
+  // its photo, Wikipedia entry and the notes saved on the matching favourite.
+  await tester.group('PlaceDetailsPanel renders only the blocks a place has', (t) => {
+    const favs = [{
+      name: 'Whitney Portal', lat: 36.59, lon: -118.24, category: 'Trailhead',
+      image: 'https://example.test/whitney.jpg',
+      notes: 'Water is seasonal — cache before the switchbacks.',
+      description: 'Mount Whitney is the highest summit in the contiguous United States.',
+      wikipedia: 'https://en.wikipedia.org/wiki/Mount_Whitney'
+    }];
+    const storage = {
+      getItem: (key) => (key === 'td_favourite_places' ? JSON.stringify(favs) : null),
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage }, ['../components/SetLocationPicker.mjs']);
+    // One owner, two surfaces: the read-only view is the SAME panel object
+    // selected by the `viewOnly` prop, so no second window global is added.
+    t.assert(!win.PlaceDetailsPanel && !!win.SetLocationPanel,
+      'the read-only view reuses SetLocationPanel (no new window global)');
+
+    const html = win.SetLocationPanel.getContent({ viewOnly: true, name: 'Whitney Portal', lat: 36.59, lon: -118.24 });
+    t.assert(html.indexOf('https://example.test/whitney.jpg') !== -1, 'renders the favourite photo');
+    t.assert(html.indexOf('highest summit in the contiguous United States') !== -1, 'renders the Wikipedia extract');
+    t.assert(html.indexOf('https://en.wikipedia.org/wiki/Mount_Whitney') !== -1, 'renders the Wikipedia link');
+    t.assert(html.indexOf('Water is seasonal') !== -1, "renders the favourite's notes");
+    t.assert(html.indexOf('Trailhead') !== -1, 'renders the favourite category');
+    t.assert(/target="_blank" rel="noopener noreferrer"/.test(html), 'the external link is rel-safe');
+    // A favourite's description is SEEDED from the Wikipedia summary, so the
+    // extract must be printed once — never as both "Wikipedia" and "About".
+    t.assert((html.match(/highest summit in the contiguous United States/g) || []).length === 1,
+      'the extract appears exactly once');
+    t.assert((html.match(/36\.5900, -118\.2400/g) || []).length === 1,
+      'the coordinate pair renders once');
+  });
+
+  await tester.group('PlaceDetailsPanel omits absent blocks and rejects non-http URLs', (t) => {
+    const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage }, ['../components/SetLocationPicker.mjs']);
+
+    const bare = win.SetLocationPanel.getContent({ viewOnly: true, name: 'Camp', lat: 36.5, lon: -118.2 });
+    t.assert(bare.indexOf('Camp') !== -1 && bare.indexOf('36.5000, -118.2000') !== -1,
+      'name + coordinates render without either plugin or a saved favourite');
+    t.assert(bare.indexOf('<img') === -1, 'no photo block without a photo');
+    t.assert(bare.indexOf('Notes') === -1, 'no notes block without notes');
+
+    const evil = win.SetLocationPanel.getContent({
+      viewOnly: true, name: 'Camp', lat: 36.5, lon: -118.2,
+      wiki: { wikiSummary: 'x', wikiThumbnail: 'javascript:alert(1)', wikiUrl: 'data:text/html,<script>alert(1)</script>' }
+    });
+    t.assert(evil.indexOf('javascript:') === -1 && evil.indexOf('data:text/html') === -1,
+      'non-http(s) photo and link URLs never reach src/href');
+
+    t.assert(/No location to show yet/.test(win.SetLocationPanel.getContent({ viewOnly: true })),
+      'empty state when there is nothing to describe');
+    // The editor must NOT be reachable through the read-only flag.
+    t.assert(win.SetLocationPanel.getContent({}).indexOf('No location to show yet') === -1,
+      'without viewOnly the same object still renders the editor');
+  });
+
   // ─── Set Location map-plugin gate regression ────────────────────────
   // The canonical SetLocationPicker component owns the map control gate;
   // SetLocationPanel delegates getContent to it (preloaded in the sandbox).

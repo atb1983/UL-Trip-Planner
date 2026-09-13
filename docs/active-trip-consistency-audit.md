@@ -283,3 +283,81 @@ npm run check:mirror-pairs && npm run audit:widget-plugins && npm run audit:gas-
 npm run audit:console && npm run audit:map-entrypoint && npm run audit:localstorage-namespace
 script -q /dev/null node scripts/ai-validate.mjs src/views/widgets   # focused validator
 ```
+
+---
+
+## My Location card on the Active Trip (2026-09-13)
+
+### How the card gets mounted (recorded because it is not obvious)
+
+The AT canvas declares `<div id="slot-map-at" data-widget="Map">` (`ActiveTripView.mjs:1323`) and all
+three AT profiles list `'Map'` (`:9338`, `:9349`, `:9366`). **Nothing registers a widget named
+`Map`.** `WidgetRegistry._resolveMount` (`WidgetRegistry.mjs:270`) therefore falls through to its
+`window['mount' + name + 'Widget']` convention and resolves `window.mountMapWidget` — the *dashboard*
+My Location card (`MapWidget.mjs`). The same name reaches `DashboardView.mjs:1518` `PANEL_MAP`, which
+maps both `'Map'` and `'DashboardMap'` to the `'map'` panel.
+
+That fallback is load-bearing: the card renders on the AT through a name that appears in no
+registration list, so renaming either side silently empties the slot.
+
+### The card showed the wrong place
+
+It read `globalLocationStore.getHomeLocationFlat()` unconditionally, so a live trip displayed the
+user's **home address** under a card titled My Location. It now reads the trip's current location
+through `window.atCurrentLocation()` — the *same* first-unchecked-waypoint pointer the AT hero band
+(`atHydrateCurrentLoc`), the Waypoint Check-In widget and the weather envelope all use. There is no
+second "where am I" model. Fallbacks, in order: the current waypoint → the last waypoint once every
+check-in exists → the home base when the trip carries no route geometry.
+
+The AT entry point signals itself with `props.activeTripSummary` (the same flag `JournalWidget.mjs:925`
+uses); a dashboard or gallery mount keeps the home base.
+
+One consequence worth knowing: `user_location_info_cache` is a **single-entry** cache owned by the
+home card. An AT mount used to write it too, so the two surfaces evicted each other's Wikipedia entry
+on every mount. The AT card no longer writes it (`_fetchLocationData(name, persist)`);
+`WikiService`'s own 24h TTL cache already covers the repeated lookup.
+
+### Repeated data removed
+
+The populated card rendered the place name **twice**: once inside the `aria-hidden` chip overlaid on
+the map and again in `.dash-map-loc` directly beneath it. The chip and the gradient veil that existed
+only to keep it legible are gone; the name renders once, in normal text flow. The map preview's
+`aria-label` was a hardcoded English string ("Map preview of your saved location") that also
+described the wrong thing on a live trip — it is now written at render time from the real name and
+coordinates, with an AT-specific prefix (`widget.map.previewAriaActive`).
+
+### Two panels, one owner
+
+Clicking the card opens the right-inspector panel that matches what it is showing:
+
+| Card shows | Panel | What it is |
+|---|---|---|
+| Home base (dashboard) | `set-location` | the existing Editor over `SetLocationPicker` |
+| Trip's current location (AT) | `place-details` | new read-only look-at-a-place view |
+
+Both ids register the **same** `window.SetLocationPanel` object; the read-only view is selected by
+`props.viewOnly: true`. This keeps one owner for the module and adds no new `window.*` panel global
+(the repo has a growth gate on those — `npm run audit:window-namespace:gate-repo`).
+
+The read-only view renders, and only when each exists: name + coordinates, the place's photo, a
+single Wikipedia extract + link, and the **notes from the matching saved favourite** (`td_favourite_places`
+/ `appDataStore.getFavourites()`, matched on a normalized name key). Nothing is re-fetched — the card
+passes the Wikipedia data it already resolved. A favourite's `description` is itself seeded from the
+Wikipedia summary, so the extract is printed once, never as both "Wikipedia" and "About".
+
+### Verification
+
+```bash
+node src/views/widgets/MapWidget.tests.js        # 53 passed · 0 failed
+node src/panels/panel-content.tests.js           # 3295 passed · 8 failed (pre-existing baseline)
+npx eslint src/views/widgets/MapWidget.mjs src/panels/SetLocationPanel.mjs src/shell/InspectorSlot.mjs
+node scripts/audit-i18n-dict-parse.mjs && node scripts/audit-window-namespace.mjs --gate-repo
+node scripts/audit-html-orphans.mjs && node scripts/check-inline-scripts.mjs
+```
+
+**Known pre-existing red:** `--gate-repo` already fails for six files this pass did **not** touch
+(`ActiveTripView.mjs`, `TripDesignerView.tests.js`, `ActiveTripFullWidget.tests.js`,
+`CelestialOutlookWidget.tests.js`, `TimerWidget.tests.js`, `CelestialOutlookConfigPanel.tests.js`) —
+stale entries from earlier passes, not growth introduced here. `MapWidget.tests.js` supplies its
+window stubs through `buildSandbox`'s object literal rather than assigning `window.*`, so it adds no
+entry of its own.

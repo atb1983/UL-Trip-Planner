@@ -47,11 +47,16 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'MapWidget.mjs'), 'utf8');
+// The widget imports its string resolver from the real bridge module; the vm
+// sandbox has no import graph, so evaluate the SAME source in-scope (below)
+// instead of stubbing it — the tests then exercise the shipping resolver.
+const i18nBridgeSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18n-bridge.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    _nodeAttrs: {},
     _leafletMap: null,
     // Root-level DOM hooks the widget uses when it marks the populated card
     // clickable (setAttribute/classList/addEventListener on the slot itself).
@@ -66,7 +71,10 @@ function buildMockSlot() {
       remove(c) { delete this._set[c]; },
       contains(c) { return !!this._set[c]; }
     },
-    addEventListener() {},
+    // Handlers are captured so the click/keyboard routing (
+    // home editor vs read-only place panel) is exercisable.
+    _handlers: {},
+    addEventListener(type, fn) { this._handlers[type] = fn; },
     removeEventListener() {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
@@ -106,7 +114,8 @@ function buildMockSlot() {
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
         getAttribute() { return null; },
-        setAttribute() {},
+        // Recorded so the role="img" aria-label contract is assertable.
+        setAttribute(k, v) { self._nodeAttrs[fp + '|' + k] = String(v); },
         isConnected: true,
         parentNode: { removeChild: function() {} },
         _leaflet_map: null,
@@ -122,6 +131,9 @@ function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
+  // Every localStorage write, so tests can assert that a mount does NOT touch
+  // a key it must leave alone (the AT card and the home cache).
+  const writes = {};
   const fakeMapLeaflet = {
     ensureLeaflet: function() {
       return Promise.resolve(function() { return {}; });
@@ -130,8 +142,8 @@ function buildSandbox(opts) {
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
-      setItem() {},
-      removeItem() {},
+      setItem(k, v) { writes[k] = String(v); },
+      removeItem(k) { delete writes[k]; },
     },
     navigator: { language: locale + '-XX' },
     addEventListener() {},
@@ -159,6 +171,10 @@ function buildSandbox(opts) {
       has: function() { return false; }
     },
     globalShowPanel: function() {},
+    // Supplied per test (null by default): the Active Trip's canonical
+    // "where am I" pointer and the inspector the card opens a panel on.
+    atCurrentLocation: opts.atCurrentLocation || null,
+    globalRightInspector: opts.rightInspector || null,
   };
   const sb = {
     console: console,
@@ -173,7 +189,10 @@ function buildSandbox(opts) {
   // not `sb.window`).
   sb.WikiService = win.WikiService;
   vm.createContext(sb);
-  return { sandbox: sb };
+  // `resolveText` from js/i18n-bridge.mjs — the single locale-aware resolver
+  // (`import` stripped by stripEsm; the declaration lands in this scope).
+  vm.runInContext(stripEsm(i18nBridgeSrc), sb, { filename: 'i18n-bridge.mjs' });
+  return { sandbox: sb, writes: writes };
 }
 
 async function runTests() {
@@ -308,6 +327,156 @@ async function runTests() {
       'loading status resolves widget.map.loadingLocation');
     t.assert(/_wtext\('widget\.map\.locationError'/.test(mjsSrc),
       'error status resolves widget.map.locationError');
+  });
+
+  // ── Active Trip: the card follows the TRIP, not the home base ──────────
+  // Regression: the AT mount rendered the saved home base, so a live trip
+  // showed "where I live" on a card titled My Location. The canonical pointer
+  // is window.atCurrentLocation() — the SAME first-unchecked-waypoint the AT
+  // hero band and the Waypoint Check-In widget name.
+  const AT_POINTER = {
+    waypoints: [
+      { name: 'Whitney Portal', lat: 36.59, lon: -118.24 },
+      { name: 'Summit', lat: 36.57, lon: -118.29 }
+    ],
+    current: { index: 0, id: 'wp-0', name: 'Whitney Portal', lat: 36.59, lon: -118.24, nextIndex: 1, total: 2 },
+    complete: false,
+    total: 2
+  };
+
+  await tester.group("Active Trip mount shows the trip's current location", (t) => {
+    const sb = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      atCurrentLocation: function () { return AT_POINTER; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountMapWidget(slot, { activeTripSummary: true });
+    t.assert(slot._textByFingerprint['data-bind="map-name"'] === 'Whitney Portal',
+      'AT card names the current waypoint, not the home base (got '
+        + slot._textByFingerprint['data-bind="map-name"'] + ')');
+    t.assert(slot._innerHTML.indexOf('Madrid') === -1, 'the home base is nowhere on the AT card');
+    t.assert(slot._textByFingerprint['data-bind="map-coords"'] === '36.5900°, -118.2400°',
+      'AT card shows the waypoint coordinates (got '
+        + slot._textByFingerprint['data-bind="map-coords"'] + ')');
+  });
+
+  await tester.group('Active Trip card never writes the home location cache', (t) => {
+    const sb = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      atCurrentLocation: function () {
+        return {
+          waypoints: [{ name: 'Camp', lat: 36.5, lon: -118.2 }],
+          current: { name: 'Camp', lat: 36.5, lon: -118.2 },
+          complete: false,
+          total: 1
+        };
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.mountMapWidget(buildMockSlot(), { activeTripSummary: true });
+    t.assert(sb.writes['user_location_info_cache'] === undefined,
+      'the single-entry home cache is left untouched by an AT mount (no eviction ping-pong)');
+  });
+
+  await tester.group('Active Trip falls back to the home base without route geometry', (t) => {
+    const sb = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      atCurrentLocation: function () { return null; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountMapWidget(slot, { activeTripSummary: true });
+    t.assert(slot._textByFingerprint['data-bind="map-name"'] === 'Madrid',
+      'a trip with no waypoints keeps the home base (nothing honest to point at)');
+  });
+
+  await tester.group('map preview aria-label carries the live place and coordinates', (t) => {
+    const sb = buildSandbox({ home: { lat: 40.41, lon: -3.70, name: 'Madrid' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountMapWidget(slot, {});
+    const label = slot._nodeAttrs['#dash-map-preview|aria-label'] || '';
+    t.assert(/^Map preview of your saved location: Madrid — 40\.4100°, -3\.7000°$/.test(label),
+      'default mount describes the saved place with live values (got ' + JSON.stringify(label) + ')');
+    t.assert(/role="img" id="dash-map-preview"|id="dash-map-preview" role="img"/.test(mjsSrc)
+      && !/aria-label="Map preview of your saved location"/.test(mjsSrc),
+      'the static English aria-label is gone from the template (set at render time instead)');
+
+    const sb2 = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      atCurrentLocation: function () {
+        return { waypoints: [], current: { name: 'Camp', lat: 36.5, lon: -118.2 }, complete: false, total: 1 };
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountMapWidget(slot2, { activeTripSummary: true });
+    t.assert(/^Map preview of the current trip location: Camp/.test(slot2._nodeAttrs['#dash-map-preview|aria-label'] || ''),
+      'AT mount uses the trip-location wording (got '
+        + JSON.stringify(slot2._nodeAttrs['#dash-map-preview|aria-label']) + ')');
+  });
+
+  // ── Click routing: a live trip opens the place, the dashboard the editor ──
+  await tester.group('tapping the card opens the panel that matches what it shows', (t) => {
+    function mountWith(props, atInfo, calls) {
+      const sb = buildSandbox({
+        home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+        atCurrentLocation: atInfo ? function () { return atInfo; } : null,
+        rightInspector: { mountPanel: function (id, p, o) { calls.push({ id: id, props: p, opts: o }); } }
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountMapWidget(slot, props);
+      return slot;
+    }
+
+    const dashCalls = [];
+    const dashSlot = mountWith({}, null, dashCalls);
+    dashSlot._handlers.click({ target: null });
+    t.assert(dashCalls.length === 1 && dashCalls[0].id === 'set-location',
+      'dashboard mount still opens the home-base editor (got '
+        + (dashCalls[0] && dashCalls[0].id) + ')');
+
+    const atCalls = [];
+    const atSlot = mountWith({ activeTripSummary: true }, {
+      waypoints: [{ name: 'Whitney Portal', lat: 36.59, lon: -118.24 }],
+      current: { name: 'Whitney Portal', lat: 36.59, lon: -118.24 },
+      complete: false,
+      total: 1
+    }, atCalls);
+    atSlot._handlers.click({ target: null });
+    t.assert(atCalls.length === 1 && atCalls[0].id === 'place-details',
+      'Active Trip mount opens the read-only place panel, never the home editor (got '
+        + (atCalls[0] && atCalls[0].id) + ')');
+    t.assert(atCalls[0].props && atCalls[0].props.name === 'Whitney Portal'
+      && atCalls[0].props.lat === 36.59 && atCalls[0].props.lon === -118.24,
+      'the panel receives the place the card already resolved (no re-derivation)');
+    t.assert(atSlot.getAttribute('aria-label') === 'Open details for the current trip location',
+      'the card announces what it opens (got ' + atSlot.getAttribute('aria-label') + ')');
+
+    // Keyboard parity — Enter must route the same way as a tap.
+    const keyCalls = [];
+    const keySlot = mountWith({ activeTripSummary: true }, {
+      waypoints: [{ name: 'Camp', lat: 36.5, lon: -118.2 }],
+      current: { name: 'Camp', lat: 36.5, lon: -118.2 },
+      complete: false,
+      total: 1
+    }, keyCalls);
+    keySlot._handlers.keydown({ key: 'Enter', preventDefault() {} });
+    t.assert(keyCalls.length === 1 && keyCalls[0].id === 'place-details',
+      'Enter activates the same destination as a click');
+  });
+
+  await tester.group('populated card shows the location name exactly once', (t) => {
+    t.assert((mjsSrc.match(/data-bind="map-name">--<\/div>/g) || []).length === 2,
+      'map-name renders twice total: the collapse preview + the expanded body line');
+    t.assert(mjsSrc.indexOf('dash-map-preview-chip') === -1,
+      'the map-overlay name chip is gone (it duplicated the name line under the map)');
+    t.assert(mjsSrc.indexOf('dash-map-chip-dot') === -1,
+      'the chip dot rule is gone with it');
+    t.assert(mjsSrc.indexOf('dash-map-veil') === -1,
+      'the chip-legibility veil is gone with the chip');
   });
 
   // F11 — the mini-map must honour the user's basemap and stay inside the
