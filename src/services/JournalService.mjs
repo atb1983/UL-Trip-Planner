@@ -14,6 +14,10 @@
 'use strict';
 
 var STORAGE_KEY = 'td_active_trip_journal';
+// Canonical destination for Active-Trip quick notes. This key belongs to
+// ActiveTripView (AT_JOURNAL_NOTES_KEY); JournalService only ever migrates a
+// legacy array OUT of its own key and into it, and never reads it back.
+var LEGACY_NOTES_KEY = 'td_active_trip_journal_notes';
 var CURRENT_SCHEMA_VERSION = 1;
 
 /**
@@ -74,7 +78,14 @@ function createEmptyDay(dayKey, title) {
     pitchWind: '',
     pitchNoise: '',
     pitchSleep: '',
-    pitchNotes: ''
+    pitchNotes: '',
+    // Fields the app seeded from the plan/forecast rather than the user
+    // typing them (hydrateJournalFromTrip). Value = the seeded value, so
+    // `day[field] !== day.prefilled[field]` means the user has since
+    // corrected it. Completeness (sectionStatusForDay) must not count a
+    // purely prefilled value as "logged" — the Weather and Hydration
+    // sections used to open already ticked (audit 2026-09 J2).
+    prefilled: {}
   };
 }
 
@@ -144,6 +155,21 @@ function migrateJournalState(raw) {
     // Arrays with stable IDs
     empty.notes = src.notes || '';
     empty.tags = Array.isArray(src.tags) ? src.tags.slice() : [];
+
+    // Pitch & Camp Comfort (pitch plugin). These five fields were missing from
+    // this copy list entirely, so createEmptyDay's '' values won on every read
+    // and the next save persisted the blanks — the user's pitch answers could
+    // never survive a reload (audit 2026-09 J13).
+    empty.pitchGround = src.pitchGround || '';
+    empty.pitchWind = src.pitchWind || '';
+    empty.pitchNoise = src.pitchNoise || '';
+    empty.pitchSleep = src.pitchSleep || '';
+    empty.pitchNotes = src.pitchNotes || '';
+
+    // Prefill provenance must survive a read, or the user's own values get
+    // reclassified as app-seeded (and so uncounted) on every reload.
+    empty.prefilled = (src.prefilled && typeof src.prefilled === 'object' && !Array.isArray(src.prefilled))
+      ? src.prefilled : {};
 
     empty.moments = [];
     if (Array.isArray(src.moments)) {
@@ -352,45 +378,64 @@ function hydrateJournalFromTrip(state) {
         day.title = label;
       }
       // Planned base pack weight (kg — same unit as the journal's slider).
+      // Seeded from the plan, so it is marked prefilled: the Gear section
+      // asks plan vs ACTUAL, and a plan-only day has not been logged.
       if (!day.plannedWeight && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
         day.plannedWeight = String(draft.packWeight);
+        if (!day.prefilled || typeof day.prefilled !== 'object' || Array.isArray(day.prefilled)) {
+          day.prefilled = {};
+        }
+        day.prefilled.plannedWeight = day.plannedWeight;
       }
+      // Every seeded value below is the APP's guess, not the user's
+      // observation, so it is recorded in day.prefilled. A prefilled value
+      // still renders (the section opens with the plan's numbers, as
+      // requested) but `sectionStatusForDay` does not count it as logged —
+      // previously the Weather and Hydration sections opened already ticked
+      // on an untouched day (audit 2026-09 J2).
+      if (!day.prefilled || typeof day.prefilled !== 'object' || Array.isArray(day.prefilled)) {
+        day.prefilled = {};
+      }
+      var seed = function (field, value) {
+        if (day[field] || value === '' || value == null) return;
+        day[field] = value;
+        day.prefilled[field] = value;
+      };
       // Hydration plan pieces that map 1:1 onto journal fields. The plan
       // carries per-day totals (L / tabs / kcal / g / kg) — prefill the
       // day so the section opens with the widget's numbers.
-      if (!day.waterConsumed && hydPlan && hydPlan.totalWater) {
-        day.waterConsumed = String(Math.round(hydPlan.totalWater * 10) / 10);
-      } else if (!day.waterConsumed && typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
-        day.waterConsumed = String(Math.round(draft.hydrationTarget * 10) / 10);
+      if (hydPlan && hydPlan.totalWater) {
+        seed('waterConsumed', String(Math.round(hydPlan.totalWater * 10) / 10));
+      } else if (typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
+        seed('waterConsumed', String(Math.round(draft.hydrationTarget * 10) / 10));
       }
-      if (!day.electrolytes && draft.electrolytes) {
-        day.electrolytes = String(draft.electrolytes);
-      } else if (!day.electrolytes && hydPlan && hydPlan.electrolytes) {
-        day.electrolytes = String(hydPlan.electrolytes);
+      if (draft.electrolytes) {
+        seed('electrolytes', String(draft.electrolytes));
+      } else if (hydPlan && hydPlan.electrolytes) {
+        seed('electrolytes', String(hydPlan.electrolytes));
       }
       if (hydPlan) {
-        if (!day.nutritionCalories && (hydPlan.humanCalories || hydPlan.totalCalories)) {
+        if (hydPlan.humanCalories || hydPlan.totalCalories) {
           var kcal = Math.round(hydPlan.humanCalories || hydPlan.totalCalories);
-          if (kcal > 0) day.nutritionCalories = String(kcal);
+          if (kcal > 0) seed('nutritionCalories', String(kcal));
         }
-        if (!day.nutritionProtein && hydPlan.protein) {
-          day.nutritionProtein = String(hydPlan.protein);
-        }
-        if (!day.nutritionFoodKg && hydPlan.foodKg) {
-          day.nutritionFoodKg = String(Math.round(hydPlan.foodKg * 100) / 100);
-        }
+        if (hydPlan.protein) seed('nutritionProtein', String(hydPlan.protein));
+        if (hydPlan.foodKg) seed('nutritionFoodKg', String(Math.round(hydPlan.foodKg * 100) / 100));
       }
       var fc = (daily && Array.isArray(daily)) ? _journalForecastFromDaily(daily[d] || daily[0]) : null;
       if (fc) {
+        // The predicted* rows ARE the forecast — that is their contract, so
+        // they are not marked as prefilled. The user is expected to correct
+        // only the actual* rows.
         if (!day.predictedCondition && fc.condition) day.predictedCondition = fc.condition;
         if (!day.predictedMinTemp && fc.minTemp) day.predictedMinTemp = fc.minTemp;
         if (!day.predictedMaxTemp && fc.maxTemp) day.predictedMaxTemp = fc.maxTemp;
         // Forecast prefill (user request): seed the ACTUAL weather rows from
         // the forecast too, so the Weather section opens with the plan's
         // numbers the user can correct after the trip.
-        if (!day.actualCondition && fc.condition) day.actualCondition = fc.condition;
-        if (!day.actualMinTemp && fc.minTemp) day.actualMinTemp = fc.minTemp;
-        if (!day.actualMaxTemp && fc.maxTemp) day.actualMaxTemp = fc.maxTemp;
+        seed('actualCondition', fc.condition);
+        seed('actualMinTemp', fc.minTemp);
+        seed('actualMaxTemp', fc.maxTemp);
       }
       days[key] = day;
     }
@@ -428,7 +473,63 @@ function readJournalState() {
     }
   } catch (_) {}
 
+  // J1 (audit 2026-09): the shared key has held TWO shapes — the legacy
+  // Active-Trip quick-notes array ([{text, createdAt}]) and the structured
+  // journal object. ActiveTripView.atReadJournalNotes rehomes the array, but
+  // only if it runs first: migrateJournalState sees an array as an object,
+  // finds no `days`, and flattens it to an empty D0, after which the next
+  // save overwrites the key and the notes are unrecoverable. Rehome here too
+  // so the migration is lossless in EITHER mount order.
+  if (Array.isArray(raw)) {
+    _rehomeLegacyQuickNotes(raw);
+    raw = null;
+  }
+
   return hydrateJournalFromTrip(migrateJournalState(raw));
+}
+
+/**
+ * Move a legacy quick-notes array out of the structured-journal key and into
+ * the canonical notes key (LAYOUT: the same destination
+ * ActiveTripView.atReadJournalNotes uses). Idempotent: entries already present
+ * in the destination are not appended twice, so a re-run after a partial
+ * write cannot duplicate the user's notes.
+ * @param {Array} notes
+ */
+function _rehomeLegacyQuickNotes(notes) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (!Array.isArray(notes) || notes.length === 0) return;
+    var dest = [];
+    try {
+      var existing = window.localStorage.getItem(LEGACY_NOTES_KEY);
+      var parsed = existing ? JSON.parse(existing) : null;
+      if (Array.isArray(parsed)) dest = parsed;
+    } catch (_) { /* malformed destination — start from the legacy entries */ }
+    var seen = {};
+    var i;
+    for (i = 0; i < dest.length; i++) {
+      seen[_noteSignature(dest[i])] = true;
+    }
+    for (i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      if (!n || typeof n !== 'object') continue;
+      var sig = _noteSignature(n);
+      if (seen[sig]) continue;
+      seen[sig] = true;
+      dest.push(n);
+    }
+    window.localStorage.setItem(LEGACY_NOTES_KEY, JSON.stringify(dest));
+    // The structured journal now owns the shared key; the notes were moved,
+    // not dropped.
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch (_) { /* best-effort migration — never block a read */ }
+}
+
+/** Stable identity for a quick note, used to de-duplicate a re-run migration. */
+function _noteSignature(note) {
+  var n = note || {};
+  return String(n.createdAt || '') + '\u0000' + String(n.text || '');
 }
 
 /**
@@ -460,25 +561,190 @@ function calculateGearDelta(planned, actual) {
   return sign + diff.toFixed(1) + ' kg';
 }
 
+// ── The single section-completeness model (audit 2026-09 J3) ─────────────────
+//
+// Three surfaces used to answer "how complete is this journal?" three different
+// ways: the widget's TOC ticks, JournalFullWidget._evaluateSectionsStatus (a
+// plugin-filtered denominator of 7-10, no title section) and this module's
+// countSectionsNeedingAttention (a fixed denominator of 10 that counted the
+// title and ignored actual min/max temp, planned weight and the nutrition
+// fields). The same day therefore reported two different states, and because
+// the Active-Trip chip divided by a literal 10 it could never reach 100% while
+// a plugin was off. JOURNAL_SECTIONS + sectionStatusForDay are now the only
+// model; the three surfaces call them.
+
 /**
- * Evaluates how many sections have not been filled out for the day.
+ * Canonical journal sections, in editor render order. `gate` is the CANONICAL
+ * plugin id (fixtures/plugin-surfaces.json5) — not the editor's option name.
+ */
+var JOURNAL_SECTIONS = [
+  { key: 'moments', label: 'Moments', gate: null },
+  { key: 'vibe', label: 'Vibe', gate: null },
+  { key: 'activity', label: 'Activity', gate: null },
+  { key: 'crew', label: 'Crew', gate: 'adventureTeam' },
+  { key: 'links', label: 'Links', gate: null },
+  { key: 'story', label: 'Story', gate: null },
+  { key: 'weather', label: 'Weather', gate: 'weather' },
+  { key: 'gear', label: 'Gear', gate: 'gearManager' },
+  { key: 'hydration', label: 'Hydration', gate: null },
+  { key: 'pitch', label: 'Pitch', gate: 'pitch' }
+];
+
+/** True when the day has a usable number in `field` (string or numeric). */
+function _hasNumber(v) {
+  if (v === '' || v == null) return false;
+  var clean = String(v).replace(/[^0-9.-]/g, '').trim();
+  if (!clean) return false;
+  return isFinite(parseFloat(clean));
+}
+
+/** True when `field` holds a non-empty value the USER is responsible for. */
+function _hasText(v) {
+  return typeof v === 'string' ? v.trim().length > 0 : (v != null && v !== '');
+}
+
+/**
+ * True when `field` counts as user-logged. A value equal to the one the app
+ * seeded (day.prefilled[field]) does NOT count — otherwise the forecast and
+ * the hydration plan would tick the Weather/Hydration sections on a day the
+ * user has not written anything in (audit 2026-09 J2).
+ */
+function _isLoggedField(day, field) {
+  if (!day) return false;
+  var v = day[field];
+  if (v === '' || v == null) return false;
+  var p = day.prefilled;
+  if (p && typeof p === 'object' && !Array.isArray(p) &&
+      Object.prototype.hasOwnProperty.call(p, field)) {
+    return String(v) !== String(p[field]);
+  }
+  return true;
+}
+
+/** True when ANY of `fields` counts as user-logged. */
+function _anyLogged(day, fields) {
+  for (var i = 0; i < fields.length; i++) {
+    if (_isLoggedField(day, fields[i])) return true;
+  }
+  return false;
+}
+
+/**
+ * Completeness of ONE section for one day. The predicate also covers the
+ * `sectionsCollapsed` persistence and the pitch/gear/nutrition fields the old
+ * three models each handled differently.
+ * @param {object} day
+ * @param {string} key  one of JOURNAL_SECTIONS[].key
+ * @returns {boolean}
+ */
+function sectionDone(day, key) {
+  if (!day || typeof day !== 'object') return false;
+  switch (key) {
+    case 'moments':
+      return Array.isArray(day.moments) && day.moments.length > 0;
+    case 'vibe':
+      return Number(day.rating) > 0 || _hasText(day.mood) || _hasText(day.sleep) || _hasText(day.energy);
+    case 'activity':
+      return _hasNumber(day.distance) || _hasNumber(day.elevation) ||
+        _hasNumber(day.movingTime) || _hasNumber(day.avgPace) || _hasText(day.terrain);
+    case 'crew':
+      return _hasText(day.crewMorale) || _hasText(day.crewNotes);
+    case 'links':
+      return Array.isArray(day.links) && day.links.length > 0;
+    case 'story':
+      return _hasText(day.notes) || (Array.isArray(day.tags) && day.tags.length > 0);
+    case 'weather':
+      return _anyLogged(day, ['actualCondition', 'actualMinTemp', 'actualMaxTemp']) ||
+        _hasText(day.weatherNotes);
+    case 'gear':
+      return _anyLogged(day, ['plannedWeight', 'actualWeight']) || _hasText(day.gearNotes);
+    case 'hydration':
+      return _anyLogged(day, ['waterConsumed', 'electrolytes', 'springsFound',
+        'nutritionCalories', 'nutritionProtein', 'nutritionFoodKg']) ||
+        _hasText(day.hydrationNotes);
+    case 'pitch':
+      return _hasText(day.pitchGround) || _hasText(day.pitchWind) ||
+        _hasText(day.pitchNoise) || _hasText(day.pitchSleep) || _hasText(day.pitchNotes);
+    default:
+      return false;
+  }
+}
+
+/**
+ * The canonical completeness result for one day.
  * @param {object} dayData
+ * @param {function|object} [enabled]  plugin predicate `(id) => boolean`, or a
+ *                                     map `{ id: boolean }`. Omit to include
+ *                                     every section.
+ * @returns {{ sections: Array, done: number, total: number, pct: number }}
+ */
+function sectionStatusForDay(dayData, enabled) {
+  var isOn = function (id) {
+    if (!id) return true;
+    if (typeof enabled === 'function') {
+      try { return enabled(id) !== false; } catch (_) { return true; }
+    }
+    if (enabled && typeof enabled === 'object') return enabled[id] !== false;
+    return true;
+  };
+  var sections = [];
+  for (var i = 0; i < JOURNAL_SECTIONS.length; i++) {
+    var def = JOURNAL_SECTIONS[i];
+    if (!isOn(def.gate)) continue;
+    sections.push({
+      key: def.key,
+      label: def.label,
+      gate: def.gate,
+      done: sectionDone(dayData, def.key)
+    });
+  }
+  var done = 0;
+  for (var j = 0; j < sections.length; j++) {
+    if (sections[j].done) done++;
+  }
+  var total = sections.length;
+  return {
+    sections: sections,
+    done: done,
+    total: total,
+    pct: total > 0 ? Math.round((done / total) * 100) : 0
+  };
+}
+
+/**
+ * Section count (× 10) / percent across EVERY day of a journal state, so the
+ * Active-Trip chip and any other "how full is my log?" readout share one
+ * denominator instead of a literal 10.
+ * @param {object} state
+ * @param {function|object} [enabled]
+ * @returns {{done: number, total: number, pct: number}|null}
+ */
+function journalCompletion(state, enabled) {
+  var days = (state && state.days && typeof state.days === 'object') ? state.days : null;
+  if (!days) return null;
+  var keys = Object.keys(days);
+  if (keys.length === 0) return null;
+  var done = 0;
+  var total = 0;
+  for (var i = 0; i < keys.length; i++) {
+    var st = sectionStatusForDay(days[keys[i]], enabled);
+    done += st.done;
+    total += st.total;
+  }
+  if (total === 0) return null;
+  return { done: done, total: total, pct: Math.round((done / total) * 100) };
+}
+
+/**
+ * Sections still needing attention on one day. Delegates to the canonical
+ * model; kept for callers that only need the count.
+ * @param {object} dayData
+ * @param {function|object} [enabled]
  * @returns {number}
  */
-function countSectionsNeedingAttention(dayData) {
-  if (!dayData) return 10;
-  var pending = 0;
-  if (!dayData.title && !dayData.rating) pending++;
-  if (!dayData.mood && !dayData.sleep && !dayData.energy) pending++;
-  if (!dayData.moments || dayData.moments.length === 0) pending++;
-  if (!dayData.crewMorale && !dayData.crewNotes) pending++;
-  if (!dayData.distance && !dayData.elevation && !dayData.movingTime) pending++;
-  if (!dayData.waterConsumed && !dayData.electrolytes && !dayData.nutritionCalories) pending++;
-  if (!dayData.actualWeight && !dayData.gearNotes) pending++;
-  if (!dayData.actualCondition && !dayData.weatherNotes) pending++;
-  if (!dayData.links || dayData.links.length === 0) pending++;
-  if (!dayData.notes && (!dayData.tags || dayData.tags.length === 0)) pending++;
-  return pending;
+function countSectionsNeedingAttention(dayData, enabled) {
+  var st = sectionStatusForDay(dayData, enabled);
+  return st.total - st.done;
 }
 
 // ── Social share card (item 14) ──────────────────────────────────────
@@ -654,6 +920,12 @@ if (typeof window !== 'undefined') {
     saveJournalState: saveJournalState,
     calculateGearDelta: calculateGearDelta,
     countSectionsNeedingAttention: countSectionsNeedingAttention,
+    // Canonical completeness model (audit 2026-09 J3) — every surface that
+    // reports "N of M logged" or a journal % must call these.
+    JOURNAL_SECTIONS: JOURNAL_SECTIONS,
+    sectionDone: sectionDone,
+    sectionStatusForDay: sectionStatusForDay,
+    journalCompletion: journalCompletion,
     generateSocialShareHtml: generateSocialShareHtml,
     STORAGE_KEY: STORAGE_KEY,
     CURRENT_SCHEMA_VERSION: CURRENT_SCHEMA_VERSION
@@ -669,6 +941,10 @@ export {
   saveJournalState,
   calculateGearDelta,
   countSectionsNeedingAttention,
+  JOURNAL_SECTIONS,
+  sectionDone,
+  sectionStatusForDay,
+  journalCompletion,
   generateSocialShareHtml,
   STORAGE_KEY,
   CURRENT_SCHEMA_VERSION

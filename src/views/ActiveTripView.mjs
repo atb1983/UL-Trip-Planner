@@ -9895,28 +9895,24 @@ function atJournalEntryCount() {
 
 // Journal completion % across the trip's journal days (user request): the
 // hero Journal chip shows how filled-out the log is, not just the entry
-// count. Mirrors JournalService.countSectionsNeedingAttention (10 sections)
-// per day and averages the per-day completion. Returns null when there is
-// no journal state / no days, so callers can fall back to count-only text.
+// count. Uses the ONE canonical completeness model
+// (JournalService.journalCompletion) with the trip's plugin gates supplying
+// the denominator. It previously divided by a hardcoded 10 while the Full
+// panel's denominator shrank with the plugin set, so a trip with a plugin off
+// could never read 100% here even when the panel said every section was
+// logged (audit 2026-09 J3). Returns null when there is no journal state / no
+// days, so callers can fall back to count-only text.
 function atJournalCompletionPct() {
   try {
-    if (!(window.JournalService && typeof window.JournalService.readJournalState === 'function')) return null;
-    var state = window.JournalService.readJournalState() || {};
-    var days = state.days && typeof state.days === 'object' ? state.days : {};
-    var keys = Object.keys(days);
-    if (keys.length === 0) return null;
-    var sum = 0;
-    var total = 0;
-    for (var i = 0; i < keys.length; i++) {
-      var day = days[keys[i]] || {};
-      var pending = (typeof window.JournalService.countSectionsNeedingAttention === 'function')
-        ? window.JournalService.countSectionsNeedingAttention(day)
-        : 10;
-      var pct = Math.max(0, Math.min(100, Math.round(((10 - pending) / 10) * 100)));
-      sum += pct;
-      total++;
-    }
-    return total > 0 ? Math.round(sum / total) : null;
+    var svc = window.JournalService;
+    if (!(svc && typeof svc.readJournalState === 'function')) return null;
+    var state = svc.readJournalState() || {};
+    if (typeof svc.journalCompletion !== 'function') return null;
+    var enabled = (typeof window.atIsPluginEnabled === 'function')
+      ? window.atIsPluginEnabled
+      : function () { return true; };
+    var completion = svc.journalCompletion(state, enabled);
+    return completion ? completion.pct : null;
   } catch (_) { return null; }
 }
 

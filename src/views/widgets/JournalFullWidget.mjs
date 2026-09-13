@@ -167,35 +167,53 @@ function _jfZeroBasedDayKeys(keys) {
 
 // Ordering mirrors the editor (moments first) and respects plugin gates so
 // the companion pills always match the sections actually rendered.
+// Chroma per section, indexed by the canonical render order. Kept here (not in
+// the service) because it is presentation, and the service is browser-safe
+// pure data.
+var JF_SECTION_CHROMA = [
+  'var(--td-chroma-1, #06b6d4)',
+  'var(--td-chroma-2, #38bdf8)',
+  'var(--td-chroma-3, #6366f1)',
+  'var(--td-chroma-4, #a855f7)',
+  'var(--td-chroma-5, #ec4899)',
+  'var(--td-chroma-6, #ef4444)',
+  'var(--td-chroma-7, #f97316)',
+  'var(--td-chroma-8, #f59e0b)',
+  'var(--td-chroma-9, #10b981)',
+  'var(--text-secondary, #94a3b8)'
+];
+
+// Section completeness comes from the ONE canonical model
+// (JournalService.sectionStatusForDay). This used to be a second, independent
+// implementation with its own predicates, its own plugin-filtered denominator
+// and no title section, so the same day reported a different state here and in
+// the Active-Trip chip (audit 2026-09 J3). The `gearOn` argument is retained
+// for call-site compatibility and folds into the plugin predicate.
 function _evaluateSectionsStatus(dayData, gearOn) {
-  dayData = dayData || {};
-  var dM = !!(Array.isArray(dayData.moments) && dayData.moments.length > 0);
-  var dV = !!(Number(dayData.rating) > 0 || dayData.mood || dayData.sleep || dayData.energy);
-  var dA = !!(_formatNumber(dayData.distance) != null || _formatNumber(dayData.elevation) != null || _formatNumber(dayData.movingTime) != null);
-  var dC = !!(dayData.crewMorale || dayData.crewNotes);
-  var dL = !!(Array.isArray(dayData.links) && dayData.links.length > 0);
-  var dS = !!((dayData.notes && dayData.notes.trim().length > 0) || (Array.isArray(dayData.tags) && dayData.tags.length > 0));
-  var dW = !!(dayData.actualCondition || dayData.weatherNotes || _formatNumber(dayData.actualMinTemp) != null || _formatNumber(dayData.actualMaxTemp) != null);
-  var dG = gearOn !== false && !!(_formatNumber(dayData.plannedWeight) != null || _formatNumber(dayData.actualWeight) != null || dayData.gearNotes);
-  var dH = !!(_formatNumber(dayData.waterConsumed) != null || _formatNumber(dayData.electrolytes) != null || _formatNumber(dayData.nutritionCalories) != null || _formatNumber(dayData.nutritionProtein) != null || _formatNumber(dayData.nutritionFoodKg) != null || dayData.hydrationNotes);
-  var dP = !!(dayData.pitchGround || dayData.pitchWind || dayData.pitchNoise || dayData.pitchSleep);
-
-  var items = [
-    { num: 1, id: 'sec-1', label: 'Moments', chroma: 'var(--td-chroma-1, #06b6d4)', done: dM },
-    { num: 2, id: 'sec-2', label: 'Vibe', chroma: 'var(--td-chroma-2, #38bdf8)', done: dV },
-    { num: 3, id: 'sec-3', label: 'Activity', chroma: 'var(--td-chroma-3, #6366f1)', done: dA },
-    { num: 4, id: 'sec-4', label: 'Crew', chroma: 'var(--td-chroma-4, #a855f7)', done: dC, gate: 'adventureTeam' },
-    { num: 5, id: 'sec-5', label: 'Links', chroma: 'var(--td-chroma-5, #ec4899)', done: dL },
-    { num: 6, id: 'sec-6', label: 'Story', chroma: 'var(--td-chroma-6, #ef4444)', done: dS },
-    { num: 7, id: 'sec-7', label: 'Weather', chroma: 'var(--td-chroma-7, #f97316)', done: dW, gate: 'weather' },
-    { num: 8, id: 'sec-8', label: 'Gear', chroma: 'var(--td-chroma-8, #f59e0b)', done: dG, gate: 'gearManager' },
-    { num: 9, id: 'sec-9', label: 'Hydration', chroma: 'var(--td-chroma-9, #10b981)', done: dH },
-    { num: 10, id: 'sec-10', label: 'Pitch', chroma: 'var(--text-secondary, #94a3b8)', done: dP, gate: 'pitch' }
-  ];
-  items = items.filter(function (x) { return !x.gate || _jfPluginEnabled(x.gate); });
-
-  var completedCount = items.filter(function (x) { return x.done; }).length;
-  return { items: items, completedCount: completedCount, total: items.length };
+  var svc = (typeof window !== 'undefined' && window.JournalService) ? window.JournalService : null;
+  if (!svc || typeof svc.sectionStatusForDay !== 'function') {
+    // Pre-load race (or a sandboxed harness): report nothing logged rather
+    // than guessing with a divergent rule set.
+    return { items: [], completedCount: 0, total: 0 };
+  }
+  var status = svc.sectionStatusForDay(dayData || {}, function (id) {
+    if (id === 'gearManager' && gearOn === false) return false;
+    return _jfPluginEnabled(id);
+  });
+  var items = [];
+  for (var i = 0; i < status.sections.length; i++) {
+    var s = status.sections[i];
+    items.push({
+      num: i + 1,
+      id: 'sec-' + (i + 1),
+      key: s.key,
+      label: s.label,
+      chroma: JF_SECTION_CHROMA[i] || JF_SECTION_CHROMA[JF_SECTION_CHROMA.length - 1],
+      done: s.done,
+      gate: s.gate
+    });
+  }
+  return { items: items, completedCount: status.done, total: status.total };
 }
 
 function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
@@ -509,20 +527,38 @@ function _jfCrewChips(crewVal) {
   return out;
 }
 
-function _jfTT(en, es) {
-  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-    try { return window.globalT(en) || en; } catch (_) {}
-  }
+/**
+ * The active locale — canonical source is `localStorage.td_locale`, the same
+ * key js/i18n-bridge.mjs::tdGetLocale reads.
+ * @returns {'en'|'es'}
+ */
+function _jfLocale() {
   try {
-    if (typeof window !== 'undefined' && window.i18nDict) {
-      var key = 'jf.crew.you';
-      if (window.i18nDict[key]) {
-        var loc = detectLocale();
-        var v = window.i18nDict[key][loc] || window.i18nDict[key].en;
-        if (v) return v;
+    if (typeof window !== 'undefined') {
+      if (window.localStorage) {
+        var saved = window.localStorage.getItem('td_locale');
+        if (saved === 'es' || saved === 'en') return saved;
       }
+      if (window.currentLang === 'es' || window.currentLang === 'en') return window.currentLang;
     }
-  } catch (_) {}
+  } catch (_) { /* no localStorage — fall through to English */ }
+  return 'en';
+}
+
+/**
+ * Resolve the caller's own EN/ES pair against the active locale.
+ *
+ * The previous body routed through `globalT(en)` and then a hardcoded
+ * crew-chip dictionary key that exists in no dictionary. globalT returns the
+ * KEY when a lookup misses, so every path returned the English string —
+ * meaning the `es` argument was unreachable and its one caller
+ * (`_jfTT('You', 'Tú')`) showed English to Spanish users (audit 2026-09 J5).
+ * @param {string} en
+ * @param {string} [es]
+ * @returns {string}
+ */
+function _jfTT(en, es) {
+  if (_jfLocale() === 'es' && es) return es;
   return en;
 }
 

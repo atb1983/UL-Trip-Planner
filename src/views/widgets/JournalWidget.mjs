@@ -144,12 +144,33 @@ var I18N_DICT = {
   }
 };
 
+/**
+ * The active locale. Canonical source is `localStorage.td_locale` (the same
+ * key js/i18n-bridge.mjs::tdGetLocale reads, which globalT uses). The previous
+ * implementation read `window.currentLang`, which NOTHING in the app ever
+ * writes — so this returned 'en' for every user and the entire Spanish
+ * dictionary below was dead (audit 2026-09 J4). `currentLang` is kept only as
+ * a legacy host override, consulted after the canonical key.
+ * @returns {'en'|'es'}
+ */
+function _locale() {
+  var lang = '';
+  try {
+    if (typeof window !== 'undefined') {
+      if (window.localStorage) {
+        var saved = window.localStorage.getItem('td_locale');
+        if (saved === 'es' || saved === 'en') lang = saved;
+      }
+      if (!lang && (window.currentLang === 'es' || window.currentLang === 'en')) {
+        lang = window.currentLang;
+      }
+    }
+  } catch (_) { /* no localStorage — fall through to English */ }
+  return lang === 'es' ? 'es' : 'en';
+}
+
 function _getDict() {
-  var lang = 'en';
-  if (typeof window !== 'undefined' && window.currentLang) {
-    lang = window.currentLang;
-  }
-  return I18N_DICT[lang] || I18N_DICT.en;
+  return I18N_DICT[_locale()] || I18N_DICT.en;
 }
 
 function _generateId(prefix) {
@@ -435,9 +456,7 @@ function _deltaRead(deltaVal) {
 }
 
 function _tt(en, es) {
-  var lang = 'en';
-  if (typeof window !== 'undefined' && window.currentLang) lang = window.currentLang;
-  return (lang === 'es' && es) ? es : en;
+  return (_locale() === 'es' && es) ? es : en;
 }
 
 // ── Gear delta copy (actual − planned), direction-aware ─────────────
@@ -585,8 +604,87 @@ function _pitchMarkup(dayData, dict) {
   return html;
 }
 
-function _pitchNavAnchor(dict) {
-  return '<a href="#sec-10" class="jw-toc-link"><span class="dot" style="color:var(--text-secondary); background:var(--text-secondary)"></span><span>' + _esc(dict.sec10Toc) + '</span></a>';
+// TOC label + chroma + the two externally-targeted ids, keyed by the
+// CANONICAL section key. The dict keys keep their historical `secN` names
+// (which do not match render position — see the journal audit J12), but the
+// ORDER now comes from the canonical model rather than a second hardcoded
+// list, so the sidebar, the body numbering and the completeness ticks can no
+// longer drift apart.
+var TOC_META_BY_KEY = {
+  moments:   { dictKey: 'sec3Toc',  chroma: 1 },
+  vibe:      { dictKey: 'sec1Toc',  chroma: 2, active: true },
+  activity:  { dictKey: 'sec2Toc',  chroma: 3 },
+  crew:      { dictKey: 'sec4Toc',  chroma: 4 },
+  links:     { dictKey: 'sec5Toc',  chroma: 5, domId: 'toc-links' },
+  story:     { dictKey: 'sec6Toc',  chroma: 6 },
+  weather:   { dictKey: 'sec7Toc',  chroma: 7 },
+  gear:      { dictKey: 'sec8Toc',  chroma: 8 },
+  hydration: { dictKey: 'sec9Toc',  chroma: 9 },
+  pitch:     { dictKey: 'sec10Toc', chroma: 10 }
+};
+var TOC_DOM_IDS_BY_KEY = { moments: 'toc-moments' };
+
+/**
+ * The progressive TOC sidebar. `done` per entry comes from the canonical
+ * section model (audit 2026-09 J3); the GEAR entry keeps its `warn` state
+ * when the day has a plan-vs-actual weight delta.
+ * @param {object} dict     resolved widget dictionary
+ * @param {object} dayData
+ * @param {string} deltaVal gear delta string ('' when not calculable)
+ * @returns {string} HTML
+ */
+// Render order, matching JournalService.JOURNAL_SECTIONS. Kept locally so the
+// sidebar always renders (the service bridge can be absent during the
+// pre-load race, and a missing bridge must never blank the section list).
+var TOC_ORDER = ['moments', 'vibe', 'activity', 'crew', 'links', 'story', 'weather', 'gear', 'hydration', 'pitch'];
+
+function _tocNavHtml(dict, dayData, deltaVal) {
+  var svc = (typeof window !== 'undefined' && window.JournalService) ? window.JournalService : null;
+  // `done` per section comes from the ONE canonical model when the bridge is
+  // loaded; before that, everything shows un-ticked rather than the widget
+  // guessing with a divergent rule set (audit 2026-09 J3).
+  var doneByKey = {};
+  if (svc && typeof svc.sectionStatusForDay === 'function') {
+    try {
+      var status = svc.sectionStatusForDay(dayData || {}, _pluginEnabled);
+      var list = status.sections || [];
+      for (var s = 0; s < list.length; s++) doneByKey[list[s].key] = !!list[s].done;
+    } catch (_) { doneByKey = {}; }
+  }
+  // The enabled-plugin set decides which entries appear, exactly as the
+  // canonical model decides which sections count.
+  var order = (svc && Array.isArray(svc.JOURNAL_SECTIONS))
+    ? svc.JOURNAL_SECTIONS.map(function (x) { return x.key; })
+    : TOC_ORDER;
+
+  var html = '<!-- Chromatic Mini-TOC Sidebar (Collapsible) -->' +
+    '<nav class="jw-toc-sidebar" id="jw-toc-sidebar-el" aria-label="Journal sections">' +
+      '<div class="jw-toc-head">' +
+        '<span>' + _esc(dict.progressiveToc) + '</span>' +
+        '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="Toggle TOC Sidebar" title="Collapse / Expand TOC">▾</button>' +
+      '</div>';
+  for (var i = 0; i < order.length; i++) {
+    var key = order[i];
+    var meta = TOC_META_BY_KEY[key];
+    if (!meta) continue;
+    // `gate` is the canonical plugin id; the sidebar hides a section whose
+    // plugin is off, matching the section articles the editor strips.
+    var gate = (svc && Array.isArray(svc.JOURNAL_SECTIONS))
+      ? (svc.JOURNAL_SECTIONS[i] || {}).gate
+      : ({ crew: 'adventureTeam', weather: 'weather', gear: 'gearManager', pitch: 'pitch' })[key];
+    if (gate && !_pluginEnabled(gate)) continue;
+    var done = !!doneByKey[key];
+    var cls = 'jw-toc-link';
+    if (meta.active) cls += ' active';
+    if (done) cls += ' done';
+    if (key === 'gear' && !done && deltaVal) cls += ' warn';
+    var domId = meta.domId || TOC_DOM_IDS_BY_KEY[key];
+    html += '<a href="#sec-' + (i + 1) + '" class="' + cls + '"' +
+      (domId ? ' id="' + domId + '"' : '') + '>' +
+      '<span class="dot" style="color:var(--td-chroma-' + meta.chroma + '); background:var(--td-chroma-' + meta.chroma + ')"></span>' +
+      '<span>' + _esc(dict[meta.dictKey]) + '</span></a>';
+  }
+  return html + '</nav>';
 }
 
 function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayData) {
@@ -1010,25 +1108,13 @@ function mountJournalWidget(slotEl, props) {
   // Progressive TOC sidebar — omitted on the full-panel surface (user
   // request): the modal owns its chrome and the sections stack in one
   // column (the Trip Journal Companion already provides quick-jump pills).
-  var tocNavHtml = fullPanel
-    ? ''
-    : ('<!-- Chromatic Mini-TOC Sidebar (Collapsible) -->' +
-      '<nav class="jw-toc-sidebar" id="jw-toc-sidebar-el" aria-label="Journal sections">' +
-        '<div class="jw-toc-head">' +
-          '<span>' + _esc(dict.progressiveToc) + '</span>' +
-          '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="Toggle TOC Sidebar" title="Collapse / Expand TOC">▾</button>' +
-        '</div>' +
-        '<a href="#sec-1" class="jw-toc-link ' + (moments.length > 0 ? 'done' : '') + '" id="toc-moments"><span class="dot" style="color:var(--td-chroma-1); background:var(--td-chroma-1)"></span><span>' + _esc(dict.sec3Toc) + '</span></a>' +
-        '<a href="#sec-2" class="jw-toc-link active ' + (ratingVal > 0 ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-2); background:var(--td-chroma-2)"></span><span>' + _esc(dict.sec1Toc) + '</span></a>' +
-        '<a href="#sec-3" class="jw-toc-link ' + (distanceNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-3); background:var(--td-chroma-3)"></span><span>' + _esc(dict.sec2Toc) + '</span></a>' +
-        '<a href="#sec-4" class="jw-toc-link ' + (dayData.crewMorale ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-4); background:var(--td-chroma-4)"></span><span>' + _esc(dict.sec4Toc) + '</span></a>' +
-        '<a href="#sec-5" class="jw-toc-link ' + (links.length > 0 ? 'done' : '') + '" id="toc-links"><span class="dot" style="color:var(--td-chroma-5); background:var(--td-chroma-5)"></span><span>' + _esc(dict.sec5Toc) + '</span></a>' +
-        '<a href="#sec-6" class="jw-toc-link ' + (dayData.notes ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-6); background:var(--td-chroma-6)"></span><span>' + _esc(dict.sec6Toc) + '</span></a>' +
-        '<a href="#sec-7" class="jw-toc-link ' + (dayData.actualCondition ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-7); background:var(--td-chroma-7)"></span><span>' + _esc(dict.sec7Toc) + '</span></a>' +
-        '<a href="#sec-8" class="jw-toc-link ' + (deltaVal ? 'warn' : '') + '"><span class="dot" style="color:var(--td-chroma-8); background:var(--td-chroma-8)"></span><span>' + _esc(dict.sec8Toc) + '</span></a>' +
-        '<a href="#sec-9" class="jw-toc-link ' + (waterNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-9); background:var(--td-chroma-9)"></span><span>' + _esc(dict.sec9Toc) + '</span></a>' +
-        _pitchNavAnchor(dict) +
-      '</nav>');
+  //
+  // Built from the ONE canonical section model (JournalService
+  // .sectionStatusForDay) so the tick marks agree with the full panel and the
+  // Active-Trip chip. Previously each entry hardcoded its own predicate, and
+  // the `done` set disagreed with both other surfaces for the same day
+  // (audit 2026-09 J3).
+  var tocNavHtml = fullPanel ? '' : _tocNavHtml(dict, dayData, deltaVal);
 
   // 1-Tap chips derived from the trip's properties (activity / overnight /
   // hydration plan / forecast) — full pool when no trip context exists.

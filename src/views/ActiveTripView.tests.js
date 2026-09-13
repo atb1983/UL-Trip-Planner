@@ -12399,18 +12399,34 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
   const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   sb3.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
   sb3.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
-  // JournalService stub: D0 has 5 of 10 sections needing attention → 50%.
+  // JournalService stub: the canonical completeness model reports 5 of 10
+  // sections logged → 50%. `journalCompletion` is the contract (audit 2026-09
+  // J3); the chip no longer derives its own percentage from a hardcoded /10.
   sb3.window.JournalService = {
     readJournalState: function () {
       return { days: { D0: { title: 'x', mood: 'ok', moments: [{}] } } };
     },
-    countSectionsNeedingAttention: function () { return 5; },
+    journalCompletion: function () { return { done: 5, total: 10, pct: 50 }; },
   };
   sb3.window.atHydrateHeroTools(makeJournalCanvas(cap3));
   tester.assert(cap3.journalStatus === '2 entries · 50%',
     'with journal state the subtitle carries count + completion % (got: ' + cap3.journalStatus + ')');
   tester.assert(String(cap3.journalAria || '').indexOf('2 entries · 50%') !== -1,
     'aria-label mirrors the visible count + completion %');
+
+  // 4. A JournalService WITHOUT the new contract (older bundle / pre-load
+  //    race) must degrade to count-only text, never crash or invent a %.
+  const cap4 = {};
+  const sb4 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb4.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
+  sb4.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+  sb4.window.JournalService = {
+    readJournalState: function () { return { days: { D0: {} } }; },
+    countSectionsNeedingAttention: function () { return 5; },
+  };
+  sb4.window.atHydrateHeroTools(makeJournalCanvas(cap4));
+  tester.assert(cap4.journalStatus === '2 entries',
+    'a service without journalCompletion degrades to count-only (got: ' + cap4.journalStatus + ')');
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
