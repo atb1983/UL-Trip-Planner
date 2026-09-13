@@ -2254,6 +2254,44 @@ async function runTests() {
       'without viewOnly the same object still renders the editor');
   });
 
+  // ─── Place Details map: the SHARED inline-preview host ──────────────
+  // REGRESSION (user report): the place card booted the singleton
+  // #map-view-modal into a bespoke `#pd-map` wrapper. The inline-chrome
+  // rules in MapView.html / MapPanel.css are keyed on the host id
+  // (#map-inline-container) and the mp-cond-map / map-readonly marker
+  // classes, so none of them matched — the thumbnail rendered the whole
+  // fullscreen modal, framed title bar + ✕ + Leaflet editing kit included,
+  // while MapPanel's condensed preview and the Set Location picker stayed
+  // clean. Measure the contract on both ends: the markup must ask for the
+  // shared host, and the host id/classes must remain what the CSS keys on.
+  await tester.group('PlaceDetailsPanel map reuses the shared inline-preview host', (t) => {
+    const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage }, ['../components/SetLocationPicker.mjs']);
+    const html = win.SetLocationPanel.getContent({ viewOnly: true, name: 'Camp', lat: 36.5, lon: -118.2 });
+
+    t.assert(/class="mp-cond-map map-readonly" id="map-inline-container"/.test(html),
+      'the place map asks for the shared compact read-only inline host');
+    t.assert(html.indexOf('id="pd-map"') === -1,
+      'the bespoke #pd-map wrapper id (which defeated every inline rule) is gone');
+
+    const mapViewSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+    const mapPanelCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+    t.assert(/#map-inline-container #map-view-modal \.map-view-head/.test(mapViewSrc),
+      'MapView.html still hides the fullscreen title bar inside an inline host');
+    t.assert(/#map-inline-container\.mp-cond-map #map-view-modal \.leaflet-control-zoom/.test(mapPanelCss),
+      'MapPanel.css still hides the editing kit inside a compact read-only host');
+
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    t.assert(/var container = slotEl\.querySelector\('#map-inline-container'\);/.test(panelSrc),
+      'the shared modal boots into the slot-scoped host, never a hidden sibling');
+
+    t.assert(html.indexOf('aria-label="Read-only map preview"') !== -1,
+      'the map preview keeps an accessible name without an i18n bridge');
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert((dict.match(/'placeDetails\.mapPreview'/g) || []).length === 2,
+      'placeDetails.mapPreview is translated in both locales');
+  });
+
   // ─── Set Location map-plugin gate regression ────────────────────────
   // The canonical SetLocationPicker component owns the map control gate;
   // SetLocationPanel delegates getContent to it (preloaded in the sandbox).
