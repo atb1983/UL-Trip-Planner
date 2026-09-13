@@ -1733,6 +1733,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.tripPreparation': 'Trip Dialer',
     'widget.title.quickAccess': 'Quick Access',
     'widget.title.myLocation': 'My Location',
+    'widget.title.currentLocation': 'Current Location',
     // Phase MapWidget reskin — MapWidget dashboard strings (en)
     'widget.map.emptyTitle': 'No location set',
     'widget.map.emptyDesc': 'Set your home base for local info and maps.',
@@ -6703,6 +6704,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.tripPreparation': 'Sintonizador de Viaje',
     'widget.title.quickAccess': 'Acceso Rápido',
     'widget.title.myLocation': 'Mi Ubicación',
+    'widget.title.currentLocation': 'Ubicación actual',
     // Phase MapWidget reskin — MapWidget dashboard strings (es)
     'widget.map.emptyTitle': 'Sin ubicación establecida',
     'widget.map.emptyDesc': 'Establece tu base para información local y mapas.',

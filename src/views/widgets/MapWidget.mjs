@@ -83,8 +83,28 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 
   // ── Templates ────────────────────────────────────────────────
 
-  var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title', i18nKey: 'widget.title.myLocation' });
+  // The header title names what the card is actually showing. On the Active
+  // Trip that is the TRIP's current location (the shared check-in pointer),
+  // never the user's home base — "My Location" there described the wrong
+  // place, the same mismatch the value itself had before it followed the trip.
+  function _titleFor(isActive) {
+    return isActive
+      ? { text: 'Current Location', key: 'widget.title.currentLocation' }
+      : { text: 'My Location', key: 'widget.title.myLocation' };
+  }
+
+  function _headerHtml(isActive) {
+    var t = _titleFor(isActive);
+    return window.BaseWidget.header('📍', t.text, null, { titleId: 'dash-map-title', i18nKey: t.key });
+  }
+
+  // Both templates are BUILT PER MOUNT, not frozen in module-level constants:
+  // the title depends on what the card shows, and BaseWidget.header resolves
+  // the i18n key while it builds the markup (a constant would also pin the
+  // locale it read at module load, so a language switch never reached the
+  // header).
+  function emptyTemplate() {
+    var h = _headerHtml(false);
     // Collapse preview must be a DIRECT child of the .widget wrapper — the
     // registry hides every other direct child in mini mode (the whole card
     // went blank because the empty state had no preview at all).
@@ -109,10 +129,10 @@ import { resolveText } from '/js/i18n-bridge.mjs';
         'dashboard-map-widget empty',
         { labelledBy: 'dash-map-title' }
       );
-  })();
+  }
 
-  var POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title', i18nKey: 'widget.title.myLocation' });
+  function populatedTemplate(isActive) {
+    var h = _headerHtml(isActive);
 
     var miniPreview = '<div class="widget-mini-preview dash-map-mini">'
       + '<div class="dash-map-mini-ico" aria-hidden="true">📍</div>'
@@ -141,7 +161,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
         'dashboard-map-widget',
         { labelledBy: 'dash-map-title' }
       );
-  })();
+  }
 
   // ── Helpers ──────────────────────────────────────────────────
 
@@ -320,7 +340,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   }
 
   function _renderPopulated(slotEl, name, lat, lon, cache, loading, error, isActive) {
-    slotEl.innerHTML = POPULATED_TEMPLATE;
+    slotEl.innerHTML = populatedTemplate(isActive);
     setText(slotEl, 'map-name', name);
     // Guard: a name-only home can carry null coords — show the name, never
     // crash on lat.toFixed (lat is null).
@@ -464,7 +484,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     var name = usingActive ? (source.name || '') : (home ? (home.name || '') : '');
 
     if (!coords || !name) {
-      slotEl.innerHTML = EMPTY_TEMPLATE;
+      slotEl.innerHTML = emptyTemplate();
       // F15: clear the populated branch's interactive affordances — without
       // this a re-mount into the empty state still announces as a button.
       // (_dashMapOpenHomeWired stays true so the delegated listeners are never
