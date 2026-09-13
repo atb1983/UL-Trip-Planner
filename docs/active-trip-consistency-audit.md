@@ -431,3 +431,75 @@ asserts: the row carries both classes, no `atf-day-pill"` remains, four pills re
 window renders no row, and every class the row uses is defined either in `JournalWidget.css` or in
 this widget's own style block (`data-atf-css`). It also pins the two delta rules, so the row cannot
 silently return to "markup class with no CSS".
+
+---
+
+## The Briefing / Route tab row read as loose buttons, not a tab bar (2026-09-13)
+
+User report: `.atf-tabs-bar` had no background or border.
+
+### Root cause — the track had been deliberately deleted
+
+`.atf-tabs-bar` was `display:flex; padding:8px 12px; gap:4px; overflow-x:auto` — layout only, no fill,
+no border, no radius. A comment in the same block recorded an earlier request to remove "the dark bar
+behind the tabs", which is where the track went; without it the three tabs float on the widget glass
+with nothing to bind them, so they read as three unrelated buttons.
+
+Meanwhile `.atf-tab` was already a near-copy of `.jfd-tab` (`JournalFullWidget.mjs:634` +
+`.jfd-tabs`/`.jfd-tab` in `src/styles/JournalWidget.css:2680`): same `flex:1` cell, same pill radius,
+same `transparent` base, same tinted `.active` fill. The only thing missing was the container.
+
+### Fix — restore the track in this widget's own block
+
+```css
+.atf-tabs-bar { display:flex; gap:4px; margin:12px 16px 0; padding:3px; overflow-x:auto;
+                background:rgba(8, 14, 28, 0.55); border:1px solid rgba(255, 255, 255, 0.08);
+                border-radius:10px; scrollbar-width:none; }
+.atf-tabs-bar::-webkit-scrollbar { display:none; }
+.atf-tab:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce){ .atf-tab { transition:none; } }
+```
+
+* Shape (gap 4 / padding 3 / radius 10 / hairline `rgba(255,255,255,0.08)`) matches `.jfd-tabs`, so
+the app's two full panels read the same; the `active` state keeps this widget's emerald accent.
+* The recessed fill is this widget's deep-slate surface, the same token `.atf-wrap-box` uses — **not**
+the journal's `rgba(2,6,23,0.4)`. The existing near-black guard in the widget's test file
+(`rgba(2, 6, 23` must not appear) rejected the first attempt, and it was right: the reskin contract
+forbids near-black fills here. The guard caught a real regression rather than being worked around.
+* `margin:12px 16px 0` insets the track to `.atf-body`'s 16 px, so the tab row and the cards below
+share one left edge — measured, not assumed (`barLeftOffset === bodyContentOffset === 16`).
+* The tab row is the panel's primary navigation and had **no** focus ring at all while the sibling
+`.atf-cond-toggle` had one; `:focus-visible` now matches the conditions toggle's treatment.
+* `scrollbar-width:none` because a scrollbar drawn inside the rounded track looks broken; the
+habitual 320 px sheet scrolls the row and the cut-off tab is the affordance (same as `.jfs-day-pills`).
+
+Verified visually against the real CSS: the track renders 37.5 px tall with the tabs as 8 px-radius
+cells inset 3.6 px, the active pill emerald, and the focus ring a 2 px cyan outline — alignment and
+states read as a segmented control. (Built by extracting the widget's actual `css` string into a
+temporary page; the harness was deleted afterwards, so nothing scratch is committed.)
+
+### Still open on this surface (not changed here)
+
+* **The tab row is the only tab bar in the app with no tab semantics.** `JournalFullWidget`,
+  `ForecastFullWidget`, `WaterRadarWidget`, `WeatherFullWidget`, `WeatherTimelineFullWidget`,
+  `GearPackWidget` and `GearOptimizerWidget` all set `role="tablist"`; this one sets nothing, so
+  assistive tech reads three plain buttons with no selected state. Note the other seven set
+  `role="tab"` **without** roving `tabindex`, which is its own defect — so the right fix is a shared
+  tab-bar primitive that gets the keyboard model right once, not a half-ARIA copy here.
+* **Four of the five tab labels are hardcoded English** (`📋 Briefing`, `🎒 Gear Pack`,
+  `⚖️ Dead Weight`, `🌍 Route & Waypoints`). Only the `⚖️ Pack Report` variant goes through `_t()`
+  (`widget.activeTrip.tab.packReport`), so a Spanish user gets English tabs. The dict already has ES
+  for the nav label (`sidebar.tab.briefing` → `Informe`), so this is a small, well-anchored fix —
+  left out here because it is an i18n change, not a styling one.
+* On a ≤320 px sheet the row scrolls and the third label clips mid-word. Content-sized labels
+  (`🌍 Route & Waypoints` is 146 px) cannot fit three tabs in 283 px; shortening the label or moving
+  to icon-only tabs below some width is the real fix, and both are product calls.
+
+### Verification
+
+```bash
+node src/views/widgets/ActiveTripFullWidget.tests.js   # 243 passed · 0 failed (was 230)
+npx eslint src/views/widgets/ActiveTripFullWidget.mjs src/views/widgets/ActiveTripFullWidget.tests.js
+npm run audit:uikit && npm run audit:dashboard-ux && npm run audit:console
+npm run audit:html-orphans && npm run audit:widget-plugins
+```
