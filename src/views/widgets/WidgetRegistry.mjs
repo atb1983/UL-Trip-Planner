@@ -679,8 +679,19 @@
   WidgetRegistry.prototype.setWidgetState = function (slotEl, newState) {
     if (!slotEl) return false;
     var oldState = this.getWidgetState(slotEl);
-    if (oldState === newState) return false;
+    var changed = oldState !== newState;
 
+    // Re-apply the DOM state even when the state itself is unchanged.
+    // The Active Trip collapses every "everything else" slot BEFORE its
+    // widgets mount (atApplyStepWidgetLayout runs first so widgets land in
+    // their step-appropriate grids), and a widget's mount() replaces the
+    // wrapper inside that slot. The fresh .widget therefore carries no
+    // data-widget-state, so the wrapper-scoped CSS that shows
+    // .widget-mini-preview never matched and the collapsed card rendered
+    // blank (the widget's own [data-widget-state="mini"] body rule still
+    // matched on the SLOT, hiding the body) with no way back short of a
+    // manual expand/collapse. Mirroring is idempotent, so only the return
+    // value + the onStateChange notification depend on a real change.
     slotEl.setAttribute('data-widget-state', newState);
 
     // ── Robust DOM-based mini state ──────────────────────────
@@ -738,8 +749,10 @@
     }
 
     // Notify the widget via its onStateChange callback (if registered).
+    // Skipped on a no-op re-apply — nothing changed, so an idempotent layout
+    // pass must not re-fire per-widget state hooks.
     var name = slotEl.getAttribute('data-widget');
-    if (name) {
+    if (changed && name) {
       var stateChangeFn = this._resolveStateChange(name);
       if (typeof stateChangeFn === 'function') {
         try {
@@ -752,7 +765,7 @@
       }
     }
 
-    return true;
+    return changed;
   };
 
   /**

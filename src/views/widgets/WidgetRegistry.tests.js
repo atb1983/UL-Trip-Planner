@@ -846,6 +846,67 @@ async function runTests() {
     t.assert(triggerEl.getAttribute('data-widget-state-hidden') === null, 'trigger preserved');
   });
 
+  // ─── 16b. Re-apply onto a wrapper that mounted AFTER the collapse ──────
+  // User report: the Elevation Profile card rendered blank when collapsed.
+  // The Active Trip collapses its "everything else" slots BEFORE the widgets
+  // mount (atApplyStepWidgetLayout runs first), and mount() replaces the
+  // wrapper inside the slot — so the fresh .widget had no data-widget-state,
+  // the wrapper-scoped mini CSS never matched, and the widget's own
+  // [data-widget-state="mini"] body rule (which matches the SLOT) hid the
+  // body: a collapsed card with nothing in it.
+  await tester.group('WidgetRegistry: setWidgetState re-applies onto a wrapper that mounted after the collapse', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var fired = 0;
+    wr.register('ElevationProfile', {
+      mount: function () {},
+      onStateChange: function () { fired++; }
+    });
+
+    var slot = buildMockContainer('slot-elevation-at');
+    slot._dataWidget = 'ElevationProfile';
+
+    // 1. Layout pass collapses the EMPTY slot (its widget has not mounted yet).
+    var first = wr.setWidgetState(slot, 'mini');
+    t.assert(first === true, 'first collapse reports a change');
+    t.assert(slot.getAttribute('data-widget-state') === 'mini', 'slot carries mini');
+
+    // 2. The widget mounts: a FRESH wrapper replaces whatever was there.
+    var headerEl = makeChildElement({ classList: ['w-h'] });
+    var miniEl = makeChildElement({ classList: ['widget-mini-preview', 'ep-mini-preview'] });
+    var bodyEl = makeChildElement({ classList: ['ep-root'] });
+    var freshWrapper = makeChildElement({ classList: ['widget'] });
+    freshWrapper._children = [headerEl, miniEl, bodyEl];
+    freshWrapper.querySelector = function () { return null; };
+    slot._children = [freshWrapper];
+
+    t.assert(freshWrapper.getAttribute('data-widget-state') === null,
+      'the freshly mounted wrapper starts with no state attribute (the bug)');
+
+    // 3. The layout pass runs again (globalUpdateTripUI) with the SAME state.
+    var reapplied = wr.setWidgetState(slot, 'mini');
+    t.assert(reapplied === false, 'a no-op re-apply still reports "not changed"');
+    t.assert(freshWrapper.getAttribute('data-widget-state') === 'mini',
+      'the wrapper is mirrored so the mini preview CSS matches');
+    t.assert(bodyEl.getAttribute('data-widget-state-hidden') === '', 'body hidden via the registry marker');
+    t.assert(headerEl.getAttribute('data-widget-state-hidden') === null, 'header stays visible');
+    t.assert(miniEl.getAttribute('data-widget-state-hidden') === null, 'mini preview stays visible');
+
+    // 4. onStateChange fired once for the real change and must NOT re-fire for
+    //    the idempotent re-apply.
+    t.assert(fired === 1, 'onStateChange fired exactly once (the real change)');
+    wr.setWidgetState(slot, 'mini');
+    t.assert(fired === 1, 'no-op re-apply does not re-fire onStateChange');
+
+    // 5. Expanding still cleans both the mirror and the markers.
+    var expanded = wr.setWidgetState(slot, 'expanded');
+    t.assert(expanded === true, 'expanding reports a change');
+    t.assert(freshWrapper.getAttribute('data-widget-state') === null, 'wrapper attribute cleared');
+    t.assert(bodyEl.getAttribute('data-widget-state-hidden') === null, 'body restored');
+  });
+
   await tester.group('WidgetRegistry: getWidgetState returns default or stored state', function (t) {
     var sb = buildSandbox();
     vm.runInContext(REGISTRY_SRC, sb);

@@ -7,7 +7,8 @@
  *   3. With sample route — peak/trough dots + altitude labels rendered.
  *   4. Ascent/descent auto-computed when route.ascent missing (fabrication guard).
  *   5. CSS prefers-reduced-motion keeps the chart line visible (source-level).
- *   6. Unmount clears the slot.
+ *   6. Collapsed mini UI — preview row + the CSS that shows it.
+ *   7. Unmount clears the slot.
  *
  * Run:    node src/views/widgets/ElevationProfileWidget.tests.js
  */
@@ -220,6 +221,34 @@ async function runTests() {
     t.assert(/ep-tile--low/.test(slot._innerHTML), 'low tile present');
     t.assert(/High<\/span><strong>480 m/.test(slot._innerHTML), 'high tile shows the peak 480 m');
     t.assert(/Low<\/span><strong>50 m/.test(slot._innerHTML), 'low tile shows the trough 50 m');
+  });
+
+  await tester.group('collapsed mini UI: the preview renders and never depends on the wrapper attribute', (t) => {
+    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileWidget(slot);
+    const html = slot._innerHTML;
+
+    // The mini row is a DIRECT child of .widget, ahead of the .ep-root body —
+    // the registry hides every other direct child when collapsing.
+    const miniIdx = html.indexOf('widget-mini-preview ep-mini-preview');
+    t.assert(miniIdx !== -1, 'the route state ships a collapsed preview row');
+    t.assert(miniIdx < html.indexOf('class="ep-root"'), 'the preview precedes the body (direct child of .widget)');
+    t.assert(/ep-mini-name">Alpine Loop</.test(html), 'mini row names the route');
+    t.assert(/ep-mini-gain">380 m gain</.test(html), 'mini row shows the route\'s gain');
+
+    // CSS contract (user report: blank card when collapsed). The Active Trip
+    // collapses its "everything else" slots BEFORE the widgets mount, so the
+    // fresh .widget wrapper can carry no data-widget-state — the preview must
+    // therefore be shown by a rule matching the SLOT attribute, and the body
+    // hidden by one.
+    t.assert(/\.ep-mini-preview\{display:none/.test(mjsSrc),
+      'the mini row is hidden by default (not shown above the expanded body)');
+    t.assert(/\[data-widget-state="mini"\] \.ep-mini-preview\{display:flex!important\}/.test(mjsSrc),
+      'the mini row is shown by the slot-level mini selector (wrapper-independent)');
+    t.assert(/\[data-widget-state="mini"\] \.ep-body\{display:none!important\}/.test(mjsSrc),
+      'the expanded body is hidden in mini state');
   });
 
   await tester.group('CSS prefers-reduced-motion keeps the chart line visible (source-level)', (t) => {

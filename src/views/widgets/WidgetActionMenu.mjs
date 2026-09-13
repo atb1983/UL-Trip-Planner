@@ -578,10 +578,9 @@
     if (!triggerEl || !menuEl) return false;
 
     // Restore persisted state + sync the toggle label to the ACTUAL state.
-    // Note: do NOT set data-widget-state on the slot before calling
-    // WidgetRegistry.setWidgetState() — that would cause setWidgetState's
-    // oldState === newState guard to early-return, skipping the wrapper
-    // mirror + child-hiding logic. Let setWidgetState own the attribute.
+    // setWidgetState owns data-widget-state: it re-applies the wrapper mirror
+    // + child hiding on every call, so restoring here is safe even when the
+    // slot already carries the state from an earlier layout pass.
     try {
       var state = readState();
       if (state[widgetName] === 'mini') {

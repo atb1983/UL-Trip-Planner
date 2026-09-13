@@ -23,14 +23,18 @@
     // Compact mini row — matches the other widgets' collapsed previews
     // (SavedRoutes/Forecast are a single ~36-40px row). The icon drives the
     // height: 32px + tight 4px padding keeps the collapsed card uniform.
-    + '.ep-mini-preview{display:flex;align-items:center;gap:8px;padding:4px 2px 4px}'
+    // Hidden by default; the mini selector below shows it. Self-contained on
+    // purpose: it matches on the SLOT attribute too, so a host that sets
+    // data-widget-state="mini" before/without mirroring it onto the .widget
+    // wrapper still renders the preview instead of a blank collapsed card.
+    + '.ep-mini-preview{display:none;align-items:center;gap:8px;padding:4px 2px 4px}'
     + '.ep-mini-ico{width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(167,139,250,0.16));border:1px solid rgba(6,182,212,0.35);box-shadow:0 4px 14px rgba(6,182,212,0.18),inset 0 1px 1px rgba(255,255,255,0.12)}'
     + '.ep-mini-body{flex:1;min-width:0}'
     + '.ep-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12.5px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.ep-mini-gain{font-size:9.5px;color:var(--accent,#06b6d4);font-weight:800;margin-top:2px;letter-spacing:0.2px}'
     + '.ep-body{display:block}'
-    + '.widget-mini-preview .ep-body{display:none}'
     + '[data-widget-state="mini"] .ep-body{display:none!important}'
+    + '[data-widget-state="mini"] .ep-mini-preview{display:flex!important}'
     + '.ep-route-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}'
     + '.ep-route{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.ep-peak-chip{flex-shrink:0;font-size:8.5px;font-weight:900;letter-spacing:0.4px;color:#22d3ee;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.28);padding:2px 7px;border-radius:999px}'
