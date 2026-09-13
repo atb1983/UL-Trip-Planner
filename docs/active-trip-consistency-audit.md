@@ -820,3 +820,68 @@ works). `Group 4-C2` gained the Spanish "siguiente:" case plus a guard on the mi
 - Pre-existing reds, untouched: `audit:parse5-fragile` (`RailMounts.mjs` comment) and
   `audit:window-namespace --gate-repo` (stale baselines from earlier passes); `audit:mockup-parity`
   cannot find `proposal/active_trip_3phase_mockup.html` in this checkout.
+
+---
+
+## AT-1 closed (2026-09-13) — the dead focus-card family is gone
+
+**19 functions deleted from `ActiveTripView.mjs` (-533 lines), plus the CSS only
+they emitted from `ActiveTripView.html` (-272 lines).** Every name was verified
+to have exactly one occurrence in the repository (its own definition) — no
+`window` exposure, no test reference, no include — before deletion, by scanning
+the whole file for `^function at…` and counting references, not by reading the
+list above and hoping.
+
+Deleted: the five `atHydrate*FocusCard` hydrators, their four
+`atWire*FocusCard` wirings, `atWireScoreCard`, `atWireInsightsCard`,
+`atHydrateDebriefCard`, `atWireDebriefCard`, `atTripStateBadge`,
+`atSaveJournalEntry`, `_atFmtWeight`, `atReadGearItems`, `atGearNothingPacked`,
+`atIsGearStep`, `globalPrimaryActionLegacy`, `globalDeployMissionLegacy`.
+
+CSS that went with them (each token verified absent from every other source
+file first): `.ov-gear-ring*`, `.ov-gear-top*`, `.ov-progress-cap`,
+`.ov-hydro-*` (AT-16), the `.ov-mapmini` / `.ov-map-stats` / `.ov-map-stat` /
+`.ov-loc-*` family (AT-17), the AT-only `.ov-tiles` container, and the
+`#ov-gear-card` / `#ov-hydration-card` / `#ov-map-card` / `#ov-celestial-card`
+accent rules.
+
+### Two traps worth recording
+
+1. **`.ov-tile`, `.ov-catbar`, `.ov-finish-btn`/`.ov-catbars` and the whole
+   `.ov-debrief-*` family look exactly as orphaned as what was deleted, and are
+   not.** `CelestialWidget`/`CelestialFullWidget` render `.ov-tile` and
+   `GearWidget` renders `.ov-catbar`/`.ov-finish-btn` against this same
+   stylesheet, so a "0 hits in ActiveTripView.mjs" sweep breaks live widgets.
+   Every deletion above was scoped by per-token, repo-wide provenance for that
+   reason.
+2. **A stale assertion was pinning dead code.** `ActiveTripView.tests.js`
+   asserted `/var _incomplete = atDeployWarningReasons\(\);/` under the message
+   *"globalDeployMission dialog consumes atDeployWarningReasons (single
+   source)"* — that line existed only in `globalDeployMissionLegacy`, while the
+   LIVE `globalDeployMission` routes hazards through `atReviewHazards()`. The
+   assertion was rewritten to pin the live gate (scoped to the function body,
+   checking `atHazardsNeedAcknowledgement` + `atWeatherStepSatisfied` +
+   `atGearPackCautionText`), which is what the message always claimed.
+
+### What still remains of this class
+
+`atHydrateInsightsCard`, `atHydrateScoreCard` and the weather pair
+(`atHydrateWeatherFocusCard` / `atWireWeatherFocusCard`) are **not**
+single-occurrence: something internal still references each of them (a hydrate
+loop or dispatch table), so deleting them means untangling that table first —
+the weather pair in particular still runs on every hydrate pass and returns at
+its first `if (!card) return;`. That is the honest remainder of AT-1, together
+with `#ov-debrief-card` (its reader still queries an element no template
+renders).
+
+### Verification
+
+`ActiveTripView.tests.js` **1795 passed · 0 failed** (unchanged count — no test
+referenced any deleted function, which is also why the one stale assertion above
+was the only casualty). `node --check` clean, `eslint` exit 0,
+`audit-html-orphans` / `check-inline-scripts` clean, `check-parse5-fragile`
+back to its single pre-existing `RailMounts.mjs` hit, `audit:console` clean,
+`npx vite build` clean, and `npm test` with the same pre-existing failing set as
+before the deletion. The CSS brace balance was checked before and after
+(1169/1169), and the stylesheet was regenerated through `vite build` rather than
+patched in `public/`.
