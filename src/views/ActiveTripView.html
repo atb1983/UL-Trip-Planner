@@ -5033,21 +5033,6 @@
     padding-top: 8px;
   }
 
-  /* Destination subtitle beneath the title row. */
-  .ha-dest {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--accent, #06b6d4);
-    letter-spacing: 0.3px;
-    margin-top: 2px;
-    line-height: 1.3;
-  }
-  .ha-dest[hidden] { display: none; }
-  .ha-dest-ico { font-size: 10px; flex-shrink: 0; }
-
   /* Current location band (user request): the hero's PRIMARY "where am I"
      indicator — one full line under the title, always visible (never part of
      the hover-reveal chip row), tappable into the check-in widget. */
@@ -5104,7 +5089,7 @@
     .ha-current-loc-next { display: none; }
   }
 
-  /* One-line description beneath the destination. */
+  /* One-line description beneath the title. */
   .ha-desc {
     font-size: 11px;
     line-height: 1.45;
@@ -5120,7 +5105,6 @@
 
   /* Smooth value transitions for hero live data. */
   .ha-title,
-  .ha-dest,
   .ha-desc,
   .wx-temp-val,
   .ha-timer {

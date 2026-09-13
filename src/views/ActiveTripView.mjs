@@ -810,11 +810,6 @@ var AT_HERO_TEMPLATE = `
          <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
          <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
        </div>
-       <!-- Destination subtitle: shown when draft.destination is set. -->
-       <div class="ha-dest" id="at-hero-dest" hidden>
-         <span class="ha-dest-ico" aria-hidden="true">📍</span>
-         <span data-bind="at-hero-dest">Destination</span>
-       </div>
        <!-- One-line description: shown when draft.desc / draft.description is set. -->
        <div class="ha-desc" id="at-hero-desc" hidden>
          <span data-bind="at-hero-desc">Trip description</span>
@@ -9727,21 +9722,8 @@ function atHydrateHeaderFromDraft(canvas) {
       heroTitle = 'Trip Active';
     }
     titleEl.textContent = heroTitle || 'Trip Active';
-    // Destination subtitle: shown beneath the title when draft.destination
-    // is set. Uses the same atFormatLocation resolver as the title fallback.
-    var destEl = canvas.querySelector('#at-hero-dest');
-    var destTextEl = canvas.querySelector('[data-bind="at-hero-dest"]');
-    if (destEl && destTextEl && draft) {
-      var destVal = (draft.destinationName || draft.destination || '').trim();
-      if (destVal) {
-        destTextEl.textContent = atFormatLocation(destVal, destVal);
-        destEl.hidden = false;
-      } else {
-        destEl.hidden = true;
-      }
-    }
-    // One-line description: shown beneath the destination when draft.desc
-    // or draft.description is set. Clamped to 2 lines via CSS.
+    // One-line description: shown beneath the title when draft.desc or
+    // draft.description is set. Clamped to 2 lines via CSS.
     var descEl = canvas.querySelector('#at-hero-desc');
     var descTextEl = canvas.querySelector('[data-bind="at-hero-desc"]');
     if (descEl && descTextEl && draft) {

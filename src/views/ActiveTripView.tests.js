@@ -633,6 +633,48 @@ tester.group('Group 4-D — hero title uses the trip name when provided', functi
   tester.assert(title.indexOf('38.9840') === -1, 'raw origin coords never leak into the title');
 });
 
+// ─── Group 4-D3: the destination is not repeated as a hero subtitle ─────────
+// User request 2026-09-13: the `#at-hero-dest` subtitle was removed. It read
+// the same place twice — the title already appends "→ destination" whenever the
+// trip name doesn't contain it, and a route-created trip seeds
+// draft.destination from the LAST WAYPOINT LABEL
+// (js/views/trip-designer/map.mjs:642), so the hero showed "... → Waypoint 4"
+// above a second line reading "Waypoint 4". The element, its .ha-dest CSS and
+// its hydration block are gone together; these assertions pin that the removal
+// did not also drop the destination (the title is now its only readout) or the
+// sibling description line.
+
+tester.group('Group 4-D3 — destination is not repeated as a hero subtitle', function () {
+  const h = makeHydrationTrackerSandbox({
+    origin: '38.9840,-3.9298',
+    originName: 'Villanueva de los Infantes',
+    tripName: 'Summer Sierra Trek',
+    destination: 'Waypoint 4',
+    destinationName: 'Waypoint 4',
+    desc: 'Two nights above the treeline',
+    intensity: 'mod',
+    forecastSource: 'live',
+  });
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+
+  const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assertContains(title, 'Waypoint 4',
+    'the destination still reaches the user through the hero title');
+  tester.assert(!h.writesByBinding['[data-bind="at-hero-dest"]'],
+    'the removed destination subtitle is not hydrated any more');
+  tester.assertContains(h.writesByBinding['[data-bind="at-hero-desc"]'] || '',
+    'Two nights above the treeline',
+    'the description line next to the removed block still hydrates');
+
+  const tpl = String(h.sandbox.window.AT_HERO_TEMPLATE || '');
+  tester.assert(tpl.indexOf('at-hero-dest') === -1,
+    'hero template carries no destination subtitle element');
+  tester.assert(tpl.indexOf('ha-dest') === -1,
+    'hero template carries no dead ha-dest class');
+  tester.assertContains(tpl, 'data-bind="at-hero-desc"',
+    'the description line element survives in the hero template');
+});
+
 // ─── Group 4-E: fallback to the friendly origin when no trip name ────────────
 
 tester.group('Group 4-E — hero title falls back to friendly origin without a trip name', function () {
