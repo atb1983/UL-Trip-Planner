@@ -11096,15 +11096,12 @@ function atRefreshTripMapPreview(canvas) {
     return;
   }
   var draft = atReadTripDraft() || {};
+  // One by-id lookup owner (RouteUiHelpers.findSavedRoute → the panel's live
+  // list, else the td_saved_routes key) instead of a fourth local scan.
   var route = null;
-  if (draft.routeId && window.SavedRoutesPanel &&
-      typeof window.SavedRoutesPanel.getRoutes === 'function') {
-    try {
-      var routes = window.SavedRoutesPanel.getRoutes() || [];
-      for (var i = 0; i < routes.length; i++) {
-        if (routes[i] && routes[i].id === draft.routeId) { route = routes[i]; break; }
-      }
-    } catch (_) { /* best-effort — fall back to origin-only preview */ }
+  if (draft.routeId && typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
+    try { route = window.RouteUiHelpers.findSavedRoute(draft.routeId); } catch (_) { route = null; }
   }
   try {
     // The WHOLE draft, not just the origin (user request): with no coordinate
@@ -11117,7 +11114,7 @@ function atRefreshTripMapPreview(canvas) {
   // Tap-to-open affordance (user request — no ⛶ button): the whole preview
   // map opens the route read-only in the full MapPanel (same drill-in as the
   // Trip Designer). Wired once per mount; only acts when the card marks the
-  // map tappable (data-tappable="true" = a coordinate route is applied).
+  // map tappable (data-tappable="true" = a coordinate route / trip chain).
   var mapArea = canvas.querySelector('.td-insp-map');
   // === null (not truthiness): the guard attribute is set to '' on wire,
   // and '' is falsy — a truthiness check would re-wire on every call.
@@ -11133,7 +11130,7 @@ function atRefreshTripMapPreview(canvas) {
       atMapDown = { x: e.clientX, y: e.clientY };
     });
     var atOpenMapDrillIn = function (e) {
-      if (mapArea.getAttribute('data-tappable') !== 'true' || !route) return;
+      if (mapArea.getAttribute('data-tappable') !== 'true') return;
       if (atMapDown && e && typeof e.clientX === 'number') {
         var dx = e.clientX - atMapDown.x;
         var dy = e.clientY - atMapDown.y;
@@ -11141,13 +11138,31 @@ function atRefreshTripMapPreview(canvas) {
         if (Math.sqrt(dx * dx + dy * dy) > 6) return; // drag = pan, not a tap
       }
       atMapDown = null;
+      // Prefer the resolved saved route; otherwise open the trip's OWN chain
+      // (origin → stops → destination) through the shared assembler the MAP
+      // button and the Trip Route widget already use. Before this the tap
+      // bailed unless a saved route existed, so a manual trip's preview looked
+      // tappable but did nothing.
+      var props = null;
+      if (route) {
+        props = {
+          routeId: route.id, routeName: route.name || '', waypoints: route.waypoints || [],
+          transportMode: route.transportMode || 'walk', routeFeature: route.routeFeature || null,
+          readOnly: true
+        };
+      } else if (typeof window.globalGetActiveTripRoute === 'function') {
+        var data = null;
+        try { data = window.globalGetActiveTripRoute(); } catch (_) { data = null; }
+        if (data && Array.isArray(data.waypoints) && data.waypoints.length) {
+          props = { waypoints: data.waypoints, transportMode: data.transportMode,
+            routeFeature: data.routeFeature || null, readOnly: true };
+          if (data.routeId) { props.routeId = data.routeId; props.routeName = data.routeName || ''; }
+        }
+      }
+      if (!props) return;
       try {
         if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('map', {
-            routeId: route.id, routeName: route.name || '', waypoints: route.waypoints || [],
-            transportMode: route.transportMode || 'walk', routeFeature: route.routeFeature || null,
-            readOnly: true
-          }, { push: true, fullscreen: true });
+          window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
         }
       } catch (_) { /* best-effort */ }
     };
@@ -13213,89 +13228,28 @@ function atTransportForActivity(act) {
 function globalGetActiveTripRoute() {
   var draft = {};
   try { draft = atReadRawTripDraft() || {}; } catch (_) { /* best-effort */ }
-
-  var wps = [];
-  var pendingNames = [];
-  var routeId = null, routeName = '', routeFeature = null;
-  // The trip's own activity is the baseline profile; a saved route's
-  // recorded transportMode overrides it below.
-  var transportMode = atTransportForActivity(draft.activity);
-
-  // 1) Associated saved route wins — it carries full waypoint coordinates.
-  if (draft.routeId && window.SavedRoutesPanel
-      && typeof window.SavedRoutesPanel.getRoutes === 'function') {
-    try {
-      var routes = window.SavedRoutesPanel.getRoutes() || [];
-      for (var ri = 0; ri < routes.length; ri++) {
-        var r = routes[ri];
-        if (!r || r.id !== draft.routeId) continue;
-        routeId = r.id;
-        routeName = r.name || '';
-        // A saved route remembers how it was routed; legacy/imported routes
-        // that predate that field fall back to their activity (never a bare
-        // 'walk', which would mislabel a cycling route as foot-hiking).
-        transportMode = r.transportMode || atTransportForActivity(r.activity);
-        routeFeature = r.routeFeature || null;
-        wps = (Array.isArray(r.waypoints) ? r.waypoints : []).filter(function (wp) {
-          return wp && typeof wp.lat === 'number' && typeof wp.lon === 'number';
-        });
-        break;
-      }
-    } catch (_) { /* best-effort — fall back to the trip itinerary below */ }
-  }
-
-  // 2) No associated route → mark the trip's own start / waypoints / dest.
-  if (!wps.length) {
-    function _coordNum(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
-    var originLat = _coordNum(draft.originLat);
-    var originLon = _coordNum(draft.originLon);
-    var originObj = draft.originObj && typeof draft.originObj.lat === 'number'
-      ? draft.originObj : null;
-    if ((originLat == null || originLon == null) && originObj) {
-      originLat = _coordNum(originObj.lat); originLon = _coordNum(originObj.lon);
+  // The resolution rule (inline geometry → saved route → trip itinerary) is
+  // owned by RouteUiHelpers.resolveActiveRoute (js/route-ui-helpers.mjs,
+  // loaded before this view by index-shell.html) so the MAP button, the Trip
+  // Route widget and the AT Route Map inspector can never disagree about
+  // which route the trip is on. `coordsOnly` + `synthesize` reproduce this
+  // surface's contract (coordinate stops + a name-only geocode queue).
+  try {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RH && typeof RH.resolveActiveRoute === 'function') {
+      var resolved = RH.resolveActiveRoute(draft, { synthesize: true, coordsOnly: true });
+      return {
+        routeId: resolved.routeId, routeName: resolved.routeName,
+        routeFeature: resolved.routeFeature, transportMode: resolved.transportMode,
+        waypoints: resolved.waypoints, pendingNames: resolved.pendingNames
+      };
     }
-    // Stored home-coords fallback (mirrors ConditionsPreview._deriveState).
-    if (originLat == null || originLon == null) {
-      try {
-        var raw = (typeof window !== 'undefined' && window.localStorage)
-          ? window.localStorage.getItem('user_location_coords') : null;
-        var c = raw ? JSON.parse(raw) : null;
-        if (c) {
-          var clat = _coordNum(c.lat), clon = _coordNum(c.lon);
-          if (clat != null && clon != null) { originLat = clat; originLon = clon; }
-        }
-      } catch (_) {}
-    }
-    if (originLat != null && originLon != null) {
-      wps.push({ lat: originLat, lon: originLon, name: draft.originName || draft.origin || 'Start' });
-    }
-    // Intermediate stops, in the order the user added them. Entries that
-    // carry coordinates are placed immediately; name-only entries are queued
-    // for background geocoding (resolved before the destination below).
-    if (Array.isArray(draft.destinations)) {
-      for (var di = 0; di < draft.destinations.length; di++) {
-        var stop = draft.destinations[di];
-        var sName = (stop && typeof stop === 'object')
-          ? (stop.name ? String(stop.name).trim() : '')
-          : String(stop == null ? '' : stop).trim();
-        var sLat = _coordNum(stop && stop.lat);
-        var sLon = _coordNum(stop && stop.lon);
-        if (sLat != null && sLon != null) {
-          wps.push({ lat: sLat, lon: sLon, name: sName || ('Stop ' + (di + 1)) });
-        } else if (sName) {
-          pendingNames.push(sName);
-        }
-      }
-    }
-    var destLat = _coordNum(draft.destinationLat);
-    var destLon = _coordNum(draft.destinationLon);
-    if (destLat != null && destLon != null) {
-      wps.push({ lat: destLat, lon: destLon, name: draft.destinationName || draft.destination || 'Destination' });
-    }
-  }
-
-  return { routeId: routeId, routeName: routeName, routeFeature: routeFeature,
-    transportMode: transportMode, waypoints: wps, pendingNames: pendingNames };
+  } catch (_) { /* best-effort — fall through to the pre-boot shape */ }
+  // Pre-boot / bridge-less fallback: the trip's own activity profile, no route
+  // geometry (the shared bridge is always present in the built app).
+  return { routeId: null, routeName: '', routeFeature: null,
+    transportMode: atTransportForActivity(draft && draft.activity),
+    waypoints: [], pendingNames: [] };
 }
 
 // Global opener for the Active Trip's Route Map — backs the MAP sidebar

@@ -975,9 +975,27 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
           }, { push: true, fullscreen: true });
           return;
         }
-        // No route applied — the live origin/destination preview map: open
-        // the FULL read-only map at the preview coordinates. A lone origin
-        // gets a local zoom; origin + destination fit together in bounds.
+        // No route applied — open the FULL read-only map at the trip's own
+        // chain (origin → stops → destination) through the SAME shared
+        // resolver the preview card draws with, so the drill-in can never
+        // show a different route than the preview (user request). Falls back
+        // to the live origin/destination preview coords when the chain has no
+        // coordinates yet.
+        var chainWps = [];
+        try {
+          var chainState = (typeof tdGetState === 'function') ? tdGetState() : null;
+          if (chainState && typeof window !== 'undefined' && window.RouteUiHelpers
+              && typeof window.RouteUiHelpers.orderedTripPoints === 'function') {
+            chainWps = window.RouteUiHelpers.orderedTripPoints(chainState) || [];
+          }
+        } catch (_) { chainWps = []; }
+        if (chainWps.length >= 2) {
+          window.globalRightInspector.mountPanel('map', {
+            waypoints: chainWps,
+            readOnly: true
+          }, { push: true, fullscreen: true });
+          return;
+        }
         var pm = tdMapArea._tdPreviewMap;
         if (!pm) return;
         var previewWaypoints = [{ lat: pm.lat, lon: pm.lon, name: 'Origin' }];

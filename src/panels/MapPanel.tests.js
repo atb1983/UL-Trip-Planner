@@ -352,6 +352,72 @@ async function runTests() {
   t.assert(seeded[0].type === 'origin', 'first seeded waypoint is typed origin');
   readOnlyWin.MapPanel.unmount();
 
+  // ── 3b. read-only drill-in draws the supplied route ─────────────────
+  // User report 2026-09: tapping the trip map preview opened the full map but
+  // drew nothing — no route line, no waypoints. Root cause: the read-only
+  // branch dropped the supplied geometry and, unlike editable mode, had no
+  // straight-line fallback. This drives the real mount + onReady path (stubbed
+  // Leaflet) and asserts the viewer draws both the markers AND a line.
+  console.log('\n3b. read-only drill-in draws the supplied waypoint route');
+  var roDrawn = { markers: 0, polylines: [] };
+  var roMi = {
+    _mpWpGroup: null, _mpRoute: null,
+    removeLayer: function () {}, addLayer: function () {},
+    hasLayer: function () { return false; }, on: function () {},
+    invalidateSize: function () {}, fitBounds: function () {}, setView: function () {},
+    latLngToContainerPoint: function () { return { x: 0, y: 0 }; }
+  };
+  var roWin = null;
+  roWin = loadMapPanel({
+    L: {
+      layerGroup: function () {
+        return {
+          addLayer: function () {}, addTo: function () { return this; },
+          getBounds: function () { return { _b: true }; }, eachLayer: function () {}
+        };
+      }
+    },
+    mapLeaflet: {
+      readHomeLocation: function () { return { lat: 40, lon: -3, name: 'Home' }; },
+      rescueMapModal: function () {},
+      openMap: function () {},
+      mapInstance: null,
+      switchBaseLayer: function () {},
+      clearRouteOverlays: function () { return 0; },
+      waypointTooltipHtml: function () { return ''; },
+      applyMarkerColors: function () {},
+      makeWaypointMarker: function () {
+        roDrawn.markers++;
+        return { on: function () {}, _mpWpIdx: 0 };
+      },
+      createRoutePolyline: function (latlngs) {
+        roDrawn.polylines.push(latlngs);
+        return { addTo: function () { return this; }, getBounds: function () { return { _b: true }; } };
+      },
+      bootInlineMap: function (opts) {
+        roWin.mapLeaflet.mapInstance = roMi;
+        if (opts && typeof opts.onReady === 'function') opts.onReady();
+        return true;
+      }
+    }
+  });
+  var roSlot = createSlotEl();
+  roWin.MapPanel.mount(roSlot, {
+    readOnly: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.2, lon: -3.2, name: 'End', type: 'dest' }
+    ]
+  });
+  t.assert(roWin.MapPanel.getWaypoints().length === 2, 'read-only drill-in keeps the supplied waypoints');
+  t.assert(roSlot._innerHTML.indexOf('map-readonly') !== -1, 'read-only drill-in renders the read-only map container');
+  // The inline map boots on a 50ms timer; let it fire + draw.
+  await new Promise(function (resolve) { setTimeout(resolve, 90); });
+  t.assert(roDrawn.markers === 2, 'read-only drill-in draws a marker per supplied waypoint (got ' + roDrawn.markers + ')');
+  t.assert(roDrawn.polylines.length === 1 && roDrawn.polylines[0].length === 2,
+    'read-only waypoint-only route draws a straight line through the waypoints (got ' + roDrawn.polylines.length + ')');
+  roWin.MapPanel.unmount();
+
   // User report: editing a saved route could open in the condensed card — the
   // map preview with NO #mp-sidebar — when the wrapper-fullscreen sync raced
   // the sheet mount. An editable drill-in (real waypoints, not read-only)

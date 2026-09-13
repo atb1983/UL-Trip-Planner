@@ -60,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -332,6 +332,97 @@ async function runTests() {
     // designer + card can share it without a second copy.
     t.assert(win.RouteUiHelpers && typeof win.RouteUiHelpers.orderedTripPoints === 'function',
       'window.RouteUiHelpers.orderedTripPoints bridge present');
+  });
+
+  // The ONE shared resolver that replaced the four per-surface route
+  // resolvers (ActiveTripView globalGetActiveTripRoute / atResolveRouteWaypoints
+  // + the local preview-card lookup + ActiveTripFullWidget._getRoute).
+  await tester.group('resolveActiveRoute / findSavedRoute — one owner for the route rule', (t) => {
+    const savedRoute = {
+      id: 'r1', name: 'Ridge Loop', activity: 'cycling',
+      routeFeature: { geometry: { coordinates: [[-3, 40, 100], [-2, 40, 140]] } },
+      waypoints: [{ name: 'A', lat: 40, lon: -3 }, { name: 'B', lat: 40, lon: -2 }],
+    };
+    const panel = { getRoutes: () => [savedRoute] };
+
+    // findSavedRoute — the single by-id lookup.
+    const h = loadHelpers().exports;
+    t.assert(h.findSavedRoute('nope') === null && h.findSavedRoute(null) === null,
+      'findSavedRoute: unknown/null id → null');
+    t.assert(loadHelpers({ SavedRoutesPanel: panel }).exports.findSavedRoute('r1') === savedRoute,
+      'findSavedRoute: the panel bridge is the primary source');
+    t.assert(loadHelpers({
+      localStorage: { getItem: (k) => (k === 'td_saved_routes' ? JSON.stringify([savedRoute]) : null) },
+    }).exports.findSavedRoute('r1').name === 'Ridge Loop',
+      'findSavedRoute: td_saved_routes is the fallback when the panel is absent');
+
+    // Honest empty + the explicit override.
+    const none = h.resolveActiveRoute(null);
+    t.assert(none.source === 'none' && none.waypoints.length === 0 && none.routeId === null,
+      'no draft → source none + empty (never fabricates)');
+    const explicit = [{ name: 'Props', lat: 1, lon: 2 }];
+    const ex = h.resolveActiveRoute({ routeId: 'r1' }, { explicit });
+    t.assert(ex.waypoints === explicit && ex.source === 'explicit',
+      'an explicit list wins and is returned by reference');
+
+    // Inline geometry (older trips) then the flat shape.
+    const inline = loadHelpers().exports.resolveActiveRoute(
+      { routeId: 'r1', route: { name: 'Inline', waypoints: [{ name: 'X' }] } });
+    t.assert(inline.source === 'inline' && inline.routeName === 'Inline' && inline.waypoints.length === 1,
+      'draft.route.waypoints wins over the saved store (source inline)');
+    const flat = loadHelpers().exports.resolveActiveRoute({ waypoints: [{ name: 'Flat' }] });
+    t.assert(flat.source === 'flat' && flat.waypoints[0].name === 'Flat',
+      'the flat draft.waypoints shape resolves (source flat)');
+
+    // Saved route: identity + transport profile + coordsOnly filtering.
+    const savedResolve = loadHelpers({ SavedRoutesPanel: panel }).exports
+      .resolveActiveRoute({ routeId: 'r1', activity: 'hike' });
+    t.assert(savedResolve.source === 'saved' && savedResolve.routeId === 'r1'
+      && savedResolve.routeName === 'Ridge Loop' && savedResolve.waypoints.length === 2,
+      'routeId-only draft resolves the saved route (source saved)');
+    t.assert(savedResolve.transportMode === 'cycle',
+      'a saved route with no transportMode derives cycle from its cycling activity');
+    t.assert(savedResolve.routeFeature && savedResolve.routeFeature.geometry,
+      'the saved route geometry rides along for the map surfaces');
+    const coordsOnly = loadHelpers({ SavedRoutesPanel: panel }).exports
+      .resolveActiveRoute({ routeId: 'r1' }, { coordsOnly: true });
+    t.assert(coordsOnly.waypoints.length === 2, 'coordsOnly keeps coordinate waypoints');
+    const nameOnly = loadHelpers({ SavedRoutesPanel: {
+      getRoutes: () => [{ id: 'r2', name: 'Names', waypoints: [{ name: 'A' }, { name: 'B' }] }],
+    } }).exports;
+    t.assert(nameOnly.resolveActiveRoute({ routeId: 'r2' }).waypoints.length === 2,
+      'the default (non-coordsOnly) read keeps name-only waypoints for check-ins');
+    t.assert(nameOnly.resolveActiveRoute({ routeId: 'r2' }, { coordsOnly: true }).waypoints.length === 0,
+      'coordsOnly drops coordinate-less waypoints instead of guessing them');
+
+    // Synthesized itinerary: the trip's own start → stops → destination.
+    const syn = loadHelpers().exports.resolveActiveRoute({
+      origin: 'Start', originName: 'Start', originLat: 41, originLon: 2,
+      destinations: [{ name: 'Lake', lat: 41.3, lon: 2.3 }, 'Mystery'],
+      destinationName: 'End', destinationLat: 41.5, destinationLon: 2.5, activity: 'cycle',
+    }, { synthesize: true, coordsOnly: true });
+    t.assert(syn.source === 'itinerary' && syn.waypoints.length === 3,
+      'synthesized itinerary places origin + located stop + destination (got ' + syn.waypoints.length + ')');
+    t.assert(syn.waypoints[1].name === 'Lake' && syn.waypoints[2].name === 'End',
+      'synthesized stops keep their order + names');
+    t.assert(syn.pendingNames.length === 1 && syn.pendingNames[0] === 'Mystery',
+      'a coordinate-less stop is queued for geocoding, not dropped');
+    t.assert(syn.transportMode === 'cycle', 'the trip activity drives the synthesized profile');
+    t.assert(loadHelpers().exports.resolveActiveRoute({ originLat: 41, originLon: 2 }).waypoints.length === 0,
+      'synthesize is opt-in (default false) — no fabricated route without it');
+    t.assert(loadHelpers().exports.resolveActiveRoute({ originLat: 41, originLon: 2 }, { synthesize: true }).waypoints.length === 1,
+      'synthesize:true places the coordinate-bearing origin');
+
+    // Stored home-coords fallback fills a coordinate-less origin.
+    const home = loadHelpers({
+      localStorage: { getItem: (k) => (k === 'user_location_coords' ? JSON.stringify({ lat: 40, lon: -3 }) : null) },
+    }).exports.resolveActiveRoute({ origin: 'Home', destinationLat: 41, destinationLon: -4 }, { synthesize: true });
+    t.assert(home.waypoints.length === 2 && home.waypoints[0].lat === 40,
+      'a coordinate-less origin falls back to stored home coords');
+
+    // Bridge exposure for the classic inlined consumers.
+    t.assert(typeof h.resolveActiveRoute === 'function' && typeof h.findSavedRoute === 'function',
+      'exports carry resolveActiveRoute + findSavedRoute');
   });
 
   await tester.group('file parses cleanly', (t) => {

@@ -124,12 +124,11 @@ function _getWeather() {
 function _getRoute() {
   try {
     var draft = _getDraft() || {};
-    if (draft.routeId && typeof window !== 'undefined' && window.SavedRoutesPanel &&
-        typeof window.SavedRoutesPanel.getRoutes === 'function') {
-      var routes = window.SavedRoutesPanel.getRoutes() || [];
-      for (var i = 0; i < routes.length; i++) {
-        if (routes[i] && routes[i].id === draft.routeId) return routes[i];
-      }
+    // One by-id lookup owner (RouteUiHelpers.findSavedRoute → the panel's live
+    // list, else the td_saved_routes key).
+    if (draft.routeId && typeof window !== 'undefined' && window.RouteUiHelpers &&
+        typeof window.RouteUiHelpers.findSavedRoute === 'function') {
+      return window.RouteUiHelpers.findSavedRoute(draft.routeId);
     }
   } catch (_) {}
   return null;

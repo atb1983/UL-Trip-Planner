@@ -630,3 +630,64 @@ With no applied route the card fell back to an origin pin even when the trip had
 
 - **Three route assemblers now read the same draft fields.** `orderedTripPoints` (chain for the strip + preview), `globalGetActiveTripRoute` (map/route widget, with home-coords and geocoding fallbacks) and `atResolveRouteWaypoints` (check-ins). They agree on the slot/object shapes but not on the fallbacks; the v7 note still stands — this family wants one resolver with explicit options.
 - **`audit:window-namespace:gate-repo` is red on `polishing` (9 findings, pre-existing).** None are from v8; they are test-sandbox stub symbols and earlier-pass globals (`ActiveTripView`'s `at*` helpers, `environment.mjs`'s `__tdTripEnvelope*`, the TD/Celestial/ATF/Timer/TripDialer test stubs). Closing it needs a per-symbol decision (documented bridge vs. re-baseline), not a blanket `--update-repo`.
+
+---
+
+# Addendum v9 — the route feature across the Active Trip (2026-09-13)
+
+Asked to audit *the Route feature in the Active Trip, its widgets, the briefing card and the trip preview map* — is it all good and consistent, and is there duplication? One read-only pass over every live-trip route surface, then three fixes: the preview's read-only drill-in, the four-way resolver family, and the briefing Route Map card.
+
+### v9-a (High) — tapping the Trip Map Preview opened a blank full map
+
+`src/panels/MapPanel.mjs` `mount()` read-only branch, `js/views/trip-designer/map.mjs` `tdOpenMapDrillIn`, `src/views/ActiveTripView.mjs` `atOpenMapDrillIn`.
+
+The preview card's tap drill-in mounts `MapPanel` with `readOnly:true`. The read-only branch deliberately discards any **previously mounted** editable route — but it also discarded the route *supplied by this mount* (`_routeFeature = null`), and unlike editable mode it has **no straight-line fallback** (route calculation and the missing-key dashed preview are both skipped when read-only). Net effect: the full map opened with no route geometry and, for a waypoint-only route, no line spanning the waypoints — the report "it doesn't draw anything, not even the straight lines between waypoints".
+
+**Fix:** the read-only branch keeps `props.routeFeature` (props only — never stale singleton state), and `onReady` draws a straight line through the waypoint coordinates via a new `_drawWaypointPolyline()` when no geometry exists. The drill-in now shows markers *and* a route line.
+
+Two follow-on consistency fixes in the same family:
+
+- **Active Trip tap** required a *saved* route (`|| !route`) and did nothing on a manual trip whose preview draws the trip's own chain. It now falls back to `globalGetActiveTripRoute()` and opens the same route read-only.
+- **Designer tap** forwarded only `_tdPreviewMap` origin/destination, so a 3-stop chain drilled into a 2-point map. It now prefers the trip's own chain through `RouteUiHelpers.orderedTripPoints` — the SAME resolver the preview card draws with — and keeps the preview-coord fallback.
+
+### v9-b (Medium) — four route resolvers became one
+
+`js/route-ui-helpers.mjs`, `src/views/ActiveTripView.mjs`, `src/views/widgets/ActiveTripFullWidget.mjs`.
+
+v7/v8 flagged the resolver family as still open. v9 closes it: `RouteUiHelpers.resolveActiveRoute(draft, opts)` is now the ONE owner of the resolution rule — explicit list → inline `draft.route.waypoints` → flat `draft.waypoints` → the saved route named by `draft.routeId` → the synthesized origin → stops → destination itinerary (opt-in via `synthesize`, with name-only stops returned in `pendingNames`). `coordsOnly` selects the map surfaces' coordinate-only list; the default preserves the check-in surfaces' full list (including name-only points). It returns a `source` tag (`explicit` | `inline` | `flat` | `saved` | `itinerary` | `none`) so callers can see which branch answered.
+
+`RouteUiHelpers.findSavedRoute(id)` is the single by-id store lookup. Delegations:
+
+| Surface | Before | After |
+| --- | --- | --- |
+| `ActiveTripView.globalGetActiveTripRoute` | ~85-line local saved-route + itinerary synthesis | `resolveActiveRoute(draft, { synthesize:true, coordsOnly:true })` |
+| `ActiveTripView.atResolveRouteWaypoints` | wrapper over `readActiveRouteWaypoints` | unchanged wrapper over the same resolver (`synthesize:false`) |
+| `ActiveTripView.atRefreshTripMapPreview` | local `getRoutes()` scan | `findSavedRoute(draft.routeId)` |
+| `ActiveTripFullWidget._getRoute` | local `getRoutes()` scan | `findSavedRoute(draft.routeId)` |
+
+`readActiveRouteWaypoints(draft, explicit)` keeps its exact contract (explicit list returned by reference, no synthesis) as a thin wrapper, so the hero band / check-in widgets / dialer are untouched. The resolver also now reads inline `draft.route.waypoints` before the saved route on the map path — the same order the check-in rule already used; a trip that persisted geometry no longer has its map surface ignore it.
+
+### v9-c (Medium) — the briefing Route Map card was untranslated and showed the trip length, not the route
+
+`src/panels/BriefingPanel.mjs`, `js/i18n-dict.mjs`.
+
+The inspector's Route Map card hardcoded `"Route Map"`, `"Full map →"` and its Origin/Destination fallbacks (no `data-i18n`, no `_brT`), so the `es` locale rendered it in English while every sibling route surface is translated. It also injected `draft.origin` / `draft.destination` into `innerHTML` **unescaped**, and its sub-label showed the trip's `durationDays` under a route title instead of the route's distance/duration.
+
+**Fix:** the card resolves a new `briefing.routeMap.*` key set (EN + ES), escapes every value (the origin/destination were an open output boundary), and derives its sub-label from the canonical `_brRouteSummary()` — the applied route's `computeRouteStats` distance · duration (seconds), else the trip chain's shared-haversine distance via `orderedTripPoints`, else the trip length in days. Distance formats through `Units` (`fmtRouteDist`), matching the preview card and widgets.
+
+### What checked out (v9)
+
+- One store (`td_saved_routes`), one stats aggregator (`computeRouteStats`), one check-in store (`WaypointCheckins`), one preview card (`TripMapPreviewCard`), one activity/transport vocabulary (`RouteUiHelpers`).
+- All audited suites were green on `polishing` before and after: `route-ui-helpers` 87→108, `MapPanel` 362, `ActiveTripView` 1805, `TripDesignerView` 1659→1660, `TripMapPreviewCard` 90, `SavedRoutesPanel` 325, `ActiveTripFullWidget` 247, `TripRouteWidget` 107, `TripDialerWidget` 498, `BriefingPanel` 44, `panel-content` 3310.
+- `audit:console`, `audit:gas-style`, `audit:map-entrypoint`, `audit:widget-plugins` all green; eslint clean.
+
+### Still open (v9)
+
+- **Six renderers still share one "route map" concept** (`TripMapPreviewCard`, `TripRouteWidget`, `MapFullWidget`, the briefing Route Map card, `MapPanel`, `SavedRoutesPanel`). They now read the same resolver + stats, but each still owns its markup; a shared mini-map card used by the briefing/ATF surfaces is the next reduction.
+- **Two activity vocabularies remain** (RT-2 aliases them, but there is still no single shared enum).
+- **Descent is displayed per route but never aggregated** (v6).
+- **`ActiveTripFullWidget._getRoute()` still resolves only a *saved* route**, so its Route tab stays empty for a designer-drawn route that was never saved (v7).
+- **`audit:window-namespace:gate-repo` remains red (9 findings, unchanged and pre-existing).** The new `resolveActiveRoute` / `findSavedRoute` methods ride the already-baselined `window.RouteUiHelpers` bridge, so v9 adds no new finding.
+- **`check:parse5-fragile` is red on `polishing` on a file this change never touched** (`src/shell/chrome/RailMounts.mjs:447`, `durationDays <= 1` in a comment) — pre-existing, not from v9.
+
+**Verify with:** `node js/route-ui-helpers.tests.js`, `node src/panels/MapPanel.tests.js`, `node src/views/TripDesignerView.tests.js`, `node src/views/ActiveTripView.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/panels/BriefingPanel.tests.js`, `node src/panels/panel-content.tests.js`, `npm run lint`.

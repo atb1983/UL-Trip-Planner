@@ -197,30 +197,164 @@ export function computeRouteStats(route) {
 
 // ── The active trip's route geometry ─────────────────────────────────
 // ONE owner for the resolution rule every live-trip surface needs (the
-// Active Trip hero band, the waypoint check-in widget, the trip dialer).
+// Active Trip hero band, the waypoint check-in widget, the trip dialer, the
+// MAP button, the Trip Route widget and the AT Route Map inspector).
 //
 // A trip created from a saved route persists only `routeId` in the deployed
 // draft (js/views/trip-designer/wiring.mjs writes routeId + routeName, not
 // the geometry), so an inline-only read reports "no route" on a real trip.
-// Order: an explicit list handed in by the caller → draft.route.waypoints
-// (older trips that DID persist geometry) → draft.waypoints (flat shape) →
-// the saved route named by draft.routeId. Returns [] when nothing matches —
-// never fabricates a route.
-export function readActiveRouteWaypoints(draft, explicit) {
-  if (Array.isArray(explicit)) return explicit;
-  var d = (draft && typeof draft === 'object') ? draft : null;
-  if (d) {
-    if (d.route && Array.isArray(d.route.waypoints) && d.route.waypoints.length) return d.route.waypoints;
-    if (Array.isArray(d.waypoints) && d.waypoints.length) return d.waypoints;
-  }
-  if (!d || !d.routeId) return [];
+//
+// resolveActiveRoute() answers that in one place with an explicit option
+// matrix instead of the four near-copies that used to disagree on order and
+// fallbacks:
+//   1. opts.explicit            — a waypoint list handed in by the caller
+//   2. draft.route.waypoints    — inline geometry an older trip persisted
+//   3. draft.waypoints          — the flat inline shape
+//   4. the saved route named by draft.routeId (full geometry + stats)
+//   5. opts.synthesize — the trip's own start → stops → destination
+//      itinerary, with name-only stops returned in `pendingNames` so the
+//      caller can forward-geocode them (never fabricated).
+//
+// Returns { routeId, routeName, routeFeature, transportMode, waypoints,
+//           pendingNames, source }. `source` is 'explicit' | 'inline' |
+//           'flat' | 'saved' | 'itinerary' | 'none'. `coordsOnly` (default
+//           false) filters the waypoint list to entries with numeric lat/lon
+//           — the map surfaces need coordinates, the check-in surfaces need
+//           the full list (including name-only points).
+
+/** The saved route with this id, or null. One owner for the by-id lookup. */
+export function findSavedRoute(id) {
+  if (id == null) return null;
   var routes = readSavedRoutes();
   for (var i = 0; i < routes.length; i++) {
-    if (routes[i] && routes[i].id === d.routeId) {
-      return Array.isArray(routes[i].waypoints) ? routes[i].waypoints : [];
+    if (routes[i] && routes[i].id === id) return routes[i];
+  }
+  return null;
+}
+
+/** Waypoints that carry numeric coordinates (map surfaces). */
+function _coordWaypoints(list) {
+  if (!Array.isArray(list)) return [];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var wp = list[i];
+    if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') out.push(wp);
+  }
+  return out;
+}
+
+// The trip's own itinerary: origin → stops → destination, with a stored
+// home-coordinates fallback for a trip whose origin has no coords yet.
+// Coordinate-less stops are queued as names, never dropped silently.
+function _synthesizeItinerary(d, result) {
+  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
+  var originLat = num(d.originLat), originLon = num(d.originLon);
+  var originObj = (d.originObj && typeof d.originObj.lat === 'number') ? d.originObj : null;
+  if ((originLat == null || originLon == null) && originObj) {
+    originLat = num(originObj.lat); originLon = num(originObj.lon);
+  }
+  if (originLat == null || originLon == null) {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('user_location_coords') : null;
+      var c = raw ? JSON.parse(raw) : null;
+      if (c) {
+        var clat = num(c.lat), clon = num(c.lon);
+        if (clat != null && clon != null) { originLat = clat; originLon = clon; }
+      }
+    } catch (_) { /* storage unavailable — the origin simply stays unplaced */ }
+  }
+  if (originLat != null && originLon != null) {
+    result.waypoints.push({ lat: originLat, lon: originLon, name: d.originName || d.origin || 'Start' });
+  }
+  if (Array.isArray(d.destinations)) {
+    for (var di = 0; di < d.destinations.length; di++) {
+      var stop = d.destinations[di];
+      var sName = (stop && typeof stop === 'object')
+        ? (stop.name ? String(stop.name).trim() : '')
+        : String(stop == null ? '' : stop).trim();
+      var sLat = num(stop && stop.lat), sLon = num(stop && stop.lon);
+      if (sLat != null && sLon != null) {
+        result.waypoints.push({ lat: sLat, lon: sLon, name: sName || ('Stop ' + (di + 1)) });
+      } else if (sName) {
+        result.pendingNames.push(sName);
+      }
     }
   }
-  return [];
+  var destLat = num(d.destinationLat), destLon = num(d.destinationLon);
+  if (destLat != null && destLon != null) {
+    result.waypoints.push({ lat: destLat, lon: destLon, name: d.destinationName || d.destination || 'Destination' });
+  }
+  if (result.waypoints.length || result.pendingNames.length) result.source = 'itinerary';
+}
+
+/**
+ * Resolve the active trip's route. See the option matrix above. Never
+ * fabricates geometry: an unknown route comes back empty (`source:'none'`).
+ */
+export function resolveActiveRoute(draft, opts) {
+  opts = opts || {};
+  var coordsOnly = opts.coordsOnly === true;
+  var synthesize = opts.synthesize === true;
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  var result = {
+    routeId: null, routeName: '', routeFeature: null,
+    transportMode: transportForActivity(d ? d.activity : null),
+    waypoints: [], pendingNames: [], source: 'none'
+  };
+  if (!d) return result;
+
+  var take = function (list, source) {
+    var wps = coordsOnly ? _coordWaypoints(list) : (Array.isArray(list) ? list : []);
+    if (!wps.length) return false;
+    result.waypoints = wps;
+    result.source = source;
+    return true;
+  };
+
+  // 1) Explicit override.
+  if (Array.isArray(opts.explicit) && take(opts.explicit, 'explicit')) return result;
+
+  // 2) / 3) Inline geometry an older trip persisted on the draft.
+  if (d.route && Array.isArray(d.route.waypoints) && d.route.waypoints.length
+      && take(d.route.waypoints, 'inline')) {
+    result.routeId = d.routeId || null;
+    result.routeName = d.route.name || d.routeName || '';
+    return result;
+  }
+  if (Array.isArray(d.waypoints) && d.waypoints.length && take(d.waypoints, 'flat')) {
+    result.routeId = d.routeId || null;
+    result.routeName = d.routeName || '';
+    return result;
+  }
+
+  // 4) Associated saved route wins — it carries full waypoint coordinates.
+  if (d.routeId) {
+    var saved = findSavedRoute(d.routeId);
+    if (saved) {
+      result.routeId = saved.id;
+      result.routeName = saved.name || '';
+      // A saved route remembers how it was routed; legacy/imported routes
+      // fall back to their activity (never a bare 'walk', which would
+      // mislabel a cycling route as foot-hiking).
+      result.transportMode = saved.transportMode || transportForActivity(saved.activity) || result.transportMode;
+      result.routeFeature = saved.routeFeature || null;
+      if (take(saved.waypoints, 'saved')) return result;
+    }
+  }
+
+  // 5) No associated route → the trip's own itinerary.
+  if (synthesize) _synthesizeItinerary(d, result);
+  return result;
+}
+
+// The check-in / hero view of the same rule: the trip's waypoint list
+// (including name-only points), with no synthesized itinerary — a check-in
+// pointer must never point at a fabricated route. An explicit list wins and
+// is returned by reference.
+export function readActiveRouteWaypoints(draft, explicit) {
+  if (Array.isArray(explicit)) return explicit;
+  return resolveActiveRoute(draft, { synthesize: false }).waypoints;
 }
 
 /** The saved-route store: the panel's live list, else its localStorage key. */
@@ -412,6 +546,8 @@ if (typeof window !== 'undefined') {
     ascentFromCoords: ascentFromCoords,
     descentFromCoords: descentFromCoords,
     computeRouteStats: computeRouteStats,
+    resolveActiveRoute: resolveActiveRoute,
+    findSavedRoute: findSavedRoute,
     readActiveRouteWaypoints: readActiveRouteWaypoints,
     readSavedRoutes: readSavedRoutes,
     orderedTripPoints: orderedTripPoints,
