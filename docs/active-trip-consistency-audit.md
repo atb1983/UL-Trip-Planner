@@ -171,7 +171,9 @@ migrate them, rather than repeating the expression a 56th time.
   `ScoreFullWidget:96,294`, `TrailTipsWidget:69`, `TripDialerFullWidget:274,591`,
   `TripDialerWidget:2179,3558,3956,3968`, `WeatherFullWidget:72`,
   `WeatherTimelineWidget:856,1671,1778,1819`, `WaterRadarWidget:114`,
-  `WaypointCheckInWidget:61`, `WeatherMapWidget:42`, `WeatherMapFullWidget:32`
+  `WaypointCheckInWidget:61`
+  (the Weather Map widgets listed here were removed entirely — see
+  "The Weather Map is gone" below)
 - **Panels:** `BriefingPanel:39`, `GearClosetPanel:3486,3492`, `GearOptimizerPanel:222,1731,2215`,
   `PitchGuidePanel:369`, `ProfilePanel:767`
 - **Services:** `HydrationScenario:321`, `JournalService:231`

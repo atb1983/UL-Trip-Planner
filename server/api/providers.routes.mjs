@@ -53,47 +53,6 @@ const wikipediaSummarySchema = z.object({
   lang: z.string().trim().regex(/^[a-z]{2,3}(-[a-z]{2,4})?$/i, 'Invalid language code.').max(10).optional().default('en'),
 });
 
-// Weather-map tile proxy (user request 2026-09): OpenWeatherMap's weather
-// maps 1.0 endpoint (tile.openweathermap.org) serves PNG tiles for the
-// SAME appid the app already stores — but tiles must never reach the
-// browser with the raw key, so this server-owned adapter fetches them
-// with the resolved key and streams the image back. Access is
-// subscription-dependent (OWM may 401 a valid forecast key with no tile
-// entitlement); the client renders a graceful notice when PROVIDER_AUTH_FAILED.
-const WEATHER_MAP_LAYERS = new Set([
-  'precipitation_new',
-  'clouds_new',
-  'temp_new',
-  'wind_new',
-  'pressure_new',
-]);
-const WEATHER_MAP_MAX_ZOOM = 19;
-// Bounded in-memory tile cache (keyed by layer/z/x/y). Tiles are the same
-// for every viewer, so the cache is user-agnostic; panning a map re-requests
-// the same coordinates constantly, so caching cuts upstream OWM calls
-// dramatically while staying within a tight memory bound.
-const TILE_CACHE_MAX = 256;
-const weatherMapTileCache = new Map();
-function weatherMapTileCacheGet(key) {
-  const hit = weatherMapTileCache.get(key);
-  if (hit) {
-    // Refresh recency so hot tiles survive eviction.
-    weatherMapTileCache.delete(key);
-    weatherMapTileCache.set(key, hit);
-    return hit;
-  }
-  return null;
-}
-function weatherMapTileCacheSet(key, buffer) {
-  weatherMapTileCache.delete(key);
-  weatherMapTileCache.set(key, buffer);
-  while (weatherMapTileCache.size > TILE_CACHE_MAX) {
-    const oldest = weatherMapTileCache.keys().next();
-    if (oldest.done) break;
-    weatherMapTileCache.delete(oldest.value);
-  }
-}
-
 // Provider-key verification endpoints (PR-A3): every verify flow runs
 // through a server-owned adapter so the browser never talks to a provider
 // with a raw key. The upstream call uses the user-typed key directly (the
@@ -305,80 +264,6 @@ export function createProvidersRouter({
     }
   });
 
-  router.get('/weather-map/tile/:layer/:z/:x/:y.png', ensureAuthenticated, rateLimit, async (req, res) => {
-    const layer = String(req.params.layer || '');
-    const z = Number(req.params.z);
-    const x = Number(req.params.x);
-    const y = Number(req.params.y);
-    const tileValid = WEATHER_MAP_LAYERS.has(layer)
-      && Number.isInteger(z) && z >= 0 && z <= WEATHER_MAP_MAX_ZOOM
-      && Number.isInteger(x) && x >= 0 && x < Math.pow(2, z)
-      && Number.isInteger(y) && y >= 0 && y < Math.pow(2, z);
-    if (!tileValid) {
-      return res.status(400).json({
-        error: 'Invalid weather-map tile coordinates.',
-        code: 'PROVIDER_VALIDATION_ERROR',
-      });
-    }
-
-    // Serve from the in-memory cache when present (no key resolution or
-    // upstream call needed — tiles are public imagery, not user data).
-    const cacheKey = layer + '/' + z + '/' + x + '/' + y;
-    const cached = weatherMapTileCacheGet(cacheKey);
-    if (cached) {
-      res.set('Content-Type', 'image/png');
-      res.set('Cache-Control', 'private, max-age=300');
-      res.set('X-Weather-Map-Cache', 'hit');
-      return res.send(cached);
-    }
-
-    try {
-      const user = await getUser(req.user.id || req.user._id);
-      if (!user) return res.status(404).json({ error: 'User not found.', code: 'USER_NOT_FOUND' });
-      const userKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
-      const effectiveKeys = buildEffectiveApiKeys(
-        userKeys,
-        user.isDeveloper ? getDevEnvKeys() : {}
-      );
-      const key = (effectiveKeys.openweather || '').trim();
-      if (!key) {
-        return res.status(409).json({
-          error: 'Configure an OpenWeather API key before using the weather map.',
-          code: 'PROVIDER_KEY_MISSING',
-        });
-      }
-
-      const endpoint = 'https://tile.openweathermap.org/map/'
-        + encodeURIComponent(layer) + '/' + z + '/' + x + '/' + y + '.png?appid=' + encodeURIComponent(key);
-      const upstream = await externalFetch(endpoint, {
-        timeoutMs: 10000,
-        maxBytes: 512 * 1024,
-        retries: 0,
-        binary: true,
-      });
-      if (!upstream.buffer || upstream.buffer.length === 0) {
-        return res.status(502).json({ error: 'Empty weather-map tile response.', code: 'PROVIDER_UNAVAILABLE' });
-      }
-      weatherMapTileCacheSet(cacheKey, upstream.buffer);
-      res.set('Content-Type', 'image/png');
-      res.set('Cache-Control', 'private, max-age=300');
-      res.set('X-Weather-Map-Cache', 'miss');
-      return res.send(upstream.buffer);
-    } catch (error) {
-      if (error && error.code === 'HTTP_ERROR' && (error.status === 401 || error.status === 403)) {
-        // Distinct failure: the key is valid for forecasts but this OWM
-        // subscription has no weather-maps entitlement (401/403 from the
-        // tile host). The widget shows a graceful plan-limitation notice.
-        return res.status(502).json({
-          error: 'The OpenWeather key has no weather-map tile access on this plan.',
-          code: 'PROVIDER_AUTH_FAILED',
-        });
-      }
-      const mapped = providerError(error);
-      console.error('[PROVIDER] weather-map tile request failed:', error && error.code ? error.code : 'unknown');
-      return res.status(mapped.status).json(mapped.body);
-    }
-  });
 
   router.post('/openrouteservice/route', ensureAuthenticated, rateLimit, async (req, res) => {
     const parsed = routeSchema.safeParse(req.body || {});
@@ -465,4 +350,4 @@ export function createProvidersRouter({
   return router;
 }
 
-export { coordinatesSchema, elevationCoordinatesSchema, elevationSchema, imageSearchSchema, routeSchema, verifySchema, WEATHER_MAP_LAYERS, WEATHER_MAP_MAX_ZOOM, weatherMapTileCacheGet, weatherMapTileCacheSet };
+export { coordinatesSchema, elevationCoordinatesSchema, elevationSchema, imageSearchSchema, routeSchema, verifySchema };

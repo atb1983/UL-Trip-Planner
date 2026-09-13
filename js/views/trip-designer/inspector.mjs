@@ -349,30 +349,10 @@ globalThis.tdInspectorOpen = function tdInspectorOpen() {
     var mCard = (typeof document !== 'undefined') ? document.getElementById('td-insp-map-card') : null;
     if (mCard) mCard.style.display = 'none';
   }
-  // Weather Map card (user request 2026-09): mounted on open, hidden when
-  // the weather plugin is disabled (same gate as the map card above). The
-  // widget resolves its center from the draft itself, so no state wiring is
-  // needed here; the card's Open-full-map CTA routes through the widget.
-  var wmCard = (typeof document !== 'undefined') ? document.getElementById('td-insp-weathermap-card') : null;
-  var wmHost = (typeof document !== 'undefined') ? document.getElementById('td-insp-weathermap-host') : null;
-  if (wmCard && wmCard.style && !tdIsPluginEnabled('weather')) wmCard.style.display = 'none';
-  if (wmHost && tdIsPluginEnabled('weather') && !wmHost._wmMounted
-      && typeof window !== 'undefined' && typeof window.mountWeatherMapWidget === 'function') {
-    wmHost._wmMounted = true;
-    try { window.mountWeatherMapWidget(wmHost, { surface: 'designer' }); } catch (_) { /* best-effort */ }
-  }
 };
 
 globalThis.tdInspectorClose = function tdInspectorClose() {
   if (typeof window === 'undefined' || !window.globalRightInspector) return;
-  // Unmount the weather-map card's Leaflet instance so a re-open never
-  // stacks a second map on the same container.
-  var wmHost = (typeof document !== 'undefined') ? document.getElementById('td-insp-weathermap-host') : null;
-  if (wmHost && wmHost._wmMounted && typeof window !== 'undefined'
-      && typeof window.unmountWeatherMapWidget === 'function') {
-    wmHost._wmMounted = false;
-    try { window.unmountWeatherMapWidget(wmHost); } catch (_) { /* best-effort */ }
-  }
   window.globalRightInspector.close();
 };
 

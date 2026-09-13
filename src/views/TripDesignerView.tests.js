@@ -1449,19 +1449,15 @@ async function runTests() {
       'SUMMARY_TEMPLATE declares insp-summary-counter');
     t.assert(!/id="td-canvas-summary"/.test(mjsSrc),
       'canvas-side #td-canvas-summary removed (summary moved to inspector)');
-    // Weather Map inspector card (user request 2026-09): the right-inspector
-    // template includes the weather-map card host + the widget is mounted on
-    // open and unmounted on close (no map leaks across re-opens).
-    t.assert(/WEATHER_MAP_PREVIEW_TEMPLATE/.test(mjsSrc),
-      'TD_INSPECTOR_TEMPLATE composes the Weather Map card');
-    t.assert(/id="td-insp-weathermap-host"/.test(mjsSrc),
-      'Weather Map card declares the widget mount host');
-    t.assert(/tdIsPluginEnabled\('weather'\)/.test(mjsSrc),
-      'Weather Map card gates on the weather plugin');
-    t.assert(/mountWeatherMapWidget\(wmHost, \{ surface: 'designer' \}\)/.test(mjsSrc),
-      'inspector open mounts the compact weather map with designer surface');
-    t.assert(/unmountWeatherMapWidget\(wmHost\)/.test(mjsSrc),
-      'inspector close unmounts the weather map (no Leaflet leak)');
+    // The Weather Map inspector card was removed (user request 2026-09) — the
+    // right-inspector template carries no weather-map host and nothing mounts
+    // the (deleted) widget.
+    t.assert(!/WEATHER_MAP_PREVIEW_TEMPLATE/.test(mjsSrc),
+      'TD_INSPECTOR_TEMPLATE no longer composes a Weather Map card');
+    t.assert(!/td-insp-weathermap/.test(mjsSrc),
+      'no Weather Map inspector host remains in the template');
+    t.assert(!/mountWeatherMapWidget|unmountWeatherMapWidget/.test(mjsSrc),
+      'nothing mounts or unmounts the removed weather-map widget');
     // Summary row order mirrors the roadmap sections (Where → What → Who →
     // When → Details), so the card reads top-to-bottom like the form.
     const tplStart = mjsSrc.indexOf('SUMMARY_TEMPLATE =');
