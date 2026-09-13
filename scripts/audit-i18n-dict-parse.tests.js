@@ -30,7 +30,7 @@ import assert from 'node:assert/strict';
 // whole module (it has CLI side-effects on the canonical files), so
 // the `IS_CLI_INVOCATION` guard in audit-i18n-dict-parse.mjs ensures
 // importing from here does NOT fire the CLI scan.
-import { auditI18nDict } from './audit-i18n-dict-parse.mjs';
+import { auditI18nDict, EXPECTED } from './audit-i18n-dict-parse.mjs';
 
 // --------------------------------------------------------------------------
 // The audit script reads from the canonical source/mirror paths and
@@ -87,7 +87,7 @@ test('current Phase 142 banner count matches EXPECTED.phase142Banner (1)', async
   assert.equal(banners, 1, `current banners: ${banners}; if this deviates the audit must be updated`);
 });
 
-test('current charcount is within EXPECTED range (20000 - 610000)', async () => {
+test('current charcount is within EXPECTED range (20000 - 640000)', async () => {
   // 2026-08: the bound was stale at 394K while the audit script had already
   // moved to 407K (the test was not synced). Raised to 419K for the same
   // legitimate expansion as the audit's own cap (hydration i18n keys + 26
@@ -112,8 +112,10 @@ test('current charcount is within EXPECTED range (20000 - 610000)', async () => 
   const { readFile } = await import('node:fs/promises');
   const src = await readFile('js/i18n-dict.mjs', 'utf-8');
   const charcount = src.replace(/\r\n/g, '\n').length;
-  assert.ok(charcount >= 20_000 && charcount <= 610_000,
-    `charcount = ${charcount} (out of bounds)`);
+  // Bound comes from the audit module itself, so the two can never drift
+  // again (the hand-picked number here went stale twice).
+  assert.ok(charcount >= EXPECTED.charcountMin && charcount <= EXPECTED.charcountMax,
+    `charcount = ${charcount} (out of bounds: ${EXPECTED.charcountMin} - ${EXPECTED.charcountMax})`);
 });
 
 test('current byte-parity (source == mirror) holds', async () => {

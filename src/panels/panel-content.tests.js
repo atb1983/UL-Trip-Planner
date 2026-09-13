@@ -845,12 +845,17 @@ async function runTests() {
     };
     const CLEAR_WEATHER = { current: { temp: 18, wind: 5 }, days: [{ wind: 5 }] };
 
-    // (a) Partial gear, no contact, no weather → the TOP blocker is the
-    //     gear shortfall (highest undone in the widget priority order); no
-    //     decorative milestone; depart countdown still present.
+    // (a) Partial gear + a loaded forecast, no contact → the TOP blocker is
+    //     the gear shortfall. The documented pillar order IS the blocker
+    //     priority (route → weather → gear → pitch → sos), so the forecast
+    //     MUST be loaded for gear to outrank it — see (a2) for the other
+    //     branch. No decorative milestone; depart countdown still present.
     {
       const win = loadPanel('BriefingPanel.mjs',
-        mkWin(draftJson, { gear: JSON.stringify({ a: true, b: false, c: true }) }));
+        mkWin(draftJson, {
+          gear: JSON.stringify({ a: true, b: false, c: true }),
+          weather: CLEAR_WEATHER,
+        }));
       const html = win.BriefingPanel.getContent({});
       t.assert(html.indexOf('br-card--tripprep') !== -1,
         'briefing renders the Trip Prep companion card');
@@ -866,9 +871,31 @@ async function runTests() {
         'companion card keeps the depart countdown');
       t.assert(html.indexOf('On Trail') === -1 && html.indexOf('Completed') === -1,
         'pre-deploy trip shows a readiness pill, not On Trail / Completed');
-      t.assert(html.indexOf('globalOpenWidgetFullPanel') !== -1
-        && html.indexOf("('TripDialer')") !== -1,
+      // Activation is DELEGATED (audit 2026-09): the card root carries the
+      // canonical hook plus a role/tabindex contract instead of an inline
+      // onclick, so the wiring survives a live-sync re-render and Enter/Space
+      // open the panel like a real button. The old assertion only held for the
+      // pre-delegation markup.
+      t.assert(html.indexOf('data-trip-dialer-companion="1"') !== -1
+        && html.indexOf('role="button"') !== -1
+        && html.indexOf('tabindex="0"') !== -1,
+        'companion card root is the delegated activation target (role=button + tabindex)');
+      const brSrc = fs.readFileSync(path.join(__dirname, 'BriefingPanel.mjs'), 'utf8');
+      t.assert(brSrc.indexOf("globalOpenWidgetFullPanel('TripDialer')") !== -1,
         'companion card opens the TripDialer full panel on tap');
+    }
+
+    // (a2) NO forecast loaded → the weather pillar outranks gear in the
+    //     canonical pillar order, so the blocker names the forecast even
+    //     though the checklist is also incomplete — the same answer the
+    //     compact widget gives for the same trip.
+    {
+      const win = loadPanel('BriefingPanel.mjs',
+        mkWin(draftJson, { gear: JSON.stringify({ a: true, b: false, c: true }) }));
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('Review the forecast') !== -1
+        && html.indexOf('2 of 3 gear packed') === -1,
+        'no forecast → the weather pillar is the top blocker (route → weather → gear priority)');
     }
 
     // (b) Everything ready (route + weather + full gear + calm wind +

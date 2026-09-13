@@ -1925,6 +1925,7 @@
       "API",
       "DemoDataDialog",
       "PluginKeyAvailability",
+      "_gwBuildProgressCardHtml",
       "globalAppEventBus",
       "globalOpenPreferencesModal",
       "globalOpenWeatherApiKeyConfig",
@@ -1968,8 +1969,10 @@
       "unmountHydrationTrackerWidget"
     ],
     "src/views/widgets/HydrationTrackerWidget.tests.js": [
+      "AT_DRAFT_KEY",
       "HydrationScenarioCalculator",
       "NUTRITION_CONFIG",
+      "__tdDesignerDraftKey",
       "__tdWeatherService"
     ],
     "src/views/widgets/InsightsFullWidget.mjs": [
