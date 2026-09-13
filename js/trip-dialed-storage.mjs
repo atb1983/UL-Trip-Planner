@@ -30,8 +30,11 @@
  *     logout or account reset MUST wipe so user B never sees user A's
  *     data on a shared browser.
  *   • Everything else is treated as an application preference and is
- *     preserved across resets (locale, theme, units, widget visibility,
- *     plugin toggles, dismissed banners, view modes).
+ *     preserved across resets (locale, theme, units, plugin toggles,
+ *     dismissed banners, view modes). NOTE: dashboard widget
+ *     visibility/order (td_widget_visibility, td_widget_order) are NOT in
+ *     that set — they are server-synced per user, so their local copies are
+ *     USER-OWNED and wiped at account boundaries (see USER_OWNED_KEYS).
  *
  * Raw API keys: user-supplied provider keys (pref_apikey_*, map routing
  * keys) remain application preferences per the documented §3.4

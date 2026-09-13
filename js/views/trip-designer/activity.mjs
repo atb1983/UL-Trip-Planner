@@ -2,6 +2,23 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+/**
+ * Reflect an activity in the What-section radio group
+ * (#td-activity-grid .td-activity-opt). The single implementation for every
+ * PROGRAMMATIC activity write (route apply, AI preset, custom-activity
+ * delete) — a stale aria-checked is invisible to screen readers while the
+ * trip itself has already moved on.
+ */
+globalThis.tdSyncActivityGrid = function tdSyncActivityGrid(canvasEl, activity) {
+  if (!canvasEl || typeof canvasEl.querySelectorAll !== 'function') return;
+  var opts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+  for (var i = 0; i < opts.length; i++) {
+    var opt = opts[i];
+    if (!opt || typeof opt.getAttribute !== 'function') continue;
+    opt.setAttribute('aria-checked', String(opt.getAttribute('data-activity') === activity));
+  }
+};
+
 globalThis.tdActivityStorageLabel = function tdActivityStorageLabel(activityId) {
   switch (activityId) {
     case 'walk': return 'Walk';
@@ -179,14 +196,7 @@ globalThis.tdDeleteCustomActivity = function tdDeleteCustomActivity(canvasEl) {
     try { tdHydrateCustomPack(canvasEl, tdGetState()); } catch (_) { /* best-effort */ }
   }
   // Reflect the fallback selection in the activity radio group.
-  if (canvasEl && typeof canvasEl.querySelectorAll === 'function') {
-    var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
-    for (var k = 0; k < activityOpts.length; k++) {
-      var isFallback = activityOpts[k].getAttribute &&
-        activityOpts[k].getAttribute('data-activity') === fallback;
-      activityOpts[k].setAttribute('aria-checked', isFallback ? 'true' : 'false');
-    }
-  }
+  tdSyncActivityGrid(canvasEl, fallback);
   if (typeof globalShowToast === 'function') {
     try {
       globalShowToast(tdResolveBadgeText('designer.what.customDeleted', '🗑️ Custom activity deleted'), 'success');

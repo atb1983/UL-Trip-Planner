@@ -43,28 +43,15 @@ globalThis.tdFormatDuration = function tdFormatDuration(days) {
   return days + 'd';
 };
 
-// Route durations are stored in SECONDS (the td_saved_routes contract — see
-// TripRouteWidget "route.duration is stored in SECONDS"), while
-// tdFormatDuration above formats a TRIP length in DAYS. They are different
-// quantities: feeding route.duration to the days formatter rendered a 90-min
-// route as "5400d". This is the route-side formatter — it delegates to the
-// shared RouteUiHelpers.fmtDuration (the same source the Saved Routes panel,
-// the exporter and the AT Trip Route widget use) with a local fallback so the
-// designer stays self-contained before that bridge boots.
-globalThis.tdFormatRouteDuration = function tdFormatRouteDuration(totalSec) {
-  if (typeof totalSec !== 'number' || !isFinite(totalSec) || totalSec <= 0) return '';
-  if (typeof window !== 'undefined' && window.RouteUiHelpers
-      && typeof window.RouteUiHelpers.fmtDuration === 'function') {
-    return window.RouteUiHelpers.fmtDuration(totalSec);
-  }
-  var mins = Math.round(totalSec / 60);
-  if (mins < 60) return mins + 'm';
-  var hrs = Math.floor(mins / 60), rem = mins % 60;
-  return rem ? hrs + 'h ' + rem + 'm' : hrs + 'h';
-};
+// Route DURATIONS are formatted by tdRouteDurationText (js/views/trip-designer/
+// map.mjs): a route's `duration` is SECONDS (the td_saved_routes contract — see
+// TripRouteWidget "route.duration is stored in SECONDS"), while tdFormatDuration
+// above formats a TRIP length in DAYS. They are different quantities — feeding
+// route.duration to the days formatter rendered a 90-min route as "5400d" — so
+// the route-side formatter lives beside the surfaces that render it.
 
 // RT-3: route distance (km) + elevation (metres) formatted through the
-// canonical Units module, exactly like tdFormatRouteDuration does for time.
+// canonical Units module, exactly like tdRouteDurationText does for time.
 // The designer's route row, applied-route chip and route preview card used to
 // hardcode `.toFixed(1) + ' km'` / `+' m'`, so a user on the imperial unit
 // preference saw kilometres beside a feet-based elevation profile in the very

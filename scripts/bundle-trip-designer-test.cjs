@@ -17,10 +17,18 @@ function findRepoRoot(start) {
   }
 }
 
+// Import statements are anchored to the start of a line and scanned with the
+// `m` flag. Without the anchor these patterns match prose inside comments
+// ("...this module's import graph..." + any later `from '...'` swallows the
+// real import below it), which silently dropped the binding for the next
+// import and crashed the bundle with a bare ReferenceError.
+const IMPORT_FROM_RE = /^[ \t]*import\s+([\s\S]*?)\s+from\s*['"]([^'"]+)['"]\s*;?/gm;
+const IMPORT_BARE_RE = /^[ \t]*import\s*['"]([^'"]+)['"]\s*;?/gm;
+
 function parseImports(src) {
   const imports = [];
-  const re = /import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?/g;
   let m;
+  const re = new RegExp(IMPORT_FROM_RE.source, IMPORT_FROM_RE.flags);
   while ((m = re.exec(src)) !== null) {
     const clause = m[1].trim();
     const spec = m[2];
@@ -28,15 +36,15 @@ function parseImports(src) {
     else if (/^\w+$/.test(clause)) imports.push({ spec, ns: null, def: clause, named: null });
     else if (clause.startsWith('{')) imports.push({ spec, ns: null, def: null, named: clause.replace(/[{}]/g, '') });
   }
-  const re2 = /import\s*['"]([^'"]+)['"]\s*;?/g;
+  const re2 = new RegExp(IMPORT_BARE_RE.source, IMPORT_BARE_RE.flags);
   while ((m = re2.exec(src)) !== null) imports.push({ spec: m[1], ns: null, def: null, named: null });
   return imports;
 }
 
 function stripImports(src) {
   return src
-    .replace(/import\s+[^\n]*?\s+from\s*['"][^'"]+['"]\s*;?/g, '')
-    .replace(/import\s*['"][^'"]+['"]\s*;?/g, '');
+    .replace(/^[ \t]*import\s+[^\n]*?\s+from\s*['"][^'"]+['"]\s*;?/gm, '')
+    .replace(/^[ \t]*import\s*['"][^'"]+['"]\s*;?/gm, '');
 }
 
 function parseExports(src) {

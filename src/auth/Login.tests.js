@@ -355,6 +355,7 @@ async function runTests() {
     mockLocalStorage.setItem('td_locale', 'es');
     mockLocalStorage.setItem('pref_unit', 'oz');
     mockLocalStorage.setItem('td_widget_visibility', JSON.stringify({ weather: true }));
+    mockLocalStorage.setItem('td_widget_order', JSON.stringify(['weather']));
     mockLocalStorage.setItem('some_user_pref', 'value-A');
     mockLocalStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'pack' }]));
     mockLocalStorage.setItem('td_favourite_places', JSON.stringify([{ id: 1 }]));
@@ -370,8 +371,16 @@ async function runTests() {
       'td_locale is preserved across the reset (the entire point of the helper)');
     t.assert(mockLocalStorage.getItem('pref_unit') === 'oz',
       'application preference (pref_unit) survives the reset');
-    t.assert(mockLocalStorage.getItem('td_widget_visibility') !== null,
-      'widget layout preference survives the reset');
+    // 2026-08: the dashboard widget visibility/order keys moved INTO the
+    // user-owned set (they are server-synced per user, and the local copy of
+    // a previous account must not override a fresh account's empty server
+    // prefs). They are wiped here — the surviving "application preference"
+    // proof is pref_unit above. Mirrors USER_OWNED_KEYS in
+    // js/trip-dialed-storage.mjs (see js/trip-dialed-storage.tests.js).
+    t.assert(mockLocalStorage.getItem('td_widget_visibility') === null,
+      'widget visibility/order wiped at the account boundary (cross-user leak)');
+    t.assert(mockLocalStorage.getItem('td_widget_order') === null,
+      'widget order wiped at the account boundary (cross-user leak)');
     t.assert(mockLocalStorage.getItem('some_user_pref') === 'value-A',
       'unknown non-owned keys are preserved (no wipe-all)');
     t.assert(mockLocalStorage.getItem('td_gear_closet') === null,

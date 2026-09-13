@@ -103,6 +103,20 @@ function makeNode(slot, selector) {
       if (selector === '.fcf-fold-btn' && this._isFoldButton) return this;
       return null;
     },
+    // The full widget builds its "no forecast for this location" placeholder
+    // lazily (document.createElement + stack.appendChild) the first time a
+    // waypoint pill is selected. Without these the mock threw in the middle of
+    // the pill-click path, which aborted the whole suite.
+    appendChild(child) {
+      this._children = this._children || [];
+      this._children.push(child);
+      if (this._innerHTML !== undefined) this._innerHTML += (child && child.outerHTML) || '';
+      return child;
+    },
+    removeChild(child) {
+      this._children = (this._children || []).filter((item) => item !== child);
+      return child;
+    },
   };
   return node;
 }
@@ -301,9 +315,38 @@ function buildSandbox(options) {
     },
     console,
   };
+  // Minimal element factory for the widget's lazily-created DOM nodes
+  // (the full widget appends a placeholder into .fcf-stack on a waypoint
+  // pill click). Real documents always provide this.
+  function makeElement(tag) {
+    return {
+      tagName: String(tag || 'div').toUpperCase(),
+      id: '',
+      className: '',
+      innerHTML: '',
+      style: {},
+      _attributes: {},
+      _children: [],
+      setAttribute(name, value) { this._attributes[name] = String(value); },
+      getAttribute(name) {
+        return Object.prototype.hasOwnProperty.call(this._attributes, name) ? this._attributes[name] : null;
+      },
+      removeAttribute(name) { delete this._attributes[name]; },
+      appendChild(child) { this._children.push(child); this.innerHTML += (child && child.outerHTML) || ''; return child; },
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      closest() { return null; },
+    };
+  }
   const sandbox = {
     window: win,
-    document: { querySelectorAll() { return []; } },
+    document: {
+      querySelectorAll() { return []; },
+      createElement(tag) { return makeElement(tag); },
+      querySelector() { return null; },
+    },
     navigator: { language: locale + '-XX' },
     console,
     Date,
@@ -762,9 +805,16 @@ async function runTests() {
       'day-tab + hero high/low values carry temp grade classes');
     t.assert(slot.innerHTML.indexOf('fcf-h-temp fcf-grade-') !== -1,
       'hourly card temps carry temp grade classes');
-    t.assert(fullSrc.indexOf('.fcf-grade-freezing{color:#7dd3fc}') !== -1 &&
-      fullSrc.indexOf('.fcf-grade-hot{color:#f87171}') !== -1,
-      'grade palette ships in the panel stylesheet');
+    // One scale, one palette: the panel reuses the compact widget's canonical
+    // hues verbatim (its stylesheet comment says so). Pinning both halves means
+    // a divergence between the two widgets fails here instead of shipping two
+    // subtly different temperature languages.
+    t.assert(fullSrc.indexOf('.fcf-grade-freezing{color:#93c5fd}') !== -1 &&
+      fullSrc.indexOf('.fcf-grade-hot{color:#facc15}') !== -1,
+      'grade palette ships in the panel stylesheet with the canonical hues');
+    t.assert(forecastWidgetSrc.indexOf('.fc-grade-freezing{color:#93c5fd}') !== -1 &&
+      forecastWidgetSrc.indexOf('.fc-grade-hot{color:#facc15}') !== -1,
+      'compact widget ships the same canonical hues (palette stays single-sourced)');
 
     const tabs = slot.querySelectorAll('[data-fcf-day-tab]');
     const panels = slot.querySelectorAll('[data-fcf-day-detail]');
@@ -1249,14 +1299,23 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('fc-trend') === -1, 'populated template carries no trend chrome');
     t.assert(!slot.querySelector('.fc-trend-toggle') && !slot.querySelector('#fc-trend-chart'),
       'no trend nodes resolve in the populated DOM');
-    // Live path: hero temp carries the theme grade class (17° → mild).
+    // Live path: hero temp carries the theme grade class. The canonical scale
+    // (window.forecastTempGrade) is freezing ≤0 · cold ≤8 · mild ≤14 ·
+    // warm ≤30 · hot ≤34 · warn ≤36 · severe ≤38 · extreme above, so 17° is
+    // warm — the widget's class must be exactly what that shared function
+    // returns, which is what keeps the two widgets on one temperature scale.
     const ctxLive = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
     vm.runInContext(stripEsm(source), ctxLive.sandbox);
     const slotLive = buildMockSlot();
     ctxLive.sandbox.window.mountForecastWidget(slotLive, { weather: LIVE_WEATHER });
     const tempEl = slotLive.querySelector('[data-bind="fc-hero-temp"]');
-    t.assert((tempEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
-      'hero temp carries the theme grade class (17° → fc-grade-mild)');
+    t.assert((tempEl.getAttribute('class') || '').indexOf('fc-grade-warm') !== -1,
+      'hero temp carries the theme grade class (17° → fc-grade-warm)');
+    t.assert((tempEl.getAttribute('class') || '').indexOf('fc-grade-' + ctxLive.sandbox.window.forecastTempGrade(17)) !== -1,
+      'hero temp grade comes from the shared window.forecastTempGrade scale');
+    t.assert(ctxLive.sandbox.window.forecastTempGrade(14) === 'mild'
+      && ctxLive.sandbox.window.forecastTempGrade(15) === 'warm',
+      'canonical scale boundary: mild ends at 14°C, warm starts at 15°C');
   });
 
   await tester.group('trip day-range: highlights in-window days with the green tint + Trip chip', (t) => {
@@ -1847,8 +1906,10 @@ async function runTests() {
     const windEl = slot.querySelector('[data-bind="fc-today-wind"]');
     const humEl = slot.querySelector('[data-bind="fc-today-humidity"]');
     const cloudEl = slot.querySelector('[data-bind="fc-today-clouds"]');
-    t.assert((feelEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
-      '16°C feels → fc-grade-mild');
+    // Feels-like reuses the temperature scale (not the wind/humidity one), so
+    // 16°C grades warm under the canonical bands above.
+    t.assert((feelEl.getAttribute('class') || '').indexOf('fc-grade-warm') !== -1,
+      '16°C feels → fc-grade-warm (temperature scale, mild ends at 14°C)');
     t.assert((windEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
       '12 km/h wind → fc-grade-mild');
     t.assert((humEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
@@ -1903,7 +1964,7 @@ async function runTests() {
       'uvi present → cell still shows Cloud Cover, never UV');
     t.assert(!uvSlot.querySelector('[data-bind="fc-today-uv"]'), 'no UV value binding despite uvi in payload');
     const cls = (bind) => (uvSlot.querySelector('[data-bind="' + bind + '"]').getAttribute('class') || '');
-    t.assert(cls('fc-today-feel').indexOf('fc-grade-mild') !== -1, '16°C feels → fc-grade-mild');
+    t.assert(cls('fc-today-feel').indexOf('fc-grade-warm') !== -1, '16°C feels → fc-grade-warm (temperature scale)');
     t.assert(cls('fc-today-wind').indexOf('fc-grade-severe') !== -1, '40 km/h wind → fc-grade-severe');
     t.assert(cls('fc-today-humidity').indexOf('fc-grade-severe') !== -1, '90% humidity → fc-grade-severe');
     t.assert(cls('fc-today-clouds').indexOf('fc-grade-severe') !== -1, '80% clouds → fc-grade-severe');

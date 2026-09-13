@@ -75,7 +75,13 @@ function _tdSpotlightHide() {
   // Drop after the fade-out (matches the CSS 0.4s) so a rapid re-show
   // never stacks stale elements.
   setTimeout(function () {
-    if (el.parentNode) el.parentNode.removeChild(el);
+    // parentNode is usually a real Node, but guard the method too: a mocked or
+    // polyfilled element can expose a parentNode that is not a Node, and an
+    // unguarded call throws asynchronously (uncatchable at the call site).
+    // Same defensive shape as inspector.mjs / GearClosetPanel.mjs.
+    if (el.parentNode && typeof el.parentNode.removeChild === 'function') {
+      el.parentNode.removeChild(el);
+    }
   }, 450);
 }
 function _tdSpotlightShow(canvasEl) {

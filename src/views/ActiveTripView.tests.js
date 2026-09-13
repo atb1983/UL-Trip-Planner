@@ -1373,6 +1373,9 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
     startDate: '2026-08-14T06:00',
     durationDays: 2,
     distance: 21,
+    // Total ascent from a loaded route — the designer now stores it, so the
+    // hero elevation badge has a field to read.
+    ascent: 640,
     forecastSource: 'live',
   }));
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
@@ -1471,7 +1474,8 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   // AT-only extras keep the ha-stat contract.
   tester.assertEq(pills['distance']._vl, '21 km', 'distance badge shows 21 km from draft');
   tester.assert(pills['distance']._hidden === false, 'distance badge visible when distance > 0');
-  tester.assert(pills['elevation']._hidden === true, 'elevation badge stays hidden (no draft field today)');
+  tester.assertEq(pills['elevation']._vl, '640 m', 'elevation badge shows the draft ascent');
+  tester.assert(pills['elevation']._hidden === false, 'elevation badge visible when draft.ascent > 0');
   // No distance in the draft → badge stays hidden; canonical chips still
   // hydrate from the remaining draft fields.
   const sandboxWindow2 = makeDefaultSandboxWindow();
@@ -1530,7 +1534,141 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   };
   sandbox2.window.atHydrateHeaderFromDraft(canvas2);
   tester.assert(pills2['distance']._hidden === true, 'no distance in draft → badge stays hidden');
+  tester.assert(pills2['elevation']._hidden === true, 'no ascent in draft → elevation badge stays hidden');
   tester.assertEq(chips2['duration']._txt, 'Day Trip · 1d', 'duration chip still hydrates from remaining draft fields (with type)');
+});
+
+// ─── Group 4-C: trip weather envelope chip ─────────────────────────────
+// The Active Trip overview surfaces the WHOLE-trip weather from the deployed
+// handoff, re-anchored to the remaining route from the check-ins
+// (docs/trip-weather-envelope.md). The envelope helpers live in the Trip
+// Designer bundle, so this test stubs that seam and pins the AT WIRING (draft
+// read → re-anchor call → format → hide when absent); the helpers themselves
+// are covered in the designer suite.
+tester.group('Group 4-C — trip weather envelope chip reads the handoff and re-anchors on check-in', function () {
+  const sw = makeDefaultSandboxWindow();
+  const env = {
+    lo: 2, hi: 22, wind: 55, days: 3, samples: 3, outOfRange: 0, basis: 'forecast',
+    hazards: [{ key: 'wind', level: 'severe', value: 55, icon: '💨' }],
+    entries: [
+      { lat: 54.45, lon: -3.05, dayIndex: 0, reading: { low: 2, high: 10, wind: 20, rain: 5 } },
+      { lat: 54.50, lon: -3.07, dayIndex: 1, reading: { low: 12, high: 22, wind: 30, rain: 40 } },
+      { lat: 54.60, lon: -3.05, dayIndex: 2, reading: { low: 8, high: 18, wind: 55, rain: 10 } },
+    ],
+  };
+  sw.tdTripEnvelopeSummary = function (e) {
+    return {
+      tempText: e.lo + '–' + e.hi + '°C',
+      windText: (e.wind != null ? e.wind : '—') + ' km/h',
+      hazards: (e.hazards || []).map(function (h) { return { icon: h.icon, label: h.key }; }),
+      basis: e.basis || 'forecast',
+      basisLabel: 'Forecast',
+      reanchored: e.reanchored === true,
+      reanchoredLabel: 'remaining route',
+    };
+  };
+  sw.tdTripEnvelopeRemaining = function (e, checkins) {
+    if (!checkins || !checkins.length) return e;
+    return Object.assign({}, e, { lo: 8, hi: 18, wind: 55, reanchored: true });
+  };
+  sw.WaypointCheckins = { loadCheckins: function () { return [{ wpId: 'r-1', lat: 54.5, lon: -3.07, timestamp: 1 }]; } };
+  const sandbox = runOrchestratorInSandbox(sw);
+  const w = sandbox.window;
+  const full = w.atTripEnvelopeChipText({ routeId: 'r', tripEnvelope: env });
+  tester.assert(full.indexOf('8–18°C') !== -1, 'envelope chip: re-anchored range (got "' + full + '")');
+  tester.assert(full.indexOf('remaining route') !== -1, 'envelope chip: notes the remaining route');
+  tester.assert(full.indexOf('💨') !== -1, 'envelope chip: carries the hazard icon');
+  tester.assertEq(w.atTripEnvelopeChipText({}), '', 'envelope chip: no envelope → empty (badge hidden)');
+});
+
+// ─── Group 4-C2: hero current-location band ─────────────────────────────
+// The hero's PRIMARY "where am I" indicator (user request: the small row-2
+// location chip hid on hover). It must read the canonical check-in pointer,
+// show progress + the next leg, mark completion, and hide entirely when the
+// trip has no route waypoints (never point at nothing).
+tester.group('Group 4-C2 — hero current-location band follows the check-in pointer', function () {
+  const sw = makeDefaultSandboxWindow();
+  // Canonical WaypointCheckins stub: a check-in exists for the route's start.
+  sw.WaypointCheckins = {
+    loadCheckins: function () { return [{ wpId: 'a', routeKey: 'r1', timestamp: 1 }]; },
+    currentWaypoint: function (wps, checkins) {
+      const passed = {};
+      (checkins || []).forEach(function (c) { passed[c.wpId] = true; });
+      for (let i = 0; i < wps.length; i++) {
+        const id = wps[i].id || ('wp-' + i);
+        if (!passed[id]) return { index: i, id: id, name: wps[i].name, nextIndex: i + 1, total: wps.length };
+      }
+      return null;
+    },
+    isComplete: function (wps, checkins) {
+      return !!(wps.length && checkins && checkins.length >= wps.length);
+    },
+  };
+  const sandbox = runOrchestratorInSandbox(sw);
+  const w = sandbox.window;
+
+  function makeBand() {
+    const nodes = {};
+    return {
+      hidden: true,
+      _attrs: {},
+      _classes: {},
+      classList: {
+        add: function () { for (let i = 0; i < arguments.length; i++) nodes.cls = true; },
+        remove: function () { nodes.cls = false; },
+      },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      addEventListener: function () {},
+      querySelector: function () { return null; },
+    };
+  }
+  function makeCanvas(band) {
+    const binds = {};
+    return {
+      querySelector: function (sel) {
+        if (sel === '#at-hero-current-loc') return band;
+        const m = sel && sel.match(/data-bind="(at-hero-current-loc-[a-z]+)"/);
+        if (m) {
+          if (!binds[m[1]]) binds[m[1]] = { textContent: '', hidden: false };
+          return binds[m[1]];
+        }
+        return null;
+      },
+      _binds: binds,
+    };
+  }
+
+  // Mid-route: start checked in → the band names the NEXT waypoint (Ridge).
+  const bandMid = makeBand();
+  const canvasMid = makeCanvas(bandMid);
+  w.atHydrateCurrentLoc(canvasMid, {
+    routeId: 'r1',
+    waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
+  });
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-name'].textContent, 'Ridge', 'band names the current waypoint');
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-meta'].textContent, '2/3', 'band shows progress (2 of 3)');
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-next'].textContent, 'next: Camp', 'band shows the next leg');
+  tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
+
+  // Complete: every waypoint checked in → the band says so, no next leg.
+  sw.WaypointCheckins.loadCheckins = function () {
+    return [{ wpId: 'a' }, { wpId: 'b' }, { wpId: 'c' }];
+  };
+  const bandDone = makeBand();
+  const canvasDone = makeCanvas(bandDone);
+  w.atHydrateCurrentLoc(canvasDone, {
+    routeId: 'r1',
+    waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
+  });
+  tester.assertEq(canvasDone._binds['at-hero-current-loc-name'].textContent, 'Trip complete', 'band marks a completed trip');
+  tester.assert(canvasDone._binds['at-hero-current-loc-next'].hidden === true, 'completed trip shows no next leg');
+
+  // No route geometry → nothing honest to point at; the band stays hidden.
+  const bandNone = makeBand();
+  const canvasNone = makeCanvas(bandNone);
+  w.atHydrateCurrentLoc(canvasNone, { routeId: 'r1', waypoints: [] });
+  tester.assert(bandNone.hidden === true, 'band hidden without route waypoints');
 });
 
 // ─── Group 5: atHydrateHeaderFromDraft handles missing draft gracefully ─────
@@ -2884,6 +3022,46 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
   const calm = calmSandbox.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
   tester.assertEq(calm.score, 100, 'calm live conditions score 100');
   tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
+});
+
+tester.group('Group 17-E — trip weather envelope dents the canonical score without double-counting', function () {
+  // docs/trip-weather-envelope.md: the base branch grades the SELECTED
+  // location's window. A severe trip-wide hazard the origin never saw must
+  // still dent the score (flat −8 severe / −4 high), but a hazard the base
+  // branch already penalised must never stack a second row.
+  const calmWin = makeDefaultSandboxWindow();
+  calmWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; },
+  };
+  const calm = runOrchestratorInSandbox(calmWin).window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  tester.assertEq(calm.score, 100, 'calm base score 100');
+
+  const envWin = makeDefaultSandboxWindow();
+  envWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; },
+  };
+  const withEnv = runOrchestratorInSandbox(envWin).window.atComputeTripScore({
+    intensity: 'mod', forecastSource: 'live',
+    tripEnvelope: { hazards: [{ key: 'wind', level: 'severe', value: 52 }] },
+  });
+  tester.assertEq(withEnv.score, 92, 'severe trip-wide wind deducts 8 (got ' + withEnv.score + ')');
+  tester.assert(withEnv.deductions.some(function (d) { return d.label === 'Trip-wide wind'; }),
+    'envelope deduction row is labelled Trip-wide wind');
+
+  const windyWin = makeDefaultSandboxWindow();
+  windyWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 40, rain: 0, uvi: 2 } }; },
+  };
+  const windySandbox = runOrchestratorInSandbox(windyWin);
+  const windyBase = windySandbox.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  const windyEnv = windySandbox.window.atComputeTripScore({
+    intensity: 'mod', forecastSource: 'live',
+    tripEnvelope: { hazards: [{ key: 'wind', level: 'severe', value: 52 }] },
+  });
+  tester.assertEq(windyEnv.score, windyBase.score,
+    'envelope does not double-count a hazard the base branch already penalised');
+  tester.assert(!windyEnv.deductions.some(function (d) { return d.label === 'Trip-wide wind'; }),
+    'no duplicate Trip-wide wind row when the base branch already flagged wind');
 });
 
 tester.group('Group 17-C — string feels-like ("-8°C") feeds the cold penalty', function () {

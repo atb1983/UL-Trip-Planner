@@ -46,12 +46,49 @@ globalThis.tdRouteWaypointLabel = function tdRouteWaypointLabel(wp) {
   return '';
 };
 
+// Saved routes store activities in -ing form (hiking/walking/running/cycling,
+// plus the legacy 'bike'); the Trip Designer's form and i18n keys use the base
+// forms (hike/walk/run/cycle). THE one mapping — every consumer that translates
+// a route activity into designer vocabulary (labels, i18n keys, the activity
+// radio group, the trip-name autofill) resolves it here so they cannot drift.
+// Unknown/absent activities fall back to 'hike', matching the default meta.
+globalThis.TD_ROUTE_ACTIVITY_DESIGNER_ID = {
+  hiking: 'hike', walking: 'walk', running: 'run', cycling: 'cycle', bike: 'cycle'
+};
+
+globalThis.tdRouteActivityDesignerId = function tdRouteActivityDesignerId(act) {
+  return TD_ROUTE_ACTIVITY_DESIGNER_ID[act] || TD_ROUTE_ACTIVITY_DESIGNER_ID.hiking;
+};
+
+/**
+ * Render a saved route's duration for display. A route's `duration` is SECONDS
+ * — the unit the Saved Routes panel and the PDF read through
+ * RouteUiHelpers.fmtDuration. The designer's own tdFormatDuration() takes DAYS,
+ * so passing a route duration there printed a 3h30m walk as "12600d". Route
+ * surfaces must format through this helper (or the same shared formatter), and
+ * the seconds-based fallback keeps a missing RouteUiHelpers from changing the
+ * unit.
+ */
+globalThis.tdRouteDurationText = function tdRouteDurationText(route) {
+  var secs = route && route.duration;
+  if (typeof secs !== 'number' || !isFinite(secs) || secs <= 0) return '—';
+  var uh = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (uh && typeof uh.fmtDuration === 'function') {
+    try { return uh.fmtDuration(secs); } catch (_) { /* fall through */ }
+  }
+  // Local fallback mirrors the shared formatter's shape (hours + minutes) —
+  // a minutes-only fallback rendered a 90-minute route as "90m" beside a
+  // "1h 30m" elsewhere. The designer stays self-contained before the
+  // RouteUiHelpers bridge boots.
+  var mins = Math.round(secs / 60);
+  if (mins < 60) return mins + 'm';
+  var hrs = Math.floor(mins / 60), rem = mins % 60;
+  return rem ? hrs + 'h ' + rem + 'm' : hrs + 'h';
+};
+
 globalThis.tdRouteActivityMeta = function tdRouteActivityMeta(act) {
   var meta = TD_ROUTE_ACTIVITY_META[act] || TD_ROUTE_ACTIVITY_META.hiking;
-  // The route-meta keys use -ing forms (hiking/walking/running/cycling);
-  // the i18n keys are the base forms (hike/walk/run/cycle). Map them.
-  var keyMap = { hiking: 'hike', walking: 'walk', running: 'run', cycling: 'cycle', bike: 'cycle' };
-  var dictKey = 'designer.what.activity.' + (keyMap[act] || keyMap.hiking);
+  var dictKey = 'designer.what.activity.' + tdRouteActivityDesignerId(act);
   return {
     ico: meta.ico,
     label: tdResolveBadgeText(dictKey, meta.label)
@@ -98,7 +135,9 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   var dist = (typeof tdFormatRouteDist === 'function')
     ? tdFormatRouteDist(route.distance)
     : (((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km');
-  var dur = (typeof route.duration === 'number' && route.duration > 0) ? tdFormatRouteDuration(route.duration) : '—';
+  // Shared seconds-aware formatter (see tdRouteDurationText): routes carry a
+  // duration in SECONDS, never days.
+  var dur = tdRouteDurationText(route);
   var escId = tdEscapeHtml(String(route.id || ''));
   var escName = tdEscapeHtml(name);
   return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
@@ -535,6 +574,68 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
     state.routeId = route.id;
     state.routeName = route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route');
   }
+  // Route-derived trip fields (user request): a loaded route knows its own
+  // distance, activity and name, so applying it must populate the trip form
+  // instead of leaving Details/What blank while the applied chip shows the
+  // numbers. Before changing anything, snapshot the current values on the
+  // canvas element (NOT on state — the draft is persisted, this must not be)
+  // so removing the route is a clean round trip that cannot eat a value the
+  // user entered before loading a route.
+  if (state && !canvasEl._tdRouteFieldBackup) {
+    // `before` = the trip as the user left it; `applied` records only the
+    // fields this route actually took over (filled in below).
+    canvasEl._tdRouteFieldBackup = {
+      before: {
+        distance: state.distance,
+        activity: state.activity,
+        tripName: state.tripName,
+        tripNameAuto: state.tripNameAuto,
+        ascent: state.ascent
+      },
+      applied: {}
+    };
+  }
+  var _routeApplied = (canvasEl._tdRouteFieldBackup && canvasEl._tdRouteFieldBackup.applied) || null;
+  if (state) {
+    // Distance: the route is the source of truth while it is applied.
+    if (typeof route.distance === 'number' && isFinite(route.distance) && route.distance > 0) {
+      tdSetField(canvasEl, 'distance', route.distance);
+      if (_routeApplied) _routeApplied.distance = route.distance;
+      if (typeof tdRefreshDetailPillLabels === 'function') tdRefreshDetailPillLabels(canvasEl);
+    }
+    // Activity: the route's activity is a default, so it only fills an empty
+    // trip — an activity the user already chose is never overwritten. It must
+    // be written in DESIGNER vocabulary ('hike', not the route's 'hiking'):
+    // the form, the gear/intensity logic and the name autofill all key off the
+    // base form, so storing the route's -ing id left the trip with an activity
+    // nothing downstream recognised (and no radio option to show for it).
+    if (route.activity && !state.activity) {
+      var _actId = tdRouteActivityDesignerId(route.activity);
+      tdSetField(canvasEl, 'activity', _actId);
+      tdSyncActivityGrid(canvasEl, _actId);
+      if (_routeApplied) _routeApplied.activity = _actId;
+    }
+    // Trip name: same rule — never clobber a name the user typed, but replace
+    // the auto-generated placeholder with the route's real name. Order
+    // matters: write the INPUT first. Every state write emits synchronously to
+    // the store's listeners, and tdRefreshCompletion → tdAutoGenerateTripName
+    // re-derives + rewrites state.tripName when the input still holds the old
+    // auto-name. With the input already carrying the route name the autofill
+    // stands down (it never overrides a name it did not generate).
+    var _routeName = String(route.name || '').trim();
+    if (_routeName && (!state.tripName || state.tripNameAuto === true)) {
+      var _nameInput = canvasEl.querySelector('#td-trip-name');
+      if (_nameInput) _nameInput.value = _routeName;
+      // A route name is NOT a placeholder: exports/archive must keep it.
+      // NOTE: do not touch globalThis.tdAutoTripName here — that is the
+      // autofill's "last generated" marker, and marking the route name as if
+      // the autofill produced it would let tdAutoGenerateTripName overwrite it
+      // with a derived placeholder on the very next refresh.
+      state.tripNameAuto = false;
+      state.tripName = _routeName;
+      if (_routeApplied) _routeApplied.tripName = _routeName;
+    }
+  }
   // Fill the chain from waypoints (origin → stops → end point).
   tdSetField(canvasEl, 'origin', tdRouteWaypointLabel(wps[0]));
   if (wps.length > 1) {
@@ -544,6 +645,35 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
     // earlier route or manual entry.
     tdSetField(canvasEl, 'destination', '');
     if (state) state.destination = '';
+  }
+  // Location COORDINATES come from the route's own waypoints. The labels
+  // above may be place names, and a name never carries coords, so without
+  // this the trip kept the home-location coords the mount had prefilled — a
+  // trip whose origin label read "Trailhead" but whose stored lat/lon
+  // pointed at home. ActiveTripView (and the conditions preview) read
+  // originLat/Lon + destinationLat/Lon, so those must describe the same
+  // place the labels name. The route's elevation rides along too: its total
+  // `ascent` backs ActiveTripView's hero/debrief/map-ascent, and the
+  // first/last waypoint elevations back the map card's start/end labels.
+  if (state) {
+    var _oWp = wps[0];
+    if (_oWp && typeof _oWp.lat === 'number' && typeof _oWp.lon === 'number') {
+      state.originLat = _oWp.lat;
+      state.originLon = _oWp.lon;
+      state.originObj = { lat: _oWp.lat, lon: _oWp.lon };
+      if (typeof _oWp.elev === 'number') state.startElev = _oWp.elev;
+    }
+    var _dWp = wps.length > 1 ? wps[wps.length - 1] : null;
+    if (_dWp && typeof _dWp.lat === 'number' && typeof _dWp.lon === 'number') {
+      state.destinationLat = _dWp.lat;
+      state.destinationLon = _dWp.lon;
+      state.destinationObj = { lat: _dWp.lat, lon: _dWp.lon };
+      if (typeof _dWp.elev === 'number') state.endElev = _dWp.elev;
+    }
+    if (typeof route.ascent === 'number' && isFinite(route.ascent) && route.ascent > 0) {
+      state.ascent = route.ascent;
+      if (_routeApplied) _routeApplied.ascent = route.ascent;
+    }
   }
   // Middle waypoints → extra stops (dedupe the pill list first).
   var extraContainer = canvasEl.querySelector('#td-extra-dests');
@@ -593,8 +723,33 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
     state.destinationName = '';
     state.destinationLat = null;
     state.destinationLon = null;
+    // Coords/objects the route supplied go with it, so the trip never keeps a
+    // coordinate that described a route the user already dropped.
+    state.originObj = null;
+    state.destinationObj = null;
+    state.startElev = null;
+    state.endElev = null;
     state.destinations = [];
+    // Route-derived trip fields: restore what tdApplyRoute took over, so load →
+    // remove is a round trip and the trip never keeps a distance, activity or
+    // name that described a route the user already dropped. A field is restored
+    // ONLY while it still holds the value the route wrote: a value the user
+    // changed after loading the route is theirs and must survive the removal.
+    var backup = canvasEl._tdRouteFieldBackup;
+    if (backup && backup.before && backup.applied) {
+      var RESTORE_FIELDS = ['distance', 'activity', 'tripName', 'ascent'];
+      for (var ri = 0; ri < RESTORE_FIELDS.length; ri++) {
+        var rk = RESTORE_FIELDS[ri];
+        if (!Object.prototype.hasOwnProperty.call(backup.applied, rk)) continue;
+        if (state[rk] !== backup.applied[rk]) continue;
+        state[rk] = backup.before[rk];
+        // The name's auto flag belongs to the name: restore them together so a
+        // restored placeholder is skipped by the exports again.
+        if (rk === 'tripName') state.tripNameAuto = backup.before.tripNameAuto;
+      }
+    }
   }
+  canvasEl._tdRouteFieldBackup = null;
   var chain = canvasEl.querySelector('#td-route-chain');
   if (chain) chain.hidden = false;
   var trigger = canvasEl.querySelector('#td-route-open');
@@ -622,6 +777,17 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
   if (originInput) originInput.value = '';
   var destInput = canvasEl.querySelector('#td-dest');
   if (destInput) destInput.value = '';
+  // Mirror the restored route-derived fields back into the form (tdSetField
+  // only owns location DOM): the Details distance pill, the activity radio
+  // group, and the trip-name input — which then falls back to the
+  // auto-generated placeholder via tdRefreshCompletion below.
+  if (state) {
+    var restoredNameInput = canvasEl.querySelector('#td-trip-name');
+    if (restoredNameInput) restoredNameInput.value = state.tripName || '';
+    if (!state.tripName) globalThis.tdAutoTripName = '';
+    tdSyncActivityGrid(canvasEl, state.activity || '');
+  }
+  if (typeof tdRefreshDetailPillLabels === 'function') tdRefreshDetailPillLabels(canvasEl);
   if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
   tdCloseRoutePicker(canvasEl);
   tdRefreshCompletion(canvasEl, state);
@@ -637,7 +803,7 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   var distTxt = (typeof tdFormatRouteDist === 'function')
     ? tdFormatRouteDist(route.distance)
     : (((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km');
-  var durTxt = (typeof route.duration === 'number' && route.duration > 0) ? tdFormatRouteDuration(route.duration) : '—';
+  var durTxt = tdRouteDurationText(route);
   var startLabel = wps.length ? tdRouteWaypointLabel(wps[0]) : '';
   var endLabel = wps.length >= 2 ? tdRouteWaypointLabel(wps[wps.length - 1]) : '';
   var set = function (root, sel, txt) {
@@ -660,6 +826,46 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     if (stopsEl) {
       stopsEl.textContent = stops > 0 ? (stops === 1 ? tdI18nFmt('designer.route.stopsOne', '{n} stop', { n: stops }) : tdI18nFmt('designer.route.stopsMany', '{n} stops', { n: stops })) : '';
       stopsEl.hidden = stops <= 0;
+    }
+    // Waypoint counter + per-type breakdown (user request: a badge counter
+    // with the waypoints and their type). Counts every waypoint, then groups
+    // the TAGGED ones by point type using the shared catalog icons; untyped
+    // waypoints are shown under the generic 📍. The visible text stays compact
+    // (icons + counts) while the accessible name spells the types out in the
+    // reader's language.
+    var wpsEl = chip.querySelector('#td-route-detail-waypoints');
+    if (wpsEl) {
+      var _allWps = route.waypoints || [];
+      var _RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+      var _typeIcon = (_RU && typeof _RU.pointTypeIcon === 'function') ? _RU.pointTypeIcon : null;
+      var counts = {};
+      var order = [];
+      var untyped = 0;
+      for (var _wi = 0; _wi < _allWps.length; _wi++) {
+        var _ico = _typeIcon ? _typeIcon(_allWps[_wi]) : null;
+        if (!_ico) { untyped++; continue; }
+        if (!counts[_ico]) { counts[_ico] = 0; order.push(_ico); }
+        counts[_ico]++;
+      }
+      var parts = [];
+      for (var _oi = 0; _oi < order.length; _oi++) {
+        parts.push(order[_oi] + counts[order[_oi]]);
+      }
+      if (untyped) parts.push('📍' + untyped);
+      wpsEl.textContent = _allWps.length
+        ? ((_allWps.length === 1
+          ? tdI18nFmt('designer.route.waypointsOne', '{n} waypoint', { n: 1 })
+          : tdI18nFmt('designer.route.waypointsMany', '{n} waypoints', { n: _allWps.length }))
+          + (parts.length ? ' · ' + parts.join(' ') : ''))
+        : '';
+      wpsEl.hidden = _allWps.length === 0;
+      if (_allWps.length) {
+        var labelParts = [];
+        for (var _li = 0; _li < order.length; _li++) labelParts.push(order[_li] + ' ' + counts[order[_li]]);
+        if (untyped) labelParts.push('📍 ' + untyped);
+        wpsEl.setAttribute('title', tdResolveBadgeText('designer.route.waypointsMany', '{n} waypoints')
+          .replace('{n}', String(_allWps.length)) + ': ' + labelParts.join(', '));
+      }
     }
     // RT-3: unit-aware ascent (m/ft) + an honest '—' when the route carries no
     // elevation at all, instead of a fabricated '0 m'.

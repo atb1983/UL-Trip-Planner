@@ -62,9 +62,10 @@
  * so the same code mounts to the PARENT body when invoked from an
  * iframe (src/views/DialogSavedLocation.html's favourite-place tile pattern)
  * and to its OWN body when invoked from the parent. The overlay
- * z-index 100050 keeps shared-modal above legacy webapp-modal (10002)
- * and floating tooltips (99999); inline (not CSS) so the contract
- * survives src/styles/Styles.html refactors.
+ * z-index base 100040 (raised per stacked modal at mount, 100040-100057)
+ * keeps shared-modal above legacy webapp-modal (10002) and floating
+ * tooltips (99999); inline (not CSS) so the contract survives
+ * src/styles/Styles.html refactors.
  *
  * ── Side-effect migration contract ────────────────────────────────────
  * This module attaches ALL 7 keys (5 public funcs + 2 free helpers)
@@ -299,9 +300,11 @@ function globalRenderSharedModal(opts) {
   const fsHtml = fullscreen ? `
         <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="${initialFullscreen ? 'Exit fullscreen' : 'Toggle fullscreen'}" aria-pressed="${initialFullscreen ? 'true' : 'false'}">${initialFullscreen ? '⤡' : '⛶'}</button>` : '';
 
-  // API contract: z-index 100050 keeps shared-modal above #webapp-modal-overlay
-  // (10002), floating tooltips (99999), and any future webapp-modal z-index bump.
-  // Inline (not CSS) so the contract survives stylesheet refactors.
+  // API contract: the rendered base z-index 100040 keeps shared-modal above
+  // #webapp-modal-overlay (10002), floating tooltips (99999), and any future
+  // webapp-modal z-index bump. applyStackZIndex raises it per stack position
+  // (100040 + stackIndex) once mounted. Inline (not CSS) so the contract
+  // survives stylesheet refactors.
   // Modal header icon: matched brand SVGs (e.g. the rocket) or any path icon
   // render as an <img>; all other glyphs stay as the original emoji span.
   const iconHtml = !icon ? '' :

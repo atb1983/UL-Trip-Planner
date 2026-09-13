@@ -138,9 +138,15 @@ const DOUBLE_DECODE = '&quot;&quot; onmouseover=&quot;alert(1)&quot;';
 
     const ml = readSource('src/components/mapLeaflet.js');
     t.assert(ml.includes('function _escHtml(str)'), 'mapLeaflet: _escHtml helper present');
-    t.assert(ml.includes('.bindTooltip(_escHtml(name)'), 'mapLeaflet: Overpass node name escaped in tooltip');
-    t.assert(ml.includes('.bindTooltip(_escHtml(relName)'), 'mapLeaflet: Overpass relation name escaped in tooltip');
-    t.assert(!ml.includes('.bindTooltip(name,'), 'mapLeaflet: no raw unescaped Overpass tooltip remains');
+    // The Overpass POI tooltips were removed, so the old `.bindTooltip(_escHtml(name)`
+    // pins no longer describe any sink. The user-controlled strings that still
+    // reach marker tooltip markup are the captioned waypoint values, so pin
+    // those instead of deleting the coverage.
+    t.assert(ml.includes('function waypointTooltipHtml(values)'),
+      'mapLeaflet: captioned waypoint tooltip builder present');
+    t.assert(ml.includes('esc(values.name)') && ml.includes('esc(values.type)'),
+      'mapLeaflet: waypoint tooltip escapes user-controlled name + type');
+    t.assert(!ml.includes('.bindTooltip(name,'), 'mapLeaflet: no raw unescaped tooltip name');
   });
 
   const ok = tester.report();

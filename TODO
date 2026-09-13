@@ -1,14 +1,8 @@
-- the icon >🌡️ here it is not shown across the app i.e. <span aria-hidden="true" style="margin-right:1px;">🌡️</span> — DONE ✅ (thermalIcon was short-circuiting the condition-based emoji fallback in inspector.mjs; removed `wxAll.icon ||` so the condition text always drives the icon)
-- trip dialer shows <div class="tp-sug-box tp-sug-red" id="tp-sug-heat">…</div> which is good but in this case this hazard is outside the trip´s star+duration — DONE ✅ (the dialer's heat + freeze cards now run the day extreme through the canonical `window.WeatherHazards.applyTripWindowRule`)
-- trip dialer companion shows "1d left" but departure is in a few minutes — DONE ✅ (sub-day countdown now reads "in 12m" / "in 3h 20m"; new Window cell renders departure/return date-time)
-- improve scrub HUD ui ux in 2 lines — DONE ✅ (tighter padding/gap, subtle border-top separator on status row)
-- when exporting pdf it is showing elements that perhaps we are not showing in the active trip — DONE ✅ (PDF export now checks atIsPluginEnabled + atPitchGuideShown before including journal/gear/pitch)
-- tp-act-celestial button needs to show celestial outlook full modal panel — DONE ✅ (both tp-act-celestial and tp-dash-act-celestial now mount the panel with fullscreen)
-- live conditions card needs a toggle for trip range vs live conditions — DONE ✅ (segmented Live/All toggle on the conditions card, persisted to localStorage)
-- Trip Status + Live Conditions cards need collapsable/expandable toggle — DONE ✅ (both cards carry the canonical br-card-toggle)
-- id="ov-timer-card" show the return date / time — DONE ✅ (new "Trip window" stat row renders atTripRangeLabel range)
-- tp-pip button is pushed downwards — DONE ✅ (.tp-pip now sets width:auto/margin:0/box-sizing:border-box)
-- timeline widget: do not show ⚠️ chip if hazards fall outside the timeline — DONE ✅ (compact widget's header chip counts only in-window hazards)
-- trip dialer: show time until sunrise when it's dark — DONE ✅ (☀️ metric becomes 🌅 "in 7h 0m" counting to next sunrise)
-- Visible tonight section: can't tap on events/Starlink to see details; add gap to config; Near Events → Celestial Outlook rename — DONE ✅ (tap-to-detail wired; config gap fixed; category coverage by design; full rename complete across ~32 files and 144 i18n keys)
-- Trip Status + Live Conditions collapsable/expandable — DONE ✅ (both cards carry the canonical br-card-toggle)
+
+
+
+
+- id="td-env-loc-row" 
+- trip map preview .
+
+Audit the trip designer and the map  / route related, same with hte active trip is it all good and consistent? do we show , store teh right data for the trip ? 

@@ -106,7 +106,22 @@ function makeMockNodeFromTag(doc, openTag, key) {
   return node;
 }
 
-function buildSandbox(html) {
+/**
+ * A `Date` fixed to one instant, for the time-of-day-sensitive duration
+ * presets. The component reads "now" with a bare `new Date()` (today's start
+ * offset) and anchors preset ends to a sunset, so a real-clock sandbox only
+ * exercises whichever behaviour suits the hour the suite happens to run at —
+ * the "2-Day" preset used to pass in the morning and fail every evening.
+ */
+function fixedClockDate(iso) {
+  const fixed = new Date(iso).getTime();
+  return class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [fixed])); }
+    static now() { return fixed; }
+  };
+}
+
+function buildSandbox(html, opts) {
   const doc = {
     _html: html,
     _cache: {},
@@ -222,7 +237,12 @@ function buildSandbox(html) {
       return out;
     },
   };
-  const sb = { console, setTimeout, clearTimeout, Date, document: doc, window: { document: doc } };
+  const sb = {
+    console, setTimeout, clearTimeout,
+    Date: (opts && opts.Date) || Date,
+    document: doc,
+    window: { document: doc },
+  };
   vm.createContext(sb);
   return { sandbox: sb, doc };
 }
@@ -353,6 +373,12 @@ async function runTests() {
     const weekend = durBtns.filter((n) => n.getAttribute('data-key') === 'weekend')[0];
     weekend._clickHandlers.click[0]({});
     const v2 = api.getValue();
+    // The span is asserted against the preset's own promise (a whole day for
+    // the "2-Day" weekend preset) rather than an absolute wall-clock outcome,
+    // so this holds whatever hour the suite runs at.
+    const spanMins = (new Date(v2.endDate).getTime() - new Date(v2.startDate).getTime()) / 60000;
+    t.assert(spanMins >= 1440,
+      'Weekend preset spans at least one whole day (got ' + (spanMins / 1440).toFixed(2) + 'd)');
     t.assert(v2.durationDays >= 1 && v2.durationDays <= 2.1,
       'Weekend preset → 1–2 days (got ' + v2.durationDays + ')');
     t.assert(changes.length >= 2, 'preset clicks emit onChange');
@@ -390,6 +416,54 @@ async function runTests() {
     // (h) destroy cleans up.
     api.destroy();
     t.assert(true, 'destroy runs without throwing');
+  });
+
+  // Regression (user report): the duration presets promise a LENGTH ("2-Day",
+  // "3-day") but their ends are sunset-anchored (~20:30), so a late-evening
+  // start used to land past tomorrow's sunset and deliver under a single day —
+  // "2-Day" at 20:30 gave a 22h trip. The old flat 120-minute floor only
+  // guarded against a degenerate 2h span, not against the label being wrong.
+  // Frozen clock: the bug is invisible for daytime starts, so a real-clock
+  // sandbox would only catch it when the suite happened to run in the evening.
+  await tester.group('duration presets keep their promised day count (late-evening start)', (t) => {
+    const sb = buildSandbox('', { Date: fixedClockDate('2026-06-15T20:30:00') });
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    sb.doc._html = w.globalGetTripRangePickerHtml({ prefix: 'ev', label: 'Start & End' });
+    const api = w.globalInitTripRangePicker('ev', {}, {});
+    const spanOf = (v) => (new Date(v.endDate).getTime() - new Date(v.startDate).getTime()) / 86400000;
+
+    const startBtns = sb.doc.querySelectorAll('#ev-root .trng-preset[data-row="start"]');
+    const durBtns = sb.doc.querySelectorAll('#ev-root .trng-preset[data-row="duration"]');
+    const click = (nodes, key) => nodes.filter((n) => n.getAttribute('data-key') === key)[0]._clickHandlers.click[0]({});
+
+    click(startBtns, 'today');
+    click(durBtns, 'weekend');
+    const weekend = api.getValue();
+    t.assert(spanOf(weekend) >= 1,
+      '2-Day preset after a 20:30 start spans at least one day (got ' + spanOf(weekend).toFixed(2) + 'd)');
+    t.assert(spanOf(weekend) <= 2.1,
+      '2-Day preset stays within two days (got ' + spanOf(weekend).toFixed(2) + 'd)');
+
+    click(durBtns, '3day');
+    const threeDay = api.getValue();
+    t.assert(spanOf(threeDay) >= 2,
+      '3-day preset after a 20:30 start spans at least two days (got ' + spanOf(threeDay).toFixed(2) + 'd)');
+
+    // A daytime start keeps the plain calendar shape (start day + N).
+    const sbDay = buildSandbox('', { Date: fixedClockDate('2026-06-15T09:00:00') });
+    vm.runInContext(SRC, sbDay.sandbox);
+    const wDay = sbDay.sandbox.window;
+    sbDay.doc._html = wDay.globalGetTripRangePickerHtml({ prefix: 'dy', label: 'Start & End' });
+    const apiDay = wDay.globalInitTripRangePicker('dy', {}, {});
+    const startDayBtns = sbDay.doc.querySelectorAll('#dy-root .trng-preset[data-row="start"]');
+    const durDayBtns = sbDay.doc.querySelectorAll('#dy-root .trng-preset[data-row="duration"]');
+    startDayBtns.filter((n) => n.getAttribute('data-key') === 'today')[0]._clickHandlers.click[0]({});
+    durDayBtns.filter((n) => n.getAttribute('data-key') === 'weekend')[0]._clickHandlers.click[0]({});
+    const daySpan = (new Date(apiDay.getValue().endDate).getTime() - new Date(apiDay.getValue().startDate).getTime()) / 86400000;
+    t.assert(daySpan > 1 && daySpan < 2,
+      'morning start: 2-Day preset is the natural start-day + 1 sunset (got ' + daySpan.toFixed(2) + 'd)');
   });
 
   // Regression (user report): only ONE preset may stay highlighted per row

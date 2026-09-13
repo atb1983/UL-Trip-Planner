@@ -330,6 +330,16 @@ import { WikiService } from '/js/services/WikiService.mjs';
   // Dynamic i18n (data-i18n only covers static markup): resolve the same flat
   // dict the shell walker uses, so runtime status text is translated too (F13).
   function _wtext(key, fallback) {
+    // The canonical translator first (the shell's globalT, which every other
+    // runtime string in this widget family resolves through), then the flat
+    // dict directly — the fallback that keeps runtime status text translated
+    // when globalT is absent or hasn't loaded the key yet.
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      try {
+        var viaGlobal = window.globalT(key);
+        if (viaGlobal && viaGlobal !== key) return viaGlobal;
+      } catch (_) { /* fall through to the dict */ }
+    }
     if (typeof window === 'undefined' || !window.i18nDict) return fallback;
     try {
       var locale = window.__shellLocale || 'en';

@@ -2588,7 +2588,7 @@ function globalMountDashboardView(canvasEl, props) {
             var recent = sorted[0];
             if (recent) {
               var name = recent.activity || recent.name || recent.locationName || 'Trip';
-              lastTripText.textContent = 'Last trip: ' + name;
+              lastTripText.textContent = ((typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('dashboard.hero.lastTrip') || 'Last trip: ' : 'Last trip: ') + name;
             }
           }
         }

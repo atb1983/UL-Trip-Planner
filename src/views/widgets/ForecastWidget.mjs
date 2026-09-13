@@ -360,14 +360,66 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return null;
   }
 
+  // Canonical forecast location (unification): the ONE selection the
+  // Conditions card, Insights and Trip Score all read. Returns
+  // { key, label, payload } or null when there is no trip draft / no origin.
+  // Never throws — a missing helper (standalone mount) degrades to null and
+  // the caller keeps the home-base behavior.
+  function _tripForecastLoc() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdForecastLocForDraft === 'function') {
+        return window.tdForecastLocForDraft();
+      }
+    } catch (_) { /* fall through to home base */ }
+    return null;
+  }
+
+  // Map a canonical selection (payload + label) onto the location shape this
+  // widget fetches with: coords when the payload carries them, else a name.
+  function _locFromSelection(sel) {
+    if (!sel) return null;
+    var p = sel.payload;
+    if (p && typeof p === 'object' && typeof p.lat === 'number') {
+      return {
+        lat: p.lat,
+        lon: (typeof p.lon === 'number') ? p.lon : p.lng,
+        name: sel.label || p.name || ''
+      };
+    }
+    var name = sel.label || (typeof p === 'string' ? p : '');
+    return name ? { name: name } : null;
+  }
+
+  // Persist the canonical forecast selection onto the ACTIVE TRIP draft. The
+  // designer owns the live scratch state; widgets only ever see the deployed
+  // draft, so that is the store this control writes. Every consumer reads it
+  // back through tdForecastLocForDraft() — one key, one contract.
+  function _writeSelection(key) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      var raw = window.localStorage.getItem('td_shell_designer_draft');
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      d.envForecastLoc = key;
+      window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(d));
+    } catch (_) { /* storage blocked — the pill still relabels */ }
+  }
+
   // Mock scenarios are DEMO-ONLY (user rule): the dev scenario override
   // (td_weather_mock_scenario) shapes synthetic weather for the no-key demo
   // fallback — it must NEVER override a real OpenWeather key. This fetch is
   // only reached when the demo pre-check passed (key available), so the RPC
   // always runs in 'live' mode; the demo path applies the scenario via
   // WeatherDemoState.getDemoScenario() in _buildDemoWeather instead.
-  function _weatherLocInfo(homeLocation) {
-    return { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' };
+  function _weatherLocInfo(location) {
+    if (!location) return location;
+    // Name-only selection → hand the label to the RPC (it geocodes
+    // server-side), same call shape the Conditions card uses.
+    if (typeof location === 'string') return location;
+    if (typeof location.lat !== 'number') return location.name || '';
+    var lon = (typeof location.lon === 'number') ? location.lon : location.lng;
+    return { lat: location.lat, lon: lon, name: location.name || '' };
   }
 
   function _weatherMode() {
@@ -672,12 +724,18 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // the note share one truth.
     var tripWin = _readTripWindow(days);
 
-    // Location + updated-at (user request): the forecast is for the home
-    // location, refreshed at render time.
+    // Location + updated-at (user request): the forecast is for the trip's
+    // CANONICAL selection when one exists, else the home location — the same
+    // place the Conditions card and the other widgets forecast.
     var locName = '--';
     try {
-      var locMeta = getHomeLocation();
-      if (locMeta && locMeta.name) locName = locMeta.name;
+      var _sel = _tripForecastLoc();
+      if (_sel && _sel.label) {
+        locName = _sel.label;
+      } else {
+        var locMeta = getHomeLocation();
+        if (locMeta && locMeta.name) locName = locMeta.name;
+      }
     } catch (_) {}
     try {
       var now = new Date();
@@ -702,21 +760,43 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     try {
       var locSelect = slotEl.querySelector('#fc-loc-select');
       if (locSelect) {
-        var optsHtml = '<option value="base" selected>📍 ' + _esc(locName) + '</option>';
         var draft = null;
         if (typeof window !== 'undefined' && window.localStorage) {
           var raw = window.localStorage.getItem('td_shell_designer_draft');
           if (raw) { try { draft = JSON.parse(raw); } catch (_) {} }
         }
-        if (draft) {
-          if (draft.destinations && Array.isArray(draft.destinations)) {
-            for (var dti = 0; dti < draft.destinations.length; dti++) {
-              var dObj = draft.destinations[dti];
-              var dName = (dObj && (dObj.name || dObj.title)) || ('Waypoint ' + (dti + 1));
-              optsHtml += '<option value="wp_' + dti + '">🚩 ' + _esc(dName) + '</option>';
+        // Canonical option list (unification): the SAME Home / Destination /
+        // stop list the Conditions card chip row offers, with the trip's
+        // current selection marked — so this control mirrors one selection
+        // instead of freezing on a single "Base Location" stub.
+        var optsHtml = '';
+        if (draft && typeof window.tdEnvLocOptions === 'function') {
+          try {
+            var canonOpts = window.tdEnvLocOptions(draft) || [];
+            var selKey = (typeof window.tdEnvSelectedLocKey === 'function')
+              ? window.tdEnvSelectedLocKey(draft) : (draft.envForecastLoc || 'origin');
+            var buf = '';
+            for (var oi = 0; oi < canonOpts.length; oi++) {
+              var co = canonOpts[oi];
+              buf += '<option value="' + _esc(co.key) + '"'
+                + (co.key === selKey ? ' selected' : '') + '>'
+                + _esc(co.label) + '</option>';
             }
-          } else if (draft.destination && draft.destination !== locName) {
-            optsHtml += '<option value="dest">🏁 ' + _esc(draft.destination) + '</option>';
+            optsHtml = buf;
+          } catch (_) { optsHtml = ''; }
+        }
+        if (!optsHtml) {
+          optsHtml = '<option value="base" selected>📍 ' + _esc(locName) + '</option>';
+          if (draft) {
+            if (draft.destinations && Array.isArray(draft.destinations)) {
+              for (var dti = 0; dti < draft.destinations.length; dti++) {
+                var dObj = draft.destinations[dti];
+                var dName = (dObj && (dObj.name || dObj.title)) || ('Waypoint ' + (dti + 1));
+                optsHtml += '<option value="wp_' + dti + '">🚩 ' + _esc(dName) + '</option>';
+              }
+            } else if (draft.destination && draft.destination !== locName) {
+              optsHtml += '<option value="dest">🏁 ' + _esc(draft.destination) + '</option>';
+            }
           }
         }
         locSelect.innerHTML = optsHtml;
@@ -1211,7 +1291,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return { current: { temp: 19, condition: 'Partly cloudy' }, days: days, demo: true };
   }
 
+  // A location is usable when it resolves to coordinates OR to a place name.
+  // The canonical trip selection (tdForecastLocForDraft) can be either: a
+  // start/destination carries coords, while a route stop is a label the RPC
+  // geocodes server-side (the Conditions card fetches that way too).
   function _hasValidLocation(location) {
+    if (typeof location === 'string') return !!location.trim();
+    if (location && typeof location.lat !== 'number'
+        && typeof location.name === 'string') return !!location.name.trim();
     return !!(location && typeof location.lat === 'number' &&
       (typeof location.lon === 'number' || typeof location.lng === 'number'));
   }
@@ -1221,8 +1308,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // broadcast (preferences sync re-writes identical coords + emits an empty
   // location:changed payload). Returns null when there is no usable location.
   function _homeKey(location) {
-    if (!location || typeof location.lat !== 'number' ||
-        (typeof location.lon !== 'number' && typeof location.lng !== 'number')) return null;
+    if (typeof location === 'string') return location.trim().toLowerCase() || null;
+    if (!location) return null;
+    if (typeof location.lat !== 'number') {
+      return (typeof location.name === 'string' && location.name.trim())
+        ? location.name.trim().toLowerCase() : null;
+    }
+    if (typeof location.lon !== 'number' && typeof location.lng !== 'number') return null;
     var lon = typeof location.lon === 'number' ? location.lon : location.lng;
     var r = function (n) { return Math.round(n * 10000) / 10000; };
     return r(location.lat) + ',' + r(lon);
@@ -1665,6 +1757,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (locSelect) {
         locSelect.addEventListener('change', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var key = locSelect.value;
+          // Canonical keys (origin / destination / destination-N) write
+          // through to the trip draft and re-fetch; the legacy display-only
+          // values (base / wp_N / dest) just relabel.
+          if (/^(origin|destination|destination-\d+)$/.test(key || '')) {
+            _writeSelection(key);
+            try {
+              if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+                window.dispatchEvent(new window.CustomEvent('weather:updated'));
+                window.dispatchEvent(new window.CustomEvent('td:weather-updated'));
+              }
+            } catch (_) { /* best-effort propagation */ }
+            mountForecastWidget(slotEl, { forceRefresh: true });
+            return;
+          }
           var opt = locSelect.options[locSelect.selectedIndex];
           if (opt && opt.text) {
             var nameEl = slotEl.querySelector('[data-bind="fc-meta-loc"]');
@@ -1717,6 +1824,15 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     _wireLocationChange(slotEl);
 
     var homeLocation = props.homeLocation || getHomeLocation();
+    // Canonical forecast location (unification): when a trip draft exists the
+    // widget forecasts the SAME place the Conditions card / Trip Score /
+    // Insights use — the trip's envForecastLoc selection — instead of always
+    // the home base. An explicit props.homeLocation still wins (caller
+    // override); no trip → home base (unchanged no-trip behavior).
+    if (!props.homeLocation) {
+      var _selLoc = _locFromSelection(_tripForecastLoc());
+      if (_selLoc && _hasValidLocation(_selLoc)) homeLocation = _selLoc;
+    }
     var forceRefresh = !!props.forceRefresh;
     // Mount-time location key — the current on-screen state. Used to skip
     // no-op location:changed broadcasts (see _wireLocationChange) and to

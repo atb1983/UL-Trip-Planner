@@ -300,6 +300,13 @@ tester.group('refreshRouteDetails — saved-route details strip', (t) => {
     'duration formats seconds (5400 → 1h 30m), not days');
   t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent');
   t.assert(bySel['[data-bind="rd-stops"]'].textContent === '1', 'stops = waypoints - 2');
+
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, {
+    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 12600, ascent: 800,
+    waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
+  });
+  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '3h 30m',
+    'duration in seconds (12600 → 3h 30m, never "12600d")');
 });
 
 tester.group('refreshRouteDetails — shared stats drive descent + transport mode', (t) => {
