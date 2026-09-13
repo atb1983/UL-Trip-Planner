@@ -293,14 +293,16 @@ The 5-Pillar readiness model evaluates:
 > | Compact widget (`TripDialerWidget.mjs`) | `buildReadiness()` — legacy-compatible presentation adapter | `route`, `weather`, `gear`, `pitch`, `crew` |
 > | Full panel, Active-Trip mount | `_sharedReadiness()` (full widget) | `route`, `weather`, `gear`, `pitch`, `sos` |
 > | Full panel, dashboard mount | `_dashboardReadinessRows()` | `home`, `crew`, `gear`, `routes`, `sos`, `rules` |
-> | Briefing companion card | `computeCompanionReadiness()` | `route`, `gear`, `sos`, `pitch`, `weather` |
-> | Briefing fallback card | `_brTripDialerReadiness()` | its own copy |
+> | Briefing companion card | `computeCompanionReadiness()` | `route`, `weather`, `gear`, `pitch`, `sos` |
+> | Briefing fallback card | `_brTripDialerReadiness()` | `route`, `weather`, `gear`, `pitch`, `sos` (its own copy) |
 > | `src/views/widgets/trip-dialer-readiness.mjs` | **drafted target — nothing imports it** | `route`, `gear`, `sos`, `pitch`, `weather` |
 >
 > The consequences are user-visible and are the reason this block was rewritten:
 > - the crew/SOS pillar is keyed `crew` on the compact widget and `sos` on every other surface, so per-pillar parity between surfaces does not hold;
 > - the route pillar icon is 🗺️ on the widgets but 🚀 on the companion card (where 🚀 is also the card's own brand chip);
 > - **blocker priority differs** — the companion card ranks gear above weather, the widgets rank weather above gear, so "what's holding me back?" names a different pillar for the same state.
+>
+> **Resolved by §16.1 (2026-09-13):** the last two bullets no longer hold. The companion card *and* its pre-bridge fallback now rank `route → weather → gear → pitch → sos` (the widgets' blocker priority) and carry the 🗺️ route icon, so the two surfaces name the same blocker for the same state — `panel-content.tests.js` pins both branches (forecast loaded → gear is the top blocker; no forecast → weather is). The `crew` vs `sos` key split in the first bullet is **still real** and belongs to the §17 unification.
 >
 > **Until the unification slice lands** (see §14): do not add a seventh model, do not add a comment claiming parity that isn't there, and when you touch a pillar, change it on *every* row of the table above that renders it.
 
@@ -762,6 +764,8 @@ Found while auditing the three surfaces against this document. Each entry states
 ## 16. Suggestion Review — What to Change
 
 ### 16.1 Defect fixes
+
+**Status (2026-09-13): all six landed** in the Trip Dialer consistency change (T1–T8). The §17 unification is *not* part of it and stays deferred.
 
 1. **Truthful badge (D1).** Derive the dashboard header badge from the `readiness` ratio the panel already computes, using the same `% Ready` wording as the Active-Trip mount and the compact widget. Fake percentages are deleted; the `warn` tint follows the real value.
 2. **One renderer per card (D2, D8).** The live refresh resolves its renderer exactly as the mount does (canonical component when the bridge is present), and card activation moves to a **delegated listener on the slot** so it survives the node swap — restoring Enter/Space after a refresh, and making the host's inline `onclick` fallback unreachable when the bridge exists.
