@@ -312,6 +312,32 @@
     return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
+  // Canonical "is this item packed?" query. The checklist is keyed by whatever
+  // name the item was packed under, which can differ from the same item's name
+  // on another surface by case, punctuation or a trailing emoji
+  // ('Puffy Jacket 🧥' packed vs 'Puffy Jacket' listed). A raw
+  // `packed[name] === true` lookup then reports a packed item as UNPACKED on
+  // the weight surfaces while the checklist row shows ticked.
+  //
+  // Build the normalized index once per render (_packedKeySet) and ask through
+  // _packedKeyHas — never reopen the raw key space at a new call site.
+  function _packedKeySet(packedMap) {
+    var set = {};
+    var map = packedMap || {};
+    for (var k in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+      if (map[k] !== true) continue;
+      var key = _normGearName(k);
+      if (key) set[key] = true;
+    }
+    return set;
+  }
+
+  function _packedKeyHas(packedKeys, name) {
+    var key = _normGearName(name);
+    return !!key && !!packedKeys && packedKeys[key] === true;
+  }
+
   // The pack's item list = planned trip gear UNION the owned closet (when a
   // plan exists), deduped by normalized name. Before this, an existing plan
   // (lastApiResult.totalList) took over entirely — and MissionPlanner strips
@@ -2133,4 +2159,26 @@
   }
 
 
-export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };
+// ── One owner for "a pack change reopens the gear confirmation" ──────────
+// _writeChecklist invalidates directly, but not every writer can import it:
+// TripDialerWidget (and, by the same contract, ActiveTripFullWidget) are
+// window-attached with no ESM imports allowed (docs/trip-guide-widget-spec.md
+// §"Co-located Rule Engine"), so they persist the checklist themselves and
+// announce td:gear-closet-changed. Binding the invalidation to that
+// announcement means the rule has ONE owner instead of a private copy in every
+// writer: the dialer's "Pack" actions used to change a pack after "Gear
+// Confirmed ✓" while the trip stayed confirmed, with nothing to correct it.
+// _writeChecklist's own dispatch lands here too (a harmless no-op — it has
+// already cleared packedComplete by then).
+var _gearInvalidationBound = false;
+try {
+  if (!_gearInvalidationBound && typeof window !== 'undefined' &&
+      typeof window.addEventListener === 'function' && typeof window.dispatchEvent === 'function') {
+    window.addEventListener('td:gear-closet-changed', function () {
+      try { _invalidateGearConfirmation(); } catch (_) {}
+    });
+    _gearInvalidationBound = true;
+  }
+} catch (_) { /* sandbox without window events — writers invalidate directly */ }
+
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem };

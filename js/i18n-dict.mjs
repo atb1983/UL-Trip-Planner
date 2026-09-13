@@ -1970,7 +1970,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearWeightFull.carry': 'Carry',
     'widget.gearWeightFull.worn': 'Worn',
     'widget.gearWeightFull.consumables': 'Consumables',
-    'widget.gearWeightFull.ulTarget': 'UL target',
+    // "total" disambiguates this row (total packed weight vs UL_TARGET_GRAMS)
+    // from the Gear Weight side card's 4.5 kg BASE pack target (audit O2).
+    'widget.gearWeightFull.ulTarget': 'UL total target',
     'widget.gearWeightFull.delta': 'Delta',
     'widget.gearWeightFull.perItem': 'Per-item breakdown',
     'widget.gearWeightFull.packed': 'packed',
@@ -6932,7 +6934,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearWeightFull.carry': 'Carga',
     'widget.gearWeightFull.worn': 'Puesto',
     'widget.gearWeightFull.consumables': 'Consumibles',
-    'widget.gearWeightFull.ulTarget': 'Objetivo UL',
+    'widget.gearWeightFull.ulTarget': 'Objetivo UL total',
     'widget.gearWeightFull.delta': 'Diferencia',
     'widget.gearWeightFull.perItem': 'Desglose por artículo',
     'widget.gearWeightFull.packed': 'empacados',

@@ -24,11 +24,16 @@
 // confirmation contract; _writeChecklist persists the live checklist (and
 // invalidates confirmation) so the sidebar's Pack All / Unpack All buttons
 // mutate the SAME pack state the Gear Pack widget reads.
-import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist, _normGearName, _packedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
 import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
+// Canonical weight targets + gear-name key (services layer). UL_BASE_TARGET_GRAMS
+// is THIS card's target (base pack weight, carry only) — it used to be a local
+// 4500 literal, which is how the 4.5 kg card and the 5.0 kg Pack Weight cards
+// could each be labelled "UL target" while measuring different quantities (O2).
+import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
 
   'use strict';
 
@@ -49,13 +54,11 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
     return (g / 1000).toFixed(1) + ' kg';
   }
 
-  // Normalized name for dedup — strips emoji/punctuation so a planned item
-  // ('Puffy Jacket 🧥') and its closet twin ('Puffy Jacket') count as one.
-  // Mirrors GearPackWidget._normGearName so both surfaces resolve items the
-  // same way (single source of truth for the pack item list).
-  function _normGearName(n) {
-    return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  }
+  // Item names resolve through GearPackCore's canonical _normGearName (the
+  // pack item-list dedupe rule) and the packed flag through its normalized
+  // _packedKeyHas — this card's item list is plan ∪ closet, so an item packed
+  // under its OTHER name (emoji/case/punctuation twin) used to read as
+  // unpacked here while the checklist row showed ticked (audit O4).
 
   function _getOwnedClosetItems() {
     var closet = [];
@@ -195,11 +198,12 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       var it = items[i];
       if (it && it._ghost !== true) real[(it.name || it.item || '')] = true;
     }
+    var packedKeys = _packedKeySet(packed);
     for (var gk in ghostMap) {
       if (!Object.prototype.hasOwnProperty.call(ghostMap, gk)) continue;
       // Only warn for ghosts the user actually has packed (checklist true) and
       // that aren't backed by a real row (i.e. they still only exist as ghosts).
-      if (packed[gk] !== true) continue;
+      if (!_packedKeyHas(packedKeys, gk)) continue;
       if (real[gk]) continue;
       ghosts.push(gk);
     }
@@ -328,6 +332,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
 
     var items = _getItems();
     var packed = _getPacked();
+    var packedKeys = _packedKeySet(packed);
     var wornState = _getWornState();
 
     var carryWt = 0, wornWt = 0, consWt = 0, packedCount = 0;
@@ -337,7 +342,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
-      var isPacked = packed[name] === true;
+      var isPacked = _packedKeyHas(packedKeys, name);
       if (!isPacked) continue;
       packedCount++;
       var wt = item.weight != null ? Number(item.weight) : 0;
@@ -363,7 +368,12 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
     var emptyPack = packedCount === 0;
     var totalCount = items.length;
     var pctPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
-    var targetUl = 4500; // 4.5 kg UL Base Pack Weight target
+    // UL base-pack (carry-only) target — 4.5 kg, read from the canonical
+    // GearLogicCore constants. NOT the 5.0 kg UL_TARGET_GRAMS the Pack Weight
+    // cards compare: that one measures TOTAL packed weight (carry + worn +
+    // consumables), so the two are deliberately different quantities
+    // (audit O2 — each surface must name the one it measures).
+    var targetUl = GearLogicCore.UL_BASE_TARGET_GRAMS;
     var over = carryWt > targetUl;
     var delta = carryWt - targetUl;
     // Weight sub-bar fills scale to the largest of the three segments so the
@@ -394,13 +404,16 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
     // tooltip that explains how to REACH the target. It complements — not
     // duplicates — the delta note: the note states the delta, the badge
     // states the UL goal and how to get there.
+    // Display form of THIS card's target (base pack weight) — derived from the
+    // canonical constant instead of a second hardcoded "4.5" (audit O2).
+    var targetKg = (GearLogicCore.UL_BASE_TARGET_GRAMS / 1000).toFixed(1);
     var noteHtml;
     if (emptyPack) {
       noteHtml = '';
     } else if (over) {
-      noteHtml = '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over 4.5kg UL Target</span>';
+      noteHtml = '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over ' + targetKg + 'kg UL Target</span>';
     } else {
-      noteHtml = '<span class="gw-note-under">&#127919; ' + Math.round(Math.abs(delta)) + 'g under 4.5kg UL Target</span>';
+      noteHtml = '<span class="gw-note-under">&#127919; ' + Math.round(Math.abs(delta)) + 'g under ' + targetKg + 'kg UL Target</span>';
     }
 
     // UL goal badge (user request): shows the 4.5 kg ultralight status and
@@ -409,9 +422,9 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
     var ulBadgeHtml = '';
     if (!emptyPack) {
       if (over) {
-        ulBadgeHtml = '<span class="gw-bpw-badge over" role="img" aria-label="Over the 4.5 kg ultralight target" title="Reach the 4.5 kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.">&#127919; UL Target</span>';
+        ulBadgeHtml = '<span class="gw-bpw-badge over" role="img" aria-label="Over the ' + targetKg + ' kg ultralight target" title="Reach the ' + targetKg + ' kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.">&#127919; UL Target</span>';
       } else {
-        ulBadgeHtml = '<span class="gw-bpw-badge" role="img" aria-label="At or under the 4.5 kg ultralight target" title="You hit the 4.5 kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.">&#129402; UL</span>';
+        ulBadgeHtml = '<span class="gw-bpw-badge" role="img" aria-label="At or under the ' + targetKg + ' kg ultralight target" title="You hit the ' + targetKg + ' kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.">&#129402; UL</span>';
       }
     }
 
@@ -434,9 +447,9 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
     // hero markup, rendering a literal "undefined" — user report).
     var tipHtml = '';
     if (emptyPack) {
-      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span>Select items in the checklist to calculate your Base Pack Weight against the 4.5 kg target.</span></div>';
+      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span>Select items in the checklist to calculate your Base Pack Weight against the ' + targetKg + ' kg target.</span></div>';
     } else if (carryWt === 0) {
-      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Only worn / consumable gear packed.</strong> Add carry items to evaluate base weight against the 4.5 kg UL target.</span></div>';
+      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Only worn / consumable gear packed.</strong> Add carry items to evaluate base weight against the ' + targetKg + ' kg UL target.</span></div>';
     } else if (over) {
       // Find the heaviest carried item to suggest optimization
       var heaviest = null;
@@ -444,7 +457,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
         var hItem = items[hi];
         if (!hItem) continue;
         var hName = hItem.name || hItem.item || '';
-        if (packed[hName] !== true) continue;
+        if (!_packedKeyHas(packedKeys, hName)) continue;
         var hType = (hItem.weightType || hItem.markedAsWeightType || '').toString().toLowerCase();
         if (hType === '1' || hType === 'worn' || (wornState[hName] === true) || hItem.isWorn === true) continue;
         if (hType === '2' || hType === 'consumable' || hItem.isConsumable === true) continue;
@@ -595,7 +608,7 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
     } catch (_) {}
 
     if (celebrate && window.globalShowToast) {
-      window.globalShowToast('BPW under 4.5 kg — Dialed!', { message: 'Base Pack Weight ' + _fmtKg(carryWt) + ' is now under the UL target.', variant: 'success' });
+      window.globalShowToast('BPW under ' + targetKg + ' kg — Dialed!', { message: 'Base Pack Weight ' + _fmtKg(carryWt) + ' is now under the UL target.', variant: 'success' });
     }
   }
 

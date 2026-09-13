@@ -168,7 +168,52 @@ function sortSleepRules(sleepRules) {
 // 5. Pack weight aggregation
 // ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * The two ultralight targets — ONE home for both numbers, because they measure
+ * different quantities and surfaces that compare different quantities under
+ * the same "UL target" label contradict each other:
+ *
+ *  - UL_TARGET_GRAMS (5.0 kg): TOTAL packed weight (carry + worn +
+ *    consumables). Used by computePackWeightSummary, so the Pack Weight cards
+ *    and the AT inspector's weight card.
+ *  - UL_BASE_TARGET_GRAMS (4.5 kg): BASE PACK WEIGHT — carry only, worn and
+ *    consumables excluded. Used by the Gear Weight side card's BPW hero.
+ *
+ * They are not interchangeable: a pack can be under the 4.5 kg base target and
+ * over the 5.0 kg total target at the same time (worn + consumables weigh more
+ * than 0.5 kg), which is why each surface must name the quantity it measures.
+ */
 var UL_TARGET_GRAMS = 5000;
+var UL_BASE_TARGET_GRAMS = 4500;
+
+/**
+ * Canonical gear-name key. Two names that differ only by case, punctuation or a
+ * decoration suffix are the SAME item for packing purposes
+ * ('Puffy Jacket 🧥' ≡ 'Puffy Jacket'), which is why the packed map has to be
+ * read through this key and never by raw name: the checklist stores the name an
+ * item was packed under, while a weight surface may be listing the item's twin
+ * name.
+ *
+ * It MUST stay identical to the checklist key rule the pack owns
+ * (`GearPackCore._normGearName`); src/views/widgets/GearPackCore.tests.js pins
+ * the two against a shared corpus so they cannot drift apart silently.
+ */
+function gearNameKey(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** { [gearNameKey]: true } index of the true entries in a packed map. */
+function packedKeySet(packedMap) {
+  var set = {};
+  var map = packedMap || {};
+  for (var k in map) {
+    if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+    if (map[k] !== true) continue;
+    var key = gearNameKey(k);
+    if (key) set[key] = true;
+  }
+  return set;
+}
 
 /**
  * Compute pack weight summary from gear items and a packed-status map.
@@ -182,7 +227,11 @@ function computePackWeightSummary(items, packedMap) {
   if (!items || !Array.isArray(items)) {
     return { carryWt: 0, wornWt: 0, consWt: 0, totalWt: 0, packedCount: 0, totalCount: 0, over: 0, delta: -UL_TARGET_GRAMS, pct: 0 };
   }
-  var packed = packedMap || {};
+  // Packed state is read through the canonical name key (audit O4): the
+  // checklist keys by the name the item was packed under, so an emoji/case/
+  // punctuation twin on the item list used to read as unpacked here while the
+  // checklist row showed ticked.
+  var packedKeys = packedKeySet(packedMap);
   var carryWt = 0, wornWt = 0, consWt = 0;
   var packedCount = 0;
   for (var i = 0; i < items.length; i++) {
@@ -190,7 +239,7 @@ function computePackWeightSummary(items, packedMap) {
     if (!item) continue;
     var name = item.name || item.item || '';
     if (!name) continue;
-    if (packed[name] !== true) continue;
+    if (packedKeys[gearNameKey(name)] !== true) continue;
     var wt = item.weight != null ? Number(item.weight) : 0;
     var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
     if (wtType === '1') wtType = 'worn';
@@ -238,6 +287,11 @@ export const GearLogicCore = {
 
   // Pack weight
   computePackWeightSummary: computePackWeightSummary,
+  gearNameKey: gearNameKey,
+
+  // Targets (see the block above for which quantity each one measures)
+  UL_TARGET_GRAMS: UL_TARGET_GRAMS,
+  UL_BASE_TARGET_GRAMS: UL_BASE_TARGET_GRAMS,
 };
 
 // ═══════════════════════════════════════════════════════════════════════════

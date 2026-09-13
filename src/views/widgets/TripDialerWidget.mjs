@@ -658,6 +658,56 @@ function readGearChecklist() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
+// Mark every planned item packed. This widget is window-attached by contract
+// (no ESM imports — see docs/trip-guide-widget-spec.md §"Rule Engine"), so it
+// cannot import GearPackCore's _writeChecklist. It therefore persists the
+// checklist itself and ANNOUNCES the change on td:gear-closet-changed, which
+// GearPackCore listens for to invalidate a confirmed gear pack — the
+// invalidation has one owner even though the write does not (the dialer's two
+// Pack actions used to neither invalidate nor (in one of them) announce, so a
+// confirmed pack could change underneath the confirmation). Reads the live
+// checklist, healing the legacy array shape to the canonical { name: true }
+// map (the same rule GearPackCore applies). Returns whether anything was
+// actually packed, so callers never claim a pack that did not happen (a fresh
+// trip with no checklist has nothing to mark).
+function markAllGearPacked() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    var raw = window.localStorage.getItem('td_gear_checklist');
+    if (!raw) return false;
+    var parsed = JSON.parse(raw);
+    var next = {};
+    if (Array.isArray(parsed)) {
+      for (var i = 0; i < parsed.length; i++) {
+        var entry = parsed[i];
+        if (!entry) continue;
+        if (typeof entry === 'object') {
+          var nm = entry.name || entry.item || entry._name;
+          if (nm) next[String(nm)] = true;
+        } else {
+          next[String(entry)] = true;
+        }
+      }
+    } else if (parsed && typeof parsed === 'object') {
+      var keys = Object.keys(parsed);
+      for (var k = 0; k < keys.length; k++) next[keys[k]] = true;
+    } else {
+      return false;
+    }
+    if (!Object.keys(next).length) return false;
+    window.localStorage.setItem('td_gear_checklist', JSON.stringify(next));
+    // Same-tab sync (user request): the storage write above only fires in OTHER
+    // tabs, so announce the change explicitly. GearPackCore's listener turns
+    // this into the confirmation invalidation + AT chrome re-hydration.
+    try {
+      if (typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
+      }
+    } catch (_) {}
+    return true;
+  } catch (_) { return false; }
+}
+
 function readPendingPriorityNotes() {
   try {
     var list = [];
@@ -3835,35 +3885,10 @@ function mountTripDialerWidget(slotEl, props) {
   });
 
   wireById('tp-act-wn-pack', function () {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var gRaw = window.localStorage.getItem('td_gear_checklist');
-        if (gRaw) {
-          var gData = JSON.parse(gRaw);
-          if (Array.isArray(gData)) {
-            for (var i = 0; i < gData.length; i++) {
-              if (gData[i] && typeof gData[i] === 'object') gData[i].packed = true;
-            }
-          } else if (gData && typeof gData === 'object') {
-            var keys = Object.keys(gData);
-            for (var k = 0; k < keys.length; k++) gData[keys[k]] = true;
-          }
-          window.localStorage.setItem('td_gear_checklist', JSON.stringify(gData));
-          // Same-tab sync (user request): the widget's own gear mutations
-          // must reach surfaces that mirror its data (e.g. the briefing's
-          // Trip Prep companion card). The storage write above only fires
-          // in OTHER tabs, so dispatch the gear event explicitly.
-          try {
-            if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
-              window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
-            }
-          } catch (_) {}
-          if (typeof window.showToast === 'function') {
-            window.showToast('All items marked as packed!');
-          }
-        }
-      }
-    } catch (_) {}
+    var packed = markAllGearPacked();
+    if (packed && typeof window.showToast === 'function') {
+      window.showToast('All items marked as packed!');
+    }
     dismissSuggestionId('gear_pack');
     mountTripDialerWidget(slotEl, props);
   });
@@ -4064,25 +4089,10 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-freeze', function () { dismissSuggestionId('freezing_hazard'); mountTripDialerWidget(slotEl, props); });
 
-  // gear pack → mark all checklist items packed
+  // gear pack → mark all checklist items packed (announces the change, so a
+  // confirmed pack is invalidated by GearPackCore's listener)
   wireById('tp-act-pack', function () {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var gRaw = window.localStorage.getItem('td_gear_checklist');
-        if (gRaw) {
-          var gData = JSON.parse(gRaw);
-          if (Array.isArray(gData)) {
-            for (var i = 0; i < gData.length; i++) {
-              if (gData[i] && typeof gData[i] === 'object') gData[i].packed = true;
-            }
-          } else if (gData && typeof gData === 'object') {
-            var keys = Object.keys(gData);
-            for (var k = 0; k < keys.length; k++) gData[keys[k]] = true;
-          }
-          window.localStorage.setItem('td_gear_checklist', JSON.stringify(gData));
-        }
-      }
-    } catch (_) {}
+    markAllGearPacked();
     mountTripDialerWidget(slotEl, props);
   });
 

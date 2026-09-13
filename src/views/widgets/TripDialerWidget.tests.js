@@ -53,6 +53,12 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerWidget.mjs'), 'utf8');
 const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+// The dialer persists the checklist itself (window-attached widget, no ESM
+// imports allowed) and announces td:gear-closet-changed; GearPackCore owns the
+// confirmation invalidation for that announcement. stripEsm drops imports, so
+// the REAL module source is injected into the sandbox — the same pattern
+// GearPackWidget.tests.js uses — and its listener binds against the mock window.
+const gearCoreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 
 function buildMockSlot(id) {
   // Default surface: the Active-Trip canvas (slot-trip-dialer-at). The trip
@@ -249,6 +255,7 @@ function buildSandbox(opts) {
   // index-shell.html — the on-trail rules delegate the trip-route resolution
   // to this bridge, so the harness must mirror the include order.
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
+  try { vm.runInContext(stripEsm(gearCoreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
   return { sandbox: sb };
 }
 
@@ -3026,6 +3033,63 @@ async function runTests() {
       'Pack All writes the checklist fully packed');
     t.assert(sb.sandbox.window._firedEvents.indexOf('td:gear-closet-changed') !== -1,
       'Pack All dispatches td:gear-closet-changed (same-tab sync to briefing card)');
+  });
+
+  await tester.group('gear-pack action reopens a confirmed gear pack (O1: the announcement owns the invalidation)', (t) => {
+    // The dialer is window-attached by contract (no ESM imports), so it cannot
+    // call GearPackCore._writeChecklist: it persists the checklist itself and
+    // announces td:gear-closet-changed. GearPackCore binds the confirmation
+    // invalidation to that announcement, so a Pack All on a confirmed trip can
+    // no longer leave "Gear Confirmed ✓" standing over a changed pack.
+    const allSug = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
+      'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check', 'camp_pitch', 'celestial_event'];
+    const baseStore = () => ({
+      td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: new Date(Date.now() + 5 * 86400000).toISOString() }),
+      td_gear_checklist: JSON.stringify({ Tent: true, Stove: false, Rope: false }),
+      td_guide_dismissed_suggestions: JSON.stringify(allSug),
+      td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+    });
+    const mkLs = (store) => ({
+      _store: store,
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    });
+
+    // Confirmed trip: Pack All must clear packedComplete.
+    const lsConfirmed = mkLs(baseStore());
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsConfirmed } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    const packBtn = slot.querySelector('#tp-act-wn-pack');
+    t.assert(packBtn && packBtn._handlers && packBtn._handlers.click && packBtn._handlers.click.length > 0,
+      'precondition: Pack All is wired on a confirmed trip');
+    packBtn._handlers.click[0]({ stopPropagation: function () {} });
+    const packed = JSON.parse(lsConfirmed.getItem('td_gear_checklist'));
+    t.assert(packed.Tent === true && packed.Stove === true && packed.Rope === true,
+      'Pack All still packs every planned item');
+    const confirm = JSON.parse(lsConfirmed.getItem('td_active_trip_confirm_state'));
+    t.assert(confirm.packedComplete === false,
+      'a confirmed pack is invalidated by the dialer\'s Pack All (was true, now ' + confirm.packedComplete + ')');
+    t.assert(confirm.weatherConfirmed === true,
+      'only the gear confirmation is cleared — the weather confirmation survives');
+
+    // Nothing to pack (fresh trip, empty checklist): no fabricated success.
+    const lsEmpty = mkLs(baseStore());
+    lsEmpty.setItem('td_gear_checklist', '{}');
+    const sbEmpty = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsEmpty } });
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    const toasts = [];
+    sbEmpty.sandbox.window.showToast = function (m) { toasts.push(m); };
+    const slotEmpty = buildMockSlot();
+    sbEmpty.sandbox.window.mountTripDialerWidget(slotEmpty, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+    const emptyBtn = slotEmpty.querySelector('#tp-act-wn-pack');
+    if (emptyBtn && emptyBtn._handlers && emptyBtn._handlers.click && emptyBtn._handlers.click.length) {
+      emptyBtn._handlers.click[0]({ stopPropagation: function () {} });
+    }
+    t.assert(!toasts.some(function (m) { return /marked as packed/i.test(m); }),
+      'an empty checklist claims no pack (no "All items marked as packed!")');
   });
 
   await tester.group('What\'s next? hint is color-neutral (app flow, no plugin/hazard tint)', (t) => {

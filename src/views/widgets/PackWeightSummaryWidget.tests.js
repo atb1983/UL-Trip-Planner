@@ -50,6 +50,12 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PackWeightSummaryWidget.mjs'), 'utf8');
+// Canonical pack-weight aggregation service (GearLogicCore). The widget reads
+// it off window.GearLogicCore, so the sandbox injects the REAL module source
+// (the shell's module block loads it before any widget mounts). Before this the
+// harness silently exercised an inline copy of the counting rule that lived in
+// the widget — the copy is gone (audit O4), so the service must be present.
+const gearLogicSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -94,6 +100,7 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  vm.runInContext(stripEsm(gearLogicSrc), sb);
   return { sandbox: sb };
 }
 

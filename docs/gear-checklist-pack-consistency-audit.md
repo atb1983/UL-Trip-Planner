@@ -172,7 +172,7 @@ the new-trip reset in the designer wiring, and by the fresh-session seed.
 
 ### 5.2 Open — recommended follow-ups
 
-#### O1 — Two writers bypass the canonical checklist seam
+#### O1 — CLOSED (2026-09-13) — Two writers bypassed the canonical checklist seam
 `td_gear_checklist` is documented as written through
 `GearPackCore._writeChecklist()`, which also **invalidates the gear
 confirmation** (`packedComplete → false`) and announces
@@ -192,7 +192,7 @@ confirmed, and the AT gear step never re-opens.
 either converted or given an existing (not new) sanctioned bridge. Do **not**
 add a new `window.*` bridge for this.
 
-#### O2 — Two different “UL target” numbers in the same inspector
+#### O2 — CLOSED (2026-09-13) — Two different “UL target” numbers in the same inspector
 | Surface | Target | Measured quantity |
 |---|---|---|
 | Gear Weight card (`GearWeightWidget`) | **4.5 kg** | base *carry* weight (worn + consumables excluded) |
@@ -207,7 +207,7 @@ This is a **product decision** (which target is canonical for a UL app — 4.5 k
 carry, 5 kg total, or a per-trip derived target from the pack's own weight), so
 it was not changed here. Record it, pick one, and make the other surface read it.
 
-#### O3 — Dead divergent counters
+#### O3 — CLOSED (2026-09-13) — Dead divergent counters
 * `atHydrateGearFocusCard()` (`ActiveTripView.mjs` ~:8445) has **no call site**
   and no `#ov-gear-card` element in any template. It is a fifth gear-counter:
   it reads `appDataStore.getGearList()` (the *closet* via a different path) and
@@ -218,7 +218,7 @@ it was not changed here. Record it, pick one, and make the other surface read it
 Left in place deliberately (removal is unrelated cleanup), but they should not
 be trusted by anyone reading this area.
 
-#### O4 — Packed-name matching is case/emoji-sensitive in three surfaces
+#### O4 — CLOSED (2026-09-13) — Packed-name matching was case/emoji-sensitive in three surfaces
 `GearPackCore` dedupes items by normalized name (`'Puffy Jacket 🧥'` ≡
 `'Puffy Jacket'`) but `GearWeightWidget`, `PackWeightSummaryFull/Widget` and
 `GearLogicCore.computePackWeightSummary` look the packed flag up by the **raw**
@@ -294,3 +294,112 @@ New regression tests added:
 | G6, G8 | `src/views/ActiveTripView.mjs` |
 | G7 | `src/views/widgets/GearPackCore.mjs` |
 | G8 | `src/views/DashboardView.mjs`, `js/views/trip-designer/wiring.mjs` |
+
+---
+
+## 9. Follow-ups closed (2026-09-13)
+
+The four items in §5.2 were worked off together. What changed, and what now
+holds them in place:
+
+### O1 — one owner for "a pack change reopens the gear confirmation"
+
+| Writer | Before | After |
+|---|---|---|
+| `TripDialerWidget` "Pack" (2 actions) | wrote `td_gear_checklist` directly; one of them did not even announce, and **neither** invalidated the confirmation; an absent key was a silent no-op | one `markAllGearPacked()` helper: heals the legacy array shape, persists the canonical `{ name: true }` map, announces `td:gear-closet-changed`, returns whether anything was actually packed (so an empty checklist no longer claims a pack), and the toast fires only on a real pack |
+| `HydrationTrackerFullWidget._writeGearChecklist` | persisted + announced, but never invalidated | delegates to `GearPackCore._writeChecklist` (persist + invalidate + AT re-hydrate + announce) |
+| `GearPackCore` | invalidation only inside `_writeChecklist` | binds `_invalidateGearConfirmation` to `td:gear-closet-changed`, so a writer that cannot import the module (window-attached widgets) still gets the ONE rule. `_writeChecklist`'s own dispatch lands on the same listener as a harmless no-op |
+
+The dialer still writes the key itself (its window-attached contract forbids
+ESM imports — `docs/trip-guide-widget-spec.md` §"Co-located Rule Engine"), but it
+no longer owns the *rule*: the announcement is the seam, and GearPackCore is the
+only listener that turns it into state.
+
+### O2 — the two "UL target" numbers
+
+`GearLogicCore` now owns both, with the quantity each measures documented in one
+place: `UL_TARGET_GRAMS` (5.0 kg, **total** packed weight, used by
+`computePackWeightSummary`) and `UL_BASE_TARGET_GRAMS` (4.5 kg, **base pack /
+carry-only**, used by the Gear Weight side card's BPW hero). The 4.5 kg literal
+and the display strings in the side card are derived from the constant, and the
+inspector surfaces now say **"UL total target"** so the two verdicts can no
+longer read as the same claim about the same measurement.
+
+This is deliberately **not** a policy change: both numbers stay as they were.
+Collapsing to one canonical target is still a product decision — see §9.1.
+
+### O3 — dead divergent counters
+
+`atHydrateGearFocusCard` (a fifth gear counter reading `appDataStore.getGearList()`
+and counting an `item.packed` field the checklist never sets) and
+`atGearNothingPacked` were removed with the rest of the dead focus-card family
+below.
+
+### O4 — packed-name matching
+
+Canonical query added to `GearPackCore`: `_packedKeySet(packedMap)` builds a
+`{ normalizedName: true }` index once per render and `_packedKeyHas(set, name)`
+is the only way to ask "is this item packed?". `GearWeightWidget` lost its
+private `_normGearName` copy (it imports the canonical one) and reads packed
+state through the index; `GearLogicCore.computePackWeightSummary` applies the
+same key rule, so all three Pack Weight surfaces agree with the checklist row.
+
+**The duplicated counting rule is gone.** `PackWeightSummaryWidget`,
+`PackWeightSummaryFullWidget` and `GearWeightFullWidget` each carried an inline
+`(function () { … })()` copy of the summary with a raw packed lookup and a
+hardcoded 5000 — a third implementation, and the only one the widget harnesses
+exercised. All three now call `window.GearLogicCore.computePackWeightSummary`
+directly, and the two harnesses that own those cards inject the REAL service
+source (as they already did for the taxonomy/GearKit bridges).
+
+### Dead code removed with them
+
+16 functions in `ActiveTripView.mjs` had **zero references anywhere in the
+repo** (verified by scan, not by eye) — the five `atHydrate*FocusCard` hydrators,
+their four `atWire*FocusCard` wirings, `atWireScoreCard`, `atWireInsightsCard`,
+`atHydrateDebriefCard`, `atWireDebriefCard`, `atTripStateBadge`,
+`atSaveJournalEntry`, `atReadGearItems`, `atGearNothingPacked`, `atIsGearStep`.
+**405 lines** went, and with them the CSS those cards emitted: the AT-15 gear
+card (`.ov-gear-ring*`, `.ov-gear-top*`, `.ov-progress-cap`), the AT-16
+hydration card (`.ov-hydro-*`), the AT-17 route-map/`.ov-map-stat`/`.ov-loc-*`
+family, the AT-only `.ov-tiles` container, and the
+`#ov-gear-card`/`#ov-hydration-card`/`#ov-map-card`/`#ov-celestial-card` accent
+rules — all verified to contain no token any other source file references.
+
+**What was deliberately NOT deleted:** `.ov-tile`, `.ov-catbar`,
+`.ov-finish-btn`/`.ov-catbars` and the whole `.ov-debrief-*` family look equally
+"orphaned" from the AT view's point of view, but `CelestialWidget` /
+`CelestialFullWidget` render `.ov-tile` and `GearWidget` renders
+`.ov-catbar`/`.ov-finish-btn` against this same stylesheet. A naive dead-CSS
+sweep breaks live widgets — the deletion above was scoped by per-token
+cross-file provenance for exactly this reason.
+
+Still open, and now the only members of that family: `#ov-debrief-card` (its
+live reader at `ActiveTripView.mjs` still queries an element no template
+renders) and the same shape behind `#at-in-map`.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `TripDialerWidget.tests.js` | 493 passed (5 new assertions; the invalidation assertion was proven to fail with the listener muted: `was true, now true`) |
+| `GearPackCore.tests.js` | 79 passed (8 new: normalized packing + a shared-corpus agreement check against `GearLogicCore.gearNameKey`, so the two key rules cannot drift) |
+| `GearWeightWidget.tests.js` | 145 passed (13 new: emoji-key / emoji-name / not-over-matching, plus the "no raw packed lookup" and target-constant checks; proven to fail with `_packedKeyHas` reverted to a raw lookup) |
+| `PackWeightSummaryWidget` / `…FullWidget` | 17 / 40 passed (service source injected; the full-card group pins `UL total target` + "the inline counting-rule copy is gone") |
+| `HydrationTrackerFullWidget.tests.js` | 93 passed (real `GearPackCore` source injected in place of the import) |
+| `ActiveTripView.tests.js` | 1795 passed (unchanged count — no test referenced any deleted function) |
+| `eslint` (all changed files) | exit 0 |
+| `audit-html-orphans`, `check-inline-scripts` | clean |
+| `check-parse5-fragile` | 1 pre-existing hit (`src/shell/chrome/RailMounts.mjs`) |
+| `audit-i18n-dict-parse`, `audit-console` | clean |
+| `npx vite build` | clean |
+| `npm test` | failing set identical to the pre-change baseline: `shell` 992/1, `panel-content` 3295/8, `DashboardView` 300/5, `GearPackWidget` 763/1, `CrewPanel` 31/1 (proved pre-existing by re-running it with the i18n dict reverted to `HEAD`), `build-theme-css` 32/3 (Windows `file://` loader on the harness's absolute path) |
+
+### 9.1 Still a product decision
+
+The two targets measure different quantities, so one pack can be *under* the
+4.5 kg base target and *over* the 5.0 kg total target at once (worn + consumables
+weigh more than 0.5 kg). The labels now make that legible instead of
+contradictory, but if the product wants a single verdict, pick one quantity
+(UL convention is base pack weight) and make the other surface read it — both
+constants are already in one place, so that change is a one-liner plus copy.

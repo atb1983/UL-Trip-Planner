@@ -77,7 +77,12 @@
           '<div class="pwf-hero-head">' +
             '<div>' +
               '<div class="pwf-hero-kicker" data-bind="at-insp-pack-weight-sub">Base weight</div>' +
-              '<div class="pwf-hero-context">UL target 5.0 kg</div>' +
+              // "UL total target": this card compares TOTAL packed weight
+              // (carry + worn + consumables) against UL_TARGET_GRAMS (5.0 kg).
+              // The Gear Weight side card's "UL target" is the 4.5 kg BASE
+              // pack target — deliberately a different quantity, so each
+              // surface names the one it measures (audit O2).
+              '<div class="pwf-hero-context">UL total target 5.0 kg</div>' +
             '</div>' +
             '<div class="pwf-total">' +
               '<div class="pwf-total-value" data-bind="at-insp-pack-weight-total">--</div>' +
@@ -94,7 +99,7 @@
           '<div class="pwf-stat"><span class="pwf-stat-dot base" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Base weight</span><span class="pwf-stat-sub">everything packed</span></span><span class="pwf-stat-value base" data-bind="at-insp-pack-base">--</span></div>' +
         '</div>' +
         '<div class="pwf-target">' +
-          '<span class="pwf-target-label"><span aria-hidden="true">🎯</span> UL target</span>' +
+          '<span class="pwf-target-label"><span aria-hidden="true">🎯</span> UL total target</span>' +
           '<span class="pwf-target-value" data-bind="at-insp-pack-target">5.0 kg</span>' +
         '</div>' +
         '<div class="pwf-tip" data-bind="at-insp-pack-tip">' +
@@ -236,25 +241,13 @@
     var items = _getItems();
     var packed = _getPacked();
 
-    var _summary = (window.GearLogicCore && typeof window.GearLogicCore.computePackWeightSummary === 'function')
-      ? window.GearLogicCore.computePackWeightSummary(items, packed)
-      : (function () {
-          var cW = 0, wW = 0, cS = 0, pc = 0;
-          for (var i = 0; i < items.length; i++) {
-            var item = items[i]; if (!item) continue;
-            var name = item.name || item.item || ''; if (!name) continue;
-            if (packed[name] !== true) continue;
-            var wt = item.weight != null ? Number(item.weight) : 0;
-            var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
-            if (wtType === '1') wtType = 'worn'; else if (wtType === '2') wtType = 'consumable';
-            else if (!wtType && item.isWorn === true) wtType = 'worn';
-            else if (!wtType && item.isConsumable === true) wtType = 'consumable';
-            if (wtType === 'worn') wW += wt; else if (wtType === 'consumable') cS += wt; else cW += wt;
-            pc++;
-          }
-          var t = cW + wW + cS, d = t - 5000;
-          return { carryWt: cW, wornWt: wW, consWt: cS, totalWt: t, packedCount: pc, totalCount: items.length, over: Math.max(0, d), delta: d, pct: Math.min(150, Math.round((t / 5000) * 100)) };
-        })();
+    // The canonical summary lives in the GearLogicCore service, which the
+    // shell's module block loads before any widget mounts (index-shell.html).
+    // The inline copy that used to stand in for it was a SECOND implementation
+    // of the counting rule — raw packed-name lookup, hardcoded 5000 g target —
+    // so an item packed under an emoji/case twin read as unpacked here while
+    // the checklist row showed ticked (audit O4).
+    var _summary = window.GearLogicCore.computePackWeightSummary(items, packed);
     var carryWt = _summary.carryWt, wornWt = _summary.wornWt, consWt = _summary.consWt;
     var baseWt = _summary.totalWt;
     var over = _summary.over > 0;
@@ -263,13 +256,18 @@
 
     setBind(slotEl, 'at-insp-pack-weight-total', _fmtKg(baseWt));
     setBind(slotEl, 'at-insp-pack-weight-badge', _fmtKg(baseWt));
+    // The verdict inherits the row's quantity (total packed weight) — see the
+    // UL total target row rendered above (audit O2).
     setBind(slotEl, 'at-insp-pack-weight-sub', over ? 'Over UL target' : 'Under UL target');
     setBind(slotEl, 'at-insp-pack-total-unit', over ? 'OVER · ' + (delta > 0 ? '+' : '') + _fmtKg(Math.abs(delta)) : 'UNDER · ' + _fmtKg(Math.abs(delta)));
     setBind(slotEl, 'at-insp-pack-carry', _fmtKg(carryWt));
     setBind(slotEl, 'at-insp-pack-worn', _fmtKg(wornWt));
     setBind(slotEl, 'at-insp-pack-cons', _fmtKg(consWt));
     setBind(slotEl, 'at-insp-pack-base', _fmtKg(baseWt));
-    setBind(slotEl, 'at-insp-pack-target', '5.0 kg');
+    // Read from the GearLogicCore service so the target number has one home
+    // (audit O2). This card compares TOTAL packed weight; the Gear Weight side
+    // card compares the 4.5 kg BASE pack target — different quantities.
+    setBind(slotEl, 'at-insp-pack-target', (window.GearLogicCore.UL_TARGET_GRAMS / 1000).toFixed(1) + ' kg');
 
     // Scale fill: 100% = target; clamp the bar so a heavy pack still shows
     // a readable fill (the red tail of the track communicates the overage).
