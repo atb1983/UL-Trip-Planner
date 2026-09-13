@@ -782,5 +782,13 @@ const tester = new SimpleTester();
       'the position line follows the pointer (waypoint 3, not 2)');
   });
 
+  await tester.group('16. Canonical route line (v10 colour unification)', (t) => {
+    t.assert(/mapLeaflet\.createRoutePolyline\(latlngs/.test(widgetSrc),
+      'the Trip Route line draws through mapLeaflet.createRoutePolyline (one colour owner)');
+    t.assert(widgetSrc.indexOf("color: '#10b981'") === -1
+      && widgetSrc.indexOf("color:'#10b981'") === -1,
+      'the private emerald route line is gone (one route colour across surfaces)');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

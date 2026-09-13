@@ -826,9 +826,17 @@
       // Start-only mode: a single route start has no polyline — the map
       // shows the origin pin alone (user request: at least use the start
       // point info instead of a dead empty state).
-      var poly = wps.length >= 2
-        ? window.L.polyline(latlngs, { color: '#10b981', weight: 3, opacity: 0.9 }).addTo(map)
-        : null;
+      // The line is the canonical route line (mapLeaflet.createRoutePolyline):
+      // the SAME cyan every other route surface draws, instead of a private
+      // emerald (v10 colour unification). Fallback keeps the widget
+      // self-contained before the bridge is loaded.
+      var poly = null;
+      if (wps.length >= 2) {
+        poly = (window.mapLeaflet && typeof window.mapLeaflet.createRoutePolyline === 'function')
+          ? window.mapLeaflet.createRoutePolyline(latlngs, { weight: 3 })
+          : window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 });
+        if (poly && typeof poly.addTo === 'function') poly.addTo(map);
+      }
       var markers = [];
       var checkState = _checkinState(data);
       var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;

@@ -340,6 +340,60 @@ async function runTests() {
       'no dict → raw keys never leak into the DOM');
   });
 
+  await tester.group('Route Map card: draws the shared mini-map shape from route coordinates', (t) => {
+    const projCalls = [];
+    const routeUi = {
+      findSavedRoute: () => ({
+        id: 'r1',
+        waypoints: [{ lat: 40, lon: -3, name: 'A' }, { lat: 41, lon: -2, name: 'B' }],
+      }),
+      computeRouteStats: () => ({ dist: 5, ascent: 100, descent: 80, duration: 1200, count: 2, legs: [] }),
+      projectRouteSvg: (pts, opts) => {
+        projCalls.push({ pts: pts, opts: opts });
+        return { pathD: 'M6.00 34.00 L94.00 6.00', start: { x: 6, y: 34 }, end: { x: 94, y: 6 }, dots: [], empty: false };
+      },
+      fmtRouteDist: (km) => km.toFixed(1) + ' km',
+      fmtDuration: () => '20m',
+    };
+    const sb = buildSandbox({
+      i18nDict: { 'briefing.routeMap.title': { en: 'Route Map' } },
+      storage: { td_shell_designer_draft: JSON.stringify({ origin: 'Madrid', destination: 'Segovia', routeId: 'r1' }) },
+      winExtras: { RouteUiHelpers: routeUi },
+    });
+    const slot = buildMockSlot(sb.window);
+    sb.window.BriefingPanel.mount(slot, {});
+    const html = slot._innerHTML;
+    t.assert(projCalls.length === 1 && projCalls[0].opts.aspect === 'meet',
+      'the card projects through the shared RouteUiHelpers.projectRouteSvg (aspect meet)');
+    t.assert(projCalls[0].pts.length === 2 && projCalls[0].pts[0].lat === 40,
+      'the saved route waypoints feed the projection');
+    t.assert(html.indexOf('br-route-svg') !== -1 && html.indexOf('M6.00 34.00 L94.00 6.00') !== -1,
+      'the mini-map draws the shared polyline');
+    t.assert(html.indexOf('br-route-node') !== -1 && html.indexOf('br-route-node--end') !== -1,
+      'start + end nodes are drawn on the mini-map');
+    t.assert(html.indexOf('Madrid') !== -1 && html.indexOf('Segovia') !== -1,
+      'origin + destination still labelled under the shape');
+
+    // No coordinates → the honest text chain, never a fabricated shape.
+    const noCoords = buildSandbox({
+      storage: { td_shell_designer_draft: JSON.stringify({ origin: 'Madrid', destination: 'Segovia', routeId: 'r1' }) },
+      winExtras: {
+        RouteUiHelpers: {
+          findSavedRoute: () => ({ id: 'r1', waypoints: [] }),
+          computeRouteStats: () => ({ dist: 5, duration: 1200 }),
+          orderedTripPoints: () => [],
+          fmtRouteDist: (km) => km.toFixed(1) + ' km',
+          fmtDuration: () => '20m',
+        },
+      },
+    });
+    const noCoordsSlot = buildMockSlot(noCoords.window);
+    noCoords.window.BriefingPanel.mount(noCoordsSlot, {});
+    t.assert(noCoordsSlot._innerHTML.indexOf('br-route-svg') === -1
+      && noCoordsSlot._innerHTML.indexOf('br-route-line') !== -1,
+      'no coordinates → the text origin → destination chain (no fabricated shape)');
+  });
+
   return tester.report();
 }
 

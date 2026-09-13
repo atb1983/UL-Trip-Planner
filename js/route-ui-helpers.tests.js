@@ -60,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -423,6 +423,50 @@ async function runTests() {
     // Bridge exposure for the classic inlined consumers.
     t.assert(typeof h.resolveActiveRoute === 'function' && typeof h.findSavedRoute === 'function',
       'exports carry resolveActiveRoute + findSavedRoute');
+  });
+
+  await tester.group('projectRouteSvg — the ONE route-shape projection', (t) => {
+    const h = loadHelpers().exports;
+
+    // Stretch (the in-app mini maps): bounds fill the padded box, north up.
+    // P1 = south-west, P2 = north-east.
+    const box = h.projectRouteSvg([
+      { lat: 40, lon: -4 },
+      { lat: 41, lon: -3 },
+    ], { width: 100, height: 100, pad: 10, aspect: 'stretch' });
+    t.assert(box.pathD === 'M10.00 90.00 L90.00 10.00',
+      'stretch maps the bounds onto the padded box with north up (got ' + box.pathD + ')');
+    t.assert(box.start && box.start.x === 10 && box.start.y === 90, 'start = first point');
+    t.assert(box.end && box.end.x === 90 && box.end.y === 10, 'end = last point');
+    t.assert(box.dots.length === 2 && box.dots[0].isFirst && box.dots[1].isLast,
+      'dots carry order + first/last flags');
+    t.assert(box.empty === false, 'a 2-point route is not empty');
+
+    // Meet (the PDF export): uniform scale + centring — a due-east leg stays
+    // flat and centred, and never stretches to the padded edges.
+    const meet = h.projectRouteSvg([
+      { lat: 40, lon: -3 },
+      { lat: 40, lon: -1 },
+    ], { width: 100, height: 100, pad: 10, aspect: 'meet' });
+    t.assert(Math.abs((meet.end.x - meet.start.x) - 80) < 0.01,
+      'meet scales by the tighter axis (uniform, 80 units wide)');
+    t.assert(Math.abs(meet.start.y - 50) < 0.001 && Math.abs(meet.end.y - 50) < 0.001,
+      'meet centres the flat leg on the box midline');
+
+    // Guards: <2 valid points or bad input → empty, never a throw.
+    t.assert(h.projectRouteSvg([{ lat: 40, lon: -3 }]).empty === true,
+      'a single point projects nothing');
+    t.assert(h.projectRouteSvg(null).empty === true && h.projectRouteSvg(undefined).pathD === '',
+      'absent points are empty, not a throw');
+    t.assert(h.projectRouteSvg([{ lat: 40, lon: -3 }, { lat: NaN, lon: 2 }]).empty === true,
+      'non-finite coordinates are skipped before the bounds math');
+    t.assert(h.projectRouteSvg([{ lat: 0, lon: 0 }, { lat: 0, lon: 0 }]).empty === false,
+      'identical points project without dividing by zero');
+
+    // Bridge exposure for the classic inlined consumers (the AFT card, the
+    // preview card, SavedRoutesPanel all read it off window.RouteUiHelpers).
+    t.assert(typeof loadHelpers().win.RouteUiHelpers.projectRouteSvg === 'function',
+      'the window bridge carries projectRouteSvg');
   });
 
   await tester.group('file parses cleanly', (t) => {

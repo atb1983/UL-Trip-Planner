@@ -834,38 +834,31 @@ function _atfWeatherAdvisories() {
   } catch (_) { return []; }
 }
 
-// Real route geometry → normalized 100×100 polyline SVG (same projection
-// TripMapPreviewCard draws). Empty when <2 coordinate waypoints exist.
+// Real route geometry → normalized 100×100 polyline SVG. The projection is
+// the SHARED RouteUiHelpers.projectRouteSvg (the same math TripMapPreviewCard,
+// the Saved Routes thumbnails and the PDF export draw), so one route renders
+// one shape everywhere. Empty when <2 coordinate waypoints exist. This card
+// keeps its own dot policy (every waypoint, start/mid/end colours) on top of
+// the shared geometry.
 function _atfRouteMapSvg(geoPts) {
   try {
     if (!Array.isArray(geoPts) || geoPts.length < 2) return '';
-    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-    for (var gi = 0; gi < geoPts.length; gi++) {
-      var p = geoPts[gi];
-      if (p.lat < minLat) minLat = p.lat;
-      if (p.lat > maxLat) maxLat = p.lat;
-      if (p.lon < minLon) minLon = p.lon;
-      if (p.lon > maxLon) maxLon = p.lon;
-    }
-    var spanLat = (maxLat - minLat) || 0.0001;
-    var spanLon = (maxLon - minLon) || 0.0001;
-    var pad = 10;
-    var d = '';
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    var proj = (RU && typeof RU.projectRouteSvg === 'function')
+      ? RU.projectRouteSvg(geoPts, { width: 100, height: 100, pad: 10, aspect: 'stretch' })
+      : null;
+    if (!proj || proj.empty) return '';
     var dots = '';
-    for (var gj = 0; gj < geoPts.length; gj++) {
-      var q = geoPts[gj];
-      var x = pad + ((q.lon - minLon) / spanLon) * (100 - pad * 2);
-      var y = pad + ((maxLat - q.lat) / spanLat) * (100 - pad * 2);
-      d += (gj === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
-      var isFirst = gj === 0;
-      var isLast = gj === geoPts.length - 1;
-      var r = (isFirst || isLast) ? 3 : 1.8;
-      var fill = isFirst ? '#10b981' : (isLast ? '#a855f7' : '#38bdf8');
-      dots += '<circle cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="' + r + '" fill="' + fill + '" stroke="rgba(255,255,255,0.9)" stroke-width="0.5">'
-        + (q.name ? '<title>' + _esc(q.name) + '</title>' : '') + '</circle>';
+    for (var gj = 0; gj < proj.dots.length; gj++) {
+      var dt = proj.dots[gj];
+      var r = (dt.isFirst || dt.isLast) ? 3 : 1.8;
+      var fill = dt.isFirst ? '#10b981' : (dt.isLast ? '#a855f7' : '#38bdf8');
+      var q = geoPts[dt.i] || geoPts[gj] || null;
+      dots += '<circle cx="' + dt.x.toFixed(2) + '" cy="' + dt.y.toFixed(2) + '" r="' + r + '" fill="' + fill + '" stroke="rgba(255,255,255,0.9)" stroke-width="0.5">'
+        + (q && q.name ? '<title>' + _esc(q.name) + '</title>' : '') + '</circle>';
     }
     return '<svg class="atf-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
-      + '<path class="atf-route-line" d="' + d + '"/>' + dots + '</svg>';
+      + '<path class="atf-route-line" d="' + proj.pathD + '"/>' + dots + '</svg>';
   } catch (_) { return ''; }
 }
 

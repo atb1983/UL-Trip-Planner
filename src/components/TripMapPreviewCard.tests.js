@@ -66,6 +66,12 @@ const MODULE_SRC = fs.readFileSync(__dirname + '/TripMapPreviewCard.mjs', 'utf8'
 // shipping resolver rather than a stub.
 const BRIDGE_SRC = fs.readFileSync(__dirname + '/../../js/i18n-bridge.mjs', 'utf8')
   .replace(/^\s*export\s+/gm, '');
+// The card delegates its SVG projection to the shared route helpers
+// (RouteUiHelpers.projectRouteSvg). index-shell.html loads route-ui-helpers
+// before the card, so the harness mirrors that order and exercises the
+// shipping projection instead of a stub.
+const ROUTE_HELPERS_SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8')
+  .replace(/^\s*export\s+/gm, '');
 
 // ─── Minimal DOM mock for the card tree ─────────────────────────────────────
 
@@ -154,12 +160,14 @@ function buildCardTree() {
   return { canvas, card, bySel, mapCont, host };
 }
 
-function runModule(windowOverrides) {
+function runModule(windowOverrides, opts) {
+  const overrides = windowOverrides || {};
+  const skipRouteHelpers = !!(opts && opts.skipRouteHelpers);
   const win = Object.assign({
     i18nDict: null,
     console: console,
     L: null,
-  }, windowOverrides || {});
+  }, overrides);
   const sandbox = {
     window: win,
     document: { createElement: function () { return makeEl('created'); } },
@@ -167,6 +175,13 @@ function runModule(windowOverrides) {
   };
   vm.createContext(sandbox);
   vm.runInContext(BRIDGE_SRC, sandbox, { filename: 'i18n-bridge.mjs' });
+  if (!skipRouteHelpers) {
+    vm.runInContext(ROUTE_HELPERS_SRC, sandbox, { filename: 'route-ui-helpers.mjs' });
+    // A group's own RouteUiHelpers override replaces just the methods it wants
+    // to control — the rest stay the shipping implementation (Object.assign,
+    // not a wholesale swap), exactly like the app's single bridge.
+    if (overrides.RouteUiHelpers) Object.assign(win.RouteUiHelpers, overrides.RouteUiHelpers);
+  }
   vm.runInContext(MODULE_SRC, sandbox);
   return { sandbox, win };
 }
@@ -362,7 +377,10 @@ tester.group('refresh — the trip\u2019s own points draw a chain (no saved rout
 });
 
 tester.group('refreshRouteDetails — saved-route details strip', (t) => {
-  const { win } = runModule();
+  // No route-helpers bridge: this group isolates the strip's own activity
+  // meta + field fallbacks. The bridge path (stats + transport mode) is the
+  // next group's job, so the mode suffix cannot leak into these assertions.
+  const { win } = runModule(null, { skipRouteHelpers: true });
   const { canvas, bySel } = buildCardTree();
   const route = {
     name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 5400, ascent: 800,
@@ -418,7 +436,7 @@ tester.group('refreshRouteDetails — shared stats drive descent + transport mod
   t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent still shown');
 
   // Unknown mode / absent bridge → no mode suffix; descent falls back to —.
-  const { win: win2 } = runModule();
+  const { win: win2 } = runModule(null, { skipRouteHelpers: true });
   const { canvas: c2, bySel: b2 } = buildCardTree();
   win2.TripMapPreviewCard.refreshRouteDetails(c2, {
     name: 'Plain', activity: 'hiking', distance: 5, duration: 1800, ascent: 100,
@@ -667,6 +685,13 @@ tester.group('F16: details strip honours the unit preference + descent fallback'
 tester.group('F11: preview map uses the shared basemap', (t) => {
   t.assert(/window\.mapLeaflet\.createBaseLayer\(window\.L, window\.mapLeaflet\.activeTileId\(\)\)/.test(MODULE_SRC),
     'the preview map layer comes from the shared tile config (honours the user choice)');
+});
+
+tester.group('v10: preview map draws the canonical route line', (t) => {
+  t.assert(/window\.mapLeaflet\.createRoutePolyline\(latlngs, \{ weight: 3 \}\)/.test(MODULE_SRC),
+    'the route line comes from the shared mapLeaflet.createRoutePolyline owner');
+  t.assert(MODULE_SRC.indexOf("color: '#10b981'") === -1,
+    'no private route-line colour override remains on the mini surface');
 });
 
 tester.report();

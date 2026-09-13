@@ -1334,6 +1334,32 @@ function run() {
         'buildGpx without a track still exports the waypoints');
     })();
 
+    // v10: the canonical route line + its dashed variant. One colour/weight
+    // contract every surface draws through, so a widget cannot fork the route
+    // colour; dashArray is opt-in for the un-routed straight-line preview.
+    (function () {
+      const polyCalls = [];
+      const fakeL = {
+        polyline: function (latlngs, opts) { polyCalls.push({ latlngs, opts }); return { addTo() { return this; } }; },
+      };
+      const mlp = loadMapLeafletV2({ L: fakeL }).mapLeaflet;
+      const line = mlp.createRoutePolyline([[40, -3], [41, -2]], { weight: 3 });
+      t.assert(!!line && polyCalls.length === 1, 'createRoutePolyline builds one polyline');
+      t.assert(polyCalls[0].opts.color === '#06b6d4' && polyCalls[0].opts.weight === 3,
+        'the canonical cyan default colour is used when the caller passes only a weight');
+      t.assert(polyCalls[0].opts.lineCap === 'round' && polyCalls[0].opts.lineJoin === 'round',
+        'route lines keep the shared round cap/join');
+      t.assert(polyCalls[0].opts.dashArray === undefined,
+        'a solid route carries no stray dash pattern');
+      polyCalls.length = 0;
+      mlp.createRoutePolyline([[40, -3], [41, -2]], { dashArray: '6 8' });
+      t.assert(polyCalls[0].opts.dashArray === '6 8',
+        'the dashed variant passes through createRoutePolyline (un-routed preview)');
+      t.assert(mlp.createRoutePolyline([[40, -3]], {}) === null
+        && mlp.createRoutePolyline(null, {}) === null,
+        'fewer than 2 points returns null (nothing drawn, no throw)');
+    })();
+
     if (!t.report()) process.exit(1);
   })();
 }

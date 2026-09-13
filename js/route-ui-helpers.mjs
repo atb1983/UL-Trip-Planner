@@ -195,6 +195,92 @@ export function computeRouteStats(route) {
   };
 }
 
+/**
+ * Shared route-shape projection — the ONE lat/lon → SVG viewBox math every
+ * route surface draws with: the designer/AT Trip Map Preview card, the AT
+ * Full widget's Route Map card, the Saved Routes row thumbnails and the PDF
+ * export. Each of those used to carry its own bounds-normalizing copy, which
+ * had already drifted (different pad, dot policy and aspect handling), so the
+ * same route could render a different shape per surface.
+ *
+ * points: [{ lat, lon }] in order — entries without finite numeric coords
+ *   are skipped (never fabricated, never throws on a bad point).
+ * opts:
+ *   width, height  viewBox size (default 100 × 100)
+ *   pad            inset from the edges (default 10)
+ *   aspect         'stretch' (default) scales each axis to fill the box —
+ *                  the in-app mini maps, which pair it with
+ *                  preserveAspectRatio to decide the final fit; 'meet' fits
+ *                  the shape uniformly and centres it (no axis distortion) —
+ *                  the PDF export, where an honest shape is the point.
+ * Returns {
+ *   pathD,                        — the polyline `d` attribute ('' when < 2 pts)
+ *   start: {x, y} | null,         — first projected point
+ *   end:   {x, y} | null,         — last projected point
+ *   dots:  [{x, y, i, isFirst, isLast}], — every projected point, in order
+ *   empty                         — true when fewer than 2 valid points
+ * }.
+ * Latitude is inverted so north is up. A zero span (identical points) falls
+ * back to 1e-9 so the projection never divides by zero.
+ */
+export function projectRouteSvg(points, opts) {
+  opts = opts || {};
+  var W = (typeof opts.width === 'number' && opts.width > 0) ? opts.width : 100;
+  var H = (typeof opts.height === 'number' && opts.height > 0) ? opts.height : 100;
+  var pad = (typeof opts.pad === 'number' && opts.pad >= 0) ? opts.pad : 10;
+  var aspect = opts.aspect === 'meet' ? 'meet' : 'stretch';
+  var pts = [];
+  if (Array.isArray(points)) {
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      if (p && typeof p.lat === 'number' && isFinite(p.lat)
+          && typeof p.lon === 'number' && isFinite(p.lon)) {
+        pts.push(p);
+      }
+    }
+  }
+  var out = { pathD: '', start: null, end: null, dots: [], empty: true };
+  if (pts.length < 2) return out;
+
+  var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (var b = 0; b < pts.length; b++) {
+    if (pts[b].lat < minLat) minLat = pts[b].lat;
+    if (pts[b].lat > maxLat) maxLat = pts[b].lat;
+    if (pts[b].lon < minLon) minLon = pts[b].lon;
+    if (pts[b].lon > maxLon) maxLon = pts[b].lon;
+  }
+  var spanLat = (maxLat - minLat) || 1e-9;
+  var spanLon = (maxLon - minLon) || 1e-9;
+  var drawW = W - pad * 2;
+  var drawH = H - pad * 2;
+  var scaleX, scaleY, offX, offY;
+  if (aspect === 'meet') {
+    var scale = Math.min(drawW / spanLon, drawH / spanLat);
+    offX = pad + (drawW - spanLon * scale) / 2;
+    offY = pad + (drawH - spanLat * scale) / 2;
+    scaleX = scaleY = scale;
+  } else {
+    scaleX = drawW / spanLon;
+    scaleY = drawH / spanLat;
+    offX = pad;
+    offY = pad;
+  }
+
+  var d = '';
+  for (var j = 0; j < pts.length; j++) {
+    var x = offX + (pts[j].lon - minLon) * scaleX;
+    var y = offY + (maxLat - pts[j].lat) * scaleY; // lat up = y down
+    d += (j === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
+    var dot = { x: x, y: y, i: j, isFirst: j === 0, isLast: j === pts.length - 1 };
+    out.dots.push(dot);
+    if (j === 0) out.start = { x: x, y: y };
+    if (j === pts.length - 1) out.end = { x: x, y: y };
+  }
+  out.pathD = d;
+  out.empty = false;
+  return out;
+}
+
 // ── The active trip's route geometry ─────────────────────────────────
 // ONE owner for the resolution rule every live-trip surface needs (the
 // Active Trip hero band, the waypoint check-in widget, the trip dialer, the
@@ -546,6 +632,7 @@ if (typeof window !== 'undefined') {
     ascentFromCoords: ascentFromCoords,
     descentFromCoords: descentFromCoords,
     computeRouteStats: computeRouteStats,
+    projectRouteSvg: projectRouteSvg,
     resolveActiveRoute: resolveActiveRoute,
     findSavedRoute: findSavedRoute,
     readActiveRouteWaypoints: readActiveRouteWaypoints,

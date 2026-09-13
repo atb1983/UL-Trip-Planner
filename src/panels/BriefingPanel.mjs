@@ -210,6 +210,67 @@ function _brRouteSummary(draft) {
   return out;
 }
 
+// The Route Map card's drawable chain: the SAME coordinate points the other
+// route surfaces draw — the applied saved route's waypoints, else the trip's
+// own chain from the shared resolver. Coordinate-less points are dropped
+// (projectRouteSvg needs lat/lon), so a name-only trip falls back to the text
+// chain rather than drawing a fabricated shape.
+function _brRoutePoints(draft) {
+  var out = [];
+  try {
+    if (typeof window === 'undefined' || !window.RouteUiHelpers) return out;
+    var RU = window.RouteUiHelpers;
+    var raw = null;
+    if (draft && draft.routeId && typeof RU.findSavedRoute === 'function') {
+      var saved = RU.findSavedRoute(draft.routeId);
+      if (saved && Array.isArray(saved.waypoints) && saved.waypoints.length) raw = saved.waypoints;
+    }
+    if (!raw && typeof RU.orderedTripPoints === 'function') {
+      raw = RU.orderedTripPoints(draft) || [];
+    }
+    if (Array.isArray(raw)) {
+      for (var i = 0; i < raw.length; i++) {
+        var p = raw[i];
+        if (p && typeof p.lat === 'number' && isFinite(p.lat)
+            && typeof p.lon === 'number' && isFinite(p.lon)) {
+          out.push({ lat: p.lat, lon: p.lon, name: p.name || '' });
+        }
+      }
+    }
+  } catch (_) { /* best-effort — no points means the text chain stands */ }
+  return out;
+}
+
+// The Route Map card's body: with >= 2 coordinate points it draws the shared
+// mini-map shape (RouteUiHelpers.projectRouteSvg — the same projection the
+// preview card / AT Route Map card / Saved Routes thumbnails use); without
+// them it keeps the honest origin → destination text chain.
+function _brRouteMiniHtml(draft, fromTxt, toTxt) {
+  var pts = _brRoutePoints(draft);
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  var proj = (pts.length >= 2 && RU && typeof RU.projectRouteSvg === 'function')
+    ? RU.projectRouteSvg(pts, { width: 100, height: 40, pad: 6, aspect: 'meet' })
+    : null;
+  if (!proj || proj.empty) {
+    return '<div class="br-route-mini">'
+      + '<div class="br-route-from"><span class="br-route-dot start" aria-hidden="true">🅰️</span>' + _brEsc(fromTxt) + '</div>'
+      + '<div class="br-route-line"><span class="br-route-arrow" aria-hidden="true">↓</span></div>'
+      + '<div class="br-route-to"><span class="br-route-dot end" aria-hidden="true">🏁</span>' + _brEsc(toTxt) + '</div>'
+      + '</div>';
+  }
+  return '<div class="br-route-mini">'
+    + '<svg class="br-route-svg" viewBox="0 0 100 40" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
+    +   '<path class="br-route-path" d="' + proj.pathD + '"/>'
+    +   '<circle class="br-route-node" cx="' + proj.start.x.toFixed(2) + '" cy="' + proj.start.y.toFixed(2) + '" r="3"/>'
+    +   '<circle class="br-route-node br-route-node--end" cx="' + proj.end.x.toFixed(2) + '" cy="' + proj.end.y.toFixed(2) + '" r="3"/>'
+    + '</svg>'
+    + '<div class="br-route-ends">'
+    +   '<span class="br-route-from"><span class="br-route-dot start" aria-hidden="true">🅰️</span>' + _brEsc(fromTxt) + '</span>'
+    +   '<span class="br-route-to"><span class="br-route-dot end" aria-hidden="true">🏁</span>' + _brEsc(toTxt) + '</span>'
+    + '</div>'
+    + '</div>';
+}
+
 // Compute lunar phase for a given date
 function _brMoonPhase(date) {
   try {
@@ -743,11 +804,7 @@ function _brBuildOverview(draft, opts) {
     +     '<span class="br-card-title"><span class="br-chip" aria-hidden="true">🌍</span> ' + _brEsc(_brT('briefing.routeMap.title', 'Route Map')) + (durStr ? '<span class="br-card-sub">' + _brEsc(durStr) + '</span>' : '') + '</span>'
     +     routeMapAction
     +   '</div>'
-    +   '<div class="br-route-mini">'
-    +     '<div class="br-route-from"><span class="br-route-dot start" aria-hidden="true">🅰️</span>' + _brEsc(routeFrom) + '</div>'
-    +     '<div class="br-route-line"><span class="br-route-arrow" aria-hidden="true">↓</span></div>'
-    +     '<div class="br-route-to"><span class="br-route-dot end" aria-hidden="true">🏁</span>' + _brEsc(routeTo) + '</div>'
-    +   '</div>'
+    +   _brRouteMiniHtml(draft, routeFrom, routeTo)
     + '</div>'
     : '')
 

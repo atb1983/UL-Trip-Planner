@@ -390,6 +390,35 @@
   border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent);
   border-radius: 10px;
 }
+/* Shared mini-map shape (RouteUiHelpers.projectRouteSvg) — the same route
+   geometry the preview card / AT Route Map card / Saved Routes thumbnails
+   draw, so one route reads the same shape in every surface. */
+.br-route-svg {
+  display: block;
+  width: 100%;
+  height: 46px;
+}
+.br-route-path {
+  fill: none;
+  stroke: var(--accent, #06b6d4);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.br-route-node {
+  fill: var(--success, #10b981);
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 0.75;
+}
+.br-route-node--end {
+  fill: var(--warning, #f59e0b);
+}
+.br-route-ends {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 .br-route-from,
 .br-route-to {
   display: flex;
