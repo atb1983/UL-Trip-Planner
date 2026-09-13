@@ -1745,6 +1745,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.map.learnMore': '📖 Learn more',
     'widget.map.loadingLocation': 'Loading location info…',
     'widget.map.locationError': 'Could not load location info.',
+    // role="img" description for the map preview. The Active Trip variant
+    // describes the trip's current location instead of the saved home base.
+    'widget.map.previewAria': 'Map preview of your saved location',
+    'widget.map.previewAriaActive': 'Map preview of the current trip location',
+    'widget.map.openPlaceAria': 'Open details for the current trip location',
     'widget.title.lifetimeTelemetry': 'Lifetime Telemetry',
 
     'widget.title.gearCloset': 'Gear Closet',
@@ -2080,6 +2085,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.favourites': 'Favourites',
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
+    'shell.sheet.title.place-details': 'Location Details',
     'widget.supportFull.rowFree': 'Free forever',
     'widget.supportFull.rowFreeSub': 'No ads, no paywall, no tracking.',
     'widget.supportFull.rowHikers': 'Built by hikers',
@@ -3817,6 +3823,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'setlocation.reverseLookup.key': 'Reverse lookup off — add the IP Geolocation & Weather API keys',
     'setlocation.reverseLookup.enable': 'Enable',
     'setlocation.reverseLookup.addKey': 'Add key',
+    // Read-only place panel ('place-details'), opened by the Active Trip's
+    // My Location card. Blocks with no content are not rendered.
+    'placeDetails.empty': 'No location to show yet. Set a home base or start a trip with a route.',
+    'placeDetails.wikipedia': 'Wikipedia',
+    'placeDetails.openWikipedia': 'Read on Wikipedia',
+    'placeDetails.notes': 'Notes',
     // Set Location picker surface copy.
     'setlocation.statusActive': 'Location active',
     'setlocation.sourceLocal': 'Source: saved on this device · precision: coordinate',
@@ -5085,6 +5097,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'setlocation.reverseLookup.key': 'Búsqueda inversa desactivada — añade las claves de API de Geolocalización IP y Clima',
     'setlocation.reverseLookup.enable': 'Activar',
     'setlocation.reverseLookup.addKey': 'Añadir clave',
+    // Panel de lugar de solo lectura ('place-details'), abierto desde la
+    // tarjeta Mi Ubicación del Viaje Activo. Los bloques sin contenido no se
+    // renderizan.
+    'placeDetails.empty': 'Aún no hay ninguna ubicación que mostrar. Establece una base o inicia un viaje con ruta.',
+    'placeDetails.wikipedia': 'Wikipedia',
+    'placeDetails.openWikipedia': 'Leer en Wikipedia',
+    'placeDetails.notes': 'Notas',
     // Texto de la superficie del selector de ubicación.
     'setlocation.statusActive': 'Ubicación activa',
     'setlocation.sourceLocal': 'Fuente: guardado en este dispositivo · precisión: coordenada',
@@ -6680,6 +6699,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.map.learnMore': '📖 Saber más',
     'widget.map.loadingLocation': 'Cargando información de ubicación…',
     'widget.map.locationError': 'No se pudo cargar la información de ubicación.',
+    'widget.map.previewAria': 'Vista previa del mapa de tu ubicación guardada',
+    'widget.map.previewAriaActive': 'Vista previa del mapa de la ubicación actual del viaje',
+    'widget.map.openPlaceAria': 'Abrir los detalles de la ubicación actual del viaje',
     'widget.title.lifetimeTelemetry': 'Telemetría de por Vida',
 
     'widget.title.gearCloset': 'Armario de Equipo',
@@ -7010,6 +7032,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.favourites': 'Favoritos',
     'shell.sheet.title.celestial': 'Celestial',
     'shell.sheet.title.lunar': 'Lunar',
+    'shell.sheet.title.place-details': 'Detalles de la Ubicación',
     'widget.supportFull.rowFree': 'Gratis para siempre',
     'widget.supportFull.rowFreeSub': 'Sin anuncios, sin muros de pago, sin rastreo.',
     'widget.supportFull.rowHikers': 'Hecho por senderistas',

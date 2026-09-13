@@ -39,6 +39,16 @@
  * the card in either host. Keep the card's selectors unique (td-* ids) so
  * the shared markup never depends on its host's class scope.
  *
+ * Host contract (i18n): the module block in src/views/index-shell.html
+ * imports `resolveText` from js/i18n-bridge.mjs and inlines this file into
+ * the same scope, so the dynamic strings below (pill / hint / empty + the two
+ * map aria-labels) resolve through that ONE shared implementation — which
+ * reads the app's persisted locale, localStorage.td_locale. A host that
+ * inlines the card must provide the same import; do NOT re-add a local copy
+ * (the copy this file used to carry picked its locale from
+ * `window.__shellLocale` / `window.__tripDesignerLocale`, neither of which is
+ * set outside the designer, so every other host rendered English).
+ *
  * Duplication note: this module carries its own copies of the tiny
  * waypoint-label / duration / activity-meta / looks-like-coords helpers
  * (the Trip Designer keeps its tdRouteWaypointLabel /
@@ -59,19 +69,6 @@
     cycling: { ico: '🚴', label: 'Cycle' },
     bike:    { ico: '🚴', label: 'Cycle' }
   };
-
-  /** i18n resolver for bind-area fallback text (pill/hint/empty). The
-   *  data-i18n walker handles static labels; these are dynamic strings
-   *  built at refresh time, so we read the same flat-key dict. Locale
-   *  preference: shell locale → designer locale → en. */
-  function resolveText(key, fallback) {
-    if (typeof window === 'undefined' || !window.i18nDict) return fallback;
-    try {
-      var locale = window.__shellLocale || window.__tripDesignerLocale || 'en';
-      var entry = window.i18nDict[key];
-      return (entry && (entry[locale] || entry.en)) || fallback;
-    } catch (_) { return fallback; }
-  }
 
   function looksLikeCoords(str) {
     if (!str) return false;

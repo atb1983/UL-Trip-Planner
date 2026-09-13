@@ -67,27 +67,16 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'widgets',        icon: '🧩', label: 'Widgets' },
 ];
 
-/** Sidebar-locale string lookup — same globalT bridge seam as
- *  RailContextMenu.mjs / ChromeMounts.mjs (the shell.* + sidebar.* keys
- *  live in the TD_ATTR_BRIDGE_DICT). Falls back to window.i18nDict,
- *  then the English literal. */
+/** Sidebar-locale string lookup — delegates to the ONE shared resolver
+ *  (js/i18n-bridge.mjs, imported by the host module block). It prefers the
+ *  globalT bridge seam (where the shell.* + sidebar.* keys live), then the
+ *  runtime dict, then the English literal. Locale comes from the app's
+ *  persisted key (localStorage.td_locale) — the previous copy here read
+ *  `window.__tripDesignerLocale` / `window.globalUserPreferencesStore`,
+ *  both of which are unset outside the Trip Designer, so the rail's Spanish
+ *  labels were unreachable. */
 function _railT(key, fallback) {
-  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-    const bridged = window.globalT(key);
-    if (bridged && bridged !== key) return bridged;
-  }
-  try {
-    const dict = window.i18nDict;
-    if (dict && dict[key]) {
-      // Same locale resolution as ChromeMounts._topbarT: the app sets
-      // __tripDesignerLocale / the preferences store before the rail mounts.
-      const locale = window.__tripDesignerLocale
-        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale())
-        || 'en';
-      return dict[key][locale] || dict[key].en || fallback;
-    }
-  } catch (_) { /* best-effort */ }
-  return fallback || key;
+  return resolveText(key, fallback || key);
 }
 
 /** Localized label for a rail tab (keyed by stable tab id). */

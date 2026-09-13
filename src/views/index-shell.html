@@ -1510,6 +1510,12 @@
     import { WikiService } from '/js/services/WikiService.mjs';
     import { SkyDataService } from '/js/services/SkyDataService.mjs';
     import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
+    // The shared locale reader + runtime string resolver. In-block consumers
+    // below (ChromeMounts, RailMounts, TripMapPreviewCard) reference these
+    // imported names instead of carrying their own copy of the
+    // `globalT → flat dict → locale` chain — one implementation, reading the
+    // one persisted source (localStorage.td_locale). See js/i18n-bridge.mjs.
+    import { resolveText, tdGetLocale } from '/js/i18n-bridge.mjs';
   <?!= include('src/shell/TripDialedBridge.mjs'); ?>
   <?!= include('src/shell/registry.mjs'); ?>
   <?!= include('src/shell/AppEventBus.mjs'); ?>
@@ -1611,6 +1617,11 @@
         if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
         if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
         if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
+        // Read-only "look at this place" panel — the SAME SetLocationPanel
+        // owner, switched by the `viewOnly` prop the Active Trip's My Location
+        // card passes. That card names the trip's current waypoint, so the
+        // home-base editor would be describing a different place.
+        if (window.SetLocationPanel) window.globalRightInspector.registerPanel('place-details', window.SetLocationPanel);
         // 'weather' panel → the modern Forecast Detail (ForecastFullWidget).
         // The legacy cfw-panel surface (TodayWeatherFullWidget via the
         // WeatherPanel adapter) is RETIRED (user request): every 'weather'

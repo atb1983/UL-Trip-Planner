@@ -1,6 +1,13 @@
 /* misc-utils.mjs — TripDesigner helpers (split from misc.mjs).
  * Functions attach to globalThis; shared state lives in ./state.mjs.
+ *
+ * i18n: dynamic strings resolve through the shared runtime resolver in
+ * js/i18n-bridge.mjs, which reads the app's persisted locale
+ * (localStorage.td_locale). This file used to carry two inline copies that
+ * selected the locale from `window.i18nCurrentLocale` — a global nothing
+ * writes — so the Spanish reset labels were unreachable.
  */
+import { resolveText } from '../../i18n-bridge.mjs';
 
 globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state, opts) {
   if (!canvasEl) return;
@@ -440,15 +447,7 @@ globalThis.tdClearResetConfirm = function tdClearResetConfirm(btn) {
   btn.classList.remove('confirm-mode');
   btn.removeAttribute('data-confirm-i18n');
   if (btn.dataset) btn.dataset.tdResetConfirming = '0';
-  btn.textContent = (function () {
-    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict['designer.action.reset']) {
-      var dict = window.i18nDict['designer.action.reset'];
-      var locale = (typeof window !== 'undefined' && window.i18nCurrentLocale) ? window.i18nCurrentLocale : 'en';
-      if (locale === 'es' && dict.es) return dict.es;
-      if (dict.en) return dict.en;
-    }
-    return '\u21BB Reset';
-  })();
+  btn.textContent = resolveText('designer.action.reset', '\u21BB Reset');
   tdClearResetCancel(btn);
 };;
 
@@ -461,15 +460,6 @@ globalThis.tdClearResetCancel = function tdClearResetCancel(btn) {
 globalThis.handleResetClick = function handleResetClick(canvasEl, btn) {
   if (!canvasEl || !btn) return;
   var RESET_CONFIRM_LABEL_FALLBACK = '\u26A0 Click again to confirm';
-  function readI18n(dictKey, fallback) {
-    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[dictKey]) {
-      var dict = window.i18nDict[dictKey];
-      var locale = window.i18nCurrentLocale || 'en';
-      if (locale === 'es' && dict.es) return dict.es;
-      if (dict.en) return dict.en;
-    }
-    return fallback;
-  }
   if (btn.dataset && btn.dataset.tdResetConfirming === '1') {
     if (btn._tdResetConfirmTimer) clearTimeout(btn._tdResetConfirmTimer);
     tdClearResetConfirm(btn);
@@ -480,7 +470,7 @@ globalThis.handleResetClick = function handleResetClick(canvasEl, btn) {
   btn.classList.add('confirm-mode');
   btn.setAttribute('data-confirm-i18n', 'designer.action.reset.confirm');
   if (btn.dataset) btn.dataset.tdResetConfirming = '1';
-  btn.textContent = readI18n('designer.action.reset.confirm', RESET_CONFIRM_LABEL_FALLBACK);
+  btn.textContent = resolveText('designer.action.reset.confirm', RESET_CONFIRM_LABEL_FALLBACK);
 
   // Show a cancel link next to the confirm button.
   tdShowResetCancel(btn);
