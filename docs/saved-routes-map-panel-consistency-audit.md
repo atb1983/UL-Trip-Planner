@@ -497,6 +497,61 @@ The incremental fetch routinely asks for a **single** point (the third waypoint 
 
 **Verify with:** `node src/panels/MapPanel.tests.js`, `node server/api/providers.routes.tests.js`, `node js/map-router.tests.js`, `node js/elevation-profile.tests.js`.
 
-### Still open
+### Still open (v1–v5)
 
 F12 (grade/ETA assume uniform segment spacing) remains the only finding from v1–v5 without a landed fix.
+
+---
+
+# Addendum v6 — the saved-route model versus its display surfaces (2026-09-13)
+
+Asked to audit *the whole saved route, its widgets, and how they are displayed in the Trip Designer and the Active Trip* — including related widgets and cards. One pass over every surface that renders a saved route: the Saved Routes panel and its widget, the route picker row / applied-route chip / route detail rows in the designer, the AT Route card, the shared map card (`TripMapPreviewCard`), the import review, the export summary, the Inspiration feed, and the AT Full companion.
+
+Fixed in `fix/saved-route-surfaces` (**PR #27**), commit `a0de981f`, stacked on #26.
+
+The four findings share one shape: a value the saved-route model *has* (or that a shared helper already knows how to produce) is read differently — or not at all — by one of the surfaces that is supposed to show it.
+
+#### RT-1 (High) — descent reached the map card only, and was never persisted, so most surfaces could not show it
+`src/panels/MapPanel.mjs:2195` (`_displayedRouteStats`), `:2228` (`ascent: stats.ascent`); `src/panels/SavedRoutesPanel.mjs` (the persist path); `js/views/trip-designer/state.mjs` / `map.mjs` (no descent element at all); `js/route-importer.mjs:249` (review stats); `js/route-exporter.mjs:98` (export summary).
+
+`RouteUiHelpers.descentFromCoords` and `computeRouteStats` already existed, and `TripMapPreviewCard` already had an `rd-descent` cell — but **nothing fed it**. The map panel's own stats pass derived distance, ascent and duration and then built its route payload from `ascent` only; no save path wrote a `descent` field. So descent was structurally unreachable for any route without a 3D `routeFeature` (i.e. every hand-drawn/keyless route — the same population as F18/F32), and the designer's detail rows, the import review and the export summary had no descent at all.
+
+**Fix:** the map panel derives descent once (real per-waypoint elevation deltas via the shared `descentFromCoords`, else the same geometry fallback) and keeps it on the route; `saveRoute` and the import review persist it; the saved-route detail, the import review, the export summary and the designer's route rows render it. `null` — not `0` — means "unknown", so the honest `—` survives instead of a fabricated flat profile, and legacy routes saved before this change fall back to the geometry helper rather than showing a wrong zero.
+
+#### RT-2 (High) — the Active Trip routed every trip on foot, and the designer's own activity ids fell through to walking
+The AT route assembler hardcoded the profile: `src/views/ActiveTripView.mjs:13390` (`var routeId = null, routeName = '', routeFeature = null, transportMode = 'walk'`), propagated at `:13463` and `:13499`. Separately, `js/route-ui-helpers.mjs` (`ACTIVITY_TRANSPORT`, `ACTIVITY_BASE_KPH`) listed only the *route* vocabulary — `hiking | walking | running | cycling` — while the Trip Designer draft carries the *designer* vocabulary — `walk | hike | run | cycle`. A draft activity of `cycle` matched nothing and fell through to the walk default.
+
+**Impact:** a cycling trip was routed as a foot-hiking route *and* priced at walking pace, with the two paths agreeing on the wrong answer (so nothing looked inconsistent — it just was not a bike route). No surface could reveal it: every route-ish display reads the same resolved value.
+
+**Fix:** the assembler derives the profile from the trip's own activity, and a saved route's recorded `transportMode` still overrides it; both vocabularies are aliased in the shared tables so a designer-side `cycle` resolves to `cycle` and keeps cycling pace.
+
+#### RT-3 (Medium) — the designer's route surfaces hardcoded `' km'` and `' m'`
+`js/views/trip-designer/map.mjs:95` (route-picker row), `:632` (`distTxt` for the applied-route chip), `:657` (`ascentTxt`); `js/views/trip-designer/inspector.mjs:1514-1515` (route detail rows).
+
+Every one of these literals bypassed the canonical `Units` module that the saved-route panel, the map card and the Trip Route widget already used. On the imperial preference the same route read `55.2 km · 1,240 m` in the designer and `34.3 mi · 4,068 ft` in the panel — and inside one card, a kilometres distance sat next to a feet elevation badge, because the ascent badge went through `Units` while the distance did not.
+
+**Fix:** the designer formats route distance and elevation through the same `Units` helpers (`tdFormatRouteDist` / `tdFormatRouteElev`), keeping the metric fallback for the pre-boot window.
+
+#### RT-4 (Medium) — readers assumed a numeric distance the store does not enforce
+`src/views/widgets/SavedRoutesWidget.mjs:210` (`totalKm += (routes[ri].distance || 0)`) with `.toFixed(1)` at `:214` and `:217`; `src/views/widgets/InspirationWidget.mjs:321` (`route.distance.toFixed(1)`); `src/views/widgets/ActiveTripFullWidget.mjs` (every distance label).
+
+`route.distance` is contractually a number of kilometres, but nothing enforces it at the store boundary (the key is a raw JSON blob written by several paths). A non-numeric value did two different kinds of damage: `totalKm += '12.4'` **string-concatenated**, so the widget's total was nonsense (`'12.445'`), and the following `.toFixed(1)` threw a `TypeError` which blanked the whole Saved Routes widget — while the same throw in the Inspiration feed dropped the saved-route card entirely.
+
+**Fix:** each reader coerces once (`parseFloat`, finite-checked) before any arithmetic or `.toFixed`, and formats through `Units`. Note this is defensive: no *current* write path stores a string — the finding is that the readers were one bad value away from a blank surface, and two of them were already unguarded.
+
+### Coverage added for RT-1–RT-4
+
+- `MapPanel.tests.js` — descent is derived from the route's own elevation deltas, and the DOM fallback still reports it (no silent `0`); a saved route without stored descent falls back to the geometry helper.
+- `SavedRoutesPanel.tests.js` / `route-importer.tests.js` / `route-exporter.tests.js` — descent round-trips: computed on import from the file's `<ele>` pairs, persisted by `saveRoute`, shown in the detail stats and in the exported summary.
+- `ActiveTripView.tests.js` — the assembler follows the draft activity (`cycle` → cycling profile and pace), and a saved route's `transportMode` still wins.
+- `route-ui-helpers.tests.js` — both vocabularies map to the same profile and pace, including `cycle` → `cycle` (the alias that used to fall through to walking).
+- `TripDesignerView.tests.js` — the route row honours the imperial preference and returns to kilometres on metric, driven through the **real** `Units` module loaded into the sandbox (not a test double).
+- `SavedRoutesWidget.tests.js` / `InspirationWidget.tests.js` / `ActiveTripFullWidget.tests.js` — a non-numeric distance renders instead of throwing, and unit labels follow the preference.
+
+**Verify with:** `node src/panels/MapPanel.tests.js`, `node src/panels/SavedRoutesPanel.tests.js`, `node src/views/TripDesignerView.tests.js`, `node src/views/ActiveTripView.tests.js`, `node js/route-ui-helpers.tests.js`, `node js/route-importer.tests.js`, `node js/route-exporter.tests.js`, `node src/views/widgets/SavedRoutesWidget.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/views/widgets/InspirationWidget.tests.js`.
+
+### Still open (v6)
+
+- **Descent is displayed but never *summarised*.** The saving surfaces now show it per route; nothing aggregates it (trip totals, elevation widgets, the AT stats strip). Worth confirming whether descent belongs in the trip-level rollups the elevation path already computes.
+- **Two activity vocabularies remain.** RT-2 patched the symptom by aliasing; there is still no single canonical activity list shared by the designer draft and the saved-route model, so a future id added on one side can silently fall through to `walk` again. A shared enum (the `GearTaxonomy` pattern) would close it structurally.
+- **The store boundary still does not validate a saved route.** RT-4 hardened its readers; the `td_saved_routes` blob is still written by several paths with no shape check, so the next reader to assume a field will repeat the same class of bug. `RouteUiHelpers.computeRouteStats` is the natural place for one coercion pass.
