@@ -6485,6 +6485,14 @@
     align-items: center;
     gap: 2px;
     min-width: 0;
+    /* The node is a flex/column parent with align-items:center, so this column
+       shrink-wraps its content: without a ceiling its state line (.ha-ss, which
+       carries max-width:100% + text-overflow:ellipsis) sized to its CONTENT and
+       spilled past the milestone button instead of ellipsizing — e.g. a long
+       "Ends at <place>" Wrap line on a narrow hero. The sibling .ha-step-stack-row
+       already carries this ceiling; the column needs the same one for its
+       ellipsis to be reachable. */
+    max-width: 100%;
     line-height: 1.1;
     text-align: center;
   }

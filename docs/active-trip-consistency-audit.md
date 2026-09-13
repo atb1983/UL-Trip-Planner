@@ -639,3 +639,80 @@ The hero no longer shows the band under the title. The row-2 location chip (`atS
 still mirrors the same value, but it is hover-revealed — so on a **wide desktop with no route loaded**
 there is now no always-visible "where am I" in the hero itself; it lives in the footer row instead.
 That is the direct consequence of the requested placement, not an oversight.
+
+## The Wrap roadmap node names the finish line (2026-09-13)
+
+User request: the last roadmap node — `#rm-step-summary` (label "Wrap") — should indicate the
+destination when the draft provides one, instead of the bare `Locked` placeholder.
+
+### What changed
+
+`atHydrateStepper` builds the three-node roadmap. The Wrap node's state line now prints
+`Ends at <place>` (new i18n key `at.roadmap.endsAt`, EN + ES) whenever the trip is not complete and
+the draft carries a destination; otherwise it keeps its old state word (`Locked`, or
+`Ready to review` once the trip is complete).
+
+- **The destination resolver** is the draft the app already deploys from
+  (`atReadTripDraft() || atReadRawTripDraft()`, i.e. `td_shell_designer_draft`), read through
+  `destinationName || destination` and formatted with `atFormatLocation` — the same source and
+  formatting the hero title uses. A trip created from a saved route seeds the destination from the
+  last waypoint's label, so this node names that finish point too.
+- **The real state still wins.** A `complete` trip is the only case where this node is the ACTIVE
+  step, and its `Ready to review` call to action outranks the destination — a completed trip also has
+  no deployed draft left (the key is cleared at finish), so there is nothing to name anyway.
+- **The roadmap state stays in the accessible name.** `aria-label` leads with `Locked` /
+  `Ready to review` and appends the destination only when the visible line differs, so assistive tech
+  never loses the state to a place name.
+- **The hover title carries the full line** (`stateTip`), because a long destination ellipsizes on a
+  narrow hero (below).
+
+### A dead-ellipsis bug this exposed and fixed
+
+The Wrap line was the first long state text in the roadmap, and it did not truncate — it **spilled**.
+Measured in the real stylesheet at a 360 px hero: the milestone button is 94 px wide, but the state
+line rendered 136 px starting inside it and ending 16 px past the roadmap's own right edge, with
+`overflow: visible` on the button. `.ha-ss` does carry `overflow:hidden; text-overflow:ellipsis;
+max-width:100%` — but its parent `.ha-step-col` is a flex column with `align-items:center`, so the
+column **shrink-wrapped its content** and sized to the longest child; `max-width:100%` on a
+shrink-to-fit box is a no-op, so the ellipsis was unreachable CSS. The fix is the ceiling the sibling
+`.ha-step-stack-row` already carries: `.ha-step-col { max-width: 100%; }`.
+
+Re-measured after the fix, at 1280 / 700 / 360 / 320 px hero widths:
+
+| Case | Result |
+|---|---|
+| `Locked`, `Ends at Carrión`, `Ready to review` | no clipping down to 320 px (60 px / 63 px lines inside an 81 px button) |
+| `Ends at San Sebastián de los Reyes` (136 px) | ellipsizes inside the button at 360 px (83 ≤ 94) and 320 px (70 ≤ 81); **0 px spill** at every width |
+| Roadmap row height | unchanged (91 px) in every case — a single line either way |
+
+The trade, measured on the OTHER nodes: before the ceiling the Brief node's long lines
+(`Confirm forecast` 66 px, `Review gear pack` 69 px, `Brief complete ✓` 67 px) fitted by borrowing the
+button's 5 px horizontal padding — they ended 3–4 px INSIDE the button's border box, so nothing looked
+broken and nobody noticed the ellipsis was dead. With the ceiling they are capped to the 64 px content
+box at a 320 px hero, i.e. **one clipped character** (`Confirm foreca…`); at 360 px and above nothing
+clips. That is the deliberate trade: a one-character ellipsis at the app's minimum width, in exchange
+for a 136 px destination no longer spilling 31 px past the milestone button into the neighbouring
+node, and for `.ha-ss`'s long-standing `text-overflow: ellipsis` becoming reachable at all. Applying
+the ceiling to the Wrap node alone would have left the same latent spill on every other node.
+
+### Verification
+
+```bash
+node src/views/ActiveTripView.tests.js   # 1756 passed · 0 failed (was 1752)
+npx eslint src/views/ActiveTripView.mjs src/views/ActiveTripView.tests.js js/i18n-dict.mjs
+node scripts/audit-i18n-dict-parse.mjs   # parity with the generated mirror re-synced
+npm run audit:console && npm run audit:uikit && npm run audit:dashboard-ux
+npm run audit:html-orphans && npm run check:html-scripts && npm run audit:localstorage-namespace
+node scripts/check-parse5-fragile.mjs    # single pre-existing RailMounts hit
+npx vite build                           # include pipeline still parses the edited HTML
+```
+
+`Group 4-C5` drives the real `atHydrateStepper` (not a string match) and pins: the destination line
+pre-deploy and mid-trip; the state word when no destination exists; the completed node's
+`Ready to review`; the accessible name keeping the state; the tooltip carrying the full line; and the
+Spanish line being reachable through `_atT` with `td_locale` set. `Group 4-C6` is a CSS contract
+guard: `.ha-step-col` must keep its width ceiling, and `.ha-ss` must keep the ellipsis treatment that
+ceiling makes reachable.
+
+A dead i18n key went out with it: `at.hero.currentLoc.complete` had zero callers after the
+current-location band lost its completed branch, so both locale entries were dropped.

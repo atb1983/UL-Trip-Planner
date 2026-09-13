@@ -6410,6 +6410,24 @@ function atHydrateStepper(canvas) {
   // step state line names them instead of claiming "Ready to start" (the
   // deploy CTA is the green confirm+start action for that case).
   var cautionLabel = warnCounts.med === 1 ? '1 Advisory' : (warnCounts.med || 0) + ' Advisories';
+  // Wrap node (user request 2026-09): name the finish line. The roadmap's last
+  // node is where the trip ENDS, so when the draft carries a destination the
+  // node reads "Ends at <place>" instead of the bare "Locked" placeholder — the
+  // locked treatment (chip opacity + dimmed node) still carries the state, and
+  // the accessible name keeps it too. A real state message outranks it: once the
+  // trip is complete this node is the ACTIVE step, and its "Ready to review"
+  // call to action keeps the line.
+  var summaryState = state === 'complete' ? 'Ready to review' : 'Locked';
+  var summaryDest = '';
+  if (state !== 'complete') {
+    try {
+      var destDraft = atReadTripDraft() || atReadRawTripDraft() || {};
+      summaryDest = String(atFormatLocation(destDraft.destinationName || destDraft.destination || '', '') || '').trim();
+    } catch (_) { summaryDest = ''; }
+  }
+  var summaryLine = (state !== 'complete' && summaryDest)
+    ? _atT('at.roadmap.endsAt', 'Ends at {name}', { name: summaryDest })
+    : summaryState;
   var phaseDefs = [
     { key: 'weather', label: 'Brief', icon: '🌤️', title: 'Brief — review conditions, hazards, and forecast',
       state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? cautionLabel : 'Confirm forecast') : (gearStepActive ? 'Review gear pack' : 'Ready to start'))) : 'Brief complete ✓',
@@ -6418,7 +6436,13 @@ function atHydrateStepper(canvas) {
       state: state === 'active' ? 'In progress' : (state === 'complete' ? 'Trip complete ✓' : 'Locked'),
       cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
     { key: 'summary', label: 'Wrap', icon: '🏁', title: 'Wrap — review the trip, journal, and gear audit',
-      state: state === 'complete' ? 'Ready to review' : 'Locked',
+      state: summaryLine,
+      // The visible line may say where the trip ends; the accessible name keeps
+      // the real roadmap state (and appends the destination when the two differ).
+      stateLabel: summaryState,
+      // A long destination ellipsizes in the node at narrow widths, so the full
+      // line also rides the hover title.
+      stateTip: state !== 'complete' && summaryDest ? summaryLine : '',
       cls: state === 'complete' ? 'active' : 'locked' }
   ];
   // The rails are real layout elements rather than pseudo-elements. This
@@ -6454,8 +6478,12 @@ function atHydrateStepper(canvas) {
     if (rm.style) rm.style.display = '';
     if (typeof rm.removeAttribute === 'function') rm.removeAttribute('aria-hidden');
     rm.className = 'ha-step ' + def.cls + (def.key === 'weather' && wxTint ? ' ' + wxTint : '');
-    rm.setAttribute('title', def.title);
-    rm.setAttribute('aria-label', def.title + '. ' + def.state);
+    rm.setAttribute('title', def.stateTip ? def.title + ' · ' + def.stateTip : def.title);
+    // The accessible name always leads with the roadmap STATE; when the visible
+    // line shows the destination instead, that is appended — never repeated.
+    var ariaState = def.stateLabel || def.state;
+    rm.setAttribute('aria-label', def.title + '. ' + ariaState
+      + (def.state !== ariaState ? '. ' + def.state : ''));
     rm.setAttribute('aria-disabled', def.key === activeKey ? 'false' : 'true');
     if (def.key === activeKey) rm.setAttribute('aria-current', 'step');
     else if (typeof rm.removeAttribute === 'function') rm.removeAttribute('aria-current');
