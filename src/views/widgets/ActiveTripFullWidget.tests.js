@@ -338,6 +338,57 @@ async function runTests() {
       'each day pill meets the 44px touch target');
   });
 
+  await tester.group('tab bar renders as a segmented track, not loose buttons', (t) => {
+    // User report: the Briefing / Route tab row had no background or border,
+    // so it read as unrelated buttons floating on the widget glass. It is a
+    // segmented control now — one inset track behind the tabs, matching the
+    // Journal's full-panel tab bar.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Sierra', activity: 'hike',
+          startDate: '2026-08-16T08:00', durationDays: 3, distance: 24,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('class="atf-tabs-bar"') !== -1, 'the tab row still renders');
+    t.assert(html.indexOf('class="atf-tab active" data-atf-tab="briefing"') !== -1,
+      'the briefing tab is still the default active tab');
+
+    // The track itself: a fill, a hairline and a radius — the three things the
+    // report said were missing.
+    const bar = mjsSrc.match(/\.atf-tabs-bar\s*\{([^}]*)\}/);
+    t.assert(!!bar, '.atf-tabs-bar has a rule');
+    const barCss = bar ? bar[1] : '';
+    t.assert(/background:\s*rgba\(/.test(barCss), 'the track has a background fill');
+    t.assert(/border:\s*1px solid/.test(barCss), 'the track has a border');
+    t.assert(/border-radius:\s*\d+px/.test(barCss), 'the track is rounded');
+    t.assert(/padding:\s*3px/.test(barCss), 'the tabs are inset inside the track');
+
+    // Inset to the body's 16px so the tab row and the cards below share a
+    // left edge, and the track never touches the widget edge.
+    const bodyPad = (mjsSrc.match(/\.atf-body\s*\{[^}]*padding:\s*14px 16px/) || []).length === 1;
+    t.assert(bodyPad, '.atf-body keeps its 14px/16px padding');
+    t.assert(/margin:\s*12px 16px 0/.test(barCss), 'the track is inset to the body edge (16px)');
+
+    // Keyboard focus was invisible on the panel's primary navigation.
+    t.assert(/\.atf-tab:focus-visible\s*\{[^}]*outline:\s*2px solid/.test(mjsSrc),
+      '.atf-tab has a visible focus ring');
+    t.assert(/@media \(prefers-reduced-motion:reduce\)\{\s*\.atf-tab\s*\{\s*transition:none/.test(mjsSrc),
+      'the tab transition is dropped under prefers-reduced-motion');
+
+    // Segmented look: every tab is an equal-width cell of the track.
+    const tab = mjsSrc.match(/\.atf-tab\s*\{([^}]*)\}/);
+    t.assert(!!tab && /flex:\s*1/.test(tab[1]), 'tabs share the track equally');
+    // ...and the legacy unscoped button rules stay neutralized.
+    t.assert(!!tab && /margin:\s*0/.test(tab[1]) && /width:\s*auto/.test(tab[1]),
+      'the legacy global button margin/width override is still in place');
+  });
+
   // RT-3: every distance label in this companion goes through the canonical
   // Units module, so an imperial user reads miles — and the previous
   // hardcoded `.toFixed(1) + ' km'` threw on a non-numeric distance.

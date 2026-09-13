@@ -373,18 +373,34 @@ function _injectActiveTripStyles() {
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
     
-    // Tabs Bar (user request: no dark bar behind the tabs — the buttons sit
-    // directly on the widget glass; the background fill + bottom hairline
-    // that formed the bar are gone, layout/padding stay).
-    '.atf-tabs-bar { display:flex; padding:8px 12px; gap:4px; overflow-x:auto; }' +
+    // Tabs Bar. The row is a segmented control on an inset track: without the
+    // track the tabs read as three unrelated buttons floating on the widget
+    // glass. The shape (gap/padding/radius/hairline) mirrors the Journal's
+    // full-panel tab bar (.jfd-tabs in src/styles/JournalWidget.css) so the
+    // app's two full panels read the same; the emerald active state stays this
+    // widget's own accent. The recessed fill is this widget's deep-slate
+    // surface (same as .atf-wrap-box) rather than the journal's near-black,
+    // which the reskin contract below forbids here.
+    // The track is inset to .atf-body's 16px so the tab row and the cards below
+    // share one left edge.
+    '.atf-tabs-bar { display:flex; gap:4px; margin:12px 16px 0; padding:3px; overflow-x:auto; background:rgba(8, 14, 28, 0.55); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; scrollbar-width:none; }' +
+    // The narrow (<=320px sheet) case scrolls rather than clipping labels; a
+    // scrollbar drawn inside the rounded track looks broken, and the cut-off
+    // tab is the affordance. Same treatment as the journal day-pill row.
+    '.atf-tabs-bar::-webkit-scrollbar { display:none; }' +
     // margin:0 + width:auto neutralize the legacy unscoped `button {
     // margin-top:25px }` / `input,select,button { width:100% }` from
     // _forms.css — without it the tabs sit 25px below the bar's top edge
     // (AGENTS.md §4.6: don't expand the legacy global-state surface, scope
     // the override here). Same pattern as GearPackWidget.mjs opt-action-btn.
-    '.atf-tab { flex:1; padding:7px 6px; border-radius:8px; font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); background:transparent; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; margin:0; width:auto; }' +
-    '.atf-tab:hover { background:rgba(255, 255, 255, 0.05); color:#fff; }' +
-    '.atf-tab.active { background:rgba(16, 185, 129, 0.15); color:#6ee7b7; border-color:rgba(16, 185, 129, 0.35); box-shadow:0 2px 8px rgba(16, 185, 129, 0.15); }' +
+    '.atf-tab { flex:1; padding:7px 6px; border-radius:8px; font-size:11px; font-weight:800; color:var(--text-secondary, #94a3b8); background:transparent; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; margin:0; width:auto; }' +
+    '.atf-tab:hover { background:rgba(255, 255, 255, 0.06); color:#fff; }' +
+    '.atf-tab.active { background:rgba(16, 185, 129, 0.18); color:#6ee7b7; border-color:rgba(16, 185, 129, 0.45); box-shadow:0 2px 8px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06); }' +
+    // The tab row is the panel's primary navigation and had no focus ring at
+    // all (the sibling conditions toggle has one); keyboard users could not
+    // tell which tab they were on.
+    '.atf-tab:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
+    '@media (prefers-reduced-motion:reduce){ .atf-tab { transition:none; } }' +
     
     // Body & Cards
     '.atf-body { flex:1; overflow-y:auto; padding:14px 16px; display:flex; flex-direction:column; gap:12px; }' +
