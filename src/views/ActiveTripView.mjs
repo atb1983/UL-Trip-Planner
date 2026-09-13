@@ -1328,7 +1328,6 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <!-- User request: Trip Prep is the highest-priority Focus widget — it
            is the FIRST slot so it shows at the top of the Focus grid. -->
       <div id="slot-trip-dialer-at" data-widget="TripDialer" data-widget-cat="planning"></div>
-      <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-1"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
@@ -5049,7 +5048,7 @@ function globalArrangeActiveTripWidgets(layoutStep) {
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   // User request: Trip Prep is the highest-priority Focus widget.
-  'slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+  'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
 ];
@@ -5072,15 +5071,18 @@ var AT_STEP_FOCUS_SLOTS = {
   // the designer, so the pre-launch steps (gear / start) surface the card
   // in Focus as a PRE-TRIP briefing (first fill from the trailhead + how
   // much to carry). It also stays in Focus while on trail.
-  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
+  // User request (2026-09): the Waypoint Check-In card was merged into Trip
+  // Route — one card owns the waypoint list AND the check-in action — so Trip
+  // Route takes the Focus slot the check-in card held on the live steps.
+  'start': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at'],
-  'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-waypoint-at'],
+  'ontrail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at', 'slot-water-radar-at'],
+  'trail': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-trip-route-at'],
   // User request (2026-09): on the finished Summary step the Focus section
   // shows ONLY the full Trip Journal summary (mountJournalFull summary view
   // — the same Trip Details surface History shows). The compact journal card
@@ -5092,31 +5094,31 @@ var AT_STEP_FOCUS_SLOTS = {
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
     'slot-gearpack-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at', 'slot-waypoint-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at',
     'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-waypoint-at',
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at',
     'slot-trip-route-at', 'slot-briefing-notes-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
     'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at',
-    'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-briefing-notes-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-briefing-notes-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-briefing-notes-at'
   ],
   // User request (2026-09): the finished Summary step shows ONLY the full
   // journal summary in Focus — the secondary grid is empty and everything
@@ -5126,8 +5128,8 @@ var AT_STEP_SECONDARY_SLOTS = {
 
 // Step → widgets that are HIDDEN by default per scenarios-widgets-matrix.md
 var AT_STEP_HIDDEN_SLOTS = {
-  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at', 'slot-waypoint-at'],
-  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at', 'slot-waypoint-at'],
+  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at'],
+  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at'],
   'start': ['slot-journal-at', 'slot-debrief-at'],
   // Journal widget is canvas-hidden until the trip finishes (see
   // AT_STEP_FOCUS_SLOTS) — hidden here so the demoted slot never surfaces
@@ -5142,7 +5144,7 @@ var AT_STEP_HIDDEN_SLOTS = {
   // User request (2026-09): on the finished Summary step ONLY the full
   // journal summary renders — every other movable slot is hidden (the
   // Debrief/gear/notes/widgets all leave the step).
-  'summary': ['slot-trip-dialer-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+  'summary': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at', 'slot-debrief-at',
     'slot-elevation-at', 'slot-gearpack-at', 'slot-weather-timeline-at', 'slot-trends-at', 'slot-lunar-at',
     'slot-mission-tips-at', 'slot-celestial-outlook-at', 'slot-trip-route-at', 'slot-briefing-notes-at']
@@ -8985,7 +8987,7 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
+        'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -9002,7 +9004,7 @@ function globalActiveTripOnModeChange(mode) {
         // started. The score reads live weather + packed gear, so it stays
         // meaningful on trail; only the completed/Summary recap drops it.
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'Score', 'TripDialer',
-        'WaypointCheckIn', 'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
+        'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
       // recap — the live/pre-trip planning widgets (Trip Score, Forecast,
@@ -9013,7 +9015,7 @@ function globalActiveTripOnModeChange(mode) {
       // here.
       wr.setProfile('at-complete', [
         'Debrief', 'Journal', 'GearPack', 'Notes',
-        'WaypointCheckIn', 'WaterRadar', 'CelestialOutlook',
+        'WaterRadar', 'CelestialOutlook',
         // Map + Elevation Profile mount on the Summary step too — the
         // summary step layout arranges their slots into Everything Else
         // (AT_STEP_HIDDEN_SLOTS.summary does not hide them), and
@@ -9273,7 +9275,7 @@ function globalActiveTripOnModeChange(mode) {
 // Trip weather envelope → the hero's whole-trip weather chip
 // (docs/trip-weather-envelope.md). Reads the envelope persisted in the
 // deployed handoff, RE-ANCHORS it to the trip's remaining route from the
-// route-scoped check-ins (the same routeKey the WaypointCheckIn widget and
+// route-scoped check-ins (the same routeKey the Trip Route card's check-in and
 // ActiveTripFullWidget use), and renders a compact label. Returns '' (chip
 // hidden) when the handoff has no envelope, or no envelope helper loaded.
 function atTripEnvelopeChipText(draft) {
@@ -11691,12 +11693,15 @@ function globalScrollToScore() {
   }
 }
 
-// Scroll to the Waypoint Check-In widget + ring it (the hero's
-// current-location band opens this on tap — the band is the status, the
-// widget is the action). Mirrors globalScrollToScore's slot+flash pattern.
+// Scroll to the Trip Route card + ring it (the hero's current-location band
+// opens this on tap — the band is the status, the card's check-in row is the
+// action; the standalone Waypoint Check-In card was merged into it, user
+// request 2026-09). Mirrors globalScrollToScore's slot+flash pattern. Returns
+// whether the card was actually found, so a caller on a surface that lacks it
+// (the Trip Dialer's Check In CTA) can fall back to another target.
 function globalScrollToCheckIn() {
-  var target = (typeof document !== 'undefined') ? document.getElementById('slot-waypoint-at') : null;
-  if (!target) return;
+  var target = (typeof document !== 'undefined') ? document.getElementById('slot-trip-route-at') : null;
+  if (!target) return false;
   if (typeof target.scrollIntoView === 'function') {
     try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
   }
@@ -11708,6 +11713,7 @@ function globalScrollToCheckIn() {
       if (card.classList) card.classList.remove('at-checkin-flash');
     }, 1400);
   }
+  return true;
 }
 
 // Show a toast notification (same as globalShowToast for compatibility)

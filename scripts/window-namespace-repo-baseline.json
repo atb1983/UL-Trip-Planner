@@ -2292,15 +2292,6 @@
       "document",
       "window"
     ],
-    "src/views/widgets/WaypointCheckInWidget.mjs": [
-      "mountWaypointCheckInWidget",
-      "refreshWaypointCheckInWidget",
-      "unmountWaypointCheckInWidget"
-    ],
-    "src/views/widgets/WaypointCheckInWidget.tests.js": [
-      "document",
-      "window"
-    ],
     "src/views/widgets/WeatherFullWidget.mjs": [
       "WeatherFullTemplate",
       "mountWeatherFull",

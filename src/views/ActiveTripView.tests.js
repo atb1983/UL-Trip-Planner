@@ -15601,6 +15601,56 @@ tester.group('Group 24-Z — hero mirror score-card chrome routes through i18n k
     'hardcoded “Analyzed: ” prefix + window copy are gone from the mirror');
 });
 
+// ─── Group 44-C: the hero's check-in target is the Trip Route card ───────────
+// User request (2026-09): the standalone Waypoint Check-In widget was merged
+// into the Trip Route card, so the check-in target moved with it. The hero's
+// current-location band AND the Trip Dialer's Check In CTA both route through
+// this seam, so it must (a) name the surviving card and (b) report whether it
+// found it — a caller on a surface without the card falls back instead of
+// dead-ending on a scroll to nothing.
+
+tester.group('Group 44-C — globalScrollToCheckIn targets the Trip Route card', function () {
+  // (a) Card not on screen → false, so the caller can fall back.
+  const w1 = makeDefaultSandboxWindow();
+  const queried = [];
+  w1.__document__ = {
+    getElementById: function (id) { queried.push(id); return null; },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const s1 = runOrchestratorInSandbox(w1);
+  tester.assert(typeof s1.window.globalScrollToCheckIn === 'function',
+    'the check-in scroll seam is exported on window');
+  tester.assertEq(s1.window.globalScrollToCheckIn(), false,
+    'no Trip Route card on screen → false');
+  tester.assert(queried.indexOf('slot-trip-route-at') !== -1,
+    'the seam targets the Trip Route slot');
+  tester.assert(queried.indexOf('slot-waypoint-at') === -1,
+    'the retired Waypoint Check-In slot is never queried');
+
+  // (b) Card on screen → true, scrolled and ringed.
+  const w2 = makeDefaultSandboxWindow();
+  const hits = [];
+  const card = {
+    classList: {
+      add: function (c) { hits.push('+' + c); },
+      remove: function (c) { hits.push('-' + c); },
+    },
+  };
+  const slot = {
+    scrollIntoView: function () { hits.push('scroll'); },
+    querySelector: function () { return card; },
+  };
+  w2.__document__ = {
+    getElementById: function (id) { return id === 'slot-trip-route-at' ? slot : null; },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const s2 = runOrchestratorInSandbox(w2);
+  tester.assertEq(s2.window.globalScrollToCheckIn(), true,
+    'card on screen → true (the caller keeps it as the target)');
+  tester.assert(hits.indexOf('scroll') !== -1, 'the card is scrolled into view');
+  tester.assert(hits.indexOf('+at-checkin-flash') !== -1, 'the card is ringed');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

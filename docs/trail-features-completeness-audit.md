@@ -58,7 +58,7 @@ Purpose: map the requested trail/navigation feature set against the current code
 
 ### Waymarked Waypoint Dropper
 - **Status:** Partial
-- **Evidence:** `src/views/widgets/WaypointCheckInWidget.mjs`, `src/panels/MapPanel.mjs` waypoint placement, GPX import/export, ETA chips.
+- **Evidence:** `src/views/widgets/TripRouteWidget.mjs` (the check-in row — the standalone Waypoint Check-In card was merged into it, 2026-09), `src/panels/MapPanel.mjs` waypoint placement, GPX import/export, ETA chips.
 - **Present:** waypoint creation, check-in timeline, pace delta vs planned ETA.
 - **Missing:** photo-geotagging, quick notes for water flow/campsite quality/trail hazards, community database sharing.
 - **Related PR:** `docs/active-trip-gaps-and-prs-plan.md` `PR-AT.3` "Interactive Waypoint Fast Check-In"; `docs/active-trip-pr-roadmap.md` `PR-AT.3` covers waypoint wiring.
@@ -90,7 +90,7 @@ Purpose: map the requested trail/navigation feature set against the current code
 
 ### ETA & Pace Estimator (Naismith/Tobler Adjusted)
 - **Status:** Partial
-- **Evidence:** `src/panels/MapPanel.mjs` waypoint ETAs by transport mode (walking/car); `src/views/widgets/WaypointCheckInWidget.mjs` live pace delta vs planned ETA.
+- **Evidence:** `src/panels/MapPanel.mjs` waypoint ETAs by transport mode (walking/car); `src/views/widgets/TripRouteWidget.mjs` live pace delta vs planned ETA on its current-waypoint row.
 - **Present:** flat-pace ETA by transport mode, live pace delta.
 - **Missing:** Naismith/Tobler gradient-adjusted pace, real-time moving pace across specific gradients.
 - **Related PR:** None currently scoped for Naismith/Tobler pace.
@@ -250,7 +250,7 @@ Newly detected during the 2026-08 audit pass (not part of the original trail-fea
 - `src/views/widgets/ElevationProfileWidget.mjs`
 - `src/views/widgets/ElevationProfileFullWidget.mjs`
 - `src/views/widgets/WaterRadarWidget.mjs`
-- `src/views/widgets/WaypointCheckInWidget.mjs`
+- `src/views/widgets/TripRouteWidget.mjs`
 - `src/views/widgets/AlpineConditionsWidget.mjs`
 - `src/views/widgets/HydrationTrackerWidget.mjs`
 - `src/panels/MapPanel.mjs`

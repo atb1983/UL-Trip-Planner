@@ -587,7 +587,7 @@ A third divergence sat in `ActiveTripFullWidget`: its Route-tab check-in wrote `
 - `ActiveTripView.tests.js` — `atResolveRouteWaypoints` (inline geometry wins, id-only resolves, no route stays empty) and the `routeId` bucket; the harness now loads `route-ui-helpers.mjs` in include order.
 - `ActiveTripFullWidget.tests.js` — the Route-tab check-in persists the canonical `wp-0` id in the `r1` bucket.
 
-**Verify with:** `node js/route-ui-helpers.tests.js`, `node src/views/widgets/WaypointCheckInWidget.tests.js`, `node src/views/widgets/TripDialerWidget.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/views/ActiveTripView.tests.js`.
+**Verify with:** `node js/route-ui-helpers.tests.js`, `node src/views/widgets/TripRouteWidget.tests.js` (the surviving check-in surface — the standalone Waypoint Check-In card was merged into it, 2026-09), `node src/views/widgets/TripDialerWidget.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/views/ActiveTripView.tests.js`.
 
 ### Still open (v7)
 

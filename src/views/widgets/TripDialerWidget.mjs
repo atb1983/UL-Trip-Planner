@@ -4136,14 +4136,23 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-water', function () { dismissSuggestionId('water_refill'); mountTripDialerWidget(slotEl, props); });
 
-  // On-trail progress cards (audit 2026-09 D9). Check In opens the real
-  // Waypoint Check-In widget (the Map full panel is the fallback seam the
-  // What's-next button already used); Review Route opens the Map.
+  // On-trail progress cards (audit 2026-09 D9). Check In takes the user to
+  // the Trip Route card's current-waypoint row — the trip's ONE check-in
+  // surface since the standalone Waypoint Check-In widget was merged into it
+  // (user request 2026-09). Trip Route is a grid card with no full-panel
+  // variant, so the honest target is the scroll+ring seam the AT hero band's
+  // current-location chip already uses; if the card is not on screen (or the
+  // AT seam is missing) the Map opens as the fallback. Review Route opens the
+  // Map.
   wireById('tp-act-checkin', function () {
     dismissSuggestionId('waypoint_checkin');
     try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('WaypointCheckIn');
+      var landed = false;
+      if (typeof window !== 'undefined' && typeof window.globalScrollToCheckIn === 'function') {
+        landed = window.globalScrollToCheckIn() === true;
+      }
+      if (!landed && typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Map');
       }
     } catch (_) {}
     mountTripDialerWidget(slotEl, props);

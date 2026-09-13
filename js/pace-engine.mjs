@@ -18,7 +18,7 @@
  *
  * Consumers:
  *   - src/panels/MapPanel.mjs     — walking waypoint ETAs (PR-TF.9)
- *   - WaypointCheckInWidget        — live pace delta vs planned ETA (future)
+ *   - TripRouteWidget's check-in row — live pace delta vs planned ETA
  *
  * API:
  *   PaceEngine.paceForGrade(gradePct, baseKph) → km/h

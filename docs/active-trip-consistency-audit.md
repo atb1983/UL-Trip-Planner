@@ -1109,3 +1109,124 @@ footer cannot quietly come back. `TripRouteWidget` **76 passed · 0 failed**;
 247/0, `MapWidget` 59/0; eslint, `sync:esm`, `audit-i18n-dict-parse` and
 `vite build` clean with the class absent from the built `public/index.html`;
 `npm test`'s failing set unchanged from the pre-existing baseline.
+
+## The Waypoint Check-In card is merged into Trip Route (2026-09-13)
+
+Request: *"Merge the waypoint check-in widget into the trip route widget so one
+card owns the waypoint list, moving the check-in action onto the current
+waypoint row and retiring the duplicate list."*
+
+### What moved
+
+`TripRouteWidget` gains a **current-waypoint row** between its stats strip and
+its pill row: `📍 You are here` + the waypoint's name, `⛰️ elevation · N km
+along route`, the pace line, and a 44px `⚡ Check in` button. It renders from the
+SAME `_checkinState` the pills and markers use, so the three cannot disagree;
+with every waypoint checked in the row says `✓ Route complete` and carries no
+button; with no waypoints at all (or no check-ins module) the row is absent
+rather than a dead control.
+
+A **start-only** trip (one waypoint, no destination or saved route) keeps the
+row: its single waypoint is the current one, so the trailhead can be checked in.
+That is deliberate — the Trip Dialer's check-in nudge fires at `>= 1` route
+waypoint ("0 of 1 waypoints logged"), and the hero band's current-location chip
+routes to the same row, so suppressing it here would dead-end both.
+
+The action is the retired card's write path, unchanged in substance: canonical
+waypoint id (`WaypointCheckins.waypointId`), the route-scoped `routeKey` bucket
+(`RouteUiHelpers.activeRouteKey`), `{wpId, routeKey, timestamp, lat?, lon?}`
+through `loadCheckins → recordCheckin → saveCheckins`. `saveCheckins` still
+announces `td:waypoint-checkin`; the card re-marks **in place** (row, pills,
+markers, popups) because a re-mount would tear down and re-boot Leaflet.
+
+Pace is `WaypointCheckins.paceSummary(...)` with `{ totalKm: stats.dist }` — the
+same synthetic-free rule as before: a real figure needs two timestamped,
+coordinate-bearing check-ins, otherwise the row says "Check in twice to track
+your pace" in a quieter style.
+
+Two things the retired list showed are preserved rather than dropped: each
+waypoint's **elevation** and its **check-in clock time** now ride in the marker
+popup (`⛰️ 1,240 m`, `✓ Checked in · 10:42`), and the pill row keeps the `✓`
+mark and the current-waypoint dot.
+
+### Two defects this exposed
+
+- **Marker popups went stale after a check-in.** `_applyCheckinMarks` re-iconed
+the markers but kept the render-time popup text, so a waypoint just checked in
+still said "You are here" while the pill and the row had moved on. It now
+re-binds each popup from the new state as well.
+- **A double-tap wrote a duplicate.** `recordCheckin` appends, so two taps on one
+waypoint stored two timestamps — and `PaceEngine.checkInPace` reads the *last*
+record for elapsed time, so a duplicate drags the pace baseline with it.
+`_recordCheckin` is now idempotent for a waypoint that already carries a record.
+
+### What was retired
+
+- `src/views/widgets/WaypointCheckInWidget.mjs` (and its suite), its
+`mount/refresh/unmount` window bridge, its `WidgetRegistry` entry and its
+`WidgetCatalogue` meta.
+- The `#slot-waypoint-at` template slot, every step-list reference
+(`AT_STEP_FOCUS_SLOTS` / `AT_STEP_SECONDARY_SLOTS` / `AT_STEP_HIDDEN_SLOTS` /
+`AT_FOCUS_TEMPLATE_ORDER`) and the `WaypointCheckIn` entry in all three AT mount
+profiles.
+- The map plugin's `slot-waypoint-at` widget surface in
+`fixtures/plugin-surfaces.json5` (regenerated `PluginCatalog.generated.html`),
+the gallery catalogue entry, its two gallery i18n keys (EN+ES) and
+`widget.title.waypointCheckin`.
+- `slot-waypoint-at` from `src/widgets/ids.mjs`, replaced by
+**`slot-trip-route-at`** — which was missing from `CANONICAL_IDS` even though
+`atAllMovableSlots()` returns it, so the gallery's per-surface toggle for the
+Trip Route card could not persist. Fixed as part of the swap.
+- The `scripts/window-namespace-repo-baseline.json` entries for the deleted
+module and suite.
+
+### The check-in stayed reachable
+
+The retired card held the Focus slot on the live steps. Trip Route takes those
+slots (`start`, `ontrail`, `trail`) and leaves the secondary lists, so the
+on-trail check-in does not move behind "Everything Else".
+`globalScrollToCheckIn` — the hero band's current-location tap target — now
+scrolls to and rings `#slot-trip-route-at`, and it **returns whether it found
+the card**. That return value is what makes the Trip Dialer's "Check In"
+progress-card CTA honest: Trip Route is a grid card with **no full-panel
+variant**, so `globalOpenWidgetFullPanel('TripRoute')` — what the CTA first
+pointed at — resolves to nothing and looks like success. The CTA now lands on
+the scroll+ring seam and falls back to the Map only when the card is not on
+screen (or the seam is missing), so it is never a silent no-op.
+
+### Verification
+
+`TripRouteWidget` **107 passed · 0 failed** (was 76; +31 assertions covering the
+check-in row, the write path, the duplicate guard, the complete state, the
+foreign-bucket case and the popup data). Both new behaviours were proved
+load-bearing by muting them: removing the row from the body turns 10 assertions
+red, removing the duplicate guard turns exactly one red. `ActiveTripView`
+**1805/0** (+7 pinning the scroll seam's slot target and its true/false
+contract, both branches proved by mutation), `TripDialerWidget` **498/0** (+5
+pinning the CTA's target and both fallbacks, proved by mutation), the `ids`
+suite green, and
+`retired-dashboard-widgets` now **passes end to end** — it was crashing before
+its first relevant assertion on a CRLF-sensitive fixture marker
+(`id: 'tripDialer',` + a bare newline can never match a CRLF file); with that
+fixed it enforces the retirement (no `slot-waypoint-at`, no `WaypointCheckIn`,
+module + suite gone, shell import gone). eslint, `sync:esm`,
+`audit-i18n-dict-parse`, `audit:widget-plugins`, `audit:console`,
+`audit:gas-style` and `vite build` clean, with the built `public/` carrying the
+new row and zero references to the removed slot/widget; `npm test`'s failing set
+is the same pre-existing baseline (CrewPanel 1, panel-content 8, shell 1,
+DashboardView 5, GearPackWidget 1).
+
+`audit:window-namespace:gate-repo` stays red on the same **9 pre-existing**
+findings (test-sandbox stubs plus earlier-pass module globals); this change adds
+none and removes the two baseline entries the deleted files owned.
+
+### Left deliberately
+
+- **`AT_FOCUS_TEMPLATE_ORDER` / `AT_SECONDARY_TEMPLATE_ORDER` are dead.** Both
+were already unreferenced (`atAllMovableSlots()` derives the movable set from
+the step lists); the first one was edited here to keep it consistent, but
+deleting the pair is an unrelated cleanup.
+- **Trip Route is `pluginId: 'system'` in the gallery catalogue but `'map'` in
+the WidgetRegistry meta.** Pre-existing, and the widget-plugin audit only
+checks ownership for slots declared in a plugin's surfaces — worth
+reconciling, not worth folding into a merge.

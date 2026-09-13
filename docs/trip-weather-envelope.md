@@ -195,7 +195,7 @@ weather for the start; the envelope still summarises the whole trip.
 check in to move the active trip's current location?*
 
 **Yes — an explicit check-in is the trigger, with GPS as an assist.** The app
-already has the pieces: the `WaypointCheckIn` widget and `td_wp_checkins`
+already has the pieces: the Trip Route card's check-in row and `td_wp_checkins`
 (route-scoped records that feed `PaceEngine.checkInPace`). Extend that record to
 be the **progress pointer**:
 

@@ -268,13 +268,6 @@
     pluginId: 'map', tier: 'pro', galleryFeatured: true
   });
 
-  WR.registerMeta('WaypointCheckIn', {
-    label: 'Waypoint Check-In', icon: '📍', accent: '#10b981',
-    category: 'activity', type: 'grid',
-    desc: 'Interactive trail waypoint check-in timeline with live pace delta vs planned ETA.',
-    pluginId: 'map', tier: 'pro'
-  });
-
   // Active Trip route surface (user request): shows the trip's loaded
   // saved route / start → destination → waypoints on a mini map with
   // waypoint pills + stats. MAP-owned (user request: "Trip Route should be

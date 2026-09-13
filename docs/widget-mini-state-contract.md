@@ -39,7 +39,7 @@ for widgets that carry no body-hiding CSS of their own.
    `[data-widget-state="mini"] .<body-class>{display:none!important}`.
 3. Showing the preview must **not** depend on the wrapper attribute alone. Add
    the widget's own `[data-widget-state="mini"] .<preview-class>{display:flex!important}`
-   pair (the same shape Forecast / WaypointCheckIn / Elevation Profile use), so a
+   pair (the same shape Forecast / TripRoute / Elevation Profile use), so a
    host that sets the state on the slot without a mirrored wrapper still renders
    a usable collapsed card. `ElevationProfileWidget` learned this the hard way —
    see the finding below.
