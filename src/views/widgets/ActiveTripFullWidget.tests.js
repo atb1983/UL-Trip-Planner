@@ -16,6 +16,13 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+// A CSS comment may contain braces (this file's own stylesheet prose does), so a
+// naive /[^}]*/ capture of a declaration block can be cut short by a comment.
+// Strip comments first whenever a rule's declarations are asserted.
+function stripCssComments(css) {
+  return String(css || '').replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
   group(name, fn) {
@@ -336,6 +343,28 @@ async function runTests() {
       '.atf-day-pills wraps the pills in the narrow briefing pane');
     t.assert(/\.atf-day-pills \.jfs-pill-btn\s*\{[^}]*min-width:\s*44px/.test(mjsSrc),
       'each day pill meets the 44px touch target');
+
+    // User report: "this is pushed downwards". The shared pill inherited two
+    // legacy unscoped rules from src/styles/styles/_forms.css — a 100%-width rule
+    // on input/select/button and margin-top:25px on button — because only the
+    // .journal-* wrappers reset those, and the AT panel is NOT one. Measured in
+    // the real stylesheets at the 290px briefing pane: every pill took the row's
+    // full width and sat 25px low, so with flex-wrap on the row they stacked one
+    // per line (row height 165px → 28px once the primitive carried its own box).
+    // Pinned in both directions: the primitive must neutralize the leak, and the
+    // journal reset must NOT be what saves the AT panel.
+    const pillRule = stripCssComments(
+      (/\.jfs-pill-btn\s*\{([^}]*)\}/.exec(journalCss) || ['', ''])[1]);
+    t.assert(/margin:\s*0/.test(pillRule),
+      'the shared pill primitive neutralizes the legacy button margin leak (AGENTS.md §5.2)');
+    t.assert(/width:\s*auto/.test(pillRule),
+      'the shared pill primitive neutralizes the legacy 100%-width leak, so the AT row stays a row');
+    const journalButtonReset = stripCssComments(
+      (/(?:^|\n)\s*\.journal-widget button[^{]*\{([\s\S]*?)\}/.exec(journalCss) || ['', ''])[0]);
+    t.assert(journalButtonReset.length > 0 && journalButtonReset.indexOf('.atf-') === -1,
+      'the journal button reset does not cover the AT panel — the primitive carries its own box');
+    t.assert(/\.atf-widget\s*\{/.test(mjsSrc),
+      'the AT panel root is .atf-widget (not a .journal-* wrapper, so it gets no journal reset)');
   });
 
   await tester.group('tab bar renders as a segmented track, not loose buttons', (t) => {

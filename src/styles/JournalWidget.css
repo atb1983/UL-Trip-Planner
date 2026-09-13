@@ -2323,6 +2323,16 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 .jfs-pill-btn {
   flex: 1;
+  /* Margin + width are NOT decoration: they neutralize the legacy unscoped form
+     rules in src/styles/styles/_forms.css (a 100%-width rule on input/select/
+     button, plus margin-top:25px on button). Only the .journal-* wrappers reset
+     those (the button reset above), so any consumer outside them inherits both —
+     the Active Trip briefing day row did, and because that row wraps, every pill
+     took the full width and sat 25px low: the day pills rendered one per line,
+     pushed downwards. AGENTS.md §5.2: a shared primitive carries its own box
+     instead of relying on its host's reset. */
+  margin: 0;
+  width: auto;
   padding: 6px 8px;
   border-radius: var(--radius-sm, 8px);
   background: rgba(255, 255, 255, 0.04);
