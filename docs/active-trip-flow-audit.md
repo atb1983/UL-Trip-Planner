@@ -275,9 +275,8 @@ Contains supporting widgets: Achievements, Lunar, Celestial, Mission Tips, Brief
 | `src/views/widgets/GearPackFullWidget.mjs` | Full file | Inspector gear editor |
 | `src/views/widgets/JournalWidget.mjs` | Full file | Canvas journal editor |
 | `src/views/widgets/JournalFullWidget.mjs` | Full file | Inspector journal companion |
-| `src/views/widgets/TripRouteWidget.mjs` | Full file | Canvas route widget |
+| `src/views/widgets/TripRouteWidget.mjs` | Full file | Canvas route widget **and the trip's one check-in surface** (the standalone Waypoint Check-In card was merged into it — 2026-09) |
 | `src/panels/PitchGuidePanel.mjs` | Full file | Pitch simulator |
 | `src/views/widgets/SummaryFullWidget.mjs` | Full file | Post-trip summary |
-| `src/views/widgets/WaypointCheckInWidget.mjs` | Full file | Waypoint check-in |
 | `src/views/widgets/TripDialerWidget.mjs` | Full file | Trip dialer with finish flow |
 | `js/waypoint-checkins.mjs` | Full file | Check-in data + pace |

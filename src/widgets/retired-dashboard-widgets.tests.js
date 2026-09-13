@@ -29,30 +29,37 @@ for (const source of [fixture, generatedCatalog, dashboard, shell, widgetCatalog
   absent(source, 'DiscoveryRotor', 'dashboard source');
 }
 
-// User request: Waypoint Check-In is an Active-Trip-ONLY widget — it must
-// never be a dashboard surface. The dashboard slot (slot-waypoint) is not
-// declared in the plugin fixture or the dashboard's slot maps; only the AT
-// slot id (slot-waypoint-at) and the AT-only gallery entry may reference it.
+// User request (2026-09): Waypoint Check-In was RETIRED as a standalone
+// widget — its waypoint list duplicated the Trip Route card's, so the
+// check-in action moved onto that card's current-waypoint row. Nothing may
+// reference the old slot or widget name any more: a leftover id would mount
+// an unregistered widget (an empty card) on the Active Trip.
+for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue, activeTrip]) {
+  absent(source, 'slot-waypoint-at', 'retired Waypoint Check-In slot id');
+  absent(source, 'WaypointCheckIn', 'retired Waypoint Check-In widget name');
+}
+// The dashboard slot id never existed either (it was AT-only) — keep that
+// negative too, so the retirement cannot regress into a dashboard surface.
 for (const source of [fixture, generatedCatalog, dashboard]) {
   absent(source, 'slot-waypoint\'', 'dashboard surface (Waypoint Check-In)');
 }
-// The gallery catalogue may keep the widget (AT surface), but it must be
-// AT-only (dashboardSlot: null), never a dashboard slot. The gallery card
-// uses the AT slot id (slot-waypoint-at) so the fixture surface map and the
-// per-surface switch both key on the same id (same pattern as
-// slot-elevation-at / slot-pitch-at).
-present(widgetCatalogue, 'dashboardSlot: null', 'AT-only gallery entries declare dashboardSlot: null');
-present(widgetCatalogue, "id: 'slot-waypoint-at'", 'AT-only gallery entry uses the Active Trip slot id');
-present(widgetCatalogue, "tripSlot: 'slot-waypoint-at'", 'AT-only gallery entry maps to the Active Trip slot');
-// The AT template still owns the widget's mount surface, and it spans a
-// SINGLE column (user request: the check-in screenshots showed it taking 2
-// slots — marker a single-column widget). The sibling GearPack/Journal
-// slots are span-2 (full width), so pin that Waypoint Check-In is not.
-present(activeTrip, "id=\"slot-waypoint-at\"", 'Active Trip template still mounts slot-waypoint-at');
-// The check-in card is single-column (user request): its Focus-slot marker is
-// span-1, NOT the full-width span-2 the GearPack/Journal sibling slots use.
-absent(activeTrip, 'id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-2"', 'Waypoint Check-In slot is not full-width (span-2)');
-present(activeTrip, 'id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-1"', 'Waypoint Check-In slot spans a single column (span-1)');
+// The map plugin's widget surfaces must not declare the removed slot.
+if (/\{ slot: 'slot-waypoint-at'/.test(fixture)) {
+  throw new Error('plugin-surfaces.json5 still declares the retired Waypoint Check-In widget surface');
+}
+// Trip Route is the surviving AT-only route/check-in surface: its gallery entry
+// must be AT-only (dashboardSlot: null) and use the AT slot id.
+present(widgetCatalogue, "id: 'slot-trip-route-at'", 'AT-only gallery entry uses the Active Trip slot id');
+present(widgetCatalogue, "tripSlot: 'slot-trip-route-at'", 'AT-only gallery entry maps to the Active Trip slot');
+present(activeTrip, 'id="slot-trip-route-at" data-widget="TripRoute"', 'Active Trip still mounts the Trip Route card (the one check-in surface)');
+// The widget module itself is gone.
+const removedWidgetFiles = ['src/views/widgets/WaypointCheckInWidget.mjs', 'src/views/widgets/WaypointCheckInWidget.tests.js'];
+for (const rel of removedWidgetFiles) {
+  if (fs.existsSync(path.join(ROOT, rel))) throw new Error(rel + ' still exists');
+}
+// …and the shell must not try to import it (a missing module import would
+// break the whole ESM block, not just the widget).
+absent(shell, 'WaypointCheckInWidget.mjs', 'index-shell module imports');
 
 if (fs.existsSync(path.join(__dirname, 'FavouritesRotorWidget.mjs'))) {
   throw new Error('FavouritesRotorWidget.mjs still exists');
@@ -83,7 +90,11 @@ const requiredGalleryWidgets = [
 // static maps, and WidgetRegistry meta must all agree — otherwise the audit
 // (audit:widget-plugins) fails, but lock the intent down here too so a future
 // "move it back to system" edit is caught at the catalogue level.
-present(fixture, "id: 'tripDialer',\n    tier: 'basic'", 'plugin-surfaces.json5: tripDialer is its own basic plugin');
+// NOTE: the marker is split into two single-line checks on purpose —
+// plugin-surfaces.json5 is CRLF, so a marker containing a bare "\n" can
+// never match on Windows (the original two-line form failed for everyone).
+present(fixture, "id: 'tripDialer',", 'plugin-surfaces.json5: tripDialer is its own plugin');
+present(fixture, "id: 'tripDialer',\r\n    tier: 'basic',", 'plugin-surfaces.json5: tripDialer is its own basic plugin');
 present(fixture, "{ slot: 'slot-trip-dialer',   span: 1, tint: 'slate-light', label: 'Trip Dialer (Dashboard)', focus: ['first-time', 'active', 'returning'] }", 'plugin-surfaces.json5: dashboard slot owned by tripDialer');
 present(fixture, "{ slot: 'slot-trip-dialer-at', span: 1, tint: 'slate-light', label: 'Trip Dialer (Active Trip)', focus: ['active'] }", 'plugin-surfaces.json5: Active-Trip slot owned by tripDialer');
 // User request: Trip Dialer registered ONCE in the gallery — ONE card for
@@ -144,7 +155,7 @@ present(registryCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true"
 // its dashboard surface was removed, so the gallery catalogue, the
 // dashboard grid, and the plugin widget surfaces must NOT declare a
 // slot-journal dashboard slot (the AT mounts it in slot-journal-at).
-present(fixture, "id: 'journal',\n    tier: 'pro'", 'plugin-surfaces.json5: journal is Pro-tier');
+present(fixture, "id: 'journal',\r\n    tier: 'pro',", 'plugin-surfaces.json5: journal is Pro-tier');
 present(generatedCatalog, 'tier: "pro"', 'generated catalog carries pro tier');
 for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
   absent(source, "slot: 'slot-journal'", 'journal dashboard widget surface');

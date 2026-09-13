@@ -89,13 +89,10 @@
       { id: 'slot-debrief-at', label: 'Trip Debrief', icon: '🗒️', accent: '#475569', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-debrief-at', desc: 'Post-trip recap and wrap-up summary.' },
       { id: 'slot-timer-at', label: 'Timer', icon: '⏱️', accent: '#64748b', category: 'activity', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-timer-at', desc: 'Trip timer and pace tracking.' },
       { id: 'slot-trends-at', label: 'Trends', icon: '📈', accent: '#c084fc', category: 'trips', type: 'grid', pluginId: 'lifetime', dashboardSlot: null, tripSlot: 'slot-trends-at', desc: 'Trip trend summaries and lifetime stats.' },
-      // User request: Waypoint Check-In is an Active-Trip-ONLY widget — it
-      // must never be shown on the dashboard (dashboardSlot: null + AT slot
-      // id, same pattern as Pitch Guide / Trip Score / Trip Journal). The AT
-      // canvas mounts it via its static slot-waypoint-at template slot; the
-      // gallery card uses the AT slot id so the surface map and the
-      // per-surface switch both key on slot-waypoint-at.
-      { id: 'slot-waypoint-at', label: 'Waypoint Check-In', icon: '📍', accent: '#059669', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-waypoint-at', desc: 'Fast waypoint check-in with live pace delta and ETA tracking.' },
+      // Waypoint Check-In was retired as a standalone widget (user request
+      // 2026-09): its waypoint list duplicated the Trip Route card's, so the
+      // check-in action moved onto that card's current-waypoint row and this
+      // gallery card went with the widget — no entry here on purpose.
       // My Notes is a base widget owned by the always-on system plugin.
       // It mounts on the dashboard grid (slot-notes) AND the Active Trip
       // (slot-notes-at / slot-briefing-notes-at). The gallery entry uses
@@ -104,9 +101,11 @@
       { id: 'slot-notes', label: 'My Notes', icon: '📝', accent: '#94a3b8', category: 'planning', type: 'grid', pluginId: 'system', tripSlot: ['slot-notes-at', 'slot-briefing-notes-at'], desc: 'Quick trip notes and reminders.' },
       // Trip Route is an Active-Trip-ONLY surface (user request: the trip's
       // loaded saved route / start → destination → waypoints on a mini map
-      // with waypoint pills + stats). It mounts in the Everything Else grid
-      // (slot-trip-route-at) and is not plugin-gated — it reads the trip
-      // draft + saved routes directly, same as the AT map opener.
+      // with waypoint pills + stats). It is also the trip's ONE check-in card
+      // since the Waypoint Check-In widget was merged into it (user request
+      // 2026-09): the current-waypoint row carries the action. It is not
+      // plugin-gated — it reads the trip draft + saved routes directly, same
+      // as the AT map opener.
       { id: 'slot-trip-route-at', label: 'Trip Route', icon: '🗺️', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-trip-route-at', desc: 'This trip\'s route on a mini map with waypoint pills and distance / ascent / duration stats.' },
       // User request: the Timeline and On-Trail Water Radar are
       // Active-Trip-only widgets — they must never be shown on the dashboard

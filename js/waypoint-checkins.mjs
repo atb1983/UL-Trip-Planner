@@ -2,8 +2,10 @@
  * js/waypoint-checkins.mjs — Waypoint check-in records + real pace (PR-TF.9)
  * =========================================================================
  * Versioned storage for waypoint check-ins (`td_wp_checkins`) and a thin
- * bridge to PaceEngine.checkInPace so the WaypointCheckInWidget shows the
- * REAL on-trail pace instead of the old hardcoded demo "12 Min Ahead".
+ * bridge to PaceEngine.checkInPace so the readers that show pace (the Trip
+ * Route card's current-waypoint row — the one check-in surface since the
+ * Waypoint Check-In widget was merged into it) report the REAL on-trail pace
+ * instead of the old hardcoded demo "12 Min Ahead".
  *
  * Records are route-scoped (routeKey) so check-ins from one trip never
  * pollute another. A check-in only contributes pace once it carries a
@@ -188,7 +190,8 @@
 
   if (typeof window !== 'undefined') {
     // Sanctioned bridge (scripts/window-namespace-repo-baseline.json): the
-    // WaypointCheckInWidget seam reads window.WaypointCheckins.
+    // The Trip Route card's check-in row, the AT hero band and the full panel
+    // all read window.WaypointCheckins.
     window.WaypointCheckins = api;
   }
   if (typeof module !== 'undefined' && module.exports) {

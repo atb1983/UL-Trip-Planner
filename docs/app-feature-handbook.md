@@ -303,7 +303,7 @@ Dashboard Discovery sidebar and Inspiration widget; Discovery inspector and Insp
 
 #### In-App Map — pro
 
-Dashboard Routes sidebar, deployed Route Map sidebar, Map Preview and Routes widgets, Active Trip Waypoint Check-In and Elevation Profile widgets, MapPanel, SavedRoutesPanel, map overlays, route calculation, route cache, GPX/PDF export, and route notifications.
+Dashboard Routes sidebar, deployed Route Map sidebar, Map Preview and Routes widgets, the Active Trip Trip Route card (route + waypoint check-in) and Elevation Profile widgets, MapPanel, SavedRoutesPanel, map overlays, route calculation, route cache, GPX/PDF export, and route notifications.
 
 **Suggestions:** prioritize reliability and transparent lifecycle states; add offline route editing and a route-cache coverage map; ensure map controls remain usable at 320px and in landscape.
 

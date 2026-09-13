@@ -4172,6 +4172,37 @@ async function runTests() {
       'the card counts the route-scoped check-ins');
     t.assert(routeTrip.keysRead.indexOf('r1') !== -1 && routeTrip.keysRead.indexOf('default') === -1,
       'check-ins are read under the routeId bucket, not a hardcoded default');
+
+    // (h) The Check In CTA targets the Trip Route card — the trip's ONE
+    //     check-in surface after the Waypoint Check-In merge (2026-09). That
+    //     card is a GRID widget with no full-panel variant, so the honest
+    //     target is the scroll+ring seam the AT hero band uses; opening a
+    //     'TripRoute' full panel would be a no-op that looks like success.
+    const hits = [];
+    const lands = mountActive(Object.assign({}, withCheckins, {
+      globalScrollToCheckIn: function () { hits.push('trip-route'); return true; },
+    }));
+    const cta = lands.slot._nodeHandlers['id="tp-act-checkin"'];
+    t.assert(!!(cta && cta.click && cta.click.length), 'the check-in card wires its action');
+    cta.click[0]({ stopPropagation: function () {} });
+    t.assert(hits.length === 1, 'Check In scrolls to the Trip Route card');
+    t.assert(lands.sb.sandbox.window._openedFullPanels.indexOf('Map') === -1,
+      'no fallback panel opens while the card is on screen');
+
+    // (i) Card not on screen (the seam reports false) → the Map fallback, so
+    //     the CTA is never a silent no-op.
+    const gone = mountActive(Object.assign({}, withCheckins, {
+      globalScrollToCheckIn: function () { return false; },
+    }));
+    gone.slot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
+    t.assert(gone.sb.sandbox.window._openedFullPanels.indexOf('Map') !== -1,
+      'the Map opens when the Trip Route card is not on screen');
+
+    // (j) Older shell with no scroll seam at all → still the Map fallback.
+    const noSeam = mountActive(withCheckins);
+    noSeam.slot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
+    t.assert(noSeam.sb.sandbox.window._openedFullPanels.indexOf('Map') !== -1,
+      'without the scroll seam the Map still opens (no dead CTA)');
   });
 
   return tester.report();

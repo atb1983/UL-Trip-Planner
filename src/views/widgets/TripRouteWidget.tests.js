@@ -193,9 +193,9 @@ const FALLBACK_DATA = {
 
 // ── Check-in fixtures (the REAL WaypointCheckins module, one shared store) ──
 
-function checkinGlobals(seed, mem) {
+function checkinGlobals(seed, mem, extraWindow) {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'waypoint-checkins.mjs'), 'utf8');
-  const sb = { window: { CustomEvent: function () {}, dispatchEvent: function () {} }, console };
+  const sb = { window: Object.assign({ CustomEvent: function () {}, dispatchEvent: function () {} }, extraWindow || {}), console };
   sb.module = { exports: {} };
   vm.createContext(sb);
   vm.runInContext(src, sb);
@@ -461,6 +461,23 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('class="tr-empty"') === -1,
       'single-start trips do NOT render the empty state (CSS rule still present, element omitted)');
     t.assert(html.indexOf('--') !== -1, 'un-derivable stats stay -- (never fabricated)');
+    // The check-in row SURVIVES start-only on purpose (merge 2026-09): the
+    // single waypoint is the current one, so the trailhead can be checked in.
+    // The Trip Dialer's nudge fires at >= 1 route waypoint and the hero band's
+    // current-location chip routes here, so hiding the row would dead-end both.
+    const g1 = checkinGlobals(null);
+    const s1 = runSandbox({ L: fakeLeaflet(), localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins });
+    const slotStart = createMockElement('div');
+    slotStart.setAttribute('data-widget-state', 'expanded');
+    s1.sandbox.mountTripRouteWidget(slotStart, {
+      routeData: {
+        routeId: null, routeName: '', routeFeature: null, transportMode: 'walk',
+        waypoints: [{ lat: 40.0, lon: -3.0, name: 'Base Camp' }]
+      }
+    });
+    t.assert(slotStart.innerHTML.indexOf('data-tr-here') !== -1
+      && slotStart.innerHTML.indexOf('data-tr-checkin="0"') !== -1,
+      'start-only keeps the check-in row on its one waypoint (no dead-end CTAs)');
     const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="tr-widget-root"'));
     t.assert(mini.indexOf('Start set') !== -1, 'mini preview reflects the start-only state');
     // The start-only map boots with a single pin (setView, not fitBounds).
@@ -637,6 +654,132 @@ const tester = new SimpleTester();
       'the new route\'s check-in re-iconed its marker (the listener re-bound to r2)');
     t.assert(fresh[1]._icon.className.indexOf('tr-marker--active') !== -1,
       'the pointer advanced inside the new route');
+  });
+
+  // ── The merged check-in action (user request 2026-09) ─────────────────
+  // The Waypoint Check-In card is gone: THIS card owns the waypoint list AND
+  // the check-in, so the action sits on the current waypoint's row and every
+  // mark (row, pills, markers, popups) derives from the one check-in store.
+  await tester.group('14. Check-in row — the action on the current waypoint', (t) => {
+    // (a) It renders the pointer + the action, and never invents a pace.
+    const g0 = checkinGlobals(null);
+    const L0 = fakeLeaflet();
+    const s0 = runSandbox({ L: L0, localStorage: g0.localStorage, WaypointCheckins: g0.WaypointCheckins });
+    const slot0 = createMockElement('div');
+    slot0.setAttribute('data-widget-state', 'expanded');
+    s0.sandbox.mountTripRouteWidget(slot0, { routeData: ROUTE_DATA });
+    const html0 = slot0.innerHTML;
+    t.assert(html0.indexOf('data-tr-here') !== -1, 'the current-waypoint row renders');
+    t.assert(html0.indexOf('You are here') !== -1, 'the row names the pointer');
+    t.assert(html0.indexOf('Check in at Trailhead') !== -1,
+      'the button carries a waypoint-specific accessible name');
+    t.assert(html0.indexOf('data-tr-checkin="0"') !== -1, 'the button targets the current index');
+    t.assert(html0.indexOf('Check in twice to track your pace') !== -1,
+      'no pace figure is invented before two timestamped check-ins');
+    t.assert(html0.indexOf('min ahead of plan') === -1, 'no fabricated pace number');
+
+    // (b) One tap writes the canonical record and moves every mark in place.
+    const root0 = slot0.querySelector('.tr-widget-root');
+    const click0 = { target: { closest: (sel) => sel === '[data-tr-checkin]' ? { getAttribute: () => '0' } : null }, stopPropagation() {} };
+    root0.trigger('click', click0);
+    const stored = JSON.parse(g0.store['td_wp_checkins'] || '[]');
+    t.assert(stored.length === 1, 'one check-in persisted (got ' + stored.length + ')');
+    t.assert(stored[0] && stored[0].wpId === 'wp-0', 'the canonical waypoint id is stored');
+    t.assert(stored[0] && stored[0].routeKey === 'r1', 'the route-scoped bucket is stored');
+    t.assert(stored[0] && typeof stored[0].timestamp === 'number' && stored[0].timestamp > 0,
+      'the record is timestamped');
+    t.assert(stored[0] && stored[0].lat === 40.1 && stored[0].lon === -3.1,
+      'the waypoint coordinates ride along (pace needs them)');
+    const row0 = slot0.querySelector('[data-tr-here]');
+    t.assert(row0.innerHTML.indexOf('Canyon View') !== -1, 'the row advanced to the next waypoint in place');
+    t.assert(row0.innerHTML.indexOf('data-tr-checkin="1"') !== -1, 'the button now targets the next waypoint');
+    t.assert(L0._markers[0]._icon.html === '<span>✓</span>', 'the checked waypoint marker shows a tick');
+    t.assert(L0._markers[1]._icon.className.indexOf('tr-marker--active') !== -1, 'the pointer marker advanced');
+    t.assert(L0._markers[0]._popup.indexOf('Checked in') !== -1, 'the passed marker popup moved with the pointer');
+    t.assert(L0._markers[0]._popup.indexOf(':') !== -1, 'the popup carries the check-in clock time');
+    t.assert(L0._markers[1]._popup.indexOf('You are here') !== -1, 'the new current popup says where you are');
+
+    // (c) A second tap on the stale button must NOT write a duplicate — a
+    //     second timestamp for one waypoint would skew the pace baseline.
+    root0.trigger('click', click0);
+    t.assert(JSON.parse(g0.store['td_wp_checkins']).length === 1,
+      'an already-checked waypoint is never recorded twice');
+
+    // (d) Two timestamped check-ins → the REAL pace line, from the store.
+    // The pace bridge is read from window INSIDE WaypointCheckins.paceSummary,
+    // so the stub has to live in the store module's own sandbox too.
+    const paceStub = { checkInPace: () => ({ ok: true, minutesAhead: 7, label: '7 min ahead' }) };
+    const g1 = checkinGlobals(null, null, { PaceEngine: paceStub });
+    g1.WaypointCheckins.saveCheckins([
+      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000, lat: 40.1, lon: -3.1 },
+      { wpId: 'wp-1', routeKey: 'r1', timestamp: 5000, lat: 40.2, lon: -3.2 }
+    ], g1.localStorage);
+    const s1 = runSandbox({
+      localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins,
+      PaceEngine: paceStub
+    });
+    const slot1 = createMockElement('div');
+    s1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
+    t.assert(slot1.innerHTML.indexOf('7 min ahead of plan') !== -1,
+      'the real pace (via WaypointCheckins.paceSummary) renders in the row');
+    t.assert(slot1.innerHTML.indexOf('data-tr-checkin="2"') !== -1 && slot1.innerHTML.indexOf('Summit Cabin') !== -1,
+      'the pointer is the first unchecked waypoint');
+
+    // (e) Every waypoint checked in → the row states completion, no button.
+    const g2 = checkinGlobals([
+      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 },
+      { wpId: 'wp-1', routeKey: 'r1', timestamp: 2000 },
+      { wpId: 'wp-2', routeKey: 'r1', timestamp: 3000 }
+    ]);
+    const s2 = runSandbox({ localStorage: g2.localStorage, WaypointCheckins: g2.WaypointCheckins });
+    const slot2 = createMockElement('div');
+    s2.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
+    t.assert(slot2.innerHTML.indexOf('Route complete') !== -1, 'a finished route says so');
+    t.assert(slot2.innerHTML.indexOf('Every waypoint is checked in') !== -1, 'the completion line explains the state');
+    t.assert(slot2.innerHTML.indexOf('data-tr-checkin') === -1, 'no check-in button on a finished route');
+
+    // (f) No store loaded (pre-boot / sandbox) → no row at all, never a dead button.
+    const s3 = runSandbox();
+    const slot3 = createMockElement('div');
+    s3.sandbox.mountTripRouteWidget(slot3, { routeData: ROUTE_DATA });
+    t.assert(slot3.innerHTML.indexOf('data-tr-here') === -1,
+      'without the check-ins module the row is absent');
+
+    // (g) Another route's check-ins never move this row.
+    const g4 = checkinGlobals([{ wpId: 'wp-0', routeKey: 'other-route', timestamp: 1000 }]);
+    const s4 = runSandbox({ localStorage: g4.localStorage, WaypointCheckins: g4.WaypointCheckins });
+    const slot4 = createMockElement('div');
+    s4.sandbox.mountTripRouteWidget(slot4, { routeData: ROUTE_DATA });
+    t.assert(slot4.innerHTML.indexOf('data-tr-checkin="0"') !== -1 && slot4.innerHTML.indexOf('Trailhead') !== -1,
+      'a foreign bucket leaves the pointer at waypoint 1');
+  });
+
+  // The old check-in card carried a per-waypoint list; the surviving list is
+  // this card's pill row, whose popup now carries the elevation + check-in time
+  // that list used to show.
+  await tester.group('15. Waypoint popups carry the retired list\u2019s per-waypoint data', (t) => {
+    const L = fakeLeaflet();
+    const g = checkinGlobals([
+      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 },
+      { wpId: 'wp-1', routeKey: 'r1', timestamp: 2000 }
+    ]);
+    const s = runSandbox({ L: L, localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins });
+    const slot = createMockElement('div');
+    s.sandbox.mountTripRouteWidget(slot, {
+      routeData: Object.assign({}, ROUTE_DATA, {
+        waypoints: [
+          { lat: 40.1, lon: -3.1, name: 'Trailhead', elev: 1200 },
+          { lat: 40.2, lon: -3.2, name: 'Canyon View', elev: 1840 },
+          { lat: 40.3, lon: -3.3, name: 'Summit Cabin', elev: 2100 }
+        ]
+      })
+    });
+    t.assert(L._markers[1]._popup.indexOf('⛰️') !== -1, 'the marker popup shows the waypoint elevation');
+    t.assert(L._markers[0]._popup.indexOf('Checked in') !== -1 && L._markers[0]._popup.indexOf(':') !== -1,
+      'a checked waypoint popup carries its clock time');
+    t.assert(L._markers[1]._popup.indexOf('along route') !== -1, 'the km-along-route line survives');
+    t.assert(L._markers[2]._popup.indexOf('You are here') !== -1 && L._markers[1]._popup.indexOf('You are here') === -1,
+      'the position line follows the pointer (waypoint 3, not 2)');
   });
 
   process.exit(tester.report() ? 0 : 1);
