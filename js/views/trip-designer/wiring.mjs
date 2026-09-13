@@ -416,8 +416,20 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
   var pills = container.querySelectorAll('.td-location-pill-extra');
   var state = tdGetState();
   var newDests = [];
+  // Coords are keyed by the stop's SLOT (destination-<n>Lat/Lon), so removing
+  // a stop must renumber those keys with it. Each pill records the slot it
+  // currently represents in data-field / the hidden input's id; collect the
+  // moves while renumbering, then rewrite the keys AFTER the loop — a shift
+  // (2→1, 3→2) would otherwise clobber a key it still has to read.
+  var coordMoves = [];
   for (var i = 0; i < pills.length; i++) {
     var num = i + 1;
+    var input0 = pills[i].querySelector('input[type="hidden"]');
+    var prev = String(pills[i].getAttribute('data-field') || '');
+    if (!/^destination-\d+$/.test(prev) && input0 && /^td-dest-extra-\d+$/.test(String(input0.id || ''))) {
+      prev = 'destination-' + String(input0.id).replace('td-dest-extra-', '');
+    }
+    var prevNum = parseInt(prev.replace('destination-', ''), 10);
     var textEl = pills[i].querySelector('.td-pill-text');
     if (textEl) textEl.textContent = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(num));
     var wpEl = pills[i].querySelector('.td-pill-wp');
@@ -432,8 +444,38 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
     if (remBtn) remBtn.setAttribute('data-remove', 'td-dest-extra-' + num);
     // The click handler on the pill reads data-field dynamically,
     // so we only need to update the attribute — no onclick reassignment.
+    coordMoves.push({ from: isFinite(prevNum) && prevNum > 0 ? prevNum : num, to: num });
   }
-  if (state) state.destinations = newDests;
+  if (state) {
+    var snapshot = [];
+    var maxSlot = 0;
+    for (var mi = 0; mi < coordMoves.length; mi++) {
+      var fromSlot = coordMoves[mi].from;
+      snapshot[fromSlot] = {
+        lat: state['destination-' + fromSlot + 'Lat'],
+        lon: state['destination-' + fromSlot + 'Lon'],
+      };
+      if (fromSlot > maxSlot) maxSlot = fromSlot;
+      if (coordMoves[mi].to > maxSlot) maxSlot = coordMoves[mi].to;
+    }
+    // Rewrite the whole range: a slot with a surviving pill takes its
+    // snapshot, every slot above the new stop count (the removed ones) is
+    // cleared so no stale coord can describe a stop that is gone.
+    for (var slot = 1; slot <= maxSlot; slot++) {
+      var source = null;
+      for (var mj = 0; mj < coordMoves.length; mj++) {
+        if (coordMoves[mj].to === slot) source = snapshot[coordMoves[mj].from];
+      }
+      if (source && typeof source.lat === 'number' && typeof source.lon === 'number') {
+        state['destination-' + slot + 'Lat'] = source.lat;
+        state['destination-' + slot + 'Lon'] = source.lon;
+      } else {
+        delete state['destination-' + slot + 'Lat'];
+        delete state['destination-' + slot + 'Lon'];
+      }
+    }
+    state.destinations = newDests;
+  }
   // Re-render so the surviving pills show their NAMES again (not the
   // renumber placeholders) and the route-distance strip follows the new
   // stop list (user request: straight-line distance per leg + total).

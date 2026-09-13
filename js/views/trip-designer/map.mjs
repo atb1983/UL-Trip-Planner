@@ -687,6 +687,17 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
     // too keeps the array authoritative even where the input lookup is
     // unavailable (test sandboxes without the dynamically-created input).
     if (state && state.destinations) state.destinations[i - 1] = tdRouteWaypointLabel(wps[i]);
+    // …and the stop's own coordinates, in the same flat keys the location
+    // picker writes for every field. The label above is a place NAME whenever
+    // the waypoint is named, and a name carries no coords — without this the
+    // route-distance strip resolved nothing for a middle waypoint, dropped the
+    // leg and reported the direct origin→destination line as the trip total.
+    // Origin and destination already get this treatment a few lines below for
+    // the same reason.
+    if (state && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') {
+      state['destination-' + i + 'Lat'] = wps[i].lat;
+      state['destination-' + i + 'Lon'] = wps[i].lon;
+    }
   }
   // Hide the pills chain + the stops micro-hint — the applied chip +
   // the map card's saved-route mode carry the info.
