@@ -95,6 +95,12 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // re-reading the WHERE chain (which is hidden while loaded).
           routeId: state.routeId || '',
           routeName: state.routeName || '',
+          // Inline route for a MANUAL trip (user request): the route the
+          // designer calculated — waypoints + ORS routeFeature + a literal GPX
+          // — so ActiveTripView treats a manual trip exactly like a loaded one
+          // (this is the resolver's `draft.route` inline branch; routeId stays
+          // '' because no library entry was written).
+          route: state.route || null,
           // Hike is the DEFAULT activity (user contract): the What section
           // starts blank by design, but a trip never runs with an empty
           // activity — every downstream consumer (deployed view, archive,

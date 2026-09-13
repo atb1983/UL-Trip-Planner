@@ -1,8 +1,7 @@
-
-
-
-
-- id="td-env-loc-row" 
-- trip map preview .
-
-Audit the trip designer and the map  / route related, same with hte active trip is it all good and consistent? do we show , store teh right data for the trip ? 
+<button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
+          <span class="td-route-ico" aria-hidden="true">🗺️</span>
+          <span>Load a route…</span>
+          <span class="td-route-hint">fills start · stops · end</span>
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
+        </button> this is pushed downwards
+        

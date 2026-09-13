@@ -5878,6 +5878,47 @@
     color: #67e8f9;
   }
 
+  /* Right cluster: the coords readout + the calculate / save actions. */
+  .map-overlay .mo-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .map-overlay .mo-btn {
+    /* Neutralize the legacy unscoped `button { margin-top:25px; width:100% }`
+       leak from _forms.css — same pattern as the other designer buttons. */
+    margin: 0;
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    white-space: nowrap;
+    color: #a5f3fc;
+    /* Token color-mix washes (never hardcoded brand rgba) so the button
+       re-tints with the selected theme, like the rest of the designer. */
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    transition: filter 0.15s ease, transform 0.15s ease;
+  }
+  /* An explicit display would otherwise beat the UA [hidden] rule. */
+  .map-overlay .mo-btn[hidden] { display: none; }
+  .map-overlay .mo-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .map-overlay .mo-btn:focus-visible { outline: 2px solid var(--td-accent, #06b6d4); outline-offset: 2px; }
+  .map-overlay .mo-btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+  .map-overlay .mo-btn--save {
+    color: #6ee7b7;
+    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) { .map-overlay .mo-btn { transition: none; } }
+
   /* Map preview empty-state guidance — shown until an origin is set, then
      tdRefreshCanvasMapPreview hides it. Explains what appears (route line,
      pins) so the placeholder reads as a live preview waiting for input. */

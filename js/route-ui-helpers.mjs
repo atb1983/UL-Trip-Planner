@@ -384,7 +384,7 @@ export function resolveActiveRoute(draft, opts) {
   var synthesize = opts.synthesize === true;
   var d = (draft && typeof draft === 'object') ? draft : null;
   var result = {
-    routeId: null, routeName: '', routeFeature: null,
+    routeId: null, routeName: '', routeFeature: null, gpx: null,
     transportMode: transportForActivity(d ? d.activity : null),
     waypoints: [], pendingNames: [], source: 'none'
   };
@@ -401,11 +401,16 @@ export function resolveActiveRoute(draft, opts) {
   // 1) Explicit override.
   if (Array.isArray(opts.explicit) && take(opts.explicit, 'explicit')) return result;
 
-  // 2) / 3) Inline geometry an older trip persisted on the draft.
+  // 2) / 3) Inline geometry an older trip persisted on the draft, or a route
+  // the designer calculated for a manual trip (draft.route: waypoints + ORS
+  // routeFeature + a literal GPX). Carrying the geometry + GPX here is what
+  // makes a calculated route indistinguishable from a loaded one downstream.
   if (d.route && Array.isArray(d.route.waypoints) && d.route.waypoints.length
       && take(d.route.waypoints, 'inline')) {
     result.routeId = d.routeId || null;
     result.routeName = d.route.name || d.routeName || '';
+    result.routeFeature = d.route.routeFeature || null;
+    result.gpx = d.route.gpx || null;
     return result;
   }
   if (Array.isArray(d.waypoints) && d.waypoints.length && take(d.waypoints, 'flat')) {
@@ -564,6 +569,11 @@ export function pointTypeIcon(wp) {
 // their points separately, which is how a named intermediate waypoint ended
 // up counted in one surface and ignored in the other.
 //
+// Each point carries the trip's own LABEL and POI type when it has them
+// (name / pointType / customPointType), so a route calculated from this chain
+// keeps the same named, typed waypoints the user described instead of a bare
+// list of coordinates. A raw "lat, lon" label is a coordinate, never a name.
+//
 // `state` is the designer/trip form state (the shape persisted to
 // td_shell_designer_draft). Returns [] when there is nothing to plot.
 export function orderedTripPoints(state) {
@@ -582,6 +592,13 @@ export function orderedTripPoints(state) {
     }
     return null;
   }
+  // A display label that is really a coordinate is not a place name.
+  function placeName(v) {
+    if (typeof v !== 'string') return '';
+    var s = v.trim();
+    if (!s) return '';
+    return /^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/.test(s) ? '' : s;
+  }
   function point(lat, lon) {
     var la = num(lat), lo = num(lon);
     return (la === null || lo === null) ? null : { lat: la, lon: lo };
@@ -592,26 +609,45 @@ export function orderedTripPoints(state) {
     var m = label.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
     return m ? point(parseFloat(m[1]), parseFloat(m[2])) : null;
   }
+  // Decorate a located point with its label + POI type. `entry` is the object
+  // form the picker/trip may carry (originObj / destinations[i]) and `flat` the
+  // sibling state key ('originPointType', 'destination-1PointType', …).
+  function describe(p, label, entry, flat) {
+    if (!p) return null;
+    var n = placeName(label);
+    if (n) p.name = n;
+    var type = ((entry && entry.pointType) || flat || '');
+    if (type) p.pointType = type;
+    if (entry && entry.customPointType) p.customPointType = entry.customPointType;
+    return p;
+  }
   function add(p) { if (p) out.push(p); }
 
-  add(point(st.originLat, st.originLon)
+  add(describe(point(st.originLat, st.originLon)
     || (st.originObj ? point(st.originObj.lat, st.originObj.lon) : null)
-    || fromLabel(st.origin));
+    || fromLabel(st.origin),
+    st.originName || (st.originObj && st.originObj.name) || st.origin,
+    st.originObj, st.originPointType));
 
   // Intermediate stops, in the order the trip lists them.
   var stops = Array.isArray(st.destinations) ? st.destinations : [];
   for (var i = 0; i < stops.length; i++) {
     var key = 'destination-' + (i + 1);
     var entry = stops[i];
-    add(point(st[key + 'Lat'], st[key + 'Lon'])
-      || ((entry && typeof entry === 'object') ? point(entry.lat, entry.lon) : null)
+    var isObj = !!(entry && typeof entry === 'object');
+    add(describe(point(st[key + 'Lat'], st[key + 'Lon'])
+      || (isObj ? point(entry.lat, entry.lon) : null)
       || fromLabel(typeof entry === 'string' ? entry : '')
-      || fromLabel(st[key]));
+      || fromLabel(st[key]),
+      st[key + 'Name'] || (isObj ? entry.name : entry) || st[key],
+      isObj ? entry : null, st[key + 'PointType']));
   }
 
-  add(point(st.destinationLat, st.destinationLon)
+  add(describe(point(st.destinationLat, st.destinationLon)
     || (st.destinationObj ? point(st.destinationObj.lat, st.destinationObj.lon) : null)
-    || fromLabel(st.destination));
+    || fromLabel(st.destination),
+    st.destinationName || (st.destinationObj && st.destinationObj.name) || st.destination,
+    st.destinationObj, st.destinationPointType));
 
   return out;
 }

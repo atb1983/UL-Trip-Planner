@@ -11073,6 +11073,59 @@ function atInit() {
 // details render; otherwise the card shows the origin pin / empty-state
 // guidance. Module-scope (no window export): only consumed by the
 // deployed-mode mount handler.
+// Manual trip → a real route in the Active Trip (user request). The shared
+// card does the routing; applying INLINE writes the geometry onto the deployed
+// handoff (draft.route) so the AT card, its fullscreen drill-in and the
+// check-in surfaces all read it like a loaded route. No library write — that
+// is the explicit Save action below.
+//
+// Route-slot only (user requirement): the calculated route carries its own
+// geometry + stats + named POI waypoints, and it must NOT rewrite the trip the
+// user described — where it goes (origin/destination/stops) and the trip's own
+// fields (name, distance) stay exactly as they arrived. The stats are read off
+// the route by the surfaces that need them.
+function atApplyCalculatedRoute(canvas, route) {
+  if (!canvas || !route || typeof window === 'undefined' || !window.localStorage) return;
+  var draft = atReadTripDraft() || {};
+  if (!draft || typeof draft !== 'object') return;
+  draft.route = route;
+  draft.routeId = '';
+  try { window.localStorage.setItem(AT_DRAFT_KEY, JSON.stringify(draft)); } catch (_) { return; }
+  atRefreshTripMapPreview(canvas);
+  if (typeof window.globalShowToast === 'function') {
+    var msg = (typeof window.globalT === 'function' && window.globalT('designer.canvas.map.routeReady'))
+      || 'Route calculated';
+    window.globalShowToast(msg, 'success');
+  }
+}
+
+// Explicit opt-in: copy the inline calculated route into the Saved Routes
+// library. Only from here on does the deployed trip carry a routeId.
+function atSaveCalculatedRoute(canvas, route) {
+  if (!canvas || !route || typeof window === 'undefined' || !window.localStorage) return;
+  if (!window.SavedRoutesPanel || typeof window.SavedRoutesPanel.saveRoute !== 'function') return;
+  var saved = null;
+  try {
+    saved = window.SavedRoutesPanel.saveRoute({
+      name: route.name, activity: route.activity,
+      customActivityName: route.customActivityName || null,
+      distance: route.distance, duration: route.duration,
+      ascent: route.ascent, descent: route.descent,
+      waypoints: route.waypoints, transportMode: route.transportMode,
+      routeFeature: route.routeFeature, gpx: route.gpx
+    });
+  } catch (_) { saved = null; }
+  if (!saved) return;
+  var draft = atReadTripDraft() || {};
+  // The library entry is the single source of truth now — drop the inline
+  // copy so the handoff never carries two copies of the same geometry.
+  draft.routeId = saved.id;
+  draft.routeName = saved.name;
+  draft.route = null;
+  try { window.localStorage.setItem(AT_DRAFT_KEY, JSON.stringify(draft)); } catch (_) { return; }
+  atRefreshTripMapPreview(canvas);
+}
+
 function atRefreshTripMapPreview(canvas) {
   if (!canvas || typeof window === 'undefined') return;
   // User request: with the In-App Map plugin disabled the Trip Map Preview
@@ -11103,12 +11156,23 @@ function atRefreshTripMapPreview(canvas) {
       && typeof window.RouteUiHelpers.findSavedRoute === 'function') {
     try { route = window.RouteUiHelpers.findSavedRoute(draft.routeId); } catch (_) { route = null; }
   }
+  // A MANUAL trip's calculated route lives inline on the handoff (draft.route,
+  // no library id). It is a real route object, so the card handles it exactly
+  // like a loaded one (user request: same treatment for loaded and manual).
+  var inlineRoute = (draft.route && Array.isArray(draft.route.waypoints) && draft.route.waypoints.length)
+    ? draft.route : null;
+  if (!route && inlineRoute) route = inlineRoute;
   try {
     // The WHOLE draft, not just the origin (user request): with no coordinate
     // route applied the card draws the trip's own chain — start → stops →
     // destination — from the same shared resolver the designer's distance
     // strip uses, so a manual trip shows its route here too.
-    window.TripMapPreviewCard.refresh(canvas, draft, route);
+    window.TripMapPreviewCard.refresh(canvas, draft, route, {
+      getState: function () { return atReadTripDraft() || {}; },
+      getRoute: function () { return inlineRoute || route || null; },
+      onCalculated: function (r) { atApplyCalculatedRoute(canvas, r); },
+      onSave: function (r) { atSaveCalculatedRoute(canvas, r); }
+    });
     if (route) window.TripMapPreviewCard.refreshRouteDetails(canvas, route);
   } catch (_) { /* best-effort */ }
   // Tap-to-open affordance (user request — no ⛶ button): the whole preview

@@ -328,6 +328,27 @@ async function runTests() {
       && h.orderedTripPoints({}).length === 0 && h.orderedTripPoints('nope').length === 0,
       'null / undefined / empty / non-object state → []');
 
+    // Each point carries the trip's own LABEL + POI type, so a route calculated
+    // from this chain stores the named, typed waypoints the user described
+    // instead of a bare coordinate list (user requirement).
+    const typed = h.orderedTripPoints({
+      origin: 'Trailhead', originName: 'Trailhead', originLat: 40, originLon: -3,
+      originPointType: 'trailhead',
+      destinations: [{ name: 'Spring', lat: 40.5, lon: -3.5, pointType: 'water' }],
+      destination: 'Summit', destinationName: 'Summit', destinationLat: 41, destinationLon: -4,
+    });
+    t.assert(typed[0].name === 'Trailhead' && typed[0].pointType === 'trailhead',
+      'the origin keeps its label + POI type (got ' + JSON.stringify(typed[0]) + ')');
+    t.assert(typed[1].name === 'Spring' && typed[1].pointType === 'water',
+      'an object stop keeps its name + POI type');
+    t.assert(typed[2].name === 'Summit' && typed[2].pointType === undefined,
+      'the destination keeps its label (and reports no type when it has none)');
+
+    // A raw "lat, lon" label is a coordinate, never a place name.
+    const coordLabelled = h.orderedTripPoints({ origin: '40.1, -3.1', destination: '41.0, -4.0' });
+    t.assert(coordLabelled.length === 2 && coordLabelled[0].name === undefined,
+      'a coordinate label is not stored as a waypoint name');
+
     // Exposed on the classic-consumer bridge (AGENTS §8) so the inlined
     // designer + card can share it without a second copy.
     t.assert(win.RouteUiHelpers && typeof win.RouteUiHelpers.orderedTripPoints === 'function',
@@ -423,6 +444,32 @@ async function runTests() {
     // Bridge exposure for the classic inlined consumers.
     t.assert(typeof h.resolveActiveRoute === 'function' && typeof h.findSavedRoute === 'function',
       'exports carry resolveActiveRoute + findSavedRoute');
+  });
+
+  await tester.group('resolveActiveRoute — an inline calculated route keeps its geometry + GPX', (t) => {
+    const h = loadHelpers().exports;
+    const feature = { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3, 40], [-4, 41]] } };
+    const r = h.resolveActiveRoute({
+      routeId: '',
+      route: {
+        name: 'Manual Sierra',
+        waypoints: [{ lat: 40, lon: -3, name: 'A' }, { lat: 41, lon: -4, name: 'B' }],
+        routeFeature: feature,
+        gpx: '<gpx/>',
+        distance: 12.5,
+      },
+    }, { coordsOnly: true });
+    t.assert(r.source === 'inline' && r.waypoints.length === 2,
+      'the draft.route inline branch answers (user request: manual trips are routes too)');
+    t.assert(r.routeFeature === feature,
+      'the ORS geometry rides the inline route — same shape as a loaded one');
+    t.assert(r.gpx === '<gpx/>', 'the literal GPX rides the inline route');
+    t.assert(r.routeName === 'Manual Sierra', 'the calculated name is carried');
+
+    // Absent inline route → nulls, never a fabricated geometry.
+    const none = h.resolveActiveRoute({ routeId: '' });
+    t.assert(none.routeFeature === null && none.gpx === null,
+      'no inline route → null geometry + null GPX');
   });
 
   await tester.group('projectRouteSvg — the ONE route-shape projection', (t) => {

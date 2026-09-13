@@ -333,9 +333,31 @@ export function createRouteActions(host) {
     if (typeof window !== 'undefined' && window.mapLeaflet
       && typeof window.mapLeaflet.buildGpx === 'function'
       && typeof window.mapLeaflet.downloadTextFile === 'function') {
+      // A designer-calculated route carries its literal GPX (the full ORS
+      // track); export THAT verbatim so a manual trip round-trips like an
+      // imported one. Otherwise re-serialize — preferring the routed geometry
+      // over the sparse waypoint chain, so a route with a routeFeature never
+      // exports just its 2–3 chain points.
+      var track = null;
+      var coords = (route.routeFeature && route.routeFeature.geometry
+        && Array.isArray(route.routeFeature.geometry.coordinates))
+        ? route.routeFeature.geometry.coordinates : null;
+      if (coords && coords.length >= 2) {
+        track = [];
+        for (var ci = 0; ci < coords.length; ci++) {
+          var c = coords[ci];
+          if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
+            track.push({ lat: c[1], lon: c[0], elev: (typeof c[2] === 'number' ? c[2] : null) });
+          }
+        }
+        if (!track.length) track = null;
+      }
+      var gpxText = (typeof route.gpx === 'string' && route.gpx)
+        ? route.gpx
+        : window.mapLeaflet.buildGpx({ name: route.name, waypoints: waypoints, track: track });
       window.mapLeaflet.downloadTextFile({
         filename: (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx',
-        text: window.mapLeaflet.buildGpx({ name: route.name, waypoints: waypoints })
+        text: gpxText
       });
       _toast('📤 ' + _t('panel.savedRoutes.gpxExported', 'GPX exported'), 'success');
     } else {

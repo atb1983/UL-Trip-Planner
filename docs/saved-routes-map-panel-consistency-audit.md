@@ -741,3 +741,38 @@ Guards: non-finite coordinates are skipped before the bounds math, `<2` valid po
 - v9's open items stand: two activity vocabularies, descent never aggregated, `ActiveTripFullWidget._getRoute()` saved-route-only, `audit:window-namespace:gate-repo` (9, pre-existing), `check:parse5-fragile` (`src/shell/chrome/RailMounts.mjs:447`, pre-existing).
 
 **Verify with:** `node js/route-ui-helpers.tests.js`, `node src/components/TripMapPreviewCard.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/panels/SavedRoutesPanel.tests.js`, `node src/panels/MapPanel.tests.js`, `npm run lint`.
+
+---
+
+# Addendum v11 — a manual trip becomes a real route (2026-09-13)
+
+The Trip Map Preview card's `.map-overlay` gained a **Calculate route** action: it routes the trip's own chain through the shared `MapRouter.requestRoute` seam — the same one MapView's `fetchRoute` and MapPanel's `_calculateRoute` use — and a **Save to Routes** opt-in. The goal (user request): a hand-entered start/stops/destination produces the same artefact a loaded/imported GPX route is, so nothing downstream branches on "manual vs loaded".
+
+### What was wired
+
+| Layer | Change |
+| --- | --- |
+| Card (`TripMapPreviewCard.mjs`) | `.map-overlay` action cluster + `calculateRoute(state, opts)` → canonical route object; `buildCalculatedRoute` reads the ORS summary (distance m→km, duration s, ascent) + `descentFromCoords`, and builds a **literal GPX** via `mapLeaflet.buildGpx` (track = ORS geometry). Buttons are host-gated: calculate when a coordinate chain exists and no route is applied; save when an inline route is applied. Host handlers arrive via refresh's 4th arg (designer/AT), so the module stays host-agnostic. |
+| Resolver (`route-ui-helpers.mjs`) | `resolveActiveRoute`'s inline branch now carries `routeFeature` + `gpx` (both were discarded before), so an inline calculated route is a first-class route for every surface. |
+| Handoff (`wiring.mjs`) | Writes `route: state.route`, so ActiveTripView reads a manual trip's route without a library id. |
+| Store (`SavedRoutesPanel.mjs`) | `saveRoute` persists the literal `gpx`. |
+| Export (`route-actions.mjs`) | `_exportGpx` prefers the literal `route.gpx`, else re-serialises from the `routeFeature` geometry — it used to export only the sparse chain, dropping the routed track. |
+| Hosts | Designer `tdApplyCalculatedRoute` / `tdSaveCalculatedRoute`; Active Trip `atApplyCalculatedRoute` / `atSaveCalculatedRoute`. |
+
+### Consistency rule: the two slots are mutually exclusive
+
+`state.routeId` (a library reference) and `state.route` (inline geometry) never both describe the trip. Inline apply sets `route` + `routeId:''`; a library apply or **Clear** sets `route:null` (added to `tdApplyRoute`/`tdClearRoute`, which previously left a stale inline route in place); the explicit Save clears the inline copy because the library entry becomes the single source of truth. The deploy handoff therefore never carries two copies of the same geometry.
+
+### Still open (v11)
+
+- **Check-in scoping**: `activeRouteKey` keys off `draft.routeId`, so an inline calculated route lands in the `'default'` bucket (same as any manual trip). Fine today; giving inline routes their own bucket would mean revisiting that convention.
+- **Card action buttons are dense (~24px)** — below the 44px touch-target guideline. The overlay is a compact chip row by design; flag for the mobile pass.
+- **The designer and AT duplicate the `saveRoute` payload mapping** (name/activity/distance/duration/ascent/descent/waypoints/transportMode/routeFeature/gpx). Collapse into one helper if a third caller appears.
+
+### Validation (v11)
+
+- `TripMapPreviewCard` 92 → 115 (calculate happy path, honest nulls, action visibility + click → host), `route-ui-helpers` 120 → 125 (inline geometry + GPX), `SavedRoutesPanel` 325 → 329 (gpx persisted; export prefers it), `TripDesignerView` 1660 → 1665, `ActiveTripView` 1805 → 1809 (host wiring).
+- `npm run lint` clean; `audit:console`, `audit:gas-style`, `audit:html-orphans`, `check-inline-scripts`, `check:mirror-pairs` green; `panel-content` 3310.
+- `audit:window-namespace:gate-repo` unchanged (9 pre-existing — the new designer helpers ride the established `globalThis.td*` seam and the AT helpers are module-scoped functions).
+
+**Verify with:** `node src/components/TripMapPreviewCard.tests.js`, `node js/route-ui-helpers.tests.js`, `node src/views/TripDesignerView.tests.js`, `node src/views/ActiveTripView.tests.js`, `node src/panels/SavedRoutesPanel.tests.js`, `npm run lint`.

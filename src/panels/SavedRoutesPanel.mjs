@@ -18,7 +18,9 @@
  *
  * Data layer: localStorage (td_saved_routes) — each route:
  *   { id, name, activity, difficulty, distance, duration, ascent,
- *     waypoints:[{lat,lon,name}], transportMode, createdAt, routeFeature? }
+ *     waypoints:[{lat,lon,name}], transportMode, createdAt, routeFeature?,
+ *     gpx? } — gpx is the literal GPX text for a route the designer
+ *     calculated (manual trip), so export/share/import round-trip it.
  */
 
 'use strict';
@@ -2636,7 +2638,11 @@
       waypoints: routeData.waypoints || [],
       transportMode: routeData.transportMode || 'walk',
       createdAt: routeData.createdAt || Date.now(),
-      routeFeature: routeData.routeFeature || null
+      routeFeature: routeData.routeFeature || null,
+      // Literal GPX for a designer-calculated route (user request): keeping
+      // the text on the route means a manual trip and an imported GPX are the
+      // same artefact for export/share/import. null when not provided.
+      gpx: (typeof routeData.gpx === 'string' && routeData.gpx) ? routeData.gpx : null
     };
 
     if (existingIdx !== -1) {

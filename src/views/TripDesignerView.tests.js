@@ -108,6 +108,11 @@ const inspectorSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-d
 // Active Trip source — static lock-ins for the ← Trip Designer edit-flow
 // breadcrumb (wired in ActiveTripView, consumed by the designer mount).
 const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
+// Trip Designer route helpers — the calculate-route host wiring (user request:
+// a manual trip becomes a real inline route with a literal GPX).
+const tdMapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+const tdWiringSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
+const tdFlashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
 // Shared Trip Map Preview card — the designer delegates to it (extracted
 // for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the designer
 // is MOUNTED: the canvas-side card is swapped in at mount time, not at
@@ -10844,6 +10849,39 @@ async function runTests() {
     sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas, { locale: 'es' });
     t.assert(sb2.sandbox.window.__tripDesignerLocale === 'es',
       'an explicit locale prop still overrides the persisted one');
+  });
+
+  await tester.group('manual trip → calculated inline route (designer host wiring)', (t) => {
+    t.assert(/tdApplyCalculatedRoute\s*=/.test(tdMapSrc) && /tdSaveCalculatedRoute\s*=/.test(tdMapSrc),
+      'the designer exposes the apply + save handlers');
+    t.assert(/TripMapPreviewCard\.refresh\(canvasEl, state, canvasEl\._tdRoute \|\| null, \{/.test(tdMapSrc)
+      && /onCalculated:/.test(tdMapSrc) && /onSave:/.test(tdMapSrc),
+      'the canvas map card is refreshed WITH the calculate + save handlers');
+    t.assert(/state\.routeId = '';[\s\S]{0,80}state\.route = route;/.test(tdMapSrc),
+      'a calculated route is applied INLINE (routeId pinned empty, geometry on state.route)');
+    // Route-slot-only (user requirement): a calculation is an OVERLAY on the
+    // trip the user described, not a rewrite of it. The library apply
+    // (tdApplyRoute) owns the form; the calculate path must not touch it.
+    const applyFn = tdMapSrc.slice(tdMapSrc.indexOf('tdApplyCalculatedRoute = function'));
+    const applyBody = applyFn.slice(0, applyFn.indexOf('\n};'));
+    t.assert(applyBody.indexOf('tdApplyRoute(') === -1,
+      'the calculated apply never funnels through the library apply (no chain/field rewrite)');
+    t.assert(applyBody.indexOf('tdSetField(') === -1,
+      'the calculated apply writes no trip field (origin/destination/stops/distance/name untouched)');
+    t.assert(applyBody.indexOf('state.route = route') !== -1
+      && applyBody.indexOf('state.distance') === -1 && applyBody.indexOf('state.tripName') === -1,
+      'only the route slot is written — the trip keeps every value the user entered');
+    // A derived route must not outlive its inputs: a location change invalidates
+    // the inline route so Calculate is offered again (library routes untouched).
+    t.assert(/tdInvalidateInlineRoute = function/.test(tdMapSrc)
+      && /if \(!route \|\| route\.id \|\| route\.inline !== true\) return;/.test(tdMapSrc),
+      'an inline route is invalidated when its chain changes — library routes are left alone');
+    t.assert(/if \(typeof tdInvalidateInlineRoute === 'function'\) tdInvalidateInlineRoute\(canvasEl\)/.test(tdFlashSrc),
+      'tdSetField drops a stale calculated route on a location change');
+    t.assert(/SavedRoutesPanel\.saveRoute\(/.test(tdMapSrc),
+      'the explicit Save action writes through the Saved Routes library');
+    t.assert(/route: state\.route \|\| null/.test(tdWiringSrc),
+      'the inline route rides the deploy handoff (so the AT reads it like a loaded route)');
   });
 
   return tester.report();
