@@ -52,6 +52,7 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripDialerWidget.mjs'), 'utf8');
+const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
 
 function buildMockSlot(id) {
   // Default surface: the Active-Trip canvas (slot-trip-dialer-at). The trip
@@ -244,6 +245,10 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the widget in
+  // index-shell.html — the on-trail rules delegate the trip-route resolution
+  // to this bridge, so the harness must mirror the include order.
+  vm.runInContext(stripEsm(routeHelpersSrc), sb);
   return { sandbox: sb };
 }
 
@@ -4070,6 +4075,39 @@ async function runTests() {
     })();
     t.assert(noRoute._innerHTML.indexOf('tp-sug-checkin') === -1,
       'no route waypoints → no check-in card (never a fabricated 0 of 0)');
+
+    // (g) Route-created trip (user report): the deployed draft persists only
+    //     routeId, so the waypoints come from the saved-route store and the
+    //     check-ins from the routeId bucket — not a hardcoded 'default'.
+    const routeTrip = (function () {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs() } });
+      sb.sandbox.window.isMissionLocked = true;
+      sb.sandbox.window.localStorage.setItem('mission_deployed_at', new Date().toISOString());
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const keysRead = [];
+      Object.assign(sb.sandbox.window, {
+        SavedRoutesPanel: {
+          getRoutes: function () {
+            return [{ id: 'r1', name: 'Ridge Loop', waypoints: [{ id: 'w1', name: 'Creek' }, { id: 'w2', name: 'Ridge' }] }];
+          },
+        },
+        WaypointCheckins: {
+          loadCheckins: function (store, key) {
+            keysRead.push(key);
+            return [{ wpId: 'w1', routeKey: 'r1', timestamp: Date.now() - 3600000, lat: 40.1, lon: -105.2 }];
+          },
+        },
+      });
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'A', routeId: 'r1', routeName: 'Ridge Loop' }, span: 2 });
+      return { slot: slot, keysRead: keysRead };
+    })();
+    t.assert(routeTrip.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1,
+      'a route-created trip (routeId only) still gets the check-in card');
+    t.assert(routeTrip.slot._innerHTML.indexOf('1 of 2 waypoints logged') !== -1,
+      'the card counts the route-scoped check-ins');
+    t.assert(routeTrip.keysRead.indexOf('r1') !== -1 && routeTrip.keysRead.indexOf('default') === -1,
+      'check-ins are read under the routeId bucket, not a hardcoded default');
   });
 
   return tester.report();

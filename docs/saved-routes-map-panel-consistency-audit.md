@@ -555,3 +555,42 @@ Every one of these literals bypassed the canonical `Units` module that the saved
 - **Descent is displayed but never *summarised*.** The saving surfaces now show it per route; nothing aggregates it (trip totals, elevation widgets, the AT stats strip). Worth confirming whether descent belongs in the trip-level rollups the elevation path already computes.
 - **Two activity vocabularies remain.** RT-2 patched the symptom by aliasing; there is still no single canonical activity list shared by the designer draft and the saved-route model, so a future id added on one side can silently fall through to `walk` again. A shared enum (the `GearTaxonomy` pattern) would close it structurally.
 - **The store boundary still does not validate a saved route.** RT-4 hardened its readers; the `td_saved_routes` blob is still written by several paths with no shape check, so the next reader to assume a field will repeat the same class of bug. `RouteUiHelpers.computeRouteStats` is the natural place for one coercion pass.
+
+## 18. Findings (v7) — a route-created trip read as route-less
+
+User report: *"No route waypoints yet — Add waypoints to your route to use fast check-in" on a resumed active trip that has a saved route.*
+
+### Root cause — the deployed draft never carries the geometry
+
+`js/views/trip-designer/wiring.mjs` persists the trip handoff with `routeId` + `routeName` **only**; the waypoints stay in the saved-route store. Five surfaces knew this and resolved the route by id (`atResolveRouteWaypoints`, `globalGetActiveTripRoute`, `atWrapTripRouteWaypoints`, `ActiveTripFullWidget._getRoute`, `MapPanel`). Two did not, and both are live-trip surfaces:
+
+- `WaypointCheckInWidget._readTripWaypoints` read `draft.route.waypoints` / `draft.waypoints` and stopped. On a route-created trip both are absent, so the widget rendered its empty state, **and** its check-ins were written under the `'default'` bucket while the AT hero band and the Active Trip full panel read/wrote `routeId`.
+- `TripDialerWidget.readTrailWaypoints` / `readTrailCheckins` had the same two defects, so the on-trail check-in and behind-pace cards never fired on a route-created trip.
+
+A third divergence sat in `ActiveTripFullWidget`: its Route-tab check-in wrote `'<routeKey>-<index>'`, an id no other surface derives — `WaypointCheckins.waypointId` defines `<waypoint id>` else `'wp-<index>'`. A check-in made in that panel therefore never advanced the hero band or the check-in widget.
+
+### Fix — one owner for both rules
+
+`js/route-ui-helpers.mjs` now exports:
+
+- `readActiveRouteWaypoints(draft, explicit)` — explicit list → `draft.route.waypoints` → `draft.waypoints` → the saved route named by `draft.routeId` → `[]` (never fabricates).
+- `readSavedRoutes()` — the panel bridge (`SavedRoutesPanel.getRoutes`), else the `td_saved_routes` key when the panel module is not loaded.
+- `activeRouteKey(draft)` — the route-scoped check-in bucket (`routeId`, else `'default'`).
+
+`ActiveTripView.atResolveRouteWaypoints` / `atRouteKey`, `WaypointCheckInWidget`, `TripDialerWidget` and `ActiveTripFullWidget` all read those. The AT writes still use the `window.RouteUiHelpers` bridge (the view has no ESM imports); the widgets import the module. `ActiveTripFullWidget` now writes the canonical `waypointId` while still *reading* the legacy `'<routeKey>-<index>'` form, so check-ins written before this change stay visible.
+
+### Coverage added
+
+- `route-ui-helpers.tests.js` — the resolution order, the panel bridge, the `td_saved_routes` fallback, the four honest-empty cases, malformed JSON, and the bucket rule.
+- `WaypointCheckInWidget.tests.js` — a `routeId`-only draft renders the saved route's waypoints (no empty state), reads check-ins under `routeId`, falls back to `td_saved_routes`, and still shows the empty state when there is genuinely no route. The harness now evaluates the real `route-ui-helpers.mjs` instead of stubbing it.
+- `TripDialerWidget.tests.js` — the on-trail check-in card fires on a `routeId`-only draft and reads the `routeId` bucket.
+- `ActiveTripView.tests.js` — `atResolveRouteWaypoints` (inline geometry wins, id-only resolves, no route stays empty) and the `routeId` bucket; the harness now loads `route-ui-helpers.mjs` in include order.
+- `ActiveTripFullWidget.tests.js` — the Route-tab check-in persists the canonical `wp-0` id in the `r1` bucket.
+
+**Verify with:** `node js/route-ui-helpers.tests.js`, `node src/views/widgets/WaypointCheckInWidget.tests.js`, `node src/views/widgets/TripDialerWidget.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/views/ActiveTripView.tests.js`.
+
+### Still open (v7)
+
+- **`ActiveTripFullWidget._getRoute()` only resolves a *saved* route.** A trip whose route was drawn in the designer but never saved has inline geometry the hero band and the check-in widget now show, while that panel's Route tab still says "Route has no drawn coordinates yet". Left as-is deliberately (the tab is about the applied route, and changing it also changes the badge distance), but it is the last known divergence in this family.
+- **Two route assemblers remain.** `atResolveRouteWaypoints` (the draft's route, used for check-ins/"where am I") and `globalGetActiveTripRoute` (the draft's route *or* a synthesized origin→stops→destination itinerary, used by the map and the Trip Route widget) answer different questions on purpose; nothing states that in one place. A short contract note, or merging them with an explicit `{ synthesize: boolean }`, would stop the next reader from picking the wrong one.
+- **`GearOptimizerPanel` / other panels still parse `td_saved_routes` directly.** They are read-only consumers of a shape nothing validates (see v6).

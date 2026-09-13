@@ -9626,7 +9626,7 @@ function atTripEnvelopeChipText(draft) {
   try {
     if (typeof window !== 'undefined' && window.WaypointCheckins && window.localStorage
         && typeof window.tdTripEnvelopeRemaining === 'function') {
-      var routeKey = draft.routeId ? String(draft.routeId) : 'default';
+      var routeKey = atRouteKey(draft);
       var checkins = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey);
       env = window.tdTripEnvelopeRemaining(env, checkins) || env;
     }
@@ -9968,27 +9968,31 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
   } catch (_) { /* row may be missing in test stubs */ }
 }
 
-// Route waypoints for the active trip: the deployed draft's own copy first
-// (trips persist geometry), else the saved route resolved by routeId through
-// SavedRoutesPanel (the same synchronous source the map preview uses).
+// Route waypoints for the active trip. The resolution rule (inline geometry,
+// then the saved route named by routeId) is owned by RouteUiHelpers
+// (js/route-ui-helpers.mjs, loaded before this view by index-shell.html) so
+// the hero band, the check-in widget and the trip dialer can never disagree
+// about which route the trip is on.
 function atResolveRouteWaypoints(draft) {
-  if (!draft) return [];
   try {
-    if (draft.route && Array.isArray(draft.route.waypoints) && draft.route.waypoints.length) {
-      return draft.route.waypoints;
-    }
-    if (Array.isArray(draft.waypoints) && draft.waypoints.length) return draft.waypoints;
-    if (draft.routeId && typeof window !== 'undefined' && window.SavedRoutesPanel
-        && typeof window.SavedRoutesPanel.getRoutes === 'function') {
-      var routes = window.SavedRoutesPanel.getRoutes() || [];
-      for (var i = 0; i < routes.length; i++) {
-        if (routes[i] && routes[i].id === draft.routeId) {
-          return Array.isArray(routes[i].waypoints) ? routes[i].waypoints : [];
-        }
-      }
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.readActiveRouteWaypoints === 'function') {
+      return window.RouteUiHelpers.readActiveRouteWaypoints(draft) || [];
     }
   } catch (_) { /* best-effort — no route geometry is a valid state */ }
   return [];
+}
+
+// The route-scoped bucket check-ins/pace belong to (shared rule — the check-in
+// widget and the Active Trip full panel write the same key).
+function atRouteKey(draft) {
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+      return window.RouteUiHelpers.activeRouteKey(draft);
+    }
+  } catch (_) { /* fall through to the local rule */ }
+  return (draft && draft.routeId) ? String(draft.routeId) : 'default';
 }
 
 // Canonical "where am I" for the hero: the check-in pointer (first waypoint
@@ -10001,7 +10005,7 @@ function atCurrentLocation(draft) {
       || typeof window.WaypointCheckins.currentWaypoint !== 'function') {
     return null;
   }
-  var routeKey = (draft && draft.routeId) ? String(draft.routeId) : 'default';
+  var routeKey = atRouteKey(draft);
   var checkins = [];
   try { checkins = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey) || []; } catch (_) { checkins = []; }
   var current = null;

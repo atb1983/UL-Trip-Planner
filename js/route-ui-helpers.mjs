@@ -195,6 +195,59 @@ export function computeRouteStats(route) {
   };
 }
 
+// ── The active trip's route geometry ─────────────────────────────────
+// ONE owner for the resolution rule every live-trip surface needs (the
+// Active Trip hero band, the waypoint check-in widget, the trip dialer).
+//
+// A trip created from a saved route persists only `routeId` in the deployed
+// draft (js/views/trip-designer/wiring.mjs writes routeId + routeName, not
+// the geometry), so an inline-only read reports "no route" on a real trip.
+// Order: an explicit list handed in by the caller → draft.route.waypoints
+// (older trips that DID persist geometry) → draft.waypoints (flat shape) →
+// the saved route named by draft.routeId. Returns [] when nothing matches —
+// never fabricates a route.
+export function readActiveRouteWaypoints(draft, explicit) {
+  if (Array.isArray(explicit)) return explicit;
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  if (d) {
+    if (d.route && Array.isArray(d.route.waypoints) && d.route.waypoints.length) return d.route.waypoints;
+    if (Array.isArray(d.waypoints) && d.waypoints.length) return d.waypoints;
+  }
+  if (!d || !d.routeId) return [];
+  var routes = readSavedRoutes();
+  for (var i = 0; i < routes.length; i++) {
+    if (routes[i] && routes[i].id === d.routeId) {
+      return Array.isArray(routes[i].waypoints) ? routes[i].waypoints : [];
+    }
+  }
+  return [];
+}
+
+/** The saved-route store: the panel's live list, else its localStorage key. */
+export function readSavedRoutes() {
+  try {
+    if (typeof window !== 'undefined' && window.SavedRoutesPanel
+        && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+      return window.SavedRoutesPanel.getRoutes() || [];
+    }
+  } catch (_) { /* panel unavailable — fall through to storage */ }
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_saved_routes');
+      var arr = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(arr)) return arr;
+    }
+  } catch (_) { /* malformed/blocked storage — treat as no routes */ }
+  return [];
+}
+
+// Check-ins/pace are route-scoped so one trip never pollutes another. Every
+// writer and reader must derive the SAME key, so the rule lives here.
+export function activeRouteKey(draft) {
+  try { return (draft && draft.routeId) ? String(draft.routeId) : 'default'; }
+  catch (_) { return 'default'; }
+}
+
 export const ACTIVITY_EMOJI = {
   hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
 };
@@ -293,6 +346,9 @@ if (typeof window !== 'undefined') {
     ascentFromCoords: ascentFromCoords,
     descentFromCoords: descentFromCoords,
     computeRouteStats: computeRouteStats,
+    readActiveRouteWaypoints: readActiveRouteWaypoints,
+    readSavedRoutes: readSavedRoutes,
+    activeRouteKey: activeRouteKey,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,
     ACTIVITY_LABELS: ACTIVITY_LABELS,
     TRANSPORT_EMOJI: TRANSPORT_EMOJI,

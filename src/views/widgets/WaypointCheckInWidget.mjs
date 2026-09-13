@@ -12,10 +12,12 @@
  *   - Battery-saving offline storage & emergency ETA recalculation
  *
  * Data source (no fabricated demo data):
- *   - Waypoint list = the route's REAL waypoints: an explicit props.waypoints
- *     list wins, otherwise the ACTIVE TRIP draft (localStorage
- *     'td_shell_designer_draft' → route.waypoints). No route → honest empty
- *     state, never a hardcoded demo list.
+ *   - Waypoint list = the route's REAL waypoints, resolved by the shared
+ *     RouteUiHelpers.readActiveRouteWaypoints (js/route-ui-helpers.mjs): an
+ *     explicit props.waypoints list wins, otherwise the ACTIVE TRIP draft —
+ *     inline geometry, or the saved route named by draft.routeId (a trip
+ *     created from a saved route persists only the id). No route → honest
+ *     empty state, never a hardcoded demo list.
  *   - Elevation/distance are derived from the waypoints themselves
  *     (numeric elev, cumulative km along the route).
  *   - Check-in records + the pace hero come from persisted real check-ins
@@ -28,6 +30,8 @@
  *
  * ESM module (PR-R4.5 Slice 1) with window bridge attachments.
  */
+
+import { readActiveRouteWaypoints, activeRouteKey } from '/js/route-ui-helpers.mjs';
 
 'use strict';
 
@@ -83,19 +87,21 @@ function _haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 // ── Real data resolution (no fabricated demo) ─────────────────────────────
-// The active route's waypoints: an explicit props.waypoints list wins;
-// otherwise read the ACTIVE TRIP draft (td_shell_designer_draft →
-// route.waypoints). Never fabricates — no route → empty list.
-function _readTripWaypoints(props) {
-  if (props && Array.isArray(props.waypoints)) return props.waypoints;
-  if (typeof window === 'undefined' || !window.localStorage) return [];
+// The deployed ACTIVE TRIP draft (malformed/missing → null).
+function _readTripDraft() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
     var raw = window.localStorage.getItem(TRIP_DRAFT_KEY);
     var draft = raw ? JSON.parse(raw) : null;
-    if (draft && draft.route && Array.isArray(draft.route.waypoints)) return draft.route.waypoints;
-    if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
-  } catch (_) { /* malformed draft — treat as no route */ }
-  return [];
+    return (draft && typeof draft === 'object') ? draft : null;
+  } catch (_) { return null; /* malformed draft — treat as no route */ }
+}
+
+// The active route's waypoints. The resolution rule (inline geometry, then
+// the saved route named by routeId) is owned by route-ui-helpers so this
+// widget, the AT hero band and the trip dialer can never disagree.
+function _readTripWaypoints(draft, props) {
+  return readActiveRouteWaypoints(draft, props && props.waypoints);
 }
 
 // ── PR-TF.9: real pace from waypoint check-ins (no fabricated demo data) ──
@@ -179,7 +185,14 @@ function _normalizeWaypoints(list, routeKey) {
         cumKm += _haversineKm(prev.lat, prev.lon, wp.lat, wp.lon);
       }
     }
-    var id = wp.id || 'wp-' + i;
+    // Canonical id (WaypointCheckins.waypointId: the waypoint's own id, else
+    // 'wp-<index>') — the AT hero band and the Active Trip full panel resolve
+    // the pointer against this same derivation, so a check-in made here must
+    // carry it. The local form is the pre-boot fallback only.
+    var id = (typeof window !== 'undefined' && window.WaypointCheckins
+        && typeof window.WaypointCheckins.waypointId === 'function')
+      ? window.WaypointCheckins.waypointId(wp, i)
+      : (wp.id || 'wp-' + i);
     out.push({
       id: id,
       name: wp.name ? String(wp.name) : 'Waypoint ' + (i + 1),
@@ -296,8 +309,12 @@ function _renderBody(waypoints, pace) {
 function mountWaypointCheckInWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
-  var routeKey = props.routeKey || 'default';
-  var rawWps = _readTripWaypoints(props);
+  // The route-scoped check-in bucket (shared rule): the hero band and the
+  // Active Trip full panel read/write the same key, so a check-in made here
+  // advances them too. An explicit props.routeKey still wins.
+  var draft = _readTripDraft();
+  var routeKey = props.routeKey || activeRouteKey(draft);
+  var rawWps = _readTripWaypoints(draft, props);
   var waypoints = _normalizeWaypoints(rawWps, routeKey);
   var pace = _paceFor(routeKey, {
     totalKm: props.totalKm,

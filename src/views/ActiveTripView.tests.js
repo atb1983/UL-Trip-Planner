@@ -95,6 +95,11 @@ function runOrchestratorInSandbox(customWindow) {
     setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
   };
   vm.createContext(sandbox);
+  // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the view in
+  // index-shell.html — atResolveRouteWaypoints delegates the trip-route
+  // resolution rule to this bridge, so the harness must mirror the order.
+  const routeHelpersSrc = fs.readFileSync(__dirname + '/../../js/route-ui-helpers.mjs', 'utf8');
+  vm.runInContext(stripEsm(routeHelpersSrc), sandbox);
   // Shared Trip Map Preview card MUST load BEFORE ActiveTripView.mjs:
   // AT_CANVAS_TEMPLATE reads window.TripMapPreviewCard.TEMPLATE at
   // module-eval time (the card mounts in the AT side column).
@@ -1669,6 +1674,57 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   const canvasNone = makeCanvas(bandNone);
   w.atHydrateCurrentLoc(canvasNone, { routeId: 'r1', waypoints: [] });
   tester.assert(bandNone.hidden === true, 'band hidden without route waypoints');
+});
+
+// ─── Group 4-C3: the trip route is resolved by ONE shared rule ────────────
+// A trip created from a saved route persists only routeId in the deployed
+// draft, so the waypoints must come from the saved-route store. The hero band,
+// the check-in widget and the trip dialer all read this same resolution (and
+// the same route-scoped check-in bucket) — no surface may disagree.
+tester.group('Group 4-C3 — atResolveRouteWaypoints resolves a route-created trip', function () {
+  const sw = makeDefaultSandboxWindow();
+  sw.SavedRoutesPanel = {
+    getRoutes: function () {
+      return [{ id: 'r1', name: 'Ridge Loop', waypoints: [{ id: 'a', name: 'Trailhead' }, { id: 'b', name: 'Saddle' }] }];
+    },
+  };
+  const keysRead = [];
+  sw.WaypointCheckins = {
+    loadCheckins: function (store, key) { keysRead.push(key); return [{ wpId: 'a', routeKey: 'r1', timestamp: 1 }]; },
+    currentWaypoint: function (wps, checkins) {
+      const passed = {};
+      (checkins || []).forEach(function (c) { passed[c.wpId] = true; });
+      for (let i = 0; i < wps.length; i++) {
+        const id = wps[i].id || ('wp-' + i);
+        if (!passed[id]) return { index: i, id: id, name: wps[i].name, nextIndex: i + 1, total: wps.length };
+      }
+      return null;
+    },
+    isComplete: function () { return false; },
+  };
+  const sandbox = runOrchestratorInSandbox(sw);
+  const w = sandbox.window;
+
+  // (a) Inline geometry still wins (trips that DID persist it).
+  const inline = w.atResolveRouteWaypoints({ routeId: 'r1', waypoints: [{ id: 'z', name: 'Inline' }] });
+  tester.assertEq(inline.length, 1, 'inline draft geometry wins over the saved-route lookup');
+
+  // (b) The regression: an id-only draft resolves through the route store.
+  const resolved = w.atResolveRouteWaypoints({ routeId: 'r1', routeName: 'Ridge Loop' });
+  tester.assertEq(resolved.length, 2, 'routeId-only draft resolves the saved route\'s waypoints');
+  tester.assertEq(resolved[0].name, 'Trailhead', 'resolved waypoints carry the real names');
+
+  // (c) No route at all stays honestly empty (never fabricates a route).
+  tester.assertEq(w.atResolveRouteWaypoints({ origin: 'Boulder' }).length, 0, 'no route → no waypoints');
+  tester.assertEq(w.atResolveRouteWaypoints({ routeId: 'missing' }).length, 0, 'unknown routeId → no waypoints');
+
+  // (d) The "where am I" pointer reads the SAME bucket the check-in widget and
+  // the Active Trip full panel write (routeId, not 'default').
+  const info = w.atCurrentLocation({ routeId: 'r1' });
+  tester.assert(info && info.current && info.current.name === 'Saddle',
+    'current location advances past the checked-in start waypoint');
+  tester.assert(keysRead.indexOf('r1') !== -1 && keysRead.indexOf('default') === -1,
+    'check-ins are read under the routeId bucket');
 });
 
 // ─── Group 5: atHydrateHeaderFromDraft handles missing draft gracefully ─────

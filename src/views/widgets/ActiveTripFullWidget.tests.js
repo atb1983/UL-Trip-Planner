@@ -45,6 +45,10 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ActiveTripFullWidget.mjs'), 'utf8');
+// Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the widget in
+// index-shell.html — the panel reads the trip's route bucket through this
+// bridge, so the harness mirrors the include order.
+const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
 
 /** Slot mock: captures innerHTML + a card with addEventListener/fire. */
 function buildMockSlot() {
@@ -119,6 +123,7 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  vm.runInContext(stripEsm(routeHelpersSrc), sb);
   return { sandbox: sb, deployCalls: deployCalls, panelCalls: panelCalls, storage: storage };
 }
 
@@ -738,6 +743,56 @@ async function runTests() {
     els['#atf-pack-all'].fire('click');
     const cl3 = JSON.parse(sb.storage['td_gear_checklist']);
     t.assert(cl3['Tent'] === true && cl3['Puffy Jacket'] === true, 'Pack All persists every item as packed');
+  });
+
+  await tester.group('route tab: a check-in writes the CANONICAL waypoint id in the route bucket', (t) => {
+    // REGRESSION (user report): the panel used to write '<routeKey>-<index>',
+    // an id no other surface derives — so a check-in made here never advanced
+    // the AT hero band or the waypoint check-in widget, which both key off
+    // WaypointCheckins.waypointId ('<waypoint id>' else 'wp-<index>').
+    const sb = buildSandbox({
+      storage: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Boulder', routeId: 'r1', routeName: 'Ridge Loop' }),
+        // The check-in card is the ACTIVE leg's companion (state === 'active').
+        td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    const saved = [];
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', name: 'Ridge Loop', waypoints: [{ name: 'Creek' }, { name: 'Ridge' }] }];
+      },
+    };
+    sb.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return (wp && wp.id) ? String(wp.id) : 'wp-' + i; },
+      loadCheckins: function () { return []; },
+      recordCheckin: function (list, rec) { saved.push(rec); return (list || []).concat([rec]); },
+      saveCheckins: function () {},
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const checkinBtn = {
+      _attrs: { 'data-atf-wp-idx': '0' },
+      _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      fire(type) { if (this._handlers[type]) this._handlers[type](); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+    };
+    const slot = buildMockSlot();
+    slot._els['#atf-route-checkin'] = checkinBtn;
+    sb.sandbox.window.mountActiveTripFull(slot);
+
+    t.assert(slot.innerHTML.indexOf('id="atf-route-checkin"') !== -1,
+      'a route-created trip renders the route check-in button');
+    t.assert(slot.innerHTML.indexOf('Creek') !== -1,
+      'the route tab lists the saved route\'s waypoints');
+
+    checkinBtn.fire('click');
+    t.assert(saved.length === 1, 'the check-in is persisted (one record)');
+    t.assert(saved[0] && saved[0].wpId === 'wp-0',
+      'the record carries the canonical waypoint id (got ' + (saved[0] && saved[0].wpId) + ')');
+    t.assert(saved[0] && saved[0].routeKey === 'r1',
+      'the record carries the route-scoped bucket (got ' + (saved[0] && saved[0].routeKey) + ')');
   });
 
   await tester.group('Route Map & Leg 1 Itinerary card hidden when the Map plugin is disabled (item 23)', (t) => {

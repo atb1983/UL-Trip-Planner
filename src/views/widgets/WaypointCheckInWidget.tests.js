@@ -47,6 +47,10 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WaypointCheckInWidget.mjs'), 'utf8');
+// The widget imports its route resolution from js/route-ui-helpers.mjs; the vm
+// sandbox has no import graph, so evaluate the SAME source in-scope (below)
+// instead of stubbing it — the tests then exercise the shipping resolver.
+const routeHelpersSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
 
 function createMockElement(tag) {
   const listeners = {};
@@ -131,6 +135,10 @@ function runSandbox(customGlobals = {}) {
   sandbox.window.document = sandbox.document;
 
   const ctx = vm.createContext(sandbox);
+  // Route resolution helpers load BEFORE the widget, exactly as index-shell
+  // loads them (`import` stripped by stripEsm; the declarations land in this
+  // scope and the module's window.RouteUiHelpers bridge is attached).
+  vm.runInContext(stripEsm(routeHelpersSrc), ctx);
   vm.runInContext(stripEsm(mjsSrc), ctx);
   return { sandbox: sandbox.window, registered };
 }
@@ -329,6 +337,83 @@ const tester = new SimpleTester();
     t.assert(slot2.innerHTML.includes('1420m'), 'real elevation rendered');
     t.assert(slot2.innerHTML.includes('Check-In'), 'current waypoint gets a check-in button');
     t.assert(slot2.innerHTML.includes(' km'), 'cumulative distance from coordinates shown');
+  });
+
+  await tester.group('7. Route-backed trip: the saved route resolves from the draft routeId', (t) => {
+    // REGRESSION (user report): a trip created from a saved route persists only
+    // routeId in the deployed draft (js/views/trip-designer/wiring.mjs writes
+    // routeId + routeName, not the geometry). The widget used to read inline
+    // geometry only, so a live trip with a real route showed "No route
+    // waypoints yet" and its check-ins landed in the wrong bucket.
+    const store = new Map();
+    store.set('td_shell_designer_draft', JSON.stringify({
+      origin: 'Boulder', routeId: 'r1', routeName: 'Ridge Loop', distance: 12
+    }));
+    const keysUsed = [];
+    const globals = {
+      localStorage: {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k),
+      },
+      SavedRoutesPanel: {
+        getRoutes: () => [{
+          id: 'r1', name: 'Ridge Loop', distance: 12,
+          waypoints: [
+            { name: 'Trailhead', lat: 40.0, lon: -3.0, elev: 2500 },
+            { name: 'Saddle', lat: 40.1, lon: -3.1, elev: 3100 }
+          ]
+        }]
+      },
+      WaypointCheckins: {
+        // The real helper derives the pointer id exactly like the widget does
+        // (waypoint id, else 'wp-<index>').
+        waypointId: (wp, i) => (wp && wp.id) ? String(wp.id) : 'wp-' + i,
+        loadCheckins: (s, key) => { keysUsed.push(key); return []; },
+        paceSummary: () => ({ ok: false }),
+        currentWaypoint: (wps) => (wps && wps[0]) ? { id: 'wp-0', name: wps[0].name } : null,
+        isComplete: () => false,
+        recordCheckin: (l) => l,
+        saveCheckins: () => {}
+      }
+    };
+    const { sandbox } = runSandbox(globals);
+    const slot = createMockElement('div');
+    sandbox.mountWaypointCheckInWidget(slot);
+    t.assert(!slot.innerHTML.includes('No route waypoints yet'),
+      'a routeId-only draft no longer reports "no route waypoints"');
+    t.assert(slot.innerHTML.includes('Trailhead') && slot.innerHTML.includes('Saddle'),
+      'the saved route\'s real waypoints render');
+    t.assert(slot.innerHTML.includes('2500m'), 'route waypoint elevation renders');
+    t.assert(keysUsed.indexOf('r1') !== -1 && keysUsed.indexOf('default') === -1,
+      'check-ins are read (and written) under the routeId bucket, not "default"');
+    t.assert(slot.innerHTML.indexOf('data-wp-id="wp-0"') !== -1,
+      'the check-in button carries the canonical waypoint id the AT hero band resolves');
+
+    // The saved-routes localStorage key is the fallback when the panel module
+    // is not loaded (partial bootstrap / non-map hosts).
+    store.set('td_saved_routes', JSON.stringify([{
+      id: 'r2', name: 'Creek Loop',
+      waypoints: [{ name: 'Creek Start', lat: 41.0, lon: -3.0 }, { name: 'Creek End', lat: 41.2, lon: -3.2 }]
+    }]));
+    store.set('td_shell_designer_draft', JSON.stringify({ origin: 'Boulder', routeId: 'r2' }));
+    const { sandbox: sb2 } = runSandbox({
+      localStorage: globals.localStorage,
+      WaypointCheckins: globals.WaypointCheckins
+    });
+    const slot2 = createMockElement('div');
+    sb2.mountWaypointCheckInWidget(slot2);
+    t.assert(slot2.innerHTML.includes('Creek Start'),
+      'falls back to the td_saved_routes key when the saved-routes panel is absent');
+
+    // A route-less trip still shows the honest empty state (never fabricates).
+    store.delete('td_saved_routes');
+    store.set('td_shell_designer_draft', JSON.stringify({ origin: 'Boulder' }));
+    const { sandbox: sb3 } = runSandbox({ localStorage: globals.localStorage });
+    const slot3 = createMockElement('div');
+    sb3.mountWaypointCheckInWidget(slot3);
+    t.assert(slot3.innerHTML.includes('No route waypoints yet'),
+      'no route at all → the honest empty state stays');
   });
 
   const success = tester.report();
