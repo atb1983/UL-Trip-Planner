@@ -176,6 +176,10 @@ function syncFileReader(loadFn) {
     assert(t, typeof flow.km === 'number' && flow.km > 0, 'distance computed (haversine chain)');
     assert(t, typeof flow.durMin === 'number' && flow.durMin > 0, 'duration computed (walking pace)');
     t.equal(flow.ascent, 30, 'ascent summed from <ele> gains (40-10), ignoring descents (40→20)');
+    // RT-1: descent is summed from the SAME elevation pairs — the downhill half
+    // used to be discarded, so an imported route could never show a real
+    // Descent (imports carry no routeFeature geometry to fall back to).
+    t.equal(flow.descent, 20, 'RT-1: descent summed from <ele> drops (40→20)');
     t.equal(flow.activity, 'hiking', 'default activity is hiking');
     t.equal(flow.wps[0].type, 'origin', 'first waypoint marked origin');
     t.equal(flow.wps[flow.wps.length - 1].type, 'dest', 'last waypoint marked dest');
@@ -209,6 +213,9 @@ function syncFileReader(loadFn) {
     t.equal(flow.truncatedTo, 1000, 'truncatedTo records the applied cap');
     t.equal(flow.km, 4999, 'distance covers the WHOLE file, not the capped slice (F6)');
     t.equal(flow.ascent, 0, 'no elevation in the file → no fabricated ascent');
+    // RT-1: null (not 0) so the saved route keeps an honest '—' instead of
+    // claiming a flat profile it never measured.
+    t.equal(flow.descent, null, 'RT-1: no elevation in the file → descent is null, not a fake 0');
   });
 
   // F8 — the duration must follow the chosen activity's pace, not a fixed

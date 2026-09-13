@@ -1102,7 +1102,13 @@
     var ico = actDisp.icon;
     var dist = route.distance != null ? _fmtRouteDist(route.distance) : '--';
     var dur = _fmtDuration(route.duration);
-    var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '-- m';
+    var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '--';
+    // RT-1: descent is persisted with the route now, so the panel detail shows
+    // it too — matching the AT Route card, the designer route details strip and
+    // the elevation widgets. Magnitude only (no sign), like those surfaces; '--'
+    // when the route carries no elevation data at all.
+    var descent = (typeof route.descent === 'number' && isFinite(route.descent) && route.descent > 0)
+      ? _fmtRouteElev(route.descent) : '--';
     var wps = route.waypoints || [];
     var createdAt = _fmtDate(route.createdAt);
     var transport = route.transportMode || 'walk';
@@ -1139,6 +1145,7 @@
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> ' + _t('panel.savedRoutes.distance', 'Distance') + '</div><div class="sr-stat-val accent">' + dist + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> ' + _t('panel.savedRoutes.duration', 'Duration') + ' <span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> ' + _t('panel.savedRoutes.ascent', 'Ascent') + '</div><div class="sr-stat-val green">' + ascent + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> ' + _t('panel.savedRoutes.descent', 'Descent') + '</div><div class="sr-stat-val pink">' + descent + '</div></div>' +
       '</div>' +
       '<div class="sr-detail-group">' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> ' + _t('panel.savedRoutes.activity', 'Activity') + '</span><span class="sr-badge ' + act + '">' + _esc(actDisp.label) + '</span></div>' +
@@ -2234,6 +2241,11 @@
           // durMin stays minutes for the overlay cards' own display.
           duration: Math.round(f.durMin * 60),
           ascent: f.ascent || 0,
+          // RT-1: the import computes descent from the file's own elevation
+          // (<ele>/<altitude>), so the imported route shows a real Descent
+          // instead of '—' (an imported route has no routeFeature to fall back
+          // to). Null when the file carried no elevation.
+          descent: (typeof f.descent === 'number' && isFinite(f.descent)) ? Math.round(f.descent) : null,
           waypoints: f.wps,
           // F8: keep the activity's transport profile (walk/cycle) instead of
           // stamping every import as a walk.
@@ -2627,6 +2639,14 @@
       distance: routeData.distance || 0,
       duration: routeData.duration || 0,
       ascent: routeData.ascent || 0,
+      // RT-1: descent is persisted too. Three surfaces display it (AT Route
+      // card, designer route details strip, elevation widgets), and
+      // computeRouteStats can only fall back to the geometry when a 3D
+      // routeFeature exists — which a hand-drawn/keyless route never has. Null
+      // (not 0) when unknown so those surfaces can keep their honest '—'
+      // instead of claiming a flat route.
+      descent: (typeof routeData.descent === 'number' && isFinite(routeData.descent))
+        ? Math.round(routeData.descent) : null,
       waypoints: routeData.waypoints || [],
       transportMode: routeData.transportMode || 'walk',
       createdAt: routeData.createdAt || Date.now(),

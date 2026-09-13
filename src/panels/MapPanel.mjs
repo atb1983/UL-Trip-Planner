@@ -175,7 +175,7 @@
   // preference) — saving an Imperial route therefore persisted miles as km and
   // feet as metres. These fields are the persistence/export source of truth;
   // the DOM text is display only.
-  var _lastNumericStats = null;  // { distance:km, ascent:m, duration:sec } | null
+  var _lastNumericStats = null;  // { distance:km, ascent:m, descent:m, duration:sec } | null
   // Auto-fetch guard for per-waypoint elevation (user request: freshly
   // dropped waypoints should show a profile without waiting for Calculate
   // Route). _elevFetchInflight prevents duplicate concurrent requests.
@@ -2263,10 +2263,15 @@
         return {
           distance: _lastNumericStats.distance,
           ascent: _lastNumericStats.ascent,
+          // RT-1: descent is persisted with the route so the AT Route card, the
+          // designer's route details strip and the elevation widgets can show a
+          // real number instead of a permanent '—' on hand-drawn routes (there
+          // is no ORS geometry to fall back to without a key).
+          descent: (_lastNumericStats.descent == null) ? 0 : _lastNumericStats.descent,
           duration: _lastNumericStats.duration
         };
       }
-      if (!slotEl) return { distance: 0, ascent: 0, duration: 0 };
+      if (!slotEl) return { distance: 0, ascent: 0, descent: 0, duration: 0 };
       var distEl = slotEl.querySelector('#mp-stat-dist');
       var elevEl = slotEl.querySelector('#mp-stat-elev');
       var durEl = slotEl.querySelector('#mp-stat-dur');
@@ -2279,7 +2284,10 @@
       var durM = durText.match(/^(\d+)\s*m$/);
       if (durHm) duration = parseInt(durHm[1], 10) * 3600 + parseInt(durHm[2] || '0', 10) * 60;
       else if (durM) duration = parseInt(durM[1], 10) * 60;
-      return { distance: distance, ascent: ascent, duration: duration };
+      // RT-1: the DOM fallback has no descent cell to read (the stats row shows
+      // distance/ascent/duration only) — derive it from the geometry/waypoints
+      // rather than reporting 0, so an early-boot save still carries real data.
+      return { distance: distance, ascent: ascent, descent: _deriveRouteDescent(), duration: duration };
     }
 
     // Route object for the shared export dialog (js/route-exporter.mjs): the
@@ -2299,6 +2307,7 @@
         distance: stats.distance,
         duration: stats.duration,
         ascent: stats.ascent,
+        descent: stats.descent,
         routeFeature: _routeFeature || null,
         // Carry the saved record's identity/date so the PDF report and the
         // offline tile hint match the route being edited.
@@ -2906,6 +2915,10 @@
         distance: distance,
         duration: duration,
         ascent: ascent,
+        // RT-1: descent was computed by the stats renderer and then dropped on
+        // save, so every consumer that displays it (AT Route card, designer
+        // route details, elevation widgets) showed a permanent '—'.
+        descent: _deriveRouteDescent(),
         transportMode: transport,
         activity: activity,
         routeFeature: _routeFeature || null
@@ -3850,6 +3863,47 @@
     return fx(coords);
   }
 
+  // RT-1: mirror of _computeAscentFromCoords for the downhill half of the
+  // profile. Shares RouteUiHelpers.descentFromCoords with every other surface
+  // so the map stats, the saved record and the AT/designer cards agree.
+  function _computeDescentFromCoords(feature) {
+    var coords = (feature && feature.geometry && feature.geometry.coordinates) || _routeElevCoords;
+    var fx = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.descentFromCoords) || function (c) {
+      if (!c || !c.length || c.length < 2) return 0;
+      var total = 0;
+      for (var ci = 1; ci < c.length; ci++) {
+        if (c[ci].length < 3 || c[ci - 1].length < 3) continue;
+        var dp = c[ci - 1][2] - c[ci][2];
+        if (dp > 0) total += dp;
+      }
+      return Math.round(total);
+    };
+    var v = fx(coords);
+    return (typeof v === 'number' && isFinite(v) && v > 0) ? Math.round(v) : 0;
+  }
+
+  // RT-1: descent from whatever real elevation this panel has — the ORS
+  // geometry cache first (full profile), else the per-waypoint elevations the
+  // keyless Open-Meteo backfill fills in. Returns 0 when no elevation exists,
+  // never a fabricated number. Module scope on purpose: both _updateStats and
+  // the bindEvents-scoped _displayedRouteStats call it.
+  function _deriveRouteDescent() {
+    if (_routeElevCoords && _routeElevCoords.length >= 2) {
+      var fromGeo = _computeDescentFromCoords(null);
+      if (fromGeo > 0) return fromGeo;
+    }
+    var wps = _panelState.waypoints || [];
+    var total = 0;
+    for (var i = 1; i < wps.length; i++) {
+      var a = wps[i - 1], b = wps[i];
+      if (a && b && typeof a.elev === 'number' && typeof b.elev === 'number') {
+        var drop = a.elev - b.elev;
+        if (drop > 0) total += drop;
+      }
+    }
+    return total > 0 ? Math.round(total) : 0;
+  }
+
   function _updateStatsFromRoute(feature) {
     if (!_slotEl) return;
     var summary = feature.properties && feature.properties.summary;
@@ -3859,8 +3913,11 @@
     var km = kmNum.toFixed(1);
     var durStr = _fmtDuration(durSec);
     var elevGain = Math.round(summary.ascent || _computeAscentFromCoords(feature) || 0);
+    // RT-1: the ORS response carries the full 3D profile, so descent is real
+    // here — record it with the ascent instead of discarding it.
+    var elevLoss = _computeDescentFromCoords(feature);
     // F3: record the canonical numbers (km / m / sec) — what a save/export uses.
-    _lastNumericStats = { distance: kmNum, ascent: elevGain, duration: durSec };
+    _lastNumericStats = { distance: kmNum, ascent: elevGain, descent: elevLoss, duration: durSec };
     var distEl = _slotEl.querySelector('#mp-stat-dist');
     var elevEl = _slotEl.querySelector('#mp-stat-elev');
     var durEl = _slotEl.querySelector('#mp-stat-dur');
@@ -3993,8 +4050,13 @@
       var sDistNum = parseFloat(savedStats.distance) || 0;
       var sAscentNum = Math.round(parseFloat(savedStats.ascent) || 0);
       var sDurNum = Math.round(parseFloat(savedStats.duration) || 0);
+      // RT-1: a route saved before descent was persisted has no stored value —
+      // derive it from the real elevation we have rather than reporting 0, so
+      // re-saving an old route repairs the record instead of cementing the loss.
+      var sDescentNum = (typeof savedStats.descent === 'number' && isFinite(savedStats.descent))
+        ? Math.round(savedStats.descent) : _deriveRouteDescent();
       // F3: the stored route IS the canonical source here (already metric).
-      _lastNumericStats = { distance: sDistNum, ascent: sAscentNum, duration: sDurNum };
+      _lastNumericStats = { distance: sDistNum, ascent: sAscentNum, descent: sDescentNum, duration: sDurNum };
       var sDist = _fmtUnitDist(sDistNum);
       var sAscent = '+' + _fmtUnitElev(sAscentNum);
       var sDur = _fmtDuration(sDurNum);
@@ -4021,6 +4083,9 @@
     var estDurSec = Math.round((totalDist / _transportSpeedKph(_currentTransport())) * 60 * 60);
     var estDur = _fmtDuration(estDurSec);
     var elevPts = _waypointElevPts(wps);
+    // RT-1: descent is the same single pass as ascent — the elevation deltas
+    // were already being read here and the downhill half was thrown away.
+    var estDescent = 0;
     if (elevPts.length >= 2) {
       var ascent = 0;
       for (var ei = 1; ei < wps.length; ei++) {
@@ -4028,8 +4093,10 @@
         if (ea && eb && typeof ea.elev === 'number' && typeof eb.elev === 'number') {
           var gain = eb.elev - ea.elev;
           if (gain > 0) ascent += gain;
+          else if (gain < 0) estDescent += (-gain);
         }
       }
+      if (estDescent > 0) estDescent = Math.round(estDescent);
       if (ascent > 0) { estAscent = Math.round(ascent); hasRealElev = true; }
       // Walking + a real profile → gradient-adjusted duration (only when the
       // shared engine is available; never throws — fall back to flat).
@@ -4047,7 +4114,13 @@
     }
     // F3: record the estimate's canonical numbers (km / m / sec). The strings
     // below are display only and must never be parsed back into the record.
-    _lastNumericStats = { distance: totalDist, ascent: estAscent, duration: estDurSec };
+    // RT-1: descent rides along (real per-waypoint deltas, else the geometry).
+    _lastNumericStats = {
+      distance: totalDist,
+      ascent: estAscent,
+      descent: estDescent > 0 ? estDescent : _deriveRouteDescent(),
+      duration: estDurSec
+    };
     var distStr = totalDist < 1 ? (Math.round(totalDist * 1000) + ' m') : (totalDist.toFixed(0) + ' km');
     var ascentStr = (hasRealElev ? '+' : '+~') + estAscent.toLocaleString() + ' m';
     if (calcBtn) calcBtn.classList.add('has-route');

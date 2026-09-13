@@ -539,7 +539,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const route = sb.sandbox.window.SavedRoutesPanel.saveRoute({
       name: 'Test Ridge', waypoints: [{ lat: 40, lon: -3 }], distance: 12.4,
-      duration: 7200, ascent: 500, activity: 'hiking'
+      duration: 7200, ascent: 500, descent: 430, activity: 'hiking'
     });
     t.assert(route && route.id, 'returns stored route with id');
     const raw = sb.sandbox._storage['td_saved_routes'];
@@ -547,6 +547,22 @@ async function runTests() {
     const arr = JSON.parse(raw);
     t.assert(Array.isArray(arr) && arr.length === 1, 'one route stored');
     t.assert(arr[0].name === 'Test Ridge', 'route name persisted');
+    // RT-1: descent rides along with ascent — the AT Route card, the designer's
+    // route strip and the elevation widgets all read it, and it used to be
+    // dropped on save (every consumer showed a permanent '—').
+    t.assert(arr[0].descent === 430, 'RT-1: descent is persisted alongside ascent');
+  });
+
+  // RT-1: the detail card must render the persisted descent, not a hardcoded
+  // '—' — the label + value pair the AT/designer cards mirror.
+  await tester.group('RT-1: route detail card renders the persisted descent', (t) => {
+    t.assert(/panel\.savedRoutes\.descent/.test(mjsSrc)
+      && /sr-stat-val pink/.test(mjsSrc),
+      'detail card ships a Descent stat row wired to panel.savedRoutes.descent');
+    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'panel\.savedRoutes\.descent': 'Descent'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.descent': 'Descenso'/.test(i18nSrc),
+      'descent i18n key present in EN + ES');
   });
 
   await tester.group('saveRoute emits PluginEventBus data:updated', (t) => {

@@ -63,6 +63,30 @@ globalThis.tdFormatRouteDuration = function tdFormatRouteDuration(totalSec) {
   return rem ? hrs + 'h ' + rem + 'm' : hrs + 'h';
 };
 
+// RT-3: route distance (km) + elevation (metres) formatted through the
+// canonical Units module, exactly like tdFormatRouteDuration does for time.
+// The designer's route row, applied-route chip and route preview card used to
+// hardcode `.toFixed(1) + ' km'` / `+' m'`, so a user on the imperial unit
+// preference saw kilometres beside a feet-based elevation profile in the very
+// same card. Falls back to the metric literal when Units isn't loaded yet.
+globalThis.tdFormatRouteDist = function tdFormatRouteDist(km) {
+  if (typeof km !== 'number' || !isFinite(km)) return '—';
+  if (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.fmtRouteDist === 'function') {
+    try { return window.RouteUiHelpers.fmtRouteDist(km); } catch (_) { /* fall through */ }
+  }
+  return km.toFixed(1) + ' km';
+};
+
+globalThis.tdFormatRouteElev = function tdFormatRouteElev(metres) {
+  if (typeof metres !== 'number' || !isFinite(metres)) return '—';
+  if (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.fmtRouteElev === 'function') {
+    try { return window.RouteUiHelpers.fmtRouteElev(metres); } catch (_) { /* fall through */ }
+  }
+  return Math.round(metres) + ' m';
+};
+
 globalThis.tdFormatLocation = function tdFormatLocation(value, fallback) {
   if (!value) return fallback || '';
   var s = String(value).trim();

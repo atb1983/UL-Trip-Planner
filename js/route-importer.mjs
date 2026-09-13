@@ -281,6 +281,10 @@
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + kmTxt + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + durTxt + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
+        // RT-1: descent is parsed from the same <ele>/<altitude> pairs, so the
+        // review states it before the user commits the import (an em dash when
+        // the file carried no elevation at all).
+        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.descent">' + _esc(_t('panel.savedRoutes.descent', 'Descent')) + '</span><span class="sr-import-stat-val">' + ((typeof f.descent === 'number' && isFinite(f.descent)) ? _fmtRouteElev(f.descent) : '—') + '</span></div>' +
         '</div>' +
         _capNoteHtml(f) +
         activityHtml +
@@ -320,6 +324,7 @@
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + _fmtRouteDist(f.km) + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + _fmtDurationMin(f.durMin) + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
+        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.descent">' + _esc(_t('panel.savedRoutes.descent', 'Descent')) + '</span><span class="sr-import-stat-val">' + ((typeof f.descent === 'number' && isFinite(f.descent)) ? _fmtRouteElev(f.descent) : '—') + '</span></div>' +
         activityDoneHtml +
         '</div>' +
         _capNoteHtml(f) +
@@ -703,10 +708,19 @@
       // altitude — both parsers emit `.elev`; `.z` tolerated for legacy
       // records). GPX rarely carries elevation; flat estimate otherwise.
       var ascent = 0;
+      // RT-1: descent from the SAME elevation pairs. The downhill half of the
+      // profile used to be discarded, so an imported route could never show a
+      // real Descent (imported routes carry no routeFeature geometry to fall
+      // back to, unlike an ORS-routed one).
+      var descent = 0;
+      var sawElev = false;
       for (var j = 1; j < parsedWps.length; j++) {
         var z0 = parsedWps[j - 1] && (parsedWps[j - 1].z != null ? parsedWps[j - 1].z : parsedWps[j - 1].elev);
         var z1 = parsedWps[j] && (parsedWps[j].z != null ? parsedWps[j].z : parsedWps[j].elev);
-        if (z0 != null && z1 != null && z1 > z0) ascent += (z1 - z0);
+        if (z0 == null || z1 == null) continue;
+        sawElev = true;
+        if (z1 > z0) ascent += (z1 - z0);
+        else if (z1 < z0) descent += (z0 - z1);
       }
       // NOW apply the user-facing cap (the honest numbers above are kept).
       var wps = parsedWps;
@@ -721,6 +735,9 @@
       flow.wps = wps;
       flow.km = km;
       flow.ascent = ascent;
+      // RT-1: null (not 0) when the file carried no elevation at all, so the
+      // saved route keeps an honest '—' instead of claiming a flat profile.
+      flow.descent = sawElev ? Math.round(descent) : null;
       flow.activity = opts.showActivity === false ? (opts.defaultActivity || 'hiking') : _activityDefault();
       // F8: duration follows the chosen activity's pace, and the transport
       // profile is recorded so the saved route remembers how it was routed.

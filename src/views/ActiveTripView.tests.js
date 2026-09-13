@@ -10017,6 +10017,49 @@ tester.group('globalOpenActiveTripMap opens the full MapPanel with the trip rout
     'name-only stop: origin + destination mark the map immediately (2 waypoints)');
   tester.assert(geocodeNames.indexOf('Lake Camp') !== -1,
     'name-only stop is forwarded to the geocoder (LocationCoordinator.resolve) for later placement');
+
+  // (d) RT-2: the routing profile follows the TRIP's own activity when no
+  //     saved route is attached. Before, transportMode was hardcoded 'walk',
+  //     so a cycling trip's Route widget read "🚶 Foot-hiking" and the MAP
+  //     button seeded the routing panel on the foot profile. The designer
+  //     vocabulary ('cycle') must map to the route vocabulary ('cycle').
+  const win4 = makeDefaultSandboxWindow();
+  win4.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Start', originLat: 41.0, originLon: 2.0,
+    destination: 'End', destinationLat: 41.5, destinationLon: 2.5,
+    activity: 'cycle', startDate: '2026-08-09',
+  });
+  const sb4 = runOrchestratorInSandbox(win4);
+  let mountCalls4 = null;
+  sb4.window.globalRightInspector = {
+    mountPanel: function (name, opts) { mountCalls4 = opts; },
+  };
+  sb4.window.globalOpenActiveTripMap();
+  const route4 = sb4.window.globalGetActiveTripRoute();
+  tester.assert(route4.transportMode === 'cycle',
+    'RT-2: a cycling trip with no saved route routes on the cycle profile (not walk)');
+  tester.assert(mountCalls4 && mountCalls4.transportMode === 'cycle',
+    'RT-2: the MAP button forwards the derived cycle profile to the MapPanel');
+
+  // (e) RT-2: the same derivation for the route vocabulary, and a saved route
+  //     that predates the transportMode field falls back to its activity
+  //     instead of silently walking.
+  const win5 = makeDefaultSandboxWindow();
+  win5.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Base', activity: 'hiking', routeId: 'r9', startDate: '2026-08-09',
+  });
+  win5.SavedRoutesPanel = {
+    getRoutes: function () {
+      return [{ id: 'r9', name: 'Legacy Ride', activity: 'cycling',
+        waypoints: [{ name: 'A', lat: 40.1, lon: -3.1 }, { name: 'B', lat: 40.2, lon: -3.0 }] }];
+    },
+  };
+  const sb5 = runOrchestratorInSandbox(win5);
+  const route5 = sb5.window.globalGetActiveTripRoute();
+  tester.assert(route5.transportMode === 'cycle',
+    'RT-2: a saved route with no transportMode derives its profile from route.activity');
+  tester.assert(route5.routeId === 'r9' && route5.waypoints.length === 2,
+    'RT-2: the saved-route branch still resolves the route itself');
 });
 
 

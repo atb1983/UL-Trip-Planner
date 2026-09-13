@@ -121,6 +121,14 @@ var WX_THRESH = {
 // deduction is emitted and the UI shows the Route row as n/a instead of a
 // fabricated 100/100.
 var ROUTE_CAPACITY_KM_DAY = { walk: 15, hike: 18, run: 30, cycle: 60, custom: 15 };
+// Activity → ORS transport profile. Mirrors RouteUiHelpers.ACTIVITY_TRANSPORT
+// (the canonical mapping) and covers BOTH vocabularies: saved routes carry the
+// route ids (hiking/walking/running/cycling) while the designer draft carries
+// the designer ids (walk/hike/run/cycle). See atTransportForActivity.
+var AT_ACTIVITY_TRANSPORT = {
+  hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle',
+  hike: 'walk', walk: 'walk', run: 'walk', cycle: 'cycle'
+};
 var ROUTE_INTENSITY_MULT  = { low: 0.7, mod: 1, high: 1.3 };
 var ROUTE_PENALTY_FACTOR  = 15;   // score points per +100% over capacity
 var ROUTE_PENALTY_CAP     = 30;   // max route-pacing deduction
@@ -13381,13 +13389,39 @@ function _insertResolvedTripStop(name) {
 //     resolve (the map opener does this today).
 // Returns { routeId, routeName, routeFeature, transportMode, waypoints,
 //           pendingNames } — waypoints only carry coordinate stops.
+//
+// RT-2: the route algorithm profile follows the trip's own activity when no
+// saved route (or a saved route with no recorded transportMode) is present.
+// Before this, a cycling/riding trip with no associated route always came
+// back as 'walk' — the Trip Route widget advertised 🚶 Foot-hiking and the
+// MAP button seeded the routing panel on the foot profile, so a re-route
+// would be priced at walking pace. Both the saved-route ids
+// (hiking/walking/running/cycling) and the designer ids (walk/hike/run/cycle)
+// resolve through the shared RouteUiHelpers mapping (RT-2 alias entries).
+function atTransportForActivity(act) {
+  var key = (act == null) ? '' : String(act).toLowerCase();
+  try {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RH && typeof RH.transportForActivity === 'function') {
+      var mapped = RH.transportForActivity(key);
+      if (mapped) return mapped;
+    }
+  } catch (_) { /* fall through to the local table */ }
+  // Local mirror of RouteUiHelpers.ACTIVITY_TRANSPORT (kept minimal so a
+  // partial bootstrap still resolves the profile rather than walking).
+  return AT_ACTIVITY_TRANSPORT[key] || 'walk';
+}
+
 function globalGetActiveTripRoute() {
   var draft = {};
   try { draft = atReadRawTripDraft() || {}; } catch (_) { /* best-effort */ }
 
   var wps = [];
   var pendingNames = [];
-  var routeId = null, routeName = '', routeFeature = null, transportMode = 'walk';
+  var routeId = null, routeName = '', routeFeature = null;
+  // The trip's own activity is the baseline profile; a saved route's
+  // recorded transportMode overrides it below.
+  var transportMode = atTransportForActivity(draft.activity);
 
   // 1) Associated saved route wins — it carries full waypoint coordinates.
   if (draft.routeId && window.SavedRoutesPanel
@@ -13399,7 +13433,10 @@ function globalGetActiveTripRoute() {
         if (!r || r.id !== draft.routeId) continue;
         routeId = r.id;
         routeName = r.name || '';
-        transportMode = r.transportMode || 'walk';
+        // A saved route remembers how it was routed; legacy/imported routes
+        // that predate that field fall back to their activity (never a bare
+        // 'walk', which would mislabel a cycling route as foot-hiking).
+        transportMode = r.transportMode || atTransportForActivity(r.activity);
         routeFeature = r.routeFeature || null;
         wps = (Array.isArray(r.waypoints) ? r.waypoints : []).filter(function (wp) {
           return wp && typeof wp.lat === 'number' && typeof wp.lon === 'number';

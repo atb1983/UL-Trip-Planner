@@ -1648,10 +1648,17 @@ async function runTests() {
   // persistence/export source must read those numbers — never the DOM text.
   t.assert(/var _lastNumericStats = null;/.test(mpBootSrc),
     'F3: the panel tracks canonical numeric stats (_lastNumericStats)');
-  t.assert(/_lastNumericStats = \{ distance: kmNum, ascent: elevGain, duration: durSec \};/.test(mpBootSrc)
-    && /_lastNumericStats = \{ distance: totalDist, ascent: estAscent, duration: estDurSec \};/.test(mpBootSrc)
-    && /_lastNumericStats = \{ distance: sDistNum, ascent: sAscentNum, duration: sDurNum \};/.test(mpBootSrc),
-    'F3: every stats path (route feature / saved route / fresh estimate) records km·m·sec');
+  // RT-1: descent rides along on every path (it used to be computed by the
+  // stats renderer and then dropped on save, so every consumer that displays
+  // it showed a permanent '—').
+  t.assert(/_lastNumericStats = \{ distance: kmNum, ascent: elevGain, descent: elevLoss, duration: durSec \};/.test(mpBootSrc)
+    && /_lastNumericStats = \{[\s\S]{0,120}?distance: totalDist,[\s\S]{0,200}?descent: estDescent > 0 \? estDescent : _deriveRouteDescent\(\)/.test(mpBootSrc)
+    && /_lastNumericStats = \{ distance: sDistNum, ascent: sAscentNum, descent: sDescentNum, duration: sDurNum \};/.test(mpBootSrc),
+    'F3/RT-1: every stats path (route feature / saved route / fresh estimate) records km·m·sec + descent');
+  t.assert(/function _deriveRouteDescent\(\) \{[\s\S]{0,300}?_computeDescentFromCoords\(null\)/.test(mpBootSrc)
+    && /function _computeDescentFromCoords\(feature\) \{[\s\S]{0,400}?RouteUiHelpers\.descentFromCoords/.test(mpBootSrc)
+    && /descent: _deriveRouteDescent\(\)/.test(mpBootSrc),
+    'RT-1: _deriveRouteDescent reads the geometry via _computeDescentFromCoords and backs the DOM fallback');
   t.assert(/function _displayedRouteStats\(\) \{\s*\/\/[\s\S]{0,900}?if \(_lastNumericStats\) \{\s*return \{\s*distance: _lastNumericStats\.distance/.test(mpBootSrc),
     'F3: _displayedRouteStats prefers the numeric stats over parsing display strings');
   t.assert(/_lastNumericStats = null;/.test(mpBootSrc),
