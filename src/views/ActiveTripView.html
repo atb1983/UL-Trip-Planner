@@ -5034,13 +5034,23 @@
   }
 
   /* Current location band (user request): the hero's PRIMARY "where am I"
-     indicator — one full line under the title, always visible (never part of
-     the hover-reveal chip row), tappable into the check-in widget. */
+     indicator, always visible (never part of the hover-reveal chip row) and
+     tappable into the check-in widget. Sits in the hero footer's hint row
+     (user request 2026-09) — the hero-stack-only margin-top / align-self are
+     gone, .hf-hint's own align-items + gap place it. */
   .ha-current-loc {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-top: 4px;
+    /* The footer row hands this slot whatever the tool cluster + CTA leave
+       over, so the pill must be able to shrink inside it. min-width:0 lets it
+       shrink below its content and overflow:hidden clips the rest INSIDE the
+       pill — without both, the pill keeps its min-content width and spills
+       over the Gear/Journal chips at a tight row (measured 65px pill in a
+       48px slot). */
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     padding: 3px 10px 3px 8px;
     border-radius: 999px;
     border: 1px solid rgba(6, 182, 212, 0.35);
@@ -5049,9 +5059,7 @@
     font-size: 12px;
     font-weight: 800;
     line-height: 1.3;
-    max-width: 100%;
     cursor: pointer;
-    align-self: flex-start;
   }
   .ha-current-loc[hidden] { display: none; }
   .ha-current-loc:hover { background: rgba(6, 182, 212, 0.18); }
@@ -5065,6 +5073,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 42vw;
+    /* The footer row is shared with the tool cluster + the morphing CTA, so
+       keep a readable stub: without a floor the nowrap name collapses to a
+       sliver instead of ellipsizing (it reads "Ca…", never "‹"). The meta
+       below keeps its full width and is clipped last. */
+    min-width: 3ch;
   }
   .ha-current-loc-meta {
     font-size: 10px;
@@ -6585,6 +6598,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Current-location pill owns this slot while it has a live pointer (user
+     request 2026-09): the icon + guidance text step aside so the footer row
+     keeps ONE message instead of stacking a second line. atHydrateDeployBtn
+     sets the class, and withholds it while the slot is carrying blocking
+     hazard copy or the acknowledged-advisories summary — there both stay. */
+  .hf-hint.has-current-loc .hint-ico,
+  .hf-hint.has-current-loc .hint-txt { display: none; }
+  /* ...and the reverse: while the slot carries safety copy the pill stands
+     down rather than fighting the text for width. */
+  .hf-hint.has-safety-copy .ha-current-loc { display: none; }
   /* User request: the "Add notes" action inside the live-trip hint is
      highlighted and clickable — opens the Journal full panel. Inline
      button (real <button> = Enter/Space), styled as a link. */
