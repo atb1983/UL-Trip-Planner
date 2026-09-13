@@ -243,9 +243,15 @@ globalThis.tdClearForm = function tdClearForm(canvasEl) {
   // already-appended extra pill DOM nodes, so blank the container directly.
   const extraDestContainer = canvasEl.querySelector('#td-extra-dests');
   if (extraDestContainer) extraDestContainer.innerHTML = '';
-  // Drop stale per-stop name caches so a future extra stop starts unnamed.
+  // Drop stale per-stop name + coordinate caches so a future extra stop starts
+  // unnamed and unpinned. The coords are keyed by stop slot, so a leftover
+  // pair would otherwise be read as belonging to whatever stop lands in that
+  // slot next (wrong legs on the route-distance strip).
   for (var dn = 1; dn <= 5; dn++) {
-    if (state && state['destination-' + dn + 'Name']) state['destination-' + dn + 'Name'] = '';
+    if (!state) break;
+    if (state['destination-' + dn + 'Name']) state['destination-' + dn + 'Name'] = '';
+    delete state['destination-' + dn + 'Lat'];
+    delete state['destination-' + dn + 'Lon'];
   }
   if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
 

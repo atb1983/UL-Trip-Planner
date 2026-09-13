@@ -10054,6 +10054,69 @@ async function runTests() {
       'apply: middle waypoints become stops (got: ' + (st.destinations || []).join('|') + ')');
     t.assert(st.routeId === 'sr-route-1' && st.routeName === 'Sierra Grand Loop',
       'apply: route id + name recorded on state (badge/peek/draft consumers)');
+
+    // Coords are keyed by stop SLOT, the same fields the location picker
+    // writes. The middle waypoints are NAMED here, and a name carries no
+    // coords — so without this the route-distance strip resolved nothing for
+    // them, dropped the leg and reported the direct origin→destination line as
+    // the trip total (user report: "does it take waypoints into account?").
+    t.assert(st['destination-1Lat'] === 37.76 && st['destination-1Lon'] === -119.51
+      && st['destination-2Lat'] === 37.79 && st['destination-2Lon'] === -119.48,
+      'apply: middle waypoints store their own coords in the slot-keyed stop fields (got '
+        + st['destination-1Lat'] + ',' + st['destination-1Lon'] + ' / '
+        + st['destination-2Lat'] + ',' + st['destination-2Lon'] + ')');
+
+    // …and the strip therefore counts them: origin → 2 stops → end = 3 legs.
+    // A dropped middle stop collapses this to a single leg (no " +").
+    sandbox.tdRefreshRouteDistance(sb.canvas, st);
+    const distTotal = sb.canvas.querySelector('[data-bind="td-route-dist-total"]');
+    const distLegs = sb.canvas.querySelector('[data-bind="td-route-dist-legs"]');
+    const distStrip = sb.canvas.querySelector('#td-route-dist');
+    t.assert(distStrip && distStrip.hidden === false
+      && distTotal && /\d/.test(String(distTotal.textContent)),
+      'apply: the route-distance strip renders a total for the loaded route (got: '
+        + (distTotal && distTotal.textContent) + ')');
+    t.assert(distLegs && (String(distLegs.textContent).match(/\+/g) || []).length === 2,
+      'apply: the strip reports every leg (origin → 2 stops → end), got: '
+        + (distLegs && distLegs.textContent));
+
+    // Removing a stop renumbers the slot-keyed coords WITH it: stop 2's coords
+    // must never be read as stop 1's (wrong legs for the wrong places).
+    const renumberPills = [{
+      _attrs: { 'data-field': 'destination-2' },
+      _text: { textContent: '' },
+      _wp: { textContent: '' },
+      _input: { id: 'td-dest-extra-2', value: 'Half Dome Trailhead' },
+      _rem: { setAttribute() {} },
+      getAttribute() { return 'destination-2'; },
+      setAttribute() {},
+      querySelector(sel) {
+        if (sel === '.td-pill-text') return this._text;
+        if (sel === '.td-pill-wp') return this._wp;
+        if (sel === '.td-pill-remove') return this._rem;
+        if (sel === 'input[type="hidden"]') return this._input;
+        return null;
+      },
+    }];
+    const renumberCanvas = {
+      querySelector: (sel) => (sel === '#td-extra-dests' ? { querySelectorAll: () => renumberPills } : null),
+    };
+    const stBefore = sb.sandbox.window.__tripDesignerState;
+    const savedDests = stBefore.destinations.slice();
+    stBefore['destination-1Lat'] = 37.76; stBefore['destination-1Lon'] = -119.51;
+    stBefore['destination-2Lat'] = 37.79; stBefore['destination-2Lon'] = -119.48;
+    sandbox.tdRenumberExtraDestinations(renumberCanvas);
+    t.assert(stBefore.destinations.length === 1 && stBefore.destinations[0] === 'Half Dome Trailhead',
+      'renumber: the surviving stop carries its label (got: ' + JSON.stringify(stBefore.destinations) + ')');
+    t.assert(stBefore['destination-1Lat'] === 37.79 && stBefore['destination-1Lon'] === -119.48,
+      'renumber: stop 2\'s coords move to slot 1 with the stop (got '
+        + stBefore['destination-1Lat'] + ',' + stBefore['destination-1Lon'] + ')');
+    t.assert(stBefore['destination-2Lat'] === undefined && stBefore['destination-2Lon'] === undefined,
+      'renumber: the vacated slot keeps no stale coords');
+    // Restore the applied route for the assertions that follow.
+    stBefore.destinations = savedDests;
+    stBefore['destination-1Lat'] = 37.76; stBefore['destination-1Lon'] = -119.51;
+    stBefore['destination-2Lat'] = 37.79; stBefore['destination-2Lon'] = -119.48;
     const chain = sb.canvas.querySelector('#td-route-chain');
     const trigger = sb.canvas.querySelector('#td-route-open');
     const applied = sb.canvas.querySelector('#td-route-applied');
