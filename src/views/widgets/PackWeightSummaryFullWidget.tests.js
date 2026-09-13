@@ -231,6 +231,51 @@ async function runTests() {
     t.assert(slot._innerHTML === '', 'unmount empties the slot');
   });
 
+  await tester.group('Active Trip (no plan cache): falls back to the owned gear closet', (t) => {
+    // User report class: on the Active Trip the plan cache is null
+    // (window.lastApiResult = null), and this panel used to report an EMPTY
+    // pack (0.0 kg on every stat) while the Gear Weight card BESIDE it
+    // listed the closet's real numbers.
+    // The item set must mirror that card: planned list ∪ owned closet ∪
+    // ghost-packed rows.
+    const sb = buildSandbox({
+      localStorage: {
+        'td_gear_checklist': '{"Tent":true}',
+        'td_gear_closet': JSON.stringify([
+          { name: 'Tent', weight: 2000, weightType: 'carry' },
+          { name: 'Quilt', weight: 700, weightType: 'carry' },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent === '2.0 kg',
+      'carry reads the packed closet item (got "' + slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-total"]').textContent === '2.0 kg',
+      'hero total is the packed closet weight, not 0.0 kg (got "' + slot.querySelector('[data-bind="at-insp-pack-weight-total"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-sub"]').textContent === 'Under UL target',
+      'hero still evaluates the UL target against the resolved list');
+  });
+
+  await tester.group('ghost-packed rows still count for the weight breakdown', (t) => {
+    // A NOT-IN-CLOSET item packed for speed exists ONLY in the ghost map —
+    // the pack / weight surfaces inject it, so this panel must too.
+    const sb = buildSandbox({
+      localStorage: {
+        'td_gear_checklist': '{"Active Baselayer / Sun Hoody":true}',
+        'td_gear_packed_missing': JSON.stringify({ 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    // 150 g → _fmtKg rounds to one decimal (0.1 kg); the point is that the
+    // ghost row is IN the list at all (it used to render 0.0 kg).
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent === '0.1 kg',
+      'ghost-packed carry weight is included (got "' + slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent + '")');
+  });
+
   return tester.report();
 }
 

@@ -7507,6 +7507,68 @@ tester.group('Group 24-F — confirmed gear step merges the packed/unpacked coun
     'no checklist data falls back to the 0/0 merged label (got "' + gearState() + '")');
 });
 
+// ─── Group 24-G: gear step counts against the CANONICAL pack list ────────
+// The confirmed gear chip must report the same numbers as the Gear Pack
+// widget / Gear Weight card: packed = checklist entries that actually appear
+// in the canonical pack list (trip list ∪ owned closet ∪ ghosts), left = the
+// rest. A checklist carrying keys from a PREVIOUS trip must never inflate the
+// count (before this, "3 packed · 0 left" showed for a pack with one real
+// item ticked), and the end-of-day camp checklist joins the active-trip
+// teardown so a new trip starts with an unticked camp routine.
+tester.group('Group 24-G — gear step counts the canonical pack list + camp ticks join the teardown', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+
+  const stateWrites = {};
+  const makeStepMock = function () {
+    return {
+      className: '',
+      _badge: '',
+      _attrs: {},
+      classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      querySelector: function () { return null; },
+    };
+  };
+  const steps = { weather: makeStepMock(), gear: makeStepMock(), start: makeStepMock(), trail: makeStepMock(), summary: makeStepMock() };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '.ha-step.active') return null;
+      const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+      if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-state-') === 0) {
+        return { set textContent(v) { stateWrites[sel] = String(v); } };
+      }
+      if (sel.indexOf('[data-bind="rm-step-badge-') === 0) return { set textContent(v) {} };
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+  };
+  const gearState = function () { return stateWrites['[data-bind="rm-step-state-gear"]'] || ''; };
+
+  sandboxWindow.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  // 3-item closet + a checklist whose extra keys belong to a previous trip.
+  sandboxWindow.localStorage.setItem('td_gear_closet', JSON.stringify([
+    { name: 'Pack' }, { name: 'Sleep bag' }, { name: 'Shell' },
+  ]));
+  sandboxWindow.localStorage.setItem('td_gear_checklist',
+    JSON.stringify({ 'Pack': true, 'Old Tent': true, 'Old Stove': true }));
+  sandboxWindow.atHydrateStepper(canvas);
+  tester.assert(gearState() === 'Packed ✓ · 1 packed · 2 left',
+    'stale checklist keys do not inflate the count: "Packed ✓ · 1 packed · 2 left" (got "' + gearState() + '")');
+
+  // The end-of-day camp checklist rides the active-trip teardown (a new trip
+  // starts with an unticked camp routine, like the pack checklist).
+  tester.assert(Array.isArray(sandboxWindow.AT_ACTIVE_TRIP_KEYS)
+    && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf('td_camp_checklist') !== -1,
+    'td_camp_checklist is part of AT_ACTIVE_TRIP_KEYS');
+  sandboxWindow.localStorage.setItem('td_camp_checklist', JSON.stringify({ pitch: true, cook: true }));
+  sandboxWindow.atClearActiveTripState();
+  tester.assert(sandboxWindow.localStorage.getItem('td_camp_checklist') === null,
+    'atClearActiveTripState clears the camp checklist ticks');
+});
+
 // ─── Group 26: atHydratePitchesCard → atDerivePitches (current API) ──────────
 tester.group('Group 26 — atDerivePitches ranks by elevation target (8)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();

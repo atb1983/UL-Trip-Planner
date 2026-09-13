@@ -2414,6 +2414,16 @@ async function runTests() {
       'RailMounts.mjs must NOT contain `import ...;` statements (GAS include-pipeline GOTCHA)');
     t.assert(/globalShellRegistry\.register\(['"]rail['"]/.test(railMountsSrc),
       'RailMounts.mjs auto-registers itself with `globalShellRegistry.register(\'rail\', ...)` at module init');
+    // Gear Pack rail status (Packed / Partial / Not packed) must tally the
+    // same list the Gear Pack + Gear Weight widgets do. On the Active Trip
+    // the plan cache is null, so the reader has to fall back to the OWNED
+    // CLOSET; counting raw `td_gear_checklist` keys instead reported a
+    // previous trip's pack as this trip's state.
+    t.assert(/function _readGearPackRailStatus/.test(railMountsSrc)
+      && /td_gear_closet/.test(railMountsSrc),
+      'RailMounts gear status falls back to the owned gear closet when no plan list is in memory');
+    t.assert(!/atGearPackedRatio/.test(railMountsSrc),
+      'RailMounts no longer probes window.atGearPackedRatio (never exported by ActiveTripView — dead guard)');
   });
 
   // ─── 22. RailMounts: keyboard nav + legacy tab fallback — P1.3 closeout ────

@@ -61,6 +61,9 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         window.localStorage.removeItem('td_gear_checklist');
         window.localStorage.removeItem('td_gear_used_state');
         window.localStorage.removeItem('gear_checklist_state');
+        // End-of-day camp routine ticks ride the same rule: a new trip starts
+        // with the routine unticked (js/camp-checklist.mjs).
+        window.localStorage.removeItem('td_camp_checklist');
       } catch (_) {}
     }
     // Persist the trip so ActiveTripView can render it — the active-trip
