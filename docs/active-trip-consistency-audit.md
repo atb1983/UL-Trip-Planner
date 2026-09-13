@@ -696,6 +696,34 @@ still mirrors the same value, but it is hover-revealed — so on a **wide deskto
 there is now no always-visible "where am I" in the hero itself; it lives in the footer row instead.
 That is the direct consequence of the requested placement, not an oversight.
 
+### The live-trip hint's "Add notes" button is gone (2026-09-13)
+
+User report: the `#at-hint-open-journal` button rendered as a blank affordance in the footer.
+
+It was spliced into the hint sentence by substring substitution —
+`_atT('at.hint.active', …).replace(_atT('at.hint.addNotes', …), '<button …>')` — which only matches
+when the translated sentence contains the translated label **verbatim**. The Spanish pair never
+matched (`'Tu viaje está activo. Añade notas cuando quieras…'` does not contain `'Añadir notas'`), so
+ES users silently got no button at all, and every other copy edit would have broken EN the same way.
+
+The row compounds it: `.has-current-loc` hides `.hint-txt` outright whenever the current-location
+pill owns the slot, and the button lived *inside* that span — the exact state a live trip with a
+route is in.
+
+**Fix — removed, not patched.** The `state === 'active'` branch is deleted (the hint falls through to
+`hintTarget.textContent = hintText` like every other state), along with the `.hint-link` button CSS
+(hover + focus-visible) and the now-orphaned `at.hint.addNotes` key in both locales. The guidance
+sentence is unchanged — it still tells the user to add notes anytime — and the journal remains
+reachable from the hero tool cluster. The `state === 'complete'` branch still precedes the
+acknowledged-warnings branch, so the wrap copy keeps winning when both apply.
+
+**Verification.** `ActiveTripView.tests.js` **1796 passed · 0 failed** (`Group 24-D5b` rewritten:
+plain text with the Journal plugin on *and* off, plus source guards that the `.hint-link` CSS and the
+`at.hint.addNotes` key stay gone — re-adding the key fails that guard, proven). Full `npm test`
+failing set unchanged from the baseline; eslint clean; `audit-i18n-dict-parse` clean after
+`sync-esm-mirrors`; `vite build` clean with `hint-link` and `at.hint.addNotes` both absent from
+`public/index.html` and `public/js/i18n-dict.mjs` (−2 KB on the AT chunk).
+
 ## The Wrap roadmap node names the finish line (2026-09-13)
 
 User request: the last roadmap node — `#rm-step-summary` (label "Wrap") — should indicate the

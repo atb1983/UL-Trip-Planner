@@ -6319,9 +6319,7 @@
     min-width: 0;
     line-height: 1.4;
     /* User request: keep the step hint on ONE line next to the CTA. When
-       the row is too tight the text ellipsizes instead of wrapping — the
-       interactive "Add notes" button sits mid-text and stays visible +
-       clickable even when the tail is clipped. */
+       the row is too tight the text ellipsizes instead of wrapping. */
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6336,35 +6334,6 @@
   /* ...and the reverse: while the slot carries safety copy the pill stands
      down rather than fighting the text for width. */
   .hf-hint.has-safety-copy .ha-current-loc { display: none; }
-  /* User request: the "Add notes" action inside the live-trip hint is
-     highlighted and clickable — opens the Journal full panel. Inline
-     button (real <button> = Enter/Space), styled as a link. */
-  .hf-hint .hint-link {
-    display: inline;
-    margin: 0;
-    padding: 0;
-    border: none;
-    background: none;
-    font: inherit;
-    font-weight: 800;
-    color: var(--accent, #06b6d4);
-    text-decoration: underline;
-    text-decoration-color: rgba(6, 182, 212, 0.45);
-    text-underline-offset: 2px;
-    cursor: pointer;
-    /* Long acknowledged-warnings summary must stay on ONE line next to
-       the CTA (same constraint as the surrounding hint text). */
-    white-space: nowrap;
-  }
-  .hf-hint .hint-link:hover {
-    color: #67e8f9;
-    text-decoration-color: rgba(103, 232, 249, 0.8);
-  }
-  .hf-hint .hint-link:focus-visible {
-    outline: 2px solid var(--accent, #06b6d4);
-    outline-offset: 2px;
-    border-radius: 3px;
-  }
   /* Acknowledged-warnings summary (user request): the footer hint carries
      the acknowledged advisory counts ("Acknowledged 🚩 1 HIGH · ⚠️ 3 MED …")
      as an app-styled pill — same button chrome family as the Review

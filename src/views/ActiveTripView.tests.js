@@ -6226,12 +6226,15 @@ tester.group('Group 24-D5c — weather update re-hydrates the deploy footer (no 
     'confirmed + advisory → re-hydration shows the acknowledged summary (got "' + inst2.state.hint + '")');
 });
 
-tester.group('Group 24-D5b — live-trip hint: "Add notes" button only with the Journal plugin on', function () {
-  // User request: with the Journal plugin disabled there is no notes
-  // surface, so the live-trip hint must NOT inject the #at-hint-open-journal
-  // button — it falls back to the plain-text hint. With the plugin on the
-  // button renders (real DOM textContent can't be observed here, so the
-  // mock captures the raw innerHTML string).
+tester.group('Group 24-D5b — live-trip hint is plain text (no Add notes button)', function () {
+  // User report: the live-trip hint's inline "Add notes" button rendered as an
+  // empty affordance. Retired: the hint spliced the button into the sentence
+  // with String.replace(label), which only matched when the translated
+  // sentence contained the translated label verbatim (the Spanish copy does
+  // not), and the row hides .hint-txt whenever the current-location pill owns
+  // the slot. The hint is now textContent in every state, so this group pins
+  // the absence of the button, of its CSS, and of its dict key. (The mock
+  // captures the raw innerHTML/textContent string.)
   function runLiveHint(customWindow) {
     const win = customWindow || makeDefaultSandboxWindow();
     const sandbox = runOrchestratorInSandbox(win);
@@ -6274,21 +6277,30 @@ tester.group('Group 24-D5b — live-trip hint: "Add notes" button only with the 
     return { hint: hintBinds.hint, ico: hintBinds.ico };
   }
 
-  // Journal plugin ON (default): the button is injected.
+  // Journal plugin ON (default): plain text, no button.
   let h = runLiveHint();
-  tester.assert(/<button/.test(h.hint || '') && h.hint.indexOf('at-hint-open-journal') !== -1,
-    'journal on → live hint injects the Add notes button (got "' + h.hint + '")');
-  tester.assert(/Add notes/.test(h.hint || ''), 'button label present');
+  tester.assert(h.hint && h.hint.indexOf('txt:') === 0,
+    'journal on → live hint written via textContent (got "' + h.hint + '")');
+  tester.assert(h.hint && h.hint.indexOf('<button') === -1 && h.hint.indexOf('at-hint-open-journal') === -1,
+    'journal on → no Add notes button spliced into the hint (got "' + h.hint + '")');
+  tester.assert(h.hint === 'txt:Your trip is live. Add notes anytime, then finish when you are done.',
+    'live hint keeps the guidance copy');
 
-  // Journal plugin OFF: plain text hint, no button markup.
+  // The Journal plugin state must not change the hint markup either.
   const noJournalWin = makeDefaultSandboxWindow();
   noJournalWin.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
   h = runLiveHint(noJournalWin);
-  tester.assert(h.hint && h.hint.indexOf('txt:') === 0, 'journal off → hint written via textContent');
-  tester.assert(h.hint && h.hint.indexOf('<button') === -1 && h.hint.indexOf('at-hint-open-journal') === -1,
-    'journal off → NO Add notes button in the hint (got "' + h.hint + '")');
-  tester.assert(h.hint === 'txt:Your trip is live. Add notes anytime, then finish when you are done.',
-    'journal off → hint keeps the plain text copy');
+  tester.assert(h.hint && h.hint.indexOf('txt:') === 0 && h.hint.indexOf('<button') === -1,
+    'journal off → still plain text, no button (got "' + h.hint + '")');
+
+  // The retired affordance must not creep back: no .hint-link chrome left in
+  // the canvas stylesheet and no at.hint.addNotes key for a button to use.
+  const atHtmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+  tester.assert(atHtmlSrc.indexOf('.hint-link') === -1,
+    'the dead .hint-link button CSS is gone');
+  tester.assert(dictSrc.indexOf("'at.hint.addNotes'") === -1,
+    'the orphaned at.hint.addNotes dict key is gone too');
 });
 
 tester.group('Group 24-D8 — Review Warnings button severity (MED-only yellow, HIGH hidden)', function () {
