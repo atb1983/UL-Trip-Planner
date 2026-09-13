@@ -1698,7 +1698,7 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   tester.assertEq(canvasMid._binds['at-hero-current-loc-next'].textContent, 'next: Camp', 'band shows the next leg');
   tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
 
-  // Complete: every waypoint checked in → the band says so, no next leg.
+  // Complete: every waypoint checked in → the band hides (asserted below).
   sw.WaypointCheckins.loadCheckins = function () {
     return [{ wpId: 'a' }, { wpId: 'b' }, { wpId: 'c' }];
   };
@@ -1708,14 +1708,134 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
     routeId: 'r1',
     waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
   });
-  tester.assertEq(canvasDone._binds['at-hero-current-loc-name'].textContent, 'Trip complete', 'band marks a completed trip');
-  tester.assert(canvasDone._binds['at-hero-current-loc-next'].hidden === true, 'completed trip shows no next leg');
+  tester.assert(canvasDone._binds['at-hero-current-loc-name'] === undefined,
+    'a completed trip writes no band content');
 
   // No route geometry → nothing honest to point at; the band stays hidden.
   const bandNone = makeBand();
   const canvasNone = makeCanvas(bandNone);
   w.atHydrateCurrentLoc(canvasNone, { routeId: 'r1', waypoints: [] });
   tester.assert(bandNone.hidden === true, 'band hidden without route waypoints');
+
+  // Every waypoint checked in → the band hides rather than rendering a
+  // "Trip complete · n/n" state of its own (user request 2026-09: the band
+  // now lives in the hero footer, which atHydrateWrapHub hides entirely once
+  // the trip is complete, so that state could never be seen).
+  tester.assert(bandDone.hidden === true, 'band hidden once every waypoint is checked in');
+});
+
+// ─── Group 4-C4: the location pill shares the footer's hint slot ──────────
+// User request 2026-09: the current-location band moved out of the title stack
+// and into #at-footer-hint. It takes the slot — the guidance icon + text step
+// aside via .hf-hint.has-current-loc — only while it has a live pointer AND the
+// slot carries nothing more than guidance. The blocking hazard gate and the
+// acknowledged-advisories summary keep the slot, because those are the messages
+// the user has to act on; there the band rides beside them.
+
+tester.group('Group 4-C4 — the location pill shares the footer hint slot', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const tpl = sandbox.window.AT_HERO_TEMPLATE || '';
+  const rowAt = tpl.indexOf('id="at-footer-hint"');
+  const bandAt = tpl.indexOf('id="at-hero-current-loc"');
+  tester.assert(rowAt !== -1 && bandAt !== -1 && bandAt > rowAt,
+    'the location band markup sits inside #at-footer-hint, not the title stack');
+
+  function makeStub() {
+    return {
+      style: {}, hidden: false, _attrs: {}, textContent: '', innerHTML: '',
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; }, toggle: function () {} },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      removeAttribute: function (k) { delete this._attrs[k]; },
+      querySelector: function () { return null; },
+      addEventListener: function () {},
+    };
+  }
+
+  function run(bandHidden, opts) {
+    opts = opts || {};
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
+      opts.confirmState || { weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+    sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00',
+      intensity: opts.intensity || 'low',
+    }));
+    const toggles = {};
+    const row = makeStub();
+    row.classList.toggle = function (name, on) { toggles[name] = !!on; };
+    // The deploy hydrator reaches into the row for the hint-text bind and, on a
+    // live trip, for the inline "Add notes" button it just wrote via innerHTML.
+    row.querySelector = function () { return makeStub(); };
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-footer-hint') return row;
+        if (sel === '#at-hero-current-loc') return { hidden: bandHidden };
+        return makeStub();
+      },
+    };
+    sandbox.window.atHydrateDeployBtn(canvas);
+    return toggles;
+  }
+
+  // Live trip with a live pointer → the pill owns the slot.
+  let t = run(false);
+  tester.assert(t['has-current-loc'] === true,
+    'a live pointer hands the hint slot to the location pill');
+  tester.assert(t['has-safety-copy'] === false,
+    'plain guidance → no safety-copy mode');
+  // No pointer (no route geometry, or every waypoint checked in) → the
+  // guidance icon + text keep the slot.
+  t = run(true);
+  tester.assert(t['has-current-loc'] === false && t['has-safety-copy'] === false,
+    'without a pointer the hint keeps its icon + guidance text');
+  // Confirmed advisories: the slot carries the acknowledged summary — the only
+  // way back to the issues dialog — so the pill stands down and the text stays.
+  t = run(false, {
+    intensity: 'mod',
+    confirmState: { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
+  });
+  tester.assert(t['has-current-loc'] === false,
+    'the acknowledged-advisories summary keeps the slot');
+  tester.assert(t['has-safety-copy'] === true,
+    'and the pill stands down so the summary has the width');
+
+  // Hiding the band releases the slot too: otherwise a class left over from an
+  // earlier tick would hide the guidance text as well, and the footer row would
+  // render empty.
+  const releasedRow = { classList: { remove: function (c) { releasedRow._removed.push(c); } }, _removed: [] };
+  const releaseCanvas = { querySelector: function (sel) { return sel === '#at-footer-hint' ? releasedRow : null; } };
+  const releaseBand = { hidden: false, querySelector: function () { return null; } };
+  const releaseBinds = {};
+  const releaseFullCanvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-hero-current-loc') return releaseBand;
+      if (sel === '#at-footer-hint') return releasedRow;
+      const m = sel && sel.match(/data-bind="(at-hero-current-loc-[a-z]+)"/);
+      if (m) { if (!releaseBinds[m[1]]) releaseBinds[m[1]] = { textContent: '', hidden: false }; return releaseBinds[m[1]]; }
+      return releaseCanvas.querySelector(sel);
+    },
+  };
+  sandboxWindow.WaypointCheckins = {
+    loadCheckins: function () { return []; },
+    currentWaypoint: function () { return null; },
+    isComplete: function () { return false; },
+  };
+  sandbox.window.atHydrateCurrentLoc(releaseFullCanvas, { routeId: 'r1', waypoints: [{ id: 'a', name: 'Start' }] });
+  tester.assert(releasedRow._removed.indexOf('has-current-loc') !== -1,
+    'hiding the band releases the pill mode of the shared footer hint slot');
+  tester.assert(releasedRow._removed.indexOf('has-safety-copy') !== -1,
+    'hiding the band also clears the safety-copy mode');
+
+  // The rule the pill depends on must exist in the source stylesheet, and it
+  // must hide BOTH the icon and the text — the icon alone would leave a
+  // dangling 👉 next to the pill.
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.hf-hint\.has-current-loc \.hint-ico,\s*\r?\n\s*\.hf-hint\.has-current-loc \.hint-txt\s*\{\s*display:\s*none/.test(cssSrc),
+    '.hf-hint.has-current-loc hides the guidance icon and the text');
+  tester.assert(/\.hf-hint\.has-safety-copy \.ha-current-loc\s*\{\s*display:\s*none/.test(cssSrc),
+    '.hf-hint.has-safety-copy stands the pill down');
 });
 
 // ─── Group 4-C3: the trip route is resolved by ONE shared rule ────────────

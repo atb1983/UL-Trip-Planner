@@ -564,3 +564,78 @@ commit ("up to 320px"); the gate is back to its single pre-existing `RailMounts.
 `.freebuff-tmp-dbg2.mjs` and `.freebuff-tmp-dbg3.mjs` are **tracked scratch harnesses** (committed in
 `f56afdbf`, both `ScoreFullWidget` debug rigs). They are scanned by `audit:parse5-fragile` and are
 debris in the committed tree; deleting them is a one-command cleanup left for the owner to approve.
+
+---
+
+## The current-location band moved into the hero footer (2026-09-13)
+
+User request: integrate `#at-hero-current-loc` into `#at-hero-footer`, at `#at-footer-hint`.
+
+### One slot, one message, two exclusive modes
+
+The band is now the first child of `#at-footer-hint`, sharing the row with the step-hint icon and
+text. `atHydrateDeployBtn` sets exactly one of two modes on the row, and CSS (not JS) decides what
+that hides:
+
+| Mode | Set when | Effect |
+|---|---|---|
+| `has-current-loc` | the band has a live pointer **and** the slot holds plain guidance | icon + `.hint-txt` step aside; the pill owns the row |
+| `has-safety-copy` | the slot holds the blocking hazard gate **or** the acknowledged-advisories summary | the pill stands down (`display:none`); the guidance copy keeps the row |
+
+They are exclusive because of **width**, not taste. Measured in the real stylesheet at a 700 px hero
+(a 1280 px viewport minus rail and inspector): the slot gets 48 px while the tool cluster + the
+morphing CTA take the rest, and the hint text is *already* ellipsizing down to "Re…" today. Adding a
+second shrinking item there collapses both, so the safety copy — the message the user has to act on —
+wins the slot outright.
+
+The band's **availability** stays owned by `atHydrateCurrentLoc` (route geometry + check-in state);
+`atHydrateDeployBtn` reads that state rather than recomputing it. `atReleaseFooterHintSlot` clears
+both modes whenever the band hides, so a mode left over from an earlier tick can never hide the
+guidance text *and* the band, leaving an empty row.
+
+### The complete-trip state is gone with it
+
+`atHydrateWrapHub` hides `#at-hero-footer` entirely when `state === 'complete'`, so the band's
+"Trip complete · n/n" branch could never be seen from inside the footer. It is removed:
+`atHydrateCurrentLoc` now hides the band when `!info.current || info.complete`. The dead `.is-complete`
+class it used to toggle had no CSS anywhere and went with it. `Group 4-C2` now asserts the band stays
+hidden for a fully checked-in trip.
+
+### Width behaviour, measured rather than assumed
+
+| Case | Result |
+|---|---|
+| Narrow (360 px, app's own wrap rules) | `.hf-hint` takes a full line (275 px) and the pill renders whole — `📍 Carrión 1/4` |
+| Desktop row, ~700 px hero | slot 48 px; pill shrinks to 48 px with **0 px spill** onto the tool chips and clips inside its own rounded box |
+
+Two rules make that degradation clean rather than broken: `.ha-current-loc` gets `min-width:0` +
+`overflow:hidden` (without them the pill held its 65 px min-content and overlapped the Gear/Journal
+chips), and `.ha-current-loc-name` gets `min-width:3ch` so it ellipsizes to a readable stub instead of
+collapsing to a sliver.
+
+### Verification
+
+```bash
+node src/views/ActiveTripView.tests.js   # 1743 passed · 0 failed (was 1733)
+npx eslint src/views/ActiveTripView.mjs src/views/ActiveTripView.tests.js
+npm run audit:html-orphans && npm run check:html-scripts
+npm run audit:console && npm run audit:uikit && npm run audit:dashboard-ux
+node scripts/check-parse5-fragile.mjs     # back to its single pre-existing RailMounts hit
+npx vite build                            # include pipeline still parses the edited HTML
+```
+
+New `Group 4-C4` covers: the band markup sits inside `#at-footer-hint`; a live pointer hands the slot
+to the pill; no pointer leaves the icon + text; the acknowledged summary keeps the slot and sets
+`has-safety-copy`; hiding the band clears both modes; and both CSS rules exist. It renders the real
+`atHydrateDeployBtn` against a stub canvas, so the mode logic is exercised, not string-matched.
+
+The layout itself was checked by extracting the real `ActiveTripView.html` stylesheets and the real
+footer markup into a temporary page and measuring the DOM (slot widths, pill spill, computed
+`display`); that harness was deleted afterwards.
+
+### Also worth knowing
+
+The hero no longer shows the band under the title. The row-2 location chip (`atSyncCurrentLocChip`)
+still mirrors the same value, but it is hover-revealed — so on a **wide desktop with no route loaded**
+there is now no always-visible "where am I" in the hero itself; it lives in the footer row instead.
+That is the direct consequence of the requested placement, not an oversight.

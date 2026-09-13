@@ -797,19 +797,6 @@ var AT_HERO_TEMPLATE = `
            <span data-bind="at-outbox-pill-label">Pending upload</span>
          </div>
        </div>
-       <!-- Current location band (user request): where the trip is RIGHT
-            NOW — the check-in pointer (first waypoint with no check-in),
-            not the planned start. Deliberately prominent: its own line
-            under the title, never hover-hidden like the small chip row,
-            and tappable into the check-in widget. Hidden when the trip has
-            no route waypoints (nothing honest to point at). -->
-       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
-            aria-label="Current location — open waypoint check-in">
-         <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
-         <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
-         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
-         <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
-       </div>
        <!-- One-line description: shown when draft.desc / draft.description is set. -->
        <div class="ha-desc" id="at-hero-desc" hidden>
          <span data-bind="at-hero-desc">Trip description</span>
@@ -1166,6 +1153,22 @@ var AT_HERO_TEMPLATE = `
        VIEW SUMMARY → EXPEDITION COMPLETED ✓). -->
   <div class="hero-footer" id="at-hero-footer">
     <div class="hf-hint" id="at-footer-hint">
+      <!-- Current location band (user request 2026-09): where the trip is
+           RIGHT NOW — the check-in pointer (first waypoint with no check-in),
+           not the planned start. Lives in the footer's status row and SHARES
+           the hint slot: atHydrateDeployBtn sets exactly one mode on the row —
+           .has-current-loc (icon + guidance text step aside for the pill) or
+           .has-safety-copy (the blocking hazard gate / acknowledged-advisories
+           summary keeps the row and the pill stands down). Tappable into the
+           check-in widget. Hidden when the trip has no route waypoints or
+           every waypoint is checked in. -->
+      <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
+           aria-label="Current location — open waypoint check-in">
+        <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
+        <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
+        <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
+        <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
+      </div>
       <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
        <span class="hint-txt" data-bind="at-footer-hint">Review conditions, hazards, and the forecast before starting.</span>
       <!-- Warning action (user request): shown only while unconfirmed weather
@@ -7152,6 +7155,26 @@ function atHydrateDeployBtn(canvas) {
         hintTarget.textContent = hintText;
       }
     }
+    // The location pill shares this row (user request 2026-09). Exactly one
+    // message owns the slot, so the two mode classes are exclusive:
+    //   has-current-loc  → the pill has a live pointer and the slot is plain
+    //                      guidance → the icon + text step aside for it.
+    //   has-safety-copy  → the slot carries the blocking hazard gate or the
+    //                      acknowledged-advisories summary → the guidance stays
+    //                      and the pill stands down (CSS hides it, not JS).
+    // They are exclusive because of width: at roughly 700px of hero — a laptop
+    // viewport minus the rail and inspector — the guidance text is already
+    // ellipsizing today, and a second shrinking item collapses it to nothing.
+    // The band's own availability is owned by atHydrateCurrentLoc, which runs
+    // earlier in the tick; this reads it rather than recomputing it.
+    var hintRow = canvas.querySelector('#at-footer-hint');
+    if (hintRow && hintRow.classList && typeof hintRow.classList.toggle === 'function') {
+      var locBandEl = canvas.querySelector('#at-hero-current-loc');
+      var bandLive = !!(locBandEl && locBandEl.hidden === false);
+      var slotIsGuidanceOnly = !redPending && !(wxConfirmed && ackSummary && !gearHintActive);
+      hintRow.classList.toggle('has-current-loc', bandLive && slotIsGuidanceOnly);
+      hintRow.classList.toggle('has-safety-copy', bandLive && !slotIsGuidanceOnly);
+    }
   }
   if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : (gearHintActive ? '🎒' : ((wxConfirmed && ackSummary) ? '✅' : '👉')));
   var warnBtn = canvas.querySelector('#at-footer-warn-btn');
@@ -10029,36 +10052,47 @@ function atSyncCurrentLocChip(canvas, draft) {
   } catch (_) { /* chip row may be a stub — cosmetic only */ }
 }
 
-// Hydrate the hero's CURRENT-location band (user request: the location is the
-// primary "where am I" fact and must not hide behind a hover-revealed mini
-// chip). Shows the check-in pointer + progress + the next leg; the band is
-// hidden entirely when the trip carries no route waypoints.
+// Hiding the band always releases the footer's shared hint slot. Without this
+// a stale .hf-hint.has-current-loc (set on an earlier tick) could hide BOTH the
+// guidance text and the now-hidden band, leaving an empty footer row.
+function atReleaseFooterHintSlot(canvas) {
+  try {
+    var row = canvas.querySelector('#at-footer-hint');
+    if (row && row.classList && typeof row.classList.remove === 'function') {
+      row.classList.remove('has-current-loc');
+      row.classList.remove('has-safety-copy');
+    }
+  } catch (_) { /* chrome stub — cosmetic only */ }
+}
+
+// Hydrate the hero footer's CURRENT-location band (user request 2026-09: it
+// moved out of the title stack and into the footer's hint slot). Shows the
+// check-in pointer + progress + the next leg. Hidden with no route waypoints
+// AND once every waypoint is checked in — a finished trip has nothing left to
+// point at, and atHydrateWrapHub hides the whole footer then, so the band no
+// longer renders a "Trip complete · n/n" state of its own.
 function atHydrateCurrentLoc(canvas, draft) {
   if (!canvas || !draft) return;
   var box = canvas.querySelector('#at-hero-current-loc');
   if (!box) return;
   var info = atCurrentLocation(draft);
-  if (!info || (!info.current && !info.complete)) { box.hidden = true; return; }
+  if (!info || !info.current || info.complete) {
+    box.hidden = true;
+    atReleaseFooterHintSlot(canvas);
+    return;
+  }
   var nameEl = canvas.querySelector('[data-bind="at-hero-current-loc-name"]');
   var metaEl = canvas.querySelector('[data-bind="at-hero-current-loc-meta"]');
   var nextEl = canvas.querySelector('[data-bind="at-hero-current-loc-next"]');
-  if (info.complete) {
-    if (nameEl) nameEl.textContent = _atT('hero.currentLoc.complete', 'Trip complete');
-    if (metaEl) metaEl.textContent = info.total + '/' + info.total;
-    if (nextEl) { nextEl.hidden = true; nextEl.textContent = ''; }
-    if (box.classList && box.classList.add) box.classList.add('is-complete');
-  } else {
-    if (nameEl) nameEl.textContent = info.current.name;
-    if (metaEl) metaEl.textContent = (info.current.index + 1) + '/' + info.total;
-    var wps = info.waypoints;
-    var nxt = (info.current.index + 1 < wps.length) ? wps[info.current.index + 1] : null;
-    if (nextEl) {
-      if (nxt && nxt.name) {
-        nextEl.textContent = _atT('hero.currentLoc.next', 'next: {name}').replace('{name}', String(nxt.name));
-        nextEl.hidden = false;
-      } else { nextEl.hidden = true; nextEl.textContent = ''; }
-    }
-    if (box.classList && box.classList.remove) box.classList.remove('is-complete');
+  if (nameEl) nameEl.textContent = info.current.name;
+  if (metaEl) metaEl.textContent = (info.current.index + 1) + '/' + info.total;
+  var wps = info.waypoints;
+  var nxt = (info.current.index + 1 < wps.length) ? wps[info.current.index + 1] : null;
+  if (nextEl) {
+    if (nxt && nxt.name) {
+      nextEl.textContent = _atT('hero.currentLoc.next', 'next: {name}').replace('{name}', String(nxt.name));
+      nextEl.hidden = false;
+    } else { nextEl.hidden = true; nextEl.textContent = ''; }
   }
   box.hidden = false;
   // Tap / Enter / Space → open the check-in widget (the action; this band is
