@@ -47,6 +47,12 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PackWeightSummaryFullWidget.mjs'), 'utf8');
+// Canonical pack-weight aggregation service (GearLogicCore) — injected as REAL
+// source, the same way the widget finds it on window.GearLogicCore in the
+// shell (module block, loaded before any widget mounts). The widget's inline
+// copy of the counting rule was removed (audit O4), so the harness must
+// exercise the service the app actually runs.
+const gearLogicSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -121,6 +127,7 @@ function buildSandbox(opts) {
   if (opts.totalList) win.lastApiResult = { totalList: opts.totalList };
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
+  vm.runInContext(stripEsm(gearLogicSrc), sb);
   return { sandbox: sb };
 }
 
@@ -145,6 +152,21 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('pwf-scale') !== -1, 'renders the UL-target scale bar (pwf-scale)');
     t.assert(slot._innerHTML.indexOf('pwf-target') !== -1, 'renders the UL target row (pwf-target)');
     t.assert(slot._innerHTML.indexOf('pwf-tip') !== -1, 'renders the tip chip (pwf-tip)');
+    // Audit O2: this card's number is the TOTAL packed-weight target, while the
+    // Gear Weight side card's hero compares the 4.5 kg BASE pack target. Both
+    // used to be labelled a bare "UL target" with different numbers, so a user
+    // could read two contradictory verdicts. Each surface must now name the
+    // quantity it measures.
+    t.assert(slot._innerHTML.indexOf('UL total target') !== -1,
+      'the target row names the measured quantity (UL total target)');
+    t.assert(slot._innerHTML.indexOf('UL target 5.0 kg') === -1
+      && !/>\s*UL target\s*</.test(slot._innerHTML),
+      'no bare "UL target" label remains on this card (would collide with the 4.5 kg base target)');
+    t.assert(/UL_TARGET_GRAMS/.test(mjsSrc),
+      'the target number is read from GearLogicCore.UL_TARGET_GRAMS (one home per target)');
+    t.assert(/window\.GearLogicCore\.computePackWeightSummary\(items, packed\)/.test(mjsSrc)
+      && !/else \(function \(\) \{/.test(mjsSrc),
+      'the inline copy of the counting rule is gone (service is the only implementation)');
     // All legacy data-bind keys preserved (AT inspector template relies on them).
     for (const key of ['at-insp-pack-weight-total', 'at-insp-pack-weight-badge', 'at-insp-pack-weight-sub',
       'at-insp-pack-carry', 'at-insp-pack-worn', 'at-insp-pack-cons', 'at-insp-pack-base', 'at-insp-pack-target']) {

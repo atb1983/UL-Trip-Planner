@@ -16,8 +16,14 @@ const vm = require('vm');
 // in place of the import — same pattern as the GearPack test harnesses.
 const scenarioSource = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
+// The widget's gear writes go through GearPackCore's canonical seam
+// (_writeChecklist): inline the real module source (minus its export line) in
+// place of the import, the same way the scenario service is inlined below.
+const gearCoreSource = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8')
+  .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const source = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8')
   .replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/m, scenarioSource + '\n')
+  .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/GearPackCore\.mjs'\s*;?\s*/m, gearCoreSource + '\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
   localStorage: { getItem: () => null },

@@ -16,6 +16,12 @@
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
   import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 
+  // Canonical gear-checklist write seam: persists, invalidates a confirmed
+  // gear pack, re-hydrates the Active Trip chrome and announces
+  // td:gear-closet-changed. Packing a derived Water/Food/Electrolyte row is a
+  // real pack mutation, so it must invalidate like every other one.
+  import { _writeChecklist } from '/js/widgets/GearPackCore.mjs';
+
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
     // they don't sit flush against the slot edge. The header's own padding
@@ -367,20 +373,14 @@
     } catch (_) { return {}; }
   }
 
-  // Persist the checklist + tell the rest of the app (pack, briefing card,
-  // optimizers) that gear changed. Same signal TripDialer's Pack All fires
-  // (td:gear-closet-changed on window) — guarded for sandboxes without
-  // CustomEvent/dispatchEvent.
+  // Persist the checklist through the ONE canonical seam. This used to write
+  // td_gear_checklist directly and announce td:gear-closet-changed itself: the
+  // announcement happened, but the gear confirmation was never invalidated, so
+  // a pack confirmed on the Active Trip could change (derived water/food rows
+  // being packed) while the trip stayed "Gear Confirmed ✓". _writeChecklist
+  // persists + invalidates + re-hydrates the AT chrome + announces the change.
   function _writeGearChecklist(map) {
-    try {
-      if (window.localStorage) window.localStorage.setItem('td_gear_checklist', JSON.stringify(map));
-    } catch (_) {}
-    try {
-      if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' &&
-          typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
-      }
-    } catch (_) {}
+    try { _writeChecklist(map); } catch (_) {}
   }
 
   // Override the scenario result's consumable amounts with the user's MANUAL

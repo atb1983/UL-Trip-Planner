@@ -63,6 +63,10 @@ const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8
 // with the SAME canonical _buildPackSummaryHtml the Gear Pack uses, so the
 // sandbox must inject the render source too (it imports core, stripped).
 const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
+// GearLogicCore service — the card's UL base-pack target (UL_BASE_TARGET_GRAMS)
+// is read from the canonical constants rather than a local 4500 literal, so the
+// REAL service source is injected (the shell's module block loads it first).
+const gearLogicSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'GearLogicCore.mjs'), 'utf8');
 
 function buildMockSlot(opts) {
   opts = opts || {};
@@ -133,6 +137,10 @@ function buildSandbox(opts) {
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort in tests */ }
   // GearPackRender (canonical _buildPackSummaryHtml for the Summary modal).
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* best-effort in tests */ }
+  // GearLogicCore (canonical UL targets). The widget imports GearLogicCore
+  // directly, so stripEsm leaves the name unresolved and the real source must
+  // be injected.
+  try { vm.runInContext(stripEsm(gearLogicSrc), sb); } catch (e) { /* best-effort in tests */ }
   return { sandbox: sb, storage: storage, writes: writes };
 }
 
@@ -167,6 +175,17 @@ async function runTests() {
       'the duplicated SUB-4.5KG flag / status badge CSS is gone');
     t.assert(/gw-note-under/.test(mjsSrc) && /gw-note-over/.test(mjsSrc),
       'the hero target-delta notes remain (single state statement)');
+    // Audit O2: this card's target is the BASE pack weight (4.5 kg), the Pack
+    // Weight cards' target is the TOTAL packed weight (5.0 kg). Both numbers
+    // come from the GearLogicCore service now — no local literal, and the copy
+    // is derived from the constant so the two can't silently converge/diverged.
+    t.assert(!/=\s*4500\b/.test(mjsSrc),
+      'no assigned 4500 literal — the base-pack target is read from GearLogicCore');
+    t.assert(/import \{[^}]*GearLogicCore[^}]*\} from '\/js\/services\/GearLogicCore\.mjs'/.test(mjsSrc),
+      'imports the canonical GearLogicCore service');
+    t.assert(/GearLogicCore\.UL_BASE_TARGET_GRAMS/.test(mjsSrc), 'compares against UL_BASE_TARGET_GRAMS');
+    t.assert(/targetKg = \(GearLogicCore\.UL_BASE_TARGET_GRAMS \/ 1000\)\.toFixed\(1\)/.test(mjsSrc),
+      'the displayed target text is derived from the constant (one home for the number)');
     t.assert(/gw-bpw-badge/.test(mjsSrc) && /cursor:help/.test(mjsSrc),
       'the UL goal badge with a how-to-reach tooltip exists in the hero');
     t.assert(/gw-wbars/.test(mjsSrc), 'renders the 3-segment weight bars stack');
@@ -333,6 +352,65 @@ async function runTests() {
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1 && slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
       'nothing packed (even with a closet) → still warns via progress row + amber tip (badge removed in dedup audit)');
+  });
+
+  await tester.group('packed state resolves through the canonical name key (audit O4)', (t) => {
+    // The checklist is keyed by the name an item was packed under; this card's
+    // item list is plan ∪ closet, so the same item can arrive under a twin name
+    // (emoji suffix / case / punctuation). A raw `packed[name] === true` lookup
+    // read it as UNPACKED here while the checklist row showed ticked.
+    const MUT = 'td_gear_checklist';
+
+    // Checklist key carries the emoji; the listed closet name does not.
+    const sbEmojiKey = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', weight: 500, weightType: 'carry' }]),
+        [MUT]: JSON.stringify({ 'Puffy Jacket 🧥': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmojiKey.sandbox);
+    const slotEmojiKey = buildMockSlot();
+    sbEmojiKey.sandbox.window.mountGearWeightWidget(slotEmojiKey);
+    t.assert(slotEmojiKey._innerHTML.indexOf('Pack is empty') === -1,
+      'emoji-suffixed checklist key still counts the item (no "Pack is empty")');
+    t.assert(slotEmojiKey._innerHTML.indexOf('>0.50</span><span class="gw-bpw-unit">kg</span>') !== -1,
+      'BPW hero = 0.50 kg — the packed item is in the carry total');
+    t.assert(slotEmojiKey._innerHTML.indexOf('1 of 1 Packed (100%)') !== -1,
+      'progress reads 1 of 1 Packed');
+
+    // Reverse: the listed name carries the emoji, the checklist key does not.
+    const sbEmojiName = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket 🧥', weight: 500, weightType: 'carry' }]),
+        [MUT]: JSON.stringify({ 'Puffy Jacket': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmojiName.sandbox);
+    const slotEmojiName = buildMockSlot();
+    sbEmojiName.sandbox.window.mountGearWeightWidget(slotEmojiName);
+    t.assert(slotEmojiName._innerHTML.indexOf('Pack is empty') === -1,
+      'emoji-suffixed ITEM name still resolves the plain checklist key (no "Pack is empty")');
+    t.assert(slotEmojiName._innerHTML.indexOf('>0.50</span><span class="gw-bpw-unit">kg</span>') !== -1,
+      'reverse direction: BPW hero = 0.50 kg, the item is in the carry total');
+
+    // Guard: normalization must not over-match unrelated items.
+    const sbOther = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent 2', weight: 1200, weightType: 'carry' }]),
+        [MUT]: JSON.stringify({ Tent: true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOther.sandbox);
+    const slotOther = buildMockSlot();
+    sbOther.sandbox.window.mountGearWeightWidget(slotOther);
+    t.assert(slotOther._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1,
+      'a DIFFERENT item name (Tent 2 vs Tent) is still unpacked');
+
+    // The card must not look the packed flag up by raw name again.
+    t.assert(mjsSrc.indexOf('packed[name] === true') === -1 && mjsSrc.indexOf('packed[hName]') === -1,
+      'no raw packed-name lookup remains in the widget (goes through _packedKeyHas)');
+    t.assert(/import \{[^}]*_packedKeySet[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical _packedKeySet from GearPackCore');
   });
 
   await tester.group('ⓘ advice icon toggles the tip popover in the hero (user request)', (t) => {

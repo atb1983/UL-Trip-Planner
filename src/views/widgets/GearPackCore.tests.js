@@ -26,6 +26,9 @@ const TAXONOMY_DIR = path.join(__dirname, '..', '..', 'services');
 const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'), 'utf8');
 const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
 const coreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
+// Canonical weight service (same directory tree as the taxonomy/GearKit
+// modules above): injected so the packed-name key rules can be compared.
+const gearLogicSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearLogicCore.mjs'), 'utf8');
 
 function stripEsm(src) {
   return src
@@ -83,6 +86,11 @@ function buildCore(opts) {
   vm.createContext(sb);
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (_) {}
   try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (_) {}
+  // GearLogicCore service (canonical pack-weight aggregation) — the weight
+  // surfaces read it off window.GearLogicCore, so the sandbox injects the REAL
+  // source. The packed-name key rule must agree with the checklist's
+  // (_normGearName); this harness pins the two against a shared corpus.
+  try { vm.runInContext(stripEsm(gearLogicSrc), sb); } catch (_) {}
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { throw e; }
   // The core module's functions are top-level declarations in the vm
   // context (stripEsm removes `export`), so they resolve as sandbox globals
@@ -107,6 +115,37 @@ async function runTests() {
       'core has no dependency on the widget mount function');
     t.assert(!/function _buildItems/.test(coreSrc),
       'HTML row builder lives in GearPackRender, not core');
+  });
+
+  await tester.group('packed-name lookup is normalized (audit O4) and agrees with GearLogicCore', (t) => {
+    const { api } = buildCore({});
+    const set = api._packedKeySet({ 'Puffy Jacket 🧥': true, Tent: true, 'Fuel Canister': false });
+    t.assert(api._packedKeyHas(set, 'Puffy Jacket') === true,
+      'an item listed without the emoji resolves its emoji-suffixed checklist key');
+    t.assert(api._packedKeyHas(set, 'puffy jacket 🧥') === true,
+      'case + emoji both normalize');
+    t.assert(api._packedKeyHas(set, 'Tent') === true, 'exact name still matches');
+    t.assert(api._packedKeyHas(set, 'Fuel Canister') === false,
+      'a checklist entry set to false is NOT packed');
+    t.assert(api._packedKeyHas(set, 'Tent 2') === false,
+      'normalization does not over-match a different item');
+    t.assert(api._packedKeyHas(set, '') === false && api._packedKeyHas(null, 'Tent') === false,
+      'empty name / missing index are false, never a throw');
+
+    // The weight surfaces read packed state through GearLogicCore, so its key
+    // rule must be the SAME rule — otherwise one surface counts an item the
+    // other misses. (GearLogicCore is a service; core resolves it through the
+    // injected module source, exactly like the taxonomy/GearKit bridges.)
+    const corpus = ['Puffy Jacket 🧥', 'Puffy Jacket', 'Tent 2', 'Tent', 'Fuel-Canister', 'fuel canister',
+      'Rope (30m)', 'rope 30m', 'Café Flask', 'CAFÉ  FLASK', '', '  ', 'Water 💧'];
+    const gk = api.window.GearLogicCore && api.window.GearLogicCore.gearNameKey;
+    t.assert(typeof gk === 'function', 'GearLogicCore exposes gearNameKey (window bridge injected)');
+    let drifted = [];
+    for (let i = 0; i < corpus.length; i++) {
+      if (gk(corpus[i]) !== api._normGearName(corpus[i])) drifted.push(corpus[i]);
+    }
+    t.assert(drifted.length === 0,
+      'checklist key rule and the weight service key rule are identical (drifted: ' + drifted.join(' | ') + ')');
   });
 
   await tester.group('ghost + weight-override stores persist name→payload maps', (t) => {

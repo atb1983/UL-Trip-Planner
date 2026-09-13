@@ -117,25 +117,13 @@
     var items = _getItems();
     var packed = _getPacked();
 
-    var _summary = (window.GearLogicCore && typeof window.GearLogicCore.computePackWeightSummary === 'function')
-      ? window.GearLogicCore.computePackWeightSummary(items, packed)
-      : (function () {
-          var cW = 0, wW = 0, cS = 0, pc = 0;
-          for (var i = 0; i < items.length; i++) {
-            var item = items[i]; if (!item) continue;
-            var name = item.name || item.item || ''; if (!name) continue;
-            if (packed[name] !== true) continue;
-            var wt = item.weight != null ? Number(item.weight) : 0;
-            var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
-            if (wtType === '1') wtType = 'worn'; else if (wtType === '2') wtType = 'consumable';
-            else if (!wtType && item.isWorn === true) wtType = 'worn';
-            else if (!wtType && item.isConsumable === true) wtType = 'consumable';
-            if (wtType === 'worn') wW += wt; else if (wtType === 'consumable') cS += wt; else cW += wt;
-            pc++;
-          }
-          var t = cW + wW + cS, d = t - 5000;
-          return { carryWt: cW, wornWt: wW, consWt: cS, totalWt: t, packedCount: pc, totalCount: items.length, over: Math.max(0, d), delta: d, pct: Math.min(150, Math.round((t / 5000) * 100)) };
-        })();
+    // The canonical summary lives in the GearLogicCore service, which the
+    // shell's module block loads before any widget mounts (index-shell.html).
+    // The inline copy that used to stand in for it was a SECOND implementation
+    // of the counting rule — raw packed-name lookup, hardcoded 5000 g target —
+    // so an item packed under an emoji/case twin read as unpacked here while
+    // the checklist row showed ticked (audit O4).
+    var _summary = window.GearLogicCore.computePackWeightSummary(items, packed);
     var carryWt = _summary.carryWt, wornWt = _summary.wornWt, consWt = _summary.consWt;
     var baseWt = _summary.totalWt;
     var over = _summary.over > 0;
@@ -206,7 +194,10 @@
           '<div class="at-insp-row"><span class="k" data-i18n="widget.gearWeightFull.carry">Carry</span><span class="v">' + _fmtKg(carryWt) + '</span></div>' +
           '<div class="at-insp-row"><span class="k" data-i18n="widget.gearWeightFull.worn">Worn</span><span class="v">' + _fmtKg(wornWt) + '</span></div>' +
           '<div class="at-insp-row"><span class="k" data-i18n="widget.gearWeightFull.consumables">Consumables</span><span class="v">' + _fmtKg(consWt) + '</span></div>' +
-          '<div class="at-insp-row"><span class="k" data-i18n="widget.gearWeightFull.ulTarget">UL target</span><span class="v">5.0 kg</span></div>' +
+          // "total" + the service constant: this row compares TOTAL packed
+          // weight against UL_TARGET_GRAMS. The Gear Weight side card's "UL
+          // target" is the 4.5 kg BASE pack target (audit O2).
+          '<div class="at-insp-row"><span class="k" data-i18n="widget.gearWeightFull.ulTarget">UL total target</span><span class="v">' + (window.GearLogicCore.UL_TARGET_GRAMS / 1000).toFixed(1) + ' kg</span></div>' +
           '<div class="at-insp-row" style="border-top:1px solid rgba(255,255,255,0.08);margin-top:2px;padding-top:6px;"><span class="k" data-i18n="widget.gearWeightFull.delta">Delta</span><span class="v" style="color:' + (over ? 'var(--warning,#f59e0b)' : 'var(--success,#10b981)') + ';font-weight:850;">' + (over ? '+' : '−') + _fmtKg(Math.abs(delta)) + '</span></div>' +
         '</div>' +
 
