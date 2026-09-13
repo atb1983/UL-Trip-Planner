@@ -291,20 +291,30 @@ Neither is a live regression — both are reachable, and the legacy wizard still
 
 ## 10. Defect summary
 
-| ID | Defect | Class | Verified how |
+| ID | Defect | Class | Status |
 |---|---|---|---|
-| **J1** | A legacy quick-notes array in `td_active_trip_journal` is flattened to an empty `D0` and then overwritten — user writing destroyed | **Data loss** | Executed against the real `JournalService` |
-| **J2** | Forecast + hydration-plan values are written into *actual* fields and count as "logged" | Truthfulness | Code path read end to end |
-| **J3** | Three section-completeness models; AT divides by a hardcoded 10 | Inconsistency | All three compared line by line |
-| **J4** | `window.currentLang` is read but never written → journal editor is English-only, `I18N_DICT.es` dead | i18n | Repo-wide search for a writer |
-| **J5** | `_jfTT(en, es)` never returns `es`; `jf.crew.you` exists in no dictionary | i18n | Function body + dict search |
-| **J6** | A third private i18n dictionary, invisible to the canonical dict and tooling | i18n | Key search across both canonical dicts |
-| **J7** | Four dead `TripLogsRepository` (sync) reads; `trip_logs` has no live writer or reader — trip history is localStorage-only | **Persistence gap** | Symbol registration search + `async` signature |
-| **J8** | `JournalView.html` is a parallel journal on a different key and model; `journalRepo` a third store | Legacy fork | Include graph + key search |
-| **J9** | Both text exports cover only the active day and disagree on hazards; titles use raw `D0` keys | Export | Both functions read |
-| **J10** | `exportJournalOnlyPdf` / `exportMissionPdf` are allowlisted RPC stubs with no caller | Dead surface | Caller search |
-| **J11** | `td_trips` / `td_trip_logs` / `td_past_trips` are read by five consumers and written by nothing | Dead keys | Writer search |
-| **J12** | `sec1Toc…sec10Toc` key names contradict render order (`sec3Toc` renders first); a second hardcoded `keyMap` in `_journalApplyEditorTweaks` | Naming hazard | Render sites read (visible numbering is correct) |
+| **J1** | A legacy quick-notes array in `td_active_trip_journal` is flattened to an empty `D0` and then overwritten — user writing destroyed | **Data loss** | **Fixed** |
+| **J13** | All five Pitch & Camp fields (`pitchGround/Wind/Noise/Sleep/Notes`) are missing from `migrateJournalState`'s copy list, so every read reset them to `''` and the next save persisted the blanks | **Data loss** | **Fixed** |
+| **J2** | Forecast + hydration-plan values are written into *actual* fields and count as "logged" | Truthfulness | **Fixed** |
+| **J3** | Three section-completeness models; AT divides by a hardcoded 10 | Inconsistency | **Fixed** |
+| **J4** | `window.currentLang` is read but never written → journal editor is English-only, `I18N_DICT.es` dead | i18n | **Fixed** |
+| **J5** | `_jfTT(en, es)` never returns `es`; the crew-chip dictionary key exists in no dictionary | i18n | **Fixed** |
+| **J6** | A third private i18n dictionary, invisible to the canonical dict and tooling | i18n | Open — J4 made it *work*; unifying it into the canonical dict is follow-up |
+| **J7** | Four dead `TripLogsRepository` (sync) reads; `trip_logs` has no live writer or reader — trip history is localStorage-only | **Persistence gap** | Open — needs the product decision (see §11.5) |
+| **J8** | `JournalView.html` is a parallel journal on a different key and model; `journalRepo` a third store | Legacy fork | Open — deferred |
+| **J9** | Both text exports cover only the active day and disagree on hazards; titles use raw `D0` keys | Export | Open — deferred |
+| **J10** | `exportJournalOnlyPdf` / `exportMissionPdf` are allowlisted RPC stubs with no caller | Dead surface | Open — deferred |
+| **J11** | `td_trips` / `td_trip_logs` / `td_past_trips` are read by five consumers and written by nothing | Dead keys | Open — blocked on J8 |
+| **J12** | `sec1Toc…sec10Toc` key names contradict render order (`sec3Toc` renders first); a second hardcoded `keyMap` in `_journalApplyEditorTweaks` | Naming hazard | Partly fixed — the TOC now derives order from the model; the dict key names and the `_journalApplyEditorTweaks` map remain |
+
+### Fixed in this pass — how
+
+- **J13** — the five pitch fields are copied in `migrateJournalState` like every other field. A probe over all 23 writable fields confirmed nothing else is dropped.
+- **J1** — `readJournalState` detects a top-level array before migrating and calls a new `_rehomeLegacyQuickNotes`, which appends the entries to `td_active_trip_journal_notes` (de-duplicated by `createdAt`+`text` so a re-run cannot duplicate them) and only then frees its own key. `ActiveTripView.atReadJournalNotes` keeps its own copy of the migration, so the move is now lossless in **either** mount order.
+- **J2** — `hydrateJournalFromTrip` records every value it seeds in `day.prefilled`, and a new `_isLoggedField` treats a value equal to its seeded one as *not* logged. `prefilled` is carried through `migrateJournalState` so the distinction survives a reload. The values still prefill the form, so the requested behaviour is unchanged; only the completeness signal is corrected.
+- **J3** — `JOURNAL_SECTIONS` + `sectionDone` + `sectionStatusForDay` + `journalCompletion` are now the only completeness model. `JournalFullWidget._evaluateSectionsStatus`, the widget's TOC renderer and `ActiveTripView.atJournalCompletionPct` all call it, and the denominator comes from the plugin predicate rather than a literal 10. `countSectionsNeedingAttention` remains as a thin delegating wrapper for existing callers.
+- **J4** — a `_locale()` helper resolves `localStorage.td_locale` (the key `tdGetLocale`/`globalT` read), with `window.currentLang` kept only as a late legacy override. The Spanish dictionary — already written, never reachable — is now live.
+- **J5** — `_jfTT` resolves the locale itself and returns the caller's Spanish string; the dead dictionary lookup and the `globalT(en)` round-trip are gone.
 
 ### J12 in detail (naming only — no user-visible defect)
 
@@ -326,7 +336,7 @@ The rendered numbers are hardcoded correctly at each site (`sec-num` 1…10 in D
 2. **J2 — separate planned from observed.** Prefill only the `predicted*` fields, and let the hydration prefill carry a `prefilled` marker the completeness models can ignore. An untouched day should report 0 sections logged.
 3. **J3 — one completeness model.** Move a single `sectionStatus(dayData, enabledPlugins)` into `JournalService` (the module that already owns `countSectionsNeedingAttention`) and have the widget, the full panel and the AT chip all call it. The denominator must come from the plugin set, never a literal 10.
 4. **J4/J5/J6 — one i18n path.** Delete `I18N_DICT` from the widget and resolve through `window.globalT` / the canonical dict; fix `_getDict` to read `td_locale` (or delegate to `globalT`); make `_jfTT` either honour `es` or be replaced by real dict keys. Add both locales to the journal test suites.
-5. **J7 — decide whether trip history is a server feature.** Either wire the archive through a real user-scoped RPC (the repository already exists and is user-scoped via `_getCurrentUser`), or delete the `trip_logs` repository, the RPC-visible count and the four dead reads so the product stops implying the data is on the account.
+5. **J7 — decide whether trip history is a server feature (still open).** Either wire the archive through a real user-scoped RPC (the repository already exists and is user-scoped via the request user context), or delete the `trip_logs` repository, the RPC-visible count and the four dead reads so the product stops implying the data is on the account. Deliberately not bundled into the fixes commit: the four call sites are behaviourally inert today (the localStorage fallback already wins either way), so touching them is a product decision plus a fixture rewrite in `panel-content.tests.js` — not a bug fix.
 6. **J9/J10 — one export path.** Collapse the two text serializers into one all-days serializer that includes hazards, and either implement or remove the PDF RPC stubs.
 7. **J8 — retire the legacy journal.** Migrate `journal_draft` into the structured model (or explicitly document it as unreachable) and drop `GlobalJournal.html` once `journalRepo`'s last reader is ported.
 8. **J11 — trim the fallback lists** to the two keys that are actually written, once J8 lands.

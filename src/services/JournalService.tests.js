@@ -215,3 +215,209 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     global.window = prevWindow;
   }
 });
+
+// ── Journal audit 2026-09 regression group ────────────────────────────────
+// J1  legacy quick-notes array must be rehomed, never flattened
+// J13 the pitch/camp fields must survive a read (they were silently wiped)
+// J2  app-seeded (prefilled) values must not count as logged
+// J3  one completeness model, plugin-aware denominator
+test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async function (t) {
+  var {
+    createEmptyDay,
+    migrateJournalState,
+    readJournalState,
+    saveJournalState,
+    sectionStatusForDay,
+    sectionDone,
+    journalCompletion,
+    countSectionsNeedingAttention,
+    JOURNAL_SECTIONS
+  } = await import('./JournalService.mjs');
+
+  function makeWindow(seed) {
+    var store = {};
+    if (seed) {
+      Object.keys(seed).forEach(function (k) { store[k] = String(seed[k]); });
+    }
+    return {
+      localStorage: {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; }
+      },
+      __store: store
+    };
+  }
+  var prevWindow = global.window;
+
+  try {
+    // J13 — every field the user can type in must survive a read round-trip.
+    await t.test('J13: pitch/camp fields survive a read and a save', function () {
+      global.window = makeWindow();
+      var day = createEmptyDay('D0');
+      day.pitchGround = 'Comfortable';
+      day.pitchWind = 'Sheltered';
+      day.pitchNoise = 'Very quiet';
+      day.pitchSleep = 'Slept great';
+      day.pitchNotes = 'flat spot by the creek';
+      day.notes = 'great day';
+      day.actualWeight = '9.9';
+      global.window.localStorage.setItem('td_active_trip_journal', JSON.stringify(
+        { version: 1, tripName: 'T', tripDesc: '', tripPhotoUrl: '', activeDay: 'D0', days: { D0: day } }
+      ));
+
+      var out = readJournalState().days.D0;
+      assert.strictEqual(out.pitchGround, 'Comfortable', 'pitchGround survives');
+      assert.strictEqual(out.pitchWind, 'Sheltered', 'pitchWind survives');
+      assert.strictEqual(out.pitchNoise, 'Very quiet', 'pitchNoise survives');
+      assert.strictEqual(out.pitchSleep, 'Slept great', 'pitchSleep survives');
+      assert.strictEqual(out.pitchNotes, 'flat spot by the creek', 'pitchNotes survives');
+
+      saveJournalState(readJournalState());
+      var persisted = JSON.parse(global.window.localStorage.getItem('td_active_trip_journal')).days.D0;
+      assert.strictEqual(persisted.pitchGround, 'Comfortable', 'pitch survives the save too');
+    });
+
+    // J1 — the legacy array shape must be MOVED to the notes key, not lost.
+    await t.test('J1: a legacy quick-notes array is rehomed to the notes key', function () {
+      var legacy = [
+        { text: 'Legacy note one', createdAt: '2026-08-01T09:00:00.000Z' },
+        { text: 'Legacy note two', createdAt: '2026-08-02T09:00:00.000Z' }
+      ];
+      global.window = makeWindow({ td_active_trip_journal: JSON.stringify(legacy) });
+
+      var state = readJournalState();
+      var notes = JSON.parse(global.window.localStorage.getItem('td_active_trip_journal_notes'));
+      assert.strictEqual(notes.length, 2, 'both legacy notes moved to the notes key');
+      assert.strictEqual(notes[0].text, 'Legacy note one');
+      assert.strictEqual(
+        global.window.localStorage.getItem('td_active_trip_journal'), null,
+        'the structured key is freed for the journal'
+      );
+      assert.ok(state.days && state.days.D0, 'a clean journal is returned');
+
+      // A save afterwards must NOT destroy the rehomed notes.
+      saveJournalState(state);
+      var notesAfter = JSON.parse(global.window.localStorage.getItem('td_active_trip_journal_notes'));
+      assert.strictEqual(notesAfter.length, 2, 'notes survive a subsequent journal save');
+    });
+
+    await t.test('J1: rehoming is idempotent and appends to existing notes', function () {
+      global.window = makeWindow({
+        td_active_trip_journal: JSON.stringify([{ text: 'Legacy', createdAt: 'c1' }]),
+        td_active_trip_journal_notes: JSON.stringify([{ text: 'Already here', createdAt: 'c0' }])
+      });
+      readJournalState();
+      var notes = JSON.parse(global.window.localStorage.getItem('td_active_trip_journal_notes'));
+      assert.strictEqual(notes.length, 2, 'existing notes kept, legacy appended');
+      assert.strictEqual(notes[0].text, 'Already here');
+      assert.strictEqual(notes[1].text, 'Legacy');
+
+      // Re-running with the same legacy payload must not duplicate.
+      global.window.localStorage.setItem('td_active_trip_journal',
+        JSON.stringify([{ text: 'Legacy', createdAt: 'c1' }]));
+      readJournalState();
+      var again = JSON.parse(global.window.localStorage.getItem('td_active_trip_journal_notes'));
+      assert.strictEqual(again.length, 2, 'a re-run does not duplicate the note');
+    });
+
+    // J2 — app-seeded values must not read as "logged".
+    await t.test('J2: a purely prefilled day reports nothing logged', function () {
+      var day = createEmptyDay('D0');
+      // What hydrateJournalFromTrip seeds on a fresh trip.
+      day.actualCondition = 'Clear';
+      day.actualMinTemp = '5';
+      day.actualMaxTemp = '17';
+      day.waterConsumed = '4.4';
+      day.electrolytes = '2';
+      day.nutritionCalories = '2400';
+      day.nutritionProtein = '80';
+      day.nutritionFoodKg = '1.2';
+      day.plannedWeight = '8';
+      day.prefilled = {
+        actualCondition: 'Clear', actualMinTemp: '5', actualMaxTemp: '17',
+        waterConsumed: '4.4', electrolytes: '2', nutritionCalories: '2400',
+        nutritionProtein: '80', nutritionFoodKg: '1.2', plannedWeight: '8'
+      };
+
+      assert.strictEqual(sectionDone(day, 'weather'), false, 'Weather is not logged from the forecast');
+      assert.strictEqual(sectionDone(day, 'hydration'), false, 'Hydration is not logged from the plan');
+      assert.strictEqual(sectionDone(day, 'gear'), false, 'Gear is not logged from the plan weight');
+
+      // The user corrects the weather → the section counts.
+      day.actualCondition = 'Overcast';
+      assert.strictEqual(sectionDone(day, 'weather'), true, 'a corrected value counts as logged');
+    });
+
+    await t.test('J2: prefilled provenance survives migration', function () {
+      var day = createEmptyDay('D0');
+      day.actualCondition = 'Clear';
+      day.prefilled = { actualCondition: 'Clear' };
+      var migrated = migrateJournalState({ days: { D0: day } });
+      assert.deepStrictEqual(migrated.days.D0.prefilled, { actualCondition: 'Clear' },
+        'prefilled carries through the migrator');
+      assert.strictEqual(sectionDone(migrated.days.D0, 'weather'), false,
+        'and the migrated day still reports Weather as unlogged');
+    });
+
+    // J3 — one model, plugin-aware denominator.
+    await t.test('J3: the denominator follows the enabled plugin set', function () {
+      var day = createEmptyDay('D0');
+      var all = sectionStatusForDay(day, function () { return true; });
+      assert.strictEqual(all.total, JOURNAL_SECTIONS.length, 'all sections when every plugin is on');
+      assert.strictEqual(all.total, 10, 'ten canonical sections');
+
+      var weatherAndPitchOff = sectionStatusForDay(day, function (id) {
+        return id !== 'weather' && id !== 'pitch';
+      });
+      assert.strictEqual(weatherAndPitchOff.total, 8, 'gated sections leave the denominator');
+      assert.strictEqual(
+        weatherAndPitchOff.sections.filter(function (s) { return s.key === 'weather'; }).length, 0,
+        'the Weather section is not counted at all when the plugin is off'
+      );
+
+      // A day that fully satisfies the reduced set must read 100%, which the
+      // old hardcoded /10 could never do.
+      var full = createEmptyDay('D0');
+      full.moments = [{ id: 'm1', text: 'x' }];
+      full.rating = 5;
+      full.distance = '12';
+      full.crewMorale = 'high';
+      full.links = [{ id: 'l1', url: 'https://example.com' }];
+      full.notes = 'n';
+      full.actualWeight = '9';
+      full.waterConsumed = '3';
+      var reduced = sectionStatusForDay(full, function (id) {
+        return id !== 'weather' && id !== 'pitch';
+      });
+      assert.strictEqual(reduced.done, reduced.total, 'every applicable section is logged');
+      assert.strictEqual(reduced.pct, 100, 'and the percentage reaches 100');
+    });
+
+    await t.test('J3: the legacy count delegates to the canonical model', function () {
+      var day = createEmptyDay('D0');
+      var all = sectionStatusForDay(day, null);
+      assert.strictEqual(countSectionsNeedingAttention(day), all.total - all.done,
+        'countSectionsNeedingAttention agrees with sectionStatusForDay');
+      assert.strictEqual(countSectionsNeedingAttention(day), 10, 'an empty day needs all ten');
+    });
+
+    await t.test('J3: journalCompletion sums every day with one denominator', function () {
+      var state = { days: { D0: createEmptyDay('D0'), D1: createEmptyDay('D1') } };
+      var none = journalCompletion(state, null);
+      assert.strictEqual(none.total, 20, 'two days x ten sections');
+      assert.strictEqual(none.pct, 0, 'nothing logged');
+
+      state.days.D0.moments = [{ id: 'm1', text: 'x' }];
+      var one = journalCompletion(state, null);
+      assert.strictEqual(one.done, 1);
+      assert.strictEqual(one.pct, 5, '1 of 20');
+
+      assert.strictEqual(journalCompletion({ days: {} }, null), null, 'no days -> null');
+      assert.strictEqual(journalCompletion({}, null), null, 'no state.days -> null');
+    });
+  } finally {
+    global.window = prevWindow;
+  }
+});
+

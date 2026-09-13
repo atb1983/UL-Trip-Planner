@@ -332,6 +332,76 @@ async function runTests() {
       'autofill temps prefer the forecast-seeded predicted min/max');
   });
 
+  // Audit 2026-09 J4: the widget resolved its locale from window.currentLang,
+  // which nothing in the app writes, so the editor rendered English for every
+  // user and I18N_DICT.es was dead. Locale now comes from localStorage
+  // .td_locale — the same key js/i18n-bridge.mjs::tdGetLocale reads.
+  await tester.group('JournalWidget.mjs: locale resolves from td_locale (audit 2026-09 J4)', (t) => {
+    t.assert(/localStorage\.getItem\('td_locale'\)/.test(mjsSrc),
+      'the locale helper reads the canonical td_locale key');
+    t.assert(!/window\.currentLang\s*\)\s*\{[\s\S]{0,40}lang = window\.currentLang/.test(mjsSrc),
+      'currentLang is no longer the primary locale source');
+
+    const storage = { td_locale: 'es' };
+    const sb = buildSandbox(storage);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('Diario de Ruta') !== -1 || html.indexOf('Bitácora Activa') !== -1,
+      'a Spanish locale renders the Spanish journal chrome');
+    t.assert(html.indexOf('Índice Progresivo') !== -1,
+      'the progressive TOC label is Spanish');
+    t.assert(html.indexOf('Progressive TOC') === -1,
+      'no English TOC label leaks through in Spanish');
+
+    // English stays the default with no stored preference.
+    const sbEn = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbEn);
+    const slotEn = buildMockSlot();
+    sbEn.window.mountJournalWidget(slotEn, { mode: 'edit' });
+    t.assert(slotEn._innerHTML.indexOf('Progressive TOC') !== -1,
+      'no stored locale still renders English');
+  });
+
+  // Audit 2026-09 J3: the TOC tick marks used to come from a hand-rolled
+  // predicate per entry, so they disagreed with the full panel and the
+  // Active-Trip chip for the same day.
+  await tester.group('JournalWidget.mjs: TOC completeness comes from the canonical model (audit 2026-09 J3)', (t) => {
+    t.assert(/function _tocNavHtml\(/.test(mjsSrc), 'the TOC is built by a dedicated renderer');
+    t.assert(/sectionStatusForDay/.test(mjsSrc),
+      'the TOC reads JournalService.sectionStatusForDay');
+    t.assert(!/_\(ratingVal > 0 \? 'done' : ''\)/.test(mjsSrc),
+      'the old per-entry rating predicate is gone');
+    t.assert(!/_\(dayData\.actualCondition \? 'done' : ''\)/.test(mjsSrc),
+      'the old per-entry weather predicate is gone');
+    t.assert(mjsSrc.indexOf('_pitchNavAnchor') === -1,
+      'the hand-appended pitch anchor is replaced by the model-driven loop');
+
+    // Every canonical section must be referenced by the TOC metadata map, so
+    // adding a section to the model without a TOC entry is caught here.
+    const kv = mjsSrc.match(/var TOC_META_BY_KEY = \{([\s\S]*?)\n\};/);
+    t.assert(!!kv, 'TOC_META_BY_KEY is declared');
+    if (kv) {
+      ['moments', 'vibe', 'activity', 'crew', 'links', 'story', 'weather', 'gear', 'hydration', 'pitch']
+        .forEach((key) => {
+          t.assert(new RegExp(key + ':').test(kv[1]), 'TOC metadata covers the ' + key + ' section');
+        });
+    }
+
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    ['toc-moments', 'toc-links'].forEach((id) => {
+      t.assert(html.indexOf(id) !== -1, 'the ' + id + ' anchor is still rendered');
+    });
+    t.assert((html.match(/jw-toc-link/g) || []).length >= 10,
+      'all ten section anchors render (no section is lost to the rewrite)');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }
