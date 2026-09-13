@@ -1838,6 +1838,131 @@ tester.group('Group 4-C4 — the location pill shares the footer hint slot', fun
     '.hf-hint.has-safety-copy stands the pill down');
 });
 
+// ─── Group 4-C5: the Wrap roadmap node names the destination ─────────────
+// User request 2026-09: the last roadmap node ("Wrap") is where the trip ends,
+// so it reads "Ends at <place>" when the draft carries a destination instead of
+// the bare "Locked" placeholder. The locked treatment still carries the state,
+// the accessible name keeps it, and a real state message (the completed trip's
+// "Ready to review" call to action) outranks the destination.
+
+tester.group('Group 4-C5 — the Wrap roadmap node names the destination', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+
+  // NOTE: the module's own atDeriveTripState / atLoadConfirmState resolve to
+  // the VM sandbox globals, not to sandbox.window — so overriding
+  // sandbox.window.atDeriveTripState does not reach them (that only works for
+  // functions other modules publish onto window). Drive the roadmap the way the
+  // app does instead: the persisted trip state + the draft. A 'complete' trip
+  // deliberately carries NO strict-readable draft, because atDeriveTripState
+  // resets a completed state machine back to pre-deploy the moment one exists.
+  function run(draft, tripState) {
+    sandbox.window.atClearActiveTripState();
+    if (draft) sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    else sandbox.window.localStorage.removeItem('td_shell_designer_draft');
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+      weatherConfirmed: tripState !== 'pre-deploy',
+      packedComplete: tripState !== 'pre-deploy',
+      hazardsAcknowledged: true,
+      hazardFingerprint: '',
+      tripState: tripState,
+    }));
+    const writes = {};
+    function makeStep() {
+      return {
+        className: '', _attrs: {}, style: {},
+        classList: { contains: function () { return false; }, add: function () {}, remove: function () {}, toggle: function () {} },
+        setAttribute: function (k, v) { this._attrs[k] = String(v); },
+        removeAttribute: function () {},
+        querySelector: function (sel) {
+          if (sel === '.ha-sl' || sel === '.ha-ss' || sel === '.ha-si') return { textContent: '' };
+          return null;
+        },
+      };
+    }
+    const steps = { weather: makeStep(), ontrail: makeStep(), summary: makeStep() };
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-rm-stepper') {
+          return { querySelector: function () { return null; }, classList: { toggle: function () {} } };
+        }
+        const m = /^\.ha-step\[data-rm-step="([^"]+)"\]$/.exec(sel);
+        if (m) return steps[m[1]] || null;
+        if (sel.indexOf('[data-bind="rm-step-state-') === 0) {
+          return { set textContent(v) { writes[sel] = v; } };
+        }
+        return null;
+      },
+      querySelectorAll: function () { return []; },
+    };
+    sandbox.window.atHydrateStepper(canvas);
+    return {
+      line: writes['[data-bind="rm-step-state-summary"]'],
+      aria: steps.summary._attrs['aria-label'] || '',
+      tip: steps.summary._attrs['title'] || '',
+      cls: steps.summary.className,
+    };
+  }
+
+  const baseDraft = {
+    origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00',
+    destination: 'Carrión', destinationName: 'Carrión', intensity: 'low',
+  };
+
+  // Pre-deploy with a destination → the finish line names the place, and the
+  // node stays locked.
+  let r = run(baseDraft, 'pre-deploy');
+  tester.assertEq(r.line, 'Ends at Carrión', 'pre-deploy Wrap node names the destination');
+  tester.assertContains(r.cls, 'locked', 'naming the destination does not unlock the Wrap node');
+  tester.assertContains(r.aria, 'Locked', 'the accessible name still states the roadmap state');
+  tester.assertContains(r.aria, 'Carrión', 'and still carries the destination');
+  tester.assertContains(r.tip, 'Ends at Carrión',
+    'the node tooltip carries the full line a narrow hero would ellipsize');
+
+  // Same trip, no destination → the placeholder state word is unchanged.
+  r = run({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }, 'pre-deploy');
+  tester.assertEq(r.line, 'Locked', 'without a destination the Wrap node keeps its state word');
+  tester.assert(r.tip.indexOf('Ends at') === -1,
+    'without a destination the tooltip keeps its plain affordance text');
+
+  // Mid-trip the node is still locked and still names the finish line.
+  r = run(baseDraft, 'active');
+  tester.assertEq(r.line, 'Ends at Carrión', 'a live trip still names where it ends');
+
+  // Completed: the node is the ACTIVE step and its call to action wins. A
+  // finished trip has no strict-readable draft, so no destination is in play.
+  r = run(null, 'complete');
+  tester.assertEq(r.line, 'Ready to review',
+    'the completed Wrap node keeps its call to action instead of the destination');
+  tester.assertContains(r.cls, 'active', 'completed Wrap node keeps the active treatment');
+
+  // Spanish must be reachable — the locale the shell persists is what _atT
+  // reads, and a fallback-only branch is the exact defect this guards.
+  sandbox.window.localStorage.setItem('td_locale', 'es');
+  sandbox.window.i18nDict = { 'at.roadmap.endsAt': { en: 'Ends at {name}', es: 'Termina en {name}' } };
+  r = run(baseDraft, 'pre-deploy');
+  tester.assertEq(r.line, 'Termina en Carrión', 'the Spanish line is reachable through _atT');
+});
+
+// ─── Group 4-C6: the roadmap state line can actually ellipsize ────────────
+// The Wrap node now prints a place name where it used to print "Locked" — up to
+// "Ends at San Sebastián de los Reyes". Measured in the real stylesheet, the
+// milestone button is ~81px wide at a 320px hero, so the long line must be able
+// to ellipsize INSIDE the button. It could not: .ha-step-col shrink-wrapped its
+// content (flex/column parent with align-items:center), so .ha-ss — which does
+// carry text-overflow:ellipsis — sized to its content and spilled past the
+// button and the roadmap's own right edge.
+
+tester.group('Group 4-C6 — the milestone column caps its width so the state line ellipsizes', function () {
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const colRule = /\n  \.ha-step-col \{([\s\S]*?)\}/.exec(cssSrc);
+  tester.assert(!!colRule && /max-width: 100%;/.test(colRule[1]),
+    '.ha-step-col caps its width so its children can ellipsize inside the button');
+  const ssRule = /\n  \.ha-ss \{([\s\S]*?)\}/.exec(cssSrc);
+  tester.assert(!!ssRule && /overflow: hidden;/.test(ssRule[1]) && /text-overflow: ellipsis;/.test(ssRule[1]),
+    '.ha-ss keeps the now-reachable ellipsis treatment');
+});
+
 // ─── Group 4-C3: the trip route is resolved by ONE shared rule ────────────
 // A trip created from a saved route persists only routeId in the deployed
 // draft, so the waypoints must come from the saved-route store. The hero band,
