@@ -152,6 +152,12 @@ globalThis.WHERE_TEMPLATE = `
                  hidden stat never leaves a dangling dot. -->
             <span class="td-route-stat" id="td-route-detail-act"></span>
             <span class="td-route-stat" id="td-route-detail-stops"></span>
+            <!-- Waypoint counter with the per-type breakdown (user request):
+                 "4 waypoints · 🥾1 💧1 ⛰️1". The type vocabulary is the
+                 shared RouteUiHelpers.POINT_TYPES catalog, so a waypoint
+                 tagged in the Map panel reads the same here. Filled by
+                 tdRefreshRouteDetailsCard. -->
+            <span class="td-route-stat" id="td-route-detail-waypoints"></span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
           </div>
         </div>
@@ -433,7 +439,7 @@ globalThis.SUMMARY_TEMPLATE = `
     </div>
     <div class="td-insp-summary-row incomplete" data-field="destination" tabindex="0" role="button" aria-label="Edit destination">
       <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">End point</span></span>
-      <span class="sr-status" data-bind="insp-sum-dest">Optional</span>
+      <span class="sr-status" data-bind="insp-sum-destination">Optional</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="activity" tabindex="0" role="button" aria-label="Edit activity">
@@ -489,9 +495,30 @@ globalThis.TD_INSPECTOR_TEMPLATE = '<div class="td-inspector">' +
     MAP_PREVIEW_TEMPLATE +
     WEATHER_MAP_PREVIEW_TEMPLATE +
   '</div>';
-globalThis.MAP_PREVIEW_CANVAS_PLACEHOLDER = (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE)
-    ? window.TripMapPreviewCard.TEMPLATE
-    : '';
+/* Shared Trip Map Preview card (TripMapPreviewCard.mjs). It is include-loaded
+ * and attaches window.TripMapPreviewCard — but ESM hoisting evaluates this
+ * module's ENTIRE import graph before the inlined include ever runs, so the
+ * global is still undefined at this point. Reading its TEMPLATE here therefore
+ * resolved to '' and silently dropped the card from the canvas side (user
+ * report: the designer had no trip map). Emit an inert host instead and let
+ * the mount swap the real card in via tdResolveCanvasMapCard — by mount time
+ * the include has definitely executed, whatever the include order.
+ * (TripSummaryChips/HeroRing above survive the same trap only because they
+ * carry a static fallback; this card is too large to duplicate, so it is
+ * resolved lazily instead.)
+ */
+globalThis.MAP_PREVIEW_CANVAS_PLACEHOLDER = '<div id="td-canvas-map-host" hidden></div>';
+/** Swap the host for the shared card's template. No-op when the component
+ *  hasn't loaded (partial bootstrap), leaving the inert hidden host behind
+ *  rather than breaking the canvas-side markup. */
+globalThis.tdResolveCanvasMapCard = function (html) {
+  var tpl = (typeof window !== 'undefined' && window.TripMapPreviewCard
+    && window.TripMapPreviewCard.TEMPLATE) || '';
+  // Both halves must be non-empty: split('') explodes the string into
+  // per-character parts and joins the template between every one of them.
+  if (!tpl || !MAP_PREVIEW_CANVAS_PLACEHOLDER) return html;
+  return String(html).split(MAP_PREVIEW_CANVAS_PLACEHOLDER).join(tpl);
+};
 globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
 <div class="td-insp-card td-canvas-env-card" id="td-canvas-env">
   <div class="td-insp-head td-env-head-toggle" id="td-env-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-content">
@@ -574,13 +601,21 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-    <!-- Waypoint strip (user requirement): a compact route readout showing
-         each stop — Destination (primary, highlighted) then each extra
-         waypoint — with → connectors. Filled by
-         tdRefreshEnvironmentPreview from state.destination +
-         state.destinations; hidden when there is nothing to show. -->
+    <!-- Waypoint strip (user requirement): a compact route readout of the
+         stops followed by the Destination (primary, highlighted), in travel
+         order, with → connectors. Filled by tdRefreshEnvironmentPreview from
+         state.destination + state.destinations (using the loaded route's own
+         waypoint types for the icons); hidden when there is nothing to show. -->
     <div class="td-env-waypoints" id="td-env-waypoints" hidden>
       <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
+    </div>
+
+    <!-- Trip weather envelope (docs/trip-weather-envelope.md): the overall
+         weather across the WHOLE trip — coldest low → warmest high, peak
+         wind and hazard chips — not a forecast per waypoint. Reuses the
+         waypoints row styling (no new card CSS). -->
+    <div class="td-env-waypoints td-env-envelope" id="td-env-envelope" hidden>
+      <span class="td-env-waypoints-list" id="td-env-envelope-list"></span>
     </div>
 
     <!-- Day selector row (v2, user request): the day-selector chips.

@@ -292,25 +292,25 @@
   // name. Stored on the waypoint as wp.pointType (built-in key) + optional
   // wp.customPointType. Rides through _panelState.waypoints → saveRoute, so a
   // tagged type survives the route save/export.
-  var POINT_TYPES = [
-    { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
-    { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
-    { key: 'camp',      icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
-    { key: 'shelter',   icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
-    { key: 'viewpoint', icon: '🏔️', labelKey: 'panel.map.pointTypeViewpoint' },
-    { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
-    { key: 'food',      icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
-    { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
-    { key: 'hazard',    icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' }
-  ];
+  //
+  // The catalog itself is canonical in js/route-ui-helpers.mjs
+  // (window.RouteUiHelpers.POINT_TYPES) so the picker here and the Trip
+  // Designer's applied-route waypoint badge share one vocabulary. Resolved
+  // lazily: this is a classic window-attached module, and the ES-module helper
+  // can still be in flight when this function body first runs.
+  function _pointTypes() {
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    return (RU && Array.isArray(RU.POINT_TYPES)) ? RU.POINT_TYPES : [];
+  }
   // Resolve a waypoint's point-type badge (icon + label). Returns null when
   // the waypoint has no type assigned.
   function _pointTypeInfo(wp) {
     if (!wp) return null;
     if (wp.pointType) {
-      for (var p = 0; p < POINT_TYPES.length; p++) {
-        if (POINT_TYPES[p].key === wp.pointType) {
-          return { icon: POINT_TYPES[p].icon, label: _t(POINT_TYPES[p].labelKey, wp.pointType) };
+      var types = _pointTypes();
+      for (var p = 0; p < types.length; p++) {
+        if (types[p].key === wp.pointType) {
+          return { icon: types[p].icon, label: _t(types[p].labelKey, wp.pointType) };
         }
       }
       return { icon: '📍', label: String(wp.pointType) };
@@ -336,8 +336,9 @@
       + '<span class="mp-wp-type-opt-ico" aria-hidden="true">—</span>'
       + '<span class="mp-wp-type-opt-label">' + _escM(_t('panel.map.pointTypeNone', 'None')) + '</span>'
       + '</button>';
-    for (var p = 0; p < POINT_TYPES.length; p++) {
-      var pt = POINT_TYPES[p];
+    var typeCatalog = _pointTypes();
+    for (var p = 0; p < typeCatalog.length; p++) {
+      var pt = typeCatalog[p];
       var active = pt.key === cur;
       h += '<button type="button" class="mp-wp-type-opt' + (active ? ' active' : '') + '" data-point-type-key="' + pt.key + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '" title="' + _escM(_t(pt.labelKey, pt.key)) + '">'
         + '<span class="mp-wp-type-opt-ico" aria-hidden="true">' + pt.icon + '</span>'

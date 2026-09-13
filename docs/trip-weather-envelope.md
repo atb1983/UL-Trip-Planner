@@ -1,0 +1,268 @@
+# Trip Weather Envelope
+
+**Status:** implemented (Trip Designer Conditions card)
+**Owner:** Trip Designer (`js/views/trip-designer/envelope.mjs`)
+**Related:** `docs/celestial-outlook-data-sources.md`, `docs/active-trip-flow-specification.md`
+
+## Problem
+
+While designing a trip the user needs one thing: **what weather should I plan
+for across the whole trip?** — the coldest low, warmest high, peak wind and the
+hazards worth packing for. That is the answer for a short trip today, and it is
+still the answer for a week-long trip.
+
+Three things make "just forecast the waypoints" the wrong shape:
+
+1. **Most waypoints are helpers.** A calculated route carries many dense sample
+   points (close together, usually id-named). Their individual weather is noise.
+2. **Only a few points are meaningful.** Cities, water sources, camps, summits —
+   the points a user names and cares about.
+3. **Time moves.** Today's forecast for waypoint A is irrelevant if the trip
+   reaches waypoint B in three days. Each point must be sampled **when you are
+   there**, not now.
+
+## Design
+
+The unit of a forecast is **(point, day)** — a point on the route, at the day
+the trip is there. Everything else is derived from that.
+
+### Two tiers
+
+| Tier | Members | Purpose |
+|---|---|---|
+| **Envelope samples** | up to `TD_ENV_MAX_SAMPLES` (5) points spread evenly by along-route distance, always including the start and end | a robust min/max over the route; anonymous — never a UI chip |
+| **Named nodes** | start + destination + notable waypoints (those carrying a `pointType`) | per-place detail at the point the user cares about |
+
+A waypoint is **notable** when it carries a `pointType` (the shared
+`RouteUiHelpers.POINT_TYPES` catalog: water, camp, summit, shelter, food, hazard,
+landmark, viewpoint, trailhead). Dense helper samples carry no type and never
+become nodes. Names vs ids are a presentation artifact and are **never** used to
+classify.
+
+### Time coupling
+
+Each sample has an ETA day derived from its along-route distance, the trip's
+pace and its start date:
+
+```
+dayIndex = floor((alongRouteKm / paceKmh) / 24)
+```
+
+The sample is read from the forecast **for that day**, so a week-long trip is
+correct rather than today's weather projected forward.
+
+### Aggregation
+
+`tdTripEnvelopeAggregate(entries)` folds `(sample, day)` readings into:
+
+```js
+{
+  lo, hi,                       // coldest low / warmest high across the trip
+  wind, windLo, windHi,         // peak wind (km/h) + its range
+  rainLo, rainHi,               // precipitation-probability range
+  humLo, humHi,
+  days,                         // number of distinct trip days covered
+  samples,                      // number of samples that contributed
+  outOfRange,                   // samples whose ETA is past the forecast horizon
+  hazards: [{ key, icon, level, min, max }],
+  basis,                        // 'forecast' | 'mixed' | 'normals' | 'complete'
+  entries,                      // per-sample readings (for tdTripEnvelopeRemaining)
+  reanchored?, dropped?         // set when re-anchored after a check-in
+}
+```
+
+Hazard keys (`freeze`, `heat`, `wind`, `rain`) use the canonical thresholds in
+`js/views/trip-designer/envelope.mjs` (`TD_ENV_HAZ`), which are kept in sync with
+`TD_WT_HAZ` in `environment.mjs` and `WT_HAZ` in `WeatherTimelineWidget.mjs`.
+
+### Cost
+
+- **Dedupe by grid cell** (`tdTripEnvelopeCellKey`, 0.25° ≈ 27 km): close helper
+  points collapse to one reading. Nearby waypoints share the same cell.
+- **Bounded fetch**: one `getWeatherForecast` call per *unique cell* (≤ the
+  sample cap), all through the existing cached RPC path (server-owned provider
+  calls, `ttl`-cached). A 40-waypoint route still costs at most a handful of
+  requests, and repeated visits cost none.
+
+### Beyond the forecast horizon
+
+A sample whose ETA day falls past the provider's horizon is counted in
+`outOfRange` and renders an honest "beyond forecast" state. Envelope figures are
+computed from the in-range samples only; no data is fabricated.
+
+### No map layer
+
+Weather is **not** shown on the route map. The envelope is presented in the
+Conditions card (and any card that opts in) as text: a lo–hi range, peak wind,
+and hazard chips. This is deliberate — see the discussion in the task history;
+a map weather layer was explicitly ruled out of scope.
+
+## Surfaces
+
+| Surface | What it shows |
+|---|---|
+| Trip Designer Conditions card (`#td-env-envelope`) | the trip envelope strip: `lo–hi°C · wind · hazard chips` |
+| Deployed-trip handoff (`td_shell_designer_draft.tripEnvelope`) | the envelope is persisted so downstream cards can reuse it without refetching |
+| Conditions Preview (briefing panel) | reuses the same card template + envelope strip |
+
+## API
+
+Pure, testable (`globalThis`, bundled with the other Trip Designer helpers):
+
+- `tdTripEnvelopeSamples(state, opts)` — evenly-spaced envelope samples.
+- `tdTripEnvelopeNamedNodes(state, opts)` — start + destination + typed POIs.
+- `tdTripEnvelopeEtaDay(state, distKm, paceKmh)` — ETA day index.
+- `tdTripEnvelopeCellKey(lat, lon)` — grid-cell dedupe key.
+- `tdTripEnvelopeAggregate(entries, thresholds)` — the envelope object; also
+  carries `entries` (the per-sample readings) so a surface can re-anchor.
+- `tdTripEnvelopeHazards(reading, thresholds)` — hazard rows for one reading.
+- `tdTripEnvelopeSeasonalNormals(state, samples)` — the seasonal-normals
+  fallback for a trip past the forecast horizon (`basis: 'normals'`).
+- `tdTripEnvelopeResolve(forecastEnv, normalsEnv)` — picks the envelope and
+  labels its basis (`forecast` / `mixed` / `normals`).
+- `tdTripEnvelopeRemaining(env, checkins, opts)` — re-anchors to the remaining
+  route after a check-in (drops the samples already walked).
+- `tdTripEnvelopeSummary(env)` — localized display strings for the card.
+
+Integration (needs the RPC cache, lives in `environment.mjs`):
+
+- `tdEnvFetchTripEnvelope(state, opts)` — bounded multi-cell fetch + aggregate,
+  stored on `window.__tdTripEnvelope`.
+
+## Scenario catalogue
+
+Every scenario is a point on four axes. The envelope's behaviour must be
+*defined* on all of them, not just the happy middle.
+
+| Axis | Values |
+|---|---|
+| **Lead time (T)** | starting now · in 1–3 d · within horizon (≤5–7 d) · near edge (5–16 d) · beyond horizon (>16 d) |
+| **Duration (D)** | sub-day · 1 day · 2–3 d · 4–7 d · 8–16 d · expedition (>16 d) |
+| **Spread (S)** | single point · start+destination · few nodes · many waypoints (helpers) |
+| **Phase (P)** | designing · deployed (not started) · in progress · overdue/completed |
+
+### A. Designing (before the trip)
+
+**S1 — Single point, starting now.** One location, no route. Fetch the latest
+current forecast for that point. The envelope collapses to that point's today;
+the strip is redundant with the card and may stay hidden. **Show:** the latest
+forecast.
+
+**S2 — Start + destination, starting now.** Two nodes, same day. One batched
+call (usually one grid cell, sometimes two). **Show:** the envelope over both
+points for today; per-node detail for each.
+
+**S3 — Start + destination, starting in 2 weeks.** The trip window is past the
+~16-day horizon. **Fetch:** nothing useful — do not fabricate. **Show:** an
+honest "beyond forecast" state plus seasonal/climate normals (the existing
+deterministic seasonal fallback), with copy that says the forecast opens as the
+start approaches. **Rule:** the envelope auto-refreshes when the start date
+enters the horizon.
+
+**S4 — 2-week trip starting tomorrow, 3 destinations.** The core hard case.
+Forecast covers ~days 1–5; days 6–14 are beyond the horizon. Two different
+answers depending on the surface:
+- **Envelope:** computed from the in-horizon samples (days 1–5, across all three
+destinations *as reached*); `outOfRange` counts the later samples. The strip
+notes "N beyond forecast".
+- **Per-node detail:** a node reached inside the horizon shows its real
+forecast at its ETA day; a node reached after it shows "beyond forecast".
+**Rule:** never extend an in-horizon day's data to a later day — an ETA past the
+horizon is out of range, full stop.
+
+**S5 — Multi-day trip starting within the horizon.** The normal case: samples
+spread evenly, each read at its ETA day, aggregated to the trip envelope
+(implemented).
+
+**S6 — Sub-day trip (a few hours) today.** Delegate to the existing sub-day
+window aggregate (`WeatherHazards.aggregateSubDayWeather`) — the envelope is
+day-grained and adds nothing. **Rule:** the envelope strip hides when the trip
+is shorter than a day.
+
+**S7 — No route geometry.** No `routeWaypoints`, so no samples. **Show:** the
+existing single-location Conditions card only; no envelope strip.
+
+**S8 — Weather plugin off / provider unreachable.** **Fetch:** none. **Show:**
+the envelope strip hidden (never an "—" strip), and the trip score falls back
+to the intensity heuristic exactly as it does today.
+
+### B. During the trip (deployed / active)
+
+**S9 — Trip starts.** Current location = start. The active trip shows *now*
+weather for the start; the envelope still summarises the whole trip.
+
+**S10 — Moving current location (the check-in question).** *Does the user have to
+check in to move the active trip's current location?*
+
+**Yes — an explicit check-in is the trigger, with GPS as an assist.** The app
+already has the pieces: the `WaypointCheckIn` widget and `td_wp_checkins`
+(route-scoped records that feed `PaceEngine.checkInPace`). Extend that record to
+be the **progress pointer**:
+
+- The active trip's "current location" = the **last checked-in node**, or the
+  start until the first check-in.
+- A check-in advances the pointer; the envelope re-anchors to the **remaining**
+  route and drops days already past.
+- **GPS assist (optional, never required):** when the user is within a small
+  radius of the next node for a sustained moment, offer/auto-record the
+  check-in. Auto-promotion must be conservative — never move the pointer far
+  ahead on a single noisy fix.
+- **Why not automatic-only:** off-trail detours, no signal, and battery all make
+  pure-GPS progress unreliable; a manual check-in is the user's authority, and
+  it doubles as the pace source the widgets already use.
+
+**S11 — Horizon advances mid-trip.** A day that was "beyond forecast" at
+deploy time comes into range. **Rule:** re-fetch the newly-in-range days on the
+normal refresh cadence (or on check-in) and fill them in; the strip drops its
+"beyond forecast" note as coverage grows.
+
+**S12 — Deviation / skipped node.** The user checks in at a node that isn't the
+next one (or skips ahead). **Rule:** the pointer jumps to the checked-in node;
+the envelope recomputes over the remaining route from there. Skipped nodes'
+forecasts are dropped, not kept.
+
+**S13 — Overdue / completed.** Past the trip's end window, the envelope drops
+past days and shows the completed/overdue state; no forward forecast beyond the
+trip.
+
+**S14 — Offline.** **Fetch:** none. **Show:** the last cached envelope with an
+"as of …" timestamp (the same freshness contract the Conditions card already
+uses); refresh on reconnect.
+
+**S15 — Route deleted after deploy.** The envelope is persisted in the deployed
+handoff (`tripEnvelope`), so the trip card still renders its weather even though
+the saved route is gone — this is exactly why the envelope rides in the draft
+instead of being recomputed from `routeId`.
+
+### C. Cross-cutting rules
+
+- **Never fabricate beyond the horizon.** Out-of-range samples are counted and
+  labelled; they contribute nothing to `lo/hi/wind`.
+- **Re-anchor on progress, not on wall-clock alone.** Check-ins move the
+  remaining-route window; that is the difference between "the trip's weather"
+  and "some place's weather".
+- **One refresh cadence.** Fetch on the existing cache TTL, on explicit
+  refresh, on reconnect, on check-in, and when the start enters the horizon.
+- **Timezone.** ETAs and day boundaries are local to the trip; store the offset
+  with the trip so "day 3" means the traveller's day 3.
+- **Score.** Envelope hazards deduct once (never double-counted against the
+  selected-location branch); beyond-horizon days never contribute penalties.
+
+### Open decisions
+
+1. **Check-in vs GPS by default** — recommend manual check-in as authoritative,
+   GPS as a *suggestion* only (S10).
+2. **Auto-refresh horizon window** — refresh on app open + reconnect, or also on
+   a background interval while the active trip is open?
+3. **Expedition (>16 d)** — cap the envelope at the horizon and show normals for
+   the rest, or withhold the envelope entirely for the far segment?
+4. **Deviation without check-in** — if the user is clearly off-route (GPS) but
+   never checks in, do we re-anchor automatically or stay on the plan?
+
+## Non-goals
+
+- Per-waypoint weather for helper samples (explicitly not useful).
+- A weather raster/overlay on the route map.
+- Sub-day (hourly) envelope aggregation — the envelope is day-grained.
+- Live re-routing of the trip when the user deviates (check-ins record progress;
+  they do not rewrite the planned route).

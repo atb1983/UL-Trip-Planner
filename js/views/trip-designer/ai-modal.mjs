@@ -162,13 +162,7 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
       if (presetData.distance) tdSetField(el, 'distance', presetData.distance);
       if (presetData.tripName) tdSetField(el, 'tripName', presetData.tripName);
       tdRenderCrewMembers(el);
-        var activityOpts = el.querySelectorAll('#td-activity-grid .td-activity-opt');
-        if (activityOpts && activityOpts.length) {
-          activityOpts.forEach(function (opt) {
-            var act = opt.getAttribute('data-activity');
-            opt.setAttribute('aria-checked', String(act === presetData.activity));
-          });
-        }
+      tdSyncActivityGrid(el, presetData.activity);
 
         var allPresets = el.querySelectorAll('#td-presets .td-preset');
         allPresets.forEach(function (p) { p.setAttribute('aria-pressed', 'false'); p.classList.remove('active'); });

@@ -48,7 +48,10 @@ function loadDiscovery(storageValues) {
   const win = {
     localStorage,
     _sharedPanel: shared,
-    globalLocationStore: null,
+    // The panel resolves its home base through window.globalLocationStore
+    // (js/utils/GlobalLocationStore.mjs) — the REAL module is injected below
+    // so these tests exercise the canonical three-tier lookup (canonical keys
+    // → legacy td_home_location fallback) instead of stubbing the seam away.
     console: { log() {}, warn() {}, error() {} }
   };
   const document = {
@@ -59,6 +62,12 @@ function loadDiscovery(storageValues) {
   };
   const sandbox = { window: win, document, console, setTimeout, clearTimeout, setInterval, clearInterval };
   vm.createContext(sandbox);
+  // Canonical home-location store first — mirrors the shell's ESM include
+  // order (index-shell loads GlobalLocationStore.mjs before the panels) and
+  // gives the panel a real getHomeLocationFlat() that falls back to the
+  // legacy td_home_location key the fixtures seed.
+  const storeSrc = fs.readFileSync(path.join(__dirname, '..', 'utils', 'GlobalLocationStore.mjs'), 'utf8');
+  vm.runInContext(storeSrc.replace(/^\s*export\s+/gm, ''), sandbox, { filename: 'GlobalLocationStore.mjs' });
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8'), sandbox);
   return win;
 }
@@ -98,8 +107,15 @@ function run() {
     'bulk bar labels the save action "Favourite"');
   t.assert(src.indexOf("panel.discovery.bulkRemoveFav', 'Remove from favourite'") !== -1,
     'bulk bar labels the unsave action "Remove from favourite"');
-  t.assert(src.indexOf('disc-ov-groupby') !== -1 && src.indexOf("gbToggle.addEventListener('click'") !== -1 && src.indexOf('mount(slotEl, props);') > src.indexOf('disc-ov-groupby'),
-    'group-by toggle persists and re-mounts so the list re-renders flat/grouped');
+  // Grouping is render-level and follows the SORT choice (⋯ Sort → Category
+  // renders the category headers; A–Z / Nearby render flat). The separate
+  // group-by toggle was removed as redundant, so the old pin is replaced by
+  // the current contract: the sort is persisted, read back at render time,
+  // and drives the grouped/flat branch in both views.
+  t.assert(src.indexOf("window.localStorage.getItem('td_disc_sort_order')") !== -1 &&
+    src.indexOf("sortOrder !== 'cat'") !== -1 &&
+    src.indexOf('disc-group-header') !== -1 && src.indexOf('disc-table-group-row') !== -1,
+    'grouping is render-level and driven by the persisted sort (Category = grouped, A–Z/Nearby = flat) in both views');
   t.assert(src.indexOf('_applyGroupBy') === -1,
     'the class-visibility _applyGroupBy hack is gone (group-by is render-level)');
 

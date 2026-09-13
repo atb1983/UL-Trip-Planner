@@ -1790,8 +1790,15 @@
     import '/js/widgets/WaterRadarWidget.mjs';
    /* Shared Trip Map Preview card (extracted from TripDesignerView so the
         Active Trip can mount the same preview surface). Exposes
-        window.TripMapPreviewCard; MUST load BEFORE the views that consume
-        its TEMPLATE at module-eval time. */
+        window.TripMapPreviewCard. Inline scriptlets below this line that read
+        its TEMPLATE at eval time are fine; the Trip Designer is NOT, because
+        it consumes the card from an ESM import graph — ESM hoisting evaluates
+        `import '/js/views/trip-designer/mount.mjs'` (and its state module)
+        BEFORE any inlined include in this block runs, whatever the order, so
+        the designer resolves the card at MOUNT time instead
+        (tdResolveCanvasMapCard in js/views/trip-designer/state.mjs). Do not
+        reorder these includes hoping to "fix" that — order cannot win against
+        import hoisting. */
    <?!= include('src/components/TripMapPreviewCard.mjs'); ?>
    /* Canonical trip-summary chip row (TripSummaryChips.mjs) — the single
         reusable summary pill set (location · activity · crew · start ·

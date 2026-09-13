@@ -154,7 +154,10 @@ function scanLines(src, pattern, includeComments = false) {
     t.assert(/_escJsAttr\(phase \+ ' · ' \+ dateStr\)/.test(src),
       'export onclick escapes phase + dateStr');
     t.assert(/_escJsAttr\(hint\)/.test(src), 'export onclick escapes hint (JS-string context)');
-    t.assert(/_esc\(hint\)/.test(src), 'hint is HTML-escaped in text contexts');
+    // hint is now localized, so the escapers wrap the translated copy — the
+    // invariant is that both hint text sinks pass through _esc(...).
+    t.assert(/_esc\(_lunarT\('lunar\.hint\.'/.test(src),
+      'hint is HTML-escaped in text contexts (via _esc around the localized copy)');
   });
 
   // ── Group 7: map tooltips + raster-only data:image allowlist ───────────
@@ -167,8 +170,12 @@ function scanLines(src, pattern, includeComments = false) {
     t.assert(mv.includes("_escHtml(origin.name || 'Base')"), 'MapView: route origin name escaped');
     t.assert(mv.includes("_escHtml(destination.name || 'Destination')"), 'MapView: route destination name escaped');
     t.assert(!mv.includes('.bindTooltip(name,'), 'MapView: no raw unescaped tooltip name');
-    t.assert(ml.includes('.bindTooltip(_escHtml(name)'), 'mapLeaflet: Overpass node name escaped');
-    t.assert(ml.includes('.bindTooltip(_escHtml(relName)'), 'mapLeaflet: Overpass relation name escaped');
+    // Overpass POI tooltips are gone; the surviving user-controlled sinks that
+    // reach marker tooltip markup are the captioned waypoint values.
+    t.assert(ml.includes('function waypointTooltipHtml(values)'),
+      'mapLeaflet: captioned waypoint tooltip builder present');
+    t.assert(ml.includes('esc(values.name)') && ml.includes('esc(values.type)'),
+      'mapLeaflet: waypoint tooltip escapes name + type');
     t.assert(!ml.includes('.bindTooltip(name,'), 'mapLeaflet: no raw unescaped tooltip name');
     // data:image allowlists must stay raster-only — svg+xml can carry scripts.
     const srg = readSource('src/legacy/AllGearManagerComponent.mjs');

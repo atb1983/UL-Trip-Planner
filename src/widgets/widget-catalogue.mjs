@@ -115,7 +115,10 @@
       // Trip Score / Trip Journal). Water Radar is MAP-owned (the route's
       // water/food surface on the in-app Map) — it hides with the In-App Map
       // plugin, matching its ActiveTripView.mjs arrange gate.
-      { id: 'slot-water-radar-at', label: 'On-Trail Water Radar', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', dashboardSlot: null, tripSlot: 'slot-water-radar-at', desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.' },
+      // accent = the MAP plugin's canonical tint for this surface
+      // (fixtures/plugin-surfaces.json5 → emerald-light #34d399), not a
+      // one-off gallery hex — the gallery must paint what the widget paints.
+      { id: 'slot-water-radar-at', label: 'On-Trail Water Radar', icon: '💧', accent: '#34d399', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', dashboardSlot: null, tripSlot: 'slot-water-radar-at', desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.' },
       { id: 'slot-weather-timeline-at', label: 'Timeline', icon: '📊', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', dashboardSlot: null, tripSlot: 'slot-weather-timeline-at', desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.' },
     ];
 

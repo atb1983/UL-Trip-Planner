@@ -109,9 +109,11 @@ const inspectorSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-d
 // breadcrumb (wired in ActiveTripView, consumed by the designer mount).
 const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
 // Shared Trip Map Preview card — the designer delegates to it (extracted
-// for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the
-// designer source: MAP_PREVIEW_CANVAS_PLACEHOLDER reads
-// window.TripMapPreviewCard.TEMPLATE at module-eval time.
+// for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the designer
+// is MOUNTED: the canvas-side card is swapped in at mount time, not at
+// module-eval time (state.mjs resolves it via tdResolveCanvasMapCard), because
+// in production ESM import hoisting evaluates the designer's modules before
+// the inlined component include defines window.TripMapPreviewCard.
 const mapCardSrc = fs.readFileSync(path.join(VIEW_DIR, '../components/TripMapPreviewCard.mjs'), 'utf8');
 // A stable FUTURE start date for "filled required field" fixtures. The
 // past-start guard (tdWhenStartIsPast) treats dates before now as MISSING
@@ -1431,7 +1433,7 @@ async function runTests() {
   await tester.group('inspector trip summary mirrors filled fields via tdRefreshTripSummary', (t) => {
     // (a) Static: SUMMARY_TEMPLATE declares the expected rows + counter bind.
     t.assert(/id="td-insp-summary"/.test(mjsSrc), 'source has inspector summary root #td-insp-summary');
-    for (const bind of ['insp-sum-origin', 'insp-sum-dest', 'insp-sum-distance', 'insp-sum-activity', 'insp-sum-crew', 'insp-sum-start', 'insp-sum-duration']) {
+    for (const bind of ['insp-sum-origin', 'insp-sum-destination', 'insp-sum-distance', 'insp-sum-activity', 'insp-sum-crew', 'insp-sum-start', 'insp-sum-duration']) {
       t.assert(new RegExp('data-bind="' + bind + '"').test(mjsSrc),
         'SUMMARY_TEMPLATE declares data-bind="' + bind + '"');
     }
@@ -1466,6 +1468,21 @@ async function runTests() {
       return true;
     });
     t.assert(ordered, 'SUMMARY_TEMPLATE rows ordered: Where → What → Who → When → Details (distance last)');
+    // Row/dial match (user report): tdRefreshTripSummary looks a row up as
+    // 'insp-sum-' + field.key, so a row whose status bind id drifts from its
+    // own data-field is NEVER hydrated — the destination row shipped as
+    // data-field="destination" + data-bind="insp-sum-dest", so it kept the
+    // template's "Optional" text and `.incomplete` class even with an end
+    // point set (including a loaded route, which fills one). Pin the 1:1
+    // mapping for every row so the two can't drift again.
+    const rowBinds = [...tpl.matchAll(/data-field="([a-z]+)"[\s\S]{0,400}?data-bind="(insp-sum-[a-z-]+)"/g)];
+    t.assert(rowBinds.length >= 7, 'every summary row is parsed for the bind check (got ' + rowBinds.length + ')');
+    const driftedBinds = rowBinds
+      .filter(function (m) { return m[2] !== 'insp-sum-' + m[1]; })
+      .map(function (m) { return m[1] + ' → ' + m[2]; });
+    t.assert(driftedBinds.length === 0,
+      'every summary row binds insp-sum-<its data-field> so tdRefreshTripSummary can hydrate it'
+      + (driftedBinds.length ? ': ' + driftedBinds.join(', ') : ''));
 
     // (b) Functional: host the summary rows in a mock canvas, fill state,
     // call tdRefreshTripSummary directly, assert each bind mirrors the value.
@@ -1477,6 +1494,8 @@ async function runTests() {
       '<div class="td-insp-summary" id="td-insp-summary">' +
         '<span data-bind="insp-summary-counter">0/5 required</span>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-origin">Pending</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-destination">Optional</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-distance">Pending</span></div>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-activity">Pending</span></div>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-crew">Pending</span></div>' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-start">Pending</span></div>' +
@@ -1484,6 +1503,8 @@ async function runTests() {
       '</div>';
     const state = {
       origin: 'Lone Pine, CA',
+      destination: 'Whitney Portal',
+      distance: 12.4,
       activity: 'hike',
       intensity: 'mod',
       crew: 'solo',
@@ -1495,6 +1516,11 @@ async function runTests() {
 
     const reads = {
       'insp-sum-origin': 'Lone Pine, CA',
+      // The end point is the value a loaded route fills (user report: this
+      // row stayed on "Optional" because its bind id did not match the
+      // field key tdRefreshTripSummary looks up).
+      'insp-sum-destination': 'Whitney Portal',
+      'insp-sum-distance': '12.4 km',
       'insp-sum-activity': 'Hike · Mod',
       'insp-sum-crew': 'Solo',
       'insp-sum-duration': '4d · Multi-Day Trek',
@@ -6143,12 +6169,21 @@ async function runTests() {
     const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
     const wpList = sb.canvas.querySelector('#td-env-waypoints-list');
     t.assert(wpStrip && wpStrip.hidden === false, 'waypoint strip visible when route has stops');
-    // The designer test mock's innerHTML getter stops at the first nested
-    // </span>, so it returns the primary destination chip — enough to prove
-    // the strip renders with the primary stop highlighted first.
-    t.assert(wpList && wpList.innerHTML.indexOf('class="td-env-wp td-env-wp-primary"') !== -1
-      && wpList.innerHTML.indexOf('🏔️ Yosemite') !== -1,
-      'primary destination chip highlighted first (got "' + (wpList && wpList.innerHTML) + '")');
+    // The mock node's innerHTML getter stops at the first nested </span>, so
+    // slice the strip out of the canvas markup instead — the order of the
+    // chips is the contract (stops first, destination last, in travel order).
+    const stripHtml = (() => {
+      const h = sb.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      if (from === -1) return '';
+      return h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(wpList && stripHtml.indexOf('class="td-env-wp td-env-wp-primary"') !== -1
+      && stripHtml.indexOf('🏔️ Yosemite') !== -1,
+      'destination chip carries the primary class (got "' + stripHtml + '")');
+    t.assert(stripHtml.indexOf('⛰️ Camp 2') !== -1
+      && stripHtml.indexOf('⛰️ Camp 2') < stripHtml.indexOf('🏔️ Yosemite'),
+      'waypoint strip renders stops before the destination (got "' + stripHtml + '")');
 
     // (c) Single destination only → strip hidden (nothing to chain).
     st.destinations = [];
@@ -6213,8 +6248,15 @@ async function runTests() {
     sbX.sandbox.window.__tdLastWeatherData = { temp: 10, wind: 25, humidity: 40, rain: 0, condition: 'Clear', days: [], _fetchedAt: Date.now() };
     sbX.sandbox.window.__tdForecastOrigin = undefined;
     sbX.sandbox.tdRefreshEnvironmentPreview(sbX.canvas, stX);
-    const wpListX = sbX.canvas.querySelector('#td-env-waypoints-list');
-    t.assert(wpListX && wpListX.innerHTML.indexOf('&lt;img') !== -1 && wpListX.innerHTML.indexOf('<img src=x') === -1,
+    // Slice the strip out of the canvas markup: the mock node's innerHTML
+    // getter stops at the first nested </span>, and the destination (the
+    // user-controlled name under test) renders last.
+    const stripX = (() => {
+      const h = sbX.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(stripX.indexOf('&lt;img') !== -1 && stripX.indexOf('<img src=x') === -1,
       'waypoint names are HTML-escaped (no raw markup in the strip)');
   });
 
@@ -7356,6 +7398,186 @@ async function runTests() {
       'stop removed: ghost destination-1 selection reset to origin (got ' + st.envForecastLoc + ')');
   });
 
+  // Group 23b3b — Removing a loaded route leaves NO locations behind in the
+  // conditions card. tdClearRoute() wipes origin/stops/end from state and the
+  // inspector refresh re-renders the card, but the forecast-location chips are
+  // pure DOM: hiding the row was not enough, because the removed route's chips
+  // stayed populated and flashed back the next time the row was shown (user
+  // report: the conditions card kept listing the removed route's locations,
+  // and the city list — origin / waypoints / destination — never updated).
+  await tester.group('Conditions Preview: removing a loaded route empties the location chips', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.destination = '51.6,-0.2';
+    st.destinationName = 'Beta Camp';
+    st.destinations = ['Alpha Stop'];
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 2;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    let sel = sb.canvas.querySelector('#td-env-loc-chips');
+    t.assert(sel && sel._children && sel._children.length === 3,
+      'route applied: chips list Home + Waypoint + Destination (got ' +
+      (sel && sel._children && sel._children.length) + ')');
+    const wpStripBefore = sb.canvas.querySelector('#td-env-waypoints');
+    t.assert(wpStripBefore && wpStripBefore.hidden === false,
+      'route applied: waypoint strip visible');
+
+    // Remove the loaded route, then the refresh the clear path triggers.
+    sb.sandbox.tdClearRoute(sb.canvas);
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    sel = sb.canvas.querySelector('#td-env-loc-chips');
+    const chipsHtml = String(sel && sel.innerHTML);
+    t.assert(!/td-env-loc-chip/.test(chipsHtml),
+      'route cleared: chip list emptied (no ghost locations left rendered)');
+    t.assert(!/Beta Camp|Alpha Stop|Mock City/.test(chipsHtml),
+      'route cleared: the removed route\u2019s locations are gone from the chips');
+    t.assert(sel && sel.hidden === true,
+      'route cleared: chips hidden with nothing to choose');
+    const locInner = sb.canvas.querySelector('.td-env-loc-row-inner');
+    t.assert(locInner && locInner.hidden === true,
+      'route cleared: location row inner hidden');
+    const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
+    t.assert(wpStrip && wpStrip.hidden === true,
+      'route cleared: waypoint strip hidden');
+  });
+
+  // Group 23b3c — Loading a saved route fills the trip's OWN fields, not just
+  // the location chain (user request: the route knows its distance, elevation
+  // and name, so Details/What must not stay blank while the applied chip
+  // advertises the route's numbers; and the waypoint badge must count the
+  // waypoints by type). Two contracts pinned here: the activity id is
+  // translated from the route's -ing form into designer vocabulary, and the
+  // route name is written as a USER name — the autofiller must not overwrite
+  // it with a derived placeholder on the next refresh. Removing the route is a
+  // round trip: exactly the pre-load values come back.
+  await tester.group('saved routes: apply fills trip distance/activity/name + waypoint badge; clear restores', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // The sharing seams the real page has (the designer sandbox bundles only
+    // the designer modules): the shared route vocabulary + duration formatter.
+    sb.sandbox.window.RouteUiHelpers = {
+      pointTypeIcon: function (wp) {
+        var icons = { water: '💧', summit: '⛰️', camp: '⛺', trailhead: '🥾' };
+        return (wp && icons[wp.pointType]) || null;
+      },
+      fmtDuration: function (sec) {
+        var hrs = Math.floor(sec / 3600);
+        var mins = Math.round((sec % 3600) / 60);
+        return hrs > 0 ? (mins > 0 ? hrs + 'h ' + mins + 'm' : hrs + 'h') : mins + 'm';
+      },
+    };
+    const route = {
+      id: 'sr-fill-1', name: 'Fells Loop', activity: 'hiking', transportMode: 'walk',
+      distance: 12.4, duration: 12600, ascent: 640,
+      waypoints: [
+        { lat: 54.45, lon: -3.05, name: 'Trailhead', elev: 120 },
+        { lat: 54.47, lon: -3.08, name: 'Beck Head', pointType: 'water', elev: 210 },
+        { lat: 54.49, lon: -3.11, name: 'Summit Cairn', pointType: 'summit', elev: 780 },
+        { lat: 54.52, lon: -3.07, name: 'Base Camp', pointType: 'camp', elev: 340 },
+      ],
+    };
+    const preName = st.tripName;
+    const preNameAuto = st.tripNameAuto;
+
+    sb.sandbox.tdApplyRoute(sb.canvas, route);
+    t.assert(st.distance === 12.4,
+      'apply: route distance lands on the trip (got ' + st.distance + ')');
+    const distPill = sb.canvas.querySelector('#td-distance-pill-val');
+    t.assert(distPill && distPill.textContent === '12.4 km',
+      'apply: Details distance pill shows the route distance (got "' + (distPill && distPill.textContent) + '")');
+    t.assert(st.activity === 'hike',
+      'apply: route activity translated to designer vocabulary (hiking → hike, got ' + st.activity + ')');
+    const activityOpts = sb.canvas.querySelectorAll('#td-activity-grid .td-activity-opt');
+    const checked = Array.prototype.filter.call(activityOpts || [], function (o) {
+      return o.getAttribute('aria-checked') === 'true';
+    });
+    t.assert(checked.length === 1 && checked[0].getAttribute('data-activity') === 'hike',
+      'apply: exactly the Hike radio is checked (got ' + checked.length + ')');
+    t.assert(st.tripName === 'Fells Loop' && st.tripNameAuto === false,
+      'apply: the route name replaces the auto placeholder and is marked user-owned (got "' + st.tripName + '")');
+    const nameInput = sb.canvas.querySelector('#td-trip-name');
+    t.assert(nameInput && nameInput.value === 'Fells Loop',
+      'apply: the trip-name input mirrors the route name (got "' + (nameInput && nameInput.value) + '")');
+    const badge = sb.canvas.querySelector('#td-route-detail-waypoints');
+    const badgeTxt = String((badge && badge.textContent) || '');
+    t.assert(badgeTxt.indexOf('4 waypoints') !== -1
+      && badgeTxt.indexOf('💧1') !== -1 && badgeTxt.indexOf('⛰️1') !== -1 && badgeTxt.indexOf('⛺1') !== -1,
+      'apply: waypoint badge counts the waypoints by type (got "' + badgeTxt + '")');
+
+    // Location COORDINATES come from the route's own waypoints. A place-name
+    // label never carries coords, so without this the trip kept whatever
+    // home-location coords the mount prefilled and the stored lat/lon pointed
+    // somewhere else than the label said.
+    t.assert(st.originLat === 54.45 && st.originLon === -3.05,
+      'apply: origin coords come from the route start (got ' + st.originLat + ',' + st.originLon + ')');
+    t.assert(st.destinationLat === 54.52 && st.destinationLon === -3.07,
+      'apply: destination coords come from the route end (got ' + st.destinationLat + ',' + st.destinationLon + ')');
+    // Elevation travels with the route: total ascent + end-point elevations.
+    t.assert(st.ascent === 640 && st.startElev === 120 && st.endElev === 340,
+      'apply: route elevation lands on the trip (got ascent=' + st.ascent + ' start=' + st.startElev + ' end=' + st.endElev + ')');
+
+    // The conditions-card strip reads in travel order with the route's OWN
+    // point types — previously it listed the destination first, backwards.
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const strip = (() => {
+      const h = sb.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(strip.indexOf('💧 Beck Head') !== -1
+      && strip.indexOf('💧 Beck Head') < strip.indexOf('⛺ Base Camp')
+      && strip.indexOf('⛰️ Summit Cairn') < strip.indexOf('⛺ Base Camp'),
+      'apply: waypoint strip runs in travel order with the route\u2019s point types (got "' + strip + '")');
+
+    // Clear → exactly the pre-load values return (no route data left behind).
+    sb.sandbox.tdClearRoute(sb.canvas);
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(st.distance === 0, 'clear: distance restored to the pre-load value (got ' + st.distance + ')');
+    t.assert(st.activity === '', 'clear: activity restored to the pre-load value (got ' + st.activity + ')');
+    t.assert(st.originLat === null && st.destinationLat === null && st.destinationLon === null,
+      'clear: the route\u2019s coords go with it (got originLat=' + st.originLat + ' destLat=' + st.destinationLat + ')');
+    t.assert(typeof st.ascent === 'undefined',
+      'clear: the route\u2019s ascent is restored to the pre-load value (got ' + st.ascent + ')');
+    t.assert(st.tripName === preName && st.tripNameAuto === preNameAuto,
+      'clear: trip name + its auto flag restored (got "' + st.tripName + '"/' + st.tripNameAuto + ')');
+    const distPillAfter = sb.canvas.querySelector('#td-distance-pill-val');
+    t.assert(distPillAfter && distPillAfter.textContent === 'No distance set',
+      'clear: distance pill back to the empty state (got "' + (distPillAfter && distPillAfter.textContent) + '")');
+    const appliedAfter = sb.canvas.querySelector('#td-route-applied');
+    t.assert(appliedAfter && appliedAfter.hidden === true,
+      'clear: the applied chip (and its waypoint badge) hides');
+
+    // A name the user typed is never clobbered by a loaded route, and the
+    // restore is a true round trip for it too.
+    st.tripName = 'My Own Trip';
+    st.tripNameAuto = false;
+    sb.sandbox.tdApplyRoute(sb.canvas, route);
+    t.assert(st.tripName === 'My Own Trip' && st.tripNameAuto === false,
+      'apply: a user-typed trip name is preserved (got "' + st.tripName + '")');
+    sb.sandbox.tdClearRoute(sb.canvas);
+    t.assert(st.tripName === 'My Own Trip' && st.tripNameAuto === false,
+      'clear: the user-typed name survives the round trip (got "' + st.tripName + '")');
+
+    // A value the user changes AFTER loading the route belongs to the user:
+    // removing the route restores only the fields the route still owns.
+    sb.sandbox.tdApplyRoute(sb.canvas, route);
+    sb.sandbox.tdSetField(sb.canvas, 'distance', 42);
+    sb.sandbox.tdClearRoute(sb.canvas);
+    t.assert(st.distance === 42,
+      'clear: a distance the user set after loading the route is kept (got ' + st.distance + ')');
+    t.assert(st.activity === '', 'clear: the untouched activity still restores (got ' + st.activity + ')');
+  });
+
   // Group 23b4 — Demo-data badge on the Conditions Preview (canonical widget
   // pattern): when the weather plugin is disabled or its API key is missing,
   // the card header shows the gold .plugin-demo-badge (same as the dashboard
@@ -8474,6 +8696,40 @@ async function runTests() {
       'map off again: canvas Trip Map Preview hidden');
     t.assert(cacheReadiness && cacheReadiness.hidden,
       'map off again: cache readiness banner hidden');
+  });
+
+  await tester.group('Canvas Trip Map Preview resolves at MOUNT when TripMapPreviewCard loads late (ESM hoisting)', async (t) => {
+    // Production ordering: the designer is consumed from an ESM import graph,
+    // so its modules evaluate BEFORE the inlined TripMapPreviewCard include
+    // defines the global. Reading the card's TEMPLATE at module-eval time
+    // therefore resolved to '' and the canvas-side trip map was silently
+    // dropped (user report: the designer had no trip map). The card must be
+    // swapped in at MOUNT time, whatever the include order.
+    const sbLate = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sbLate.sandbox);
+    // The sandbox keeps the vm global and the `window` mock as separate
+    // objects, so module-eval globals are read off the context.
+    const lateTemplate = String(sbLate.sandbox.TRIPDESIGNER_TEMPLATE);
+    t.assert(!/id="td-canvas-map-card"/.test(lateTemplate),
+      'component not loaded yet: the card is NOT baked into the template at module-eval time');
+    t.assert(/id="td-canvas-map-host"/.test(lateTemplate),
+      'component not loaded yet: the template carries the inert host placeholder instead');
+    vm.runInContext(stripEsm(mapCardSrc), sbLate.sandbox);
+    sbLate.sandbox.window.globalMountTripDesignerView(sbLate.canvas);
+    t.assert(/id="td-canvas-map-card"/.test(sbLate.canvas._innerHTML),
+      'late component load: mount swaps the shared Trip Map Preview card into the canvas side');
+    t.assert(!!sbLate.canvas.querySelector('#td-canvas-map-card'),
+      'late component load: mounted canvas exposes #td-canvas-map-card');
+    t.assert(!/id="td-canvas-map-host"/.test(sbLate.canvas._innerHTML),
+      'late component load: the host placeholder is fully replaced (no leftover)');
+
+    // The original ordering (component first) must keep working — that is the
+    // order the rest of the suite and the dev server use.
+    const sbEarly = buildSandbox();
+    runDesigner(sbEarly);
+    sbEarly.sandbox.window.globalMountTripDesignerView(sbEarly.canvas);
+    t.assert(!!sbEarly.canvas.querySelector('#td-canvas-map-card'),
+      'early component load: card still present when the component loads before the designer');
   });
 
   await tester.group('Surprise Me + recommended WHEN chips are BASE-plugin features (visible with Discovery off)', async (t) => {
@@ -10350,6 +10606,129 @@ async function runTests() {
     t.assert(descE && descE.textContent.indexOf('for .') === -1
       && descE.textContent.indexOf('for ') === -1,
       'no location: desc has no dangling {loc} suffix (got ' + (descE && descE.textContent) + ')');
+  });
+
+  // Group — Trip Weather Envelope (docs/trip-weather-envelope.md). The trip's
+  // OVERALL weather across the whole route, not a forecast per waypoint:
+  // dense helpers are spread evenly (anonymous), only typed POIs become named
+  // nodes, each sample is read at its ETA day, and close points share a grid
+  // cell so the bounded fetch never scales with waypoint count.
+  await tester.group('Conditions Preview: trip weather envelope covers the whole route', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 4;
+    st.routeWaypoints = [
+      { lat: 54.45, lon: -3.05, name: 'Start' },
+      { lat: 54.47, lon: -3.06, name: 'Sample 1' },
+      { lat: 54.50, lon: -3.07, name: 'Water Point', pointType: 'water' },
+      { lat: 54.55, lon: -3.06, name: 'Sample 2' },
+      { lat: 54.60, lon: -3.05, name: 'Base Camp', pointType: 'camp' },
+    ];
+
+    // Samples: evenly spread, endpoints included, anonymous.
+    const samples = w.tdTripEnvelopeSamples(st);
+    t.assert(samples.length >= 3 && samples.length <= 5,
+      'envelope samples: evenly spaced within the cap (got ' + samples.length + ')');
+    t.assert(samples[0].distKm === 0, 'envelope samples: first sample is the start (got ' + samples[0].distKm + ')');
+    const totalKm = samples[samples.length - 1].distKm;
+    t.assert(totalKm > 10, 'envelope samples: last sample is the far end (got ' + totalKm + ' km)');
+    t.assert(samples[samples.length - 1].distKm === totalKm,
+      'envelope samples: the far end is always the last sample');
+
+    // Named nodes: start + destination + typed POIs only; untyped helpers drop.
+    const nodeNames = w.tdTripEnvelopeNamedNodes(st).map((n) => n.name).join(',');
+    t.assert(nodeNames.indexOf('Start') !== -1 && nodeNames.indexOf('Base Camp') !== -1,
+      'envelope nodes: start + destination always present (got ' + nodeNames + ')');
+    t.assert(nodeNames.indexOf('Water Point') !== -1,
+      'envelope nodes: typed POI is a named node (got ' + nodeNames + ')');
+    t.assert(nodeNames.indexOf('Sample 1') === -1,
+      'envelope nodes: untyped helper is NOT a node (got ' + nodeNames + ')');
+
+    // ETA: a 4-day trip spreads across days 0..3.
+    t.assert(w.tdTripEnvelopeEtaDay(st, 0, totalKm) === 0, 'envelope eta: start is day 0');
+    t.assert(w.tdTripEnvelopeEtaDay(st, totalKm, totalKm) === 3, 'envelope eta: end of a 4-day trip is day 3');
+
+    // Grid-cell dedupe: close points share a cell, far ones differ.
+    t.assert(w.tdTripEnvelopeCellKey(54.4508, -3.0501) === w.tdTripEnvelopeCellKey(54.4509, -3.0502),
+      'envelope cell: nearby points share a grid cell');
+    t.assert(w.tdTripEnvelopeCellKey(54.45, -3.05) !== w.tdTripEnvelopeCellKey(55.9, -3.05),
+      'envelope cell: far points differ');
+
+    // Aggregate: trip-wide extremes + hazards; out-of-range counted honestly.
+    const env = w.tdTripEnvelopeAggregate([
+      { dayIndex: 0, reading: { low: 4, high: 18, wind: 20, rain: 10 } },
+      { dayIndex: 2, reading: { low: -2, high: 12, wind: 48, rain: 70 } },
+      { dayIndex: 3, reading: null },
+    ]);
+    t.assert(env.lo === -2 && env.hi === 18,
+      'envelope aggregate: coldest low → warmest high (got ' + env.lo + '–' + env.hi + ')');
+    t.assert(env.wind === 48, 'envelope aggregate: peak wind across the trip (got ' + env.wind + ')');
+    t.assert(env.outOfRange === 1,
+      'envelope aggregate: beyond-horizon sample counted, not fabricated (got ' + env.outOfRange + ')');
+    const hz = env.hazards.map((h) => h.key).sort().join(',');
+    t.assert(hz.indexOf('freeze') !== -1 && hz.indexOf('wind') !== -1 && hz.indexOf('rain') !== -1,
+      'envelope aggregate: freeze/wind/rain hazards flagged (got ' + hz + ')');
+
+    // Card: the strip renders the envelope summary, not a per-waypoint forecast.
+    sb.sandbox.window.__tdTripEnvelope = env;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const strip = sb.canvas.querySelector('#td-env-envelope');
+    const list = sb.canvas.querySelector('#td-env-envelope-list');
+    t.assert(strip && strip.hidden === false, 'envelope card: strip visible when an envelope exists');
+    t.assert(list && list.textContent.indexOf('-2–18°C') !== -1,
+      'envelope card: strip shows the trip temp range (got "' + (list && list.textContent) + '")');
+    t.assert(list && list.textContent.indexOf('48 km/h') !== -1,
+      'envelope card: strip shows the peak wind (got "' + (list && list.textContent) + '")');
+    t.assert(list && list.textContent.indexOf('beyond forecast') !== -1,
+      'envelope card: strip notes samples beyond the forecast horizon');
+
+    // Trip-wide hazards feed the Quick Risks card (additive to the selected
+    // location's window risks).
+    const risks = w.tdEnvDeriveRisks(st, null).map((r) => r.label).join('|');
+    t.assert(risks.indexOf('on the route') !== -1,
+      'envelope risks: trip-wide hazards appear on the route (got ' + risks + ')');
+
+    // Beyond-horizon (S3): a trip past the provider horizon falls back to
+    // seasonal normals — labelled as normals, never dressed up as a forecast.
+    const nrm = w.tdTripEnvelopeSeasonalNormals(st, samples);
+    t.assert(nrm && nrm.basis === 'normals' && nrm.lo < nrm.hi,
+      'envelope normals: seasonal fallback with a real range (got ' + JSON.stringify(nrm && { lo: nrm.lo, hi: nrm.hi }) + ')');
+    t.assert(nrm.samples === 0 && nrm.outOfRange === samples.length,
+      'envelope normals: nothing claimed as forecast (got samples=' + nrm.samples + ')');
+    t.assert(w.tdTripEnvelopeResolve(null, nrm).basis === 'normals',
+      'envelope resolve: no in-range samples → normals');
+    t.assert(w.tdTripEnvelopeResolve({ samples: 2, outOfRange: 1 }, nrm).basis === 'mixed',
+      'envelope resolve: partial coverage → mixed');
+    t.assert(w.tdTripEnvelopeResolve({ samples: 2, outOfRange: 0 }, nrm).basis === 'forecast',
+      'envelope resolve: full coverage → forecast');
+    sb.sandbox.window.__tdTripEnvelope = nrm;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(list && list.textContent.indexOf('Seasonal normals') !== -1,
+      'envelope card: far-out trip shows seasonal normals, not a fabricated forecast (got "' + (list && list.textContent) + '")');
+
+    // Check-in re-anchor: the samples already walked are dropped, and the
+    // remaining envelope covers only what is left.
+    const geoEnv = w.tdTripEnvelopeAggregate([
+      { lat: 54.45, lon: -3.05, dayIndex: 0, reading: { low: 2, high: 10, wind: 20, rain: 5 } },
+      { lat: 54.50, lon: -3.07, dayIndex: 1, reading: { low: 12, high: 22, wind: 30, rain: 40 } },
+      { lat: 54.60, lon: -3.05, dayIndex: 2, reading: { low: 8, high: 18, wind: 55, rain: 10 } },
+    ]);
+    const reanchored = w.tdTripEnvelopeRemaining(geoEnv, [
+      { lat: 54.50, lon: -3.07, timestamp: 1 },
+    ]);
+    t.assert(reanchored && reanchored.reanchored === true && reanchored.dropped === 2,
+      'envelope re-anchor: check-in drops the samples already walked (got dropped=' + (reanchored && reanchored.dropped) + ')');
+    t.assert(reanchored.lo === 8 && reanchored.hi === 18,
+      'envelope re-anchor: remaining range spans only what is left (got ' + reanchored.lo + '–' + reanchored.hi + ')');
+    t.assert(reanchored.wind === 55,
+      'envelope re-anchor: peak wind from the remaining route (got ' + reanchored.wind + ')');
+    t.assert(w.tdTripEnvelopeRemaining(geoEnv, []).dropped === undefined,
+      'envelope re-anchor: no geo check-ins → envelope untouched (never re-anchor on a guess)');
   });
 
   return tester.report();

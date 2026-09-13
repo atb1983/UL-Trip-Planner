@@ -797,6 +797,19 @@ var AT_HERO_TEMPLATE = `
            <span data-bind="at-outbox-pill-label">Pending upload</span>
          </div>
        </div>
+       <!-- Current location band (user request): where the trip is RIGHT
+            NOW — the check-in pointer (first waypoint with no check-in),
+            not the planned start. Deliberately prominent: its own line
+            under the title, never hover-hidden like the small chip row,
+            and tappable into the check-in widget. Hidden when the trip has
+            no route waypoints (nothing honest to point at). -->
+       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
+            aria-label="Current location — open waypoint check-in">
+         <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
+         <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
+         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
+         <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
+       </div>
        <!-- Destination subtitle: shown when draft.destination is set. -->
        <div class="ha-dest" id="at-hero-dest" hidden>
          <span class="ha-dest-ico" aria-hidden="true">📍</span>
@@ -917,6 +930,12 @@ var AT_HERO_TEMPLATE = `
          user request: two badges must not share the same icon). -->
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+    <!-- Trip weather envelope chip (docs/trip-weather-envelope.md): the WHOLE
+         trip's weather from the deployed handoff — coldest→warmest, peak wind,
+         hazards. Re-anchored to the remaining route as the user checks in.
+         Hidden when the handoff carries no envelope. 🌤️ keeps the row
+         icon-unique. Hydrated by atTripEnvelopeChipText. -->
+    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">🌤️</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the SAME
          read as the sc-gear tool chip (Review gear first when nothing is
@@ -2469,6 +2488,38 @@ function atComputeTripScore(draft) {
   // Intensity adjustment (part of the widget's original math): high +10, low −5.
   if (intensity === 'high') totalDed += 10;
   else if (intensity === 'low') totalDed -= 5;
+
+  // ── Trip Weather Envelope (docs/trip-weather-envelope.md) ──────────
+  // The weather branch above grades the SELECTED location's window. The
+  // envelope grades the WHOLE route across the trip's days, so a severe
+  // trip-wide hazard the origin never saw must still dent the score — one
+  // bounded deduction per hazard type, and only when the base deductions did
+  // NOT already penalize that hazard (no double-counting the same weather).
+  if (draft && draft.tripEnvelope && Array.isArray(draft.tripEnvelope.hazards)) {
+    var _envDedIcon = { wind: '💨', rain: '🌧️', freeze: '🌡', heat: '🌡' };
+    var _envDedSeen = {};
+    for (var _edI = 0; _edI < deductions.length; _edI++) {
+      if (deductions[_edI] && deductions[_edI].icon) _envDedSeen[deductions[_edI].icon] = true;
+    }
+    for (var _ehI = 0; _ehI < draft.tripEnvelope.hazards.length; _ehI++) {
+      var _ehz = draft.tripEnvelope.hazards[_ehI];
+      if (!_ehz || (_ehz.level !== 'severe' && _ehz.level !== 'high')) continue;
+      var _edIco = _envDedIcon[_ehz.key] || '⚠️';
+      if (_envDedSeen[_edIco]) continue; // already penalized by the base branch
+      var _edPen = _ehz.level === 'severe' ? 8 : 4;
+      deductions.push({
+        icon: _edIco,
+        label: 'Trip-wide ' + _ehz.key,
+        val: _edPen,
+        pct: Math.min(100, _edPen * 10),
+        why: 'Trip envelope flags ' + _ehz.key
+          + (typeof _ehz.value === 'number' ? ' (' + _ehz.value + ')' : '')
+          + ' somewhere on the route — flat −' + _edPen
+      });
+      totalDed += _edPen;
+      _envDedSeen[_edIco] = true;
+    }
+  }
 
   var weatherScore = Math.max(0, Math.min(100, 100 - totalDed));
 
@@ -7033,17 +7084,21 @@ function atHydrateDeployBtn(canvas) {
     // still pending the weather message keeps priority — the gear signal is
     // carried by the amber tints + the footer gear button (scenario 3).
     var gearHintActive = !!(gearPending && wxSatisfied && !redPending);
-    var hintText = state === 'complete' ? 'Review your trip summary, journal, and gear audit.'
-      : (state === 'active' ? 'Your trip is live. Add notes anytime, then finish when you are done.'
-      : (redPending ? 'Serious hazards require review before you can continue.'
+    var _hHigh = warnCounts.high || 0;
+    var _hMed = warnCounts.med || 0;
+    var _hSevereT = _atT('at.hint.severe', _hHigh + ' severe advisories \u2014 review required before starting.');
+    var _hCautionT = _atT('at.hint.caution', _hMed + ' caution advisories \u2014 you can start now, or review them first.');
+    var hintText = state === 'complete' ? _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.')
+      : (state === 'active' ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
+      : (redPending ? _atT('at.hint.redPending', 'Serious hazards require review before you can continue.')
       : (gearHintActive ? (gearCaution.detail + '.')
       : (wxSatisfied
-        ? (ackSummary || 'No major concerns. Ready to start.')
-        : (warnCounts.high > 0
-          ? warnCounts.high + ' severe advisories — review required before starting.'
-          : (warnCounts.med > 0
-            ? warnCounts.med + ' caution advisories — you can start now, or review them first.'
-            : 'Review conditions, then continue.'))))));
+        ? (ackSummary || _atT('at.hint.ready', 'No major concerns. Ready to start.'))
+        : (_hHigh > 0
+          ? _hSevereT
+          : (_hMed > 0
+            ? _hCautionT
+            : _atT('at.hint.reviewConditions', 'Review conditions, then continue.')))))));
     var hintTarget = (typeof hint.querySelector === 'function')
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
@@ -7078,7 +7133,8 @@ function atHydrateDeployBtn(canvas) {
         // Journal plugin OFF → there is no notes surface, so the hint falls
         // back to plain text (no button injected).
         if (atIsPluginEnabled('journal')) {
-          hintTarget.innerHTML = 'Your trip is live. <button type="button" class="hint-link" id="at-hint-open-journal">Add notes</button> anytime, then finish when you are done.';
+          var _addNotesBtn = _atT('at.hint.addNotes', 'Add notes');
+          hintTarget.innerHTML = _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.').replace(_addNotesBtn, '<button type="button" class="hint-link" id="at-hint-open-journal">' + _addNotesBtn + '</button>');
           var hintLink = hint.querySelector ? hint.querySelector('#at-hint-open-journal') : null;
           if (hintLink && hintLink.getAttribute('data-hint-wired') !== '1') {
             hintLink.setAttribute('data-hint-wired', '1');
@@ -7106,9 +7162,9 @@ function atHydrateDeployBtn(canvas) {
       if (warnBtn.classList && typeof warnBtn.classList.add === 'function') {
         warnBtn.classList.add('warn-amber');
       }
-      var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;
-      if (typeof warnLabel.textContent !== 'undefined') {
-        warnLabel.textContent = 'Review ' + warnCounts.med + ' Warning' + (warnCounts.med !== 1 ? 's' : '') + ' (optional)';
+      var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;        if (typeof warnLabel.textContent !== 'undefined') {
+        var _wS = warnCounts.med !== 1 ? 's' : '';
+        warnLabel.textContent = _atT('at.cta.reviewWarnings', 'Review {n} Warning{s} (optional)', { n: warnCounts.med, s: _wS });
       }
     } else if (typeof warnBtn.setAttribute === 'function') {
       warnBtn.setAttribute('hidden', '');
@@ -9558,6 +9614,43 @@ function globalActiveTripOnModeChange(mode) {
 
 // ─── Trip-designer draft hydration (unchanged from P4.1) ─────────────────────
 
+// Trip weather envelope → the hero's whole-trip weather chip
+// (docs/trip-weather-envelope.md). Reads the envelope persisted in the
+// deployed handoff, RE-ANCHORS it to the trip's remaining route from the
+// route-scoped check-ins (the same routeKey the WaypointCheckIn widget and
+// ActiveTripFullWidget use), and renders a compact label. Returns '' (chip
+// hidden) when the handoff has no envelope, or no envelope helper loaded.
+function atTripEnvelopeChipText(draft) {
+  if (!draft || !draft.tripEnvelope) return '';
+  var env = draft.tripEnvelope;
+  try {
+    if (typeof window !== 'undefined' && window.WaypointCheckins && window.localStorage
+        && typeof window.tdTripEnvelopeRemaining === 'function') {
+      var routeKey = draft.routeId ? String(draft.routeId) : 'default';
+      var checkins = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey);
+      env = window.tdTripEnvelopeRemaining(env, checkins) || env;
+    }
+  } catch (_) { /* best-effort — fall back to the full-trip envelope */ }
+  var label = '';
+  if (typeof window !== 'undefined' && typeof window.tdTripEnvelopeSummary === 'function') {
+    try {
+      var sum = window.tdTripEnvelopeSummary(env);
+      if (sum) {
+        label = sum.tempText + ' · 💨' + sum.windText;
+        var hz = (sum.hazards || []).map(function (h) { return h.icon; }).join('');
+        if (hz) label += ' · ' + hz;
+        if (sum.reanchored) label += ' · ' + sum.reanchoredLabel;
+        else if (sum.basis !== 'forecast') label += ' · ' + sum.basisLabel;
+      }
+    } catch (_) { /* fall through to the minimal format below */ }
+  }
+  if (!label && env && env.lo != null && env.hi != null) {
+    label = Math.round(env.lo) + '–' + Math.round(env.hi) + '°C';
+    if (env.wind != null) label += ' · 💨' + Math.round(env.wind) + ' km/h';
+  }
+  return label;
+}
+
 function atHydrateHeaderFromDraft(canvas) {
   if (!canvas) return;
   let draft = null;
@@ -9665,6 +9758,11 @@ function atHydrateHeaderFromDraft(canvas) {
     }
   }
   atSyncTripChips(canvas, draft, actEmoji);
+  // Current-location band: the hero's PRIMARY "where am I" indicator (user
+  // request — the small row-2 chip hid on hover and was easy to miss). The
+  // chip stays in step underneath so the row never contradicts the band.
+  atHydrateCurrentLoc(canvas, draft);
+  atSyncCurrentLocChip(canvas, draft);
   atHydrateChipsHint(canvas, draft);
   var intensityVal = draft && draft.intensity ? String(draft.intensity) : '';
   // Day chip: the trip day derived from draft.todayDay (defaults to 1,
@@ -9694,7 +9792,18 @@ function atHydrateHeaderFromDraft(canvas) {
   // canonical chip row (TripSummaryChips) — never duplicated here.
   atHydrateHeroStat(canvas, 'distance', draft && typeof draft.distance === 'number' && draft.distance > 0
     ? String(draft.distance) + ' km' : '');
-  atHydrateHeroStat(canvas, 'elevation', ''); // no draft field today — hidden until route data lands
+  // Elevation: the designer now stores the loaded route's ascent as
+  // draft.ascent, so the badge renders instead of staying permanently hidden.
+  atHydrateHeroStat(canvas, 'elevation', draft && typeof draft.ascent === 'number' && draft.ascent > 0
+    ? String(Math.round(draft.ascent)) + ' m' : '');
+  // Trip weather envelope chip — the whole trip's weather, re-anchored to the
+  // remaining route from the check-ins (docs/trip-weather-envelope.md).
+  var atEnvText = atTripEnvelopeChipText(draft);
+  atHydrateHeroStat(canvas, 'envelope', atEnvText);
+  try {
+    var atEnvChip = canvas.querySelector('.ha-stat[data-stat="envelope"]');
+    if (atEnvChip && atEnvText && atEnvChip.setAttribute) atEnvChip.setAttribute('title', atEnvText);
+  } catch (_) { /* badge may be missing in test stubs */ }
   // Mockup v2 BPW chip: base pack weight from the REAL pack (see
   // atHydrateHeroBpw) — hidden when nothing is packed, green (UL) when
   // under the 4.5 kg target.
@@ -9857,6 +9966,116 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
     for (var i = 0; i < chips.length; i++) chips[i].hidden = true;
     if (row.style) row.style.display = 'none';
   } catch (_) { /* row may be missing in test stubs */ }
+}
+
+// Route waypoints for the active trip: the deployed draft's own copy first
+// (trips persist geometry), else the saved route resolved by routeId through
+// SavedRoutesPanel (the same synchronous source the map preview uses).
+function atResolveRouteWaypoints(draft) {
+  if (!draft) return [];
+  try {
+    if (draft.route && Array.isArray(draft.route.waypoints) && draft.route.waypoints.length) {
+      return draft.route.waypoints;
+    }
+    if (Array.isArray(draft.waypoints) && draft.waypoints.length) return draft.waypoints;
+    if (draft.routeId && typeof window !== 'undefined' && window.SavedRoutesPanel
+        && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+      var routes = window.SavedRoutesPanel.getRoutes() || [];
+      for (var i = 0; i < routes.length; i++) {
+        if (routes[i] && routes[i].id === draft.routeId) {
+          return Array.isArray(routes[i].waypoints) ? routes[i].waypoints : [];
+        }
+      }
+    }
+  } catch (_) { /* best-effort — no route geometry is a valid state */ }
+  return [];
+}
+
+// Canonical "where am I" for the hero: the check-in pointer (first waypoint
+// with no check-in — the SAME pointer the check-in widget and the trip
+// weather envelope re-anchor read). Returns null when the trip has no route
+// waypoints (nothing honest to point at).
+function atCurrentLocation(draft) {
+  var wps = atResolveRouteWaypoints(draft);
+  if (!wps.length || typeof window === 'undefined' || !window.WaypointCheckins
+      || typeof window.WaypointCheckins.currentWaypoint !== 'function') {
+    return null;
+  }
+  var routeKey = (draft && draft.routeId) ? String(draft.routeId) : 'default';
+  var checkins = [];
+  try { checkins = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey) || []; } catch (_) { checkins = []; }
+  var current = null;
+  try { current = window.WaypointCheckins.currentWaypoint(wps, checkins); } catch (_) { current = null; }
+  var complete = false;
+  try { complete = window.WaypointCheckins.isComplete(wps, checkins); } catch (_) { complete = false; }
+  return { waypoints: wps, current: current, complete: complete, total: wps.length };
+}
+
+// Keep the small row-2 location chip in step with the prominent band: once a
+// check-in exists the chip names the CURRENT waypoint, not the planned start.
+function atSyncCurrentLocChip(canvas, draft) {
+  if (!canvas || !draft) return;
+  try {
+    var row = canvas.querySelector('#at-hero-chips');
+    if (!row) return;
+    var chip = row.querySelector('[data-chip="location"]');
+    if (!chip) return;
+    var info = atCurrentLocation(draft);
+    if (!info || !info.current) return;
+    var txt = chip.querySelector('.trip-chip-txt');
+    if (txt) txt.textContent = info.current.name;
+    chip.hidden = false;
+    if (chip.setAttribute) chip.setAttribute('title', info.current.name);
+  } catch (_) { /* chip row may be a stub — cosmetic only */ }
+}
+
+// Hydrate the hero's CURRENT-location band (user request: the location is the
+// primary "where am I" fact and must not hide behind a hover-revealed mini
+// chip). Shows the check-in pointer + progress + the next leg; the band is
+// hidden entirely when the trip carries no route waypoints.
+function atHydrateCurrentLoc(canvas, draft) {
+  if (!canvas || !draft) return;
+  var box = canvas.querySelector('#at-hero-current-loc');
+  if (!box) return;
+  var info = atCurrentLocation(draft);
+  if (!info || (!info.current && !info.complete)) { box.hidden = true; return; }
+  var nameEl = canvas.querySelector('[data-bind="at-hero-current-loc-name"]');
+  var metaEl = canvas.querySelector('[data-bind="at-hero-current-loc-meta"]');
+  var nextEl = canvas.querySelector('[data-bind="at-hero-current-loc-next"]');
+  if (info.complete) {
+    if (nameEl) nameEl.textContent = _atT('hero.currentLoc.complete', 'Trip complete');
+    if (metaEl) metaEl.textContent = info.total + '/' + info.total;
+    if (nextEl) { nextEl.hidden = true; nextEl.textContent = ''; }
+    if (box.classList && box.classList.add) box.classList.add('is-complete');
+  } else {
+    if (nameEl) nameEl.textContent = info.current.name;
+    if (metaEl) metaEl.textContent = (info.current.index + 1) + '/' + info.total;
+    var wps = info.waypoints;
+    var nxt = (info.current.index + 1 < wps.length) ? wps[info.current.index + 1] : null;
+    if (nextEl) {
+      if (nxt && nxt.name) {
+        nextEl.textContent = _atT('hero.currentLoc.next', 'next: {name}').replace('{name}', String(nxt.name));
+        nextEl.hidden = false;
+      } else { nextEl.hidden = true; nextEl.textContent = ''; }
+    }
+    if (box.classList && box.classList.remove) box.classList.remove('is-complete');
+  }
+  box.hidden = false;
+  // Tap / Enter / Space → open the check-in widget (the action; this band is
+  // the status). Wired once per element.
+  if (box.getAttribute && box.getAttribute('data-wired-at-current-loc') === null) {
+    if (box.setAttribute) box.setAttribute('data-wired-at-current-loc', '');
+    var open = function () { if (typeof globalScrollToCheckIn === 'function') globalScrollToCheckIn(); };
+    if (typeof box.addEventListener === 'function') {
+      box.addEventListener('click', open);
+      box.addEventListener('keydown', function (e) {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          open();
+        }
+      });
+    }
+  }
 }
 
 // Compact hint shown when chips are collapsed (hover-reveal). Reads the
@@ -11849,6 +12068,25 @@ function globalScrollToScore() {
   }
 }
 
+// Scroll to the Waypoint Check-In widget + ring it (the hero's
+// current-location band opens this on tap — the band is the status, the
+// widget is the action). Mirrors globalScrollToScore's slot+flash pattern.
+function globalScrollToCheckIn() {
+  var target = (typeof document !== 'undefined') ? document.getElementById('slot-waypoint-at') : null;
+  if (!target) return;
+  if (typeof target.scrollIntoView === 'function') {
+    try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+  }
+  var card = (typeof target.querySelector === 'function' && target.querySelector('.widget'))
+    ? target.querySelector('.widget') : target;
+  if (card && card.classList) {
+    card.classList.add('at-checkin-flash');
+    setTimeout(function () {
+      if (card.classList) card.classList.remove('at-checkin-flash');
+    }, 1400);
+  }
+}
+
 // Show a toast notification (same as globalShowToast for compatibility)
 function globalShowToast(message, sub) {
   // Use the existing globalShowToast implementation
@@ -13711,6 +13949,15 @@ if (typeof window !== 'undefined') {
   window.atHydrateBriefingNotes = atHydrateBriefingNotes;
   window.atRenderBriefingNotesInto = atRenderBriefingNotesInto;
   window.atHydrateHeroStat = atHydrateHeroStat;
+  // Trip weather envelope chip helper — exported for tests.
+  window.atTripEnvelopeChipText = atTripEnvelopeChipText;
+  // Current-location band (user request) — exported for tests: the canonical
+  // check-in pointer + its hero hydration.
+  window.atCurrentLocation = atCurrentLocation;
+  window.atResolveRouteWaypoints = atResolveRouteWaypoints;
+  window.atHydrateCurrentLoc = atHydrateCurrentLoc;
+  window.atSyncCurrentLocChip = atSyncCurrentLocChip;
+  window.globalScrollToCheckIn = globalScrollToCheckIn;
   window.atSyncChipPairs = atSyncChipPairs;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;
   window.atHydrateHeroJournaled = atHydrateHeroJournaled;

@@ -82,6 +82,13 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           notes: state.notes || '',
           destination: state.destination || '',
           destinationName: state.destinationName || '',
+          // Destination coords + route elevation: ActiveTripView reads
+          // destinationLat/Lon for the map/itinerary fallback and
+          // ascent/startElev/endElev for its hero, debrief and route-map
+          // cards. Without these the trip's stored data disagreed with its
+          // own location labels and the elevation pills stayed blank.
+          destinationLat: (typeof state.destinationLat === 'number') ? state.destinationLat : null,
+          destinationLon: (typeof state.destinationLon === 'number') ? state.destinationLon : null,
           destinations: state.destinations || [],
           // Loaded-route reference (id + name) so ActiveTripView and the
           // gear surfaces can attribute the trip to a saved route without
@@ -108,10 +115,23 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           startDate: state.startDate,
           durationDays: state.durationDays,
           forecastSource: state.forecastSource,
+          // Canonical forecast location (tdForecastLocForDraft): the WHERE
+          // selection made on the Conditions card rides into the handoff so
+          // the Forecast widget / Insights / Trip Score forecast the SAME
+          // place the designer showed instead of falling back to home/origin.
+          envForecastLoc: state.envForecastLoc || null,
           // Details goals: distance + pack weight ride along so ActiveTripView
           // and the gear surfaces can compare planned vs actual (schema is
           // looseObj — additive keys are safe).
           distance: state.distance || 0,
+          ascent: (typeof state.ascent === 'number') ? state.ascent : 0,
+          startElev: (typeof state.startElev === 'number') ? state.startElev : null,
+          endElev: (typeof state.endElev === 'number') ? state.endElev : null,
+          // Trip weather envelope (docs/trip-weather-envelope.md): the overall
+          // weather across the trip, carried into the deployed handoff so
+          // downstream cards reuse one aggregate instead of refetching per
+          // waypoint.
+          tripEnvelope: (typeof window !== 'undefined' && window.__tdTripEnvelope) ? window.__tdTripEnvelope : null,
           packWeight: state.packWeight || 0,
           savedAt: new Date().toISOString(),
         };

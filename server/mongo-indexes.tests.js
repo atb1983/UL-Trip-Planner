@@ -16,7 +16,12 @@ const assert = require('node:assert/strict');
 const { INDEX_DEFINITIONS, ensureIndexes } = require('./mongo-indexes');
 
 // 1. Manifest covers the collections the app actually uses.
-const declaredCollections = INDEX_DEFINITIONS.map((d) => d.collection).sort();
+// Compared as a SET of collections: a collection can legitimately carry more
+// than one index (locationshares has a unique tokenHash lookup AND a TTL
+// cleanup index), so a raw-name list comparison would have to duplicate the
+// name to stay in sync — which is how this gate drifted out of date when the
+// safety-beacon indexes landed.
+const declaredCollections = [...new Set(INDEX_DEFINITIONS.map((d) => d.collection))].sort();
 const expectedCollections = [
   'crew_members',
   'favourite_places',
@@ -24,6 +29,7 @@ const expectedCollections = [
   'feedbacks',
   'gear_items',
   'gear_logic_rules',
+  'locationshares',
   'mission_states',
   'sheets',
   'trip_drafts',
@@ -51,6 +57,13 @@ assert.deepEqual(uniqueByCollection.get('trip_drafts'), { userId: 1, draftKey: 1
 assert.ok(uniqueByCollection.has('mission_states'), 'mission_states unique (userId)');
 assert.deepEqual(uniqueByCollection.get('mission_states'), { userId: 1 });
 assert.ok(uniqueByCollection.has('sheets'), 'sheets unique (userId, category) — GearRepository upsert');
+assert.ok(uniqueByCollection.has('locationshares'), 'locationshares unique tokenHash — safety-beacon share lookup');
+assert.deepEqual(uniqueByCollection.get('locationshares'), { tokenHash: 1 });
+const locationSharesTtl = INDEX_DEFINITIONS.find(
+  (d) => d.collection === 'locationshares' && d.options && d.options.expireAfterSeconds === 0
+);
+assert.ok(locationSharesTtl, 'locationshares has a TTL index');
+assert.deepEqual(locationSharesTtl.spec, { expiresAt: 1 }, 'TTL is keyed on expiresAt');
 
 // 3. Sort-path compound indexes exist where reads sort.
 const sortIndexes = INDEX_DEFINITIONS.filter((d) => !(d.options && d.options.unique));
@@ -78,8 +91,12 @@ assert.deepEqual(crewIndex.spec, { userId: 1, sortOrder: 1 }, 'crew_members inde
   const happyResult = await ensureIndexes(happyDb);
   assert.equal(happyResult.failed.length, 0, 'no failures on the happy path');
   assert.equal(createdCalls.length, INDEX_DEFINITIONS.length, 'every index is created');
+  // Derived from the manifest, not a hand-kept list: the assertion is "one
+  // createIndex call per manifest entry", and the count check above already
+  // pins the cardinality, so this cannot drift when an index is added.
   const createdNames = createdCalls.map((c) => c.collection).sort();
-  assert.deepEqual(createdNames, expectedCollections, 'createIndex invoked for each manifest entry');
+  const manifestNames = INDEX_DEFINITIONS.map((d) => d.collection).sort();
+  assert.deepEqual(createdNames, manifestNames, 'createIndex invoked for each manifest entry');
 
   // Failure path: one collection throws; ensureIndexes must surface it.
   const failingDb = {

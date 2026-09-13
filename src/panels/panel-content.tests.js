@@ -2403,8 +2403,12 @@ async function runTests() {
       'MapPanel captures the edited route id from mount props (edit drill-in)');
     t.assert(/id: _editRouteId \|\| undefined/.test(executableMapSrc),
       'MapPanel save passes the edit id so saveRoute overwrites by id');
+    // The name fallback gained the editable-title branch (`_routeTitle` wins
+    // when the user typed one), so pin the INVARIANT rather than the old
+    // literal shape: both save paths carry the edit id, and the name resolved
+    // for an edit still consults the preserved route name.
     t.assert(/_editRouteName = props\.routeName != null \? String\(props\.routeName\) : \(_editRouteName \|\| ''\)/.test(executableMapSrc)
-      && /name: _editRouteId[\s\S]*?_editRouteName/.test(executableMapSrc),
+      && /id: _editRouteId \|\| undefined,[\s\S]*?name:[\s\S]*?_editRouteName/.test(executableMapSrc),
       'MapPanel preserves the saved route name across an edit save');
     t.assert(/_editRouteId = null/.test(executableMapSrc)
       && /_editRouteName = ''/.test(executableMapSrc),
@@ -6221,6 +6225,13 @@ async function runTests() {
         setItem: (k, v) => { seed[k] = String(v); },
         removeItem: (k) => { delete seed[k]; }
       },
+      // DiscoveryPanel resolves its home base through the canonical location
+      // store (window.globalLocationStore.getHomeLocationFlat — see
+      // js/utils/GlobalLocationStore.mjs), NOT by reading td_home_location
+      // itself. Without this seam the panel sees "no home" and renders the
+      // empty state, so the seeded home above has to be supplied the way the
+      // panel actually consumes it.
+      globalLocationStore: { getHomeLocationFlat: () => ({ name: 'Trailhead', lat: 40, lon: -3 }) },
       API: {
         rpc: () => Promise.resolve([
           { name: 'North Peak Dupe', lat: 40.01, lon: -3.01, category: 'nature' },  // duplicate coords of peak-1
@@ -6289,6 +6300,9 @@ async function runTests() {
         setItem: (k, v) => { seed[k] = String(v); },
         removeItem: (k) => { delete seed[k]; }
       },
+      // Home base via the canonical location store (see the Search Near By
+      // group above) — the overflow Refresh button only renders with a home.
+      globalLocationStore: { getHomeLocationFlat: () => ({ name: 'Trailhead', lat: 40, lon: -3 }) },
       API: {
         rpc: () => Promise.resolve([
           { name: 'North Peak Dupe', lat: 40.01, lon: -3.01, category: 'nature' },  // duplicate coords of peak-1
@@ -6347,6 +6361,10 @@ async function runTests() {
         setItem: (k, v) => { seed[k] = String(v); },
         removeItem: (k) => { delete seed[k]; }
       },
+      // Home base via the canonical location store (see the Search Near By
+      // group above) — without it the panel renders the "Set your home base"
+      // empty state and there is no full view (table / bulk bar) to assert on.
+      globalLocationStore: { getHomeLocationFlat: () => ({ name: 'Trailhead', lat: 40, lon: -3 }) },
       globalShowConfirmDialogV2: (opts) => { confirmOpts.push(opts); },
       globalShowToast: () => {}
     });
@@ -10417,7 +10435,15 @@ async function runTests() {
         __tdDemoMode: false,
       };
     };
-    const win = loadPanel('BriefingPanel.mjs', makeWin({}), ['NotificationsConfigPanel.mjs']);
+    // A draft is required for the full briefing: without one the panel only
+    // renders the standalone Conditions Preview slot (no trip → nothing to
+    // brief), so an empty store cannot prove "full content".
+    const win = loadPanel('BriefingPanel.mjs', makeWin({
+      td_shell_designer_draft: JSON.stringify({
+        origin: 'Trailhead', destination: 'North Peak',
+        startDate: '2026-09-20T08:00', durationDays: 2, activity: 'hike',
+      }),
+    }), ['NotificationsConfigPanel.mjs']);
     const htmlDefault = win.BriefingPanel.getContent();
     t.assert(htmlDefault.indexOf('data-br-action') === -1,
       'briefing surface no longer carries the confirm-weather CTA');

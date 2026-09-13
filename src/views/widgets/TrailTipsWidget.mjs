@@ -224,10 +224,12 @@
     if (!tips.length) {
       // No active trip → empty state (Trail Tips are trip-scoped).
       if (emojiEl) emojiEl.textContent = '🗺️';
-      if (titleEl) titleEl.textContent = 'No active trip yet';
-      if (bodyEl) bodyEl.textContent = 'Trail tips appear here once you plan an active trip in the Trip Designer.';
+      var _noTripTitle = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.trailTips.noTrip.title') || 'No active trip yet' : 'No active trip yet';
+      var _noTripBody = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.trailTips.noTrip.body') || 'Trail tips appear here once you plan an active trip in the Trip Designer.' : 'Trail tips appear here once you plan an active trip in the Trip Designer.';
+      if (titleEl) titleEl.textContent = _noTripTitle;
+      if (bodyEl) bodyEl.textContent = _noTripBody;
       if (miniEmojiEl) miniEmojiEl.textContent = '🗺️';
-      if (miniTitleEl) miniTitleEl.textContent = 'No active trip yet';
+      if (miniTitleEl) miniTitleEl.textContent = _noTripTitle;
       slotEl.__ttInterval = null;
       return;
     }

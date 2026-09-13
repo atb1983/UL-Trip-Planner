@@ -740,16 +740,18 @@ async function runTests() {
     t.assert(typeof sandbox.window.globalImportSampleGear === 'function',
       'window.globalImportSampleGear is exposed (generate + seed + cache)');
 
-    // Brand logo (user request): the welcome dialog uses the canonical
-    // `welcome full robot.svg` asset — in the two dialog bodies (fresh +
-    // welcome back). NOT on the step-2 generating screen (user request
-    // 2026-08: the robot was removed from the importing step). Decorative:
-    // alt="" + aria-hidden.
-    const robotLogoMatches = scriptBody.match(/src="assets\/welcome full robot\.svg\?v=\d+"/g) || [];
+    // Brand logo (user request): the welcome dialog shows the canonical
+    // robot brand asset — in the two dialog bodies (fresh + welcome back).
+    // NOT on the step-2 generating screen (user request 2026-08: the robot
+    // was removed from the importing step). Decorative: alt="" + aria-hidden.
+    // The asset moved to assets/svg/nature robot.svg in the brand redesign
+    // (the old `?v=2` query was a cache-buster for the previous path, so the
+    // buster is optional here rather than pinned to a value).
+    const robotLogoMatches = scriptBody.match(/src="assets\/svg\/nature robot\.svg(?:\?v=\d+)?"/g) || [];
     t.assert(robotLogoMatches.length === 2,
-      'welcome full robot.svg appears in the 2 dialog bodies (fresh + welcome-back), not on step 2');
-    t.assert(/<img class="ob-robot-logo" src="assets\/welcome full robot\.svg\?v=2" alt="" aria-hidden="true" draggable="false">/.test(scriptBody),
-      'robot logo img carries the canonical decorative contract (alt="", aria-hidden, draggable=false) with the ?v=2 cache-buster (browser kept serving the pre-redesign SVG from cache otherwise)');
+      'the robot brand logo appears in the 2 dialog bodies (fresh + welcome-back), not on step 2');
+    t.assert(/<img class="ob-robot-logo" src="assets\/svg\/nature robot\.svg(?:\?v=\d+)?" alt="" aria-hidden="true" draggable="false">/.test(scriptBody),
+      'robot logo img carries the canonical decorative contract (alt="", aria-hidden, draggable=false)');
     t.assert(!/id=\"first-run-step-2\"[\s\S]*?ob-robot-logo/.test(scriptBody),
       'step-2 generating screen has NO robot logo (user request 2026-08)');
     t.assert(!scriptBody.includes('font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒'),
