@@ -362,6 +362,62 @@ touch (`ActiveTripView.mjs`, `TripDesignerView.tests.js`, `ActiveTripFullWidget.
 here. `MapWidget.tests.js` supplies its window stubs through `buildSandbox`'s object literal rather
 than assigning `window.*`, so it adds no entry of its own.
 
+### The place-details map was not the shared inline preview (2026-09-13)
+
+User report: the read-only card's map “is not showing the already shared component inline map …
+reuse the same as `setloc-map-preview`”.
+
+**Root cause — a bespoke container id defeats every inline rule.** The card booted the singleton
+`#map-view-modal` into `<div id="pd-map">`. The shared inline-mode CSS is keyed on the *host id and
+marker classes*: `#map-inline-container #map-view-modal .map-view-head` / `.map-close-btn`
+(`MapView.html`) and `#map-inline-container.mp-cond-map …` / `#map-inline-container.map-readonly …`
+(`MapPanel.css`, duplicated in `MapView.html`). `#pd-map` matches none of them, so the thumbnail
+rendered the **whole fullscreen modal** — framed title bar, ✕, zoom kit, compass and editing
+controls — inside a 150 px box, while MapPanel's condensed preview and the Set Location picker
+(`.sl-map-preview` → `#map-inline-container`) stayed clean.
+
+Measured before/after (real `MapPanel.css` + `MapView.html` style blocks + `SetLocationPicker.css`,
+the same inline overrides `mapLeaflet.inlineMapModal()` writes, read with `getComputedStyle`):
+
+| element | old `#pd-map` | new shared host |
+|---|---|---|
+| `.map-view-head` / `.map-close-btn` | `flex` (visible) | `none` |
+| `.leaflet-control-zoom` | `block` | `none` |
+| `.map-actions-ctrl` | `block` | `none` |
+| `.map-compass-rose` | `flex` | `none` |
+| `.map-panel` border | `0.56px` | `0` |
+
+**Fix.** The card now renders the *shared* compact read-only host, byte-for-byte the contract
+`MapPanel.mjs:578` uses for its 180 px preview:
+
+```html
+<div class="mp-cond-map map-readonly" id="map-inline-container" aria-label="…"></div>
+```
+
+The boot targets the host scoped to the panel's own slot (`slotEl.querySelector('#map-inline-container')`),
+not `document.getElementById`, so it can never mount into a hidden sibling — the page legitimately
+holds several same-id hosts (MapPanel, SavedRoutes, the picker). The same id is also what
+`MapView.html`'s opener uses for inline detection and for `mEl._tdInlineHome`, so the modal returns to
+this container after a fullscreen open. `.mp-cond-map` brings its own 180 px box (the shared value,
+up from the bespoke 150 px) and `pointer-events:none`, matching every other compact preview; the
+scale rule and attribution stay, as they do in MapPanel's preview. The dead `_pdMapBound` latch
+(written, never read) went with it.
+
+The `aria-label` is now i18n'd (`placeDetails.mapPreview`, EN + ES), and
+`panel-content.tests.js` pins both ends of the contract — the markup asks for the shared host, and
+`MapView.html` / `MapPanel.css` still carry the selectors it depends on — proven non-vacuous by
+reverting the markup and watching exactly those two assertions go red.
+
+**Trade-off, deliberate:** the preview is no longer pannable/zoomable in place (the shared compact
+contract is `pointer-events:none`). MapPanel pairs its preview with an explicit “Open Full Map” CTA;
+this card has no equivalent yet, so an expand affordance is the obvious follow-up if the loss is
+felt.
+
+**Verification.** `panel-content.tests.js` **3302 passed · 8 failed** (was 3295 · 8 — the same
+pre-existing set; +7 new assertions), `npx eslint` clean, `audit-i18n-dict-parse` clean after
+`scripts/sync-esm-mirrors.mjs`, `vite build` clean with `id="pd-map"` gone from `public/index.html`
+and the shared host present, `check:mirror-pairs` + `audit:uikit` pass.
+
 ---
 
 ## Briefing day pills rendered as bare browser buttons (2026-09-13)

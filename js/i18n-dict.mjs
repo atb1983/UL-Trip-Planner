@@ -3829,6 +3829,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'placeDetails.empty': 'No location to show yet. Set a home base or start a trip with a route.',
     'placeDetails.wikipedia': 'Wikipedia',
     'placeDetails.openWikipedia': 'Read on Wikipedia',
+    'placeDetails.mapPreview': 'Read-only map preview',
     'placeDetails.notes': 'Notes',
     // Set Location picker surface copy.
     'setlocation.statusActive': 'Location active',
@@ -5118,6 +5119,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'placeDetails.empty': 'Aún no hay ninguna ubicación que mostrar. Establece una base o inicia un viaje con ruta.',
     'placeDetails.wikipedia': 'Wikipedia',
     'placeDetails.openWikipedia': 'Leer en Wikipedia',
+    'placeDetails.mapPreview': 'Vista previa del mapa (solo lectura)',
     'placeDetails.notes': 'Notas',
     // Texto de la superficie del selector de ubicación.
     'setlocation.statusActive': 'Ubicación activa',
