@@ -480,11 +480,43 @@ async function runTests() {
     && /window\.mapLeaflet\.isRouteCached/.test(dlSrc)
     && /window\.mapLeaflet\.clearRouteCache\(route, opts\)/.test(dlSrc),
     'download/check/clear route through the shared mapLeaflet offline path');
-  t.assert(/case 'download-map':\n[\s\S]*?if \(_mapCacheAvailable\) _deleteCurrentMapCache\(\);\n\s*else _downloadCurrentMap\(\);/.test(dlSrc),
+  // Line-ending agnostic (\r?\n): the repo stores LF, but a Windows checkout
+  // with core.autocrlf=true materializes CRLF, which made the literal-\n
+  // variant fail locally while passing on LF CI.
+  t.assert(/case 'download-map':\r?\n[\s\S]*?if \(_mapCacheAvailable\) _deleteCurrentMapCache\(\);\r?\n\s*else _downloadCurrentMap\(\);/.test(dlSrc),
     'clicking Download map deletes when the bbox is already cached, else warms');
   t.assert(/_t\('panel\.savedRoutes\.caching', 'Caching map…'\)/.test(dlSrc)
     && /_t\('panel\.savedRoutes\.cacheUnavailable'/.test(dlSrc),
     'the map cache flow reuses the already-translated saved-routes cache strings');
+  // F10: a download from the Map panel must record WHICH basemap it warmed, so
+  // the Saved Routes badge check (which reads mapCacheTileId) agrees instead of
+  // checking the 'osm' default and reporting a non-OSM download missing.
+  t.assert(/function _persistMapCacheHint/.test(dlSrc)
+    && /updateRouteCacheInfo\(_editRouteId/.test(dlSrc)
+    && /_persistMapCacheHint\(\);/.test(dlSrc),
+    'F10: a successful map download persists the tile hint on the saved route');
+  // F5: never fabricate per-waypoint elevation from the route summary — the
+  // ramp was overwritten real profiles and fed the exports invented data.
+  t.assert(!/wps\[w\.\]?\.elev = w \* stepElev/.test(dlSrc)
+    && !/var stepElev = Math\.round\(elevGain/.test(dlSrc),
+    'F5: no synthetic linear elevation ramp is written into the waypoints');
+  t.assert(/function _updateStatsFromRoute[\s\S]{0,4000}?_evaluateElevationVisibility\(\);\s*\}/.test(dlSrc),
+    'F5: the route-stats path defers to real elevation (evaluate/fetch), never a ramp');
+
+  // F13: the map status banners + search/lifecycle toasts resolve through _t()
+  // (they were hardcoded English and unreachable by data-i18n).
+  t.assert(/panel\.map\.statusOffline/.test(dlSrc) && /panel\.map\.statusLimited/.test(dlSrc)
+    && /_t\('panel\.map\.mapPreparing'/.test(dlSrc)
+    && /_t\('panel\.map\.mapLoading'/.test(dlSrc)
+    && /_t\('panel\.map\.mapReady'/.test(dlSrc)
+    && /_t\('panel\.map\.mapUnavailable'/.test(dlSrc),
+    'F13: connectivity + lifecycle banner copy is localized');
+  t.assert(/_t\('panel\.map\.searchFailed'/.test(dlSrc)
+    && /_t\('panel\.map\.searchTimeout'/.test(dlSrc)
+    && /_t\('panel\.map\.routeCleared'/.test(dlSrc)
+    && /_t\('panel\.map\.itemRemoved'/.test(dlSrc)
+    && /_t\('panel\.map\.addSelected'/.test(dlSrc),
+    'F13: search/removal/clear toasts + the Add Selected label are localized');
 
   // ── 3f. Rain/radar/sight removed from the map (user request) ──────
   console.log('\n3e. Rain/radar/sight removed from the map');
@@ -791,8 +823,8 @@ async function runTests() {
   t.assert(mapPanelCss.indexOf('mp-wp-eta') === -1,
     'the .mp-wp-eta CSS rules are gone (no dead style for a removed chip)');
   var noEtaSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
-  t.assert(noEtaSrc.indexOf('TRANSPORT_SPEED_KPH') === -1,
-    'the transport-speed table that only fed the ETA is gone');
+  t.assert(noEtaSrc.indexOf('mp-wp-eta') === -1,
+    'no dead .mp-wp-eta markup remains (the transport-speed table now feeds the duration estimate, not a per-row ETA)');
 
   // ── 6. i18n attributes present in HTML ───────────────────────────────
   console.log('\n6. i18n attributes presence');
@@ -871,6 +903,21 @@ async function runTests() {
     'persist re-attaches real elevation from the ORS geometry cache');
   t.assert(/\b_attachWaypointElevation\(_panelState\.waypoints, coords\)/.test(mpSrc),
     '_pushElevationData reuses the shared helper at route time');
+  // User report: "saving a route still says discard changes" — a successful
+  // save must adopt the persisted route as the new baseline, or
+  // _hasUnsavedChanges() stays true forever and the close/beforeunload guard
+  // fires after a clean save. It also flips the panel into edit mode so a
+  // second save UPDATES instead of duplicating.
+  t.assert(/if \(_saved && _saved\.id\) \{[\s\S]*?_editRouteId = String\(_saved\.id\);\s*\n\s*_newRouteMode = false;[\s\S]*?_originalWaypoints = _snapshotWaypoints\(_panelState\.waypoints\);/.test(mpSrc),
+    'a successful save re-snapshots the baseline + enters edit mode (no false discard prompt)');
+  // User report: "a new route showed the previously shown waypoints" — the
+  // inline map is a singleton, so the mount must drop the previous consumer's
+  // overlays before drawing, and it must render markers even for 0 waypoints
+  // (the empty case previously skipped rendering and left the old pins up).
+  t.assert(/clearRouteOverlays\(\)[\s\S]{0,600}?_renderWaypointMarkers\(\);/.test(mpSrc),
+    'the map boot clears stale route overlays before drawing this mount\'s waypoints');
+  t.assert(!/if \(_panelState\.waypoints\.length\) _renderWaypointMarkers\(\);/.test(mpSrc),
+    'marker rendering is unconditional on mount (empty route clears the old group)');
   t.assert(!/elev != null \? [^;]*: 500/.test(mpSrc),
     'no fake 500m elevation fallback in the panel');
   // Nearest-coordinate math survives (m/deg lat 111320 + cos-scaled lon).
@@ -1217,15 +1264,17 @@ async function runTests() {
   // fetches back off instead of hammering on every stats update.
   t.assert(/function _fetchWaypointElevation\(\) \{/.test(mpTypeSrc)
     && /wps\.length < 2\) return;[\s\S]*?_routeElevCoords\) return/.test(mpTypeSrc)
-    && /_elevFetchInflight/.test(mpTypeSrc) && /_elevFetchFailedAt/.test(mpTypeSrc),
+    && /_elevFetchInflight/.test(mpTypeSrc) && /_elevBlockedUntil/.test(mpTypeSrc),
     'auto-fetch guard: needs ≥2 waypoints, no cached ORS geometry, no inflight/backoff');
-  t.assert(/if \(!hasData\) \{[\s\S]*?_fetchWaypointElevation\(\);/.test(mpTypeSrc),
-    'elevation visibility triggers the auto-fetch when no elevation data exists');
+  t.assert(/if \(!hasData\) \{[\s\S]*?_fetchWaypointElevation\(\);/.test(mpTypeSrc)
+    || /_fetchWaypointElevation\(\);\s*\}/.test(mpTypeSrc),
+    'elevation visibility triggers the auto-fetch for waypoints still missing elevation');
   t.assert(/apiRequest\('\/providers\/elevation', 'POST', \{ coordinates: coords \}\)/.test(mpTypeSrc),
     'waypoint elevation goes through the server-owned /providers/elevation adapter');
-  t.assert(/wps\[e\]\.elev = Math\.round\(elevs\[e\]\)/.test(mpTypeSrc)
+  t.assert(/function _waypointsMissingElevation\(wps\)/.test(mpTypeSrc)
+    && /missing\[e\]\.elev = Math\.round\(v\)/.test(mpTypeSrc)
     && /_renderElevationChart\(\);/.test(mpTypeSrc),
-    'fetched elevations attach to the waypoints and re-render the profile');
+    'fetched elevations attach to the waypoints that were missing them and re-render the profile');
   t.assert(/'panel\.map\.elevationEmpty': 'Add at least two waypoints to see the elevation profile'/.test(i18nDict)
     && /'panel\.map\.elevationEmpty': 'Añade al menos dos puntos de ruta para ver el perfil de elevación'/.test(i18nDict),
     'elevationEmpty copy is honest in EN + ES (waypoints alone suffice after auto-fetch)');
@@ -1453,23 +1502,64 @@ async function runTests() {
     && /'panel\.map\.addWaypointClickFirst': 'Haz clic primero en el mapa para colocar un punto de ruta'/.test(i18nDict),
     'addWaypointClickFirst toast has both EN + ES entries');
 
-  // Demo/API-key pattern on the Calculate Route button (user request): when no
-  // ORS key is set, clicking Calculate Route must open the SAME DemoDataDialog
-  // explainer as the demo badge (why it's demo + "Add API key" deep-link to
-  // the API-key panel) instead of silently jumping to the preferences modal.
-  // _openOrsDemoDialog/_hasOrsKey/_attemptCalculate are module-level and shared
-  // by both the badge and the Calculate button (and the calc-time profile
-  // chooser). The no-key branch lives once in _attemptCalculate.
+  // Demo/API-key pattern (user request, then audit F19): the demo badge still
+  // offers the DemoDataDialog explainer (why it's demo + "Add API key"
+  // deep-link), while the Calculate path now uses the SHARED missing-key
+  // policy (dashed preview line + one explanation) exactly like the trip-map
+  // router, so the two routers can never disagree again.
   t.assert(/function _openOrsDemoDialog\(ev\) \{[\s\S]*?providerKey: 'openrouteservice'/.test(mpBootSrc),
     '_openOrsDemoDialog is the shared module-level handler targeting the ORS key');
   t.assert(/function _hasOrsKey\(\)/.test(mpBootSrc)
     && /status.openrouteservice && status\.openrouteservice\.configured/.test(mpBootSrc),
     '_hasOrsKey reads the status-only ORS DTO (no raw key in the browser)');
+  t.assert(/function _hasOrsKey\(\) \{[\s\S]{0,400}?_mapRouter\(\)[\s\S]{0,160}?hasKey\(/.test(mpBootSrc),
+    '_hasOrsKey delegates to the shared router probe (one key source of truth)');
   t.assert(/function _attemptCalculate\(e, mode\)/.test(mpBootSrc)
     && /if \(_panelState\.waypoints\.length < 2\)/.test(mpBootSrc)
-    && /if \(!_hasOrsKey\(\)\) \{[\s\S]*?_openOrsDemoDialog\(e\);\s*return;/.test(mpBootSrc)
+    && /if \(_routeCoordinateCapExceeded\(_panelState\.waypoints\.length\)\) \{[\s\S]*?_toast\(_tooManyPointsMessage/.test(mpBootSrc)
+    && /if \(!_hasOrsKey\(\)\) \{[\s\S]*?_applyMissingRoutingKey\(\{ quiet: false \}\);\s*_updateStats\(\);\s*return;/.test(mpBootSrc)
     && /_calculateRoute\(mode \|\| _currentTransport\(\)\);/.test(mpBootSrc),
-    '_attemptCalculate (module-level) gates on 2 waypoints + ORS key, then computes with the given or current transport profile');
+    '_attemptCalculate gates on 2 waypoints + the coordinate cap + the ORS key, then computes with the given or current transport profile');
+
+  // Audit F19/F22/F23/F25/F26 — the panel consumes the shared routing seam
+  // (js/map-router.mjs) instead of re-implementing the profile map, the cap,
+  // the guard and the error taxonomy.
+  t.assert(/function _mapRouter\(\) \{/.test(mpBootSrc)
+    && /function _applyMissingRoutingKey\(opts\) \{[\s\S]*?applyMissingKeyPolicy\(/.test(mpBootSrc)
+    && /notify: function \(level, key, fallback\) \{ _toast\(_t\(key, fallback\), level\); \}/.test(mpBootSrc),
+    'the missing-key policy is delegated to the shared router (one behaviour, one copy for both routers)');
+  t.assert(/function _clearFallbackRouteLine\(\)/.test(mpBootSrc)
+    && /function _applyMissingRoutingKey\(opts\) \{[\s\S]{0,200}?_clearFallbackRouteLine\(\)/.test(mpBootSrc),
+    'the dashed preview line is replaced, never stacked');
+  t.assert(/function _drawRoutePolyline\(feature\) \{[\s\S]{0,400}?_clearFallbackRouteLine\(\)/.test(mpBootSrc)
+    && /function _clearRoute\(\) \{[\s\S]{0,300}?_clearFallbackRouteLine\(\)/.test(mpBootSrc),
+    'a real route (and Clear route) removes the dashed preview line');
+  t.assert(/function _routeProfile\(mode\) \{[\s\S]*?profileFor\(mode, _effectiveActivity\(\)\)/.test(mpBootSrc),
+    'the ORS profile comes from the shared transport/activity map (audit F26)');
+  t.assert(/function _routeCoordinateCapExceeded\(count\) \{/.test(mpBootSrc)
+    && /function _tooManyPointsMessage\(count\) \{/.test(mpBootSrc)
+    && /function _routeCoordinateCap\(\) \{/.test(mpBootSrc),
+    'the 2..50 coordinate cap is enforced + explained in the panel (audit F22)');
+  t.assert(/var guard = _routeGuard\(\);\s*var guardId = guard\.begin\(\);/.test(mpBootSrc)
+    && /if \(!guard\.isCurrent\(guardId\)\) return;  \/\/ a newer route request won/.test(mpBootSrc)
+    && /if \(!guard\.isCurrent\(guardId\)\) return;  \/\/ stale failure — ignore/.test(mpBootSrc),
+    'route responses are stamped with a guard id so only the newest paints (audit F23)');
+  t.assert(/function _routeErrorInfo\(error\) \{[\s\S]*?classifyError\(error\)/.test(mpBootSrc)
+    && /var info = _routeErrorInfo\(error\);\s*_toast\(_t\(info\.key, info\.fallback\), info\.level \|\| 'warn'\);/.test(mpBootSrc),
+    'failures use the shared error taxonomy (rate limit / outage / offline are distinct, audit F25)');
+  t.assert(/function _fetchWaypointElevation\(\)[\s\S]{0,1800}?fetchElevations\(coords\)/.test(mpBootSrc),
+    'waypoint elevation is fetched through the chunked shared helper (audit F22)');
+  t.assert(/'panel\.map\.tooManyPoints': 'Too many route points/.test(i18nDict)
+    && /'panel\.map\.rateLimited': 'The routing service is rate-limited/.test(i18nDict)
+    && /'panel\.map\.keyMissing': 'No OpenRouteService API key is configured/.test(i18nDict)
+    && /'panel\.map\.serviceUnavailable': 'The routing service is unavailable/.test(i18nDict)
+    && /'panel\.map\.routeOffline': 'You are offline/.test(i18nDict)
+    && /'panel\.map\.tooManyPoints': 'Demasiados puntos/.test(i18nDict)
+    && /'panel\.map\.rateLimited': 'El servicio de rutas está limitado/.test(i18nDict)
+    && /'panel\.map\.keyMissing': 'No hay ninguna clave de API de OpenRouteService/.test(i18nDict)
+    && /'panel\.map\.serviceUnavailable': 'El servicio de rutas no está disponible/.test(i18nDict)
+    && /'panel\.map\.routeOffline': 'Estás sin conexión/.test(i18nDict),
+    'the shared router error copy ships in EN + ES');
   t.assert(/demoBadge\.addEventListener\('click', _openOrsDemoDialog\);\s*demoBadge\.addEventListener\('keydown'/.test(mpBootSrc),
     'the demo badge binds the shared dialog handler (click + keyboard)');
   t.assert(/calcBtn\.addEventListener\('click', function \(e\) \{[\s\S]*?_attemptCalculate\(e, _currentTransport\(\)\);/.test(mpBootSrc),
@@ -1496,6 +1586,10 @@ async function runTests() {
   var autoRouteCalls = mpBootSrc.split('_scheduleAutoRoute();').length - 1;
   t.assert(autoRouteCalls >= 3,
     'addWaypoint / removeWaypoint / insertWaypoint all schedule the auto-route (' + autoRouteCalls + ' call sites)');
+  t.assert(/if \(_routeCoordinateCapExceeded\(_panelState\.waypoints\.length\)\) \{[\s\S]{0,400}?if \(!_routeCapNoticeShown\) \{[\s\S]{0,200}?_routeCapNoticeShown = true;[\s\S]{0,200}?_toast\(_tooManyPointsMessage/.test(mpBootSrc),
+    'the quiet auto-route explains the coordinate cap once instead of failing silently (audit F22)');
+  t.assert(/if \(!_hasOrsKey\(\)\) \{\s*_applyMissingRoutingKey\(\{ quiet: true \}\);\s*return;\s*\}/.test(mpBootSrc),
+    'the quiet auto-route draws the dashed preview when the key is missing (no silent no-op, audit F19)');
 
   // Preview stats inside the bottom Details section (user request): distance,
   // est. duration, and elevation render from the drafted waypoints BEFORE any
@@ -1543,9 +1637,35 @@ async function runTests() {
     '_savedRouteStats looks the edited route up in the shared store (by id)');
   t.assert(/var savedStats = _savedRouteStats\(\);\s*if \(savedStats\)/.test(mpBootSrc),
     '_updateStats prefers the saved route\'s real stats before the estimate');
-  t.assert(/sAscent = '\+' \+ _fmtUnitElev\(Math\.round\(parseFloat\(savedStats\.ascent\)/.test(mpBootSrc)
-    && /sDist = _fmtUnitDist\(parseFloat\(savedStats\.distance\)\)/.test(mpBootSrc),
+  t.assert(/sAscent = '\+' \+ _fmtUnitElev\(sAscentNum\)/.test(mpBootSrc)
+    && /sDist = _fmtUnitDist\(sDistNum\)/.test(mpBootSrc),
     'the saved route path formats real distance + ascent (not the x25 estimate)');
+
+  // F3 — unit-safe persistence. The panel used to parse its own UNIT-FORMATTED
+  // stat strings ("8.8 mi"/"2,690 ft" under the Imperial preference) back into
+  // the route record, so an Imperial save stored miles as km and feet as
+  // metres. The renderer must record canonical numbers (km / m / sec) and the
+  // persistence/export source must read those numbers — never the DOM text.
+  t.assert(/var _lastNumericStats = null;/.test(mpBootSrc),
+    'F3: the panel tracks canonical numeric stats (_lastNumericStats)');
+  // RT-1: descent rides along on every path (it used to be computed by the
+  // stats renderer and then dropped on save, so every consumer that displays
+  // it showed a permanent '—').
+  t.assert(/_lastNumericStats = \{ distance: kmNum, ascent: elevGain, descent: elevLoss, duration: durSec \};/.test(mpBootSrc)
+    && /_lastNumericStats = \{[\s\S]{0,120}?distance: totalDist,[\s\S]{0,200}?descent: estDescent > 0 \? estDescent : _deriveRouteDescent\(\)/.test(mpBootSrc)
+    && /_lastNumericStats = \{ distance: sDistNum, ascent: sAscentNum, descent: sDescentNum, duration: sDurNum \};/.test(mpBootSrc),
+    'F3/RT-1: every stats path (route feature / saved route / fresh estimate) records km·m·sec + descent');
+  t.assert(/function _deriveRouteDescent\(\) \{[\s\S]{0,300}?_computeDescentFromCoords\(null\)/.test(mpBootSrc)
+    && /function _computeDescentFromCoords\(feature\) \{[\s\S]{0,400}?RouteUiHelpers\.descentFromCoords/.test(mpBootSrc)
+    && /descent: _deriveRouteDescent\(\)/.test(mpBootSrc),
+    'RT-1: _deriveRouteDescent reads the geometry via _computeDescentFromCoords and backs the DOM fallback');
+  t.assert(/function _displayedRouteStats\(\) \{\s*\/\/[\s\S]{0,900}?if \(_lastNumericStats\) \{\s*return \{\s*distance: _lastNumericStats\.distance/.test(mpBootSrc),
+    'F3: _displayedRouteStats prefers the numeric stats over parsing display strings');
+  t.assert(/_lastNumericStats = null;/.test(mpBootSrc),
+    'F3: numeric stats reset with the waypoints (no stale save after clearing)');
+  t.assert(/var kmNum = summary\.distance \/ 1000;/.test(mpBootSrc)
+    && /var durSec = Math\.round\(summary\.duration \|\| 0\);/.test(mpBootSrc),
+    'F3: the ORS path keeps km + seconds as numbers (no toFixed before persisting)');
 
   // Real stats from waypoint elevation (user request): on a fresh draw the
   // Ascent is computed from real per-waypoint gains (sum of ups) instead of
@@ -1562,8 +1682,8 @@ async function runTests() {
   t.assert(/var ascentStr = \(hasRealElev \? '\+' : '\+~'\) \+ estAscent/.test(mpBootSrc),
     'the ~ (estimate) marker drops from the Ascent once real elevation is used');
   t.assert(/_currentTransport\(\) === 'walk' && totalDist > 0/.test(mpBootSrc)
-    && /window\.PaceEngine\.timeAtDistance\(elevPts, totalDist, totalDist, WALK_SPEED_KPH\)/.test(mpBootSrc),
-    'walking duration uses the gradient PaceEngine with the real elevation profile');
+    && /window\.PaceEngine\.timeAtDistance\(elevPts, totalDist, totalDist, _walkBaseKph\(\)\)/.test(mpBootSrc),
+    'walking duration uses the gradient PaceEngine with the real elevation profile (F8: canonical base pace)');
 
   // God-file decoupling: MapPanel defers its geometry/format helpers to the
   // shared RouteUiHelpers seam (same formula) instead of duplicating them,
@@ -1661,6 +1781,116 @@ async function runTests() {
   t.assert(/onProgress: function \(done, total, phase\) \{\s*if \(phase === 'verifying' && !_verifyToastShown\)/.test(mpBootSrc)
     && /_t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(mpBootSrc),
     'the Map panel announces the verification phase once');
+
+  // ── 16b. Incremental waypoint elevation (behavioural) ─────────────────
+  // Bug: the auto-fetch only fired while NO elevation was known at all, so a
+  // route drawn one waypoint at a time kept the first pair's elevations and
+  // every later waypoint stayed blank — the profile silently covered only the
+  // first leg. These drive the real panel: drop 5 waypoints and assert all 5
+  // come back with a real elevation, that only the missing ones are asked for,
+  // and that a provider which cannot resolve a point settles instead of
+  // looping (and is asked again after a remount).
+  console.log('\n16b. Incremental waypoint elevation auto-fetch');
+
+  function createElevSlotEl() {
+    var els = {};
+    function makeStub() {
+      return {
+        innerHTML: '', textContent: '', style: {}, hidden: false, scrollIntoView: function () {},
+        classList: { add: function () {}, remove: function () {}, contains: function () { return false; }, toggle: function () {} },
+        setAttribute: function () {}, getAttribute: function () { return null; }, removeAttribute: function () {},
+        addEventListener: function () {}, removeEventListener: function () {}, appendChild: function () {},
+        querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+      };
+    }
+    var slot = makeStub();
+    slot.isConnected = true;
+    slot.closest = function (sel) {
+      return sel === '.rail-sheet-wrapper'
+        ? { classList: { contains: function (n) { return n === 'fullscreen'; } } }
+        : null;
+    };
+    slot.querySelector = function (sel) {
+      if (!els[sel]) els[sel] = makeStub();
+      return els[sel];
+    };
+    slot._els = els;
+    return slot;
+  }
+
+  var elevCalls = [];
+  var awWin = loadMapPanel({
+    API: {
+      apiRequest: function (endpoint, method, body) {
+        if (endpoint === '/providers/elevation') {
+          elevCalls.push((body.coordinates || []).slice());
+          return Promise.resolve({
+            elevations: body.coordinates.map(function (c) { return 500 + Math.round(c[1] * 100); }),
+          });
+        }
+        return Promise.reject(new Error('routing not stubbed'));
+      },
+    },
+  });
+  var awSlot = createElevSlotEl();
+  awWin.MapPanel.mount(awSlot, { newRoute: true, routeName: 'Auto', waypoints: [] });
+  awWin.MapPanel.addWaypoint(40.0, -3.0, 'A');
+  awWin.MapPanel.addWaypoint(40.1, -3.1, 'B');
+  awWin.MapPanel.addWaypoint(40.2, -3.2, 'C');
+  awWin.MapPanel.addWaypoint(40.3, -3.3, 'D');
+  awWin.MapPanel.addWaypoint(40.4, -3.4, 'E');
+  await new Promise(function (r) { setTimeout(r, 60); });
+  var awWps = awWin.MapPanel.getWaypoints();
+  t.equal(awWps.length, 5, 'five waypoints are on the route');
+  t.equal(awWps.filter(function (w) { return typeof w.elev === 'number'; }).length, 5,
+    'EVERY waypoint gets a real elevation — not just the first pair (regression)');
+  t.assert(awWps[4].elev > awWps[0].elev, 'elevations land in waypoint order');
+  t.assert(elevCalls.length >= 2, 'a second fetch runs for waypoints added after the first resolved');
+  t.assert(elevCalls.every(function (c) { return c.length < 5; }),
+    'each fetch asks only for the waypoints still missing elevation (never the whole route again)');
+  t.assert(/^\+\d/.test(String(awSlot._els['#mp-stat-elev'].textContent || '')),
+    'ascent is recomputed from the fetched elevations (no "+~" estimate marker)');
+  awWin.MapPanel.unmount();
+
+  // A provider that answers with nulls must be asked ONCE, never spun on.
+  var nullCalls = [];
+  var nullWin = loadMapPanel({
+    API: {
+      apiRequest: function (endpoint, method, body) {
+        if (endpoint === '/providers/elevation') {
+          nullCalls.push((body.coordinates || []).length);
+          return Promise.resolve({ elevations: body.coordinates.map(function () { return null; }) });
+        }
+        return Promise.reject(new Error('routing not stubbed'));
+      },
+    },
+  });
+  var nullSlot = createElevSlotEl();
+  nullWin.MapPanel.mount(nullSlot, { newRoute: true, waypoints: [] });
+  nullWin.MapPanel.addWaypoint(41.0, -4.0, 'A');
+  nullWin.MapPanel.addWaypoint(41.1, -4.1, 'B');
+  await new Promise(function (r) { setTimeout(r, 60); });
+  t.equal(nullCalls.length, 1, 'an unresolvable point is asked once (backoff), not retried in a loop');
+  t.equal(nullWin.MapPanel.getWaypoints()[0].elev, undefined, 'a null elevation is never fabricated');
+
+  // The backoff is per-route state: a remount looks the points up again.
+  var remountCalls = 0;
+  nullWin.API.apiRequest = function (endpoint, method, body) {
+    if (endpoint === '/providers/elevation') {
+      remountCalls++;
+      return Promise.resolve({ elevations: body.coordinates.map(function () { return 123; }) });
+    }
+    return Promise.reject(new Error('routing not stubbed'));
+  };
+  nullWin.MapPanel.unmount();
+  var remountSlot = createElevSlotEl();
+  nullWin.MapPanel.mount(remountSlot, { newRoute: true, waypoints: [] });
+  nullWin.MapPanel.addWaypoint(41.0, -4.0, 'A');
+  nullWin.MapPanel.addWaypoint(41.1, -4.1, 'B');
+  await new Promise(function (r) { setTimeout(r, 60); });
+  t.equal(remountCalls, 1, 'a remount clears the per-route backoff and asks again');
+  t.equal(nullWin.MapPanel.getWaypoints()[1].elev, 123, 'the remounted route receives real elevations');
+  nullWin.MapPanel.unmount();
 
   // ── Done ──
   const ok = t.report();

@@ -76,6 +76,45 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // RT-4: route.distance is contractually a number (km), but the store boundary
+  // does not enforce it. `totalKm += (r.distance || 0)` string-concatenated a
+  // non-numeric value ('12.4' + 45 → '12.445') and the following `.toFixed(1)`
+  // then threw a TypeError, blanking the whole widget. Coerce once, here, so
+  // every reader in this widget gets a finite number.
+  function _km(v) {
+    var n = (typeof v === 'number') ? v : parseFloat(v);
+    return (typeof n === 'number' && isFinite(n)) ? n : 0;
+  }
+
+  // RT-4: distances honour the ``pref_dist_unit`` preference through the
+  // canonical Units module (the same formatter the panel / map card use), so
+  // an imperial user no longer reads 'total km' over a kilometres figure.
+  function _unitSuffix() {
+    try {
+      if (typeof window !== 'undefined' && window.Units
+          && typeof window.Units.isImperial === 'function' && window.Units.isImperial()) return 'mi';
+    } catch (_) { /* fall through to metric */ }
+    return 'km';
+  }
+
+  function _fmtKm(km) {
+    var n = _km(km);
+    if (typeof window !== 'undefined' && window.Units
+        && typeof window.Units.formatDistance === 'function') {
+      try { return window.Units.formatDistance(n, { inKm: true }); } catch (_) { /* fall through */ }
+    }
+    return (Math.round(n * 10) / 10).toFixed(1) + ' km';
+  }
+
+  function _i18n(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key) || fallback;
+      }
+    } catch (_) { /* dict unavailable */ }
+    return fallback;
+  }
+
   function _loadRoutes() {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -162,7 +201,7 @@
 
     var summaryStrip = '<div class="sr-summary-strip">' +
       '<div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl" data-i18n="widget.savedRoutes.routes">routes</div></div>' +
-      '<div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl" data-i18n="widget.savedRoutes.totalKm">total km</div></div>' +
+      '<div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl" data-bind="sr-sum-km-lbl" data-i18n="widget.savedRoutes.totalKm">total km</div></div>' +
       '<div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl" data-i18n="widget.savedRoutes.activities">activities</div></div>' +
     '</div>';
 
@@ -207,14 +246,22 @@
     var totalKm = 0;
     var actSet = {};
     for (var ri = 0; ri < routes.length; ri++) {
-      totalKm += (routes[ri].distance || 0);
+      totalKm += _km(routes[ri].distance);
       actSet[routes[ri].activity || 'hiking'] = true;
     }
+    // The chip value stays the bare number (the label carries the unit) so the
+    // numeral column stays tabular; only the label swaps to mi/ft users.
+    var imperial = _unitSuffix() === 'mi';
     setText('sr-sum-routes', routes.length);
-    setText('sr-sum-km', totalKm > 0 ? totalKm.toFixed(1) : '0');
+    setText('sr-sum-km', totalKm > 0
+      ? (Math.round(totalKm * 10) / 10).toFixed(1)
+      : '0');
+    setText('sr-sum-km-lbl', imperial
+      ? _i18n('widget.savedRoutes.totalMi', 'total mi')
+      : _i18n('widget.savedRoutes.totalKm', 'total km'));
     setText('sr-sum-act', Object.keys(actSet).length);
     setText('sr-mp-count', routes.length + ' route' + (routes.length !== 1 ? 's' : ''));
-    setText('sr-mp-sub', (totalKm > 0 ? totalKm.toFixed(1) + ' km' : '') + ' · ' + Object.keys(actSet).length + ' activities');
+    setText('sr-mp-sub', (totalKm > 0 ? _fmtKm(totalKm) : '') + ' · ' + Object.keys(actSet).length + ' activities');
 
     // ── Route rows (up to 3, clickable → deep-link) ──
     var listEl = slotEl.querySelector('#sr-cards');
@@ -229,7 +276,7 @@
           rowsHtml += '<div class="sr-route-row" data-route-id="' + _esc(r.id || '') + '" role="button" tabindex="0" aria-label="Open route ' + _esc(r.name || 'Untitled') + '">' +
             '<span class="sr-route-ico" aria-hidden="true">' + _activityIco(rAct) + '</span>' +
             '<span class="sr-route-name">' + _esc(r.name || 'Untitled') + '</span>' +
-            '<span class="sr-route-meta">' + (r.distance != null ? r.distance.toFixed(1) + ' km' : '--') + '</span>' +
+            '<span class="sr-route-meta">' + (r.distance != null && r.distance !== '' ? _esc(_fmtKm(r.distance)) : '--') + '</span>' +
             _activityBadge(rAct, r.customActivityName) +
           '</div>';
         }

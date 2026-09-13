@@ -1,4 +1,13 @@
-/** Shared Trip Dialer phase/readiness model. */
+/**
+ * Shared Trip Dialer phase/readiness model.
+ *
+ * STATUS: UNWIRED TARGET — nothing imports this module yet (audit 2026-09). It
+ * is the drafted single readiness model for the compact widget, the Full panel
+ * and the Briefing companion card; see docs/trip-guide-widget-spec.md §17 for
+ * the migration order. Keep it consistent with the live surfaces so the
+ * eventual switch is a behaviour-preserving swap, not a rewrite: pillar keys
+ * and icons must match what the widgets render today (route = 🗺️).
+ */
 export function deriveTripDialerPhase(env) {
   var e = env || {};
   if (!e.draft) return 'idle';
@@ -23,12 +32,14 @@ export function buildTripDialerReadiness(input) {
   var weather = x.weatherData;
   var wind = x.peakWind;
   var hazards = !!x.hazardsNeedAck;
+  // Pillar order IS the blocker priority: route → weather → gear → pitch → sos,
+  // matching the compact widget's readiness order.
   var pillars = [
-    { key: 'route', icon: '🚀', label: startPassed ? 'Start date passed — update it' : 'Add a route', done: hasRoute && !startPassed, na: false },
+    { key: 'route', icon: '🗺️', label: startPassed ? 'Start date passed — update it' : 'Add a route', done: hasRoute && !startPassed, na: false },
+    { key: 'weather', icon: '🌤️', label: hazards ? 'Review serious hazards' : 'Review the forecast', done: !!weather && !hazards, na: !enabled('weather') },
     { key: 'gear', icon: '🎒', label: gear.total > 0 ? gear.packed + ' of ' + gear.total + ' gear packed' : 'Pack your checklist', done: gear.total > 0 && gear.packed === gear.total, na: !enabled('gearManager') },
-    { key: 'sos', icon: '📡', label: 'Set an emergency contact', done: !!(contact.name || contact.phone), na: false },
     { key: 'pitch', icon: '🏕️', label: wind != null ? 'Wind ' + wind + ' km/h at camp' : 'Verify camp pitch', done: wind != null && wind <= 20, na: !enabled('pitch') },
-    { key: 'weather', icon: '🌤️', label: hazards ? 'Review serious hazards' : 'Review the forecast', done: !!weather && !hazards, na: !enabled('weather') }
+    { key: 'sos', icon: '📡', label: 'Set an emergency contact', done: !!(contact.name || contact.phone), na: false }
   ];
   var applicable = pillars.filter(function (p) { return !p.na; });
   var done = applicable.filter(function (p) { return p.done; }).length;

@@ -182,3 +182,118 @@ test('TripDialerCompanionCard: Window cell carries the canonical trip range', ()
   assert.doesNotMatch(renderCompanionCardHtml(Object.assign({}, noSeam, { gear: { packed: 0, total: 0 } })), /br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️/,
     'no Window cell when there is no range');
 });
+
+// ── i18n (audit 2026-09 D6) ─────────────────────────────────────────────
+// The card renders in the Briefing side panel AND the Active Trip inspector
+// and used to be English-only in both locales. These assertions drive the
+// canonical companion keys from js/i18n-dict.mjs so a regression (missing
+// key, wrong dict branch, dropped translation) fails here.
+async function companionDict() {
+  const dict = (await import('../../js/i18n-dict.mjs')).default;
+  const out = {};
+  for (const k of Object.keys(dict.en)) {
+    if (k.indexOf('dashboard.widget.tripDialerCompanion.') === 0) {
+      out[k] = { en: dict.en[k], es: dict.es[k] };
+    }
+  }
+  return out;
+}
+
+function renderIn(locale, i18nDict) {
+  const store = {
+    // The canonical locale key every surface persists (Dialog.html::tdGetLocale).
+    td_locale: locale,
+    td_gear_checklist: JSON.stringify({ Tent: true, Bag: false }),
+    crew_explorers_list: JSON.stringify([{ id: 'h1', name: 'Alex', isActive: true }]),
+  };
+  return withWindow({
+    localStorage: mkLocalStorage(store),
+    i18nDict: i18nDict,
+    navigator: { language: locale },
+    atDeriveTripState: () => 'pre-deploy',
+    atHazardsNeedAcknowledgement: () => false,
+    atTripRangeLabel: () => '23 ago 10:00 – 25 ago 18:00',
+  }, () => renderCompanionCardHtml(collectCompanionParams(
+    { origin: 'Sierra', destination: 'Lakes', startDate: '2099-08-23T10:00', crew: 'h1' },
+    { isPluginEnabled: () => true }
+  )));
+}
+
+test('TripDialerCompanionCard: renders Spanish copy through window.i18nDict', async () => {
+  const dict = await companionDict();
+  assert.ok(Object.keys(dict).length >= 25, 'companion keys exist in the canonical dict (' + Object.keys(dict).length + ')');
+  for (const k of Object.keys(dict)) {
+    assert.equal(typeof dict[k].es, 'string', k + ' carries a Spanish value');
+  }
+
+  const es = renderIn('es', dict);
+  assert.match(es, /Sintonizador de Viaje/, 'card title localized');
+  assert.match(es, /Ruta/, 'radar pillar labels localized');
+  assert.match(es, /aria-label="Resumen de preparación de 5 pilares"/, 'radar aria-label localized');
+  assert.match(es, /Sale<\/span>/, 'Departs cell label localized');
+  assert.match(es, /Revisa el pronóstico/, 'blocker pillar label localized');
+  assert.match(es, /1\/2 empaq\./, 'gear cell localized');
+  assert.match(es, /quedan \d+ d/, 'departure countdown localized');
+  assert.doesNotMatch(es, /No blockers/, 'no English leakage');
+
+  // Fully-ready trip → the all-clear line is localized too (it only renders
+  // when no pillar is blocking).
+  const store = {
+    td_locale: 'es',
+    td_gear_checklist: JSON.stringify({ Tent: true, Bag: true }),
+    td_user_profile: JSON.stringify({ emergencyName: 'Alex', emergencyPhone: '555' }),
+  };
+  const esReady = withWindow({
+    localStorage: mkLocalStorage(store),
+    i18nDict: dict,
+    __tdWeatherService: { getWeatherData: () => ({ current: { temp: 18, wind: 5 } }) },
+    atDeriveTripState: () => 'pre-deploy',
+    atHazardsNeedAcknowledgement: () => false,
+  }, () => renderCompanionCardHtml(collectCompanionParams(
+    { origin: 'Sierra', startDate: '2099-08-23T10:00' },
+    { isPluginEnabled: () => true }
+  )));
+  assert.match(esReady, /Sin bloqueos — listo para salir/, 'all-clear blocker line localized');
+  assert.match(esReady, /100% Listo/, 'ready pill localized');
+
+  const en = renderIn('en', dict);
+  assert.match(en, /Trip Dialer/, 'English title from the same dict');
+  assert.match(en, /Departs<\/span>/, 'English cell label');
+  assert.match(en, /Review the forecast/, 'English blocker pillar label');
+  assert.match(en, /\d+d left/, 'English countdown');
+});
+
+test('TripDialerCompanionCard: missing dict entries degrade to the English fallback', () => {
+  const html = renderIn('es', {});
+  assert.match(html, /Trip Dialer/, 'no dict → English fallback title (never a raw key)');
+  assert.match(html, /1\/2 pkd/, 'no dict → English fallback gear cell');
+  assert.match(html, /Review the forecast/, 'no dict → English fallback pillar label');
+  assert.doesNotMatch(html, /dashboard\.widget\.tripDialerCompanion/, 'raw keys never leak into the DOM');
+});
+
+// The card's blocker must be the SAME pillar the compact widget names. The two
+// used to differ purely because their pillar arrays were ordered differently
+// (audit 2026-09); the shared order is route → weather → gear → pitch → sos.
+test('TripDialerCompanionCard: blocker order matches the widget readiness order', () => {
+  const draft = { origin: 'Trailhead', startDate: '2028-09-01T08:00:00' };
+  const env = { isPluginEnabled: () => true, emergencyContact: { name: 'Alex' } };
+
+  // Weather unknown AND gear incomplete → weather wins (it is ranked first).
+  const weatherFirst = computeCompanionReadiness(draft, { packed: 1, total: 3 }, env);
+  assert.equal(weatherFirst.blocker.key, 'weather', 'weather outranks gear as the blocker');
+
+  // Weather satisfied → gear becomes the blocker, ahead of pitch and SOS.
+  const gearNext = computeCompanionReadiness(draft, { packed: 1, total: 3 }, {
+    isPluginEnabled: () => true,
+    weatherData: { temp: 18 },
+    peakWind: 10,
+    emergencyContact: { name: 'Alex' },
+    hazardsNeedAck: false,
+  });
+  assert.equal(gearNext.blocker.key, 'gear', 'gear becomes the blocker once weather is satisfied');
+
+  // Always-applicable order is route → weather → gear → pitch → sos.
+  const keys = computeCompanionReadiness(draft, { packed: 0, total: 0 }, env).pillars;
+  assert.deepEqual(Object.keys(keys).sort(), ['gear', 'pitch', 'route', 'sos', 'weather'],
+    'the readiness map exposes all five canonical pillar keys');
+});

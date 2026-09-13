@@ -603,23 +603,53 @@ async function runTests() {
     const surfaceA = slotA.querySelector('[data-bind="at-insp-trip-dialer-surface"]');
     const badgeA = slotA.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
     t.assert(surfaceA && surfaceA.textContent === 'DASHBOARD', 'dashboard surface pill renders DASHBOARD');
-    t.assert(badgeA && badgeA.textContent === '25% FRESH SETUP', 'fresh state → health badge reads 25% FRESH SETUP');
+    // The header badge must report the SAME ratio the Readiness & Gaps tab
+    // shows — never a fabricated constant (audit 2026-09: it used to print
+    // hardcoded `68% IN PROGRESS` / `94% DIALED` / `25% FRESH SETUP` while the
+    // tab rendered the real done/applicable ratio).
+    const readinessRatio = (html) => {
+      const m = String(html).match(/data-dashboard-tab="readiness"[\s\S]*?tp-mono">(\d+)\/(\d+)</);
+      return m ? { done: Number(m[1]), applicable: Number(m[2]) } : null;
+    };
+    const rrA = readinessRatio(slotA._innerHTML);
+    t.assert(rrA && rrA.applicable > 0, 'fresh state → readiness tab renders a real done/applicable ratio');
+    const pctA = Math.round((rrA.done / rrA.applicable) * 100);
+    t.assert(badgeA && badgeA.textContent === pctA + '% Setup',
+      'fresh state → health badge reports the real readiness ratio (' + pctA + '% Setup), not a constant');
     t.assert(badgeA && badgeA.classList.contains('tp-badge-warn'), 'fresh state → health badge carries the amber warn tint');
 
-    // (b) Fully configured → 94% DIALED, no warn tint.
+    // (b) Fully configured → every applicable readiness row done → 100% Dialed, no warn tint.
     const lsB = { _store: {
       user_location_name: 'Boulder, CO',
       td_gear_closet: JSON.stringify([{ name: 'Pack' }]),
       td_saved_routes: JSON.stringify([{ name: 'Loop' }]),
       td_favourite_places: JSON.stringify([{ name: 'Camp' }]),
+      td_user_profile: JSON.stringify({ emergencyName: 'Alex', emergencyPhone: '555-0100' }),
+      crew_explorers_list: JSON.stringify([{ name: 'Sam', type: 'human' }]),
     }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
     const sbB = buildSandbox({ overrides: { localStorage: lsB } });
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerDashboard(slotB, { surface: 'dashboard' });
     const badgeB = slotB.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
-    t.assert(badgeB && badgeB.textContent === '94% DIALED', 'fully configured → health badge reads 94% DIALED');
+    const rrB = readinessRatio(slotB._innerHTML);
+    t.assert(rrB && rrB.done === rrB.applicable && rrB.applicable > 0,
+      'fully configured → readiness tab reports every applicable item done (' + (rrB ? rrB.done + '/' + rrB.applicable : 'none') + ')');
+    t.assert(badgeB && badgeB.textContent === '100% Dialed', 'fully configured → health badge reads 100% Dialed');
     t.assert(badgeB && !badgeB.classList.contains('tp-badge-warn'), 'fully configured → health badge stays green (no warn)');
+
+    // (b2) Draft on the dashboard → the badge switches to the In-progress phrasing.
+    const lsD = { _store: {
+      td_shell_designer_draft: JSON.stringify({ origin: 'Boulder, CO', destination: 'Estes Park', activity: 'hiking' }),
+    }, getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+    const sbD = buildSandbox({ overrides: { localStorage: lsD } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountTripDialerDashboard(slotD, { surface: 'dashboard' });
+    const badgeD = slotD.querySelector('[data-bind="at-insp-trip-dialer-badge"]');
+    t.assert(badgeD && /^\d+% In progress$/.test(badgeD.textContent),
+      'draft present → health badge uses the In-progress phrasing with a real percentage');
+    t.assert(badgeD && badgeD.classList.contains('tp-badge-warn'), 'draft present → amber warn tint retained');
 
     // (c) Active-trip surface → ACTIVE TRIP surface pill.
     const sbC = buildSandbox({});

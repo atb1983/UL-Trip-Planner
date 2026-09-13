@@ -5,25 +5,26 @@
  * Rich right-inspector panel for the Trip Dialer. The rendered surface is
  * selected from the caller context: dashboard opens the app-level dashboard
  * logic hub; Active Trip opens the mission navigator/readiness inspector.
- * The dashboard surface matches proposal/trip_dialer_full_widget_mockup.html:
- *   1. Dashboard Logic / Foundation Telemetry
- *   2. Readiness & Data Gaps
- *   3. Logic Rules
- *   4. Active Mission (available as a separate tab)
- *   2. Foundation Telemetry Radar:
- *        - Gear Closet inventory counter & status
- *        - Saved Routes library count & status
- *        - Favourites pins status
- *        - Automated Logic Rules engine status
- *   3. 5-Pillar Go / No-Go Radar:
- *        - Route & Waypoint GPS Loaded
- *        - Atmospheric Departure Window
- *        - Gear Checklist & Pack Weight
- *        - Campsite Pitch Guide & Wind Model
- *        - Crew & Emergency SOS Protocol
- *   4. Actionable drill-down buttons — each undone pillar drills directly into
- *      its resolving surface (Trip Designer / Forecast / GearPack / Pitch / Profile / Map / Closet / Routes / Favourites).
- *   5. Proactive Advisor Feed & Restore Controls for dismissed rules.
+ * (The original proposal mockup was removed from the repo as obsolete —
+ * docs/trip-guide-widget-spec.md §11 is the contract.)
+ *
+ * Dashboard mount — four tabs:
+ *   1. Dashboard Logic         — telemetry cards + quick-action tiles
+ *   2. Readiness & Data Gaps   — app-level foundation rows (home / crew /
+ *                                gear / routes / SOS / rules), each undone row
+ *                                drilling into the surface that resolves it
+ *   3. Logic Rules             — the live Logic Rules list (gearManager-gated)
+ *   4. Active Mission          — re-mounts this panel with surface: 'active'
+ *
+ * Active-Trip mount — phase-aware sections:
+ *   1. Foundation Telemetry Radar (gear closet, saved routes, favourites,
+ *      Logic Rules engine status)
+ *   2. 5-Pillar Go / No-Go Radar — Route & Timing, Weather Window,
+ *      Gear Checklist, Campsite Pitch, Crew & SOS
+ *   3. Actionable drill-down buttons — each undone pillar drills into its
+ *      resolving surface (Trip Designer / Forecast / GearPack / Pitch /
+ *      Profile / Map / Closet / Routes / Favourites)
+ *   4. Proactive Advisor Feed & restore controls for dismissed rules
  *
  * Canonical rules:
  *   - Design tokens only; shared panel chrome owned by the shell.
@@ -206,13 +207,24 @@ function _t(locale, key, fallback, vars) {
   var out = (fallback != null) ? fallback : key;
   try {
     if (typeof window !== 'undefined') {
+      // Resolution order: the flat bridge dict (globalT) wins, then the
+      // per-locale object dict (window.i18nDict). They are populated from
+      // different sources (js/i18n-dict.mjs vs the view-local dicts), so a
+      // key present in only one of them must still resolve — the old `else if`
+      // made every window.i18nDict-only key unreachable the moment
+      // window.globalT existed (audit 2026-09: the dashboard-surface labels
+      // stayed English for `es` users despite being translated).
+      var resolved = false;
       if (typeof window.globalT === 'function') {
         var g = window.globalT(key);
-        if (typeof g === 'string' && g && g !== key) out = g;
-      } else if (window.i18nDict && window.i18nDict[key]) {
+        if (typeof g === 'string' && g && g !== key) { out = g; resolved = true; }
+      }
+      if (!resolved && window.i18nDict && window.i18nDict[key]) {
         var entry = window.i18nDict[key];
         if (entry && typeof entry === 'object') {
           out = (entry[locale] || entry.en) || out;
+        } else if (typeof entry === 'string') {
+          out = entry;
         }
       }
     }
@@ -495,12 +507,16 @@ function _sharedReadiness(draft, wData, gc) {
   var enabled = function (id) { return _isPluginEnabled(id); };
   var wind = _fullPeakWind(wData);
   var hazards = _hazardsNeedAck();
+  // The shared verdict owns the pillar KEY + STATUS only. Each row keeps its
+  // own icon/title/desc, so a row can be re-worded without touching the model.
+  // (The former icon/title fields here were never rendered, and their copy had
+  // already drifted from the rows that do render — audit 2026-09.)
   var items = [
-    { key: 'route', icon: '🗺️', title: 'Route & Timing', done: !!(draft && (draft.origin || draft.destination) && !_isStartPassed(draft)), na: false },
-    { key: 'weather', icon: '🌤️', title: 'Weather Window', done: !!wData && !hazards, na: !enabled('weather') },
-    { key: 'gear', icon: '🎒', title: 'Gear Checklist', done: gc.total > 0 && gc.packed === gc.total, na: !enabled('gearManager') },
-    { key: 'pitch', icon: '🏕️', title: 'Campsite Pitch', done: wind != null && wind <= 20, na: !enabled('pitch') },
-    { key: 'sos', icon: '📡', title: 'Crew & SOS', done: !!(contact.name || contact.phone), na: false }
+    { key: 'route', done: !!(draft && (draft.origin || draft.destination) && !_isStartPassed(draft)), na: false },
+    { key: 'weather', done: !!wData && !hazards, na: !enabled('weather') },
+    { key: 'gear', done: gc.total > 0 && gc.packed === gc.total, na: !enabled('gearManager') },
+    { key: 'pitch', done: wind != null && wind <= 20, na: !enabled('pitch') },
+    { key: 'sos', done: !!(contact.name || contact.phone), na: false }
   ];
   var active = items.filter(function (item) { return !item.na; });
   var done = active.filter(function (item) { return item.done; }).length;
@@ -636,8 +652,9 @@ function mountTripDialerFull(slotEl, props) {
   var gc = _readGearChecklist();
   var isGearDone = gc.total > 0 && gc.packed === gc.total;
   var shared = _sharedReadiness(draft, _fullWeatherData(draft), gc);
-  // Keep legacy row descriptions, but use the shared verdict for every
-  // readiness status and the badge percentage.
+  // Rows keep their own copy; the shared verdict supplies the STATUS per
+  // pillar key (line ~773) plus the aggregate percentage, so a row can never
+  // disagree with the badge about whether that pillar is satisfied.
   var sharedByKey = {};
   for (var si = 0; si < shared.items.length; si++) sharedByKey[shared.items[si].key] = shared.items[si];
 
@@ -690,9 +707,12 @@ function mountTripDialerFull(slotEl, props) {
       done: wind != null && wind <= 20, na: !pitchOn, act: 'pitch'
     });
     var crewStats = _readCrewStats();
+    // Pet pluralisation comes from the dict — never hand-rolled Spanish
+    // string math (audit 2026-09 D7).
     var petWord = function (count) {
-      var base = locale === 'es' ? 'mascota' : 'pet';
-      return count + ' ' + base + (count === 1 ? '' : 's');
+      return count === 1
+        ? _t(locale, 'dashboard.widget.tripDialerFull.crewPet', '{n} pet', { n: count })
+        : _t(locale, 'dashboard.widget.tripDialerFull.crewPets', '{n} pets', { n: count });
     };
     var crewDesc = _t(locale, 'dashboard.widget.tripDialerFull.crewDesc', 'Crew synced · satellite emergency check ready.');
     if (crewReady) {
@@ -942,27 +962,26 @@ function mountTripDialerFull(slotEl, props) {
   }
 }
 
+// Dashboard health verdict. This returns only the draft; the header badge
+// percentage is composed by mountTripDialerDashboard from the SAME readiness
+// ratio its own Readiness & Gaps tab shows (`readiness.done/applicable`), so
+// the header can never contradict the tab (audit 2026-09: these three were
+// hardcoded 68% / 94% / 25% literals that always disagreed with the tab).
 function _dashboardState() {
-  var draft = _readDraft();
-  var home = '';
-  var gearEnabled = _isPluginEnabled('gearManager');
-  var routesEnabled = _isPluginEnabled('map');
-  var favouritesEnabled = _isPluginEnabled('locations');
-  var gear = gearEnabled ? _readGearClosetCount() : 0;
-  var routes = routesEnabled ? _readSavedRoutesCount() : 0;
-  var favourites = favouritesEnabled ? _readFavouritesCount() : 0;
-  try {
-    if (window.localStorage) home = window.localStorage.getItem('user_location_name') || '';
-  } catch (_) {}
-  if (draft) return { key: 'midway', label: '68% IN PROGRESS', warn: true, draft: draft };
-  var configured = !!home
-    && (!gearEnabled || gear > 0)
-    && (!routesEnabled || routes > 0)
-    && (!favouritesEnabled || favourites > 0);
-  if (configured) {
-    return { key: 'dialed', label: '94% DIALED', warn: false, draft: null };
-  }
-  return { key: 'fresh', label: '25% FRESH SETUP', warn: true, draft: null };
+  return { draft: _readDraft() };
+}
+
+// Compose the dashboard header badge from the real readiness ratio. Returns
+// { label, warn } so the caller can tint the chip without re-deriving state.
+function _dashboardBadgeLabel(locale, draft, readiness) {
+  var pct = (readiness && readiness.applicable > 0)
+    ? Math.round((readiness.done / readiness.applicable) * 100) : 0;
+  var label = draft
+    ? _t(locale, 'dashboard.widget.tripDialerFull.badgeInProgress', '{pct}% In progress', { pct: pct })
+    : (pct >= 100
+      ? _t(locale, 'dashboard.widget.tripDialerFull.badgeDialed', '{pct}% Dialed', { pct: pct })
+      : _t(locale, 'dashboard.widget.tripDialerFull.badgeSetup', '{pct}% Setup', { pct: pct }));
+  return { label: label, warn: pct < 100 };
 }
 
 // The temporary Suggestion Debug tab (and its _dashboardDebugHtml /
@@ -1667,11 +1686,14 @@ function mountTripDialerDashboard(slotEl, props) {
   var rulesHtml = rulesOn ? _dashboardRulesHtml(locale, rulesList) : '';
   tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false) + (rulesOn ? _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabRules', '⚡ Logic Rules'), 'rules', (rulesList.length ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: rulesList.length }) : '0 Active'), false) : '') + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabActive', '🏕️ Active Mission'), 'active', '', false);
   body.innerHTML = dashboardHtml + readinessHtml + achHtml + rulesHtml;
+  // The badge reports the real readiness ratio shown in the Readiness & Gaps
+  // tab, never a fabricated constant.
+  var badgeState = _dashboardBadgeLabel(locale, draft, readiness);
   setBind(slotEl, 'tp-full-title', _t(locale, 'dashboard.widget.tripDialerDash.title', 'Trip Dialer'));
   setBind(slotEl, 'at-insp-trip-dialer-surface', 'DASHBOARD');
-  setBind(slotEl, 'at-insp-trip-dialer-badge', state.label);
+  setBind(slotEl, 'at-insp-trip-dialer-badge', badgeState.label);
   var badge = slotEl.querySelector('.tp-full-badge');
-  if (badge && badge.classList && state.warn) badge.classList.add('tp-badge-warn');
+  if (badge && badge.classList && badgeState.warn) badge.classList.add('tp-badge-warn');
   var showDashboard = function (tab) {
     var views = slotEl.querySelectorAll('[data-dashboard-view]');
     for (var i = 0; i < views.length; i++) views[i].style.display = (tab === 'logic' && ['logic','advisor','actions'].indexOf(views[i].getAttribute('data-dashboard-view')) !== -1) || views[i].getAttribute('data-dashboard-view') === tab ? 'flex' : 'none';

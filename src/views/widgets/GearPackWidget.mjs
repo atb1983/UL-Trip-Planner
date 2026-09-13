@@ -1761,8 +1761,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // the same numbers from the same source.
   function _computeFootProgressCardArgs() {
     var packed = _getPackedState();
-    var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-      ? window.lastApiResult.totalList : [];
+    // Canonical pack list (planned trip gear ∪ owned closet) — the SAME list
+    // the checklist body, the Gear Weight card and the Active Trip CTA count
+    // against. Reading lastApiResult.totalList alone reported 0/0 on the
+    // Active Trip, which nulls the plan cache (window.lastApiResult = null
+    // when a fresh trip supersedes a completed one), so the Edit Pack foot
+    // claimed "Confirm gear packed (0/0)" while the body right above it
+    // listed the closet's items.
+    var list = _getGearItems();
     var packedCount = 0, totalCount = 0;
     for (var i = 0; i < list.length; i++) {
       var it = list[i] || {};
@@ -1796,8 +1802,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var btn = t.closest('[data-gw-pack-all]');
       if (btn) {
         e.stopPropagation();
-        var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-          ? window.lastApiResult.totalList : [];
+        // Same canonical list as the checklist body / foot progress card —
+        // Pack All must pack everything the user can SEE. Sourcing
+        // lastApiResult.totalList alone wrote an EMPTY checklist on the
+        // Active Trip (plan cache nulled), so Pack All silently wiped the
+        // pack instead of filling it.
+        var list = _getGearItems();
         var all = {};
         for (var i = 0; i < list.length; i++) {
           var name = list[i] && (list[i].name || list[i].item || list[i]._name || '');
@@ -1999,6 +2009,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); }
     };
     try { document.addEventListener('keydown', _gpEditModalEscHandler, true); } catch (_) {}
+
+    // The modal OPENS on the EDIT PACK segment, so its foot must be the
+    // edit-mode (pack progress) foot — the template's default "Update Pack"
+    // button stayed until the user switched segments and came back, leaving
+    // an Active-Trip open with no pack progress / Confirm control at all.
+    // _renderEditModalFoot is a no-op when the shared progress-card builder
+    // isn't loaded, in which case the default foot is correct.
+    try { _renderEditModalFoot(ov, 'edit', slotEl, props); } catch (_) {}
   }
 
   // Open a row's detail popover — the SAME popover the ⋯ button toggles.

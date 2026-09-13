@@ -120,13 +120,72 @@
     return (g / 1000).toFixed(1) + ' kg';
   }
 
+  // Canonical item set, mirroring GearWeightWidget's _getItems() (the weight
+  // card this panel sits beside in the Active Trip inspector): the planned
+  // trip list ∪ the OWNED CLOSET ∪ ghost-packed rows, deduped by name.
+  // Reading lastApiResult.totalList ALONE reported an EMPTY pack (0.0 kg on
+  // every stat) whenever a plan wasn't in memory — which is exactly the
+  // Active Trip, where a fresh trip nulls the plan cache while the adjacent
+  // weight card happily shows the closet's numbers.
+  function _normName(n) {
+    return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
   function _getItems() {
+    var items = [];
     try {
       if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-        return window.lastApiResult.totalList.slice();
+        items = window.lastApiResult.totalList.slice();
+      }
+    } catch (_) { items = []; }
+    var closet = [];
+    try {
+      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+        var all = window.GearRepository.getAll();
+        if (Array.isArray(all) && all.length) closet = all.slice();
       }
     } catch (_) {}
-    return [];
+    if (!closet.length) {
+      try {
+        var rawCloset = window.localStorage &&
+          (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        if (rawCloset) {
+          var parsedCloset = JSON.parse(rawCloset);
+          if (Array.isArray(parsedCloset)) closet = parsedCloset;
+        }
+      } catch (_) {}
+    }
+    var seen = {};
+    for (var i = 0; i < items.length; i++) {
+      var key = _normName(items[i] && (items[i].name || items[i].item));
+      if (key) seen[key] = 1;
+    }
+    for (var ci = 0; ci < closet.length; ci++) {
+      var co = closet[ci] || {};
+      var cn = co.name || co.item || (typeof co === 'string' ? co : '');
+      var nKey = _normName(cn);
+      if (!nKey || seen[nKey]) continue;
+      seen[nKey] = 1;
+      items.push(typeof co === 'string' ? { name: co, item: co } : co);
+    }
+    // Ghost-packed NOT-IN-CLOSET rows (td_gear_packed_missing) — injected the
+    // same way the pack and weight surfaces do, so a ghost-only pack still
+    // has a weight breakdown.
+    try {
+      var rawGhost = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+      if (rawGhost) {
+        var ghosts = JSON.parse(rawGhost) || {};
+        for (var gk in ghosts) {
+          if (!Object.prototype.hasOwnProperty.call(ghosts, gk) || !ghosts[gk]) continue;
+          var gKey = _normName(gk);
+          if (!gKey || seen[gKey]) continue;
+          seen[gKey] = 1;
+          var gd = ghosts[gk];
+          items.push({ name: gk, item: gk, weight: (gd && Number(gd.wt)) || 0, _ghost: true });
+        }
+      }
+    } catch (_) {}
+    return items;
   }
 
   function _getPacked() {

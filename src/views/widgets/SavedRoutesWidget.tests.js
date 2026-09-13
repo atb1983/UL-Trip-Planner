@@ -105,6 +105,30 @@ function buildMockSlot() {
   return slot;
 }
 
+// Minimal Units stand-in mirroring js/units.mjs's public contract (the real
+// module is covered by js/units.tests.js). Injected so the widget's
+// unit-awareness is testable without a browser localStorage.
+function buildUnitsStub(system) {
+  return {
+    isMetric: function () { return system !== 'imperial'; },
+    isImperial: function () { return system === 'imperial'; },
+    system: function () { return system; },
+    formatDistance: function (v, o) {
+      var n = (typeof v === 'number') ? v : parseFloat(v);
+      if (!isFinite(n)) return '—';
+      if (o && o.inKm) n = n * 1000;
+      return system === 'imperial'
+        ? (n / 1609.344).toFixed(1) + ' mi'
+        : (n / 1000).toFixed(1) + ' km';
+    },
+    formatElevation: function (v) {
+      var n = (typeof v === 'number') ? v : parseFloat(v);
+      if (!isFinite(n)) return '—';
+      return system === 'imperial' ? Math.round(n / 0.3048) + ' ft' : Math.round(n) + ' m';
+    }
+  };
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
@@ -141,6 +165,7 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
+    Units: opts.units ? buildUnitsStub(opts.units) : undefined,
     BaseWidget: {
       header: function (emoji, title, meta, hOpts) {
         return '<div class="w-h" id="' + ((hOpts && hOpts.titleId) || '') + '"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + title + '</span></div>';
@@ -236,6 +261,65 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="sr-sum-km"'] === '63.6', 'km chip = 63.6 (12.4+45+6.2)');
     t.assert(slot._textByFingerprint['data-bind="sr-sum-act"'] === '3', 'activities chip = 3');
     t.assert(slot._textByFingerprint['data-bind="sr-mp-count"'] === '3 routes', 'mini-preview count');
+  });
+
+  // RT-4: the store contract is a numeric km distance, but nothing enforces it
+  // on write. `totalKm += (r.distance || 0)` string-concatenated a non-numeric
+  // value and the following `.toFixed(1)` threw a TypeError, blanking the whole
+  // widget. Coercion is the contract under test here.
+  await tester.group('string distances coerce instead of throwing', (t) => {
+    const stringy = [
+      { id: 's1', name: 'Imported GPX', activity: 'hiking', distance: '12.4', duration: 14400, createdAt: 3 },
+      { id: 's2', name: 'Legacy Save', activity: 'cycling', distance: 45, duration: 7200, createdAt: 2 },
+      { id: 's3', name: 'No Distance', activity: 'running', duration: 2400, createdAt: 1 }
+    ];
+    const sb = buildSandbox({ storage: { td_saved_routes: JSON.stringify(stringy) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let threw = null;
+    try { sb.sandbox.window.mountSavedRoutesWidget(slot, {}); } catch (e) { threw = e; }
+    t.assert(threw === null, 'mount survives a string distance (no TypeError)');
+    t.assert(slot._textByFingerprint['data-bind="sr-sum-km"'] === '57.4',
+      'km chip sums 12.4 + 45 + 0 (missing distance counts 0, not NaN)');
+    const cardsHtml = slot._textByFingerprint['#sr-cards'] || '';
+    t.assert(cardsHtml.indexOf('Imported GPX') !== -1, 'string-distance row still renders');
+    t.assert(cardsHtml.indexOf('12.4 km') !== -1, 'string distance renders as 12.4 km');
+    t.assert(cardsHtml.indexOf('--') !== -1, 'a route with no distance renders --');
+  });
+
+  // RT-4: the summary chip label advertises the unit — an imperial user must
+  // not read 'total km' over a miles figure, and the rows must agree with the
+  // panel (which already formats through Units).
+  await tester.group('imperial preference relabels the distance chips + rows', (t) => {
+    const sb = buildSandbox({
+      storage: { td_saved_routes: JSON.stringify(SAMPLE_ROUTES) },
+      units: 'imperial'
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountSavedRoutesWidget(slot, {});
+    t.assert(slot._textByFingerprint['data-bind="sr-sum-km-lbl"'] === 'total mi',
+      'chip label switches to total mi');
+    t.assert(/^63\.6$/.test(slot._textByFingerprint['data-bind="sr-sum-km"']),
+      'chip value stays the raw major-unit number (label carries the unit)');
+    const cardsHtml = slot._textByFingerprint['#sr-cards'] || '';
+    t.assert(cardsHtml.indexOf(' mi') !== -1, 'row meta renders miles');
+    t.assert(cardsHtml.indexOf(' km') === -1, 'row meta carries no kilometres');
+    t.assert((slot._textByFingerprint['data-bind="sr-mp-sub"'] || '').indexOf(' mi') !== -1,
+      'collapsed preview sub-line renders miles');
+  });
+
+  await tester.group('metric preference keeps km labels (no regression)', (t) => {
+    const sb = buildSandbox({
+      storage: { td_saved_routes: JSON.stringify(SAMPLE_ROUTES) },
+      units: 'metric'
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountSavedRoutesWidget(slot, {});
+    t.assert(slot._textByFingerprint['data-bind="sr-sum-km-lbl"'] === 'total km', 'metric label stays total km');
+    const cardsHtml = slot._textByFingerprint['#sr-cards'] || '';
+    t.assert(cardsHtml.indexOf('12.4 km') !== -1, 'metric rows keep km');
   });
 
   await tester.group('route rows carry data-route-id for deep-linking', (t) => {

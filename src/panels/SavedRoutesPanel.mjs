@@ -62,6 +62,8 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
   var _fmtRouteDist = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtRouteDist) || function (km) {
+    km = Number(km);
+    if (!isFinite(km)) return '--';
     if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
       return window.Units.formatDistance(km, { inKm: true });
     }
@@ -355,7 +357,12 @@
     // Update the detail cache button from the SELECTED route's real cache
     // state (so a reopened panel shows "Cached — click to delete" instead of
     // always "Download map"). Same tile/zoom opts the download used.
-    if (detailRoute) {
+    //
+    // Only for a route the user ACTUALLY downloaded (persisted `mapCachedAt`
+    // marker). The SW tile cache is shared with ordinary browsing, so coverage
+    // alone reported "partial" for a route nobody warmed (user report: "saved
+    // route says partial offline coverage but I haven't downloaded the map").
+    if (detailRoute && detailRoute.mapCachedAt) {
       window.mapLeaflet.isRouteCached(detailRoute, {
         tileId: detailRoute.mapCacheTileId || 'osm',
         minZoom: detailRoute.mapCacheZoomMin || 12,
@@ -377,6 +384,9 @@
           detailBtn.setAttribute('aria-label', _t('panel.savedRoutes.downloadMap', 'Download map'));
           detailBtn.title = _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use');
           detailBtn.classList.remove('sr-cache-btn--cached');
+          // The recorded download is gone from the tile store — forget it so
+          // the state stops claiming an offline copy.
+          _clearRouteCacheInfo(detailRoute.id);
         }
       }).catch(function () { /* keep default label */ });
     }
@@ -387,6 +397,11 @@
         var route = null;
         for (var r = 0; r < routes.length; r++) if (String(routes[r].id == null ? '' : routes[r].id) === String(id == null ? '' : id)) { route = routes[r]; break; }
         if (!route) { badge.hidden = true; return; }
+        // No download marker → this route was never warmed for offline use.
+        // Tiles cached by ordinary map browsing must not masquerade as
+        // coverage for it (user report: premature "Partial offline
+        // coverage").
+        if (!route.mapCachedAt) { badge.hidden = true; return; }
         // Check against the SAME tile/zoom the download used (persisted on the
         // route record) — detection must match what was actually warmed. A
         // non-OSM tile or custom zoom range would otherwise always report
@@ -971,22 +986,28 @@
     var wps = route && route.waypoints ? route.waypoints : [];
     if (wps.length < 2) return '';
 
-    // Honest elevation (user request): the profile only renders when EVERY
-    // waypoint carries real elevation data. Waypoints are stored as
-    // { lat, lon, name } with no elev, so the old `: 500` / midpoint
-    // fallbacks drew a fake flat chart on every saved route — the section
-    // is now omitted until real per-waypoint elevation exists.
-    for (var k = 0; k < wps.length; k++) {
-      if (wps[k].elev == null) return '';
+    // Real elevation from ONE shared source (F9): ElevationProfile.extractPoints
+    // is the same reader the route-row sparkline uses — it prefers the ORS
+    // geometry's per-vertex z-values and falls back to per-waypoint `.elev`
+    // (GPX <ele> / KML altitude). The chart renders only when real data exists
+    // — never a fabricated flat profile.
+    var pts = [];
+    if (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.extractPoints === 'function') {
+      try { pts = window.ElevationProfile.extractPoints(route) || []; } catch (_) { pts = []; }
     }
+    if (pts.length < 2) return '';
+    // True when the profile comes from dense ORS geometry rather than the
+    // waypoint list itself (drives how many dots are sensible to draw).
+    var fromGeometry = pts.length !== wps.length;
 
     var VB = { W: 400, H: 90, padX: 24, padY: 14 };
     var chartW = VB.W - VB.padX * 2;
     var chartH = VB.H - VB.padY * 2;
     var minE = Infinity, maxE = -Infinity;
 
-    for (var i = 0; i < wps.length; i++) {
-      var e = wps[i].elev;
+    for (var i = 0; i < pts.length; i++) {
+      var e = pts[i].elev;
       if (e < minE) minE = e;
       if (e > maxE) maxE = e;
     }
@@ -997,9 +1018,9 @@
 
     var pathD = '';
     var areaD = '';
-    for (var j = 0; j < wps.length; j++) {
-      var x = VB.padX + (j / Math.max(1, wps.length - 1)) * chartW;
-      var elev = wps[j].elev;
+    for (var j = 0; j < pts.length; j++) {
+      var x = VB.padX + (j / Math.max(1, pts.length - 1)) * chartW;
+      var elev = pts[j].elev;
       var y = VB.padY + (1 - (elev - minE) / eRange) * chartH;
       if (j === 0) {
         pathD = 'M ' + x.toFixed(1) + ' ' + y.toFixed(1);
@@ -1039,15 +1060,27 @@
       '<path d="' + areaD + '" fill="url(#' + areaId + ')"/>' +
       '<path d="' + pathD + '" fill="none" stroke="url(#' + lineId + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
 
-    // Waypoint dots
-    for (var d = 0; d < wps.length; d++) {
-      var dx = VB.padX + (d / Math.max(1, wps.length - 1)) * chartW;
-      var delev = wps[d].elev;
+    // Waypoint dots — one per waypoint when the profile IS the waypoint list;
+    // for dense ORS geometry only the start/end markers (hundreds of dots would
+    // be noise).
+    var dotIdx = [];
+    if (fromGeometry) {
+      dotIdx = [0, pts.length - 1];
+    } else {
+      for (var d0 = 0; d0 < pts.length; d0++) dotIdx.push(d0);
+    }
+    for (var di = 0; di < dotIdx.length; di++) {
+      var d = dotIdx[di];
+      var dx = VB.padX + (d / Math.max(1, pts.length - 1)) * chartW;
+      var delev = pts[d].elev;
       var dy = VB.padY + (1 - (delev - minE) / eRange) * chartH;
-      var isEndpoint = (d === 0 || d === wps.length - 1);
-      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : (d === wps.length - 1 ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
+      var isStart = (d === 0);
+      var isEnd = (d === pts.length - 1);
+      var isEndpoint = (isStart || isEnd);
+      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (isStart ? 'var(--success, #10b981)' : (isEnd ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
       if (isEndpoint) {
-        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + (d + 1) + '</text>';
+        var dLabel = isStart ? '1' : String(wps.length);
+        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (isStart ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + dLabel + '</text>';
       }
     }
 
@@ -1069,7 +1102,13 @@
     var ico = actDisp.icon;
     var dist = route.distance != null ? _fmtRouteDist(route.distance) : '--';
     var dur = _fmtDuration(route.duration);
-    var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '-- m';
+    var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '--';
+    // RT-1: descent is persisted with the route now, so the panel detail shows
+    // it too — matching the AT Route card, the designer route details strip and
+    // the elevation widgets. Magnitude only (no sign), like those surfaces; '--'
+    // when the route carries no elevation data at all.
+    var descent = (typeof route.descent === 'number' && isFinite(route.descent) && route.descent > 0)
+      ? _fmtRouteElev(route.descent) : '--';
     var wps = route.waypoints || [];
     var createdAt = _fmtDate(route.createdAt);
     var transport = route.transportMode || 'walk';
@@ -1106,6 +1145,7 @@
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> ' + _t('panel.savedRoutes.distance', 'Distance') + '</div><div class="sr-stat-val accent">' + dist + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> ' + _t('panel.savedRoutes.duration', 'Duration') + ' <span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> ' + _t('panel.savedRoutes.ascent', 'Ascent') + '</div><div class="sr-stat-val green">' + ascent + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> ' + _t('panel.savedRoutes.descent', 'Descent') + '</div><div class="sr-stat-val pink">' + descent + '</div></div>' +
       '</div>' +
       '<div class="sr-detail-group">' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> ' + _t('panel.savedRoutes.activity', 'Activity') + '</span><span class="sr-badge ' + act + '">' + _esc(actDisp.label) + '</span></div>' +
@@ -1824,14 +1864,43 @@
     var planBtn = slotEl.querySelector('#sr-plan-btn');
     if (planBtn) {
       planBtn.addEventListener('click', function () {
-        // Flip the shell into designing (trip planning) mode — the
-        // 'plan' panel isn't registered with InspectorSlot, and the
-        // welcome banner's "Plan a Trip" CTA uses globalShellMode.
+        // The route this CTA belongs to (the detail view's Plan Trip button
+        // carries its id; fall back to the current selection).
+        var _planId = this.getAttribute('data-route-id') || _selectedRouteId;
+        var _planRoute = _planId ? _findRoute(_planId) : null;
         var go = function () {
+          // Leave the inspector overlay FIRST: the Saved Routes panel is a
+          // stacked panel, so flipping the shell mode underneath it left the
+          // user staring at the same full panel with nothing apparently
+          // happening (user report: "I confirm and the dialog disappears, I'm
+          // still on the saved routes panel").
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+              window.globalRightInspector.close();
+            }
+          } catch (_) { /* best-effort */ }
+          // Flip the shell into designing (trip planning) mode — the
+          // 'plan' panel isn't registered with InspectorSlot, and the
+          // welcome banner's "Plan a Trip" CTA uses globalShellMode.
           if (typeof window !== 'undefined' && window.globalShellMode
             && typeof window.globalShellMode.set === 'function') {
-            window.globalShellMode.set('designing');
+            try { window.globalShellMode.set('designing'); } catch (_) {}
           }
+          // Hand the route to the designer as an explicit mount prop: the
+          // designer applies it once its own form is wired, so the trip opens
+          // WITH the route. Without it the trip opened with the route missing
+          // (user report).
+          // Deferred exactly like every other create-trip caller (HistoryPanel,
+          // Discovery, Crew…): the shell needs the mode flip to land before the
+          // canvas can be mounted.
+          setTimeout(function () {
+            var canvas = document.getElementById('shell-canvas');
+            if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+              try {
+                window.globalMountTripDesignerView(canvas, _planRoute ? { route: _planRoute } : {});
+              } catch (_) {}
+            }
+          }, 50);
         };
         // Shared create-trip gate: confirm discard of an active trip first.
         if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
@@ -1900,7 +1969,16 @@
         // Caller-gone guard: stop the internal retry chain silently if this
         // panel unmounts during the boot window.
         cancelCheck: function () { return !_slotEl || !_slotEl.isConnected; },
-        onReady: function () { _drawPreviewRoute(route); }
+        onReady: function () {
+          // Drop every route overlay a previous consumer left on this shared
+          // singleton map (the Map editor's waypoint pins/polyline above all)
+          // before drawing this route's preview — otherwise opening Saved
+          // Routes after editing showed the old route's waypoints too.
+          if (typeof window.mapLeaflet.clearRouteOverlays === 'function') {
+            try { window.mapLeaflet.clearRouteOverlays(); } catch (_) {}
+          }
+          _drawPreviewRoute(route);
+        }
       });
       // Only mark initialized when the boot actually fired (container was
       // present) — otherwise leave the guard unset so we retry next render.
@@ -2163,8 +2241,15 @@
           // durMin stays minutes for the overlay cards' own display.
           duration: Math.round(f.durMin * 60),
           ascent: f.ascent || 0,
+          // RT-1: the import computes descent from the file's own elevation
+          // (<ele>/<altitude>), so the imported route shows a real Descent
+          // instead of '—' (an imported route has no routeFeature to fall back
+          // to). Null when the file carried no elevation.
+          descent: (typeof f.descent === 'number' && isFinite(f.descent)) ? Math.round(f.descent) : null,
           waypoints: f.wps,
-          transportMode: 'walk'
+          // F8: keep the activity's transport profile (walk/cycle) instead of
+          // stamping every import as a walk.
+          transportMode: f.transportMode || 'walk'
         });
         f.routeId = route ? route.id : null;
         _toast('📥 ' + _esc(f.name) + ' — ' + f.wps.length +
@@ -2522,6 +2607,10 @@
     // mounted panel.
     if (_importFlow && typeof _importFlow.close === 'function') { _importFlow.close(); }
     _importFlow = null;
+    // F14: the activity picker is appended to <body> and otherwise only closes
+    // on outside-click/Escape/selection — close it explicitly so it can't stay
+    // on screen after the panel unmounts.
+    _closeActivityPicker();
     _dragDepth = 0;
     _slotEl = null;
   }
@@ -2550,6 +2639,14 @@
       distance: routeData.distance || 0,
       duration: routeData.duration || 0,
       ascent: routeData.ascent || 0,
+      // RT-1: descent is persisted too. Three surfaces display it (AT Route
+      // card, designer route details strip, elevation widgets), and
+      // computeRouteStats can only fall back to the geometry when a 3D
+      // routeFeature exists — which a hand-drawn/keyless route never has. Null
+      // (not 0) when unknown so those surfaces can keep their honest '—'
+      // instead of claiming a flat route.
+      descent: (typeof routeData.descent === 'number' && isFinite(routeData.descent))
+        ? Math.round(routeData.descent) : null,
       waypoints: routeData.waypoints || [],
       transportMode: routeData.transportMode || 'walk',
       createdAt: routeData.createdAt || Date.now(),
@@ -2596,7 +2693,8 @@
       h += '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;display:flex;align-items:center;gap:6px;">' +
         '<span>' + (ACTIVITY_EMOJI[r.activity] || '📍') + '</span>' +
         '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(r.name) + '</span>' +
-        '<span style="color:var(--text-tertiary,#64748b);font-size:9px;">' + (r.distance || 0).toFixed(1) + ' km</span>' +
+        // F17: Number() so an imported string distance can never throw here.
+        '<span style="color:var(--text-tertiary,#64748b);font-size:9px;">' + (Number(r.distance) || 0).toFixed(1) + ' km</span>' +
         '</div>';
     }
     h += '</div></div>';
@@ -2621,7 +2719,15 @@
     refresh: refresh,
     getContent: getContent,
     getRoutes: getRoutes,
-    saveRoute: saveRoute
+    saveRoute: saveRoute,
+    // Persist the offline-cache hint for a saved route (F10) — the Map panel
+    // warms tiles with its ACTIVE basemap, so it must record which tile it
+    // warmed or the routes list would check the 'osm' default and report it
+    // missing. The hint is metadata only; state still comes from the SW cache.
+    updateRouteCacheInfo: function (id, info) {
+      if (id == null || !info) return;
+      _persistRouteCacheInfo(id, info);
+    }
   };
 
   export { mount, unmount, refresh, getContent, getRoutes, saveRoute };

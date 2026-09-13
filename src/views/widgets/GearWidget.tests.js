@@ -147,6 +147,11 @@ async function runTests() {
       'mount function attached to window.mountGearWidget');
     t.assert(/window\.unmountGearWidget\s*=/.test(mjsSrc),
       'unmount function attached to window.unmountGearWidget');
+    // Draft-key contract: never hardcode 'td_shell_designer_draft' — resolve
+    // through the pin TripDesignerView publishes (__tdDesignerDraftKey) or the
+    // mirror ActiveTripView adopts (AT_DRAFT_KEY).
+    t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
+      'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');
   });
 
   await tester.group('mount renders gear card markup with default data', (t) => {

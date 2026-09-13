@@ -426,6 +426,35 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('High exertion'), 'intensity label remains visible');
   });
 
+  // Canonical draft-key contract: TripDesignerView pins the draft key at
+  // window.__tdDesignerDraftKey and ActiveTripView mirrors it as
+  // window.AT_DRAFT_KEY. A widget that hardcodes the 'td_shell_designer_draft'
+  // literal silently reads an EMPTY draft whenever that pin moves — this is
+  // the regression guard for the resolved key.
+  await tester.group('draft key resolves through the canonical override (AT_DRAFT_KEY)', (t) => {
+    const draft = '{"origin":"Test","intensity":"high","activity":"Hiking"}';
+    const sb = buildSandbox({ storage: { 'td_alt_draft_key': draft } });
+    sb.sandbox.window.AT_DRAFT_KEY = 'td_alt_draft_key';
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot);
+    // Same draft, different key → the same 5.1 L/day target as the default-key group.
+    t.assert(/data-bind="ht-amt">5\.1</.test(slot._innerHTML),
+      'draft stored under window.AT_DRAFT_KEY is read (water 5.1 L)');
+    t.assert(slot._innerHTML.includes('High exertion'), 'override-key draft still drives the intensity label');
+  });
+
+  await tester.group('draft key resolves through window.__tdDesignerDraftKey', (t) => {
+    const draft = '{"origin":"Test","intensity":"high","activity":"Hiking"}';
+    const sb = buildSandbox({ storage: { 'td_pinned_draft_key': draft } });
+    sb.sandbox.window.__tdDesignerDraftKey = 'td_pinned_draft_key';
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot);
+    t.assert(/data-bind="ht-amt">5\.1</.test(slot._innerHTML),
+      'draft stored under window.__tdDesignerDraftKey is read (water 5.1 L)');
+  });
+
   await tester.group('fuel visual scales with nutrition intensity', (t) => {
     const renderFuelPct = (draft) => {
       const sb = buildSandbox({});

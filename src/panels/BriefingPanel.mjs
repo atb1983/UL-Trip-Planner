@@ -33,6 +33,46 @@ function _brEsc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// ── i18n seam ───────────────────────────────────────────────────────────
+// The panel is a legacy include boundary with no _t/globalT usage of its own,
+// so its pre-bridge companion fallback rendered English for `es` users even
+// though the canonical component it stands in for is localized (audit
+// 2026-09). Resolve the same flat keys the component uses, in the same order
+// (globalT → window.i18nDict → English fallback), so both renderers agree.
+function _brLocale() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var s = window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    }
+  } catch (_) {}
+  return 'en';
+}
+
+function _brT(key, fallback, vars) {
+  var out = (fallback != null) ? fallback : key;
+  try {
+    if (typeof window !== 'undefined') {
+      var resolved = false;
+      if (typeof window.globalT === 'function') {
+        var g = window.globalT(key);
+        if (typeof g === 'string' && g && g !== key) { out = g; resolved = true; }
+      }
+      if (!resolved && window.i18nDict && window.i18nDict[key]) {
+        var entry = window.i18nDict[key];
+        if (entry && typeof entry === 'object') out = (entry[_brLocale()] || entry.en) || out;
+        else if (typeof entry === 'string') out = entry;
+      }
+    }
+  } catch (_) {}
+  if (vars && typeof out === 'string') {
+    for (var vk in vars) {
+      if (vars.hasOwnProperty(vk)) out = out.split('{' + vk + '}').join(String(vars[vk]));
+    }
+  }
+  return out;
+}
+
 function _brReadDraft() {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
@@ -200,15 +240,17 @@ function _brDepartureCountdown(iso) {
     var ms = Date.parse(iso);
     if (isNaN(ms)) return '—';
     var diff = ms - Date.now();
-    if (diff <= 0) return 'Today';
+    if (diff <= 0) return _brT('dashboard.widget.tripDialerCompanion.departsToday', 'Today');
     var mins = Math.round(diff / 60000);
-    if (mins < 60) return 'in ' + Math.max(1, mins) + 'm';
+    if (mins < 60) return _brT('dashboard.widget.tripDialerCompanion.departsInMinutes', 'in {n}m', { n: Math.max(1, mins) });
     var hours = Math.floor(mins / 60);
     if (hours < 24) {
       var rem = mins % 60;
-      return 'in ' + hours + 'h' + (rem > 0 ? ' ' + rem + 'm' : '');
+      return rem > 0
+        ? _brT('dashboard.widget.tripDialerCompanion.departsInHoursMinutes', 'in {h}h {m}m', { h: hours, m: rem })
+        : _brT('dashboard.widget.tripDialerCompanion.departsInHours', 'in {h}h', { h: hours });
     }
-    return Math.round(diff / 86400000) + 'd left';
+    return _brT('dashboard.widget.tripDialerCompanion.departsDaysLeft', '{n}d left', { n: Math.round(diff / 86400000) });
   } catch (_) { return '—'; }
 }
 
@@ -269,7 +311,7 @@ function _brEmergencyContact() {
 // Active crew composition (humans + pets) — the SAME crew lists and
 // `type:'partner'` convention as TripDialerWidget.readCrewMembers, so the
 // card and the widget's crew-aware suggestions never disagree (spec §4.2
-// crew_pets / crew_size rules).
+// the widget now surfaces these as the merged `crew_check` card).
 //
 // User request (2026-08): count ONLY the crew members SELECTED for this
 // trip — the trip draft's `crew` field is a comma-separated list of the
@@ -361,18 +403,30 @@ function _brTripDialerReadiness(draft, gear) {
   // CTA and the widget's weather pillar, so the card never claims 100%
   // while the review gate is open.
   var hazNeedAck = _brHazardsNeedAck();
+  // Pillar order IS the blocker priority — route → weather → gear → pitch →
+  // sos, the same order the compact widget's readiness uses and the same order
+  // the radar renders. The fallback used to name a different blocker than the
+  // widget for the same trip (audit 2026-09).
   var pillars = [
-    // Route & Timing (blocking: a passed start date blocks departure)
-    { icon: '🚀', label: 'Start date passed — update it', done: hasRoute && !startPassed, na: false },
-    // Gear Checklist (n/a when gearManager off)
-    { icon: '🎒', label: (gear.total > 0 ? gear.packed + ' of ' + gear.total + ' gear packed' : 'Pack your checklist'), done: gear.total > 0 && gear.packed === gear.total, na: !_isPluginEnabled('gearManager') },
-    // Crew & Satellite SOS (always applicable — emergency contact)
-    { icon: '📡', label: 'Set an emergency contact', done: !!(contact.name || contact.phone), na: false },
-    // Campsite Pitch (n/a when pitch off)
-    { icon: '🏕️', label: wind != null ? 'Wind ' + wind + ' km/h at camp' : 'Verify camp pitch', done: wind != null && wind <= 20, na: !_isPluginEnabled('pitch') },
+    // Route & Timing (blocking: a passed start date blocks departure). The 🗺️
+    // icon matches the compact widget, the Full panel's rows and the canonical
+    // component for this pillar (the card's 🚀 is the brand chip).
+    { key: 'route', icon: '🗺️', label: _brT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: false },
     // Weather Window (n/a when weather off) — requires forecast loaded AND
     // serious hazards acknowledged
-    { icon: '🌤️', label: hazNeedAck ? 'Review serious hazards' : 'Review the forecast', done: !!wData && !hazNeedAck, na: !_isPluginEnabled('weather') }
+    { key: 'weather', icon: '🌤️', label: hazNeedAck
+        ? _brT('dashboard.widget.tripDialerCompanion.pillarHazards', 'Review serious hazards')
+        : _brT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast'), done: !!wData && !hazNeedAck, na: !_isPluginEnabled('weather') },
+    // Gear Checklist (n/a when gearManager off)
+    { key: 'gear', icon: '🎒', label: (gear.total > 0
+        ? _brT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total })
+        : _brT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')), done: gear.total > 0 && gear.packed === gear.total, na: !_isPluginEnabled('gearManager') },
+    // Campsite Pitch (n/a when pitch off)
+    { key: 'pitch', icon: '🏕️', label: wind != null
+        ? _brT('dashboard.widget.tripDialerCompanion.pillarPitchWind', 'Wind {wind} km/h at camp', { wind: wind })
+        : _brT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !_isPluginEnabled('pitch') },
+    // Crew & Satellite SOS (always applicable — emergency contact)
+    { key: 'sos', icon: '📡', label: _brT('dashboard.widget.tripDialerCompanion.pillarSos', 'Set an emergency contact'), done: !!(contact.name || contact.phone), na: false }
   ];
   var done = 0, pending = 0, blocker = null;
   for (var i = 0; i < pillars.length; i++) {
@@ -416,24 +470,31 @@ function _brTripDialerCompanionHtml(draft) {
   var departs = _brDepartureCountdown(draft.startDate);
   var tripWindow = _brTripWindowLabel(draft);
   var gearTxt = gear.total > 0
-    ? gear.packed + '/' + gear.total + ' pkd'
-    : (phase === 'prep' ? 'Pack checklist' : '—');
+    ? _brT('dashboard.widget.tripDialerCompanion.gearPacked', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
+    : (phase === 'prep' ? _brT('dashboard.widget.tripDialerCompanion.gearPackChecklist', 'Pack checklist') : '—');
   // Crew cell (spec §10.2): reflects the real active crew composition —
   // humans (canonical count semantics: configured humans ARE the crew) and
   // pets — so the briefing card and the widget's crew-aware suggestions
-  // agree. Solo + no pets ⇒ no cell (keeps the card compact).
+  // agree. Solo + no pets ⇒ no cell (keeps the card compact). Pet
+  // pluralisation comes from the dict, never hand-rolled string math.
   var crewStats = _brCrewStats(draft);
+  var petTxt = crewStats.pets > 0
+    ? (crewStats.pets > 1
+      ? _brT('dashboard.widget.tripDialerCompanion.crewPets', '{n} pets', { n: crewStats.pets })
+      : _brT('dashboard.widget.tripDialerCompanion.crewPet', '{n} pet', { n: crewStats.pets }))
+    : '';
   var crewTxt = '';
-  if (crewStats.humans > 1 && crewStats.pets > 0) crewTxt = crewStats.humans + ' · ' + crewStats.pets + ' pet' + (crewStats.pets > 1 ? 's' : '');
-  else if (crewStats.humans > 1) crewTxt = String(crewStats.humans);
-  else if (crewStats.pets > 0) crewTxt = crewStats.pets + ' pet' + (crewStats.pets > 1 ? 's' : '');
+  if (crewStats.humans > 1 && petTxt) {
+    crewTxt = _brT('dashboard.widget.tripDialerCompanion.crewHumansPets', '{humans} · {pets}', { humans: crewStats.humans, pets: petTxt });
+  } else if (crewStats.humans > 1) crewTxt = String(crewStats.humans);
+  else crewTxt = petTxt;
 
   // Phase pill — same labels as TripDialerWidget (Idle / X% Ready / On Trail
   // / Completed).
   var pill = '', pillClass = '';
-  if (phase === 'wrap') { pill = 'Completed'; pillClass = 'success'; }
-  else if (phase === 'active') { pill = '\uD83D\uDFE2 On Trail'; pillClass = 'live'; }
-  else { pill = (verdict.pct === 100 ? '100%' : verdict.pct + '%') + ' Ready'; pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
+  if (phase === 'wrap') { pill = _brT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
+  else if (phase === 'active') { pill = _brT('dashboard.widget.tripDialerCompanion.pillOnTrail', '\uD83D\uDFE2 On Trail'); pillClass = 'live'; }
+  else { pill = _brT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
 
   // 5-micro-pillars readiness status indicators
   var wData = _brTripWeatherData(draft);
@@ -455,12 +516,13 @@ function _brTripDialerCompanionHtml(draft) {
   var pitchOk = !_isPluginEnabled('pitch') || (wind != null && wind <= 20);
   var sosOk = !!(contact.name || contact.phone);
 
-  var microRadarHtml = '<div class="br-micro-radar" aria-label="5-pillar readiness summary">'
-    + '<div class="br-radar-pillar"><span class="br-dot' + (routeOk ? '' : ' warn') + '"></span><span>Route</span></div>'
-    + (_isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (weatherOk ? '' : ' warn') + '"></span><span>Weather</span></div>' : '')
-    + (_isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (gearOk ? '' : ' warn') + '"></span><span>Gear</span></div>' : '')
-    + (_isPluginEnabled('pitch') ? '<div class="br-radar-pillar"><span class="br-dot' + (pitchOk ? '' : ' warn') + '"></span><span>Pitch</span></div>' : '')
-    + '<div class="br-radar-pillar"><span class="br-dot' + (sosOk ? '' : ' warn') + '"></span><span>SOS</span></div>'
+  var radarLabel = function (key, fallback) { return '<span>' + _brEsc(_brT(key, fallback)) + '</span>'; };
+  var microRadarHtml = '<div class="br-micro-radar" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarAria', '5-pillar readiness summary')) + '">'
+    + '<div class="br-radar-pillar"><span class="br-dot' + (routeOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarRoute', 'Route') + '</div>'
+    + (_isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (weatherOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarWeather', 'Weather') + '</div>' : '')
+    + (_isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (gearOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarGear', 'Gear') + '</div>' : '')
+    + (_isPluginEnabled('pitch') ? '<div class="br-radar-pillar"><span class="br-dot' + (pitchOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarPitch', 'Pitch') + '</div>' : '')
+    + '<div class="br-radar-pillar"><span class="br-dot' + (sosOk ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>'
     + '</div>';
 
   // Top-blocker line — the read-only "what's holding me back?" synthesis
@@ -471,14 +533,17 @@ function _brTripDialerCompanionHtml(draft) {
     + (verdict.blocker
         ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
           + _brEsc(verdict.blocker.label)
-        : '✅ No blockers — ready to depart')
+        : _brEsc(_brT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart')))
     + '</div>';
 
   return ''
-    + '<div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'TripDialer\');else if(window.globalShowPanel)window.globalShowPanel(\'activetrip\')">'
+    // The root is the activation target for the host's DELEGATED listener (see
+    // _brLiveSync): no inline onclick, and role/tabindex so Enter/Space open the
+    // full Trip Dialer panel exactly like the canonical component's card.
+    + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer' + (phase === 'active' ? '<span class="br-card-sub"> · Live</span>' : '') + '</span>'
-    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details" title="Collapse/Expand">▾</button>'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'
@@ -489,22 +554,59 @@ function _brTripDialerCompanionHtml(draft) {
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
-    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
-    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> Window</span><strong class="br-tp-val">' + _brEsc(tripWindow) + '</strong></div>' : '')
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + _brEsc(crewTxt) + '</strong></div>' : '')
-    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
+    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
+    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val">' + _brEsc(tripWindow) + '</strong></div>' : '')
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val">' + _brEsc(crewTxt) + '</strong></div>' : '')
+    +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
 
 // ── Build HTML ──────────────────────────────────────────────────────────
 
-function _brBuildOverview(draft, opts) {
-  // The panel remains a legacy include boundary; the canonical ESM card
-  // renderer is exposed through the browser bridge when available. Keep the
-  // local fallback for pre-bridge getContent() calls.
+// ── Trip Dialer companion card: ONE renderer for mount AND refresh ──────
+// The panel remains a legacy include boundary; the canonical ESM card renderer
+// is exposed through the browser bridge when available, and when it is loaded
+// it also owns PARAM collection (collect → render) so the Briefing card and the
+// Active Trip inspector feed the card identical inputs. The host's local
+// `_brTripDialerCompanionHtml` stays as the pre-bridge fallback only.
+// Both the initial mount and the live refresh resolve the renderer HERE: the
+// refresh used to call the local fallback directly, so the first
+// trip/weather/gear/crew/storage event silently swapped the card's markup and
+// readiness math mid-session (audit 2026-09).
+function _brTripDialerCardHtml(draft) {
+  if (!draft) return '';
   var companionRenderer = typeof window !== 'undefined' && window.TripDialerCompanionCard;
+  if (companionRenderer && typeof companionRenderer.render === 'function') {
+    if (typeof companionRenderer.collect === 'function') {
+      return companionRenderer.render(companionRenderer.collect(draft, { isPluginEnabled: _isPluginEnabled }));
+    }
+    var crew = _brCrewStats(draft);
+    var crewTxt = crew.humans > 1 && crew.pets > 0 ? crew.humans + ' · ' + crew.pets + ' pets'
+      : crew.humans > 1 ? String(crew.humans)
+      : crew.pets > 0 ? crew.pets + ' pet' + (crew.pets > 1 ? 's' : '') : '';
+    var wData = _brTripWeatherData(draft);
+    return companionRenderer.render({
+      draft: draft,
+      phase: _brTripDialerPhase(),
+      gear: _brTripDialerGear(),
+      verdict: _brTripDialerReadiness(draft, _brTripDialerGear()),
+      departs: _brDepartureCountdown(draft.startDate),
+      tripWindow: _brTripWindowLabel(draft),
+      crewTxt: crewTxt,
+      env: {
+        isPluginEnabled: _isPluginEnabled,
+        weatherData: wData,
+        peakWind: _brPeakWind(wData),
+        emergencyContact: _brEmergencyContact(),
+        hazardsNeedAck: _brHazardsNeedAck()
+      }
+    });
+  }
+  return _brTripDialerCompanionHtml(draft);
+}
 
+function _brBuildOverview(draft, opts) {
   if (!draft) draft = _brReadDraft();
 
   var originName = _brFormatLocation(draft ? draft.origin : null, 'Origin');
@@ -552,17 +654,7 @@ function _brBuildOverview(draft, opts) {
   // When disabled, hide the whole Trip Prep companion card — a Trip Dialer
   // card with the plugin off is a dead card (same rule as Route Map / Lunar).
   var tripDialerOn = _isPluginEnabled('tripDialer');
-  // When the canonical component is loaded it also owns the PARAM collection
-  // (collect → render), so the Briefing card and the Active Trip inspector
-  // companion feed the card identical inputs. The local helpers above stay as
-  // the pre-bridge fallback only.
-  var tripDialerHtml = !tripDialerOn ? '' :
-    (companionRenderer && typeof companionRenderer.render === 'function'
-    ? companionRenderer.render(
-        (typeof companionRenderer.collect === 'function')
-        ? companionRenderer.collect(draft, { isPluginEnabled: _isPluginEnabled })
-        : { draft: draft, phase: _brTripDialerPhase(), gear: _brTripDialerGear(), verdict: _brTripDialerReadiness(draft, _brTripDialerGear()), departs: _brDepartureCountdown(draft.startDate), tripWindow: _brTripWindowLabel(draft), crewTxt: (function () { var c = _brCrewStats(draft); return c.humans > 1 && c.pets > 0 ? c.humans + ' · ' + c.pets + ' pets' : c.humans > 1 ? String(c.humans) : c.pets > 0 ? c.pets + ' pet' + (c.pets > 1 ? 's' : '') : ''; })(), env: { isPluginEnabled: _isPluginEnabled, weatherData: _brTripWeatherData(draft), peakWind: _brPeakWind(_brTripWeatherData(draft)), emergencyContact: _brEmergencyContact(), hazardsNeedAck: _brHazardsNeedAck() } })
-    : _brTripDialerCompanionHtml(draft));
+  var tripDialerHtml = !tripDialerOn ? '' : _brTripDialerCardHtml(draft);
 
   var routeMapAction = mapOn
     ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
@@ -755,7 +847,9 @@ function _brRefreshTripDialerCard(slotEl) {
       var oldToggle = existing.querySelector('.br-card-toggle');
       wasExpanded = !(oldToggle && oldToggle.getAttribute('aria-expanded') === 'false');
     } catch (_) {}
-    var fresh = _brTripDialerCompanionHtml(_brReadDraft());
+    // Same renderer resolver as the initial mount — never the local fallback
+    // while the canonical component is loaded.
+    var fresh = _brTripDialerCardHtml(_brReadDraft());
     if (!fresh) {
       // Trip discarded while the briefing is open — drop the card.
       if (typeof existing.remove === 'function') existing.remove();
@@ -796,9 +890,14 @@ function _brLiveSync(slotEl) {
   slotEl.__brSyncWired = true;
   var onCardActivate = function (ev) {
     var target = ev && ev.target;
-    if (target && target.closest && target.closest('.br-card-toggle')) return;
-    if (ev && ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-    if (ev && ev.preventDefault) ev.preventDefault();
+    if (!target) return;
+    // Delegated from the slot, so scope activation to the companion card:
+    // clicks elsewhere in the briefing are not the card's business, and the
+    // collapse ▾ toggle keeps its own handler.
+    if (!target.closest || !target.closest('.br-card--tripprep')) return;
+    if (target.closest('.br-card-toggle')) return;
+    if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+    if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (window.globalOpenWidgetFullPanel) window.globalOpenWidgetFullPanel('TripDialer');
     else if (window.globalShowPanel) window.globalShowPanel('activetrip');
   };
@@ -825,12 +924,14 @@ function _brLiveSync(slotEl) {
   slotEl.__brStorageHandler = onStorage;
 
   try {
-    var card = slotEl.querySelector && slotEl.querySelector('[data-trip-dialer-companion="1"]');
-    if (card && typeof card.addEventListener === 'function') {
-      card.addEventListener('click', onCardActivate);
-      card.addEventListener('keydown', onCardActivate);
-      slotEl.__brCard = card;
-      slotEl.__brCardHandler = onCardActivate;
+    // DELEGATED activation: the listener lives on the panel slot, which
+    // survives the live refresh replacing the card node via outerHTML. Binding
+    // to the card node itself lost Enter/Space the moment the card was
+    // re-rendered (audit 2026-09).
+    if (typeof slotEl.addEventListener === 'function') {
+      slotEl.addEventListener('click', onCardActivate);
+      slotEl.addEventListener('keydown', onCardActivate);
+      slotEl.__brActivateHandler = onCardActivate;
     }
     window.addEventListener('storage', onStorage);
     window.addEventListener('trip:changed', onSync);
@@ -850,9 +951,9 @@ function _brCleanupLiveSync(slotEl) {
   if (!slotEl || !slotEl.__brSyncWired || typeof window === 'undefined' ||
       typeof window.removeEventListener !== 'function') return;
   try {
-    if (slotEl.__brCard && slotEl.__brCardHandler && typeof slotEl.__brCard.removeEventListener === 'function') {
-      slotEl.__brCard.removeEventListener('click', slotEl.__brCardHandler);
-      slotEl.__brCard.removeEventListener('keydown', slotEl.__brCardHandler);
+    if (slotEl.__brActivateHandler && typeof slotEl.removeEventListener === 'function') {
+      slotEl.removeEventListener('click', slotEl.__brActivateHandler);
+      slotEl.removeEventListener('keydown', slotEl.__brActivateHandler);
     }
     if (slotEl.__brStorageHandler) window.removeEventListener('storage', slotEl.__brStorageHandler);
     if (slotEl.__brSyncHandler) {

@@ -19,7 +19,8 @@
  * the route geometry survives import.
  *
  * API:
- *   KmlParser.parse(kmzText, { limit }) → { ok, waypoints, error?, truncatedTo? }
+ *   KmlParser.parse(kmzText, { limit })
+ *     → { waypoints, truncatedTo, total }  (total = pre-cap point count)
  *   window.KmlParser = KmlParser  (classic-script bridge)
  *
  * Keep this file free of `import`/`export` statements — the GAS include
@@ -35,9 +36,9 @@
    * Parse KML text (or KMZ whose inner content is KML/XML) into a waypoint
    * list. Pure function over a string; throws on malformed XML.
    *
-   * @param {string} text  raw file text (KMZ → the decompressed KML, which is
-   *                       itself XML; callers that get a zipped KMZ should
-   *                       decompress first and pass the inner KML string)
+   * @param {string} text  raw file text. For a zipped .kmz, pass the inner KML
+   *                       string — RouteImporter unzips it first (see
+   *                       RouteImporter.unzipKmz) and hands the KML here.
    * @param {object} [opts] { limit } max waypoints
    * @returns {{ waypoints: Array<{lat,lon,name,type}>, truncatedTo?: number }}
    */
@@ -79,6 +80,10 @@
 
   function _finalize(waypoints, limit) {
     var list = _dedupe(waypoints);
+    // total = deduped point count BEFORE the limit slice, mirroring
+    // GpxParser._finalize — so the importer can tell the user the true size
+    // behind a truncation ("1,000 of 4,213") for KML/KMZ too (F7).
+    var total = list.length;
     var truncatedTo = null;
     if (list.length > limit) {
       truncatedTo = limit;
@@ -88,7 +93,7 @@
       // last-waypoint = destination, matching GPX import semantics
       list[list.length - 1].type = 'dest';
     }
-    return { waypoints: list, truncatedTo: truncatedTo };
+    return { waypoints: list, truncatedTo: truncatedTo, total: total };
   }
 
   // ── DOM-based parsing (browser) ─────────────────────────────────

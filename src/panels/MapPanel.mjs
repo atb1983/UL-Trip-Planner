@@ -134,6 +134,9 @@
   var _editRouteName = '';         // saved route name preserved across an edit save (single source of truth)
   var _routeTitle = '';            // editable route title (sidebar header) — overrides the derived name on save
   var _routeActivity = '';         // activity the user picked in the sidebar header ('' = derive from transport)
+  var _routeGuardState = null;     // shared stale-response guard (js/map-router.mjs, audit F23)
+  var _fallbackRouteLine = null;   // dashed preview line drawn while the ORS key is missing (audit F19)
+  var _routeCapNoticeShown = false; // one-time "too many route points" notice per panel session (audit F22)
   var _originalWaypoints = null;   // snapshot of waypoints when entering edit mode (for unsaved-changes guard)
   var _inspGoBack = null;          // original globalRightInspector.goBack (restored on unmount)
   var _inspClose = null;           // original globalRightInspector.close (restored on unmount)
@@ -166,12 +169,25 @@
   }
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
+  // F3: canonical NUMERIC route stats (km / metres / seconds) as last written
+  // by the stats renderer. _displayedRouteStats used to re-parse the on-screen
+  // strings, which are unit-formatted (miles/feet under the Imperial
+  // preference) — saving an Imperial route therefore persisted miles as km and
+  // feet as metres. These fields are the persistence/export source of truth;
+  // the DOM text is display only.
+  var _lastNumericStats = null;  // { distance:km, ascent:m, descent:m, duration:sec } | null
   // Auto-fetch guard for per-waypoint elevation (user request: freshly
   // dropped waypoints should show a profile without waiting for Calculate
-  // Route). In-flight flag prevents duplicate requests; failedAt backs off
-  // retries (20s) instead of hammering on every stats update.
+  // Route). _elevFetchInflight prevents duplicate concurrent requests.
+  // _elevBlockedUntil is keyed by coordinate and holds a retry-after stamp: a
+  // point the provider could not resolve (null) — or every point of a request
+  // that threw — is skipped until the stamp passes, so the resolve→re-check
+  // cycle can never loop on an unresolvable point while a later retry stays
+  // possible. Kept as a plain object (not a Set) so the map stays ES5-friendly
+  // like the rest of this panel.
   var _elevFetchInflight = false;
-  var _elevFetchFailedAt = 0;
+  var _elevBlockedUntil = {};
+  var ELEV_RETRY_MS = 20000;
   // Debounce handle for the auto-route (user request: a real path line
   // between waypoints without pressing Calculate Route). Any waypoint
   // geometry change schedules a quiet route calculation 900ms later; the
@@ -254,9 +270,22 @@
   // Persisted transport-mode selection ('walk' default). Written by the
   // header transport pill and used by the Calculate button + waypoint ETAs.
   var TRANSPORT_STORAGE_KEY = 'mp_transport_mode';
-  // Assumed hiking pace (km/h) — feeds the gradient-adjusted duration
-  // estimate (PaceEngine) for walking trips.
-  var WALK_SPEED_KPH = 4.5;
+  // Assumed walking pace (km/h) — feeds the gradient-adjusted duration
+  // estimate (PaceEngine). F8: this must equal PaceEngine.DEFAULT_BASE_KPH (5)
+  // so the same route doesn't render ~10% different times depending on which
+  // code path drew it; _walkBaseKph() reads the canonical value at runtime.
+  var WALK_SPEED_KPH = 5;
+  // Flat planning speeds (km/h) per transport for the pre-calc estimate — a
+  // cycle/car/bus draft is not walked at 5 km/h.
+  var TRANSPORT_SPEED_KPH = { walk: 5, cycle: 15, car: 45, bus: 30 };
+  function _walkBaseKph() {
+    return (typeof window !== 'undefined' && window.PaceEngine
+      && typeof window.PaceEngine.DEFAULT_BASE_KPH === 'number')
+      ? window.PaceEngine.DEFAULT_BASE_KPH : WALK_SPEED_KPH;
+  }
+  function _transportSpeedKph(mode) {
+    return TRANSPORT_SPEED_KPH[mode] || WALK_SPEED_KPH;
+  }
 
   // Waypoint point-type catalog (user request): the ⋮ context menu can tag a
   // waypoint as a landmark / water source / … with an icon, or with a custom
@@ -631,7 +660,7 @@
 
       // Map area
       + '<div class="mp-map' + (_readOnlyMode ? ' map-readonly' : '') + '" id="map-inline-container" aria-label="Read-only map">'
-      + '<div class="mp-map-lifecycle" data-map-lifecycle role="status" aria-live="polite">Preparing map…</div>'
+      + '<div class="mp-map-lifecycle" data-map-lifecycle role="status" aria-live="polite">' + _t('panel.map.mapPreparing', 'Preparing map…') + '</div>'
       + '<div class="mp-map-connectivity" data-map-connectivity role="status" aria-live="polite" hidden></div>'
       + '</div>'
 
@@ -1301,11 +1330,11 @@
       };
       xhr.onerror = function () {
         _stopSpinner();
-        _toast('Search failed — check connection', 'warn');
+        _toast(_t('panel.map.searchFailed', 'Search failed — check connection'), 'warn');
       };
       xhr.ontimeout = function () {
         _stopSpinner();
-        _toast('Search timed out', 'warn');
+        _toast(_t('panel.map.searchTimeout', 'Search timed out'), 'warn');
       };
       xhr.send();
     } catch (_) {
@@ -1762,6 +1791,11 @@
     }
     _clearPendingWaypoint();
     _clearWaypointMarkers();
+    // Elevation backoff is per-route state: a coordinate the provider could
+    // not resolve for THIS route must not keep the next mount's waypoints
+    // from being looked up.
+    _elevBlockedUntil = {};
+    _elevFetchInflight = false;
     // PR-TF.2: stop GPS breadcrumb recording so no geolocation watcher leaks.
     _stopGpsWatch();
     _gpsTrailOn = false;
@@ -1821,7 +1855,7 @@
         var status = _slotEl && _slotEl.querySelector('[data-map-connectivity]');
         if (status) {
           status.hidden = snap.status === 'online';
-          status.textContent = snap.status === 'offline' ? 'Offline — showing cached map data' : 'Limited connection — map may load slowly';
+          status.textContent = _mapConnectivityText(snap.status);
         }
       });
       var initial = typeof monitor.getSnapshot === 'function' ? monitor.getSnapshot() : null;
@@ -1834,15 +1868,27 @@
     var status = _slotEl.querySelector('[data-map-connectivity]');
     if (!status) return;
     status.hidden = snap.status === 'online';
-    status.textContent = snap.status === 'offline' ? 'Offline — showing cached map data' : 'Limited connection — map may load slowly';
+    status.textContent = _mapConnectivityText(snap.status);
+  }
+
+  // Connectivity banner copy (F13) — localized, shared by both call sites.
+  function _mapConnectivityText(status) {
+    return status === 'offline'
+      ? _t('panel.map.statusOffline', 'Offline — showing cached map data')
+      : _t('panel.map.statusLimited', 'Limited connection — map may load slowly');
   }
 
   function _setMapLifecycleState(state) {
     if (!_slotEl) return;
     var status = _slotEl.querySelector('[data-map-lifecycle]');
     if (!status) return;
-    var labels = { waiting: 'Preparing map…', loading: 'Loading map…', ready: 'Map ready', error: 'Map unavailable' };
-    status.textContent = labels[state] || 'Preparing map…';
+    var labels = {
+      waiting: _t('panel.map.mapPreparing', 'Preparing map…'),
+      loading: _t('panel.map.mapLoading', 'Loading map…'),
+      ready: _t('panel.map.mapReady', 'Map ready'),
+      error: _t('panel.map.mapUnavailable', 'Map unavailable')
+    };
+    status.textContent = labels[state] || labels.waiting;
     status.dataset.state = state || 'waiting';
     status.hidden = state === 'ready';
   }
@@ -1882,10 +1928,23 @@
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 200);
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 450);
           }
+          // Stale-overlay guard (user report: "a new route showed the
+          // previously shown waypoints"): the inline map is a singleton the
+          // shell never rebuilds, so a previous panel's waypoint pins /
+          // polyline / Saved-Routes preview group are still attached. Drop
+          // them ALL before drawing this mount's own route — including the
+          // empty new-route case, which previously skipped marker rendering
+          // entirely and left the old pins on screen.
+          if (typeof window.mapLeaflet.clearRouteOverlays === 'function') {
+            try { window.mapLeaflet.clearRouteOverlays(); } catch (_) {}
+          } else {
+            _clearWaypointMarkers();
+          }
           // Draw waypoint markers for a loaded route — the inline map is
           // initialized async, so markers must be placed here (after the
-          // map exists) for both condensed + full views.
-          if (_panelState.waypoints.length) _renderWaypointMarkers();
+          // map exists) for both condensed + full views. Called even with
+          // zero waypoints so the group reference is reset.
+          _renderWaypointMarkers();
           // Restore the saved route polyline + stats + elevation when present.
           if (_routeFeature && _routeFeature.geometry) {
             _drawRoutePolyline(_routeFeature);
@@ -2084,7 +2143,10 @@
     // to "💾 Cached" when the waypoint bbox is already stored offline).
     _refreshDownloadMapItem();
     // ── Import helpers (shared with the guided route importer) ──
-    var MAX_WP = 500;                       // waypoint cap
+    // ONE import cap for BOTH panels (F6) — the shared importer owns the
+    // number; fall back to its default when that bridge isn't up yet.
+    var MAX_WP = (typeof window !== 'undefined' && window.RouteImporter
+      && window.RouteImporter.MAX_WAYPOINTS) || 1000;
 
     // Commit a parsed waypoint list into the panel (truncate, render, toast,
     // recentre). Called by the shared RouteImporter's onConfirm.
@@ -2193,7 +2255,23 @@
     // _currentRouteForExport (what the export dialog summarizes), so both
     // agree with the on-screen numbers.
     function _displayedRouteStats() {
-      if (!slotEl) return { distance: 0, ascent: 0, duration: 0 };
+      // F3: prefer the canonical numeric stats the renderer recorded. The
+      // string parse below remains only as a legacy fallback for state that
+      // predates the first render; those strings are unit-formatted, so they
+      // must never be the persistence source.
+      if (_lastNumericStats) {
+        return {
+          distance: _lastNumericStats.distance,
+          ascent: _lastNumericStats.ascent,
+          // RT-1: descent is persisted with the route so the AT Route card, the
+          // designer's route details strip and the elevation widgets can show a
+          // real number instead of a permanent '—' on hand-drawn routes (there
+          // is no ORS geometry to fall back to without a key).
+          descent: (_lastNumericStats.descent == null) ? 0 : _lastNumericStats.descent,
+          duration: _lastNumericStats.duration
+        };
+      }
+      if (!slotEl) return { distance: 0, ascent: 0, descent: 0, duration: 0 };
       var distEl = slotEl.querySelector('#mp-stat-dist');
       var elevEl = slotEl.querySelector('#mp-stat-elev');
       var durEl = slotEl.querySelector('#mp-stat-dur');
@@ -2206,7 +2284,10 @@
       var durM = durText.match(/^(\d+)\s*m$/);
       if (durHm) duration = parseInt(durHm[1], 10) * 3600 + parseInt(durHm[2] || '0', 10) * 60;
       else if (durM) duration = parseInt(durM[1], 10) * 60;
-      return { distance: distance, ascent: ascent, duration: duration };
+      // RT-1: the DOM fallback has no descent cell to read (the stats row shows
+      // distance/ascent/duration only) — derive it from the geometry/waypoints
+      // rather than reporting 0, so an early-boot save still carries real data.
+      return { distance: distance, ascent: ascent, descent: _deriveRouteDescent(), duration: duration };
     }
 
     // Route object for the shared export dialog (js/route-exporter.mjs): the
@@ -2226,6 +2307,7 @@
         distance: stats.distance,
         duration: stats.duration,
         ascent: stats.ascent,
+        descent: stats.descent,
         routeFeature: _routeFeature || null,
         // Carry the saved record's identity/date so the PDF report and the
         // offline tile hint match the route being edited.
@@ -2283,6 +2365,20 @@
         tileId: (route && route.tileId) || 'osm',
         minZoom: 12, maxZoom: 16, maxTiles: 2000
       };
+    }
+    // Persist the tile/zoom we just warmed onto the SAVED route record (F10),
+    // so Saved Routes checks the same basemap instead of the 'osm' default —
+    // otherwise a non-OSM download from the Map panel reads "missing" there.
+    function _persistMapCacheHint() {
+      if (!_editRouteId) return;  // only a saved route can carry the hint
+      var SRP = (typeof window !== 'undefined' && window.SavedRoutesPanel) || null;
+      if (!SRP || typeof SRP.updateRouteCacheInfo !== 'function') return;
+      try {
+        SRP.updateRouteCacheInfo(_editRouteId, {
+          tileId: _panelState.activeTileId || 'osm',
+          zoomMin: 12, zoomMax: 16, at: Date.now()
+        });
+      } catch (_) { /* hint only — never block the toast */ }
     }
     function _refreshDownloadMapItem() {
       var item = (_headerRoot() || slotEl).querySelector('#mp-more-dlmap');
@@ -2372,6 +2468,8 @@
                 ? _t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
                 : _t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), cacheCapped ? 'warn' : 'success');
             }
+            // Record which basemap/zoom landed in the SW cache (F10).
+            _persistMapCacheHint();
             _refreshDownloadMapItem();
           },
           onError: function () {
@@ -2817,11 +2915,30 @@
         distance: distance,
         duration: duration,
         ascent: ascent,
+        // RT-1: descent was computed by the stats renderer and then dropped on
+        // save, so every consumer that displays it (AT Route card, designer
+        // route details, elevation widgets) showed a permanent '—'.
+        descent: _deriveRouteDescent(),
         transportMode: transport,
         activity: activity,
         routeFeature: _routeFeature || null
       });
-      return (_saved && _saved.id) ? _saved.id : null;
+      if (_saved && _saved.id) {
+        // The save SUCCEEDED — adopt the persisted route as this panel's
+        // baseline (user report: "saving a route still said discard
+        // changes"). Without this the entry snapshot kept differing from
+        // the live waypoints, so _hasUnsavedChanges() stayed true forever
+        // and the close/beforeunload guard fired after a clean save. Also
+        // switch into edit mode so a second save UPDATES this route instead
+        // of silently creating a duplicate.
+        _editRouteId = String(_saved.id);
+        _newRouteMode = false;
+        _editRouteName = _routeTitle || _editRouteName || _saved.name || '';
+        _routeTitle = _routeTitle || _editRouteName || '';
+        _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
+        return String(_saved.id);
+      }
+      return null;
     }
 
     // Return to the Saved Routes panel after persisting (navigation-stack
@@ -2872,6 +2989,11 @@
 
   // ── ORS-key + demo explainer (shared by Calculate + the demo badge) ──
   function _hasOrsKey() {
+    // Single source of truth is js/map-router.mjs (shared with the trip-map
+    // router, audit F19). The inline read stays as the fallback for sandboxes
+    // that mount the panel without the router module.
+    var r = _mapRouter();
+    if (r && typeof r.hasKey === 'function') return r.hasKey();
     var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
     return !!(status.openrouteservice && status.openrouteservice.configured);
   }
@@ -2897,28 +3019,128 @@
       try { window.globalOpenPreferencesModal('apikeys'); } catch (_) {}
     }
   }
-  // Shared calculate entry: waypoint-count + ORS-key checks, then run the
-  // route with the given (or current) transport profile. Used by the primary
-  // Calculate button AND the calc-time profile chooser (pick a mode → run).
+  // ── Shared routing seams (js/map-router.mjs) ────────────────────
+  // The router owns the key probe, the 2..50 coordinate cap, the
+  // transport/activity → profile map, the missing-key policy and the
+  // stale-response guard, so the Map panel and the MapView route mode can
+  // never disagree again (audit F19/F22/F23/F25/F26). Each helper keeps a
+  // small inline fallback so the panel still works in harnesses that load
+  // it without the module.
+  function _mapRouter() {
+    return (typeof window !== 'undefined' && window.MapRouter) ? window.MapRouter : null;
+  }
+  function _routeGuard() {
+    var r = _mapRouter();
+    if (_routeGuardState) return _routeGuardState;
+    if (r && typeof r.createGuard === 'function') {
+      _routeGuardState = r.createGuard();
+    } else {
+      _routeGuardState = (function () {
+        var cur = 0;
+        return { begin: function () { cur += 1; return cur; }, isCurrent: function (id) { return id === cur; } };
+      })();
+    }
+    return _routeGuardState;
+  }
+  function _routeProfile(mode) {
+    var r = _mapRouter();
+    if (r && typeof r.profileFor === 'function') return r.profileFor(mode, _effectiveActivity());
+    var PROFILES = { walk: 'foot-hiking', cycle: 'cycling-regular', car: 'driving-car', bus: 'driving-car' };
+    return PROFILES[mode] || 'foot-hiking';
+  }
+  function _routeCoordinateCapExceeded(count) {
+    var r = _mapRouter();
+    if (r && typeof r.exceedsCoordinateCap === 'function') return r.exceedsCoordinateCap(count);
+    return count > 50;
+  }
+  function _routeCoordinateCap() {
+    var r = _mapRouter();
+    return (r && r.MAX_ROUTE_COORDINATES) || 50;
+  }
+  // "Too many route points (57) — the router accepts up to 50 waypoints."
+  // The limit is named so the user can act on it (audit F22).
+  function _tooManyPointsMessage(count) {
+    var max = _routeCoordinateCap();
+    return _t('panel.map.tooManyPoints',
+      'Too many route points ({count}) — the router accepts up to {max} waypoints. Remove stops or split the route.')
+      .replace('{count}', String(count)).replace('{max}', String(max));
+  }
+  function _routeErrorInfo(error) {
+    var r = _mapRouter();
+    if (r && typeof r.classifyError === 'function') return r.classifyError(error);
+    var message = (error && error.message) ? String(error.message) : '';
+    if (message.indexOf('PROVIDER_AUTH_FAILED') !== -1 || message.indexOf('Invalid') !== -1) {
+      return { key: 'panel.map.badApiKey', fallback: 'Invalid ORS API key. Update it in Preferences → API Keys.', level: 'error' };
+    }
+    return { key: 'panel.map.routeError', fallback: 'Could not calculate route.', level: 'warn' };
+  }
+  // The dashed preview line is a route-shaped placeholder, never a route:
+  // remove it as soon as a real route (or a cleared route) takes over.
+  function _clearFallbackRouteLine() {
+    try {
+      var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+      if (_fallbackRouteLine && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackRouteLine);
+    } catch (_) { /* best-effort */ }
+    _fallbackRouteLine = null;
+  }
+  // ONE missing-key behaviour, shared with MapView (audit F19): keep the
+  // dashed preview between the endpoints and explain the key once per
+  // session. No blocking dialog, no silent failure.
+  function _applyMissingRoutingKey(opts) {
+    var o = opts || {};
+    var wps = _panelState.waypoints;
+    var r = _mapRouter();
+    _clearFallbackRouteLine();
+    if (!r || typeof r.applyMissingKeyPolicy !== 'function') {
+      if (!o.quiet) {
+        _toast(_t('panel.map.needApiKey', 'Only the route line needs a key — add a free OpenRouteService key in Preferences → API Keys. The map, tiles and saved routes work without one.'), 'warn');
+      }
+      return;
+    }
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    var res = r.applyMissingKeyPolicy({
+      map: mi,
+      origin: wps[0],
+      destination: wps[wps.length - 1],
+      draw: !_readOnlyMode && !!mi && wps.length >= 2,
+      quiet: !!o.quiet,
+      notify: function (level, key, fallback) { _toast(_t(key, fallback), level); }
+    });
+    if (res && res.layer) _fallbackRouteLine = res.layer;
+  }
+
+  // Shared calculate entry: waypoint-count + coordinate-cap + ORS-key checks,
+  // then run the route with the given (or current) transport profile. Used by
+  // the primary Calculate button AND the calc-time profile chooser (pick a
+  // mode → run).
   function _attemptCalculate(e, mode) {
     if (_panelState.waypoints.length < 2) {
       _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to calculate a route'), 'warn');
       return;
     }
+    // Over-cap: explain the limit instead of letting the server reject the
+    // request with a generic failure (audit F22).
+    if (_routeCoordinateCapExceeded(_panelState.waypoints.length)) {
+      _toast(_tooManyPointsMessage(_panelState.waypoints.length), 'warn');
+      return;
+    }
     if (!_hasOrsKey()) {
-      // Same demo/apikey pattern as the badge: explain why it's demo and
-      // offer a direct deep-link to the API-key panel.
-      _openOrsDemoDialog(e);
+      // Shared missing-key policy: dashed preview + one explanation (the
+      // demo badge stays clickable for the guided "add API key" dialog).
+      _applyMissingRoutingKey({ quiet: false });
+      _updateStats();
       return;
     }
     _calculateRoute(mode || _currentTransport());
   }
 
   // ── Calculate real route via OpenRouteService ──
-  // opts.quiet suppresses the progress/success toasts (and the missing-key
-  // toast) for the auto-route path — the demo badge already explains the key
-  // requirement, and spamming "Route ready!" on every waypoint drop would be
-  // noise. Errors always stay visible.
+  // opts.quiet suppresses the progress/success toasts for the auto-route path
+  // (the demo badge already explains the key requirement, and spamming
+  // "Route ready!" on every waypoint drop would be noise). Failures always
+  // speak up: the response is stamped with a guard id so only the newest
+  // request may paint (audit F23), and the error taxonomy is shared with the
+  // MapView router (audit F25).
   function _calculateRoute(mode, opts) {
     var wps = _panelState.waypoints;
     if (wps.length < 2) return;
@@ -2927,10 +3149,26 @@
 
     // Route requests use the authenticated server adapter; the browser only
     // needs the status-only DTO to decide whether to offer the action.
-    var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
-    if (!(status.openrouteservice && status.openrouteservice.configured)) {
+    if (!_hasOrsKey()) {
+      _applyMissingRoutingKey({ quiet: !!opts.quiet });
+      _updateStats();
+      return;
+    }
+
+    // Build coordinates in GeoJSON order [lon, lat]
+    var coords = [];
+    for (var i = 0; i < wps.length; i++) {
+      coords.push([wps[i].lon, wps[i].lat]);
+    }
+    // The server adapter accepts at most _routeCoordinateCap() points, while
+    // imports can hold far more. Name the limit rather than letting the
+    // request bounce (audit F22).
+    if (_routeCoordinateCapExceeded(coords.length)) {
       if (!opts.quiet) {
-        _toast(_t('panel.map.needApiKey', 'Add a free OpenRouteService API key in Preferences → API Keys for real routes.'), 'warn');
+        _toast(_tooManyPointsMessage(coords.length), 'warn');
+      } else if (!_routeCapNoticeShown) {
+        _routeCapNoticeShown = true;
+        _toast(_tooManyPointsMessage(coords.length), 'warn');
       }
       _updateStats();
       return;
@@ -2939,15 +3177,9 @@
     if (!opts.quiet) _toast(_t('panel.map.calculating', 'Calculating route…'), 'info');
     _lastTransportMode = mode;  // remember transport mode for stats + details display
 
-    // Map transport mode to ORS profile.
-    var PROFILES = { walk: 'foot-hiking', cycle: 'cycling-regular', car: 'driving-car', bus: 'driving-car' };
-    var profile = PROFILES[mode] || 'foot-hiking';
-
-    // Build coordinates in GeoJSON order [lon, lat]
-    var coords = [];
-    for (var i = 0; i < wps.length; i++) {
-      coords.push([wps[i].lon, wps[i].lat]);
-    }
+    var profile = _routeProfile(mode);
+    var guard = _routeGuard();
+    var guardId = guard.begin();
 
     // Call the authenticated provider adapter. The server owns the
     // credential and returns only route data.
@@ -2958,6 +3190,7 @@
         coordinates: coords,
         elevation: true,
       }).then(function (response) {
+        if (!guard.isCurrent(guardId)) return;  // a newer route request won
         var collection = response && response.route;
         var feat = collection && collection.features && collection.features[0];
         if (!feat) throw new Error('No route returned.');
@@ -2968,17 +3201,16 @@
         _renderRouteDetails();
         if (!opts.quiet) _toast(_t('panel.map.routeReady', 'Route ready!'), 'success');
       }).catch(function (error) {
-        var message = error && error.message ? error.message : '';
-        if (message.includes('PROVIDER_AUTH_FAILED') || message.includes('Invalid')) {
-          _toast(_t('panel.map.badApiKey', 'Invalid ORS API key. Update it in Preferences → API Keys.'), 'error');
-        } else {
-          _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
-        }
+        if (!guard.isCurrent(guardId)) return;  // stale failure — ignore
+        var info = _routeErrorInfo(error);
+        _toast(_t(info.key, info.fallback), info.level || 'warn');
         _updateStats();
       });
     } catch (_) {
-      _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
-      _updateStats();
+      if (guard.isCurrent(guardId)) {
+        _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
+        _updateStats();
+      }
     }
   }
 
@@ -3001,9 +3233,21 @@
       if (_readOnlyMode || _panelState.view === 'condensed') return;
       if (!_panelState.waypoints || _panelState.waypoints.length < 2) return;
       if (!_slotEl) return;  // panel torn down while debouncing
-      // Skip silently when no ORS key — the demo badge already covers it.
-      var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
-      if (!(status.openrouteservice && status.openrouteservice.configured)) return;
+      // Over the router's coordinate cap: say so once instead of failing
+      // silently on every edit (audit F22).
+      if (_routeCoordinateCapExceeded(_panelState.waypoints.length)) {
+        if (!_routeCapNoticeShown) {
+          _routeCapNoticeShown = true;
+          _toast(_tooManyPointsMessage(_panelState.waypoints.length), 'warn');
+        }
+        return;
+      }
+      // No ORS key: keep the dashed preview line present (quiet — the demo
+      // badge already explains the key). Never a silent no-op (audit F19).
+      if (!_hasOrsKey()) {
+        _applyMissingRoutingKey({ quiet: true });
+        return;
+      }
       _calculateRoute(_currentTransport(), { quiet: true });
     }, 900);
   }
@@ -3029,6 +3273,8 @@
     if (!window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;
     var mi = window.mapLeaflet.mapInstance;
+    // A real route supersedes the dashed missing-key preview (audit F19).
+    _clearFallbackRouteLine();
     // Remove previous route + step markers + dist markers if any
     if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} }
     if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
@@ -3226,13 +3472,14 @@
     // Use full ORS geometry for a smooth, detailed profile
     var coords = _routeElevCoords;
     if (!coords || coords.length < 2) {
-      // Fallback: use waypoint elevations
+      // Fallback: use waypoint elevations. Fewer than two real values cannot
+      // make a profile, so leave the honest empty state in place.
+      if (!_hasElevationData()) return;
       var wps = _panelState.waypoints;
       var elevData = [];
       for (var i = 0; i < wps.length; i++) {
         if (wps[i] && typeof wps[i].elev === 'number') elevData.push(wps[i].elev);
       }
-      if (elevData.length < 2) return;
       var minE = Math.min.apply(null, elevData);
       var maxE = Math.max.apply(null, elevData);
       var range = maxE - minE || 1;
@@ -3616,13 +3863,61 @@
     return fx(coords);
   }
 
+  // RT-1: mirror of _computeAscentFromCoords for the downhill half of the
+  // profile. Shares RouteUiHelpers.descentFromCoords with every other surface
+  // so the map stats, the saved record and the AT/designer cards agree.
+  function _computeDescentFromCoords(feature) {
+    var coords = (feature && feature.geometry && feature.geometry.coordinates) || _routeElevCoords;
+    var fx = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.descentFromCoords) || function (c) {
+      if (!c || !c.length || c.length < 2) return 0;
+      var total = 0;
+      for (var ci = 1; ci < c.length; ci++) {
+        if (c[ci].length < 3 || c[ci - 1].length < 3) continue;
+        var dp = c[ci - 1][2] - c[ci][2];
+        if (dp > 0) total += dp;
+      }
+      return Math.round(total);
+    };
+    var v = fx(coords);
+    return (typeof v === 'number' && isFinite(v) && v > 0) ? Math.round(v) : 0;
+  }
+
+  // RT-1: descent from whatever real elevation this panel has — the ORS
+  // geometry cache first (full profile), else the per-waypoint elevations the
+  // keyless Open-Meteo backfill fills in. Returns 0 when no elevation exists,
+  // never a fabricated number. Module scope on purpose: both _updateStats and
+  // the bindEvents-scoped _displayedRouteStats call it.
+  function _deriveRouteDescent() {
+    if (_routeElevCoords && _routeElevCoords.length >= 2) {
+      var fromGeo = _computeDescentFromCoords(null);
+      if (fromGeo > 0) return fromGeo;
+    }
+    var wps = _panelState.waypoints || [];
+    var total = 0;
+    for (var i = 1; i < wps.length; i++) {
+      var a = wps[i - 1], b = wps[i];
+      if (a && b && typeof a.elev === 'number' && typeof b.elev === 'number') {
+        var drop = a.elev - b.elev;
+        if (drop > 0) total += drop;
+      }
+    }
+    return total > 0 ? Math.round(total) : 0;
+  }
+
   function _updateStatsFromRoute(feature) {
     if (!_slotEl) return;
     var summary = feature.properties && feature.properties.summary;
     if (!summary) return;
-    var km = (summary.distance / 1000).toFixed(1);
-    var durStr = _fmtDuration(Math.round(summary.duration || 0));
+    var kmNum = summary.distance / 1000;
+    var durSec = Math.round(summary.duration || 0);
+    var km = kmNum.toFixed(1);
+    var durStr = _fmtDuration(durSec);
     var elevGain = Math.round(summary.ascent || _computeAscentFromCoords(feature) || 0);
+    // RT-1: the ORS response carries the full 3D profile, so descent is real
+    // here — record it with the ascent instead of discarding it.
+    var elevLoss = _computeDescentFromCoords(feature);
+    // F3: record the canonical numbers (km / m / sec) — what a save/export uses.
+    _lastNumericStats = { distance: kmNum, ascent: elevGain, descent: elevLoss, duration: durSec };
     var distEl = _slotEl.querySelector('#mp-stat-dist');
     var elevEl = _slotEl.querySelector('#mp-stat-elev');
     var durEl = _slotEl.querySelector('#mp-stat-dur');
@@ -3645,15 +3940,13 @@
     if (!elevGain) {
       _toast(_t('panel.map.noElevation', 'No elevation data from server — ascent shown as estimate.'), 'info');
     }
-    // Also push approximate elevation data into waypoints for the elevation profile
-    var wps = _panelState.waypoints;
-    if (wps.length >= 2 && elevGain > 0) {
-      var stepElev = Math.round(elevGain / (wps.length - 1));
-      for (var w = 0; w < wps.length; w++) {
-        wps[w].elev = w * stepElev;
-      }
-      _evaluateElevationVisibility();
-    }
+    // Never fabricate per-waypoint elevation from a route SUM (F5): writing a
+    // synthetic linear ramp here overwrote the real profile (and fed the
+    // elevation readout, duration and the KML/JPG export path with invented
+    // data). The real per-waypoint profile comes from ORS geometry via
+    // _attachWaypointElevation/_pushElevationData, or — when nothing is known
+    // yet — _evaluateElevationVisibility triggers the real elevation fetch.
+    _evaluateElevationVisibility();
   }
 
   /** Show the transport mode badge next to "Route Statistics" title. */
@@ -3736,6 +4029,7 @@
       // Hide route details when stats reset
       _routeFeature = null;
       _routeElevCoords = null;
+      _lastNumericStats = null;
       _renderRouteDetails();
       _hideTransportBadge();
       return;
@@ -3753,9 +4047,19 @@
     var savedStats = _savedRouteStats();
     if (savedStats) {
       if (calcBtn) calcBtn.classList.add('has-route');
-      var sDist = _fmtUnitDist(parseFloat(savedStats.distance));
-      var sAscent = '+' + _fmtUnitElev(Math.round(parseFloat(savedStats.ascent) || 0));
-      var sDur = _fmtDuration(Math.round(parseFloat(savedStats.duration) || 0));
+      var sDistNum = parseFloat(savedStats.distance) || 0;
+      var sAscentNum = Math.round(parseFloat(savedStats.ascent) || 0);
+      var sDurNum = Math.round(parseFloat(savedStats.duration) || 0);
+      // RT-1: a route saved before descent was persisted has no stored value —
+      // derive it from the real elevation we have rather than reporting 0, so
+      // re-saving an old route repairs the record instead of cementing the loss.
+      var sDescentNum = (typeof savedStats.descent === 'number' && isFinite(savedStats.descent))
+        ? Math.round(savedStats.descent) : _deriveRouteDescent();
+      // F3: the stored route IS the canonical source here (already metric).
+      _lastNumericStats = { distance: sDistNum, ascent: sAscentNum, descent: sDescentNum, duration: sDurNum };
+      var sDist = _fmtUnitDist(sDistNum);
+      var sAscent = '+' + _fmtUnitElev(sAscentNum);
+      var sDur = _fmtDuration(sDurNum);
       if (distEl) distEl.textContent = sDist;
       if (elevEl) elevEl.textContent = sAscent;
       if (durEl) durEl.textContent = '~' + sDur;
@@ -3776,8 +4080,12 @@
     // downhill shape is reflected, not just straight-line distance.
     var hasRealElev = false;
     var estAscent = Math.round(totalDist * 25);  // fallback stays flat
-    var estDur = _fmtDuration(Math.round((totalDist / 4.5) * 60 * 60));
+    var estDurSec = Math.round((totalDist / _transportSpeedKph(_currentTransport())) * 60 * 60);
+    var estDur = _fmtDuration(estDurSec);
     var elevPts = _waypointElevPts(wps);
+    // RT-1: descent is the same single pass as ascent — the elevation deltas
+    // were already being read here and the downhill half was thrown away.
+    var estDescent = 0;
     if (elevPts.length >= 2) {
       var ascent = 0;
       for (var ei = 1; ei < wps.length; ei++) {
@@ -3785,8 +4093,10 @@
         if (ea && eb && typeof ea.elev === 'number' && typeof eb.elev === 'number') {
           var gain = eb.elev - ea.elev;
           if (gain > 0) ascent += gain;
+          else if (gain < 0) estDescent += (-gain);
         }
       }
+      if (estDescent > 0) estDescent = Math.round(estDescent);
       if (ascent > 0) { estAscent = Math.round(ascent); hasRealElev = true; }
       // Walking + a real profile → gradient-adjusted duration (only when the
       // shared engine is available; never throws — fall back to flat).
@@ -3794,11 +4104,23 @@
           && typeof window !== 'undefined' && window.PaceEngine
           && typeof window.PaceEngine.timeAtDistance === 'function') {
         try {
-          var _ec = window.PaceEngine.timeAtDistance(elevPts, totalDist, totalDist, WALK_SPEED_KPH);
-          if (_ec && isFinite(_ec.hours)) estDur = _fmtDuration(Math.round(_ec.hours * 60 * 60));
+          var _ec = window.PaceEngine.timeAtDistance(elevPts, totalDist, totalDist, _walkBaseKph());
+          if (_ec && isFinite(_ec.hours)) {
+            estDurSec = Math.round(_ec.hours * 60 * 60);
+            estDur = _fmtDuration(estDurSec);
+          }
         } catch (_) { /* keep the flat estimate */ }
       }
     }
+    // F3: record the estimate's canonical numbers (km / m / sec). The strings
+    // below are display only and must never be parsed back into the record.
+    // RT-1: descent rides along (real per-waypoint deltas, else the geometry).
+    _lastNumericStats = {
+      distance: totalDist,
+      ascent: estAscent,
+      descent: estDescent > 0 ? estDescent : _deriveRouteDescent(),
+      duration: estDurSec
+    };
     var distStr = totalDist < 1 ? (Math.round(totalDist * 1000) + ' m') : (totalDist.toFixed(0) + ' km');
     var ascentStr = (hasRealElev ? '+' : '+~') + estAscent.toLocaleString() + ' m';
     if (calcBtn) calcBtn.classList.add('has-route');
@@ -3844,52 +4166,106 @@
     if (!elevSec) return;
     // Always visible in full view — never hide the strip.
     elevSec.style.display = '';
-    var hasData = _hasElevationData();
-    if (!hasData) {
-      // No elevation yet (freshly dropped waypoints) — auto-fetch it so the
-      // profile appears without a full ORS route calculation.
-      _fetchWaypointElevation();
-      return; // keep the collapsed header bar + empty-state chart meanwhile
-    }
     // Keep the strip collapsed-by-default on first data arrival (markup has
     // the .collapsed class), but if the user already expanded it, leave their
     // state alone on subsequent stats updates.
+    //
+    // Fetch whenever ANY waypoint still lacks elevation — not only while
+    // nothing is known yet. The old "no data at all" gate meant a route drawn
+    // one waypoint at a time kept only the first pair's elevations (the second
+    // fetch never fired), so the profile covered the first leg and the rest of
+    // the route had no elevation at all. ORS geometry still wins when cached
+    // (see the guard inside _fetchWaypointElevation).
+    _fetchWaypointElevation();
   }
 
   // ── Auto-fetch per-waypoint elevation (Open-Meteo, keyless) ──
-  // Freshly dropped / searched waypoints carry no elevation until the ORS
-  // route is calculated. Fetch real elevations for the waypoints so the
-  // profile renders immediately — the full ORS geometry still takes over
-  // when the user calculates a route.
+  // Freshly dropped / searched waypoints carry no elevation until a route is
+  // calculated. Fetch real elevations so the profile renders immediately —
+  // the full ORS geometry still takes over when the user calculates a route.
+  // The request is INCREMENTAL: only the waypoints that still lack elevation
+  // are sent, and each response is merged back onto the exact waypoint it was
+  // requested for, so adding waypoints one at a time ends with a complete
+  // profile instead of a truncated one.
+
+  /** Stable map key for a coordinate (blocks are per-point, not per-index). */
+  function _elevCoordKey(wp) {
+    return String(wp.lat) + ',' + String(wp.lon);
+  }
+
+  /**
+   * Waypoints that still need a real elevation: has finite lat/lon, no
+   * numeric .elev, and is not currently backing off from a failed lookup.
+   * Expired backoff entries are pruned here (this runs on every stats update).
+   */
+  function _waypointsMissingElevation(wps) {
+    var out = [];
+    var now = Date.now();
+    for (var i = 0; i < wps.length; i++) {
+      var wp = wps[i];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      if (typeof wp.elev === 'number' && isFinite(wp.elev)) continue;
+      var key = _elevCoordKey(wp);
+      var until = _elevBlockedUntil[key];
+      if (until) {
+        if (now < until) continue;   // still backing off
+        delete _elevBlockedUntil[key];
+      }
+      out.push(wp);
+    }
+    return out;
+  }
+
+  function _blockElevationLookup(wp) {
+    _elevBlockedUntil[_elevCoordKey(wp)] = Date.now() + ELEV_RETRY_MS;
+  }
+
   function _fetchWaypointElevation() {
     if (!_slotEl || _panelState.view !== 'full') return;
     if (_readOnlyMode) return;
     var wps = _panelState.waypoints;
-    if (!wps || wps.length < 2) return;
-    if (_routeElevCoords) return;  // real ORS geometry wins
+    if (!wps || wps.length < 2) return;      // no profile to draw from a lone point
+    if (_routeElevCoords) return;            // real ORS geometry wins
     if (_elevFetchInflight) return;
-    if (_elevFetchFailedAt && Date.now() - _elevFetchFailedAt < 20000) return;  // backoff
+    var missing = _waypointsMissingElevation(wps);
+    if (!missing.length) return;
     var coords = [];
-    for (var i = 0; i < wps.length; i++) {
-      if (wps[i] && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') {
-        coords.push([wps[i].lon, wps[i].lat]);
-      }
-    }
-    if (coords.length < 2) return;
+    for (var i = 0; i < missing.length; i++) coords.push([missing[i].lon, missing[i].lat]);
     if (typeof window === 'undefined' || !window.API || typeof window.API.apiRequest !== 'function') return;
     _elevFetchInflight = true;
-    window.API.apiRequest('/providers/elevation', 'POST', { coordinates: coords }).then(function (res) {
+    // Chunked through the shared router: the server adapter caps a request at
+    // 50 coordinates, so a long imported track used to lose ALL elevations
+    // (the whole call failed) — now only a genuinely failed chunk degrades to
+    // gaps (audit F22).
+    var r = _mapRouter();
+    var request = (r && typeof r.fetchElevations === 'function')
+      ? r.fetchElevations(coords)
+      : window.API.apiRequest('/providers/elevation', 'POST', { coordinates: coords })
+        .then(function (res) { return (res && res.elevations) || []; });
+    request.then(function (elevs) {
       _elevFetchInflight = false;
-      var elevs = res && res.elevations;
-      if (!elevs || !elevs.length) return;
-      for (var e = 0; e < wps.length && e < elevs.length; e++) {
-        if (typeof elevs[e] === 'number' && Number.isFinite(elevs[e])) wps[e].elev = Math.round(elevs[e]);
+      var applied = 0;
+      for (var e = 0; e < missing.length; e++) {
+        var v = elevs && elevs[e];
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          missing[e].elev = Math.round(v);
+          applied++;
+        } else {
+          // Provider could not resolve this point — back off instead of
+          // re-asking on the very next stats update.
+          _blockElevationLookup(missing[e]);
+        }
       }
-      _evaluateElevationVisibility();
+      if (!applied) return;  // nothing new: keep the honest empty/partial state
+      // Recompute the canonical stats (ascent, and the gradient-adjusted
+      // walking duration) from the real elevations that just landed, then
+      // redraw the profile. _updateStats re-evaluates visibility itself, so a
+      // backlog of still-missing points is picked up here too.
+      _updateStats();
       _renderElevationChart();
     }).catch(function () {
       _elevFetchInflight = false;
-      _elevFetchFailedAt = Date.now();
+      for (var b = 0; b < missing.length; b++) _blockElevationLookup(missing[b]);
     });
   }
 
@@ -3967,7 +4343,7 @@
         _updateStats();
       }
       _scheduleAutoRoute();
-      _toast('🗑️ ' + _escM(name) + ' removed', 'info');
+      _toast('🗑️ ' + _t('panel.map.itemRemoved', '{name} removed').replace('{name}', _escM(name)), 'info');
     },
     /** Called by MapView's right-click context menu — opens the waypoint
      *  point-type picker (icon grid + custom) for the given index, mirroring
@@ -4095,6 +4471,7 @@
     _routeFeature = null;
     _lastTransportMode = '';
     if (_autoRouteTimer) { clearTimeout(_autoRouteTimer); _autoRouteTimer = null; }
+    _clearFallbackRouteLine();
     // Clear all route layers from the Leaflet map
     if (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) {
       var mi = window.mapLeaflet.mapInstance;
@@ -4111,7 +4488,7 @@
       var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
       if (calcBtn) calcBtn.classList.remove('has-route');
     }
-    _toast('Route cleared', 'info');
+    _toast(_t('panel.map.routeCleared', 'Route cleared'), 'info');
   }
 
   /** Remove waypoint markers from the Leaflet map. */
@@ -4147,7 +4524,7 @@
     if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
       btn.classList.add('active');
       var shortCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
-      btn.innerHTML = '<span aria-hidden="true">📍</span> Add Selected (' + shortCoords + ')';
+      btn.innerHTML = '<span aria-hidden="true">📍</span> ' + _t('panel.map.addSelected', 'Add Selected') + ' (' + shortCoords + ')';
     } else {
       btn.classList.remove('active');
       btn.textContent = '+ Add Waypoint';

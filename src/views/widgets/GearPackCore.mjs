@@ -610,6 +610,14 @@
           for (var pli = 0; pli < packedLive.length; pli++) {
             if (packedLive[pli]) packedLiveMap[packedLive[pli]] = true;
           }
+          // Heal IN PLACE: persist the normalized map so the legacy array
+          // stops round-tripping through every reader (each of which healed
+          // it slightly differently — e.g. ActiveTripView's stepper counted
+          // the array's length as "unpacked"). Direct localStorage write on
+          // purpose: _writeChecklist would invalidate the gear confirmation
+          // as a side effect of a READ. One write, then the shape is
+          // canonical for every consumer.
+          try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(packedLiveMap)); } catch (_) {}
           return packedLiveMap;
         }
         if (packedLive && typeof packedLive === 'object') return packedLive;

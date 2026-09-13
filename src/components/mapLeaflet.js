@@ -847,21 +847,35 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
-     * Build a GPX 1.1 document string from waypoints.
-     * opts: { name: string, waypoints: [{lat, lon, name?}] }
-     * Returns the GPX XML string, or null when waypoints is empty.
+     * Build a GPX 1.1 document string from a route.
+     *
+     * opts: {
+     *   name: string,
+     *   waypoints: [{lat, lon, name?, elev?}],  // fallback track
+     *   track:     [{lat, lon, elev?, name?}]    // full route geometry (wins)
+     * }
+     *
+     * The FULL geometry (when supplied) is written as the <trk> with per-point
+     * <ele>, so export → import preserves the real route and its elevation
+     * instead of a coarse polyline through the stops. Without `track` the
+     * waypoints still form the track (legacy behaviour) — plus <ele> when they
+     * carry elevation. Returns the GPX XML string, or null when nothing exists.
      */
     function buildGpx(opts) {
       var name = (opts && opts.name) || 'UL Trip Planner Route';
       var wps = (opts && opts.waypoints) || [];
-      if (!wps.length) return null;
+      var track = (opts && Array.isArray(opts.track) && opts.track.length) ? opts.track : null;
+      if (!wps.length && !track) return null;
+      var pts = track || wps;
       var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
         + '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1">\n'
         + '  <trk>\n    <name>' + _xmlEsc(name) + '</name>\n    <trkseg>\n';
-      for (var i = 0; i < wps.length; i++) {
-        var wp = wps[i];
+      for (var i = 0; i < pts.length; i++) {
+        var wp = pts[i];
         if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+        var ele = (typeof wp.elev === 'number' && isFinite(wp.elev)) ? wp.elev : null;
         gpx += '      <trkpt lat="' + wp.lat.toFixed(6) + '" lon="' + wp.lon.toFixed(6) + '">\n'
+          + (ele != null ? '        <ele>' + ele.toFixed(1) + '</ele>\n' : '')
           + '        <name>' + _xmlEsc(wp.name || ('WP' + (i + 1))) + '</name>\n'
           + '      </trkpt>\n';
       }
@@ -1377,6 +1391,23 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       return urls;
     }
 
+    // The user's selected basemap id (persisted by the Map panel in
+    // localStorage['mp_activeTile']) — shared with the preview widgets/cards
+    // so they honour the same choice and stay inside the SW tile whitelist
+    // (F11). Falls back to the first configured tile when nothing is saved.
+    function activeTileId() {
+      var config = getConfig();
+      var tiles = (config && config.tiles) || [];
+      var saved = null;
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) saved = window.localStorage.getItem('mp_activeTile');
+      } catch (_) { /* private mode — use the default */ }
+      if (saved) {
+        for (var i = 0; i < tiles.length; i++) if (tiles[i].id === saved) return saved;
+      }
+      return (tiles[0] && tiles[0].id) || 'osm';
+    }
+
     // Resolve the tile config for a tileId (defaults to osm/first).
     function _tileConfig(tileId) {
       var config = getConfig();
@@ -1426,10 +1457,17 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
 
     function routeBbox(route) {
       var pts = [];
-      if (route && Array.isArray(route.waypoints) && route.waypoints.length) pts = route.waypoints;
-      else if (route && Array.isArray(route.points) && route.points.length) pts = route.points;
-      else if (route && route.feature && route.feature.geometry && route.feature.geometry.coordinates) {
-        pts = route.feature.geometry.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
+      // Prefer the REAL geometry when present (F10): a route polyline bows
+      // outside the bbox of its stops, so warming from the waypoints alone can
+      // miss tiles the route actually crosses. Accepts `feature` (Map panel
+      // draft / warm route) or `routeFeature` (saved route record).
+      var geom = route && ((route.feature && route.feature.geometry) || (route.routeFeature && route.routeFeature.geometry));
+      if (geom && Array.isArray(geom.coordinates) && geom.coordinates.length) {
+        pts = geom.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
+      } else if (route && Array.isArray(route.waypoints) && route.waypoints.length) {
+        pts = route.waypoints;
+      } else if (route && Array.isArray(route.points) && route.points.length) {
+        pts = route.points;
       }
       return bboxForPoints(pts);
     }
@@ -1740,6 +1778,35 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       return checkCacheCoverage(bbox, opts).then(function (cov) { return cov.state; });
     }
 
+    // ─── Route-overlay cleanup (bug: stale waypoints on a shared map) ──
+    // The inline map is a SINGLETON modal whose container lives in the shell,
+    // so it is never rebuilt between panel mounts. Every consumer therefore
+    // inherits whatever the previous one drew: the Map panel's waypoint group
+    // (`_mpWpGroup`), its route polyline/steps (`_mpRoute`, `_mpStepMarkers`,
+    // `_mpDistMarkers`, `_mpStepTooltip`), its draft pin and elevation hover
+    // marker, and the Saved Routes preview group (`_srPreviewGroup`).
+    // User report: "creating a new route showed the previously shown
+    // waypoints". Each consumer now drops ALL route overlays before drawing
+    // its own, so a fresh route (or another route's preview) starts blank.
+    var ROUTE_OVERLAY_KEYS = [
+      '_mpWpGroup', '_mpRoute', '_mpStepMarkers', '_mpDistMarkers',
+      '_mpStepTooltip', '_mpPendingMarker', '_mpElevHoverMarker',
+      '_srPreviewGroup'
+    ];
+    function clearRouteOverlays(map) {
+      var mi = map || (typeof window !== 'undefined' && window.mapLeaflet
+        ? window.mapLeaflet.mapInstance : null);
+      if (!mi || typeof mi.removeLayer !== 'function') return 0;
+      var removed = 0;
+      for (var i = 0; i < ROUTE_OVERLAY_KEYS.length; i++) {
+        var key = ROUTE_OVERLAY_KEYS[i];
+        if (!mi[key]) continue;
+        try { mi.removeLayer(mi[key]); removed++; } catch (_) {}
+        mi[key] = null;
+      }
+      return removed;
+    }
+
     // Delete every cached tile covering a bbox from the REAL SW tile cache
     // (the inverse of warmTilesForBbox — cache truth, §0.5). Resolves
     // { deleted, total } — callers surface a toast. No-op on the network;
@@ -1946,6 +2013,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
       createBaseLayer: createBaseLayer,
+      activeTileId: activeTileId,
       switchBaseLayer: switchBaseLayer,
       setActiveTileButton: setActiveTileButton,
       getConfig: getConfig,
@@ -2003,6 +2071,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       isRouteCached: isRouteCached,
       deleteTilesForBbox: deleteTilesForBbox,
       clearRouteCache: clearRouteCache,
+      // Stale-layer guard for the shared inline map (every route consumer
+      // calls this before drawing its own overlays).
+      clearRouteOverlays: clearRouteOverlays,
       renderPdfMapImage: renderPdfMapImage,
     };
     window.ensureLeaflet = ensureLeaflet;

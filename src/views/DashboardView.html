@@ -1917,6 +1917,14 @@
     'dashboard.widget.tripDialerDash.achievementsUnlocked': { en: '{n} achievements unlocked. Check your progress and what\u2019s next.', es: 'Has desbloqueado {n} logros. Revisa tu progreso y qué sigue.' },
     'dashboard.widget.tripDialerDash.actViewAchievements': { en: '🏅 View Achievements', es: '🏅 Ver Logros' },
     'dashboard.widget.tripDialerDash.draftInProgress': { en: 'You have a trip draft in progress. Continue planning when you\u2019re ready.', es: 'Tienes un borrador de viaje en progreso. Continúa planificando cuando estés listo.' },
+    // Draft card detail line (audit 2026-09): names the draft's own route and
+    // departure date instead of a generic "continue planning" nudge.
+    'dashboard.widget.tripDialerDash.draftRoute': { en: '{from} → {to}', es: '{from} → {to}' },
+    'dashboard.widget.tripDialerDash.draftDate': { en: 'Departure {date}', es: 'Salida {date}' },
+    // Capped dashboard feed (audit 2026-09): the summary card that stands in
+    // for the queued cards beyond the cap.
+    'dashboard.widget.tripDialerDash.moreItems': { en: '{n} more setup items are queued — work through them a few at a time.', es: '{n} elementos de configuración más están en cola — resuélvelos poco a poco.' },
+    'dashboard.widget.tripDialerDash.actReviewAll': { en: '⚙️ Review Preferences', es: '⚙️ Revisar Preferencias' },
     'dashboard.widget.tripDialerDash.actContinuePlanning': { en: '🧭 Continue Planning', es: '🧭 Continuar Planificando' },
     'dashboard.widget.tripDialerDash.noHomeLocation': { en: 'No home location is set. Set your base for weather, sunrise, and trip insights.', es: 'No se ha configurado tu ubicación base. Configura tu base para el clima, amaneceres y perspectivas de viaje.' },
     'dashboard.widget.tripDialerDash.actSetHome': { en: '📍 Set Home', es: '📍 Configurar Base' },
@@ -2038,7 +2046,21 @@
     'dashboard.widget.tripDialer.actPitch': { en: '🏕️ Check Pitch', es: '🏕️ Revisar Tienda' },
     'dashboard.widget.tripDialer.actCampPitch': { en: '🏕️ Camp Pitch', es: '🏕️ Tienda de Campaña' },
     'dashboard.widget.tripDialer.actHydration': { en: '💧 Hydration', es: '💧 Hidratación' },
+    // On-trail progress cards (audit 2026-09 D9).
+    'dashboard.widget.tripDialer.titleBehindPace': { en: 'Behind the Plan', es: 'Atrasado Respecto al Plan' },
+    'dashboard.widget.tripDialer.sugBehindPace': { en: '{min} min behind the planned pace — consider a shorter day or an earlier camp.', es: '{min} min por detrás del ritmo planificado — considera un día más corto o acampar antes.' },
+    'dashboard.widget.tripDialer.actReviewRoute': { en: '🗺️ Review Route', es: '🗺️ Revisar Ruta' },
+    'dashboard.widget.tripDialer.titleWaypoint': { en: 'Waypoint Check-In', es: 'Registro de Puntos de Ruta' },
+    'dashboard.widget.tripDialer.sugWaypoint': { en: '{done} of {total} waypoints logged — check in at the next one.', es: '{done} de {total} puntos de ruta registrados — registra el siguiente.' },
     'dashboard.widget.tripDialer.actReviewGear': { en: '⚖️ Review Gear', es: '⚖️ Revisar Equipo' },
+    // Wrap debrief set (audit 2026-09): the wrap phase offers the trip's own
+    // numbers and the journal entry alongside the gear review.
+    'dashboard.widget.tripDialer.titleWrapStats': { en: 'Trip Numbers', es: 'Números del Viaje' },
+    'dashboard.widget.tripDialer.sugWrapStats': { en: '{dist} · {time} · {gain}', es: '{dist} · {time} · {gain}' },
+    'dashboard.widget.tripDialer.actOpenDebrief': { en: '📊 Open Debrief', es: '📊 Abrir Informe' },
+    'dashboard.widget.tripDialer.titleWrapJournal': { en: 'Trip Journal', es: 'Diario del Viaje' },
+    'dashboard.widget.tripDialer.sugWrapJournal': { en: 'Write down what you learned while the trip is still fresh.', es: 'Anota lo que aprendiste mientras el viaje sigue fresco.' },
+    'dashboard.widget.tripDialer.actWriteJournal': { en: '📓 Journal Entry', es: '📓 Entrada del Diario' },
     'dashboard.widget.tripDialer.dismissAria': { en: 'Dismiss suggestion', es: 'Descartar sugerencia' },
     // ── Trip-lifecycle suggestion + action keys (audit 2026-08: these were
     //    missing from the dict, so Spanish users fell back to English) ──
@@ -2065,15 +2087,17 @@
     'dashboard.widget.tripDialer.actReviewNotes': { en: '📝 Review Notes', es: '📝 Revisar Notas' },
     'dashboard.widget.tripDialer.titlePreTrip': { en: 'Pre-Trip Preparation', es: 'Preparación Previa al Viaje' },
     'dashboard.widget.tripDialer.titleGearPack': { en: 'Gear Packing', es: 'Empaque de Equipo' },
-    'dashboard.widget.tripDialer.titleSos': { en: 'Satellite SOS', es: 'SOS Satelital' },
-    'dashboard.widget.tripDialer.sugSos': { en: 'Solo trip without a satellite SOS contact. Configure an emergency contact.', es: 'Viaje en solitario sin contacto SOS satelital. Configura un contacto de emergencia.' },
     'dashboard.widget.tripDialer.actSos': { en: '📡 Configure SOS', es: '📡 Configurar SOS' },
-    'dashboard.widget.tripDialer.sugCrewPetsNamed': { en: '{names} {verb} on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.', es: '{names} {verb} en el viaje — lleva comida, agua fresca y protección para patas/calor. Las mascotas necesitan más agua y descanso que las personas.' },
-    'dashboard.widget.tripDialer.sugCrewPets': { en: 'Your trail partner is on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.', es: 'Tu compañero de ruta está en el viaje — lleva comida, agua fresca y protección para patas/calor. Las mascotas necesitan más agua y descanso que las personas.' },
-    'dashboard.widget.tripDialer.titleCrewPets': { en: 'Trail Partner Packing', es: 'Empaque del Compañero de Ruta' },
     'dashboard.widget.tripDialer.actCrew': { en: '👥 Manage Crew', es: '👥 Gestionar Equipo' },
-    'dashboard.widget.tripDialer.titleCrewSize': { en: 'Crew Coordination', es: 'Coordinación del Equipo' },
-    'dashboard.widget.tripDialer.sugCrewSize': { en: 'Crew of {n} — scale water, food, and pack weight for everyone; confirm each member’s gear and roles.', es: 'Equipo de {n} — escala el agua, la comida y el peso del equipaje para todos; confirma el equipo y los roles de cada miembro.' },
+    // Merged Crew & SOS card (audit 2026-09): one card carries the combined
+    // checklist, so the three per-topic keys (titleSos/sugSos, titleCrewPets/
+    // sugCrewPets(+Named), titleCrewSize/sugCrewSize) were retired with it.
+    'dashboard.widget.tripDialer.titleCrewSos': { en: 'Crew & SOS', es: 'Equipo y SOS' },
+    'dashboard.widget.tripDialer.titleCrewCheck': { en: 'Crew Coordination', es: 'Coordinación del Equipo' },
+    'dashboard.widget.tripDialer.crewLineSos': { en: 'Solo trip without a satellite SOS contact — configure an emergency contact.', es: 'Viaje en solitario sin contacto SOS satelital — configura un contacto de emergencia.' },
+    'dashboard.widget.tripDialer.crewLinePetsNamed': { en: '{names} on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.', es: '{names} en el viaje — lleva comida, agua fresca y protección para patas/calor. Las mascotas necesitan más agua y descanso que las personas.' },
+    'dashboard.widget.tripDialer.crewLinePets': { en: 'Your trail partner is on the trip — pack food, fresh water, and paw/heat protection. Pets need more water and rest than people.', es: 'Tu compañero de ruta está en el viaje — lleva comida, agua fresca y protección para patas/calor. Las mascotas necesitan más agua y descanso que las personas.' },
+    'dashboard.widget.tripDialer.crewLineSize': { en: 'Crew of {n} — scale water, food, and pack weight for everyone; confirm each member’s gear and roles.', es: 'Equipo de {n} — escala el agua, la comida y el peso del equipaje para todos; confirma el equipo y los roles de cada miembro.' },
     'dashboard.widget.tripDialer.titlePitch': { en: 'Campsite Pitch', es: 'Emplazamiento del Campamento' },
     'dashboard.widget.tripDialer.titleCelestial': { en: 'Celestial Outlook', es: 'Perspectiva Celestial' },
     'dashboard.widget.tripDialer.sugNewMoon': { en: 'New Moon tonight — optimal dark skies for stargazing.', es: 'Luna Nueva esta noche — cielos oscuros óptimos para observar estrellas.' },

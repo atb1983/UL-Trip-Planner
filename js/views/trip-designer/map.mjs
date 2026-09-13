@@ -92,8 +92,13 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   var wps = route.waypoints || [];
   var stops = Math.max(0, wps.length - 2);
   var name = String(route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route'));
-  var dist = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
-  var dur = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  // RT-3: unit-aware (the Units preference drives km/mi), never a hardcoded
+  // ' km' literal — the row sits beside a feet/m elevation badge for users on
+  // the imperial preference. tdFormatRouteDist delegates to RouteUiHelpers.
+  var dist = (typeof tdFormatRouteDist === 'function')
+    ? tdFormatRouteDist(route.distance)
+    : (((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km');
+  var dur = (typeof route.duration === 'number' && route.duration > 0) ? tdFormatRouteDuration(route.duration) : '—';
   var escId = tdEscapeHtml(String(route.id || ''));
   var escName = tdEscapeHtml(name);
   return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
@@ -629,8 +634,10 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   var meta = tdRouteActivityMeta(route.activity);
   var wps = route.waypoints || [];
   var stops = Math.max(0, wps.length - 2);
-  var distTxt = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
-  var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  var distTxt = (typeof tdFormatRouteDist === 'function')
+    ? tdFormatRouteDist(route.distance)
+    : (((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km');
+  var durTxt = (typeof route.duration === 'number' && route.duration > 0) ? tdFormatRouteDuration(route.duration) : '—';
   var startLabel = wps.length ? tdRouteWaypointLabel(wps[0]) : '';
   var endLabel = wps.length >= 2 ? tdRouteWaypointLabel(wps[wps.length - 1]) : '';
   var set = function (root, sel, txt) {
@@ -654,11 +661,16 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       stopsEl.textContent = stops > 0 ? (stops === 1 ? tdI18nFmt('designer.route.stopsOne', '{n} stop', { n: stops }) : tdI18nFmt('designer.route.stopsMany', '{n} stops', { n: stops })) : '';
       stopsEl.hidden = stops <= 0;
     }
-    var ascentTxt = ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m';
+    // RT-3: unit-aware ascent (m/ft) + an honest '—' when the route carries no
+    // elevation at all, instead of a fabricated '0 m'.
+    var hasAscent = (typeof route.ascent === 'number' && isFinite(route.ascent));
+    var ascentTxt = hasAscent
+      ? ((typeof tdFormatRouteElev === 'function') ? tdFormatRouteElev(route.ascent) : (route.ascent + ' m'))
+      : '';
     var ascentEl = chip.querySelector('#td-route-detail-ascent');
     if (ascentEl) {
       ascentEl.textContent = ascentTxt;
-      ascentEl.hidden = ascentTxt === '0 m';
+      ascentEl.hidden = !hasAscent || route.ascent <= 0;
     }
   }
   // (2) Map card saved-route mode — delegated to the shared module so

@@ -66,9 +66,16 @@
     return 'en';
   }
 
+  // Canonical trip-draft key. TripDesignerView pins the key at
+  // window.__tdDesignerDraftKey (js/views/trip-designer/mount.mjs) and
+  // ActiveTripView adopts + mirrors it as window.AT_DRAFT_KEY, so both are
+  // honoured before the literal fallback — a keyed/versioned draft key can
+  // never leave this widget reading a stale literal (same resolution as
+  // TripDialerWidget). Never hardcode the key on a new read.
   function readTripDraft() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+      var dsKey = window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var raw = window.localStorage && window.localStorage.getItem(dsKey);
       if (raw) return JSON.parse(raw);
     } catch (_) {}
     return null;

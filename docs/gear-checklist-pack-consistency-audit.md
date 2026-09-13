@@ -1,0 +1,296 @@
+# Gear Checklist & Gear Pack — Active-Trip Consistency Audit
+
+**Status:** findings audited, seven fixes landed, two open items scoped.
+**Scope:** what the *gear pack* actually is during an Active Trip — the packing
+checklist, the Item that count it, every surface that displays or mutates it,
+and every persistence key involved.
+
+This document describes what ships today. It is written for the next person who
+touches a gear surface, so it leads with the storage/contract map and then lists
+defects with their evidence.
+
+---
+
+## 1. Why this audit exists
+
+The gear pack is the most-duplicated domain in the app. Packed-state is read by
+at least **fifteen** modules, written by **four**, and summarised by **six**
+different "how packed is it?" computations that were independently written
+(several with different inputs). Nothing in the tree recorded which surface owns
+what, so the surfaces drifted.
+
+The user-visible symptom class: *the same trip reports different pack numbers on
+different screens, and some screens report a **different trip's** numbers.*
+
+---
+
+## 2. Surfaces in this audit
+
+| Surface | File | Where it renders | Mode |
+|---|---|---|---|
+| Gear Pack card (interactive checklist) | `src/views/widgets/GearPackWidget.mjs` | AT focus grid `#slot-gearpack-at` (gear step), Dashboard `#slot-gearpack` | editable |
+| Gear Pack summary card | same widget, `_mountGearPackSummary` | AT focus/secondary grid once packed is confirmed | read-only |
+| Gear Pack full panel | `src/views/widgets/GearPackFullWidget.mjs` | AT inspector (rail tab) | editable |
+| Gear Pack **Edit Pack** modal | `GearPackWidget._openEditPackModal` | body-level overlay from the rail tab / stepper chip / ✏️ Edit Pack | editable |
+| Gear Pack logic + data access | `src/views/widgets/GearPackCore.mjs` | imported by the widget (+ Gear Weight) | — |
+| Gear Pack HTML builders | `src/views/widgets/GearPackRender.mjs` | imported by the widget | — |
+| Gear Weight card (progress + Pack All/Confirm) | `src/views/widgets/GearWeightWidget.mjs` | AT side panel `#at-side-weight-content` | editable |
+| Category Distribution card | `src/views/widgets/GearCategoryWidget.mjs` | AT side panel `#at-side-category-content` | read-only |
+| **Pack Weight** inspector panel | `src/views/widgets/PackWeightSummaryFullWidget.mjs` | AT inspector `#at-insp-pack-weight` | read-only |
+| Pack Weight dashboard card | `src/views/widgets/PackWeightSummaryWidget.mjs` | Dashboard | read-only |
+| End-of-day camp setup checklist | `js/camp-checklist.mjs` | appended inside the Gear Pack card (overnight only) | editable |
+| Rail gear tab status | `src/shell/chrome/RailMounts.mjs` (`_readGearPackRailStatus`) | left rail `data-pack-status-for="gear-checklist"` | read-only |
+| AT gear CTA + caution copy | `src/views/ActiveTripView.mjs` (`atGearPackCounts`, `atGearPackedRatio`, `atGearPackCautionText`) | AT deploy row / stepper chip | read-only |
+
+---
+
+## 3. Storage map
+
+| Key | Owner | Shape | Writers | Notes |
+|---|---|---|---|---|
+| `td_gear_checklist` | Gear pack (packed state) | `{ [itemName]: true \| false }` | `GearPackCore._writeChecklist` (canonical seam), AT deployed-mount seeds `'{}'` for a fresh session | **The** packed-state key. Key *presence* wins, even `'{}'` (so Clear packed can't be resurrected by the plan snapshot). Legacy array-of-names shape is still healed on read. |
+| `td_gear_packed_missing` | Gear pack | `{ [name]: { cat, wt } }` | `GearPackCore._setGhostPacked` | "Ghost packed" — packed straight from a recommendation without a closet entry. |
+| `td_gear_pack_weight_overrides` | Gear pack | `{ [name]: grams }` | `GearPackCore._setWeightOverrides` | Inline weight edits for this pack only. |
+| `td_gear_worn_state` | Gear pack | `{ [name]: true }` | `GearPackWidget` | Worn-vs-carried split (drives BPW/worn weight). Cleared on fresh-trip teardown. |
+| `td_gear_used_state` | Gear pack / dead-weight audit | `{ [name]: bool }` | `GearPackWidget` | Post-trip "did I actually use it" audit; read by Summary/AT Full. |
+| `td_gear_pack_strategy` | Gear pack | string (`manual` / `recommended` / `ultralight`) | `GearPackWidget` | Drives which rows render as recommendations. |
+| `td_gear_pack_snapshot` | Gear pack | `{ v, ts, items, layers, alts }` | `GearPackCore._capturePackSnapshot` | Drift baseline for the "gear closet changed since you packed" toasts. |
+| `td_active_trip_confirm_state` | Active Trip | `{ weatherConfirmed, packedComplete, hazardsAcknowledged, hazardFingerprint, tripState }` | `atSaveConfirmState` / `GearPackCore._persistConfirm` | `packedComplete` is the "gear confirmed" gate. |
+| `td_camp_checklist` | Camp routine | `{ [taskKey]: bool }` | `js/camp-checklist.mjs` | End-of-day setup ticks. |
+| `td_gear_wx_banner_fold` | Gear pack | bool | `GearPackWidget` | Weather banner fold — pure view state. |
+| `td_gear_closet` | Gear closet (app-wide) | array of items | closet surfaces | The pack's fallback list when no plan is in memory. |
+| `gear_checklist_state` | **legacy** | array | — | Pre-`td_gear_checklist` key; only ever removed now. |
+
+### 3.1 The one rule that matters
+
+**A checklist entry only counts if the item is in the canonical pack list.**
+
+The canonical pack list is `_getGearItems()` in `GearPackCore.mjs`:
+
+```
+planned trip list (window.lastApiResult.totalList)  ∪  owned closet (td_gear_closet)  ∪  ghost-packed rows
+```
+
+deduped by normalized name. With no plan in memory (which is exactly the Active
+Trip — see §4), the list is the owned closet. Every count surface must use it.
+
+---
+
+## 4. Why the Active Trip is the fragile context
+
+`atDeriveTripState()` explicitly nulls the plan cache when a fresh draft
+supersedes a completed trip:
+
+```js
+window.lastApiResult = null;          // ActiveTripView.mjs (~:2765)
+```
+
+The same null-out runs in the AT teardown (`atClearActiveTripState`). So during
+an Active Trip:
+
+* `window.lastApiResult.totalList` is **absent** — any surface that reads only
+  that list sees an empty pack;
+* the closet is the pack list for Gear Pack, Gear Weight and the rail badge;
+* a checklist from a *previous* trip can still be in `td_gear_checklist` unless
+  the teardown/fresh-trip resets ran.
+
+That combination is what produced every bug in §5 that matters.
+
+---
+
+## 5. Findings
+
+### 5.1 Fixed
+
+#### G1 — Edit Pack foot showed `0/0` during an Active Trip
+`GearPackWidget._computeFootProgressCardArgs()` built its counts from
+`window.lastApiResult.totalList` alone. On the AT that list is null, so the
+progress card read **“⚠️ Confirm gear packed (0/0)”** while the checklist body
+right above it listed the closet's items.
+**Fix:** count against `_getGearItems()` — the same list the body, the Gear
+Weight card and the AT CTA use.
+
+#### G2 — Edit Pack “Pack All” wrote an EMPTY checklist
+`_wireEditModalFootButtons` sourced the same (null) plan list, so `Pack All`
+persisted `{}` — it silently *wiped* the pack instead of filling it. Nothing
+told the user: the checklist simply appeared to untick.
+**Fix:** same canonical list. A user can no longer destroy their pack from the
+one control labelled “Pack All”.
+
+#### G3 — The Edit Pack modal opened with the wrong foot
+`_openEditPackModal()` never called `_renderEditModalFoot()`, so the modal opened
+on the **EDIT PACK** segment with the template's generic “💾 Update Pack”
+button — no progress card, no Pack All / Unpack All / Confirm. The progress card
+only appeared after the user switched to another segment and back.
+**Fix:** render the edit-mode foot on open (still a no-op when the shared
+progress-card builder isn't loaded, in which case the default foot is correct).
+
+#### G4 — AT “Pack Weight” inspector reported an empty pack
+`PackWeightSummaryFullWidget._getItems()` returned `[]` unless
+`lastApiResult.totalList` existed → every stat read `0.0 kg` in the Active Trip,
+while the Gear Weight card beside it showed the closet's real numbers.
+**Fix:** mirror the canonical list (planned ∪ closet ∪ ghosts) and inject
+ghost-packed rows, exactly as Gear Weight does.
+
+#### G5 — Rail badge counted a previous trip's checklist as this trip's pack
+`_readGearPackRailStatus()` had two problems:
+
+1. its first branch probed `window.atGearPackedRatio` — a function **never
+   exported** by `ActiveTripView`, so the `typeof` guard always failed and the
+   branch was dead code;
+2. with no plan list (the AT) it fell back to counting **raw
+   `td_gear_checklist` keys**, i.e. leftover keys from a previous trip, and
+   reported “Packed”.
+
+**Fix:** count against planned ∪ closet ∪ ghosts, healing the legacy array
+shape first; keep the raw-key behaviour only for the genuinely context-less
+case. The dead probe is gone.
+
+#### G6 — Stepper chip let stale keys inflate the count
+`atGearPackCounts()` counted raw checklist keys, so the confirmed-gear chip
+(“Packed ✓ · N packed · M left”) could read **“3 packed · 0 left”** for a pack
+containing one real ticked item plus two keys from an earlier trip — while
+`atGearPackedRatio()` (the CTA/caution path) said something else entirely.
+**Fix:** prefer the canonical union count (packed clamped to total), falling
+back to the raw-key counts only when no list is resolvable.
+
+#### G7 — Legacy array-shaped checklist was never healed in place
+Five readers healed a legacy array-of-names into a map on the fly, each slightly
+differently (one counted the array length as “unpacked”). Nothing wrote the
+normalized shape back, so the legacy form round-tripped forever.
+**Fix:** `_getPackedState()` persists the normalized map on first read (direct
+`localStorage` write on purpose — `_writeChecklist` would invalidate the gear
+confirmation as a side effect of a *read*).
+
+#### G8 — Camp checklist survived into the next trip
+`td_camp_checklist` (end-of-day routine ticks) was not in the active-trip key
+set, so a finished trip's fully-ticked camp routine reappeared on the next trip
+— contradicting the “fresh trip, fresh checklist” rule the pack checklist
+already follows.
+**Fix:** cleared by the AT teardown, by the dashboard teardown fallback list, by
+the new-trip reset in the designer wiring, and by the fresh-session seed.
+
+### 5.2 Open — recommended follow-ups
+
+#### O1 — Two writers bypass the canonical checklist seam
+`td_gear_checklist` is documented as written through
+`GearPackCore._writeChecklist()`, which also **invalidates the gear
+confirmation** (`packedComplete → false`) and announces
+`td:gear-closet-changed`. Two surfaces write the key directly:
+
+| Writer | Effect |
+|---|---|
+| `TripDialerWidget.mjs` (~:3834, the “Pack” quick action) | sets every existing key to `true`, no invalidation; **does nothing at all** when the key is absent (so “pack all” is a silent no-op on a fresh trip). |
+| `HydrationTrackerFullWidget._writeGearChecklist` (~:373) | packing derived Water/Food/Electrolyte rows does not invalidate the confirmation. |
+
+Result: a pack can change *after* “Gear Confirmed ✓” while the trip stays
+confirmed, and the AT gear step never re-opens.
+
+**Recommended:** route both through one seam. The widgets are ESM, so importing
+`_writeChecklist` from `/js/widgets/GearPackCore.mjs` is available to them;
+`HydrationTrackerFullWidget` is a classic script, so it needs the same module
+either converted or given an existing (not new) sanctioned bridge. Do **not**
+add a new `window.*` bridge for this.
+
+#### O2 — Two different “UL target” numbers in the same inspector
+| Surface | Target | Measured quantity |
+|---|---|---|
+| Gear Weight card (`GearWeightWidget`) | **4.5 kg** | base *carry* weight (worn + consumables excluded) |
+| Pack Weight panel (`PackWeightSummaryFullWidget` / `GearLogicCore.UL_TARGET_GRAMS`) | **5.0 kg** | *total* packed weight |
+
+Both are labelled “UL target”, and both are visible at once on the Active Trip,
+so they can disagree (“Under UL target” next to “Over UL target”). The tile
+labels conflict too: “Base Wt” = carry only in one, “Base weight” = everything
+packed in the other.
+
+This is a **product decision** (which target is canonical for a UL app — 4.5 kg
+carry, 5 kg total, or a per-trip derived target from the pack's own weight), so
+it was not changed here. Record it, pick one, and make the other surface read it.
+
+#### O3 — Dead divergent counters
+* `atHydrateGearFocusCard()` (`ActiveTripView.mjs` ~:8445) has **no call site**
+  and no `#ov-gear-card` element in any template. It is a fifth gear-counter:
+  it reads `appDataStore.getGearList()` (the *closet* via a different path) and
+  counts `item.packed`, a field the checklist never sets — so if it were ever
+  wired up it would report 0 packed forever.
+* `atGearNothingPacked()` (~:4268) is likewise defined and never called.
+
+Left in place deliberately (removal is unrelated cleanup), but they should not
+be trusted by anyone reading this area.
+
+#### O4 — Packed-name matching is case/emoji-sensitive in three surfaces
+`GearPackCore` dedupes items by normalized name (`'Puffy Jacket 🧥'` ≡
+`'Puffy Jacket'`) but `GearWeightWidget`, `PackWeightSummaryFull/Widget` and
+`GearLogicCore.computePackWeightSummary` look the packed flag up by the **raw**
+name. A planned item whose name differs from the closet twin (emoji suffix,
+punctuation) therefore reads as *unpacked* on the weight surfaces while the
+checklist row shows ticked. Low frequency, easy to reproduce once you have an
+emoji in a gear name.
+
+---
+
+## 6. Verified sound
+
+These were checked and are **not** defects:
+
+* `td_gear_checklist` presence-wins semantics: a cleared (`'{}'`) checklist is
+  never resurrected by the plan-time `lastApiResult.packedItems` snapshot.
+* Fresh-trip ordering: the deployed mount seeds `'{}'` *before* the widgets
+  mount, so a brand-new trip renders an unpacked pack.
+* Packed-item persistence round-trip: toggle → reload → still packed (after
+  G7, including from a legacy array-shaped key).
+* `_getPackedState()` vs `_getGearItems()` agreement: the checklist body, the
+  AT CTA/caution copy and the Gear Weight card all agree once G1–G6 landed.
+* Camp checklist contract: `{ taskKey: bool }`, merged over defaults, own reset,
+  `td_locale` is the correct locale key for its labels, EN + ES labels carried
+  in-module.
+* `td:gear-closet-changed` re-reads are idempotent; duplicate dispatches (e.g.
+  Pack All announcing on top of `_writeChecklist`) are harmless.
+* Weight overrides and ghost-packed rows survive re-mounts and are excluded from
+  the closet-drift baseline exactly once per change.
+
+---
+
+## 7. Verification log
+
+| Check | Result |
+|---|---|
+| `GearPackWidget.tests.js` | 763 passed, 1 pre-existing failure (`shared css() concatenation` — asserts on `GearItemDetail.mjs`, untouched here) |
+| `GearPackCore.tests.js` | 71 passed |
+| `PackWeightSummaryFullWidget.tests.js` | 36 passed |
+| `ActiveTripView.tests.js` | 1697 passed |
+| `TripDesignerView.tests.js` | 1582 passed |
+| `GearWeightWidget.tests.js` | 133 passed |
+| `PackWeightSummaryWidget.tests.js` | 17 passed |
+| `js/camp-checklist.tests.js` | 28 passed |
+| `shell.tests.js` | 992 passed, 1 pre-existing failure (`role="presentation"` wrappers) |
+| `eslint` (changed files) | clean |
+| `audit:console` | 0 blocking, 0 warnings |
+| `audit:window-namespace -- --gate` | OK (7 shell writes, all manifest-documented) |
+
+New regression tests added:
+
+* `GearPackWidget.tests.js` — Edit Pack foot + Pack All against the canonical
+  list with the plan cache nulled (proven to fail pre-fix: `0/0` and an emptied
+  checklist).
+* `PackWeightSummaryFullWidget.tests.js` — closet fallback + ghost-packed row.
+* `ActiveTripView.tests.js` (Group 24‑G) — stale checklist keys do not inflate
+  the stepper count (proven to fail pre-fix: `3 packed · 0 left`), and
+  `td_camp_checklist` is in `AT_ACTIVE_TRIP_KEYS` + cleared by teardown.
+* `shell.tests.js` (group 21) — the rail gear status resolves the owned closet
+  and no longer probes the non-existent ratio helper. **Source-level assertion
+  only**: there is no behavioural harness for `RailMounts`, so G5's fallback is
+  covered by inspection + this check, not by an executed path.
+
+---
+
+## 8. Change log
+
+| Fix | Files |
+|---|---|
+| G1, G2, G3 | `src/views/widgets/GearPackWidget.mjs` |
+| G4 | `src/views/widgets/PackWeightSummaryFullWidget.mjs` |
+| G5 | `src/shell/chrome/RailMounts.mjs` |
+| G6, G8 | `src/views/ActiveTripView.mjs` |
+| G7 | `src/views/widgets/GearPackCore.mjs` |
+| G8 | `src/views/DashboardView.mjs`, `js/views/trip-designer/wiring.mjs` |
