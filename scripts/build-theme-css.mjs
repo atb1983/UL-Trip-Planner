@@ -273,7 +273,14 @@ async function main() {
   // with vite.config.mjs's `require()` of Theme.mjs's sibling
   // modules). Works because Theme.mjs has no side-effectful globals
   // (per the file's own header comment — it's pure ESM).
-  const mod = await import(THEME_PATH);
+  //
+  // pathToFileURL: the ESM loader accepts a bare path specifier only when it
+  // is a real URL. A `path.resolve()` result is `C:\...` on Windows, which the
+  // loader rejects ("Only URLs with a scheme in: file, data, and node are
+  // supported") — so `npm run build` and the idempotency tests died before the
+  // theme was emitted on that platform. Same normalization the CLI guard below
+  // already uses for argv.
+  const mod = await import(pathToFileURL(THEME_PATH).href);
   const THEME = mod.THEME;
 
   if (!THEME) {

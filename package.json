@@ -60,7 +60,7 @@
     "assets:generate": "python3 scripts/generate-brand-assets.py",
     "assets:update-sources": "python3 scripts/update-favicons.py sources",
     "assets:update-static": "python3 scripts/update-favicons.py static",
-    "assets:copy": "echo '  ⚠️  syncing public/assets/ in 3s — Ctrl-C to abort if you have hand-edits' && sleep 3 && rsync -a --delete assets/ public/assets/",
+    "assets:copy": "node scripts/copy-brand-assets.mjs",
     "assets:all": "npm run assets:generate && npm run assets:update-sources && npm run assets:copy",
     "gen:version": "node scripts/gen-version.mjs",
     "prebuild": "npm run gen:version && npm run build:theme && npm run build:plugins && npm run assets:all",
