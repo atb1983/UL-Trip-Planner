@@ -384,7 +384,7 @@ function _injectActiveTripStyles() {
     // The track is inset to .atf-body's 16px so the tab row and the cards below
     // share one left edge.
     '.atf-tabs-bar { display:flex; gap:4px; margin:12px 16px 0; padding:3px; overflow-x:auto; background:rgba(8, 14, 28, 0.55); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; scrollbar-width:none; }' +
-    // The narrow (<=320px sheet) case scrolls rather than clipping labels; a
+    // The narrow sheet (up to 320px) scrolls rather than clipping labels; a
     // scrollbar drawn inside the rounded track looks broken, and the cut-off
     // tab is the affordance. Same treatment as the journal day-pill row.
     '.atf-tabs-bar::-webkit-scrollbar { display:none; }' +
