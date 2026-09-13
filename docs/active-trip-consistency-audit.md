@@ -716,3 +716,107 @@ ceiling makes reachable.
 
 A dead i18n key went out with it: `at.hero.currentLoc.complete` had zero callers after the
 current-location band lost its completed branch, so both locale entries were dropped.
+
+## Hero audit: the template never re-walked i18n, and its chrome was English-only (2026-09-13)
+
+Full pass over the Active Trip hero (`AT_HERO_TEMPLATE`: banner, title stack, start badge, telemetry
+capsule, mission ring + ⋯ menu, chip row, roadmap, footer) — its bindings, its hydrators, its CSS and
+its i18n story.
+
+### Two real bugs
+
+**H1 — the Spanish "next waypoint" line was unreachable.** The current-location band resolved its
+next-leg text with `_atT('hero.currentLoc.next', 'next: {name}')`. The dict entry is
+`at.hero.currentLoc.next` — the missing prefix made every lookup miss, so the band rendered the
+English fallback in both locales (and the ES string `'siguiente: {name}'` had no reachable caller at
+all). The same call also hand-rolled `{name}` interpolation with `.replace` while `_atT` takes a vars
+object. Both fixed; this was the only `_atT` key in the view that no dict entry could satisfy.
+
+**H2 — the canvas template was never translated.** `globalActiveTripOnModeChange('deployed')` injects
+`canvas.innerHTML = AT_CANVAS_TEMPLATE`, but the shell's i18n walk runs at `DOMContentLoaded`
+(`index-shell` → `globalReapplyI18n`) — which is *before* the view injects anything. Nothing re-walked
+afterwards, so on a fresh load with `td_locale=es` the template's own `[data-i18n]` chrome (Wrap-hub
+cards, briefing labels) rendered in English until the user flipped the language switcher. The inject
+now asks the bridge for a re-walk through a single guarded `atReapplyI18n()` helper (which also
+replaced the inline copy the category-pill injector carried), so every model-block and shell include
+that lives in this template translates on first paint.
+
+### The hero chrome had no i18n hooks at all
+
+The Wrap hub — in the same template — was already `[data-i18n]`-hooked while the hero carried none, so
+an ES user read the overflow menu, the icon-only labels and the weather tag in English. Now hooked,
+with EN + ES copy in the canonical dict (`js/i18n-dict.mjs`):
+
+| Hook | Key |
+|---|---|
+| section aria-label | `at.hero.overview` |
+| ⋯ button aria-label | `at.hero.more.label` |
+| menu items | `at.more.share` · `at.more.socialShare` · `at.more.exportPdf` · `at.more.discard` |
+| weather cell aria-label + "Now" tag | `at.hero.wx.aria` · `at.hero.wx.now` |
+| moon indicator aria-label | `at.hero.moon.aria` |
+| tool cluster aria-label | `at.hero.tools.aria` |
+| collapsed-chips placeholder | `at.hero.chips.loading` |
+| title fallbacks (JS) | `at.hero.titleFallback` · `at.hero.activeSuffix` |
+| outbox pill | `at.outbox.pending` (existing key, previously unused by the template) |
+
+Menu labels sit in their own `<span data-i18n>` with the emoji outside it — the walker assigns
+`textContent`, so a hook on the button itself would have wiped 📤/📲/📄/🗑 (the same pattern the
+category pills and Wrap-hub cards use).
+
+### Dead code removed
+
+- **Phantom binding:** `data-bind="at-hero-moon"` sat on the moon container, but the hydrator reads
+  `#at-hero-moon` and writes the `.moon-label` bind — nothing ever resolved the container bind.
+- **A retire-later CSS family:** `.ha-telemetry-capsule .ha-wx .wx-desc { display:none }` plus its
+  `:hover`/`:focus-visible` reveal and a `@media (hover:none)` override promised a hover-revealed
+  weather summary that this view cannot render — no `.wx-desc` element exists anywhere in the AT
+  markup (grep: the only `wx-desc` hits in the view are `ov-wx-desc`, a different overview tile).
+  The persistent hi/lo line replaced it. `@keyframes fadeIn` existed only for that reveal, so it went
+  too. (The legacy `.at-trip-weather .wx-desc` family at `ActiveTripView.html:236` belongs to the
+  retired trip-card header — separate dead-CSS backlog, left alone.)
+- **Duplicated persistence read:** `atHydrateHeaderFromDraft` re-implemented
+  `localStorage.getItem(AT_DRAFT_KEY)` + `JSON.parse` inline; it now calls the module's own
+  `atReadRawTripDraft()` (the ungated reader it actually wanted).
+
+### Two stale assertions this pass had to fix, not satisfy
+
+Both `Group 4-C` assertions that pinned the dead reveal were **unfalsifiable**: they used
+`/\.ha-wx \.wx-desc \{[\s\S]*?white-space: nowrap;/` (and the `.wx-hilo .wx-lo` sibling) — a lazy
+`[\s\S]*?` with no closing-brace anchor, so the match ran past the rule into any later declaration
+and passed regardless of what the rule contained. They are now rule-scoped
+(`/\.ha-wx \{([\s\S]*?)\}/` + a declaration check), assert the real hi/lo contract, and add the guard
+that the retired reveal cannot come back. So the CSS-contract group fails on a *behavioural* change
+rather than on comment punctuation.
+
+### Verification
+
+```bash
+node src/views/ActiveTripView.tests.js   # 1795 passed · 0 failed (was 1756)
+npx eslint src/views/ActiveTripView.mjs src/views/ActiveTripView.tests.js js/i18n-dict.mjs
+node scripts/audit-i18n-dict-parse.mjs   # catalog size inside bound; mirror re-synced
+npm test                                 # failure set identical to the session baseline (16 files, all pre-existing)
+npm run audit:console|uikit|dashboard-ux|html-orphans|god-files|gas-style|test-coverage|widget-plugins
+npm run check:html-scripts && npm run check:mirror-pairs && npm run audit:localstorage-namespace
+node scripts/check-parse5-fragile.mjs    # single pre-existing RailMounts hit
+npx vite build                           # include pipeline still parses the edited HTML
+```
+
+New coverage: `Group 4-C7` (every hero hook exists; each menu emoji stays outside its translated span;
+all 13 keys exist in both locales with distinct copy) and `Group 4-C8` (the canvas injection asks the
+bridge to re-walk — verified non-vacuous by muting the helper and watching the group go red — the walk
+sees the hero in the DOM, leaving the view does not re-walk, and mounting without the bridge still
+works). `Group 4-C2` gained the Spanish "siguiente:" case plus a guard on the mis-prefixed key.
+
+### Left deliberately (recorded, not fixed here)
+
+- The hero's **status strings built in JS** are still English: `atHydrateChipsHint`
+  ("Hike · Solo · 12.4 km"), `atGearToolStatus` ("Review gear first", "n/m packed · k required"),
+  `atJournalStatusText` ("N entries · P%"), the day chip ("Day 2/3") and the trip-weather envelope
+  sentence. They are rendered per state, so each needs its own key + placeholder set — a deliberate
+  next slice rather than a half-done one.
+- `ActiveTripView.html` still carries the retired `.at-trip-card` / `.at-trip-weather` /
+  `.at-trip-wx-chip` families with no live markup, and 23.5 KB of CSS still lives inside
+  `ActiveTripFullWidget.mjs` (AGENTS.md §1.3).
+- Pre-existing reds, untouched: `audit:parse5-fragile` (`RailMounts.mjs` comment) and
+  `audit:window-namespace --gate-repo` (stale baselines from earlier passes); `audit:mockup-parity`
+  cannot find `proposal/active_trip_3phase_mockup.html` in this checkout.

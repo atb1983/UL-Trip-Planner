@@ -754,8 +754,22 @@ function atClearHeroTimerInterval() {
   }
 }
 
+// Ask the shell's i18n bridge to re-walk the document. The bridge's boot walk
+// (index-shell: DOMContentLoaded → globalReapplyI18n) runs BEFORE this view
+// injects its template, so without a re-walk the canvas's own [data-i18n] text
+// — Wrap-hub card names, briefing labels, the hero's aria labels — stays in
+// the language of the last full load until the user flips the switcher.
+// Best-effort: the bridge is absent in test sandboxes and pre-boot.
+function atReapplyI18n() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+      window.globalReapplyI18n();
+    }
+  } catch (_) { /* i18n bridge optional */ }
+}
+
 var AT_HERO_TEMPLATE = `
-<section class="at-hero" id="at-hero" aria-label="Trip overview">
+<section class="at-hero" id="at-hero" aria-label="Trip overview" data-i18n-aria-label="at.hero.overview">
   <!-- Cover photo banner: shown only when draft.photoUrl is a valid http(s)
        URL. Sits behind the hero content with a bottom scrim so text stays
        readable on any photo. -->
@@ -794,7 +808,7 @@ var AT_HERO_TEMPLATE = `
              outbox queue, hydrated by atHydrateOutboxPill. -->
          <div class="at-outbox-pill" id="at-outbox-pill" data-bind="at-outbox-pill" hidden>
            <span class="at-outbox-pill-ico" aria-hidden="true">⏳</span>
-           <span data-bind="at-outbox-pill-label">Pending upload</span>
+           <span data-bind="at-outbox-pill-label" data-i18n="at.outbox.pending">Pending upload</span>
          </div>
        </div>
        <!-- One-line description: shown when draft.desc / draft.description is set. -->
@@ -811,7 +825,7 @@ var AT_HERO_TEMPLATE = `
   <div class="ha-telemetry-capsule">
       <!-- Moon phase indicator: shown only during dark hours (sunset–sunrise).
            Displays a real moon-phase SVG glyph computed from LunarUtils. -->
-      <div class="ha-tel-moon" id="at-hero-moon" data-bind="at-hero-moon" style="display:none;" aria-label="Moon phase">
+      <div class="ha-tel-moon" id="at-hero-moon" style="display:none;" aria-label="Moon phase" data-i18n-aria-label="at.hero.moon.aria">
         <svg class="moon-svg" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true">
           <defs>
             <clipPath id="moon-clip"><circle cx="50" cy="50" r="48"/></clipPath>
@@ -825,10 +839,10 @@ var AT_HERO_TEMPLATE = `
            Line 1: current temperature (big).
            Line 2: daily hi/lo with canonical color grading. -->
       <div class="ha-tel-cell ha-tel-wx">
-        <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
+        <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria">
           <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
            <div class="wx-main">
-              <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag">Now</span> <span class="wx-temp-val">--°C</span></div>
+              <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag" data-i18n="at.hero.wx.now">Now</span> <span class="wx-temp-val">--°C</span></div>
              <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
     </div>
@@ -861,13 +875,16 @@ var AT_HERO_TEMPLATE = `
          applied inline by atHydrateOverview. -->
     ${AT_OV_SCORE_MARKUP}
     <div class="at-trip-more">
-      <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Trip options">⋯</button>
+      <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Trip options" data-i18n-aria-label="at.hero.more.label">⋯</button>
       <div class="at-trip-more-menu" id="at-trip-more-menu" role="menu">
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 Share</button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">📲 Social Share Card</button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 Export PDF</button>
+        <!-- Labels ride a nested [data-i18n] span so the walker's textContent
+             assignment never wipes the emoji (same pattern as the category
+             pills and the Wrap-hub cards). -->
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 <span data-i18n="at.more.share">Share</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">📲 <span data-i18n="at.more.socialShare">Social Share Card</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 <span data-i18n="at.more.exportPdf">Export PDF</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
-        <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">🗑 Discard Trip</button>
+        <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">🗑 <span data-i18n="at.more.discard">Discard Trip</span></button>
       </div>
     </div>
   </div>
@@ -883,7 +900,7 @@ var AT_HERO_TEMPLATE = `
   <!-- Compact hint shown when chips are collapsed (hover-reveal) -->
   <div class="ha-chips-hint" id="at-chips-hint" aria-hidden="true">
     <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
-    <span id="at-chips-hint-text">Loading…</span>
+    <span id="at-chips-hint-text" data-i18n="at.hero.chips.loading">Loading…</span>
   </div>
   <div class="ha-row2" id="at-hero-chips">
     <!-- User request: the hero shows FEWER pills — date + duration merge
@@ -1204,7 +1221,7 @@ var AT_HERO_TEMPLATE = `
          They stay outside the roadmap: opening a tool never advances a
          phase. Only the two compact buttons render — the cluster never
          needs the chip row's full width. -->
-    <div class="ha-tool-cluster" id="at-hero-tools" aria-label="Trip tools">
+    <div class="ha-tool-cluster" id="at-hero-tools" aria-label="Trip tools" data-i18n-aria-label="at.hero.tools.aria">
       <button type="button" class="trip-chip ha-tool-chip" id="sc-gear" aria-controls="at-side-gear-panel" aria-expanded="false" title="Open Gear Pack">
         <span class="trip-chip-ico" aria-hidden="true">🎒</span>
         <span class="ha-tool-name">Gear</span>
@@ -5743,9 +5760,7 @@ function atUpdateCanvasTools() {
     catContainer.innerHTML = pillsHtml;
     // Translate the freshly injected category labels (same walker the
     // locale toggle uses); skipped when the i18n bridge is unavailable.
-    if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
-      try { window.globalReapplyI18n(); } catch (_) { /* i18n bridge optional */ }
-    }
+    atReapplyI18n();
   }
 
   // Update the "All" pill counter and active state.
@@ -9267,6 +9282,9 @@ function globalActiveTripOnModeChange(mode) {
   const canvas = document.getElementById('shell-canvas');
   if (!canvas) return;
   canvas.innerHTML = AT_CANVAS_TEMPLATE;
+  // The template ships [data-i18n] chrome; translate it now that it is in the
+  // DOM (the bridge's boot walk ran before this injection).
+  atReapplyI18n();
 
   // Fresh-trip gear checklist baseline (user report: Gear Pack showed items
   // as already packed on a brand-new trip). The gear widgets treat the LIVE
@@ -9713,11 +9731,9 @@ function atTripEnvelopeChipText(draft) {
 
 function atHydrateHeaderFromDraft(canvas) {
   if (!canvas) return;
-  let draft = null;
-  try {
-    const raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
-    if (raw) draft = JSON.parse(raw);
-  } catch (_) {}
+  // Raw (ungated) read — the hero shows whatever the draft carries, so it uses
+  // the module's own reader instead of re-implementing localStorage access.
+  var draft = atReadRawTripDraft();
   // Cover photo banner: only render when draft.photoUrl is a validated
   // http(s) URL. The banner sits behind the hero content with a bottom
   // scrim so the title/chips stay readable on any photo.
@@ -9768,11 +9784,13 @@ function atHydrateHeaderFromDraft(canvas) {
       heroTitle = (toLoc && !nameHasDest) ? (tripName + ' → ' + toLoc) : tripName;
     } else if (draft.origin) {
       var fromLoc = atFormatLocation(draft.originName || draft.origin, '');
-      heroTitle = toLoc ? (fromLoc + ' → ' + toLoc) : (fromLoc + ' · Active Trip');
+      heroTitle = toLoc
+        ? (fromLoc + ' → ' + toLoc)
+        : (fromLoc + ' · ' + _atT('at.hero.activeSuffix', 'Active Trip'));
     } else {
-      heroTitle = 'Trip Active';
+      heroTitle = _atT('at.hero.titleFallback', 'Trip Active');
     }
-    titleEl.textContent = heroTitle || 'Trip Active';
+    titleEl.textContent = heroTitle || _atT('at.hero.titleFallback', 'Trip Active');
     // One-line description: shown beneath the title when draft.desc or
     // draft.description is set. Clamped to 2 lines via CSS.
     var descEl = canvas.querySelector('#at-hero-desc');
@@ -10118,7 +10136,10 @@ function atHydrateCurrentLoc(canvas, draft) {
   var nxt = (info.current.index + 1 < wps.length) ? wps[info.current.index + 1] : null;
   if (nextEl) {
     if (nxt && nxt.name) {
-      nextEl.textContent = _atT('hero.currentLoc.next', 'next: {name}').replace('{name}', String(nxt.name));
+      // Key must match the dict entry ('at.hero.currentLoc.next') — the bare
+      // 'hero.currentLoc.next' this used to pass missed the dict, so the
+      // Spanish line was unreachable and every locale read English.
+      nextEl.textContent = _atT('at.hero.currentLoc.next', 'next: {name}', { name: String(nxt.name) });
       nextEl.hidden = false;
     } else { nextEl.hidden = true; nextEl.textContent = ''; }
   }

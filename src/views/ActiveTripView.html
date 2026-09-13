@@ -5412,26 +5412,10 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
   }
-   .ha-telemetry-capsule .ha-wx .wx-desc {
-     display: none;
-  }
-  .ha-telemetry-capsule .ha-wx:hover .wx-desc,
-  .ha-telemetry-capsule .ha-wx:focus-visible .wx-desc {
-    display: block;
-    animation: fadeIn 0.2s ease;
-  }
-  /* Touch devices have no hover, so the hover-reveal weather summary was
-     invisible there — always show it (same pattern as the hero chip row). */
-  @media (hover: none) {
-    .ha-telemetry-capsule .ha-wx .wx-desc {
-      display: block;
-      animation: none;
-    }
-  }
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-2px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
+  /* The capsule's weather cell used to carry a hover-revealed one-line
+     summary (.wx-desc). The persistent hi/lo line below replaced it, so the
+     reveal rules — and the fadeIn keyframes only they used — are gone: no
+     .wx-desc element exists anywhere in this view's markup. */
   /* Hi/lo row — line 2 of the weather cell */
   .wx-hilo {
     display: flex;
@@ -5548,12 +5532,6 @@
     white-space: nowrap;
   }
 
-  .ha-wx .wx-desc {
-    font-size: 11px;
-    color: var(--text-secondary, #94a3b8);
-    margin-top: 3px;
-    white-space: nowrap;
-  }
   .ha-wx .wx-warn { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
   /* No adjacent title inside the overlay — neutralize the global badge's
      title-adjacent margin so it hugs the capsule corner cleanly. The

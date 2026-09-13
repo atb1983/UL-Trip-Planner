@@ -1146,10 +1146,26 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'weather icon is the mockup-sized 40px glyph');
   tester.assert(/\.ha-wx \.wx-temp \{[\s\S]*?font-size: 26px;/.test(cssSrc),
     'big temp line matches the mockup size');
-  tester.assert(/\.wx-hilo \.wx-lo \{[\s\S]*?font-size: 12px;/.test(cssSrc),
-    'low temp is the smaller sub-temp');
-  tester.assert(/\.ha-wx \.wx-desc \{[\s\S]*?white-space: nowrap;/.test(cssSrc),
-    'summary line stays on one line');
+  // Rule-scoped: the old form let `[\s\S]*?` run past the closing brace into a
+  // later rule, so it passed regardless of what these rules declared.
+  const hiloRule = /\.wx-hilo \{([\s\S]*?)\}/.exec(cssSrc);
+  const loRule = /\.wx-hilo \.wx-lo \{([\s\S]*?)\}/.exec(cssSrc);
+  const hiRule = /\.wx-hilo \.wx-hi \{([\s\S]*?)\}/.exec(cssSrc);
+  tester.assert(!!hiloRule && /display: flex;/.test(hiloRule[1]) && /font-size: 11px;/.test(hiloRule[1]),
+    'hi/lo row is a flex line sized as the weather cell sub-line');
+  tester.assert(!!hiRule && /font-weight: 700;/.test(hiRule[1]) && /--text-primary/.test(hiRule[1]),
+    'high temp is the emphasized value');
+  tester.assert(!!loRule && /font-weight: 400;/.test(loRule[1]) && /--text-secondary/.test(loRule[1]),
+    'low temp is the muted, lighter-weight sub-value');
+  // Retired feature, guarded both ways: the capsule's verbose one-line summary
+  // (.wx-desc) was replaced by the persistent hi/lo line, so no template
+  // reference (asserted above) and no hero rule may survive it. The legacy
+  // .at-trip-weather / .ov-hero-wx-desc families are other surfaces.
+  tester.assert(!/\.ha-wx[^{]*\.wx-desc/.test(cssSrc)
+    && !/\.ha-telemetry-capsule[^{]*\.wx-desc/.test(cssSrc),
+    'no capsule .wx-desc rules survive (the hover-reveal was retired)');
+  tester.assert(!/@keyframes fadeIn\b/.test(cssSrc),
+    'the fadeIn keyframes went with their only user (the retired reveal)');
   tester.assert(/\.ha-wx \.wx-warn \{[\s\S]*?display: flex;/.test(cssSrc),
     'warning chips render in a flex row');
   // User request: the CURRENT stepper step must be unmistakable — the
@@ -1231,10 +1247,10 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   tester.assert(/\.ha-telemetry-capsule \{[\s\S]*?display: grid;/.test(cssSrc)
     && /\.ha-tel-cell \{[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/.test(cssSrc),
     'telemetry capsule uses a 2-column grid with stacked cells');
-  tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-desc \{[\s\S]*?display: none;/.test(cssSrc)
-    && /\.ha-telemetry-capsule \.ha-wx:hover \.wx-desc[\s\S]*?display: block;/.test(cssSrc)
-    && /\.ha-telemetry-capsule \.ha-wx \.wx-warn \{[\s\S]*?display: inline-flex;/.test(cssSrc),
-    'telemetry row hides the verbose description but shows it on hover; hazard chips always visible');
+  tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-warn \{[\s\S]*?display: inline-flex;/.test(cssSrc),
+    'hazard chips are always visible in the telemetry row');
+  tester.assert(!/\.ha-wx:(hover|focus-visible)[^{]*\.wx-desc/.test(cssSrc),
+    'the retired hover-reveal stays retired (no hover rule can resurrect it)');
   tester.assert(/\.wx-hilo \{[\s\S]*?display: flex;/.test(cssSrc)
     && /\.wx-hi \{/.test(cssSrc) && /\.wx-lo \{/.test(cssSrc),
     'hi/lo row exists with individual color targets');
@@ -1722,6 +1738,29 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   // now lives in the hero footer, which atHydrateWrapHub hides entirely once
   // the trip is complete, so that state could never be seen).
   tester.assert(bandDone.hidden === true, 'band hidden once every waypoint is checked in');
+
+  // The "next: X" line resolves through the dict key the code passes. That key
+  // shipped as 'hero.currentLoc.next' while the dict entry is
+  // 'at.hero.currentLoc.next', so the lookup always missed and the Spanish
+  // branch was unreachable — every locale read the English fallback. Drive the
+  // band with the real locale setter to prove the Spanish line now renders.
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(mjsSrc.indexOf("_atT('hero.currentLoc.next'") === -1,
+    'the mis-prefixed key that made the Spanish branch dead is gone');
+  // The complete-trip case above left the check-in stub returning every
+  // waypoint; restore the mid-route pointer this case needs.
+  sw.WaypointCheckins.loadCheckins = function () { return [{ wpId: 'a', routeKey: 'r1', timestamp: 1 }]; };
+  w.localStorage.setItem('td_locale', 'es');
+  w.i18nDict = { 'at.hero.currentLoc.next': { en: 'next: {name}', es: 'siguiente: {name}' } };
+  const bandEs = makeBand();
+  const canvasEs = makeCanvas(bandEs);
+  w.atHydrateCurrentLoc(canvasEs, {
+    routeId: 'r1',
+    waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
+  });
+  tester.assertEq(canvasEs._binds['at-hero-current-loc-next'].textContent, 'siguiente: Camp',
+    'the Spanish next-leg line is reachable through the key the code passes');
+  w.localStorage.setItem('td_locale', 'en');
 });
 
 // ─── Group 4-C4: the location pill shares the footer's hint slot ──────────
@@ -1961,6 +2000,92 @@ tester.group('Group 4-C6 — the milestone column caps its width so the state li
   const ssRule = /\n  \.ha-ss \{([\s\S]*?)\}/.exec(cssSrc);
   tester.assert(!!ssRule && /overflow: hidden;/.test(ssRule[1]) && /text-overflow: ellipsis;/.test(ssRule[1]),
     '.ha-ss keeps the now-reachable ellipsis treatment');
+});
+
+// ─── Group 4-C7: the hero chrome is wired for translation ────────────────
+// The Wrap hub inside the same template was already [data-i18n]-hooked while
+// the hero itself carried none: an ES user read the overflow menu, the icon
+// button labels and the weather "Now" tag in English. Every one of those
+// strings now rides a hook, and every hook has copy in BOTH locales.
+
+tester.group('Group 4-C7 — the hero chrome is wired for translation', function () {
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const tplStart = mjsSrc.indexOf('`', mjsSrc.indexOf('var AT_HERO_TEMPLATE = `')) + 1;
+  const hero = mjsSrc.slice(tplStart, mjsSrc.indexOf('`;', tplStart));
+
+  const hooks = [
+    ['data-i18n-aria-label="at.hero.overview"', 'section aria-label'],
+    ['data-i18n-aria-label="at.hero.more.label"', 'overflow-menu button aria-label'],
+    ['data-i18n-aria-label="at.hero.wx.aria"', 'weather cell aria-label'],
+    ['data-i18n-aria-label="at.hero.moon.aria"', 'moon indicator aria-label'],
+    ['data-i18n-aria-label="at.hero.tools.aria"', 'tool cluster aria-label'],
+    ['data-i18n="at.hero.wx.now"', 'weather "Now" tag'],
+    ['data-i18n="at.outbox.pending"', 'outbox pill label'],
+    ['data-i18n="at.hero.chips.loading"', 'collapsed-chips placeholder'],
+    ['data-i18n="at.more.share"', 'Share item'],
+    ['data-i18n="at.more.socialShare"', 'Social Share Card item'],
+    ['data-i18n="at.more.exportPdf"', 'Export PDF item'],
+    ['data-i18n="at.more.discard"', 'Discard Trip item'],
+  ];
+  for (const hook of hooks) {
+    tester.assertContains(hero, hook[0], 'hero ' + hook[1] + ' carries its i18n hook');
+  }
+
+  // The walker assigns textContent, so a translated label must sit in its own
+  // span or it would wipe the item's emoji (category-pill pattern).
+  const emojiPairs = [['share', '📤'], ['social-share', '📲'], ['export-pdf', '📄'], ['discard', '🗑']];
+  for (const pair of emojiPairs) {
+    const re = new RegExp('data-at-action="' + pair[0] + '"[^<]*' + pair[1] + '\\s*<span data-i18n=');
+    tester.assert(re.test(hero), pair[0] + ' keeps its emoji outside the translated span');
+  }
+
+  // Both locales must carry every key — a hook with no ES entry is exactly the
+  // dead-seam class this pass fixed elsewhere.
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+  const keys = ['at.hero.overview', 'at.hero.more.label', 'at.hero.wx.aria', 'at.hero.wx.now',
+    'at.hero.moon.aria', 'at.hero.tools.aria', 'at.hero.chips.loading', 'at.hero.titleFallback',
+    'at.hero.activeSuffix', 'at.more.share', 'at.more.socialShare', 'at.more.exportPdf', 'at.more.discard'];
+  for (const key of keys) {
+    const values = [...dictSrc.matchAll(new RegExp("'" + key.replace(/\./g, '\\.') + "': '([^']*)'", 'g'))]
+      .map((m) => m[1]);
+    tester.assert(values.length >= 2 && values[0] !== values[1],
+      '`' + key + '` exists in both locales with distinct copy (found ' + values.length
+        + ': ' + JSON.stringify(values[0]) + ' / ' + JSON.stringify(values[1]) + ')');
+  }
+});
+
+// ─── Group 4-C8: injecting the canvas asks the i18n bridge to re-walk ────
+// The bridge's boot walk (index-shell: DOMContentLoaded → globalReapplyI18n)
+// runs BEFORE this view injects AT_CANVAS_TEMPLATE, so without a re-walk the
+// template's [data-i18n] chrome — Wrap-hub cards, briefing labels, the hero's
+// own hooks — keeps the previous locale until the user flips the switcher.
+
+tester.group('Group 4-C8 — injecting the canvas template re-walks i18n', function () {
+  const sw = makeDefaultSandboxWindow();
+  const seen = [];
+  sw.globalReapplyI18n = function () {
+    const canvas = sw.__canvasRef && sw.__canvasRef();
+    seen.push(!!(canvas && typeof canvas.innerHTML === 'string'
+      && canvas.innerHTML.indexOf('id="at-hero"') !== -1));
+  };
+  const sandbox = runOrchestratorInSandbox(sw);
+  sw.__canvasRef = function () { return sandbox.document.getElementById('shell-canvas'); };
+
+  sandbox.window.globalActiveTripOnModeChange('deployed');
+  tester.assert(seen.length >= 1, 'entering the Active Trip asks the i18n bridge to re-walk');
+  tester.assert(seen.length > 0 && seen[seen.length - 1] === true,
+    'the re-walk runs AFTER the template is in the DOM (the walker sees the hero markup)');
+
+  // A non-deployed mode clears the canvas; there is nothing new to translate.
+  sandbox.window.globalActiveTripOnModeChange('dashboard');
+  tester.assertEq(seen.length, 1, 'leaving the Active Trip does not re-walk i18n');
+
+  // The bridge is optional: a sandbox without it must still mount the canvas.
+  const sandbox2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sandbox2.window.globalActiveTripOnModeChange('deployed');
+  const canvas2 = sandbox2.document.getElementById('shell-canvas');
+  tester.assertContains(canvas2.innerHTML, 'id="at-hero"',
+    'mount without the i18n bridge still injects the hero (re-walk is best-effort)');
 });
 
 // ─── Group 4-C3: the trip route is resolved by ONE shared rule ────────────
