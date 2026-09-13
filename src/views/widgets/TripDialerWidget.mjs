@@ -1737,31 +1737,43 @@ var DASH_SUGGESTION_CAP = 4;
 // check-ins, the rules below render NOTHING rather than inventing progress.
 var PACE_BEHIND_MINUTES = 30;
 
-// The route's waypoints — same resolution order as WaypointCheckInWidget
-// (an explicit list wins, then draft.route.waypoints, then draft.waypoints).
+// The route's waypoints — the SAME resolution rule the check-in widget and
+// the AT hero band use (shared owner: RouteUiHelpers.readActiveRouteWaypoints,
+// so a trip created from a saved route is not read as route-less).
 function readTrailWaypoints(draft) {
   try {
-    if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.readActiveRouteWaypoints === 'function') {
+      return window.RouteUiHelpers.readActiveRouteWaypoints(draft) || [];
+    }
+  } catch (_) {}
+  try {
     if (draft && draft.route && Array.isArray(draft.route.waypoints)) return draft.route.waypoints;
+    if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
   } catch (_) {}
   return [];
 }
 
-function readTrailCheckins() {
+// Check-ins are route-scoped; read the bucket the trip actually writes.
+function readTrailCheckins(draft) {
   try {
     if (typeof window !== 'undefined' && window.WaypointCheckins &&
         typeof window.WaypointCheckins.loadCheckins === 'function') {
-      return window.WaypointCheckins.loadCheckins(window.localStorage, 'default') || [];
+      var key = (typeof window.RouteUiHelpers !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.activeRouteKey === 'function')
+        ? window.RouteUiHelpers.activeRouteKey(draft)
+        : ((draft && draft.routeId) ? String(draft.routeId) : 'default');
+      return window.WaypointCheckins.loadCheckins(window.localStorage, key) || [];
     }
   } catch (_) {}
   return [];
 }
 
-function readTrailPace() {
+function readTrailPace(draft) {
   try {
     if (typeof window !== 'undefined' && window.PaceEngine &&
         typeof window.PaceEngine.checkInPace === 'function') {
-      var res = window.PaceEngine.checkInPace(readTrailCheckins(), {});
+      var res = window.PaceEngine.checkInPace(readTrailCheckins(draft), {});
       if (res && res.ok) return res;
     }
   } catch (_) {}
@@ -2841,7 +2853,7 @@ function mountTripDialerWidget(slotEl, props) {
     // above packing/logistics but below the physical hazards. Needs two located
     // check-ins, so a trip with no GPS check-ins renders nothing.
     if (!isSuggestionDismissed('behind_pace')) {
-      var trailPace = readTrailPace();
+      var trailPace = readTrailPace(draft);
       if (trailPace && typeof trailPace.minutesAhead === 'number' &&
           trailPace.minutesAhead <= -PACE_BEHIND_MINUTES) {
         sugs.push({
@@ -2861,7 +2873,7 @@ function mountTripDialerWidget(slotEl, props) {
     if (!isSuggestionDismissed('waypoint_checkin')) {
       var trailWps = readTrailWaypoints(draft);
       if (trailWps.length > 0) {
-        var trailCheckins = readTrailCheckins();
+        var trailCheckins = readTrailCheckins(draft);
         var loggedWp = {};
         var loggedCount = 0;
         for (var wi = 0; wi < trailCheckins.length; wi++) {

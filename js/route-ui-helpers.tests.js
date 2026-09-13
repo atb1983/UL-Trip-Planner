@@ -44,6 +44,8 @@ function loadHelpers(overrides) {
     globalT: overrides.globalT || null,
     globalShowToast: overrides.globalShowToast || null,
     Units: overrides.Units || null,
+    localStorage: overrides.localStorage || null,
+    SavedRoutesPanel: overrides.SavedRoutesPanel || null,
   };
   const sandbox = {
     window: win,
@@ -58,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, readActiveRouteWaypoints, readSavedRoutes, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -214,6 +216,59 @@ async function runTests() {
       'bridge exposes the vocabulary maps');
     t.assert(typeof b.ascentFromCoords === 'function' && b.ascentFromCoords([[0, 0, 0], [0, 0, 50]]) === 50,
       'bridge exposes ascentFromCoords');
+    t.assert(typeof b.readActiveRouteWaypoints === 'function' && typeof b.activeRouteKey === 'function',
+      'bridge exposes the active-route resolver + route key (classic consumers: ActiveTripView)');
+  });
+
+  await tester.group('readActiveRouteWaypoints — one owner for the trip route rule', (t) => {
+    const route = {
+      id: 'r1', name: 'Ridge Loop',
+      waypoints: [{ name: 'Trailhead' }, { name: 'Saddle' }],
+    };
+    const panel = { getRoutes: () => [route] };
+
+    // (a) An explicit list (props.waypoints) wins over everything.
+    const h = loadHelpers().exports;
+    const explicit = [{ name: 'Props' }];
+    t.assert(h.readActiveRouteWaypoints({ route: { waypoints: [{ name: 'Inline' }] } }, explicit) === explicit,
+      'explicit props.waypoints list wins');
+
+    // (b) A trip that persisted inline geometry reads it directly.
+    t.assert(h.readActiveRouteWaypoints({ route: { waypoints: [{ name: 'Inline' }] } })[0].name === 'Inline',
+      'draft.route.waypoints is used when present');
+    t.assert(h.readActiveRouteWaypoints({ waypoints: [{ name: 'Flat' }] })[0].name === 'Flat',
+      'the flat draft.waypoints shape is used when present');
+
+    // (c) THE REGRESSION: a trip created from a saved route persists only the
+    // id, so the waypoints must come from the saved-route store.
+    const resolved = loadHelpers({ SavedRoutesPanel: panel }).exports
+      .readActiveRouteWaypoints({ routeId: 'r1', routeName: 'Ridge Loop' });
+    t.assert(resolved.length === 2 && resolved[0].name === 'Trailhead',
+      'routeId-only draft resolves through the SavedRoutesPanel store (got ' + resolved.length + ')');
+
+    const viaPanel = loadHelpers({ SavedRoutesPanel: panel }).exports
+      .readActiveRouteWaypoints({ routeId: 'r1' });
+    t.assert(viaPanel.length === 2, 'the panel bridge is read from window.SavedRoutesPanel');
+
+    const viaStore = loadHelpers({
+      localStorage: { getItem: (k) => (k === 'td_saved_routes' ? JSON.stringify([route]) : null) },
+    }).exports.readActiveRouteWaypoints({ routeId: 'r1' });
+    t.assert(viaStore.length === 2, 'the td_saved_routes key is the fallback when the panel is absent');
+
+    // (d) Honest empty states — never fabricates a route.
+    t.assert(h.readActiveRouteWaypoints(null).length === 0, 'no draft → []');
+    t.assert(h.readActiveRouteWaypoints('garbage').length === 0, 'malformed draft → []');
+    t.assert(h.readActiveRouteWaypoints({ routeId: 'nope' }).length === 0, 'unknown routeId → []');
+    t.assert(h.readActiveRouteWaypoints({ routeId: 'r1', route: { waypoints: [] }, waypoints: [] }).length === 0,
+      'explicitly empty geometry with no matching store → []');
+    t.assert(loadHelpers({ localStorage: { getItem: () => '{not json' } }).exports
+      .readActiveRouteWaypoints({ routeId: 'r1' }).length === 0, 'malformed saved-routes JSON → []');
+
+    // (e) The route-scoped check-in bucket every writer/reader must agree on.
+    t.assert(h.activeRouteKey({ routeId: 'r1' }) === 'r1', 'activeRouteKey → the routeId as a string');
+    t.assert(h.activeRouteKey({ routeId: 42 }) === '42', 'activeRouteKey stringifies a numeric id');
+    t.assert(h.activeRouteKey({}) === 'default', 'no route → the default bucket');
+    t.assert(h.activeRouteKey(null) === 'default', 'null draft → the default bucket');
   });
 
   await tester.group('file parses cleanly', (t) => {

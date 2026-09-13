@@ -1752,7 +1752,12 @@ function mountActiveTripFull(slotEl, props) {
     : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
 
   // ── Active-leg companion: check-in progress + next waypoint ────────
-  var _routeKey = (draft && draft.routeId) ? String(draft.routeId) : 'default';
+  // Route-scoped bucket: the shared rule (RouteUiHelpers) so the AT hero band
+  // and the check-in widget read the same key this panel writes.
+  var _routeKey = (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.activeRouteKey === 'function')
+    ? window.RouteUiHelpers.activeRouteKey(draft)
+    : ((draft && draft.routeId) ? String(draft.routeId) : 'default');
   var _wpCheckins = [];
   if (typeof window !== 'undefined' && window.WaypointCheckins && window.localStorage) {
     try { _wpCheckins = window.WaypointCheckins.loadCheckins(window.localStorage, _routeKey); } catch (_) {}
@@ -2564,7 +2569,14 @@ function mountActiveTripFull(slotEl, props) {
       checkinBtn.addEventListener('click', function () {
         var wpIdx = parseInt(checkinBtn.getAttribute('data-atf-wp-idx'), 10);
         if (isNaN(wpIdx) || wpIdx < 0 || wpIdx >= routeWps.length) return;
-        var wpId = (_routeKey ? _routeKey + '-' : '') + wpIdx;
+        // Canonical id (WaypointCheckins.waypointId: the waypoint's own id, else
+        // 'wp-<index>') — the same id the check-in widget and the AT hero band
+        // use, so a check-in here advances them instead of only this panel.
+        // The legacy '<routeKey>-<index>' form stays readable on the way in.
+        var wpId = (typeof window !== 'undefined' && window.WaypointCheckins
+            && typeof window.WaypointCheckins.waypointId === 'function')
+          ? window.WaypointCheckins.waypointId(routeWps[wpIdx], wpIdx)
+          : 'wp-' + wpIdx;
         var now = Date.now();
         var wp = routeWps[wpIdx];
         var rec = { wpId: wpId, routeKey: _routeKey, timestamp: now };
