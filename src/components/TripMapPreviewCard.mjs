@@ -84,7 +84,24 @@
     return '';
   }
 
+  // Straight-line length (km, 1 dp) of a point chain — the trip's own
+  // un-routed preview. Measured with the SAME shared haversine the designer's
+  // distance strip uses (window.RouteUiHelpers is loaded before any refresh
+  // runs, exactly like computeRouteStats below), so the two surfaces cannot
+  // report different totals for the same points. No bridge → no distance
+  // figure rather than a second, drifting formula.
+  function straightLineKm(pts) {
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    if (!RU || typeof RU.haversineKm !== 'function') return '';
+    var total = 0;
+    for (var i = 1; i < pts.length; i++) {
+      total += RU.haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+    }
+    return (Math.round(total * 10) / 10).toFixed(1);
+  }
+
   /** Distance in the user's unit system (km/m or mi/ft), matching the panels. */
+
   function formatDistanceKm(km) {
     if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
       try { return window.Units.formatDistance(km, { inKm: true }); } catch (_) { /* fall through */ }
@@ -215,6 +232,30 @@
     var routePts = route && Array.isArray(route.waypoints) && route.waypoints.length >= 2
       ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
       : [];
+    // No saved route, but the trip has its own points (origin + stops +
+    // destination picked in the designer): draw THAT chain (user request). The
+    // chain comes from the shared resolver, so this preview can never plot a
+    // route the distance strip didn't measure. It is a straight line between
+    // the picked points — the designer knows no road geometry for a manual
+    // trip — so the card labels it as such rather than implying a routed
+    // track; `route` stays null so every route-only branch below still knows
+    // no saved route was applied.
+    var chainFromTrip = false;
+    if (routePts.length < 2) {
+      var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+      var statePts = [];
+      if (RU && typeof RU.orderedTripPoints === 'function') {
+        try { statePts = RU.orderedTripPoints(state) || []; } catch (_) { statePts = []; }
+      }
+      statePts = statePts.filter(function (p) {
+        return p && typeof p.lat === 'number' && typeof p.lon === 'number';
+      });
+      if (statePts.length >= 2) { routePts = statePts; chainFromTrip = true; }
+    }
+    // What initRouteMap draws from: the applied route, else the trip's own
+    // chain (a straight line between the picked points, which is all the
+    // designer knows for a manual trip).
+    var chainRoute = route && routePts.length >= 2 ? route : (chainFromTrip ? { waypoints: routePts } : null);
     // Tap-to-open affordance (user request — no ⛶ button): the whole map
     // surface becomes keyboard-focusable + labelled only when a route with
     // real coordinates is applied (opens the read-only MapPanel drill-in).
@@ -225,7 +266,7 @@
     // at the preview coordinates (user request). initRouteMap nulls
     // _leafletMap when a route replaces the origin map, so the flag can
     // never stay stale behind a real route.
-    var tappable = !!(route && routePts.length >= 2) || !!(mapArea && mapArea._leafletMap);
+    var tappable = routePts.length >= 2 || !!(mapArea && mapArea._leafletMap);
     if (mapArea) {
       mapArea.setAttribute('data-tappable', tappable ? 'true' : 'false');
       if (tappable) {
@@ -242,8 +283,8 @@
     // start/end markers via initRouteMap); the SVG layer below is only the
     // no-tiles / no-coords fallback. Teardown for the no-route case happens
     // inside the same helper (route null → host hidden, map removed).
-    var liveMap = initRouteMap(rootEl, route);
-    if (route && routePts.length >= 2) {
+    var liveMap = initRouteMap(rootEl, chainRoute);
+    if (routePts.length >= 2) {
       if (liveMap) {
         // Real map showing — hide the SVG fallback layer (the map's own
         // 📍/🏁 markers carry the start/end role). The decorative pin is
@@ -278,12 +319,23 @@
         if (routeEnd && endXY) { routeEnd.setAttribute('cx', endXY.x); routeEnd.setAttribute('cy', endXY.y); }
         if (routeSvg) routeSvg.hidden = false;
       }
-      var stops = Math.max(0, route.waypoints.length - 2);
-      var routeName = String(route.name || 'Route');
-      if (pill) pill.textContent = '🗺️ ' + (routeName.length > 16 ? routeName.substring(0, 15) + '…' : routeName);
+      var stops = Math.max(0, routePts.length - 2);
+      // The trip's OWN chain has no name and no routed distance — say what it
+      // is (the straight line between the picked points, same figure the
+      // distance strip reports) instead of borrowing route copy.
+      var routeName = chainFromTrip
+        ? resolveText('designer.canvas.map.tripChain', 'Your trip')
+        : String(route.name || 'Route');
+      var chainKm = chainFromTrip
+        ? straightLineKm(routePts)
+        : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0');
+      if (pill) pill.textContent = (chainFromTrip ? '📍 ' : '🗺️ ')
+        + (routeName.length > 16 ? routeName.substring(0, 15) + '…' : routeName);
       if (pin) pin.style.display = 'none';
-      if (coords) coords.textContent = stops + ' stops · ' + ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0') + ' km';
-      if (hint) hint.textContent = routeName;
+      if (coords) coords.textContent = stops + ' stops' + (chainKm ? ' · ' + chainKm + ' km' : '');
+      if (hint) hint.textContent = chainFromTrip
+        ? resolveText('designer.canvas.map.tripChainHint', 'Straight line between your trip\u2019s points')
+        : routeName;
     } else {
       if (routeSvg) routeSvg.hidden = true;
       if (state.origin) {
@@ -303,7 +355,7 @@
     // route is applied, so the placeholder explains what the map will show
     // (route, pins) instead of looking broken.
     var empty = mapCard.querySelector('#td-canvas-map-empty');
-    if (empty) empty.hidden = !!(!!state.origin || (route && routePts.length >= 2));
+    if (empty) empty.hidden = !!(!!state.origin || routePts.length >= 2);
   }
 
   /** Fill the card's saved-route details strip (identity + stats). */

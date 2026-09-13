@@ -594,3 +594,39 @@ A third divergence sat in `ActiveTripFullWidget`: its Route-tab check-in wrote `
 - **`ActiveTripFullWidget._getRoute()` only resolves a *saved* route.** A trip whose route was drawn in the designer but never saved has inline geometry the hero band and the check-in widget now show, while that panel's Route tab still says "Route has no drawn coordinates yet". Left as-is deliberately (the tab is about the applied route, and changing it also changes the badge distance), but it is the last known divergence in this family.
 - **Two route assemblers remain.** `atResolveRouteWaypoints` (the draft's route, used for check-ins/"where am I") and `globalGetActiveTripRoute` (the draft's route *or* a synthesized origin→stops→destination itinerary, used by the map and the Trip Route widget) answer different questions on purpose; nothing states that in one place. A short contract note, or merging them with an explicit `{ synthesize: boolean }`, would stop the next reader from picking the wrong one.
 - **`GearOptimizerPanel` / other panels still parse `td_saved_routes` directly.** They are read-only consumers of a shape nothing validates (see v6).
+
+## 19. Findings (v8) — the distance strip counted stops the map preview did not draw
+
+User report: *"the map preview should show route if it's possible when providing the start/destination and waypoints from the trip designer"* — and, on the same strip: *"does it take into account waypoints? I have a starting point, a destination and a waypoint in between."*
+
+### v8-a (High) — a saved route's named middle stop was measured but never plotted
+
+Applying a saved route wrote only the origin/destination coordinates into the designer state, so a stop was in the chain only when its name doubled as a `lat, lon` label. The straight-line strip therefore reported the direct line (270 km with no per-leg breakdown for a 3-point route that is really 220 + 141), and the map preview had nothing to draw.
+
+**Fix:** the saved-route apply path writes each stop's numeric slot coords (`destination-<n>Lat/Lon`) alongside its name, and the stop-removal renumbering moves them with the names.
+
+### v8-b (Medium) — two collectors decided what "the trip's points" are
+
+The strip collected its own points (`_tdDistPointCoords`, walking origin → `destinations` → destination) and the preview card collected its own (`route.waypoints`, falling back to the origin pin). Two implementations of one rule is how v8-a stayed invisible on one surface.
+
+**Fix:** `RouteUiHelpers.orderedTripPoints(state)` is now the ONE owner of the chain — origin → intermediate stops (in trip order) → destination, read from the picker's coordinate fields with an object entry and a raw `lat, lon` label as fallbacks, skipping any point whose coordinates are unknown. The strip imports it; the card reads it from the bridge. `_tdDistPointCoords` and the strip's local fallback are deleted, so no second collector survives.
+
+### v8-c (Medium) — the preview card could not show a trip that has no saved route
+
+With no applied route the card fell back to an origin pin even when the trip had start + waypoints + destination.
+
+**Fix:** with no coordinate route the card draws the trip's own chain through the shared resolver — a real Leaflet polyline when tiled, the SVG layer otherwise. It is a *straight line between the picked points* (the designer knows no road geometry for a manual trip) and says so: the pill reads `📍 Your trip`, the coords read `N stops · X km` using the SAME shared haversine the strip measures with, and the hint reads "Straight line between your trip's points". An applied saved route still wins and is untouched. The Active Trip card now forwards the whole draft instead of only `{ origin }`, so a route-less trip shows its chain there too.
+
+### Coverage added
+
+- `route-ui-helpers.tests.js` — the chain's shape handling as a unit: the designer's slot keys, object stops, numeric-string coords (accepted, never a silent drop), empty strings (not coerced to 0), `originObj`, a `lat, lon` label, coordinate-less points skipped, and the null/empty/non-object cases.
+- `TripMapPreviewCard.tests.js` — the trip chain renders end to end: pill/coords/hint copy, stops count, the shared-haversine total, tappable + empty-state flags, a single known point falling back to the origin pin, and an applied route short-circuiting the resolver.
+- `ActiveTripView.tests.js` — the card receives the whole draft (not only the origin) with and without a routeId.
+- `TripDesignerView.tests.js` — the applied-route ascent assertion now tolerates the locale's thousands separator, because importing the shared helper into the designer's ESM graph made the sandbox render through the production `fmtRouteElev` (grouped) instead of the old ungrouped test-only fallback.
+
+**Verify with:** `node js/route-ui-helpers.tests.js`, `node src/components/TripMapPreviewCard.tests.js`, `node src/views/TripDesignerView.tests.js`, `node src/views/ActiveTripView.tests.js`.
+
+### Still open (v8)
+
+- **Three route assemblers now read the same draft fields.** `orderedTripPoints` (chain for the strip + preview), `globalGetActiveTripRoute` (map/route widget, with home-coords and geocoding fallbacks) and `atResolveRouteWaypoints` (check-ins). They agree on the slot/object shapes but not on the fallbacks; the v7 note still stands — this family wants one resolver with explicit options.
+- **`audit:window-namespace:gate-repo` is red on `polishing` (9 findings, pre-existing).** None are from v8; they are test-sandbox stub symbols and earlier-pass globals (`ActiveTripView`'s `at*` helpers, `environment.mjs`'s `__tdTripEnvelope*`, the TD/Celestial/ATF/Timer/TripDialer test stubs). Closing it needs a per-symbol decision (documented bridge vs. re-baseline), not a blanket `--update-repo`.

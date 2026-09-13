@@ -10151,7 +10151,10 @@ async function runTests() {
       && applied.querySelector('#td-route-meta').textContent.indexOf('1h 30m') !== -1
       && applied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
       && applied.querySelector('#td-route-detail-stops').textContent === '2 stops'
-      && applied.querySelector('#td-route-detail-ascent').textContent === '1240 m',
+      // Ascent goes through the SHARED RouteUiHelpers.fmtRouteElev (the module
+      // the page loads at boot), which groups thousands — so assert the VALUE,
+      // not the ICU grouping style ('1,240 m' vs '1240 m' is the locale's call).
+      && /^1,?240 m$/.test(applied.querySelector('#td-route-detail-ascent').textContent),
       'apply: applied chip is filled — name · meta (dist · dur) · activity · stops · ascent (no repeated path)');
     t.assert(details && details.hidden === false
       && details.querySelector('#td-route-details-name') && details.querySelector('#td-route-details-name').textContent === 'Sierra Grand Loop',

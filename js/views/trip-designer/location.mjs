@@ -2,6 +2,11 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+// The trip's point chain in route order — the ONE owner (js/route-ui-helpers.mjs)
+// shared with the Trip Map Preview card, so the distance strip and the preview
+// can never disagree about which points the trip has.
+import { orderedTripPoints } from '../../route-ui-helpers.mjs';
+
 globalThis.tdLooksLikeCoords = function tdLooksLikeCoords(str) {
   if (!str) return false;
   return /^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(String(str).trim());
@@ -281,36 +286,6 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
   }
 };
 
-// Resolve coordinates for one trip location key ('origin', 'destination',
-// or 'destination-N'): stored numeric keyed coords, an object entry with
-// lat/lon, then a raw "lat, lon" string parse — or null when unknown.
-globalThis._tdDistPointCoords = function _tdDistPointCoords(state, key) {
-  if (!state) return null;
-  if (key === 'origin') return tdResolveOriginCoords(state);
-  var lat = state[key + 'Lat'];
-  var lon = state[key + 'Lon'];
-  if (typeof lat === 'number' && typeof lon === 'number') return { lat: lat, lon: lon };
-  var m = /^destination-(\d+)$/.exec(key);
-  if (m) {
-    var idx = parseInt(m[1], 10) - 1;
-    var entry = (state.destinations && state.destinations[idx]);
-    if (entry && typeof entry === 'object' && entry !== null
-        && isFinite(Number(entry.lat)) && isFinite(Number(entry.lon))) {
-      return { lat: Number(entry.lat), lon: Number(entry.lon) };
-    }
-  }
-  var val = key === 'destination' ? state.destination : ((state.destinations && state.destinations[idx]) || '');
-  if (typeof val === 'string' && val.length) {
-    var cm = val.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
-    if (cm) {
-      var la = parseFloat(cm[1]);
-      var lo = parseFloat(cm[2]);
-      if (isFinite(la) && isFinite(lo)) return { lat: la, lon: lo };
-    }
-  }
-  return null;
-};
-
 // Compact km formatting: one decimal below 10 km, whole km from there on.
 globalThis._tdDistFmt = function _tdDistFmt(km) {
   if (typeof km !== 'number' || !isFinite(km) || km < 0) return '';
@@ -331,17 +306,11 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var legsEl = canvasEl.querySelector('[data-bind="td-route-dist-legs"]');
   if (!totalEl) { strip.hidden = true; return; }
 
-  // Route-ordered points with known coordinates.
-  var pts = [];
-  var originC = _tdDistPointCoords(state, 'origin');
-  if (originC) pts.push({ lat: originC.lat, lon: originC.lon });
-  var extras = state.destinations || [];
-  for (var ei = 0; ei < extras.length; ei++) {
-    var sc = _tdDistPointCoords(state, 'destination-' + (ei + 1));
-    if (sc) pts.push({ lat: sc.lat, lon: sc.lon });
-  }
-  var destC = _tdDistPointCoords(state, 'destination');
-  if (destC) pts.push({ lat: destC.lat, lon: destC.lon });
+  // Route-ordered points with known coordinates — from the SHARED resolver
+  // (RouteUiHelpers.orderedTripPoints) so this strip and the Trip Map Preview
+  // card measure and draw the same chain. It is a static import, so there is
+  // no "bridge absent" fallback to keep in sync.
+  var pts = orderedTripPoints(state);
 
   if (pts.length < 2) { strip.hidden = true; return; }
 

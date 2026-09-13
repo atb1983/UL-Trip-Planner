@@ -287,6 +287,80 @@ tester.group('refresh — live origin-preview map stays tappable (no route)', (t
     'without a live origin map the surface is not tappable');
 });
 
+tester.group('refresh — the trip\u2019s own points draw a chain (no saved route)', (t) => {
+  // User request: with no saved route applied, the preview must still show the
+  // trip's own points (origin -> intermediate stops -> destination) as a chain.
+  // Those points come from the ONE shared resolver the designer's distance
+  // strip measures with (RouteUiHelpers.orderedTripPoints), so this preview can
+  // never draw a chain that strip did not measure.
+  const calls = [];
+  const { win } = runModule({
+    RouteUiHelpers: {
+      orderedTripPoints: (state) => {
+        calls.push(state);
+        return [
+          { lat: 40.0, lon: -3.0, name: 'Home', kind: 'origin' },
+          { lat: 40.5, lon: -3.5, name: 'Mid', kind: 'stop' },
+          { lat: 41.0, lon: -4.0, name: 'End', kind: 'destination' },
+        ];
+      },
+      haversineKm: () => 41.2,
+    },
+  });
+  const { canvas, bySel, mapCont } = buildCardTree();
+  const state = { origin: 'Home', destinations: ['Mid'], destination: 'End' };
+  win.TripMapPreviewCard.refresh(canvas, state, null);
+
+  t.assert(calls.length === 1 && calls[0] === state,
+    'the chain comes from the shared RouteUiHelpers.orderedTripPoints resolver (one owner)');
+  t.assert(bySel['#td-canvas-map-route'].hidden === false,
+    'chain drawn through the SVG fallback layer (no tiles)');
+  t.assert(/^M[\s\S]*L/.test(bySel['#td-canvas-map-route-line'].getAttribute('d') || ''),
+    'polyline built from the trip points');
+  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '\uD83D\uDCCD Your trip',
+    'pill names the trip instead of borrowing a saved route name');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '1 stops \u00B7 82.4 km',
+    'stops = points - 2 and the km total comes from the shared haversine');
+  t.assert(bySel['[data-bind="canvas-map-hint"]'].textContent === 'Straight line between your trip\u2019s points',
+    'hint says it is a straight line, not a routed track');
+  t.assert(bySel['#td-canvas-map-empty'].hidden === true, 'empty state hidden');
+  t.assert(mapCont.getAttribute('data-tappable') === 'true',
+    'chain preview stays tappable (opens the full map)');
+  t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'none',
+    'decorative pin never overlaps the chain');
+
+  // One known point only -> no chain; the origin pin mode is kept.
+  const { win: win2 } = runModule({
+    RouteUiHelpers: { orderedTripPoints: () => [{ lat: 40, lon: -3 }], haversineKm: () => 1 },
+  });
+  const { canvas: c2, bySel: b2, mapCont: m2 } = buildCardTree();
+  win2.TripMapPreviewCard.refresh(c2, { origin: 'Home' }, null);
+  t.assert(b2['#td-canvas-map-route'].hidden === true,
+    'a single known point draws no chain');
+  t.assert(b2['[data-bind="canvas-map-pill"]'].textContent === '\uD83D\uDCCD Home',
+    'origin pin mode kept when the chain is too short to draw');
+  t.assert(m2.getAttribute('data-tappable') === 'false',
+    'single point -> map surface not tappable');
+
+  // An applied saved route still wins over the trip's own chain.
+  const routeCalls = [];
+  const { win: win3 } = runModule({
+    RouteUiHelpers: {
+      orderedTripPoints: () => { routeCalls.push(1); return []; },
+      haversineKm: () => 1,
+    },
+  });
+  const { canvas: c3, bySel: b3 } = buildCardTree();
+  win3.TripMapPreviewCard.refresh(c3, { origin: 'Home', destinations: ['Mid'] }, {
+    name: 'Sierra Loop', distance: 12.5,
+    waypoints: [{ name: 'A', lat: 40.1, lon: -3.1 }, { name: 'B', lat: 40.2, lon: -3.0 }],
+  });
+  t.assert(routeCalls.length === 0,
+    'an applied route short-circuits the trip chain (resolver not consulted)');
+  t.assert(b3['[data-bind="canvas-map-coords"]'].textContent === '0 stops \u00B7 12.5 km',
+    'saved-route distance still comes from the route itself');
+});
+
 tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   const { win } = runModule();
   const { canvas, bySel } = buildCardTree();

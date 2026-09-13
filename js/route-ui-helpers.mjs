@@ -330,6 +330,72 @@ export function pointTypeIcon(wp) {
 
 }
 
+// ── The trip's own point chain ──────────────────────────────────────────
+//
+// The trip's points in ROUTE ORDER — origin → intermediate stops →
+// destination — read from the coordinate fields the location picker writes
+// on the designer/trip state (originLat/Lon, destinationLat/Lon,
+// destination-<n>Lat/Lon), with an object entry and a raw "lat, lon" label
+// as fallbacks. Points without coordinates are skipped, never guessed.
+//
+// ONE owner for the chain (user report 2026-09): the designer's straight-line
+// distance strip and the Trip Map Preview card both read it, so the preview
+// can never plot a route the strip didn't measure — they used to collect
+// their points separately, which is how a named intermediate waypoint ended
+// up counted in one surface and ignored in the other.
+//
+// `state` is the designer/trip form state (the shape persisted to
+// td_shell_designer_draft). Returns [] when there is nothing to plot.
+export function orderedTripPoints(state) {
+  var st = (state && typeof state === 'object') ? state : null;
+  if (!st) return [];
+  var out = [];
+
+  // Coordinates are numbers in the app, but a draft can carry a numeric
+  // string (older picker writes, imported state) — accept it rather than
+  // silently dropping the point. '' is not 0.
+  function num(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v === 'string' && v.trim() !== '') {
+      var n = Number(v);
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+  function point(lat, lon) {
+    var la = num(lat), lo = num(lon);
+    return (la === null || lo === null) ? null : { lat: la, lon: lo };
+  }
+  // A "lat, lon" label the picker stored before/without numeric coords.
+  function fromLabel(label) {
+    if (typeof label !== 'string') return null;
+    var m = label.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+    return m ? point(parseFloat(m[1]), parseFloat(m[2])) : null;
+  }
+  function add(p) { if (p) out.push(p); }
+
+  add(point(st.originLat, st.originLon)
+    || (st.originObj ? point(st.originObj.lat, st.originObj.lon) : null)
+    || fromLabel(st.origin));
+
+  // Intermediate stops, in the order the trip lists them.
+  var stops = Array.isArray(st.destinations) ? st.destinations : [];
+  for (var i = 0; i < stops.length; i++) {
+    var key = 'destination-' + (i + 1);
+    var entry = stops[i];
+    add(point(st[key + 'Lat'], st[key + 'Lon'])
+      || ((entry && typeof entry === 'object') ? point(entry.lat, entry.lon) : null)
+      || fromLabel(typeof entry === 'string' ? entry : '')
+      || fromLabel(st[key]));
+  }
+
+  add(point(st.destinationLat, st.destinationLon)
+    || (st.destinationObj ? point(st.destinationObj.lat, st.destinationObj.lon) : null)
+    || fromLabel(st.destination));
+
+  return out;
+}
+
 // Transitional bridge for classic inlined consumers (AGENTS §8). Delete
 // when every consumer imports (findings P4).
 if (typeof window !== 'undefined') {
@@ -348,6 +414,7 @@ if (typeof window !== 'undefined') {
     computeRouteStats: computeRouteStats,
     readActiveRouteWaypoints: readActiveRouteWaypoints,
     readSavedRoutes: readSavedRoutes,
+    orderedTripPoints: orderedTripPoints,
     activeRouteKey: activeRouteKey,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,
     ACTIVITY_LABELS: ACTIVITY_LABELS,
