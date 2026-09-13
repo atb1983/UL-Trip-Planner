@@ -60,7 +60,6 @@ function selectorKey(sel) {
   if (sel.indexOf('.tr-wp-pill') !== -1 && sel.indexOf('data-tr-wp') === -1) return 'tr-wp-pill';
   if (sel.indexOf('.tr-map-host') !== -1) return 'tr-map-host';
   if (sel.indexOf('.tr-map-placeholder') !== -1) return 'tr-map-placeholder';
-  if (sel.indexOf('#tr-open-map') !== -1) return 'tr-open-map';
   if (sel.indexOf('#tr-empty-cta') !== -1) return 'tr-empty-cta';
   const m = sel.match(/data-tr-wp="(\d+)"/);
   if (m) return 'pill-' + m[1];
@@ -124,7 +123,6 @@ function createMockElement(tag, attrsMap) {
     }
     const base = {};
     if (sel.indexOf('.tr-map-host') !== -1) base['data-test'] = 'map-host';
-    if (sel.indexOf('#tr-open-map') !== -1) base.id = 'tr-open-map';
     if (sel.indexOf('#tr-empty-cta') !== -1) base.id = 'tr-empty-cta';
     if (sel.indexOf('.tr-wp-pill') !== -1 && sel.indexOf('data-tr-wp') === -1) base['data-tr-wp'] = '0';
     return createMockElement('div', base);
@@ -254,12 +252,14 @@ function fakeEventBus() {
 }
 
 // Only the pill row's markup — the widget's own <style> block names the same
-// state classes, so a whole-string indexOf would match the CSS instead.
+// state classes, so a whole-string indexOf would match the CSS instead. The
+// row is the last element in the populated body, so it ends at the row's own
+// last pill button.
 function pillMarkup(html) {
   const body = html.replace(/<style>[\s\S]*?<\/style>/g, '');
   const i = body.indexOf('class="tr-wp-row"');
-  const j = body.indexOf('tr-open-map', i);
-  return (i === -1 || j === -1) ? '' : body.slice(i, j);
+  const j = body.lastIndexOf('</button>');
+  return (i === -1 || j === -1 || j < i) ? '' : body.slice(i, j + '</button>'.length);
 }
 
 const tester = new SimpleTester();
@@ -291,7 +291,8 @@ const tester = new SimpleTester();
     const pills = html.match(/tr-wp-pill/g) || [];
     t.assert(pills.length >= 3, 'a pill per waypoint (got ' + pills.length + ')');
     t.assert(html.indexOf('Trailhead') !== -1 && html.indexOf('Summit Cabin') !== -1, 'first + last names rendered');
-    t.assert(html.indexOf('button') !== -1 && html.indexOf('tr-open-map') !== -1, 'open-full-map button rendered');
+    t.assert(html.indexOf('tr-open-map') === -1, 'no open-full-map button (user request: removed)');
+    t.assert(html.indexOf('widget.tripRoute.openFullMap') === -1, 'no dangling openFullMap i18n key reference');
   });
 
   await tester.group('3. Saved-route stats precedence', (t) => {
