@@ -120,10 +120,14 @@ function run() {
   assertOk(rpcSchemas.generateSocialShareHtml, [{ title: 'Day 1' }, null],
     'generateSocialShareHtml (draft, lastApiResult)');
 
-  assertOk(rpcSchemas.exportJournalOnlyPdf, [{ journal: { title: 'x' } }],
-    'exportJournalOnlyPdf 1-object (GlobalPdf)');
-  assertOk(rpcSchemas.exportMissionPdf, [{ weather: {} }],
-    'exportMissionPdf 1-object (GlobalPdf)');
+  // J10: `exportJournalOnlyPdf` / `exportMissionPdf` were allowlisted no-op
+  // stubs with no caller; their schemas went with the handler branches, so the
+  // names must NOT resolve any more (absent = the transport has nothing to
+  // validate or invoke).
+  assert.equal(rpcSchemas.exportJournalOnlyPdf, undefined,
+    'exportJournalOnlyPdf schema is gone (dead RPC surface removed)');
+  assert.equal(rpcSchemas.exportMissionPdf, undefined,
+    'exportMissionPdf schema is gone (dead RPC surface removed)');
 
   assertOk(rpcSchemas.importFromExcelFallback, [],
     'importFromExcelFallback 0-arg');
