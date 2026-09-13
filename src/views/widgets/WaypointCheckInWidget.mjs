@@ -192,10 +192,23 @@ function _normalizeWaypoints(list, routeKey) {
     });
   }
 
+  // Current pointer: an explicit wp.isCurrent wins; otherwise ask the
+  // canonical WaypointCheckins.currentWaypoint (the SAME pointer the Active
+  // Trip hero and the trip-weather envelope re-anchor read) so every surface
+  // names the same place. Falls back to "first unchecked" if the helper
+  // isn't loaded (standalone mounts).
   var hasCurrent = out.some(function (w) { return w.isCurrent; });
   if (!hasCurrent) {
+    var current = null;
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.currentWaypoint === 'function') {
+        current = window.WaypointCheckins.currentWaypoint(list, checkins);
+      }
+    } catch (_) { current = null; }
     for (var j = 0; j < out.length; j++) {
-      if (!out[j].checkedIn) { out[j].isCurrent = true; break; }
+      var isCurrent = current ? (out[j].id === current.id) : !out[j].checkedIn;
+      if (isCurrent) { out[j].isCurrent = true; break; }
     }
   }
   return out;

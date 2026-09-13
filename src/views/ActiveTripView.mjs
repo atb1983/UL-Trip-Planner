@@ -785,6 +785,19 @@ var AT_HERO_TEMPLATE = `
            <span data-bind="at-outbox-pill-label">Pending upload</span>
          </div>
        </div>
+       <!-- Current location band (user request): where the trip is RIGHT
+            NOW — the check-in pointer (first waypoint with no check-in),
+            not the planned start. Deliberately prominent: its own line
+            under the title, never hover-hidden like the small chip row,
+            and tappable into the check-in widget. Hidden when the trip has
+            no route waypoints (nothing honest to point at). -->
+       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
+            aria-label="Current location — open waypoint check-in">
+         <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
+         <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
+         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
+         <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
+       </div>
        <!-- Destination subtitle: shown when draft.destination is set. -->
        <div class="ha-dest" id="at-hero-dest" hidden>
          <span class="ha-dest-ico" aria-hidden="true">📍</span>
@@ -9715,6 +9728,11 @@ function atHydrateHeaderFromDraft(canvas) {
     }
   }
   atSyncTripChips(canvas, draft, actEmoji);
+  // Current-location band: the hero's PRIMARY "where am I" indicator (user
+  // request — the small row-2 chip hid on hover and was easy to miss). The
+  // chip stays in step underneath so the row never contradicts the band.
+  atHydrateCurrentLoc(canvas, draft);
+  atSyncCurrentLocChip(canvas, draft);
   atHydrateChipsHint(canvas, draft);
   var intensityVal = draft && draft.intensity ? String(draft.intensity) : '';
   // Day chip: the trip day derived from draft.todayDay (defaults to 1,
@@ -9918,6 +9936,116 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
     for (var i = 0; i < chips.length; i++) chips[i].hidden = true;
     if (row.style) row.style.display = 'none';
   } catch (_) { /* row may be missing in test stubs */ }
+}
+
+// Route waypoints for the active trip: the deployed draft's own copy first
+// (trips persist geometry), else the saved route resolved by routeId through
+// SavedRoutesPanel (the same synchronous source the map preview uses).
+function atResolveRouteWaypoints(draft) {
+  if (!draft) return [];
+  try {
+    if (draft.route && Array.isArray(draft.route.waypoints) && draft.route.waypoints.length) {
+      return draft.route.waypoints;
+    }
+    if (Array.isArray(draft.waypoints) && draft.waypoints.length) return draft.waypoints;
+    if (draft.routeId && typeof window !== 'undefined' && window.SavedRoutesPanel
+        && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+      var routes = window.SavedRoutesPanel.getRoutes() || [];
+      for (var i = 0; i < routes.length; i++) {
+        if (routes[i] && routes[i].id === draft.routeId) {
+          return Array.isArray(routes[i].waypoints) ? routes[i].waypoints : [];
+        }
+      }
+    }
+  } catch (_) { /* best-effort — no route geometry is a valid state */ }
+  return [];
+}
+
+// Canonical "where am I" for the hero: the check-in pointer (first waypoint
+// with no check-in — the SAME pointer the check-in widget and the trip
+// weather envelope re-anchor read). Returns null when the trip has no route
+// waypoints (nothing honest to point at).
+function atCurrentLocation(draft) {
+  var wps = atResolveRouteWaypoints(draft);
+  if (!wps.length || typeof window === 'undefined' || !window.WaypointCheckins
+      || typeof window.WaypointCheckins.currentWaypoint !== 'function') {
+    return null;
+  }
+  var routeKey = (draft && draft.routeId) ? String(draft.routeId) : 'default';
+  var checkins = [];
+  try { checkins = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey) || []; } catch (_) { checkins = []; }
+  var current = null;
+  try { current = window.WaypointCheckins.currentWaypoint(wps, checkins); } catch (_) { current = null; }
+  var complete = false;
+  try { complete = window.WaypointCheckins.isComplete(wps, checkins); } catch (_) { complete = false; }
+  return { waypoints: wps, current: current, complete: complete, total: wps.length };
+}
+
+// Keep the small row-2 location chip in step with the prominent band: once a
+// check-in exists the chip names the CURRENT waypoint, not the planned start.
+function atSyncCurrentLocChip(canvas, draft) {
+  if (!canvas || !draft) return;
+  try {
+    var row = canvas.querySelector('#at-hero-chips');
+    if (!row) return;
+    var chip = row.querySelector('[data-chip="location"]');
+    if (!chip) return;
+    var info = atCurrentLocation(draft);
+    if (!info || !info.current) return;
+    var txt = chip.querySelector('.trip-chip-txt');
+    if (txt) txt.textContent = info.current.name;
+    chip.hidden = false;
+    if (chip.setAttribute) chip.setAttribute('title', info.current.name);
+  } catch (_) { /* chip row may be a stub — cosmetic only */ }
+}
+
+// Hydrate the hero's CURRENT-location band (user request: the location is the
+// primary "where am I" fact and must not hide behind a hover-revealed mini
+// chip). Shows the check-in pointer + progress + the next leg; the band is
+// hidden entirely when the trip carries no route waypoints.
+function atHydrateCurrentLoc(canvas, draft) {
+  if (!canvas || !draft) return;
+  var box = canvas.querySelector('#at-hero-current-loc');
+  if (!box) return;
+  var info = atCurrentLocation(draft);
+  if (!info || (!info.current && !info.complete)) { box.hidden = true; return; }
+  var nameEl = canvas.querySelector('[data-bind="at-hero-current-loc-name"]');
+  var metaEl = canvas.querySelector('[data-bind="at-hero-current-loc-meta"]');
+  var nextEl = canvas.querySelector('[data-bind="at-hero-current-loc-next"]');
+  if (info.complete) {
+    if (nameEl) nameEl.textContent = _atT('hero.currentLoc.complete', 'Trip complete');
+    if (metaEl) metaEl.textContent = info.total + '/' + info.total;
+    if (nextEl) { nextEl.hidden = true; nextEl.textContent = ''; }
+    if (box.classList && box.classList.add) box.classList.add('is-complete');
+  } else {
+    if (nameEl) nameEl.textContent = info.current.name;
+    if (metaEl) metaEl.textContent = (info.current.index + 1) + '/' + info.total;
+    var wps = info.waypoints;
+    var nxt = (info.current.index + 1 < wps.length) ? wps[info.current.index + 1] : null;
+    if (nextEl) {
+      if (nxt && nxt.name) {
+        nextEl.textContent = _atT('hero.currentLoc.next', 'next: {name}').replace('{name}', String(nxt.name));
+        nextEl.hidden = false;
+      } else { nextEl.hidden = true; nextEl.textContent = ''; }
+    }
+    if (box.classList && box.classList.remove) box.classList.remove('is-complete');
+  }
+  box.hidden = false;
+  // Tap / Enter / Space → open the check-in widget (the action; this band is
+  // the status). Wired once per element.
+  if (box.getAttribute && box.getAttribute('data-wired-at-current-loc') === null) {
+    if (box.setAttribute) box.setAttribute('data-wired-at-current-loc', '');
+    var open = function () { if (typeof globalScrollToCheckIn === 'function') globalScrollToCheckIn(); };
+    if (typeof box.addEventListener === 'function') {
+      box.addEventListener('click', open);
+      box.addEventListener('keydown', function (e) {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          open();
+        }
+      });
+    }
+  }
 }
 
 // Compact hint shown when chips are collapsed (hover-reveal). Reads the
@@ -11914,6 +12042,25 @@ function globalScrollToScore() {
   }
 }
 
+// Scroll to the Waypoint Check-In widget + ring it (the hero's
+// current-location band opens this on tap — the band is the status, the
+// widget is the action). Mirrors globalScrollToScore's slot+flash pattern.
+function globalScrollToCheckIn() {
+  var target = (typeof document !== 'undefined') ? document.getElementById('slot-waypoint-at') : null;
+  if (!target) return;
+  if (typeof target.scrollIntoView === 'function') {
+    try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+  }
+  var card = (typeof target.querySelector === 'function' && target.querySelector('.widget'))
+    ? target.querySelector('.widget') : target;
+  if (card && card.classList) {
+    card.classList.add('at-checkin-flash');
+    setTimeout(function () {
+      if (card.classList) card.classList.remove('at-checkin-flash');
+    }, 1400);
+  }
+}
+
 // Show a toast notification (same as globalShowToast for compatibility)
 function globalShowToast(message, sub) {
   // Use the existing globalShowToast implementation
@@ -13749,6 +13896,13 @@ if (typeof window !== 'undefined') {
   window.atHydrateHeroStat = atHydrateHeroStat;
   // Trip weather envelope chip helper — exported for tests.
   window.atTripEnvelopeChipText = atTripEnvelopeChipText;
+  // Current-location band (user request) — exported for tests: the canonical
+  // check-in pointer + its hero hydration.
+  window.atCurrentLocation = atCurrentLocation;
+  window.atResolveRouteWaypoints = atResolveRouteWaypoints;
+  window.atHydrateCurrentLoc = atHydrateCurrentLoc;
+  window.atSyncCurrentLocChip = atSyncCurrentLocChip;
+  window.globalScrollToCheckIn = globalScrollToCheckIn;
   window.atSyncChipPairs = atSyncChipPairs;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;
   window.atHydrateHeroJournaled = atHydrateHeroJournaled;
