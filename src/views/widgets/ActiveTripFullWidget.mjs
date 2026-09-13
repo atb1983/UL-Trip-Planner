@@ -560,6 +560,15 @@ function _injectActiveTripStyles() {
     '.atf-cond-cell .val.wx-heavy { color:#2563eb; }' +
     '.atf-cond-note { margin-top:8px; padding:7px 10px; border-radius:8px; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #94a3b8); background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.22); }' +
 
+    // Briefing day-pill row. Base layout (flex row, gap, scroll) comes from
+    // the shared journal day-pill primitive .jfs-day-pills in
+    // src/styles/JournalWidget.css; this is only the narrow-column delta —
+    // the pane is ~290px wide at 320px, so wrapping beats one squeezed row,
+    // and min-width keeps each pill at the 44px touch target. The Journal
+    // companion's own briefing row (.jfc-brief-pills) carries the same delta.
+    '.atf-day-pills { margin:0 0 10px; flex-wrap:wrap; }' +
+    '.atf-day-pills .jfs-pill-btn { flex:0 1 auto; min-width:44px; }' +
+
     // Live Conditions enrichment (user request 2026-09): a sun strip
     // (sunrise/sunset/light remaining) and a mini hourly forecast over the
     // trip window so the panel answers "is the window clear?" at a glance.
@@ -765,18 +774,28 @@ function _atfTripWindowDays(days, draft) {
 }
 
 // Per-day pill row for the briefing pane (user request 2026-09): All /
-// D1 / D2 … so the user can read each trip day's conditions. Mirrors the
-// JournalFullWidget day pills (jfs-day-pills). Rendered only when the trip
-// window covers more than one forecast day. Returns '' otherwise.
+// D1 / D2 … so the user can read each trip day's conditions. Rendered only
+// when the trip window covers more than one forecast day. Returns ''
+// otherwise.
+//
+// Reuses the Journal day-pill primitive (jfs-pill-btn, and the jfs-day-pills
+// row layout) instead of inventing a second pill style. The class names this
+// used to emit (atf-day-pills / atf-day-pill) had NO CSS anywhere, so the row
+// rendered as bare browser buttons with no active state; .atf-day-pills now
+// carries only the narrow-column delta (see the widget's style block).
 function _atfBriefDayPillsHtml(days, draft, briefDayIdx) {
   var winDays = _atfTripWindowDays(days, draft);
   if (winDays.length <= 1) return '';
-  var html = '<div class="atf-day-pills" role="group" aria-label="Trip day tabs">';
-  html += '<button type="button" class="atf-day-pill' + (briefDayIdx == null ? ' active' : '') + '" data-atf-bday="all">' + _esc(_t('widget.activeTrip.tabs.all', 'All')) + '</button>';
+  // aria-pressed carries the active day to assistive tech (the class alone
+  // is visual only); the row is a group of toggle buttons, not a tablist,
+  // because it filters a single card instead of owning panels.
+  var html = '<div class="jfs-day-pills atf-day-pills" role="group" aria-label="Trip day tabs">';
+  html += '<button type="button" class="jfs-pill-btn' + (briefDayIdx == null ? ' active' : '') + '" aria-pressed="' + (briefDayIdx == null ? 'true' : 'false') + '" data-atf-bday="all">' + _esc(_t('widget.activeTrip.tabs.all', 'All')) + '</button>';
   for (var i = 0; i < winDays.length; i++) {
     var d = winDays[i];
     var idx = i;
-    html += '<button type="button" class="atf-day-pill' + (briefDayIdx === idx ? ' active' : '') + '" data-atf-bday="' + idx + '">D' + (idx + 1) + ' · ' + _esc(_atfDayLabel((typeof d.dt === 'number') ? d.dt * 1000 : Date.now())) + '</button>';
+    var on = briefDayIdx === idx;
+    html += '<button type="button" class="jfs-pill-btn' + (on ? ' active' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-atf-bday="' + idx + '">D' + (idx + 1) + ' · ' + _esc(_atfDayLabel((typeof d.dt === 'number') ? d.dt * 1000 : Date.now())) + '</button>';
   }
   html += '</div>';
   return html;

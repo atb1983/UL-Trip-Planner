@@ -254,6 +254,90 @@ async function runTests() {
       'route badge uses the real draft distance');
   });
 
+  await tester.group('briefing day pills use a class the stylesheet actually defines', (t) => {
+    // User report: the day-tab row rendered as bare browser buttons. The
+    // markup emitted `atf-day-pills` / `atf-day-pill`, which NO stylesheet
+    // defined (and the `active` state had no rule either). The pills now use
+    // the shared journal pill primitive, and the row keeps its own class for
+    // the narrow-column delta — defined in this widget's own style block.
+    const dayMs = (y, m, d) => Math.floor(new Date(y, m, d, 12, 0, 0).getTime() / 1000);
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Sierra', activity: 'hike',
+          startDate: '2026-08-16T08:00', durationDays: 3, distance: 24,
+        }),
+      },
+    });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 14, condition: 'Clear', rain: 0, wind: 6 },
+          days: [
+            { dt: dayMs(2026, 7, 16), peak: { temp: 18 }, cold: { temp: 6 } },
+            { dt: dayMs(2026, 7, 17), peak: { temp: 19 }, cold: { temp: 7 } },
+            { dt: dayMs(2026, 7, 18), peak: { temp: 20 }, cold: { temp: 8 } },
+          ],
+        };
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('class="jfs-day-pills atf-day-pills"') !== -1,
+      'the day row carries the shared layout class + its own delta class');
+    t.assert(html.indexOf('atf-day-pill"') === -1, 'the undefined atf-day-pill class is gone');
+    const pills = html.match(/jfs-pill-btn[^>]*>/g) || [];
+    t.assert(pills.length === 4, 'All + one pill per trip-window day (got ' + pills.length + ')');
+    t.assert(/jfs-pill-btn active[^>]*aria-pressed="true"[^>]*data-atf-bday="all"/.test(html),
+      'All is the active pill by default and says so to assistive tech');
+    const pressed = (html.match(/aria-pressed="true"/g) || []).length;
+    t.assert(pressed === 1, 'exactly one pill is pressed (got ' + pressed + ')');
+
+    // Picking a day re-renders with that day active.
+    const slot2 = buildMockSlot();
+    slot2.__atfBriefDay = 1;
+    sb.sandbox.window.mountActiveTripFull(slot2, {});
+    t.assert(/jfs-pill-btn active[^>]*aria-pressed="true"[^>]*data-atf-bday="1"/.test(slot2._innerHTML),
+      'the picked day is the active, pressed pill');
+    t.assert(/class="jfs-pill-btn" aria-pressed="false" data-atf-bday="all"/.test(slot2._innerHTML),
+      'All drops out of the active state');
+
+    // A single-day window renders no row at all (nothing to narrow).
+    const sbOne = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Day Trip', origin: 'X', activity: 'hike', startDate: '2026-08-16T08:00', durationDays: 1 }),
+      },
+    });
+    sbOne.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return { current: { temp: 14, condition: 'Clear' }, days: [{ dt: dayMs(2026, 7, 16), peak: { temp: 18 }, cold: { temp: 6 } }] }; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbOne.sandbox);
+    const slotOne = buildMockSlot();
+    sbOne.sandbox.window.mountActiveTripFull(slotOne, {});
+    t.assert(slotOne._innerHTML.indexOf('jfs-day-pills') === -1,
+      'a one-day window renders no day row');
+
+    // ...and the classes it reuses must actually be styled somewhere that
+    // ships: the guard against "markup class with no CSS" coming back.
+    const journalCss = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'styles', 'JournalWidget.css'), 'utf8');
+    t.assert(/\.jfs-day-pills\s*\{/.test(journalCss), '.jfs-day-pills is defined in JournalWidget.css');
+    t.assert(/\.jfs-pill-btn\s*\{/.test(journalCss), '.jfs-pill-btn is defined in JournalWidget.css');
+    t.assert(/\.jfs-pill-btn\.active\s*\{/.test(journalCss), 'the .jfs-pill-btn.active state is defined');
+    const shell = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'views', 'index-shell.html'), 'utf8');
+    t.assert(/include\('src\/styles\/JournalWidget\.css'\)/.test(shell),
+      'index-shell inlines JournalWidget.css, so the chrome ships on every surface');
+
+    // Every class the row emits is defined in this widget's own style block:
+    // the row delta, its wrap rule, and the 44px minimum touch target.
+    t.assert(/\.atf-day-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(mjsSrc),
+      '.atf-day-pills wraps the pills in the narrow briefing pane');
+    t.assert(/\.atf-day-pills \.jfs-pill-btn\s*\{[^}]*min-width:\s*44px/.test(mjsSrc),
+      'each day pill meets the 44px touch target');
+  });
+
   // RT-3: every distance label in this companion goes through the canonical
   // Units module, so an imperial user reads miles — and the previous
   // hardcoded `.toFixed(1) + ' km'` threw on a non-numeric distance.

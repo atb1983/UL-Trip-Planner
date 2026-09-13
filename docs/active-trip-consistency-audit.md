@@ -355,9 +355,79 @@ node scripts/audit-i18n-dict-parse.mjs && node scripts/audit-window-namespace.mj
 node scripts/audit-html-orphans.mjs && node scripts/check-inline-scripts.mjs
 ```
 
-**Known pre-existing red:** `--gate-repo` already fails for six files this pass did **not** touch
-(`ActiveTripView.mjs`, `TripDesignerView.tests.js`, `ActiveTripFullWidget.tests.js`,
-`CelestialOutlookWidget.tests.js`, `TimerWidget.tests.js`, `CelestialOutlookConfigPanel.tests.js`) —
-stale entries from earlier passes, not growth introduced here. `MapWidget.tests.js` supplies its
-window stubs through `buildSandbox`'s object literal rather than assigning `window.*`, so it adds no
-entry of its own.
+**Known pre-existing red:** `--gate-repo` already fails for **seven** files this pass did **not**
+touch (`ActiveTripView.mjs`, `TripDesignerView.tests.js`, `ActiveTripFullWidget.tests.js`,
+`CelestialOutlookWidget.tests.js`, `TimerWidget.tests.js`, `CelestialOutlookConfigPanel.tests.js`,
+`js/views/trip-designer/environment.mjs`) — stale entries from earlier passes, not growth introduced
+here. `MapWidget.tests.js` supplies its window stubs through `buildSandbox`'s object literal rather
+than assigning `window.*`, so it adds no entry of its own.
+
+---
+
+## Briefing day pills rendered as bare browser buttons (2026-09-13)
+
+User report: the Briefing pane's day row (`All` / `D1 · Mon 14` / …) had no styling at all.
+
+### Root cause — markup classes with no CSS anywhere
+
+`_atfBriefDayPillsHtml` emitted `atf-day-pills` / `atf-day-pill` **plus** an `active` modifier.
+None of the three existed in any stylesheet: this widget's own `data-atf-css` block (182 rules,
+23.5 KB) does not define them, and nothing in `src/styles/` defines any `atf-` class — the widget is
+CSS-self-contained. So the row fell back to unstyled native `<button>` chrome, and the selected day
+was visually indistinguishable from the other days.
+
+The class was also a near-copy of a row that **already exists**: `JournalFullWidget.mjs:685` renders
+`<div class="jfs-day-pills jfc-brief-pills" role="group" aria-label="Trip day tabs">` — same label,
+same structure, same pane context. The original ATF comment claimed to "mirror the JournalFullWidget
+day pills (jfs-day-pills)" but the code emitted its own names, so the mirror never happened.
+
+### Fix — reuse the shared pill primitive, keep only the pane delta
+
+* Buttons now carry `jfs-pill-btn` (and its `.active` state) from `src/styles/JournalWidget.css`,
+  which `index-shell.html:1478` inlines globally — one definition, no second pill style.
+* The row is `jfs-day-pills atf-day-pills`: the shared layout class plus a two-rule delta in this
+  widget's own style block (`.atf-day-pills { margin:0 0 10px; flex-wrap:wrap; }` and
+  `.atf-day-pills .jfs-pill-btn { flex:0 1 auto; min-width:44px; }`). Wrapping matters because the
+  pane is ~290 px wide at a 320 px viewport, where `flex:1` would squeeze eight pills into one row;
+  `min-width:44px` holds the touch target. The Journal companion's briefing row carries the same
+  delta as `.jfc-brief-pills`.
+* `aria-pressed` is now written per pill (`true` on the selected day only). Previously the active
+  state was class-only, so assistive tech heard eight identical buttons. The row stays
+  `role="group"`, not `role="tablist"` — it filters one card, it does not own panels.
+* The delegated click handler keys off `data-atf-bday`, which is unchanged, so behaviour is
+  identical.
+
+### Classes checked and deliberately left alone
+
+Sweeping every `class="…"` in the widget against its own style block plus every stylesheet leaves
+two `atf-` names undefined, and neither is a defect:
+
+* `atf-companion-host` — a query hook (`slotEl.querySelector('.atf-companion-host')`, `:1504`). It is
+  a flex child of `.atf-body`, so it inherits the gap/padding it needs.
+* `atf-cond-note-warn` — a genuinely dead modifier: the two call sites (`:1358`, `:1361`) always
+  pair it with `.atf-cond-note`, which already renders amber, so the notes are styled and the
+  modifier changes nothing. Making it meaningful is a visual decision (either the base becomes
+  neutral and `-warn` becomes amber — a zero-visual-change semantic restore, since no neutral call
+  site exists — or `-warn` goes red to escalate the overdue / partial-forecast cases). Left for a
+  product call rather than changed unasked.
+* `atf-status` and `atf-daylight-chip` — intentional BEM base / stable id hook (the mount ticker
+  re-stamps `#atf-daylight-chip`), styled through `atf-status--compact` and `.atf-sun-chip`.
+
+### Verification
+
+```bash
+node src/views/widgets/ActiveTripFullWidget.tests.js   # 230 passed · 0 failed (was 228)
+node src/panels/panel-content.tests.js                 # 3295 · 8  (pre-existing baseline)
+node src/shell/shell.tests.js                          #  992 · 1  (pre-existing baseline)
+node src/views/DashboardView.tests.js                  #  300 · 5  (pre-existing baseline)
+node src/views/widgets/GearPackWidget.tests.js         #  763 · 1  (pre-existing baseline)
+npx eslint src/views/widgets/ActiveTripFullWidget.mjs src/views/widgets/ActiveTripFullWidget.tests.js
+npm run audit:uikit && npm run audit:dashboard-ux && npm run audit:console && npm run audit:html-orphans
+```
+
+The regression group renders the real widget (sandbox + mock slot) with a three-day trip window and
+asserts: the row carries both classes, no `atf-day-pill"` remains, four pills render, exactly one is
+`aria-pressed="true"`, the picked day re-renders as the pressed pill with `All` released, a one-day
+window renders no row, and every class the row uses is defined either in `JournalWidget.css` or in
+this widget's own style block (`data-atf-css`). It also pins the two delta rules, so the row cannot
+silently return to "markup class with no CSS".
