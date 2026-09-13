@@ -15651,6 +15651,28 @@ tester.group('Group 44-C — globalScrollToCheckIn targets the Trip Route card',
   tester.assert(hits.indexOf('+at-checkin-flash') !== -1, 'the card is ringed');
 });
 
+tester.group('manual trip → calculated inline route (Active Trip host wiring)', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/function atApplyCalculatedRoute\(/.test(src) && /function atSaveCalculatedRoute\(/.test(src),
+    'the AT exposes the apply + save handlers');
+  tester.assert(/onCalculated: function \(r\) \{ atApplyCalculatedRoute\(canvas, r\); \}/.test(src),
+    'the AT card is refreshed with the calculate handler');
+  tester.assert(/onSave: function \(r\) \{ atSaveCalculatedRoute\(canvas, r\); \}/.test(src),
+    'the AT card is refreshed with the save handler');
+  tester.assert(/var inlineRoute = \(draft\.route && Array\.isArray\(draft\.route\.waypoints\)/.test(src),
+    'the AT reads the inline calculated route from the handoff (manual === loaded)');
+  // Route-slot only (user requirement): the calculated route carries the
+  // geometry + stats; the trip the user described is never rewritten.
+  const atApply = src.slice(src.indexOf('function atApplyCalculatedRoute'));
+  const atApplyBody = atApply.slice(0, atApply.indexOf('\n}'));
+  tester.assert(atApplyBody.indexOf('draft.route = route') !== -1
+    && atApplyBody.indexOf('draft.routeId') !== -1,
+    'the AT apply writes the route slot');
+  tester.assert(atApplyBody.indexOf('draft.routeName') === -1
+    && atApplyBody.indexOf('draft.distance') === -1,
+    'the AT apply leaves the trip name + distance the user owns untouched');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

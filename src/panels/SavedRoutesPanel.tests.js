@@ -539,7 +539,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const route = sb.sandbox.window.SavedRoutesPanel.saveRoute({
       name: 'Test Ridge', waypoints: [{ lat: 40, lon: -3 }], distance: 12.4,
-      duration: 7200, ascent: 500, descent: 430, activity: 'hiking'
+      duration: 7200, ascent: 500, descent: 430, activity: 'hiking', gpx: '<gpx/>'
     });
     t.assert(route && route.id, 'returns stored route with id');
     const raw = sb.sandbox._storage['td_saved_routes'];
@@ -551,6 +551,14 @@ async function runTests() {
     // route strip and the elevation widgets all read it, and it used to be
     // dropped on save (every consumer showed a permanent '—').
     t.assert(arr[0].descent === 430, 'RT-1: descent is persisted alongside ascent');
+    // User request: a designer-calculated route keeps its literal GPX, so a
+    // manual trip and an imported GPX are the same artefact for export/import.
+    t.assert(arr[0].gpx === '<gpx/>', 'the literal GPX is persisted on the route');
+    // ...and an ordinary route without one stores null (shape stays stable).
+    sb.sandbox.window.SavedRoutesPanel.saveRoute({ name: 'No GPX', waypoints: [{ lat: 41, lon: 1 }] });
+    const arr2 = JSON.parse(sb.sandbox._storage['td_saved_routes']);
+    const noGpx = arr2.filter(function (r) { return r.name === 'No GPX'; })[0];
+    t.assert(!!noGpx && noGpx.gpx === null, 'a route without a GPX stores null (not undefined)');
   });
 
   // RT-1: the detail card must render the persisted descent, not a hardcoded
@@ -850,8 +858,15 @@ async function runTests() {
       'route lookup normalizes ids before comparing stored records');
     t.assert(/Array\.isArray\(route\.waypoints\)/.test(routeActionsSrc),
       'GPX export validates the stored waypoint array');
-    t.assert(/buildGpx\(\{ name: route\.name, waypoints: waypoints \}\)/.test(routeActionsSrc),
-      'GPX export passes the validated waypoints to the shared builder');
+    t.assert(/buildGpx\(\{ name: route\.name, waypoints: waypoints, track: track \}\)/.test(routeActionsSrc),
+      'GPX export passes the validated waypoints + the routed track to the shared builder');
+    // User request: a designer-calculated route carries its literal GPX — the
+    // export must use it verbatim so a manual trip round-trips like an
+    // imported one, instead of re-serializing the sparse chain.
+    t.assert(/var gpxText = \(typeof route\.gpx === 'string' && route\.gpx\)/.test(routeActionsSrc),
+      'a literal calculated GPX is exported verbatim (manual === imported)');
+    t.assert(/var coords = \(route\.routeFeature && route\.routeFeature\.geometry/.test(routeActionsSrc),
+      'a route with geometry exports its full track, not just the chain points');
   });
 
   await tester.group('Map edit preserves the saved route title on save', (t) => {

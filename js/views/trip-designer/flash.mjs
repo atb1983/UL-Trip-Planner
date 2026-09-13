@@ -235,6 +235,11 @@ globalThis.tdSetField = function tdSetField(canvasEl, field, value) {
   var isExtraDest = typeof field === 'string' && /^destination-\d+$/.test(field);
 
   if (isLocationField) {
+    // A calculated (inline) route is DERIVED from this chain: changing a point
+    // makes its geometry/stats stale, so drop it and let the map card offer
+    // Calculate again. Library routes (an id) are untouched — they are the
+    // trip's chosen route with their own Remove affordance.
+    if (typeof tdInvalidateInlineRoute === 'function') tdInvalidateInlineRoute(canvasEl);
     var inputId;
     if (field === 'origin') inputId = '#td-origin';
     else if (field === 'destination') inputId = '#td-dest';

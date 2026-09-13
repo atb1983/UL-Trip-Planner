@@ -573,6 +573,9 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   if (state) {
     state.routeId = route.id;
     state.routeName = route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route');
+    // A library apply replaces any inline calculated route — the two live in
+    // mutually exclusive slots (routeId ⇄ state.route), never both.
+    state.route = null;
   }
   // Route-derived trip fields (user request): a loaded route knows its own
   // distance, activity and name, so applying it must populate the trip form
@@ -724,6 +727,9 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
   if (state) {
     state.routeId = '';
     state.routeName = '';
+    // ...and the inline calculated route goes with it (otherwise the deployed
+    // handoff would keep describing a route the user just cleared).
+    state.route = null;
     // User request: the route's data was the origin/stops/end — canceling
     // it must not leave stale locations in the pills.
     state.origin = '';
@@ -1091,8 +1097,108 @@ globalThis.tdRefreshCanvasMapPreview = function tdRefreshCanvasMapPreview(canvas
   if (!canvasEl || !state) return;
   if (typeof window === 'undefined' || !window.TripMapPreviewCard) return;
   try {
-    window.TripMapPreviewCard.refresh(canvasEl, state, canvasEl._tdRoute || null);
+    window.TripMapPreviewCard.refresh(canvasEl, state, canvasEl._tdRoute || null, {
+      // Manual trip → real route (user request): the card owns the routing
+      // (shared MapRouter seam), these handlers own the designer-side apply.
+      getState: function () { return (typeof tdGetState === 'function') ? tdGetState() : state; },
+      getRoute: function () { return canvasEl._tdRoute || null; },
+      onCalculated: function (route) { tdApplyCalculatedRoute(canvasEl, route); },
+      onSave: function (route) { tdSaveCalculatedRoute(canvasEl, route); }
+    });
   } catch (_) { /* best-effort — never break the form refresh */ }
+};
+
+// Manual trip → a real route (user request). The shared card routes the trip's
+// own chain through MapRouter (the same seam MapView/MapPanel use) and hands
+// the result here.
+//
+// INLINE and ROUTE-SLOT-ONLY (user requirement): a calculation is an OVERLAY
+// derived from the trip the user already described. Unlike tdApplyRoute (the
+// library apply, which populates the form from a route the user chose), it must
+// never rewrite WHERE the trip goes — origin, destination, stops and their
+// coordinates stay exactly as typed. What it contributes is the routed
+// geometry + stats + its own named, typed POI waypoints, all of which ride
+// INSIDE the route object on state.route (and canvasEl._tdRoute for the card),
+// so the map card, the read-only drill-in, the hero band, the GPX export and
+// the Active Trip handoff read the same artefact a loaded route would. No
+// library write — that is the explicit Save action.
+globalThis.tdApplyCalculatedRoute = function tdApplyCalculatedRoute(canvasEl, route) {
+  if (!canvasEl || !route) return;
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  canvasEl._tdRoute = route;
+  if (state) {
+    state.routeId = '';     // never a library reference
+    state.route = route;    // inline geometry + stats + POI waypoints
+  }
+  // The stats readout only (the shared route-details strip) — deliberately NOT
+  // the WHERE applied chip or the tdApplyRoute field takeover: nothing in the
+  // library is applied, so the picker's own affordances stay untouched and the
+  // trip keeps every value the user entered.
+  if (typeof tdRefreshRouteDetailsCard === 'function') tdRefreshRouteDetailsCard(canvasEl, route);
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    var msg = (typeof window.globalT === 'function')
+      ? (window.globalT('designer.canvas.map.routeReady') || 'Route calculated')
+      : 'Route calculated';
+    window.globalShowToast(msg, 'success');
+  }
+  if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+};
+
+// A calculated route is DERIVED from the trip's chain: when a location changes,
+// the geometry/stats no longer describe the trip, so drop the inline route and
+// let the map card offer Calculate again. Library routes (an id / routeId) are
+// untouched — they are the trip's chosen route and have their own Remove
+// affordance. Trip fields are never restored here: a calculation never wrote
+// them in the first place.
+globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) {
+  if (!canvasEl) return;
+  var route = canvasEl._tdRoute;
+  if (!route || route.id || route.inline !== true) return;
+  canvasEl._tdRoute = null;
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (state) {
+    state.route = null;
+    state.routeId = '';
+  }
+  var details = canvasEl.querySelector('#td-canvas-route-details');
+  if (details) details.hidden = true;
+};
+
+// Explicit opt-in: copy the inline calculated route into the Saved Routes
+// library (the sync surface). Only from here on does the trip carry a routeId.
+globalThis.tdSaveCalculatedRoute = function tdSaveCalculatedRoute(canvasEl, route) {
+  if (!canvasEl || !route) return;
+  if (typeof window === 'undefined' || !window.SavedRoutesPanel
+      || typeof window.SavedRoutesPanel.saveRoute !== 'function') return;
+  var saved = null;
+  try {
+    saved = window.SavedRoutesPanel.saveRoute({
+      name: route.name,
+      activity: route.activity,
+      customActivityName: route.customActivityName || null,
+      distance: route.distance,
+      duration: route.duration,
+      ascent: route.ascent,
+      descent: route.descent,
+      waypoints: route.waypoints,
+      transportMode: route.transportMode,
+      routeFeature: route.routeFeature,
+      gpx: route.gpx
+    });
+  } catch (_) { saved = null; }
+  if (!saved) return;
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  canvasEl._tdRoute = saved;
+  if (state) {
+    // The library entry is the single source of truth now — clear the inline
+    // copy so the handoff never carries two copies of the same geometry.
+    state.routeId = saved.id;
+    state.route = null;
+    state.routeName = saved.name;
+  }
+  if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
 };
 
 globalThis.tdLeafletOriginIcon = function tdLeafletOriginIcon(L) {

@@ -193,7 +193,17 @@
     </div>
     <div class="map-overlay">
       <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
-      <span data-bind="canvas-map-coords">—</span>
+      <span class="mo-actions">
+        <span data-bind="canvas-map-coords">—</span>
+        <!-- Manual trip → a real route (user request): the calculate action
+             routes the trip's own chain through the shared MapRouter seam
+             (the same one MapView/MapPanel use) and applies the result
+             inline (no library write). The Save action is the explicit opt-in
+             to the Saved Routes library. Both toggle in refresh(); the host
+             supplies the apply/save handlers via the 4th refresh arg. -->
+        <button type="button" class="mo-btn mo-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
+        <button type="button" class="mo-btn mo-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span></button>
+      </span>
     </div>
   </div>
   <!-- Saved-route mode: when a route is applied, this card ALSO shows the
@@ -216,9 +226,13 @@
 </div>
 `;
 
-  /** Refresh the whole card from trip state + applied route. */
-  function refresh(rootEl, state, route) {
+  /** Refresh the whole card from trip state + applied route.
+   *  handlers (optional): { onCalculated(route), onSave(route) } — the host's
+   *  apply / save actions for the calculate + save buttons. Without them the
+   *  buttons stay hidden (a dead button is worse than none). */
+  function refresh(rootEl, state, route, handlers) {
     if (!rootEl || !state) return;
+    if (handlers) _attachActions(rootEl, handlers);
     // Query by id (same pattern as the designer's env card) so any host
     // canvas / sandboxed DOM resolves it too.
     var mapCard = rootEl.querySelector('#td-canvas-map-card');
@@ -351,6 +365,196 @@
     // (route, pins) instead of looking broken.
     var empty = mapCard.querySelector('#td-canvas-map-empty');
     if (empty) empty.hidden = !!(!!state.origin || routePts.length >= 2);
+    // Action visibility. Calculate: the trip has a drawable chain and no
+    // route applied yet (a loaded route needs no calculation). Save: an
+    // inline route is applied that is not yet in the library. Both also
+    // require the host to have supplied handlers.
+    var calcBtn = mapCard.querySelector('[data-bind="canvas-map-calc"]');
+    var saveBtn = mapCard.querySelector('[data-bind="canvas-map-save"]');
+    var wired = !!(mapCard._tdActions);
+    if (calcBtn) calcBtn.hidden = !(wired && routePts.length >= 2 && !route);
+    if (saveBtn) saveBtn.hidden = !(wired && !!route && !route.id);
+  }
+
+  // ─── Calculate a real route for the trip's own chain ────────────────────
+  // Reuses the SAME shared router MapView's fetchRoute and the Map panel call
+  // (MapRouter.requestRoute → the authenticated ORS adapter), so a manual trip
+  // is routed exactly like a loaded one. The result is a route object in the
+  // canonical saved-route shape (waypoints + ORS routeFeature + a literal GPX
+  // via mapLeaflet.buildGpx), which the host applies inline.
+
+  // Designer activity ids (hike/walk/…) → the route vocabulary saved routes
+  // use (hiking/walking/…), so every downstream consumer (activity meta, i18n)
+  // reads the applied route like any loaded one.
+  var _ACTIVITY_ROUTE_ID = {
+    hike: 'hiking', walk: 'walking', run: 'running', cycle: 'cycling',
+    hiking: 'hiking', walking: 'walking', running: 'running', cycling: 'cycling'
+  };
+
+  function _xmlTrackFromCoords(coords) {
+    var track = [];
+    if (!Array.isArray(coords)) return track;
+    for (var i = 0; i < coords.length; i++) {
+      var c = coords[i];
+      if (!Array.isArray(c) || typeof c[1] !== 'number' || typeof c[0] !== 'number') continue;
+      track.push({ lat: c[1], lon: c[0], elev: (typeof c[2] === 'number' ? c[2] : null) });
+    }
+    return track;
+  }
+
+  /** Turn an ORS feature + the trip chain into a canonical route object. */
+  function buildCalculatedRoute(state, chain, feature) {
+    var coords = (feature && feature.geometry && Array.isArray(feature.geometry.coordinates))
+      ? feature.geometry.coordinates : [];
+    var summary = (feature && feature.properties && feature.properties.summary) || {};
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    var distKm = (typeof summary.distance === 'number' && isFinite(summary.distance))
+      ? Math.round((summary.distance / 1000) * 10) / 10 : null;
+    var durSec = (typeof summary.duration === 'number' && isFinite(summary.duration))
+      ? Math.round(summary.duration) : null;
+    var ascent = (typeof summary.ascent === 'number' && isFinite(summary.ascent))
+      ? Math.round(summary.ascent) : null;
+    // RT-1: the ORS response carries the full 3D profile, so descent is real.
+    var descent = (RU && typeof RU.descentFromCoords === 'function' && coords.length)
+      ? RU.descentFromCoords(coords) : null;
+    var activity = (state && state.activity) || 'hike';
+    // The FULL chain (including a stop the user typed but never located) is
+    // the route's waypoint list, so applying it can't drop an unlocated stop;
+    // only the located points fed the routing request.
+    var wps = [];
+    for (var i = 0; i < chain.length; i++) {
+      var wp = { name: chain[i].name || '' };
+      if (typeof chain[i].lat === 'number' && typeof chain[i].lon === 'number') {
+        wp.lat = chain[i].lat;
+        wp.lon = chain[i].lon;
+      }
+      // The trip's own POI type rides with the point, so a calculated route
+      // stores the SAME typed waypoints the user described (and the map
+      // surfaces' waypoint badges/Types pill can read them like a loaded
+      // route's) even though the trip's own chain is left untouched.
+      if (chain[i].pointType) wp.pointType = chain[i].pointType;
+      if (chain[i].customPointType) wp.customPointType = chain[i].customPointType;
+      wps.push(wp);
+    }
+    var route = {
+      name: (state && (state.tripName || state.destination || state.origin)) || 'Trip route',
+      activity: _ACTIVITY_ROUTE_ID[activity] || 'hiking',
+      distance: distKm,
+      duration: durSec,
+      ascent: ascent,
+      descent: descent,
+      waypoints: wps,
+      transportMode: (RU && typeof RU.transportForActivity === 'function')
+        ? RU.transportForActivity(activity) : 'walk',
+      routeFeature: feature || null,
+      inline: true,
+      createdAt: Date.now()
+    };
+    // Literal GPX (user request): the same writer the exporter uses, so a
+    // manual trip and an imported GPX are the same artefact downstream.
+    try {
+      if (typeof window !== 'undefined' && window.mapLeaflet
+          && typeof window.mapLeaflet.buildGpx === 'function') {
+        route.gpx = window.mapLeaflet.buildGpx({
+          name: route.name, waypoints: wps, track: _xmlTrackFromCoords(coords)
+        }) || null;
+      }
+    } catch (_) { route.gpx = null; }
+    return route;
+  }
+
+  /**
+   * Calculate a real route for the trip's chain. Resolves a canonical route
+   * object (ready to apply inline) or null when there is no chain / routing
+   * is unavailable; never fabricates geometry. Never rejects.
+   */
+  function calculateRoute(state, opts) {
+    var o = opts || {};
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    var chain = [];
+    if (RU && typeof RU.orderedTripPoints === 'function') {
+      try { chain = RU.orderedTripPoints(state) || []; } catch (_) { chain = []; }
+    }
+    chain = chain.filter(function (p) {
+      return p && typeof p.lat === 'number' && isFinite(p.lat)
+        && typeof p.lon === 'number' && isFinite(p.lon);
+    });
+    // Route only the located points; the full chain rides as the waypoints.
+    var routable = chain.filter(function (p) {
+      return p && typeof p.lat === 'number' && isFinite(p.lat)
+        && typeof p.lon === 'number' && isFinite(p.lon);
+    });
+    if (routable.length < 2) return Promise.resolve(null);
+    var router = (typeof window !== 'undefined' && window.MapRouter) || null;
+    if (!router || typeof router.requestRoute !== 'function') {
+      _routeToast('designer.canvas.map.routingUnavailable', 'Routing is temporarily unavailable.', 'error');
+      return Promise.resolve(null);
+    }
+    var coordinates = [];
+    for (var i = 0; i < routable.length; i++) coordinates.push([routable[i].lon, routable[i].lat]);
+    return Promise.resolve(router.requestRoute({
+      coordinates: coordinates,
+      mode: o.mode || null,
+      activity: (state && state.activity) || 'hike',
+      elevation: true
+    })).then(function (feature) {
+      if (!feature || !feature.geometry) return null;
+      return buildCalculatedRoute(state, chain, feature);
+    }).catch(function (err) {
+      var info = (router && typeof router.classifyError === 'function')
+        ? router.classifyError(err)
+        : { key: 'panel.map.routeError', fallback: 'Could not calculate route.', level: 'warn' };
+      _routeToast(info.key, info.fallback, info.level || 'warn');
+      return null;
+    });
+  }
+
+  function _routeToast(key, fallback, level) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(resolveText(key, fallback), level || 'info');
+      }
+    } catch (_) { /* toast is best-effort */ }
+  }
+
+  // Wire the calculate + save buttons once per card. The handlers live on the
+  // card node (host-supplied via refresh's 4th arg) so this module stays
+  // host-agnostic — the designer applies to its state, the Active Trip to its
+  // deployed draft.
+  function _attachActions(rootEl, handlers) {
+    var mapCard = rootEl.querySelector('#td-canvas-map-card');
+    if (!mapCard) return;
+    mapCard._tdActions = handlers || {};
+    var calc = mapCard.querySelector('[data-bind="canvas-map-calc"]');
+    var save = mapCard.querySelector('[data-bind="canvas-map-save"]');
+    if (calc && !calc._tdWired) {
+      calc._tdWired = true;
+      calc.addEventListener('click', function (e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        // The map surface is tap-to-open; a button press must not drill in.
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (calc._tdBusy) return;
+        calc._tdBusy = true;
+        if (typeof calc.setAttribute === 'function') calc.setAttribute('aria-busy', 'true');
+        var h = mapCard._tdActions || {};
+        var st = (typeof h.getState === 'function') ? h.getState() : null;
+        calculateRoute(st, {}).then(function (route) {
+          calc._tdBusy = false;
+          if (typeof calc.removeAttribute === 'function') calc.removeAttribute('aria-busy');
+          if (route && typeof h.onCalculated === 'function') h.onCalculated(route);
+        });
+      });
+    }
+    if (save && !save._tdWired) {
+      save._tdWired = true;
+      save.addEventListener('click', function (e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        var h = mapCard._tdActions || {};
+        var r = (typeof h.getRoute === 'function') ? h.getRoute() : null;
+        if (r && typeof h.onSave === 'function') h.onSave(r);
+      });
+    }
   }
 
   /** Fill the card's saved-route details strip (identity + stats). */
@@ -517,6 +721,7 @@
     TEMPLATE: TEMPLATE,
     refresh: refresh,
     refreshRouteDetails: refreshRouteDetails,
-    initRouteMap: initRouteMap
+    initRouteMap: initRouteMap,
+    calculateRoute: calculateRoute
   };
 })();

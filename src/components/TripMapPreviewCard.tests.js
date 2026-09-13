@@ -32,6 +32,13 @@ function makeTester() {
     groups.push(current);
     fn(api);
   }
+  // Promise-based groups (the calculate/save path is async); same collector,
+  // awaited by the caller's async chain so its report runs LAST.
+  async function groupAsync(name, fn) {
+    current = { name, assertions: [] };
+    groups.push(current);
+    await fn(api);
+  }
   function assert(cond, msg) {
     current.assertions.push({ ok: !!cond, msg });
     if (cond) pass++; else fail++;
@@ -47,7 +54,7 @@ function makeTester() {
     }
     process.exitCode = fail ? 1 : 0;
   }
-  const api = { group, assert, report, counts: () => ({ pass, fail }) };
+  const api = { group, groupAsync, assert, report, counts: () => ({ pass, fail }) };
   return api;
 }
 
@@ -123,6 +130,8 @@ function buildCardTree() {
     '[data-bind="canvas-map-pin"]': makeEl('canvas-map-pin'),
     '[data-bind="canvas-map-hint"]': makeEl('canvas-map-hint'),
     '[data-bind="canvas-map-coords"]': makeEl('canvas-map-coords'),
+    '[data-bind="canvas-map-calc"]': makeEl('canvas-map-calc'),
+    '[data-bind="canvas-map-save"]': makeEl('canvas-map-save'),
     '#td-canvas-map-route': makeEl('#td-canvas-map-route'),
     '#td-canvas-map-route-line': makeEl('#td-canvas-map-route-line'),
     '#td-canvas-map-route-start': makeEl('#td-canvas-map-route-start'),
@@ -206,6 +215,15 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
     'SVG route layer (line + start/end dots)');
   t.assert(/id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(T),
     'saved-route details strip (dist·duration·ascent·stops)');
+  // Manual trip → real route (user request): the overlay carries the two
+  // actions, each with an i18n hook and hidden until refresh decides.
+  t.assert(/class="mo-actions"/.test(T), 'actions cluster present in the map overlay');
+  t.assert(/data-bind="canvas-map-calc"[^>]*hidden/.test(T)
+    && /designer\.canvas\.map\.calculate/.test(T),
+    'calculate button present (hidden by default) + i18n hook');
+  t.assert(/data-bind="canvas-map-save"[^>]*hidden/.test(T)
+    && /designer\.canvas\.map\.saveRoute/.test(T),
+    'save-to-library button present (hidden by default) + i18n hook');
 });
 
 tester.group('refresh — empty-state guidance until an origin is set', (t) => {
@@ -694,4 +712,134 @@ tester.group('v10: preview map draws the canonical route line', (t) => {
     'no private route-line colour override remains on the mini surface');
 });
 
-tester.report();
+// ─── Async: the calculate / save action path ────────────────────────────────
+// calculateRoute is promise-based, so these groups run in an async chain that
+// reports at the very end (the sync groups above already collected theirs).
+(async function runActionGroups() {
+  await tester.groupAsync('calculateRoute — routes the manual chain through the shared MapRouter', async (t) => {
+    const calls = [];
+    const gpxCalls = [];
+    const { win } = runModule({
+      RouteUiHelpers: {
+        orderedTripPoints: () => [
+          { lat: 40, lon: -3, name: 'Start' },
+          { lat: 40.5, lon: -3.5, name: 'Mid' },
+          { lat: 41, lon: -4, name: 'End' },
+        ],
+      },
+      MapRouter: {
+        requestRoute: (o) => {
+          calls.push(o);
+          return Promise.resolve({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: [[-3, 40, 100], [-3.5, 40.5, 200], [-4, 41, 150]] },
+            properties: { summary: { distance: 12500, duration: 5400, ascent: 480 } },
+          });
+        },
+      },
+      mapLeaflet: { buildGpx: (o) => { gpxCalls.push(o); return '<gpx/>'; } },
+    });
+    const route = await win.TripMapPreviewCard.calculateRoute({ activity: 'hike', tripName: 'Sierra Loop' }, {});
+
+    t.assert(calls.length === 1, 'exactly one routing request');
+    t.assert(calls[0].coordinates.length === 3
+      && calls[0].coordinates[0][0] === -3 && calls[0].coordinates[0][1] === 40,
+      'coordinates are GeoJSON [lon, lat] in chain order');
+    t.assert(calls[0].elevation === true && calls[0].activity === 'hike',
+      'elevation + the trip activity ride the request');
+    t.assert(!!route && !!route.routeFeature
+      && route.routeFeature.geometry.type === 'LineString',
+      'the result carries the ORS geometry (routeFeature)');
+    t.assert(route.distance === 12.5 && route.duration === 5400 && route.ascent === 480,
+      'distance (km) / duration (s) / ascent (m) come from the ORS summary');
+    t.assert(route.activity === 'hiking' && route.transportMode === 'walk',
+      'designer activity maps to the route vocabulary + transport mode');
+    t.assert(route.waypoints.length === 3 && route.waypoints[0].name === 'Start',
+      'the full chain rides as the route waypoints');
+    t.assert(route.gpx === '<gpx/>' && gpxCalls.length === 1 && gpxCalls[0].track.length === 3,
+      'a literal GPX is built from the geometry via the shared writer');
+    t.assert(route.inline === true && route.id == null,
+      'inline route: flagged inline, no library id');
+  });
+
+  await tester.groupAsync('calculateRoute — honest nulls (no chain, no router, failed request)', async (t) => {
+    const noChain = runModule({ RouteUiHelpers: { orderedTripPoints: () => [{ lat: 40, lon: -3 }] } });
+    t.assert(await noChain.win.TripMapPreviewCard.calculateRoute({ activity: 'hike' }, {}) === null,
+      'a single located point calculates nothing');
+
+    const noRouter = runModule({
+      RouteUiHelpers: { orderedTripPoints: () => [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }] },
+    });
+    t.assert(await noRouter.win.TripMapPreviewCard.calculateRoute({}, {}) === null,
+      'no MapRouter → null (never a fabricated route)');
+
+    const toasts = [];
+    const failing = runModule({
+      RouteUiHelpers: { orderedTripPoints: () => [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }] },
+      MapRouter: {
+        requestRoute: () => Promise.reject(Object.assign(new Error('down'), { code: 'UNAVAILABLE' })),
+        classifyError: () => ({ code: 'UNAVAILABLE', key: 'panel.map.serviceUnavailable', fallback: 'Service unavailable', level: 'warn' }),
+      },
+      globalShowToast: (m, l) => toasts.push({ m, l }),
+    });
+    t.assert(await failing.win.TripMapPreviewCard.calculateRoute({}, {}) === null,
+      'a failed routing request resolves null');
+    t.assert(toasts.length === 1 && toasts[0].l === 'warn',
+      'the failure surfaces one classified toast');
+  });
+
+  await tester.groupAsync('overlay actions — visibility + click hands the route to the host', async (t) => {
+    const { win } = runModule({
+      RouteUiHelpers: {
+        orderedTripPoints: () => [{ lat: 40, lon: -3, name: 'A' }, { lat: 41, lon: -4, name: 'B' }],
+      },
+      MapRouter: {
+        requestRoute: () => Promise.resolve({
+          geometry: { coordinates: [[-3, 40, 1], [-4, 41, 2]] },
+          properties: { summary: { distance: 2000, duration: 600, ascent: 10 } },
+        }),
+      },
+      mapLeaflet: { buildGpx: () => '<gpx/>' },
+    });
+    const { canvas, bySel } = buildCardTree();
+    const applied = [];
+    win.TripMapPreviewCard.refresh(canvas, { origin: 'A', destination: 'B' }, null, {
+      getState: () => ({ activity: 'hike' }),
+      onCalculated: (r) => applied.push(r),
+    });
+    const calcBtn = bySel['[data-bind="canvas-map-calc"]'];
+    const saveBtn = bySel['[data-bind="canvas-map-save"]'];
+    t.assert(calcBtn.hidden === false, 'calculate shows for a manual chain with no route applied');
+    t.assert(saveBtn.hidden === true, 'save stays hidden until an inline route is applied');
+
+    const click = calcBtn._clicks.filter((c) => c.type === 'click').pop();
+    t.assert(!!click, 'the calculate button is wired');
+    click.fn({ preventDefault() {}, stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(applied.length === 1 && !!applied[0].routeFeature,
+      'the click routes and hands the finished route to the host');
+
+    // Inline route applied → save shows, calculate hides. Library route → both hide.
+    win.TripMapPreviewCard.refresh(canvas, { origin: 'A', destination: 'B' },
+      { id: '', name: 'Inline', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }] },
+      { getState: () => ({ activity: 'hike' }), onSave: () => {} });
+    t.assert(calcBtn.hidden === true && saveBtn.hidden === false,
+      'an inline route swaps calculate for save');
+    win.TripMapPreviewCard.refresh(canvas, { origin: 'A', destination: 'B' },
+      { id: 'sr-1', name: 'Library', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }] },
+      { getState: () => ({ activity: 'hike' }) });
+    t.assert(calcBtn.hidden === true && saveBtn.hidden === true,
+      'a library route offers neither action');
+
+    // A host that never supplies handlers gets no buttons (no dead actions).
+    // Fresh card: the wired flag is per-card, so this mirrors a host that
+    // mounts the template but has nothing to apply the route to.
+    const tree2 = buildCardTree();
+    win.TripMapPreviewCard.refresh(tree2.canvas, { origin: 'A', destination: 'B' }, null);
+    t.assert(tree2.bySel['[data-bind="canvas-map-calc"]'].hidden === true
+      && tree2.bySel['[data-bind="canvas-map-save"]'].hidden === true,
+      'no host handlers → no action buttons');
+  });
+
+  tester.report();
+})().catch((e) => { console.error(e); process.exitCode = 1; });
