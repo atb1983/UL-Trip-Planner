@@ -5058,12 +5058,25 @@ tester.group('Group 24-C — atDeployWarningReasons is the single warning source
   var r3 = run({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
   tester.assertEq(r3.length, 0, 'both confirmed → no warning reasons');
 
-  // Parity: the deploy start dialog is built from the same helper (the
-  // single choke point every start path goes through). The deploy-row CTA
-  // itself shows the static mockup label; the reasons live in the dialog.
+  // Parity: every start path funnels through the SAME pre-flight gate — the
+  // canonical hazard acknowledgement, the weather-step check and the gear
+  // caution helper — never a locally re-derived warning list.
+  //
+  // This assertion used to regex `var _incomplete = atDeployWarningReasons();`,
+  // a line that existed ONLY in the unreachable `globalDeployMissionLegacy`: it
+  // pinned dead code while reading as if the live dialog used that helper (the
+  // live `globalDeployMission` routes hazards through atReviewHazards instead).
+  // Scoped to the live function body so it cannot be satisfied by a match that
+  // runs past the end of the function.
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(/var _incomplete = atDeployWarningReasons\(\);/.test(atSrc),
-    'globalDeployMission dialog consumes atDeployWarningReasons (single source)');
+  const deployStart = atSrc.indexOf('function globalDeployMission()');
+  const deployBody = deployStart === -1 ? ''
+    : atSrc.slice(deployStart, atSrc.indexOf('\nfunction ', deployStart + 10));
+  tester.assert(deployBody.length > 0
+    && /atHazardsNeedAcknowledgement\(tdTripConfirmState\)/.test(deployBody)
+    && /atWeatherStepSatisfied\(tdTripConfirmState\)/.test(deployBody)
+    && /atGearPackCautionText\(\)/.test(deployBody),
+    'globalDeployMission consumes the canonical pre-flight helpers (single source)');
 });
 
 // ─── Group 24-C2: zero hazards → the conditions Brief step is auto- ────
