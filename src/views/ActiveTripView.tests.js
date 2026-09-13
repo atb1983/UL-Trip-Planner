@@ -10705,6 +10705,8 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   sb.atRefreshTripMapPreview(canvas);
   tester.assert(refreshed && refreshed.state.origin === 'Yosemite Valley',
     'refresh receives the draft origin');
+  tester.assert(refreshed && refreshed.state.routeId === 'r1' && refreshed.state.activity === 'hike',
+    'refresh receives the WHOLE draft — the card draws the trip\u2019s own chain when no route applies');
   tester.assert(refreshed && refreshed.route && refreshed.route.id === 'r1',
     'route looked up by draft.routeId via SavedRoutesPanel.getRoutes');
   // _wired counts the data-wired-at-map-tap guard (set once per mount),
@@ -10750,6 +10752,8 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   const canvas3 = { querySelector: function () { return null; } };
   sb3.atRefreshTripMapPreview(canvas3);  tester.assert(refreshed3 && refreshed3.route === null && refreshed3.state.origin === 'Barcelona',
     'no routeId → origin-only preview (route null)');
+  tester.assert(refreshed3 && refreshed3.state.activity === 'hike',
+    'no routeId → the draft still reaches the card (trip chain source)');
 });
 
 // ─── Active Trip MAP sidebar button → full MapPanel with the trip route ────

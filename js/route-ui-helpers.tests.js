@@ -60,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, readActiveRouteWaypoints, readSavedRoutes, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -269,6 +269,69 @@ async function runTests() {
     t.assert(h.activeRouteKey({ routeId: 42 }) === '42', 'activeRouteKey stringifies a numeric id');
     t.assert(h.activeRouteKey({}) === 'default', 'no route → the default bucket');
     t.assert(h.activeRouteKey(null) === 'default', 'null draft → the default bucket');
+  });
+
+  // The designer's distance strip and the Trip Map Preview card both plot the
+  // trip's own points; this resolver is their ONE owner (user report 2026-09).
+  // The field shapes below are the ones the designer/trip draft really carries.
+  await tester.group('orderedTripPoints — the trip chain, in route order', (t) => {
+    const { exports: h, win } = loadHelpers();
+
+    // Designer shape: numeric slot keys + name-only `destinations` entries.
+    const designer = {
+      origin: 'Home', originLat: 40, originLon: -3,
+      destinations: ['Mid'],
+      'destination-1Lat': 40.5, 'destination-1Lon': -3.5,
+      destination: 'End', destinationLat: 41, destinationLon: -4,
+    };
+    const d = h.orderedTripPoints(designer);
+    t.assert(d.length === 3, 'origin + 1 stop + destination → 3 points (got ' + d.length + ')');
+    t.assert(d[0].lat === 40 && d[0].lon === -3, 'the origin comes first');
+    t.assert(d[1].lat === 40.5, 'the middle stop sits second (route order, not slot order)');
+    t.assert(d[2].lat === 41 && d[2].lon === -4, 'the destination comes last');
+
+    // Trip shape: `destinations` entries are objects that carry lat/lon.
+    const trip = {
+      origin: 'Home', originLat: 40, originLon: -3,
+      destinations: [{ name: 'Mid', lat: 40.5, lon: -3.5 }, { name: 'Far', lat: 40.8, lon: -3.8 }],
+      destination: 'End', destinationLat: 41, destinationLon: -4,
+    };
+    const p = h.orderedTripPoints(trip);
+    t.assert(p.length === 4, 'object stops count too (got ' + p.length + ')');
+    t.assert(p[1].lat === 40.5 && p[2].lat === 40.8, 'object stops keep the user order');
+
+    // Numeric strings (older picker writes / imported drafts) are accepted, so
+    // a point is never silently dropped from the measured chain.
+    const strNums = h.orderedTripPoints({
+      originLat: '40', originLon: '-3', destinationLat: '41', destinationLon: '-4',
+    });
+    t.assert(strNums.length === 2 && strNums[0].lat === 40, 'numeric-string coords resolve (no silent drop)');
+    t.assert(h.orderedTripPoints({ originLat: '', originLon: '' }).length === 0,
+      'empty strings are NOT coerced to 0');
+
+    // An object origin (the trip draft's originObj shape).
+    t.assert(h.orderedTripPoints({ originObj: { lat: 40, lon: -3 }, destinationLat: 41, destinationLon: -4 }).length === 2,
+      'originObj supplies the origin when the flat keys are absent');
+
+    // Coordinates stored as the label ("lat, lon") — the pre-numeric shape.
+    const labelled = h.orderedTripPoints({ origin: '40.1, -3.1', destination: '41.0, -4.0' });
+    t.assert(labelled.length === 2, 'a "lat, lon" label is parsed (got ' + labelled.length + ')');
+    t.assert(Math.abs(labelled[0].lat - 40.1) < 1e-9, 'parsed label lat');
+
+    // Coordinate-less points are skipped, never guessed or zero-filled.
+    const partial = h.orderedTripPoints({
+      origin: 'Home', originLat: 40, originLon: -3, destinations: ['Mystery'], destination: 'End',
+    });
+    t.assert(partial.length === 1, 'a stop/destination without coords is skipped (got ' + partial.length + ')');
+
+    t.assert(h.orderedTripPoints(null).length === 0 && h.orderedTripPoints(undefined).length === 0
+      && h.orderedTripPoints({}).length === 0 && h.orderedTripPoints('nope').length === 0,
+      'null / undefined / empty / non-object state → []');
+
+    // Exposed on the classic-consumer bridge (AGENTS §8) so the inlined
+    // designer + card can share it without a second copy.
+    t.assert(win.RouteUiHelpers && typeof win.RouteUiHelpers.orderedTripPoints === 'function',
+      'window.RouteUiHelpers.orderedTripPoints bridge present');
   });
 
   await tester.group('file parses cleanly', (t) => {

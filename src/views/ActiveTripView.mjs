@@ -11105,7 +11105,11 @@ function atRefreshTripMapPreview(canvas) {
     } catch (_) { /* best-effort — fall back to origin-only preview */ }
   }
   try {
-    window.TripMapPreviewCard.refresh(canvas, { origin: draft.origin || '' }, route);
+    // The WHOLE draft, not just the origin (user request): with no coordinate
+    // route applied the card draws the trip's own chain — start → stops →
+    // destination — from the same shared resolver the designer's distance
+    // strip uses, so a manual trip shows its route here too.
+    window.TripMapPreviewCard.refresh(canvas, draft, route);
     if (route) window.TripMapPreviewCard.refreshRouteDetails(canvas, route);
   } catch (_) { /* best-effort */ }
   // Tap-to-open affordance (user request — no ⛶ button): the whole preview
