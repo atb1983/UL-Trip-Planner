@@ -503,3 +503,64 @@ npx eslint src/views/widgets/ActiveTripFullWidget.mjs src/views/widgets/ActiveTr
 npm run audit:uikit && npm run audit:dashboard-ux && npm run audit:console
 npm run audit:html-orphans && npm run audit:widget-plugins
 ```
+
+---
+
+## The hero repeated the destination on its own line (2026-09-13)
+
+User request: remove `<div class="ha-dest" id="at-hero-dest">` from the hero.
+
+### Why it was redundant
+
+The hero title already carries the destination: `atHydrateHeaderFromDraft` builds
+`heroTitle = tripName + ' → ' + toLoc` whenever the name does not already contain the destination
+(`src/views/ActiveTripView.mjs`), and `toLoc` is `draft.destinationName || draft.destination`. The
+removed sub-line rendered `atFormatLocation()` of **the same value**, so the hero printed the place
+twice — `"Scenic Hike → Waypoint 4"` above a second `📍 Waypoint 4`.
+
+Route-created trips make this the common case rather than an edge case:
+`js/views/trip-designer/map.mjs:642` seeds `destination` from the **last waypoint label**
+(`tdRouteWaypointLabel(wps[wps.length - 1])`), which is exactly the auto-generated `Waypoint N`
+text the user saw.
+
+### What was removed together
+
+Removing only the div would have left dead code — the one-owner rule applies to deletions too:
+
+| Where | Removed |
+|---|---|
+| `ActiveTripView.mjs` | the `#at-hero-dest` markup block (4 lines) |
+| `ActiveTripView.mjs` | the hydrate block that resolved `draft.destinationName \|\| draft.destination` and toggled `hidden` |
+| `ActiveTripView.html` | `.ha-dest`, `.ha-dest[hidden]`, `.ha-dest-ico` |
+| `ActiveTripView.html` | `.ha-dest,` from the hero's shared `transition: opacity` selector list |
+
+`atFormatLocation` stays (7 other call sites, including the title path). The sibling `.ha-desc` line is
+untouched — its stale comment ("beneath the destination") now reads "beneath the title".
+
+### Verification
+
+```bash
+node src/views/ActiveTripView.tests.js   # 1733 passed · 0 failed (was 1727)
+npx eslint src/views/ActiveTripView.mjs
+node scripts/check-parse5-fragile.mjs && node scripts/audit-html-orphans.mjs
+node scripts/check-inline-scripts.mjs
+npx vite build                            # include pipeline still parses the edited HTML
+```
+
+New `Group 4-D3` pins both halves of the risk: the destination still reaches the user **through the
+title**, and the description line beside the removed block still hydrates. The removed binding is
+asserted to receive no write, which is a real guard — the sandbox's `querySelector` resolves any
+binding selector, so before the change that assertion failed with `|Waypoint 4`. The hero template
+string is also asserted free of `at-hero-dest` / `ha-dest`.
+
+### Gate note
+
+The same pass initially re-broke `audit:parse5-fragile` by writing `(<=320px sheet)` in a comment in
+`ActiveTripFullWidget.mjs` — the gate went from one pre-existing file to two. Fixed in the follow-up
+commit ("up to 320px"); the gate is back to its single pre-existing `RailMounts.mjs` hit.
+
+### Found, not changed
+
+`.freebuff-tmp-dbg2.mjs` and `.freebuff-tmp-dbg3.mjs` are **tracked scratch harnesses** (committed in
+`f56afdbf`, both `ScoreFullWidget` debug rigs). They are scanned by `audit:parse5-fragile` and are
+debris in the committed tree; deleting them is a one-command cleanup left for the owner to approve.
