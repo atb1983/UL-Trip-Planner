@@ -930,7 +930,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       var selVal = ov.querySelector('[data-gp-sel-val]');
       if (selVal) { selVal.textContent = '\u2014'; selVal.className = 'gp-cc-val ph'; }
       var selMeta = ov.querySelector('[data-gp-sel-meta]');
-      if (selMeta) selMeta.textContent = 'Pick an item below\u2026';
+      if (selMeta) selMeta.textContent = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.gearPack.selectItem') || 'Pick an item below\u2026' : 'Pick an item below\u2026';
       var selIco = ov.querySelector('[data-gp-sel-ico]');
       if (selIco) selIco.textContent = '\uD83E\uDD14';
       var selCard = ov.querySelector('[data-gp-sel-card]');
@@ -951,7 +951,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
             act = ' \u00B7 ' + String(window.GearKit.actDisplay(wxCtx.activity)).toUpperCase();
           }
         } catch (_) {}
-        ctxPill.textContent = 'SAME CATEGORY \u00B7 ' + cat + (sub ? ' \u00B7 ' + sub : '') + (_gpTripMin != null && !isNaN(_gpTripMin) ? ' \u00B7 ' + Math.round(_gpTripMin) + '\u00B0C' : '') + act;
+        var _sameCat = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.gearPack.sameCategory') || 'SAME CATEGORY' : 'SAME CATEGORY';
+        ctxPill.textContent = _sameCat + ' \u00B7 ' + cat + (sub ? ' \u00B7 ' + sub : '') + (_gpTripMin != null && !isNaN(_gpTripMin) ? ' \u00B7 ' + Math.round(_gpTripMin) + '\u00B0C' : '') + act;
       }
       var searchInp = ov.querySelector('[data-gp-search]');
       if (searchInp) searchInp.value = '';

@@ -227,14 +227,14 @@
       if (over && carryWt > 0) {
         tipEl.style.display = 'flex';
         tipEl.classList.add('is-warn');
-        tipTextEl.textContent = 'Over UL target. Review your carry items — every gram counts on long approaches.';
+        tipTextEl.textContent = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.packWeight.overTarget') || 'Over UL target. Review your carry items — every gram counts on long approaches.' : 'Over UL target. Review your carry items — every gram counts on long approaches.';
       } else if (over) {
         tipEl.style.display = 'flex';
         tipEl.classList.add('is-warn');
-        tipTextEl.textContent = 'Over UL target. Trim consumables or drop non-essentials to hit 5.0 kg.';
+        tipTextEl.textContent = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.packWeight.overTargetDetail') || 'Over UL target. Trim consumables or drop non-essentials to reduce weight.' : 'Over UL target. Trim consumables or drop non-essentials to reduce weight.';
       } else if (baseWt > 0) {
         tipEl.style.display = 'flex';
-        tipTextEl.textContent = 'Under UL target — great pack discipline. Every gram you save is energy for the trail.';
+        tipTextEl.textContent = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.packWeight.underTarget') || 'Under UL target — great pack discipline. Every gram you save is energy for the trail.' : 'Under UL target — great pack discipline. Every gram you save is energy for the trail.';
       }
     }
   }
