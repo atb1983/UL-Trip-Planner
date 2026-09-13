@@ -474,9 +474,6 @@ var WIDGET_GRID_TEMPLATE = `
            launch prompt otherwise (system-tier, always-on). -->
       <div id="slot-trip-dialer" data-widget="TripDialer" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="sky"></div>
-      <!-- Weather Map (user request 2026-09): live OWM tile overlays via the
-           server proxy — same weather-plugin gate as the forecast card. -->
-      <div id="slot-weather-map" data-widget="WeatherMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="sky"></div>
       <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="gold"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
@@ -550,7 +547,7 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-weather-map', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips', 'slot-notes',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
@@ -567,7 +564,6 @@ var DW_ALL_SLOTS = ['slot-trip-dialer', 'slot-forecast', 'slot-weather-map', 'sl
 var WIDGET_PLUGIN_MAP = {
   'slot-trip-dialer': 'tripDialer',
   'slot-forecast': 'weather',
-  'slot-weather-map': 'weather',
   'slot-saved-routes': 'map',
   'slot-skyline': 'sky',
   'slot-stats': 'lifetime',
@@ -589,7 +585,6 @@ var WIDGET_PLUGIN_MAP = {
 var WIDGET_NAME_TO_PLUGIN = {
   'TripDialer': 'tripDialer',
   'Forecast': 'weather',
-  'WeatherMap': 'weather',
   'SavedRoutes': 'map',
   'Skyline': 'sky',
   'LifetimeStats': 'lifetime',
@@ -615,7 +610,6 @@ var WIDGET_NAME_TO_PLUGIN = {
 var WIDGET_NAME_TO_SLOTID = {
   'TripDialer': 'slot-trip-dialer',
   'Forecast': 'slot-forecast',
-  'WeatherMap': 'slot-weather-map',
   'SavedRoutes': 'slot-saved-routes',
   'Skyline': 'slot-skyline',
   'LifetimeStats': 'slot-stats',
@@ -661,7 +655,6 @@ function determineDashboardProfile() {
 var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-trip-dialer': 'TripDialer',
   'slot-forecast': 'Forecast',
-  'slot-weather-map': 'WeatherMap',
   'slot-saved-routes': 'SavedRoutes',
   'slot-skyline': 'Skyline',
   'slot-stats': 'LifetimeStats',
@@ -683,7 +676,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-weather-timeline': 'WeatherTimeline'
 };
 var DASHBOARD_SLOT_CATEGORIES = {
-  'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-weather-map': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
+  'slot-trip-dialer': 'planning', 'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
   'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
   'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
   'slot-support': 'discovery', 'slot-sponsor': 'discovery',
@@ -1086,9 +1079,9 @@ function globalArrangeDashboardWidgets() {
   // User request: Celestial Outlook (slot-celestial-outlook) also lives in "Everything
   // else" — removed from the Focus grid on every profile.
   var DW_SCENARIO_FOCUS_ORDER = {
-    'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-weather-map', 'slot-inspiration'],
-    'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast', 'slot-weather-map', 'slot-gear-optimizer'],
-    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-weather-map', 'slot-stats', 'slot-inspiration']
+    'at-dashboard-welcome': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration'],
+    'at-dashboard-active': ['slot-trip-dialer', 'slot-forecast', 'slot-gear-optimizer'],
+    'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-stats', 'slot-inspiration']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {

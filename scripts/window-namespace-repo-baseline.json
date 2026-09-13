@@ -2306,15 +2306,6 @@
       "mountWeatherFull",
       "unmountWeatherFull"
     ],
-    "src/views/widgets/WeatherMapFullWidget.mjs": [
-      "mountWeatherMapFull",
-      "unmountWeatherMapFull"
-    ],
-    "src/views/widgets/WeatherMapWidget.mjs": [
-      "mountWeatherMapWidget",
-      "refreshWeatherMapWidget",
-      "unmountWeatherMapWidget"
-    ],
     "src/views/widgets/WeatherTimelineFullWidget.mjs": [
       "mountWeatherTimelineFull",
       "unmountWeatherTimelineFull"

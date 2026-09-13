@@ -473,27 +473,9 @@ globalThis.SUMMARY_TEMPLATE = `
   </div>
 </div>
 `;
-// Weather Map inspector card (user request 2026-09): live OpenWeatherMap
-// overlays (precipitation/clouds/temp/wind/pressure) via the server-owned
-// tile proxy. The card host mounts WeatherMapWidget with surface:'designer'
-// (taller map, no mini preview); the widget's Open-full-map CTA opens the
-// WeatherMapFull panel. Hidden when the weather plugin is disabled (same
-// gate as the map card).
-globalThis.WEATHER_MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-weathermap-card">
-    <div class="td-insp-head">
-      <div class="h">
-        <span class="emoji" aria-hidden="true">🗺️</span>
-        <span class="title" data-i18n="designer.insp.weathermap.title">Weather Map</span>
-      </div>
-      <span class="ic" data-bind="insp-weathermap-pill" data-i18n="designer.insp.weathermap.pill">Live overlays</span>
-    </div>
-    <div id="td-insp-weathermap-host"></div>
-  </div>
-`;
 globalThis.TD_INSPECTOR_TEMPLATE = '<div class="td-inspector">' +
     SUMMARY_TEMPLATE +
     MAP_PREVIEW_TEMPLATE +
-    WEATHER_MAP_PREVIEW_TEMPLATE +
   '</div>';
 /* Shared Trip Map Preview card (TripMapPreviewCard.mjs). It is include-loaded
  * and attaches window.TripMapPreviewCard — but ESM hoisting evaluates this
