@@ -1,6 +1,6 @@
 # Gear Checklist & Gear Pack — Active-Trip Consistency Audit
 
-**Status:** findings audited, seven fixes landed, two open items scoped.
+**Status:** findings audited, eight fixes landed (G1–G8), four open items scoped (O1–O4).
 **Scope:** what the *gear pack* actually is during an Active Trip — the packing
 checklist, the Item that count it, every surface that displays or mutates it,
 and every persistence key involved.
