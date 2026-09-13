@@ -7071,28 +7071,15 @@ function atHydrateDeployBtn(canvas) {
             try { atReviewHazards(); } catch (_) {}
           });
         }
-      } else if (state === 'active') {
-        // User request: "Add notes" is highlighted + clickable — it opens
-        // the Journal full panel (notes/tool mode). Real <button> = keyboard
-        // access for free; scoped class so the action reads as a link.
-        // Journal plugin OFF → there is no notes surface, so the hint falls
-        // back to plain text (no button injected).
-        if (atIsPluginEnabled('journal')) {
-          var _addNotesBtn = _atT('at.hint.addNotes', 'Add notes');
-          hintTarget.innerHTML = _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.').replace(_addNotesBtn, '<button type="button" class="hint-link" id="at-hint-open-journal">' + _addNotesBtn + '</button>');
-          var hintLink = hint.querySelector ? hint.querySelector('#at-hint-open-journal') : null;
-          if (hintLink && hintLink.getAttribute('data-hint-wired') !== '1') {
-            hintLink.setAttribute('data-hint-wired', '1');
-            hintLink.addEventListener('click', function (ev) {
-              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-              if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal', { tool: true, opener: hintLink });
-            });
-          }
-        } else {
-          hintTarget.textContent = hintText;
-        }
       } else {
+        // Every other state (including a live trip) is plain text. The live
+        // hint used to splice an "Add notes" <button> into the sentence with
+        // String.replace(label); that only ever matched when the translated
+        // sentence happened to contain the translated label verbatim (the
+        // Spanish copy does not), and the row hides .hint-txt whenever the
+        // current-location pill owns the slot — so the affordance was either
+        // absent or unreachable. The footer keeps the guidance text; the
+        // journal stays reachable from the hero tool cluster.
         hintTarget.textContent = hintText;
       }
     }
