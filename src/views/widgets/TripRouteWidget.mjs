@@ -9,8 +9,11 @@
  *   • waypoint pills by type (Start / Stops / Destination) — clicking a
  *     pill flies the map to that waypoint and opens its marker popup
  *   • a stats strip (distance / ascent / duration / waypoint count)
- *   • an "Open full map" footer that drills into the read-only MapPanel
- *     with the same route data (globalOpenActiveTripMap flow).
+ *   • check-in state (user request): the current waypoint and the ones already
+ *     checked in are marked on the pills and the map markers, resolved from
+ *     the shared waypoint-checkins pointer rather than a local model.
+ * The full map is reached from the Active Trip's own map button — this widget
+ * used to carry an "Open full map" footer, removed on request.
  *
  * Data source: window.globalGetActiveTripRoute() (ActiveTripView.mjs) —
  * the same shared assembler the Active Trip MAP button uses, so the widget
@@ -82,10 +85,6 @@
     + '.tr-wp-pill--current .tr-wp-type{color:var(--accent,#06b6d4)}'
     + '.tr-wp-here{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 0 3px rgba(6,182,212,0.22);flex-shrink:0}'
     + '.tr-wp-pill--current .tr-wp-here{display:block}'
-    // Footer — open full map.
-    + '.tr-open-map{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 8px;border-radius:8px;border:1px dashed rgba(16,185,129,0.35);background:rgba(16,185,129,0.05);color:var(--success,#10b981);font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;transition:all 0.15s ease;font-family:inherit}'
-    + '.tr-open-map:hover{border-color:rgba(16,185,129,0.6);background:rgba(16,185,129,0.12)}'
-    + '.tr-open-map:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // Mini preview (collapsed Everything-Else state).
     + '.tr-mini-preview{display:none;gap:8px;align-items:center;min-width:0}'
     + '[data-widget-state="mini"] .tr-widget-root{display:none!important}'
@@ -102,7 +101,7 @@
     + '.tr-empty-cta{height:32px;padding:0 14px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(6,182,212,0.08));color:var(--accent,#06b6d4);font-weight:800;font-size:10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s;font-family:inherit;text-transform:uppercase;letter-spacing:0.3px}'
     + '.tr-empty-cta:hover{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.5);transform:translateY(-1px)}'
     + '.tr-empty-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '@media (prefers-reduced-motion:reduce){.tr-wp-pill,.tr-open-map,.tr-empty-cta{transition:none!important}.tr-wp-pill:hover,.tr-open-map:hover,.tr-empty-cta:hover{transform:none}}';
+    + '@media (prefers-reduced-motion:reduce){.tr-wp-pill,.tr-empty-cta{transition:none!important}.tr-wp-pill:hover,.tr-empty-cta:hover{transform:none}}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -477,7 +476,6 @@
       + modeHtml
       + startOnlyHtml
       + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'
-      + '<button type="button" class="tr-open-map" id="tr-open-map">🗺️ ' + _esc(_t('widget.tripRoute.openFullMap', 'Open full map')) + '</button>'
       + '</div>';
     return { body: body, name: name, stats: stats };
   }
@@ -765,26 +763,6 @@
     }
   }
 
-  function _openFullMap(slotEl, data) {
-    if (typeof window === 'undefined') return;
-    var props = {
-      waypoints: (data.waypoints || []).slice(),
-      transportMode: data.transportMode || 'walk',
-      routeFeature: data.routeFeature || null,
-      readOnly: true
-    };
-    if (data.routeId) { props.routeId = data.routeId; props.routeName = data.routeName || ''; }
-    try {
-      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
-        return;
-      }
-    } catch (_) {}
-    try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('map');
-    } catch (_) {}
-  }
-
   // ── Wiring ─────────────────────────────────────────────────────────
 
   function _watchExpand(slotEl, data) {
@@ -819,13 +797,6 @@
           _jumpTo(slotEl, data, idx);
         });
       }
-    }
-    var openBtn = slotEl.querySelector('#tr-open-map');
-    if (openBtn && typeof openBtn.addEventListener === 'function') {
-      openBtn.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        _openFullMap(slotEl, data);
-      });
     }
   }
 

@@ -1082,3 +1082,28 @@ regression was not observable before the fix. `WaypointCheckInWidget` 44/0,
 `npm run sync:esm`, `audit-i18n-dict-parse`, `eslint` and `npx vite build` all
 clean; `npm test`'s failing set is identical to the pre-existing baseline
 (CrewPanel 1, panel-content 8, shell 1, DashboardView 5, GearPackWidget 1).
+
+### The widget's "Open full map" footer is gone (2026-09-13)
+
+Removed on request. It was a dashed full-width button at the bottom of the card
+that mounted the read-only MapPanel through `globalRightInspector` (falling back
+to `globalShowPanel`). With it went everything that existed only to serve it:
+the three `.tr-open-map` CSS rules, its reduced-motion entries, the click wiring
+and `_openFullMap` itself — the function had no other caller, so leaving it
+would have been dead scaffolding. `widget.tripRoute.openFullMap` is deleted from
+both locales, and the module's doc comment no longer advertises a footer that
+doesn't exist.
+
+The full map is still reachable: the Active Trip's own MAP tool
+(`globalOpenActiveTripMap`, mounted by the deployed rail) opens the same read-only
+MapPanel with the trip's route. The widget itself is now display-only apart from
+its waypoint pills — worth knowing if a drill-in is expected from inside the
+card again.
+
+Pinned by a negative assertion in the widget suite (the markup carries no
+`tr-open-map`, and the render path references no `openFullMap` key), so the
+footer cannot quietly come back. `TripRouteWidget` **76 passed · 0 failed**;
+`WaypointCheckInWidget` 44/0, `TripDialerWidget` 493/0, `ActiveTripFullWidget`
+247/0, `MapWidget` 59/0; eslint, `sync:esm`, `audit-i18n-dict-parse` and
+`vite build` clean with the class absent from the built `public/index.html`;
+`npm test`'s failing set unchanged from the pre-existing baseline.
