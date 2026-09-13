@@ -1400,9 +1400,14 @@
     }
     if (_readOnlyMode) {
       // A viewer mount must never inherit a previous editable route from the
-      // module singleton. Keep only the supplied Favourite locations.
+      // module singleton — but a route SUPPLIED by this mount (the trip map
+      // preview's read-only drill-in passes routeFeature) must draw. Read only
+      // props here, never stale singleton state (user report 2026-09: tapping
+      // the trip map preview opened a blank full map because the supplied
+      // geometry was dropped).
       _panelState.waypoints = [];
-      _routeFeature = null;
+      _routeFeature = (props && props.routeFeature && props.routeFeature.geometry)
+        ? props.routeFeature : null;
       _routeElevCoords = null;
       _routeLoadFromProps = false;
       _lastTransportMode = '';
@@ -1953,6 +1958,13 @@
             _pushElevationData(_routeFeature);
             _renderRouteDetails();
           } else if (_panelState.waypoints.length) {
+            // No routed geometry (waypoint-only route, or a read-only viewer
+            // with no routeFeature): draw a straight line through the
+            // waypoints so the full map shows the route the preview showed
+            // instead of an empty canvas. Editable mode gets this from the
+            // route calculation / missing-key fallback; read-only viewers have
+            // no calculation, so this is their only line (user report 2026-09).
+            if (_panelState.waypoints.length >= 2) _drawWaypointPolyline();
             // Fit the map to the route's waypoints on open (user request):
             // when waypoints already exist, the view opens ON them — a single
             // waypoint gets a useful local zoom, multiple fit together. Only
@@ -3270,6 +3282,29 @@
   }
 
   // ── Draw route polyline on the Leaflet map ──
+  // Straight line through the current waypoints — the viewer's route when no
+  // routed geometry exists. Mirrors _drawRoutePolyline's polyline creation
+  // (shared builder + shared color) without the ORS step/elevation coupling.
+  function _drawWaypointPolyline() {
+    if (typeof window === 'undefined' || !window.L || !window.mapLeaflet
+        || !window.mapLeaflet.mapInstance) return;
+    if (typeof window.mapLeaflet.createRoutePolyline !== 'function') return;
+    var mi = window.mapLeaflet.mapInstance;
+    var wps = _panelState.waypoints || [];
+    var latlngs = [];
+    for (var i = 0; i < wps.length; i++) {
+      if (wps[i] && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') {
+        latlngs.push([wps[i].lat, wps[i].lon]);
+      }
+    }
+    if (latlngs.length < 2) return;
+    if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} }
+    try {
+      mi._mpRoute = window.mapLeaflet.createRoutePolyline(latlngs, { weight: 5 });
+      if (mi._mpRoute && typeof mi._mpRoute.addTo === 'function') mi._mpRoute.addTo(mi);
+    } catch (_) { mi._mpRoute = null; }
+  }
+
   function _drawRoutePolyline(feature) {
     if (!window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;

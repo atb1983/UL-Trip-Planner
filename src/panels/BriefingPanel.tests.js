@@ -132,6 +132,7 @@ function buildSandbox(opts) {
   };
   if (opts.companionRenderer) win.TripDialerCompanionCard = opts.companionRenderer;
   if (opts.i18nDict) win.i18nDict = opts.i18nDict;
+  if (opts.winExtras) Object.assign(win, opts.winExtras);
   const sb = {
     console: console,
     window: win,
@@ -282,6 +283,60 @@ async function runTests() {
     nonSb.window.BriefingPanel.mount(nonSlot, {});
     t.assert(nonSlot._innerHTML.indexOf('Trip Dialer') !== -1, 'no dict → English fallback title');
     t.assert(nonSlot._innerHTML.indexOf('dashboard.widget.tripDialerCompanion') === -1,
+      'no dict → raw keys never leak into the DOM');
+  });
+
+  await tester.group('Route Map card: localized copy + canonical route stats', (t) => {
+    const dict = {
+      'briefing.routeMap.title': { en: 'Route Map', es: 'Mapa de ruta' },
+      'briefing.routeMap.open': { en: 'Full map →', es: 'Mapa completo →' },
+      'briefing.routeMap.origin': { en: 'Origin', es: 'Origen' },
+      'briefing.routeMap.destination': { en: 'Destination', es: 'Destino' },
+    };
+    const routeUi = {
+      findSavedRoute: (id) => (id === 'r1' ? { id: 'r1', waypoints: [] } : null),
+      computeRouteStats: () => ({ dist: 14.2, ascent: 820, descent: 600, duration: 5400, count: 2, legs: [] }),
+      orderedTripPoints: () => [],
+      fmtRouteDist: (km) => km.toFixed(1) + ' km',
+      fmtDuration: (sec) => '1h 30m',
+    };
+    const draft = JSON.stringify({ origin: 'Madrid', destination: 'Segovia', routeId: 'r1' });
+
+    const esSb = buildSandbox({
+      i18nDict: dict,
+      storage: { td_locale: 'es', td_shell_designer_draft: draft },
+      winExtras: { RouteUiHelpers: routeUi },
+    });
+    const esSlot = buildMockSlot(esSb.window);
+    esSb.window.BriefingPanel.mount(esSlot, {});
+    const esHtml = esSlot._innerHTML;
+    t.assert(esHtml.indexOf('Mapa de ruta') !== -1, 'es → Route Map title localized');
+    t.assert(esHtml.indexOf('Mapa completo →') !== -1, 'es → Full map action localized');
+    t.assert(esHtml.indexOf('>Route Map<') === -1, 'es → no English title leakage');
+    // The sub reads the SAME canonical stats every route surface reads —
+    // route distance + duration (seconds), not the trip length in days.
+    t.assert(esHtml.indexOf('14.2 km') !== -1 && esHtml.indexOf('1h 30m') !== -1,
+      'the card sub shows the canonical route distance · duration');
+    t.assert(esHtml.indexOf('Madrid') !== -1 && esHtml.indexOf('Segovia') !== -1,
+      'origin + destination still render');
+
+    const enSb = buildSandbox({
+      i18nDict: dict,
+      storage: { td_locale: 'en', td_shell_designer_draft: draft },
+      winExtras: { RouteUiHelpers: routeUi },
+    });
+    const enSlot = buildMockSlot(enSb.window);
+    enSb.window.BriefingPanel.mount(enSlot, {});
+    t.assert(enSlot._innerHTML.indexOf('Route Map') !== -1
+      && enSlot._innerHTML.indexOf('Full map →') !== -1,
+      'en → card title + action resolve from the same dict');
+    // No bridge at all → the English fallbacks, never raw keys.
+    const noBridgeSb = buildSandbox({ storage: { td_shell_designer_draft: draft } });
+    const noBridgeSlot = buildMockSlot(noBridgeSb.window);
+    noBridgeSb.window.BriefingPanel.mount(noBridgeSlot, {});
+    t.assert(noBridgeSlot._innerHTML.indexOf('Route Map') !== -1,
+      'no RouteUiHelpers → card still renders the English fallback title');
+    t.assert(noBridgeSlot._innerHTML.indexOf('briefing.routeMap') === -1,
       'no dict → raw keys never leak into the DOM');
   });
 

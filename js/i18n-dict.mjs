@@ -999,6 +999,12 @@ const TD_ATTR_BRIDGE_DICT = {
     // Priority group lives in the emoji popover (user request).
     'widget.notes.priority': 'Priority',
     'widget.notes.priorityAria': 'Note priority',
+    // Briefing Route Map card (inspector) — the same route vocabulary the
+    // Trip Route widget / Trip Map Preview card use.
+    'briefing.routeMap.title': 'Route Map',
+    'briefing.routeMap.open': 'Full map →',
+    'briefing.routeMap.origin': 'Origin',
+    'briefing.routeMap.destination': 'Destination',
     // Trip Route widget (active-trip route map + waypoint pills + stats).
     'widget.title.tripRoute': 'Trip Route',
     'widget.tripRoute.emptyTitle': 'No route loaded for this trip',
@@ -5959,6 +5965,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.notes.priority': 'Prioridad',
     'widget.notes.priorityAria': 'Prioridad de la nota',
     'widget.notes.collapse': 'Contraer',
+    // Briefing Route Map card (inspector) — the same route vocabulary the
+    // Trip Route widget / Trip Map Preview card use.
+    'briefing.routeMap.title': 'Mapa de ruta',
+    'briefing.routeMap.open': 'Mapa completo →',
+    'briefing.routeMap.origin': 'Origen',
+    'briefing.routeMap.destination': 'Destino',
     // Trip Route widget (active-trip route map + waypoint pills + stats).
     'widget.title.tripRoute': 'Ruta de Viaje',
     'widget.tripRoute.emptyTitle': 'Sin ruta cargada para este viaje',

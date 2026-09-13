@@ -165,6 +165,51 @@ function _brHaversineKm(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
+// Route distance through the canonical Units formatter (same rendering as the
+// panels / preview card), with a metric fallback for early boot / tests.
+function _brFormatDistKm(km) {
+  if (typeof km !== 'number' || !isFinite(km) || km <= 0) return '';
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.fmtRouteDist === 'function') {
+      return window.RouteUiHelpers.fmtRouteDist(km);
+    }
+  } catch (_) { /* bridge absent — metric fallback below */ }
+  return (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km');
+}
+
+// The Route Map card's distance/duration summary, read from the SAME sources
+// every other route surface uses: an applied saved route's canonical stats
+// (RouteUiHelpers.computeRouteStats), else the trip's own chain
+// (RouteUiHelpers.orderedTripPoints + the shared haversine). Route durations
+// are SECONDS. Unknown values stay null — never fabricated.
+function _brRouteSummary(draft) {
+  var out = { distKm: null, durationSec: null };
+  try {
+    if (typeof window === 'undefined' || !window.RouteUiHelpers) return out;
+    var RU = window.RouteUiHelpers;
+    if (draft && draft.routeId && typeof RU.findSavedRoute === 'function') {
+      var saved = RU.findSavedRoute(draft.routeId);
+      if (saved) {
+        var st = (typeof RU.computeRouteStats === 'function') ? RU.computeRouteStats(saved) : null;
+        if (st) { out.distKm = st.dist; out.durationSec = st.duration; }
+        return out;
+      }
+    }
+    if (typeof RU.orderedTripPoints === 'function') {
+      var pts = RU.orderedTripPoints(draft) || [];
+      if (pts.length >= 2) {
+        var total = 0;
+        for (var i = 1; i < pts.length; i++) {
+          total += _brHaversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+        }
+        if (isFinite(total) && total > 0) out.distKm = total;
+      }
+    }
+  } catch (_) { /* best-effort — an unmeasurable route shows no figure */ }
+  return out;
+}
+
 // Compute lunar phase for a given date
 function _brMoonPhase(date) {
   try {
@@ -609,8 +654,8 @@ function _brTripDialerCardHtml(draft) {
 function _brBuildOverview(draft, opts) {
   if (!draft) draft = _brReadDraft();
 
-  var originName = _brFormatLocation(draft ? draft.origin : null, 'Origin');
-  var destName = _brFormatLocation(draft ? draft.destination : null, 'Destination');
+  var originName = _brFormatLocation(draft ? draft.origin : null, _brT('briefing.routeMap.origin', 'Origin'));
+  var destName = _brFormatLocation(draft ? draft.destination : null, _brT('briefing.routeMap.destination', 'Destination'));
 
   // Parse start date
   var startDate = null;
@@ -623,8 +668,24 @@ function _brBuildOverview(draft, opts) {
     } catch (_) { startDate = null; }
   }
 
+  // Route summary — the applied route's distance · duration when a route is
+  // known, else the trip's own chain distance, else the trip length in days.
+  // Same canonical numbers the preview card / Trip Route widget show (user
+  // report: the card used to show only the trip length in days).
+  var routeSummary = _brRouteSummary(draft);
   var durStr = '';
-  if (draft && typeof draft.durationDays === 'number') {
+  if (routeSummary.distKm != null) {
+    var routeDistTxt = _brFormatDistKm(routeSummary.distKm);
+    if (routeDistTxt) {
+      durStr = ' · ' + routeDistTxt;
+      if (routeSummary.durationSec != null && routeSummary.durationSec > 0
+          && typeof window !== 'undefined' && window.RouteUiHelpers
+          && typeof window.RouteUiHelpers.fmtDuration === 'function') {
+        var routeDurTxt = window.RouteUiHelpers.fmtDuration(routeSummary.durationSec);
+        if (routeDurTxt && routeDurTxt !== '--') durStr += ' · ' + routeDurTxt;
+      }
+    }
+  } else if (draft && typeof draft.durationDays === 'number') {
     var durTxt = _brFormatDuration(draft.durationDays);
     if (durTxt && (draft.origin || draft.destination)) durStr = ' · ' + durTxt;
     else if (durTxt) durStr = durTxt;
@@ -657,7 +718,7 @@ function _brBuildOverview(draft, opts) {
   var tripDialerHtml = !tripDialerOn ? '' : _brTripDialerCardHtml(draft);
 
   var routeMapAction = mapOn
-    ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
+    ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">' + _brEsc(_brT('briefing.routeMap.open', 'Full map →')) + '</span>'
     : '';
 
   // The compact Start Conditions card is REMOVED — the full reusable
@@ -679,13 +740,13 @@ function _brBuildOverview(draft, opts) {
     + (mapOn && draft && draft.destination ? ''
     + '<div class="br-card br-card--route">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🌍</span> Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip" aria-hidden="true">🌍</span> ' + _brEsc(_brT('briefing.routeMap.title', 'Route Map')) + (durStr ? '<span class="br-card-sub">' + _brEsc(durStr) + '</span>' : '') + '</span>'
     +     routeMapAction
     +   '</div>'
     +   '<div class="br-route-mini">'
-    +     '<div class="br-route-from"><span class="br-route-dot start">🅰️</span>' + routeFrom + '</div>'
-    +     '<div class="br-route-line"><span class="br-route-arrow">↓</span></div>'
-    +     '<div class="br-route-to"><span class="br-route-dot end">🏁</span>' + routeTo + '</div>'
+    +     '<div class="br-route-from"><span class="br-route-dot start" aria-hidden="true">🅰️</span>' + _brEsc(routeFrom) + '</div>'
+    +     '<div class="br-route-line"><span class="br-route-arrow" aria-hidden="true">↓</span></div>'
+    +     '<div class="br-route-to"><span class="br-route-dot end" aria-hidden="true">🏁</span>' + _brEsc(routeTo) + '</div>'
     +   '</div>'
     + '</div>'
     : '')

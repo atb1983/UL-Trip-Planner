@@ -9815,6 +9815,13 @@ async function runTests() {
       'origin preview marks the surface tappable + records preview coords');
     t.assert(/var pm = tdMapArea\._tdPreviewMap;\s*if \(!pm\) return;[\s\S]*?waypoints: previewWaypoints[\s\S]*?readOnly: true/.test(mjsSrc),
       'no-route tap falls back to the preview-coordinate read-only map');
+    // User request 2026-09: the no-route tap must open the trip's OWN chain
+    // (origin → stops → destination) through the same shared resolver the
+    // preview card draws with, so the drill-in can never show a different
+    // route than the preview.
+    t.assert(/RouteUiHelpers\.orderedTripPoints\(chainState\)/.test(mjsSrc)
+      && /if \(chainWps\.length >= 2\)[\s\S]*?waypoints: chainWps[\s\S]*?readOnly: true/.test(mjsSrc),
+      'no-route tap opens the trip chain through the shared orderedTripPoints resolver');
     t.assert(/\|\| !!\(mapArea && mapArea\._leafletMap\)/.test(mapCardSrc),
       'refresh keeps the map tappable while a live origin preview is showing');
     t.assert(/mapArea\.setAttribute\('data-tappable', tappable \? 'true' : 'false'\)/.test(mapCardSrc),
