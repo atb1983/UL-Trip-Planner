@@ -998,3 +998,87 @@ back to its single pre-existing `RailMounts.mjs` hit, `audit:console` clean,
 before the deletion. The CSS brace balance was checked before and after
 (1169/1169), and the stylesheet was regenerated through `vite build` rather than
 patched in `public/`.
+
+## The Trip Route widget now knows where the trip is (2026-09-13)
+
+The widget listed the route's waypoints but never said which one the trip has
+reached — so beside the Waypoint Check-In widget and the AT hero band (both of
+which name the current waypoint) it read as a static itinerary.
+
+### One pointer, three surfaces
+
+It does **not** keep its own "where am I" model. `_checkinState(data)` resolves
+the canonical pointer — `WaypointCheckins.currentWaypoint(waypoints, checkins)`
+— over the widget's *own* waypoint list and the same route-scoped bucket every
+other surface reads and writes (`RouteUiHelpers.activeRouteKey` on the
+`td_shell_designer_draft` payload, the saved route's id else `default`).
+Deriving it from the list being rendered means the marks can never disagree with
+the pills, and the same `state` is handed to all three consumers:
+
+- **Pills** — `tr-wp-pill--done` (+ a `✓` appended to the type label) and
+  `tr-wp-pill--current` with `aria-current="step"` and a cyan "here" dot. Cyan
+  is the colour the Waypoint Check-In widget's current row and the AT hero band
+  already use for the current waypoint; the pill used to glow green, which
+  collided with the `--done` colour.
+- **Map markers** — a checked-in waypoint's div-icon shows `✓` instead of its
+  ordinal, and the current one carries `tr-marker--active`. `_markerIconOpts` is
+  the single definition, used by the initial draw and the live re-mark (a second
+  copy would have drifted).
+- **Popups** — `📍 You are here` / `✓ Checked in`, appended *before* the
+  km-along-route line (which previously assigned `extra` outright and would have
+  wiped the check-in line).
+
+The mini preview carries progress (`12.4 km · 3 Waypoints · 2/3`) once at least
+one check-in exists, so the collapsed Everything-Else card reports position too.
+
+### The store announces its writes
+
+`js/waypoint-checkins.mjs` fired nothing on a write, so a check-in recorded on
+another surface could not reach this widget without a re-mount — and a re-mount
+tears down and re-boots Leaflet. `saveCheckins` — the **one seam every writer
+already goes through** — now dispatches a detail-free `td:waypoint-checkin`
+event; readers re-read the store, so a partial payload can never mislead them. A
+rename there cannot silently unsync the widget: the widget prefers
+`WaypointCheckins.EVENT` and falls back to the literal.
+
+`_applyCheckinMarks` re-marks the pills and markers in place. The marker
+re-icon is try/caught on its own: if Leaflet is mid-teardown the pills still
+move rather than the whole handler dying.
+
+### Two defects this exposed
+
+- **The listener closed over the mount's route.** It is registered once per slot
+  (correct — re-registering on every render would stack them), but the guard
+  meant a re-mount with a *different* route kept marking the previous route's
+  waypoints from the previous route's bucket. It now re-binds `data` on every
+  render while still adding exactly one listener; pinned by group 13.
+- **A `String.replace` on a translated sentence is not localized UI.** None here
+  — but the mini-preview progress is built by concatenation, not by splicing a
+  label into a translated sentence, precisely because that pattern already broke
+  once in this file's neighbourhood (the AT hint's removed "Add notes" button).
+
+### Deliberate boundaries
+
+- `aria-pressed` on the pills is still the *jump* state (which pill's popup is
+  open, set by `_setActivePill`) — separate from `aria-current`, which is
+  position. Collapsing the two would make a pill read as pressed just because
+  the trip passed it.
+- When nothing is checked in, the pointer is the **first** waypoint ("you are at
+  the start") — exactly what the AT hero band shows. The two must not disagree,
+  so this is intentional, not an off-by-one.
+- `complete` needs at least one record: with no records `currentWaypoint` also
+  returns nothing, so "not started" and "finished" are otherwise
+  indistinguishable.
+
+### Verification
+
+`TripRouteWidget.tests.js` **75 passed · 0 failed** (was 69 — three new groups'
+worth of assertions: current/done/popup/marker state before and after a
+check-in, cross-route isolation, live re-mark on the announced event, and the
+re-mount re-bind). Both new behaviours were proven to bind by reverting them:
+muting the re-bind turns exactly the two group-13 assertions red, and the
+regression was not observable before the fix. `WaypointCheckInWidget` 44/0,
+`TripDialerWidget` 493/0, `ActiveTripFullWidget` 247/0 — unchanged.
+`npm run sync:esm`, `audit-i18n-dict-parse`, `eslint` and `npx vite build` all
+clean; `npm test`'s failing set is identical to the pre-existing baseline
+(CrewPanel 1, panel-content 8, shell 1, DashboardView 5, GearPackWidget 1).

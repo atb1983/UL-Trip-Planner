@@ -18,6 +18,10 @@
 
   var STORAGE_KEY = 'td_wp_checkins';
   var MAX = 50;
+  // Announced on every write so reader surfaces (the Trip Route widget's
+  // "you are here" marks, the AT hero band) can re-read the store instead of
+  // waiting for a remount.
+  var EVENT = 'td:waypoint-checkin';
 
   function _valid(e) {
     return !!e && typeof e === 'object'
@@ -44,12 +48,28 @@
     return arr;
   }
 
-  /** Persist a list (capped, malformed-safe). */
+  /**
+   * Announce a write so every reader surface can re-read the store. Called
+   * from saveCheckins — the ONE seam every writer already goes through — so
+   * no writer can forget it. Carries NO detail on purpose: readers re-read
+   * the store, so a partial or mis-derived payload can never mislead them.
+   */
+  function announce() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+          && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent(EVENT));
+      }
+    } catch (_) { /* no window events (Node tests) — non-fatal */ }
+  }
+
+  /** Persist a list (capped, malformed-safe) and announce the write. */
   function saveCheckins(list, store) {
     if (!store) return;
     try {
       store.setItem(STORAGE_KEY, JSON.stringify(list.slice(-MAX)));
     } catch (_) { /* storage full/blocked — non-fatal */ }
+    announce();
   }
 
   /**
@@ -155,6 +175,8 @@
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     MAX: MAX,
+    EVENT: EVENT,
+    announce: announce,
     loadCheckins: loadCheckins,
     saveCheckins: saveCheckins,
     recordCheckin: recordCheckin,
