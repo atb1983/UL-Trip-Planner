@@ -1581,6 +1581,96 @@ tester.group('Group 4-C — trip weather envelope chip reads the handoff and re-
   tester.assertEq(w.atTripEnvelopeChipText({}), '', 'envelope chip: no envelope → empty (badge hidden)');
 });
 
+// ─── Group 4-C2: hero current-location band ─────────────────────────────
+// The hero's PRIMARY "where am I" indicator (user request: the small row-2
+// location chip hid on hover). It must read the canonical check-in pointer,
+// show progress + the next leg, mark completion, and hide entirely when the
+// trip has no route waypoints (never point at nothing).
+tester.group('Group 4-C2 — hero current-location band follows the check-in pointer', function () {
+  const sw = makeDefaultSandboxWindow();
+  // Canonical WaypointCheckins stub: a check-in exists for the route's start.
+  sw.WaypointCheckins = {
+    loadCheckins: function () { return [{ wpId: 'a', routeKey: 'r1', timestamp: 1 }]; },
+    currentWaypoint: function (wps, checkins) {
+      const passed = {};
+      (checkins || []).forEach(function (c) { passed[c.wpId] = true; });
+      for (let i = 0; i < wps.length; i++) {
+        const id = wps[i].id || ('wp-' + i);
+        if (!passed[id]) return { index: i, id: id, name: wps[i].name, nextIndex: i + 1, total: wps.length };
+      }
+      return null;
+    },
+    isComplete: function (wps, checkins) {
+      return !!(wps.length && checkins && checkins.length >= wps.length);
+    },
+  };
+  const sandbox = runOrchestratorInSandbox(sw);
+  const w = sandbox.window;
+
+  function makeBand() {
+    const nodes = {};
+    return {
+      hidden: true,
+      _attrs: {},
+      _classes: {},
+      classList: {
+        add: function () { for (let i = 0; i < arguments.length; i++) nodes.cls = true; },
+        remove: function () { nodes.cls = false; },
+      },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      addEventListener: function () {},
+      querySelector: function () { return null; },
+    };
+  }
+  function makeCanvas(band) {
+    const binds = {};
+    return {
+      querySelector: function (sel) {
+        if (sel === '#at-hero-current-loc') return band;
+        const m = sel && sel.match(/data-bind="(at-hero-current-loc-[a-z]+)"/);
+        if (m) {
+          if (!binds[m[1]]) binds[m[1]] = { textContent: '', hidden: false };
+          return binds[m[1]];
+        }
+        return null;
+      },
+      _binds: binds,
+    };
+  }
+
+  // Mid-route: start checked in → the band names the NEXT waypoint (Ridge).
+  const bandMid = makeBand();
+  const canvasMid = makeCanvas(bandMid);
+  w.atHydrateCurrentLoc(canvasMid, {
+    routeId: 'r1',
+    waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
+  });
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-name'].textContent, 'Ridge', 'band names the current waypoint');
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-meta'].textContent, '2/3', 'band shows progress (2 of 3)');
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-next'].textContent, 'next: Camp', 'band shows the next leg');
+  tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
+
+  // Complete: every waypoint checked in → the band says so, no next leg.
+  sw.WaypointCheckins.loadCheckins = function () {
+    return [{ wpId: 'a' }, { wpId: 'b' }, { wpId: 'c' }];
+  };
+  const bandDone = makeBand();
+  const canvasDone = makeCanvas(bandDone);
+  w.atHydrateCurrentLoc(canvasDone, {
+    routeId: 'r1',
+    waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
+  });
+  tester.assertEq(canvasDone._binds['at-hero-current-loc-name'].textContent, 'Trip complete', 'band marks a completed trip');
+  tester.assert(canvasDone._binds['at-hero-current-loc-next'].hidden === true, 'completed trip shows no next leg');
+
+  // No route geometry → nothing honest to point at; the band stays hidden.
+  const bandNone = makeBand();
+  const canvasNone = makeCanvas(bandNone);
+  w.atHydrateCurrentLoc(canvasNone, { routeId: 'r1', waypoints: [] });
+  tester.assert(bandNone.hidden === true, 'band hidden without route waypoints');
+});
+
 // ─── Group 5: atHydrateHeaderFromDraft handles missing draft gracefully ─────
 
 tester.group('Group 5 — atHydrateHeaderFromDraft handles missing/malformed draft without crashing', function () {

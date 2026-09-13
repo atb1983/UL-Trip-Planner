@@ -201,7 +201,20 @@
       if (!isWeatherPluginEnabled()) return null;
       var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
       if (ws && typeof ws.getWeatherData === 'function') {
-        var origin = (draft && draft.origin) || '';
+        // Canonical forecast location (unification): read the SAME selection
+        // the Conditions card and the Forecast widget use — the trip's
+        // envForecastLoc, resolved through the shared tdForecastLocForDraft
+        // helper — instead of hard-coding the raw origin. Falls back to the
+        // draft origin (and then the stored draft) when the helper isn't
+        // loaded (standalone mount).
+        var origin = '';
+        try {
+          if (typeof window !== 'undefined' && typeof window.tdForecastLocForDraft === 'function') {
+            var _sel = window.tdForecastLocForDraft(draft);
+            if (_sel && _sel.label) origin = _sel.label;
+          }
+        } catch (_) { /* fall through to the raw draft origin */ }
+        if (!origin) origin = (draft && draft.origin) || '';
         if (!origin && typeof window.localStorage !== 'undefined') {
           try {
             var dRaw = window.localStorage.getItem('td_shell_designer_draft');

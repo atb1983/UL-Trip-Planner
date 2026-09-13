@@ -113,6 +113,52 @@ t('paceSummary delegates to PaceEngine.checkInPace', () => {
   assert.strictEqual(WC.paceSummary([C1, C2], {}, null).ok, false);
 });
 
+t('waypointId derives the canonical id (explicit first, else wp-<index>)', () => {
+  assert.strictEqual(WC.waypointId({ id: 'a' }, 0), 'a');
+  assert.strictEqual(WC.waypointId({ id: 7 }, 0), '7');
+  assert.strictEqual(WC.waypointId({}, 2), 'wp-2');
+  assert.strictEqual(WC.waypointId(null, 1), 'wp-1');
+});
+
+t('currentWaypoint is the first waypoint with no check-in', () => {
+  const wps = [
+    { id: 'a', name: 'Start' },
+    { id: 'b', name: 'Ridge' },
+    { id: 'c', name: 'Camp' },
+  ];
+  // No check-ins → the start is where the trip is.
+  const first = WC.currentWaypoint(wps, []);
+  assert.strictEqual(first.id, 'a');
+  assert.strictEqual(first.name, 'Start');
+  assert.strictEqual(first.index, 0);
+  assert.strictEqual(first.nextIndex, 1);
+  assert.strictEqual(first.total, 3);
+  // Checked in at Start → pointer advances to Ridge.
+  const atRidge = WC.currentWaypoint(wps, [{ wpId: 'a', routeKey: 'r1', timestamp: 1 }]);
+  assert.strictEqual(atRidge.id, 'b');
+  assert.strictEqual(atRidge.index, 1);
+  // An explicit checkedIn flag counts as passed too.
+  const flagged = WC.currentWaypoint(
+    [{ id: 'a', checkedIn: true }, { id: 'b' }], []);
+  assert.strictEqual(flagged.id, 'b');
+  // Ids fall back to wp-<index> exactly like the widget derives them.
+  const noIds = WC.currentWaypoint([{ name: 'One' }, { name: 'Two' }], [{ wpId: 'wp-0', timestamp: 1 }]);
+  assert.strictEqual(noIds.name, 'Two');
+  // All checked in → null (no current pointer).
+  assert.strictEqual(WC.currentWaypoint(wps, [{ wpId: 'a' }, { wpId: 'b' }, { wpId: 'c' }]), null);
+  // Empty / missing list → null (never throws).
+  assert.strictEqual(WC.currentWaypoint([], []), null);
+  assert.strictEqual(WC.currentWaypoint(null, []), null);
+});
+
+t('isComplete distinguishes finished from not-started', () => {
+  const wps = [{ id: 'a' }, { id: 'b' }];
+  assert.strictEqual(WC.isComplete(wps, []), false, 'no check-ins → not complete');
+  assert.strictEqual(WC.isComplete(wps, [{ wpId: 'a' }]), false, 'mid-route → not complete');
+  assert.strictEqual(WC.isComplete(wps, [{ wpId: 'a' }, { wpId: 'b' }]), true, 'all checked → complete');
+  assert.strictEqual(WC.isComplete([], [{ wpId: 'a' }]), false, 'no waypoints → never complete');
+});
+
 t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(/window\.WaypointCheckins\s*=/.test(SRC));
   assert.ok(!/^\s*import\s+/m.test(SRC), 'no ESM imports');

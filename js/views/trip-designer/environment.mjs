@@ -187,6 +187,33 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
   return out;
 };;
 
+// ── Canonical forecast location (cross-surface) ────────────────────────
+// The Conditions card resolves its location with tdResolveForecastLocation()
+// over the LIVE designer state. Every other forecast consumer (Forecast
+// widget, Insights, Trip Score) has only the persisted trip draft, so it asks
+// this ONE resolver instead — same selection key (envForecastLoc), same
+// origin/home fallback chain — and the surfaces can no longer disagree about
+// which place the forecast is for. Returns { key, label, payload } or null
+// when there is no trip to resolve (no draft / no origin).
+globalThis.tdForecastLocForDraft = function tdForecastLocForDraft(draft) {
+  var d = draft || null;
+  if (!d && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var raw = window.localStorage.getItem('td_shell_designer_draft');
+      if (raw) d = JSON.parse(raw);
+    } catch (_) { d = null; }
+  }
+  if (!d || !d.origin) return null;
+  var key = (typeof tdEnvSelectedLocKey === 'function')
+    ? tdEnvSelectedLocKey(d) : (d.envForecastLoc || 'origin');
+  var label = (typeof tdEnvSelectedLocLabel === 'function')
+    ? (tdEnvSelectedLocLabel(d, key) || d.originName || d.origin || '')
+    : (d.originName || d.origin || '');
+  var payload = null;
+  if (typeof tdResolveForecastLocation === 'function') payload = tdResolveForecastLocation(d);
+  return { key: key, label: label, payload: payload };
+};;
+
 // ── Trip Weather Envelope (docs/trip-weather-envelope.md) ──────────────
 // The trip's OVERALL weather — coldest low, warmest high, peak wind and
 // hazards — rather than a forecast per waypoint. Samples are spread evenly

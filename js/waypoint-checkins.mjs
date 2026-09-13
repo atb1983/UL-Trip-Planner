@@ -77,6 +77,63 @@
   }
 
   /**
+   * Canonical waypoint id. Route points carry an explicit `id`; fall back to
+   * `wp-<index>` — the SAME derivation the check-in widget uses, so a route
+   * read here and there can never disagree about which record belongs where.
+   */
+  function waypointId(wp, index) {
+    if (wp && wp.id != null && String(wp.id)) return String(wp.id);
+    return 'wp-' + index;
+  }
+
+  /**
+   * Canonical "where am I" pointer for a route (docs/trip-weather-envelope.md
+   * check-in progress pointer): the FIRST waypoint that has no check-in — the
+   * one the user is heading to — or null when all of them are checked in.
+   * A waypoint counts as passed when a check-in record names it OR it carries
+   * an explicit `checkedIn` flag. Shared by the check-in widget, the Active
+   * Trip hero and the envelope re-anchor so all three name the same place.
+   *
+   * Returns { index, id, name, lat, lon, nextIndex, total } or null.
+   */
+  function currentWaypoint(waypoints, checkins, opts) {
+    if (!Array.isArray(waypoints) || !waypoints.length) return null;
+    opts = opts || {};
+    var passed = {};
+    for (var c = 0; c < (checkins || []).length; c++) {
+      var rec = checkins[c];
+      if (rec && rec.wpId != null && String(rec.wpId)) passed[String(rec.wpId)] = true;
+    }
+    for (var i = 0; i < waypoints.length; i++) {
+      var wp = waypoints[i] || {};
+      var id = waypointId(wp, i);
+      if (passed[id] || wp.checkedIn === true) continue;
+      return {
+        index: i,
+        id: id,
+        name: wp.name ? String(wp.name) : 'Waypoint ' + (i + 1),
+        lat: (typeof wp.lat === 'number' && isFinite(wp.lat)) ? wp.lat : null,
+        lon: (typeof wp.lon === 'number' && isFinite(wp.lon)) ? wp.lon : null,
+        nextIndex: i + 1,
+        total: waypoints.length
+      };
+    }
+    // Every waypoint checked in → the trip is complete (no pointer).
+    return null;
+  }
+
+  /**
+   * True when the route has at least one check-in but the pointer ran out —
+   * i.e. the user is at/through the last waypoint. Distinguishes "complete"
+   * from "not started" (which also yields a null pointer for an empty list).
+   */
+  function isComplete(waypoints, checkins) {
+    if (!Array.isArray(waypoints) || !waypoints.length) return false;
+    if (!Array.isArray(checkins) || !checkins.length) return false;
+    return currentWaypoint(waypoints, checkins) === null;
+  }
+
+  /**
    * Real pace from the first/last check-in of a route. Delegates to
    * PaceEngine.checkInPace (injected or read from window). Returns its
    * result or { ok: false } — never fabricates data.
@@ -102,6 +159,9 @@
     saveCheckins: saveCheckins,
     recordCheckin: recordCheckin,
     paceSummary: paceSummary,
+    waypointId: waypointId,
+    currentWaypoint: currentWaypoint,
+    isComplete: isComplete,
   };
 
   if (typeof window !== 'undefined') {

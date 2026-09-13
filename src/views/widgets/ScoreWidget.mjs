@@ -376,7 +376,19 @@
         }
       } catch (_) { draft = null; }
     }
-    if (!draft) draft = readTripDraft() || {};
+    if (!draft) {
+      draft = readTripDraft() || {};
+      // Canonical forecast location (unification): a persisted-draft fallback
+      // must grade the SAME place the Conditions card / Forecast widget
+      // forecast — the trip's envForecastLoc selection — not the raw origin
+      // label. Applied to our own parsed copy only (never a caller's draft).
+      if (typeof window !== 'undefined' && typeof window.tdForecastLocForDraft === 'function') {
+        try {
+          var _canon = window.tdForecastLocForDraft(draft);
+          if (_canon && _canon.label) draft.origin = _canon.label;
+        } catch (_) { /* keep the raw origin */ }
+      }
+    }
 
     // ── Compute score (must be BEFORE setBind calls below) ────
     // CANONICAL: one shared algorithm (window.atComputeTripScore, owned by

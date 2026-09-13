@@ -112,6 +112,11 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           startDate: state.startDate,
           durationDays: state.durationDays,
           forecastSource: state.forecastSource,
+          // Canonical forecast location (tdForecastLocForDraft): the WHERE
+          // selection made on the Conditions card rides into the handoff so
+          // the Forecast widget / Insights / Trip Score forecast the SAME
+          // place the designer showed instead of falling back to home/origin.
+          envForecastLoc: state.envForecastLoc || null,
           // Details goals: distance + pack weight ride along so ActiveTripView
           // and the gear surfaces can compare planned vs actual (schema is
           // looseObj — additive keys are safe).
