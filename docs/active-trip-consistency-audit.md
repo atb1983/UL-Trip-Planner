@@ -303,7 +303,7 @@ registration list, so renaming either side silently empties the slot.
 ### The card showed the wrong place
 
 It read `globalLocationStore.getHomeLocationFlat()` unconditionally, so a live trip displayed the
-user's **home address** under a card titled My Location. It now reads the trip's current location
+user's **home address**. It now reads the trip's current location
 through `window.atCurrentLocation()` — the *same* first-unchecked-waypoint pointer the AT hero band
 (`atHydrateCurrentLoc`), the Waypoint Check-In widget and the weather envelope all use. There is no
 second "where am I" model. Fallbacks, in order: the current waypoint → the last waypoint once every
@@ -311,6 +311,35 @@ check-in exists → the home base when the trip carries no route geometry.
 
 The AT entry point signals itself with `props.activeTripSummary` (the same flag `JournalWidget.mjs:925`
 uses); a dashboard or gallery mount keeps the home base.
+
+### The title followed the value (2026-09-13)
+
+User report: the AT card still read `<span class="w-title" id="dash-map-title">My Location</span>`
+while the body named the trip's current waypoint — the heading contradicted the value under it.
+
+The header was baked into the module's template constants at import time
+(`EMPTY_TEMPLATE` / `POPULATED_TEMPLATE` were IIFEs calling `BaseWidget.header('📍', 'My Location', …)`),
+and `_renderPopulated` never touched the title. Those constants are now per-mount builders
+(`emptyTemplate()` / `populatedTemplate(isActive)`) that resolve the title through one helper,
+`_titleFor(isActive)` → `widget.title.currentLocation` ("Current Location") on a live trip,
+`widget.title.myLocation` ("My Location") everywhere else. A trip with no route geometry falls back
+to the home base and keeps the home title, because that is genuinely what it shows.
+
+The `dash-map-title` id and the container's `aria-labelledby` are unchanged — other surfaces and the
+tests reference that contract.
+
+A second bug fell out of the same fix: `BaseWidget.header` resolves the i18n key **while building the
+markup**, so a module-level constant had pinned the locale read at import time and a language switch
+never reached this header. Building per mount reads the current locale. Other widgets that bake
+`BaseWidget.header` into a module-level template still carry that latent bug (not touched here).
+
+**Verification.** `MapWidget.tests.js` **59 passed · 0 failed** (was 53): the new group asserts the
+dashboard mount says "My Location", the AT mount says "Current Location" and no longer claims to be
+the home card, the no-geometry fallback goes back to "My Location", the `aria-labelledby` contract
+holds, and `widget.title.currentLocation` exists in both locales. The harness's `BaseWidget` stub now
+mirrors the real `header`/`container` markup (title span + id + `aria-labelledby`) instead of
+dropping them — no other assertion in that file depended on the old stub. Muting `_titleFor` turns
+exactly the two AT-title assertions red.
 
 One consequence worth knowing: `user_location_info_cache` is a **single-entry** cache owned by the
 home card. An AT mount used to write it too, so the two surfaces evicted each other's Wikipedia entry

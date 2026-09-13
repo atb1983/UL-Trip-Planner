@@ -149,11 +149,19 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
     BaseWidget: {
+      // Mirrors the REAL BaseWidget markup (title span + its id, and the
+      // container's aria-labelledby). The map card's title id is an a11y
+      // contract other surfaces reference, so the harness must not hide it.
       header: function(emoji, title, meta, opts) {
-        return '<div class="w-h" data-bind="' + (opts && opts.i18nKey ? 'i18n' : 'title') + '">' + emoji + ' ' + title + '</div>';
+        var titleId = (opts && opts.titleId) ? ' id="' + opts.titleId + '"' : '';
+        return '<div class="w-h">'
+          + '<span class="w-emoji" aria-hidden="true">' + emoji + '</span>'
+          + '<span class="w-title"' + titleId + '>' + title + '</span>'
+          + '</div>';
       },
       container: function(body, extraClass, opts) {
-        return '<div class="widget' + (extraClass ? ' ' + extraClass : '') + '">' + body + '</div>';
+        var labelledBy = (opts && opts.labelledBy) ? ' aria-labelledby="' + opts.labelledBy + '"' : '';
+        return '<div class="widget' + (extraClass ? ' ' + extraClass : '') + '"' + labelledBy + '>' + body + '</div>';
       }
     },
     globalLocationStore: {
@@ -359,6 +367,51 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="map-coords"'] === '36.5900°, -118.2400°',
       'AT card shows the waypoint coordinates (got '
         + slot._textByFingerprint['data-bind="map-coords"'] + ')');
+  });
+
+  // ── The title has to match what the card shows ───────────────────────────
+  // User report: the Active Trip card kept the headline "My Location" while
+  // it was naming the TRIP's current location. The header title is now built
+  // per mount from the same isActive flag the value uses.
+  await tester.group('card title matches what it shows (Current Location on a live trip)', (t) => {
+    // Dashboard mount → the saved home base → "My Location".
+    const dash = buildSandbox({ home: { lat: 40.41, lon: -3.70, name: 'Madrid' } });
+    vm.runInContext(stripEsm(mjsSrc), dash.sandbox);
+    const dashSlot = buildMockSlot();
+    dash.sandbox.window.mountMapWidget(dashSlot);
+    t.assert(/<span class="w-title" id="dash-map-title">My Location<\/span>/.test(dashSlot._innerHTML),
+      'dashboard mount titles the card "My Location"');
+
+    // Active Trip mount → the trip's current location → "Current Location".
+    const at = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      atCurrentLocation: function () { return AT_POINTER; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), at.sandbox);
+    const atSlot = buildMockSlot();
+    at.sandbox.window.mountMapWidget(atSlot, { activeTripSummary: true });
+    t.assert(/<span class="w-title" id="dash-map-title">Current Location<\/span>/.test(atSlot._innerHTML),
+      'AT mount titles the card "Current Location"');
+    t.assert(atSlot._innerHTML.indexOf('>My Location<') === -1,
+      'the AT card no longer claims to be the home card');
+    t.assert(/aria-labelledby="dash-map-title"/.test(atSlot._innerHTML),
+      'the container still points at the title id (a11y name unchanged)');
+
+    // The AT fallback (no route geometry) shows the home base again, so it
+    // must go back to the home card's title.
+    const fallback = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      atCurrentLocation: function () { return null; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), fallback.sandbox);
+    const fallbackSlot = buildMockSlot();
+    fallback.sandbox.window.mountMapWidget(fallbackSlot, { activeTripSummary: true });
+    t.assert(/<span class="w-title" id="dash-map-title">My Location<\/span>/.test(fallbackSlot._innerHTML),
+      'a trip with no route geometry falls back to the home base AND its title');
+
+    const dict = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert((dict.match(/'widget\.title\.currentLocation'/g) || []).length === 2,
+      'widget.title.currentLocation is translated in both locales');
   });
 
   await tester.group('Active Trip card never writes the home location cache', (t) => {
