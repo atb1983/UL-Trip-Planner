@@ -1232,6 +1232,45 @@ async function runTests() {
       'Escape closes the modal');
   });
 
+  // Audit 2026-09 J5: _jfTT(en, es) routed through globalT(en) and a
+  // 'jf.crew.you' dictionary key. globalT returns the KEY on a miss, and that
+  // key exists in no dictionary, so every path returned `en` and the `es`
+  // argument was dead — Spanish users saw "You". Locale now comes from the
+  // canonical td_locale key, and the caller's Spanish string is used.
+  await tester.group('JournalFullWidget.mjs: _jfTT honours Spanish from td_locale (audit 2026-09 J5)', (t) => {
+    t.assert(/function _jfLocale\(/.test(mjsSrc), 'a locale resolver exists');
+    t.assert(/localStorage\.getItem\('td_locale'\)/.test(mjsSrc),
+      'the locale resolver reads the canonical td_locale key');
+    t.assert(!/jf\.crew\.you/.test(mjsSrc),
+      'the dead jf.crew.you dictionary lookup is gone');
+    t.assert(!/function _jfTT\(en, es\)\s*\{[^}]*globalT\(en\)/.test(mjsSrc),
+      '_jfTT no longer short-circuits through globalT(en)');
+
+    // Behavioural: the helper must return the Spanish string under an 'es'
+    // locale and the English one otherwise. Top-level functions in the
+    // inlined source land on the sandbox global, so _jfTT is reachable.
+    const es = buildSandbox({ localStorage: { td_locale: 'es' } });
+    vm.runInContext(stripEsm(mjsSrc), es);
+    t.assert(typeof es._jfTT === 'function', '_jfTT is defined in the module scope');
+    t.assert(es._jfTT('You', 'Tú') === 'Tú', 'Spanish locale returns the caller Spanish string');
+
+    const en = buildSandbox({ localStorage: {} });
+    vm.runInContext(stripEsm(mjsSrc), en);
+    t.assert(en._jfTT('You', 'Tú') === 'You', 'English locale (or no preference) returns English');
+    t.assert(en._jfTT('You') === 'You', 'a missing Spanish string falls back to English');
+  });
+
+  // Audit 2026-09 J3: section completeness must come from the canonical model,
+  // not a second hand-rolled predicate set with its own denominator.
+  await tester.group('JournalFullWidget.mjs: completeness delegates to JournalService (audit 2026-09 J3)', (t) => {
+    t.assert(/sectionStatusForDay/.test(mjsSrc),
+      '_evaluateSectionsStatus calls JournalService.sectionStatusForDay');
+    t.assert(!/var dM = !!/.test(mjsSrc) && !/var dW = !!/.test(mjsSrc),
+      'the second hand-rolled predicate set is gone');
+    t.assert(/return \{ items: \[\], completedCount: 0, total: 0 \}/.test(mjsSrc),
+      'a missing bridge (pre-load race) reports nothing logged instead of guessing');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 }

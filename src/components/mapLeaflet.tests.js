@@ -931,6 +931,23 @@ function run() {
       t.assert(ml.routeBbox({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] })[0] === ptsBb[0],
         'routeBbox and bboxForPoints share the same padded math');
 
+      // F10: geometry WINS when both exist — a route polyline can bow outside
+      // the waypoint bbox, so warming from the stops alone misses tiles.
+      const geomBb = ml.routeBbox({
+        waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }],
+        feature: { geometry: { coordinates: [[-3, 39], [-3.2, 41]] } }
+      });
+      t.assert(geomBb && geomBb[0] < 39 && geomBb[2] > 41,
+        'F10: routeBbox prefers the real geometry over the waypoint bbox');
+      t.assert(ml.routeBbox({ routeFeature: { geometry: { coordinates: [[-3, 39], [-3.2, 41]] } } })[0] < 39,
+        'F10: routeBbox also reads a saved route\'s routeFeature geometry');
+
+      // F11: the previews (widget/card) share the user's basemap choice.
+      t.assert(typeof ml.activeTileId === 'function' && typeof ml.createBaseLayer === 'function',
+        'F11: mapLeaflet exposes activeTileId + createBaseLayer for the previews');
+      t.assert(typeof ml.activeTileId() === 'string' && ml.activeTileId().length > 0,
+        'F11: activeTileId resolves a basemap id');
+
       // tilesForBbox: {s} enumeration (a/b/c) + Esri {z}/{y}/{x} order.
       const small = [40, -3.1, 40.1, -3];
       const osmUrls = ml.tilesForBbox(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
@@ -1111,6 +1128,35 @@ function run() {
       const afterRoute = await ml.isRouteCached(routeForClear, clearOpts);
       t.assert(afterRoute === 'missing', 'isRouteCached reports missing after clearRouteCache');
 
+      // ── clearRouteOverlays (user report: "a new route showed the previously
+      // shown waypoints") ────────────────────────────────────────────────
+      // The inline map is a singleton the shell never rebuilds, so every
+      // consumer inherits the previous one's layers. The guard must drop ALL
+      // panel-owned route overlays and null their slots.
+      t.assert(typeof ml.clearRouteOverlays === 'function', 'clearRouteOverlays is exposed on window.mapLeaflet');
+      const removedLayers = [];
+      const staleMap = {
+        _mpWpGroup: { id: 'wp' },
+        _mpRoute: { id: 'route' },
+        _mpStepMarkers: { id: 'steps' },
+        _mpDistMarkers: { id: 'dist' },
+        _mpStepTooltip: { id: 'tooltip' },
+        _mpPendingMarker: { id: 'pending' },
+        _mpElevHoverMarker: { id: 'elev' },
+        _srPreviewGroup: { id: 'preview' },
+        removeLayer(l) { removedLayers.push(l); }
+      };
+      const clearedCount = ml.clearRouteOverlays(staleMap);
+      t.assert(clearedCount === 8 && removedLayers.length === 8,
+        'clearRouteOverlays removes every panel-owned overlay (got ' + clearedCount + ')');
+      t.assert(staleMap._mpWpGroup === null && staleMap._mpRoute === null
+        && staleMap._srPreviewGroup === null && staleMap._mpPendingMarker === null,
+        'clearRouteOverlays nulls every overlay slot so a later clear cannot re-remove a dead layer');
+      t.assert(ml.clearRouteOverlays({ removeLayer() {} }) === 0,
+        'clearRouteOverlays is a no-op on a map with no route overlays (fresh map)');
+      t.assert(ml.clearRouteOverlays(null) === 0 || typeof ml.clearRouteOverlays(null) === 'number',
+        'clearRouteOverlays tolerates a missing map (no throw)');
+
       // renderPdfMapImage (high-res PDF raster basemap): exposed on the bridge,
       // and bails gracefully to null when a canvas isn't available (this VM
       // sandbox's canvas stub has no 2D context) or there aren't 2 points — so
@@ -1258,6 +1304,34 @@ function run() {
       t.assert(typeof iconCalls[1] === 'string' && iconCalls[1].indexOf('>2</span>') !== -1
           && iconCalls[1].indexOf('💧') === -1,
         'no-icon variant keeps the numbered badge (no point-type emoji)');
+    })();
+
+    // ── F1: GPX export carries real geometry + elevation (round trip) ──
+    (function () {
+      const mlx = loadMapLeafletV2().mapLeaflet;
+      const gpxSb = { module: { exports: {} }, console: { log() {}, warn() {}, error() {} } };
+      vm.createContext(gpxSb);
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'gpx.mjs'), 'utf8'), gpxSb);
+      const GpxParser = gpxSb.module.exports;
+      const track = [
+        { lat: 40.0, lon: -3.0, elev: 300 },
+        { lat: 40.05, lon: -3.05, elev: 420 },
+        { lat: 40.1, lon: -3.1, elev: 510 },
+      ];
+      const gpx = mlx.buildGpx({ name: 'Loop', waypoints: [], track: track });
+      t.assert(!!gpx && (gpx.match(/<trkpt/g) || []).length === 3,
+        'buildGpx emits one <trkpt> per track vertex (F1)');
+      t.assert(/<ele>420\.0<\/ele>/.test(gpx), 'buildGpx emits per-vertex <ele>');
+      const parsed = GpxParser.parse(gpx);
+      t.assert(parsed.waypoints.length === 3,
+        'export → import round trip preserves the geometry vertex count');
+      t.assert(parsed.waypoints[1].elev === 420 && parsed.waypoints[2].elev === 510,
+        'round trip preserves per-vertex elevation');
+      t.assert(parsed.waypoints[0].lat === 40.0 && parsed.waypoints[0].lon === -3.0,
+        'round trip preserves coordinates');
+      const legacy = mlx.buildGpx({ name: 'Legacy', waypoints: [{ lat: 1, lon: 2, name: 'A' }] });
+      t.assert((legacy.match(/<trkpt/g) || []).length === 1,
+        'buildGpx without a track still exports the waypoints');
     })();
 
     if (!t.report()) process.exit(1);

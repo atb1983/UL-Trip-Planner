@@ -43,6 +43,50 @@ globalThis.tdFormatDuration = function tdFormatDuration(days) {
   return days + 'd';
 };
 
+// Route durations are stored in SECONDS (the td_saved_routes contract — see
+// TripRouteWidget "route.duration is stored in SECONDS"), while
+// tdFormatDuration above formats a TRIP length in DAYS. They are different
+// quantities: feeding route.duration to the days formatter rendered a 90-min
+// route as "5400d". This is the route-side formatter — it delegates to the
+// shared RouteUiHelpers.fmtDuration (the same source the Saved Routes panel,
+// the exporter and the AT Trip Route widget use) with a local fallback so the
+// designer stays self-contained before that bridge boots.
+globalThis.tdFormatRouteDuration = function tdFormatRouteDuration(totalSec) {
+  if (typeof totalSec !== 'number' || !isFinite(totalSec) || totalSec <= 0) return '';
+  if (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.fmtDuration === 'function') {
+    return window.RouteUiHelpers.fmtDuration(totalSec);
+  }
+  var mins = Math.round(totalSec / 60);
+  if (mins < 60) return mins + 'm';
+  var hrs = Math.floor(mins / 60), rem = mins % 60;
+  return rem ? hrs + 'h ' + rem + 'm' : hrs + 'h';
+};
+
+// RT-3: route distance (km) + elevation (metres) formatted through the
+// canonical Units module, exactly like tdFormatRouteDuration does for time.
+// The designer's route row, applied-route chip and route preview card used to
+// hardcode `.toFixed(1) + ' km'` / `+' m'`, so a user on the imperial unit
+// preference saw kilometres beside a feet-based elevation profile in the very
+// same card. Falls back to the metric literal when Units isn't loaded yet.
+globalThis.tdFormatRouteDist = function tdFormatRouteDist(km) {
+  if (typeof km !== 'number' || !isFinite(km)) return '—';
+  if (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.fmtRouteDist === 'function') {
+    try { return window.RouteUiHelpers.fmtRouteDist(km); } catch (_) { /* fall through */ }
+  }
+  return km.toFixed(1) + ' km';
+};
+
+globalThis.tdFormatRouteElev = function tdFormatRouteElev(metres) {
+  if (typeof metres !== 'number' || !isFinite(metres)) return '—';
+  if (typeof window !== 'undefined' && window.RouteUiHelpers
+      && typeof window.RouteUiHelpers.fmtRouteElev === 'function') {
+    try { return window.RouteUiHelpers.fmtRouteElev(metres); } catch (_) { /* fall through */ }
+  }
+  return Math.round(metres) + ' m';
+};
+
 globalThis.tdFormatLocation = function tdFormatLocation(value, fallback) {
   if (!value) return fallback || '';
   var s = String(value).trim();

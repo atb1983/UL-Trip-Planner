@@ -176,30 +176,23 @@ import { WikiService } from '/js/services/WikiService.mjs';
     return WikiService.getSummary(query);
   }
 
-  function _fetchUnsplash(query) {
-    if (!query) return Promise.resolve('');
-    if (typeof window === 'undefined' || typeof window.cachedRpc !== 'function') {
-      return Promise.resolve('');
-    }
-    return window.cachedRpc('searchUnsplash', query)
-      .then(function (url) { return typeof url === 'string' ? url : ''; })
-      .catch(function () { return ''; });
-  }
-
+  // F27: this widget used to also request an Unsplash photo through the
+  // keyed `searchUnsplash` RPC and cache it in `unsplashImage` — which
+  // nothing ever renders (only the Wikipedia summary reaches the DOM). The
+  // request made a keyless location card depend on a keyed provider (and a
+  // failed fetch rejected the whole Promise.all, blanking the summary). The
+  // card now performs exactly one keyless lookup; `unsplashImage` stays in
+  // the cache shape for back-compat with previously written entries.
   function _fetchLocationData(locationName) {
     if (!locationName) return Promise.resolve(null);
-    return Promise.all([
-      _fetchWikipedia(locationName),
-      _fetchUnsplash(locationName)
-    ]).then(function (results) {
-      var wiki = results[0] || {};
-      var unsplashImg = results[1] || '';
+    return _fetchWikipedia(locationName).then(function (wiki) {
+      wiki = wiki || {};
       var cacheData = {
         locationName: locationName,
         wikiSummary: wiki.summary || '',
         wikiThumbnail: wiki.thumbnail || '',
         wikiUrl: wiki.url || '',
-        unsplashImage: unsplashImg,
+        unsplashImage: '',
         fetchedAt: Date.now()
       };
       _writeCache(cacheData);
@@ -236,8 +229,13 @@ import { WikiService } from '/js/services/WikiService.mjs';
           keyboard: false
         });
 
-        var tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-        L.tileLayer(tileUrl, { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+        // Honour the user's basemap choice + the shared SW tile whitelist
+        // (F11) instead of a hardcoded CartoDB dark layer.
+        if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
+          window.mapLeaflet.createBaseLayer(L, window.mapLeaflet.activeTileId()).addTo(map);
+        } else {
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        }
 
         var letter = (name && String(name).trim()) ? String(name).charAt(0).toUpperCase() : '📍';
         var markerHtml = '<div class="dash-map-pin" aria-hidden="true">' + _esc(letter) + '</div>';
@@ -277,7 +275,7 @@ import { WikiService } from '/js/services/WikiService.mjs';
     var summaryEl = slotEl.querySelector('[data-bind="map-summary"]');
     if (summaryEl) {
       if (loading) {
-        summaryEl.textContent = 'Loading location info…';
+        summaryEl.textContent = _wtext('widget.map.loadingLocation', 'Loading location info…');
       } else if (error) {
         summaryEl.textContent = error;
       } else if (cache && cache.wikiSummary) {
@@ -329,6 +327,17 @@ import { WikiService } from '/js/services/WikiService.mjs';
     } catch (_) { /* best-effort */ }
   }
 
+  // Dynamic i18n (data-i18n only covers static markup): resolve the same flat
+  // dict the shell walker uses, so runtime status text is translated too (F13).
+  function _wtext(key, fallback) {
+    if (typeof window === 'undefined' || !window.i18nDict) return fallback;
+    try {
+      var locale = window.__shellLocale || 'en';
+      var entry = window.i18nDict[key];
+      return (entry && (entry[locale] || entry.en)) || fallback;
+    } catch (_) { return fallback; }
+  }
+
   // ── Mount ────────────────────────────────────────────────────
 
   function mountMapWidget(slotEl, props) {
@@ -342,6 +351,18 @@ import { WikiService } from '/js/services/WikiService.mjs';
 
     if (!coords || !name) {
       slotEl.innerHTML = EMPTY_TEMPLATE;
+      // F15: clear the populated branch's interactive affordances — without
+      // this a re-mount into the empty state still announces as a button.
+      // (_dashMapOpenHomeWired stays true so the delegated listeners are never
+      // double-bound; they are no-ops in the empty state.)
+      if (typeof slotEl.removeAttribute === 'function') {
+        slotEl.removeAttribute('role');
+        slotEl.removeAttribute('tabindex');
+        slotEl.removeAttribute('aria-label');
+      }
+      if (slotEl.classList && typeof slotEl.classList.remove === 'function') {
+        slotEl.classList.remove('dash-map-widget--clickable');
+      }
       var setBtn = slotEl.querySelector('#dash-map-set-btn');
       if (setBtn && typeof window.globalShowPanel === 'function') {
         setBtn.addEventListener('click', function () {
@@ -371,7 +392,7 @@ import { WikiService } from '/js/services/WikiService.mjs';
         .catch(function () {
           if (!slotEl || !slotEl.parentNode) return;
           if (slotEl._dashMapFetchId !== thisFetch) return;
-          _renderPopulated(slotEl, name, lat, lon, cache, false, 'Could not load location info.');
+          _renderPopulated(slotEl, name, lat, lon, cache, false, _wtext('widget.map.locationError', 'Could not load location info.'));
         });
     }
   }

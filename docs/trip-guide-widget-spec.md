@@ -1,9 +1,9 @@
 # Trip Guide & Mission Navigator — Specification & Behavior
 
-**Document Status:** Living specification (re-synced 2026-08-25 to the shipped implementation)
-**Mockup References:**
-- [`proposal/trip_guide_companion_mockup.html`](../proposal/trip_guide_companion_mockup.html) — Active-Trip TripDialerWidget (1-Slot & 2-Slot, audited 2026-08-22)
-- [`proposal/trip_guide_dashboard_v2_mockup.html`](../proposal/trip_guide_dashboard_v2_mockup.html) — Dashboard v2 TripDialerWidget (onboarding/data-gap suggestions, new 2026-08-24)**
+**Document Status:** Living specification — re-synced to the shipped implementation 2026-09-13.
+
+**Source of truth:** the shipped modules below are authoritative; this document describes what they do. The original `proposal/*mockup.html` design files were **deliberately removed from the repo** (they had gone stale), so any reference to them in older notes or code comments is historical only — do not try to restore them, and do not treat a mockup as the contract. Where this document and the code disagree, the code wins and this document is the thing to fix.
+
 **Target Files:**
 - Focus Widget: `src/views/widgets/TripDialerWidget.mjs` (adaptive 1-Slot Compact & 2-Slot Wide variants)
 - Inspector Panel: `src/views/widgets/TripDialerFullWidget.mjs` (right-inspector Full variant)
@@ -283,7 +283,26 @@ The 5-Pillar readiness model evaluates:
 > 2. If **no emergency contact** is configured, the **Crew & SOS** pillar is `done: false`, so readiness caps at 80% even when every other pillar is green. 100% requires a configured SOS channel.
 > 3. If **serious (RED) hazards are present but unacknowledged** (the hero CTA is in its warn-red "REVIEW HAZARDS & CONTINUE" mode), the **Weather Window** pillar is `done: false`, so readiness caps at 80% — the review gate must be closed before the trip can claim full readiness. This is the same seam the "What's next?" hint uses, so the readiness pill, the hint, and the hero CTA can never disagree.
 
-> **Single source of truth (canonical invariant):** every surface that renders the 5-pillar readiness — the compact widget, the Full inspector panel (§11), and the Briefing card (§10) — must compute from the **same pillar model and data seams** (`buildReadiness` parity). Never maintain a second model; a change to the pillar model must be mirrored across every surface. §10.4 and §11.5 reference this invariant rather than restating it.
+> [!WARNING]
+> **Readiness is currently forked — it is NOT a single model today.**
+>
+> This section used to claim a "single source of truth" invariant across the compact widget, the Full panel and the Briefing card. That claim is **false**, and it cost real debugging time. What actually ships:
+>
+> | Surface | Implementation | Pillar keys |
+> | --- | --- | --- |
+> | Compact widget (`TripDialerWidget.mjs`) | `buildReadiness()` — legacy-compatible presentation adapter | `route`, `weather`, `gear`, `pitch`, `crew` |
+> | Full panel, Active-Trip mount | `_sharedReadiness()` (full widget) | `route`, `weather`, `gear`, `pitch`, `sos` |
+> | Full panel, dashboard mount | `_dashboardReadinessRows()` | `home`, `crew`, `gear`, `routes`, `sos`, `rules` |
+> | Briefing companion card | `computeCompanionReadiness()` | `route`, `gear`, `sos`, `pitch`, `weather` |
+> | Briefing fallback card | `_brTripDialerReadiness()` | its own copy |
+> | `src/views/widgets/trip-dialer-readiness.mjs` | **drafted target — nothing imports it** | `route`, `gear`, `sos`, `pitch`, `weather` |
+>
+> The consequences are user-visible and are the reason this block was rewritten:
+> - the crew/SOS pillar is keyed `crew` on the compact widget and `sos` on every other surface, so per-pillar parity between surfaces does not hold;
+> - the route pillar icon is 🗺️ on the widgets but 🚀 on the companion card (where 🚀 is also the card's own brand chip);
+> - **blocker priority differs** — the companion card ranks gear above weather, the widgets rank weather above gear, so "what's holding me back?" names a different pillar for the same state.
+>
+> **Until the unification slice lands** (see §14): do not add a seventh model, do not add a comment claiming parity that isn't there, and when you touch a pillar, change it on *every* row of the table above that renders it.
 
 ---
 
@@ -360,8 +379,18 @@ The 5-Pillar readiness model evaluates:
 - Card hidden when no draft exists.
 
 ### 10.4 Consistency invariants
-- Readiness %, phase pill, and the crew cap must be computed from the **same pillar model/seams as the widget** — see the §6.2 single-source-of-truth invariant (mirror `buildReadiness`, never a separate model).
+- Readiness %, phase pill, and the crew cap are computed by the card's **own** model (`computeCompanionReadiness`) — see the forked-readiness table in §6.2 for exactly how it diverges from the widget's, and §14 for the unification slice that will remove the fork.
 - The blocker line must not repeat a hazard that the Quick Risks card already shows; hazards stay in Quick Risks, prep-blockers stay in this card.
+
+### 10.5 Two renderers (current state)
+The Briefing host renders the card through **two** implementations:
+
+| Path | Renderer |
+|---|---|
+| Initial mount (`_brBuildOverview`) | the canonical `TripDialerCompanionCard` component when its bridge is present on the global object (the production case — `index-shell.html` includes it before consumers) |
+| Live refresh (`_brRefreshTripDialerCard`, driven by the panel's sync events) | the host's local legacy `_brTripDialerCompanionHtml` |
+
+This means the card **changes markup after the first trip/weather/gear/crew/storage event**, which is how the readiness numbers can shift mid-session and how keyboard activation was previously lost. Both renderers are English-only today (the component has no translation lookups and `BriefingPanel.mjs` has no `_t`/`globalT` usage at all) — tracked in §14.
 
 ---
 
@@ -379,6 +408,26 @@ The 5-Pillar readiness model evaluates:
 | Pillar-by-pillar breakdown | compact card shows only the aggregate bar | ✅ full 5-pillar list |
 | "What do I tap to fix this pillar?" drill-down | suggestion actions only | ✅ every **undone** pillar is a real button into its resolving surface |
 | Dismissed-suggestion recovery | ✗ (no controls) | ✅ Advisor Controls → `Restore ({n})` |
+
+### 11.1b Two mounts, two different panels
+This one module serves two surfaces, selected by `props.surface` / `props.context`:
+
+| Mount | Selected by | What it renders |
+|---|---|---|
+| **Active Trip** (default) | `slot-trip-dialer-at`, or any caller that omits `surface` | the mission navigator: 5-pillar Go/No-Go radar, live trail milestones, wrap review (§11.2) |
+| **Dashboard** | `surface: 'dashboard'` (the dashboard widget passes it explicitly) | the app-level logic hub, in four tabs (§11.2b) |
+
+The header chip (`at-insp-trip-dialer-surface`) reads `ACTIVE TRIP` or `DASHBOARD` accordingly, and the clickable tab row re-mounts the panel with the other surface when the user switches (`surface: 'active'`).
+
+### 11.2b Dashboard mount — four tabs
+| Tab | Badge | Contents |
+|---|---|---|
+| `📊 Dashboard Logic` | draft ? `1` : `4` | the dashboard telemetry cards (`_dashboardState`) and the tile grid |
+| `🛡️ Readiness & Gaps` | `done / applicable` | `_dashboardReadinessRows` — app-level foundation rows (home, crew, gear, routes, SOS, rules); disabled-plugin rows are tappable into Preferences, undone rows drill into their surface |
+| `⚡ Logic Rules` | `N Active` / `0 Active` | the live Logic Rules list from `window.cachedLogicRules` (gearManager-gated) |
+| `🏕️ Active Mission` | — | re-mounts the panel with `surface: 'active'` |
+
+The header badge on this mount is meant to summarise the same readiness the Readiness tab shows — see §14 for the fabricated-percentage defect that was fixed.
 
 ### 11.2 Phase-aware sections (same 4-state lifecycle as the compact widget)
 1. **Prep** → `🛡️ Pre-Trail Go / No-Go Radar`: the 5 pillars (Route & Timing, Weather Window, Gear Checklist, Campsite Pitch, Crew & SOS) — identical model, caps, and n/a rules as §6.2 and the Briefing card (§10). The badge shows `{pct}% Ready` (amber below 100%).
@@ -402,7 +451,7 @@ The 5-Pillar readiness model evaluates:
 - `💡 Proactive Advisor Controls` box: when `td_guide_dismissed_suggestions` is non-empty, shows `Restore ({n})` which clears the key and re-mounts the panel (the compact widget resurface on its next mount). When empty, shows the `AUTO` status chip and a one-line "all rule engines running" note.
 
 ### 11.5 Consistency invariants
-- **Same 5-pillar model and seams as the compact widget** — see the §6.2 single-source-of-truth invariant (`buildReadiness` parity: `atDeriveTripState` phase, `td_shell_designer_draft` route/start, weather-service wind, `td_gear_checklist` gear, `td_user_profile` emergency contact). A change to one surface's model must be mirrored in the other two (widget / Full panel / Briefing card).
+- **Not** a shared model today — the Active-Trip mount uses this file's own `_sharedReadiness()` and the dashboard mount uses `_dashboardReadinessRows()`. Both read the same canonical *sources* (`atDeriveTripState` phase, `td_shell_designer_draft` route/start, weather-service wind, `td_gear_checklist` gear, `td_user_profile` emergency contact) but compute independently; see the §6.2 table and §14.
 - **No fabricated facts:** no demo permit numbers, no fake milestones, no hardcoded crew — every row is data- or plugin-gated.
 - **No dead affordances:** a done or n/a pillar is never a button; an undone pillar is always one.
 - i18n via `dashboard.widget.tripDialerFull.*` flat keys (EN + ES, plain-text with `{var}` interpolation, no HTML in the dict).
@@ -445,20 +494,26 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 
 | Tier | Rule ID | Priority | Plugin | Trigger | Style | Action |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 0 (Live Trip)** | `active_trip_inprogress` | 12 | `system` | An ACTIVE (started/in-progress) trip is under way (`atDeriveTripState()==='active'` / `mission_deployed_at`) while the dashboard feed would otherwise be empty | Success `.tp-sug-succ` | `[🎯 View Active Trip]` → mounts the Active Trip canvas |
-| **Tier 0 (Forward Action)** | `all_set_ready` | 10 | `system` | Fully configured dashboard — no draft, no data gap, no disabled plugins, no active trip (the feed would otherwise be empty) | Success `.tp-sug-succ` | `[🧭 Plan New Trip]` → opens Trip Designer |
+| **Tier 0 (Live Trip)** | `active_trip_inprogress` | 12 | `system` | An ACTIVE (started/in-progress) trip is under way (`atDeriveTripState()==='active'` / `mission_deployed_at`) and the dashboard is configured (`!blockingGap`). It is **not** limited to an otherwise-empty feed — it is counted alongside info/filler cards. | Success `.tp-sug-succ` | `[🎯 View Active Trip]` → mounts the Active Trip canvas |
+| **Tier 0 (Forward Action)** | `all_set_ready` | 10 | `system` | Configured dashboard with **no blocking data gap** and **no active trip** (a draft early-returns before this rule is reached). It is always counted alongside the info tier — `achievements_unlocked`, `nearby_celestial_event`, `api_key_missing` and `appearance_personalize` do **not** suppress it. | Success `.tp-sug-succ` | `[🧭 Plan New Trip]` → opens Trip Designer |
 | **Tier 1 (Blocking / Safety)** | `no_home_location` | 100 | `geolocation` | No home location configured (`user_location_name` empty AND `user_location_coords` absent) | Warning `.tp-sug-warn` | `[📍 Set Home]` → opens location picker |
 | **Tier 2 (Data Gap)** | `gear_closet_empty` | 90 | `gearManager` | `getGearCount()` === 0 | Warning `.tp-sug-warn` | `[🎒 Add Items]` / `[⬆️ Import]` |
 | **Tier 2 (Data Gap)** | `favourites_empty` | 88 | `locations` | `getFavourites().length` === 0 | Info `.tp-sug-box` | `[🌟 Add Favourite]` → opens Favourites panel |
 | **Tier 2 (Data Gap)** | `no_saved_routes` | 85 | `map` | `td_saved_routes` is empty or absent | Info `.tp-sug-box` | `[🗺️ Save a Route]` → opens Saved Routes panel |
 | **Tier 3 (Onboarding)** | `profile_incomplete` | 75 | `system` | No profile name to show AND/OR no avatar/photo (explicit `td_user_profile.name`/`avatarUrl` and `__userIdentity` displayName/photo all absent — the name check never compares against the email prefix, so a legitimately chosen name can't false-positive) | Info `.tp-sug-box` | `[👤 Complete Profile]` → opens Profile panel |
+| **Tier 3 (Onboarding)** | `api_key_missing` | 80 | the keyless plugin's id (`weather` / `celestial` / `geolocation` / `map`) | A key-requiring plugin is ON but its provider key is unconfigured, so that surface runs on demo data | Info `.tp-sug-box` | `[🔑 Connect API Key]` → Preferences → API keys |
+| **Tier 3 (Onboarding)** | `appearance_personalize` | 70 | `system` | No colour tint / backdrop has ever been set (`readAppearanceUntouched()`) | Info `.tp-sug-box` + `.tp-tint-slate` | `[🎨 Customize Look]` → Preferences → appearance |
 | **Tier 3 (Onboarding)** | `tips_not_started` | 70 | `tips` | `td_tips_viewed` is absent (user never opened Tips) | Info `.tp-sug-box` | `[💡 View Tips]` → opens Tips panel |
 | **Tier 3 (Onboarding)** | `achievements_unlocked` | 60 | `achievements` | 3+ achievements in `td_achievements` | Success `.tp-sug-succ` | `[🏅 View Achievements]` → opens Achievements panel |
 | **Tier 3 (Prep)** | `draft_in_progress` | 50 | `system` | `td_shell_designer_draft` exists + not stale (see `globalGetDesignerDraft()` staleness window) | Info `.tp-sug-box` | `[🧭 Continue Planning]` → opens Trip Designer |
+| **Tier 4 (Contextual)** | `weather_planning_window` | 45 | `weather` | Live weather at the base (home location, else the draft origin) shows a clear window within the next 2–48h (`nextGoodWeatherWindow`) | Success `.tp-sug-succ` | `[⏱️ Plan in the Window]` → opens Trip Designer |
 | **Tier 4 (Contextual)** | `nearby_celestial_event` | 40 | `celestial` | `atComputeLunarPhase()` returns New/Full Moon **or** the Near Events widget has events within 7 days | Success `.tp-sug-succ` | `[🔭 Sky Outlook]` → opens the Celestial Outlook panel |
+| **Tier 4 (Contextual)** | `trip_history` | 35 | `system` | Completed trips exist (`td_trip_history` non-empty, or `lastApiResult.trips > 0`) and no trip is active | Info `.tp-sug-box` | `[📜 View Trip History]` → opens Trip History |
 | **Tier 5 (Discovery)** | `plugins_discover` | 30 | `system` | ≥1 toggleable plugin is off (`window.pluginList`, `location: plugin`, `isCard !== false`, non-developer) | Info `.tp-sug-box` + `.tp-tint-slate` | `[⚙️ Manage Plugins]` → Preferences → plugins section |
 
 > **Design rationale:** these are *onboarding/data-gap* signals, not trip-lifecycle hazards. They fire only on the **Dashboard surface** (the `slot-trip-dialer` mount). On the Active-Trip canvas the §4 rule set owns suggestions exclusively — the §12 feed never renders there, and vice versa (surface-gated, §12.7).
+>
+> **The draft collapse outranks everything on this surface.** `buildDashboardSuggestions()` pushes `draft_in_progress` and then **returns early** whenever a draft exists, so *no other card can render* — including `active_trip_inprogress`. The full eligible feed is only produced when `opts.all` is passed (the removed Suggestion Debug surface used it). See §14 for the defect this creates when a trip is live and a draft also exists.
 
 ### 12.4 Rule-by-Rule Breakdown
 
@@ -521,6 +576,29 @@ When multiple triggers fire, suggestions sort deterministically by severity tier
 - **Visual:** Info banner with the system slate tint (`.tp-sug-box.tp-tint-slate`, 🔌 icon); the copy lists up to 3 disabled plugin names (count always accurate via `{n}`).
 - **Actions:** `[⚙️ Manage Plugins]` opens the Preferences panel's plugins section (`globalOpenPreferencesModal('plugins')`, falling back to `mountPanel('preferences', { section: 'plugins' })` / `globalShowPanel('preferences')` — the same seam as `ProfilePanel.mjs`). `[✕ Dismiss]` silences under the dashboard-only key (§12.5).
 - **Plugin-off / degradation:** no catalogue on `window` → silent (the rule never fabricates a plugin list).
+
+#### Plugin-specific — Rule `api_key_missing`
+- **Trigger:** a key-requiring plugin is enabled but its provider key is unconfigured (`readMissingApiKeyPlugin()` resolves which one — `weather`, `celestial`, `geolocation` or `map`), so that surface is running on demo data. Common right after signup.
+- **Visual:** Info banner (`.tp-sug-box`, 🔑 icon). The `pluginId` on the card is the *offending* plugin, not `system`, so the tint follows that plugin.
+- **Actions:** `[🔑 Connect API Key]` opens Preferences → API keys; `[✕ Dismiss]` silences under the dashboard-only key.
+- **Plugin-off:** no key-requiring plugin on ⇒ silent.
+
+#### Plugin: `system` — Rule `appearance_personalize`
+- **Trigger:** the dashboard has never been personalised (`readAppearanceUntouched()` — no colour tint and no backdrop ever set).
+- **Visual:** Info banner with the system slate tint (`.tp-sug-box.tp-tint-slate`, 🎨 icon).
+- **Actions:** `[🎨 Customize Look]` opens the appearance controls in Preferences; `[✕ Dismiss]` silences — the user is allowed to leave the defaults as-is.
+- **Rationale:** the cosmetic filler exists so a configured dashboard doesn't read as "out of ideas", and it is dismissible for exactly that reason.
+
+#### Plugin: `weather` — Rule `weather_planning_window`
+- **Trigger:** live weather for the base (home location, or the draft origin when one exists) contains a clear window inside the next 2–48h (`nextGoodWeatherWindow`, `minHours: 2`, `maxHours: 48`).
+- **Visual:** Success banner (`.tp-sug-succ`, ⏱️ icon) naming the offset in hours.
+- **Actions:** `[⏱️ Plan in the Window]` opens the Trip Designer; `[✕ Dismiss]` silences.
+- **Plugin-off / no base:** silent — without an origin or a home location there is nothing to forecast, and no window is ever invented.
+
+#### Plugin: `system` — Rule `trip_history`
+- **Trigger:** the user has completed trips (`td_trip_history` is a non-empty array, or `window.lastApiResult.trips > 0`) **and** no trip is currently active.
+- **Visual:** Info banner (`.tp-sug-box`, 📜 icon).
+- **Actions:** `[📜 View Trip History]` opens Trip History; `[✕ Dismiss]` silences.
 
 #### Plugin: `system` — Rule `all_set_ready`
 - **Trigger:** no other dashboard rule fired (no draft — that early-returns to `draft_in_progress` — no data gap, no disabled plugins worth surfacing). It fires only when the dashboard feed would otherwise be empty, i.e. the fully-configured "all set" state.
@@ -627,4 +705,97 @@ All keys follow the flat-key pattern in `DashboardView.html`'s i18n dict (§9, `
    - Visual breakdown of "Base Weight Carried vs Gear Actually Utilized" (Packsmarter Index).
    - Weather Accuracy Delta: Compares forecasted vs experienced trailhead conditions.
    - 1-Tap "Export to Trail Journal / Share Debrief Card" with social & community stats format.
+
+---
+
+## 14. Today's Behaviour, Scenario by Scenario
+
+The suggestion engine has **two mutually exclusive feeds** (surface-gated, §12.7) and the Active-Trip feed switches on **phase** (§3). This section is the fastest way to answer "what should I see right now?" — it is a description of the shipped code, not an aspiration.
+
+Sorting is deterministic in both feeds: dashboard cards by `weight`, trip cards by the `RULE_PRIORITIES` table (§4.1). The carousel renders **one card at a time** with a `1 of N` counter, `‹`/`›` navigation and an inline `[✕ Dismiss]`.
+
+### 14.1 Dashboard surface
+
+`blockingGap` is set by six data-gap rules — `no_home_location`, `gear_closet_empty`, `favourites_empty`, `no_saved_routes`, `profile_incomplete`, `tips_not_started`. While any of them fires, `all_set_ready` and `trip_history` are suppressed (they require a configured dashboard).
+
+| Scenario | What renders (priority order) |
+|---|---|
+| **No draft, brand-new user** | `no_home_location` (100) → `gear_closet_empty` (90) → `favourites_empty` (88) → `no_saved_routes` (85) → `api_key_missing` (80) → `profile_incomplete` (75) → `appearance_personalize` (70) → `tips_not_started` (70) → `achievements_unlocked` (60) → `weather_planning_window` (45) → `nearby_celestial_event` (40) → `plugins_discover` (30). `all_set_ready` and `trip_history` are suppressed. |
+| **A draft exists** | **`draft_in_progress` only** — the builder returns early, so nothing else can render (see §15 D3). |
+| **Configured, no draft, no live trip** | `api_key_missing` (80) → `appearance_personalize` (70) → `achievements_unlocked` (60) → `weather_planning_window` (45) → `nearby_celestial_event` (40) → `trip_history` (35) → `plugins_discover` (30) → `all_set_ready` (10). |
+| **A trip is live** | `active_trip_inprogress` (12) **plus every info/filler card above it** — so "Connect API Key" and "Customize Look" outrank "Your trip is live" (see §15 D3). |
+
+### 14.2 Active-Trip surface
+
+| Scenario | What renders (priority order) |
+|---|---|
+| **`prep`** (14 rules) | `start_time_passed` (100) → `score_hazard` (95) → `freezing_hazard` (90) → `weather_shift` (90) → `priority_notes` (88) → `heat_hazard` (85) → `gear_pack` (80) → `prime_opportunity` (78) → `crew_sos` (75) → `crew_pets` (72) → `pre_trip_check` (70) → `crew_size` (65) → `camp_pitch` (60) → `celestial_event` (40) |
+| **`active`** (2 rules) | `sunset_pitch` (85) → `water_refill` (50) — both fire unconditionally while their plugins are on (see §15 D4) |
+| **`wrap`** (1 rule) | `dead_weight` (30) |
+
+When a feed is empty the widget falls back to the "What's next?" hint (§5), and the hint is the only path to actions such as `[🚀 Start Trip]` / `[🏁 Finish Trip]` once every card is dismissed.
+
+### 14.3 Companion card (Briefing)
+
+Read-only synthesis of the same trip: phase pill + readiness %, top-blocker line, and the Departs / Window / Crew / Gear cells. No suggestions, no actions, no dismissal — tapping the card opens the Trip Dialer full panel (§10). The card is English-only today and renders through two different implementations depending on whether it has ever been live-refreshed (§10.5).
+
+---
+
+## 15. Known Defects (as of 2026-09-13)
+
+Found while auditing the three surfaces against this document. Each entry states what ships today; the fix status column is the honest answer to "is it fixed yet?".
+
+| # | Defect | Status |
+|---|---|---|
+| **D1** | The **dashboard health badge is fabricated.** `_dashboardState()` returns hardcoded `68% IN PROGRESS` / `94% DIALED` / `25% FRESH SETUP` (full widget), written to the header badge while the panel's own Readiness tab shows a *real* `done/applicable` ratio and the Active-Trip mount of the same widget writes a real `% Ready`. The header can therefore contradict the panel's own tab. | see §16.1 |
+| **D2** | The **companion card switches renderers.** The initial mount uses the canonical component; the first live-sync event re-renders with the host's legacy fallback, changing markup and readiness math mid-session. | see §16.1 |
+| **D3** | **A draft hides a live trip on the dashboard.** The `draft_in_progress` early return suppresses `active_trip_inprogress` entirely, and that rule's weight (12) sits below the cosmetic fillers. | see §16.1 |
+| **D4** | **Active-mode suggestions are unconditional.** `sunset_pitch` has no time-of-day gate (it fires at 09:00 with an advisory fallback when sunset is unknown) and `water_refill` is gated on the `map` plugin while its action opens the weather-owned Hydration panel — and renders with **no action button at all** when weather is off. | see §16.1 |
+| **D5** | **Readiness is forked** across four-to-six models, and `trip-dialer-readiness.mjs` — the drafted shared model — has **zero importers**. This document previously claimed the opposite. | see §17 |
+| **D6** | The **companion card has no i18n** in either renderer, and `BriefingPanel.mjs` contains no `_t`/`globalT` call anywhere. The `es` locale renders the whole card in English. | see §16.1 |
+| **D7** | Dead strings and ad-hoc translation: the Full widget's `_sharedReadiness` titles are never rendered (only `.done`/`.na` are read), and Spanish pet pluralisation is hand-rolled in code instead of living in the dict. | see §16.1 |
+| **D8** | **Inline `onclick`** remains in the Briefing host's legacy fallback card (`BriefingPanel.mjs`), against §9's canonical rule. | see §16.1 |
+| **D9** | **No during-trip coverage** beyond sunset/hydration: nothing watches pace against plan, weather deterioration after departure, camp-before-dark, waypoint/check-in progress, or water timing from elapsed effort. | see §16.2 |
+
+---
+
+## 16. Suggestion Review — What to Change
+
+### 16.1 Defect fixes
+
+1. **Truthful badge (D1).** Derive the dashboard header badge from the `readiness` ratio the panel already computes, using the same `% Ready` wording as the Active-Trip mount and the compact widget. Fake percentages are deleted; the `warn` tint follows the real value.
+2. **One renderer per card (D2, D8).** The live refresh resolves its renderer exactly as the mount does (canonical component when the bridge is present), and card activation moves to a **delegated listener on the slot** so it survives the node swap — restoring Enter/Space after a refresh, and making the host's inline `onclick` fallback unreachable when the bridge exists.
+3. **Active trip beats the draft (D3).** The dashboard's draft collapse must not suppress a live trip; the active-trip card is promoted above the cosmetic/info tier so "your trip is live" is what the user sees first.
+4. **Context-aware active rules (D4).** `sunset_pitch` gains a real pre-sunset window gate; `water_refill` follows the weather-owned hydration surface and never renders an action-less card.
+5. **Companion i18n (D6).** EN+ES keys for every string the card renders, resolved through the canonical dict so both `globalT` and `window.i18nDict` paths resolve; Spanish render assertions added.
+6. **Align the fork's contradictions (D5, D7).** Same pillar keys and icons across surfaces, same blocker priority, truthful comments, dead strings removed, pluralisation moved into the dict. This does **not** unify the model — that is §17.
+
+### 16.2 Rule-set improvements (product recommendations)
+
+These change what the dialer *says*, not just how it renders it. They are the Part-2 review from the audit:
+
+- **Dashboard — state before filler.** If a trip is live, it is not a "suggestion": rank it first and demote `appearance_personalize` / `plugins_discover` / `achievements_unlocked` below it.
+- **Dashboard — cap the carousel.** A brand-new dashboard can queue ~12 cards; surface the top N and summarise the rest instead of exposing the full eligible feed one page at a time.
+- **Dashboard — enrich the draft card.** `draft_in_progress` is a generic one-liner although the widget already has the draft's origin/destination/date; show them.
+- **Prep — rebalance the matrix.** A score advisory (95) currently outranks an actual freezing hazard (90); `crew_pets` (72) outranks permits/prep (70). Put physical hazards first and logistics after.
+- **Prep — merge the crew rules.** `crew_sos` / `crew_pets` / `crew_size` occupy three carousel slots; one "Crew & SOS" card with a combined checklist reads better and stops the feed filling with crew trivia.
+- **Active — become time- and progress-driven.** Gate sunset-camp to a window before sunset using the current position, and drive hydration from elapsed time and effort (the AT already computes elapsed, water and day metrics) instead of a static nudge.
+- **Active — cover the gaps (D9).** Add rules for behind/ahead of planned pace, weather deterioration after departure, camp-before-dark / headlamp timing, and the next waypoint check-in.
+- **Wrap — debrief set instead of one card.** The AT already has distance, days, ascent and the journal; wrap should offer a stats summary + unpack/dead-weight review + journal entry rather than the single generic "Review your gear" card.
+
+---
+
+## 17. Planned Slice: One Readiness Model
+
+The follow-up to §6.2 and D5. Not part of the current change — recorded so the next reader does not have to re-derive it.
+
+**Goal:** one pure readiness function consumed by the compact widget, the Full panel (both mounts) and the Briefing card, with the pillar table in §6.2 collapsed to a single row.
+
+**Shape:**
+1. Promote `src/views/widgets/trip-dialer-readiness.mjs` from a drafted file to the real module (it already exports `deriveTripDialerPhase` + `buildTripDialerReadiness` with phase/plugin/gear/contact/weather inputs).
+2. Because the include pipeline loads the widgets as window-attached modules, expose it through one documented bridge and have `BriefingPanel` consume the same object — no new renderer, no second model.
+3. Delete each local `buildReadiness` / `_sharedReadiness` / `computeCompanionReadiness` / `_brTripDialerReadiness` copy as its surface migrates, one surface per commit.
+4. **Fixture-based parity tests** asserting equal phase, percentage, pillar state per key, and blocker key across all surfaces for the same input — the test that would have caught D5.
+
+**Order:** compact widget → Full panel (AT) → Full panel (dashboard rows stay app-scoped but must agree on the pillar keys they share) → companion card → Briefing fallback.
 

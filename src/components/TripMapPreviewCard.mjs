@@ -41,8 +41,9 @@
  *
  * Duplication note: this module carries its own copies of the tiny
  * waypoint-label / duration / activity-meta / looks-like-coords helpers
- * (the Trip Designer keeps its tdRouteWaypointLabel / tdFormatDuration /
- * tdRouteActivityMeta / tdLooksLikeCoords for legacy call sites). The
+ * (the Trip Designer keeps its tdRouteWaypointLabel /
+ * tdFormatRouteDuration / tdRouteActivityMeta / tdLooksLikeCoords for
+ * legacy call sites). The
  * module MUST stay self-contained (it loads before both views with no
  * cross-dependency), so keep the pairs in sync when one of them changes.
  */
@@ -84,10 +85,37 @@
     return '';
   }
 
-  function formatDuration(days) {
-    if (typeof days !== 'number' || days <= 0) return '';
-    if (days < 1) return Math.round(days * 24) + 'h';
-    return days + 'd';
+  /** Route durations are stored in SECONDS (the td_saved_routes contract),
+   *  NOT days — the Trip Designer's tdFormatDuration formats a trip length in
+   *  days and is a different quantity. Delegates to the shared
+   *  RouteUiHelpers.fmtDuration when present so the card reads exactly like
+   *  the panels/exporter, with a local fallback for early boot / tests. */
+  /** Distance in the user's unit system (km/m or mi/ft), matching the panels. */
+  function formatDistanceKm(km) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+      try { return window.Units.formatDistance(km, { inKm: true }); } catch (_) { /* fall through */ }
+    }
+    return (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km');
+  }
+
+  /** Elevation in the user's unit system, matching the panels. */
+  function formatElevationM(metres) {
+    if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
+      try { return window.Units.formatElevation(metres); } catch (_) { /* fall through */ }
+    }
+    return Math.round(metres) + ' m';
+  }
+
+  function formatRouteDuration(totalSec) {
+    if (typeof totalSec !== 'number' || !isFinite(totalSec) || totalSec <= 0) return '';
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.fmtDuration === 'function') {
+      return window.RouteUiHelpers.fmtDuration(totalSec);
+    }
+    var mins = Math.round(totalSec / 60);
+    if (mins < 60) return mins + 'm';
+    var hrs = Math.floor(mins / 60), rem = mins % 60;
+    return rem ? hrs + 'h ' + rem + 'm' : hrs + 'h';
   }
 
   function activityMeta(act) {
@@ -204,10 +232,10 @@
       if (tappable) {
         mapArea.setAttribute('role', 'button');
         mapArea.setAttribute('tabindex', '0');
-        mapArea.setAttribute('aria-label', 'Open map fullscreen');
+        mapArea.setAttribute('aria-label', resolveText('designer.canvas.map.expand', 'Open map fullscreen'));
       } else {
         mapArea.setAttribute('role', 'img');
-        mapArea.setAttribute('aria-label', 'Map preview placeholder');
+        mapArea.setAttribute('aria-label', resolveText('designer.canvas.map.placeholder', 'Map preview placeholder'));
         mapArea.removeAttribute('tabindex');
       }
     }
@@ -295,16 +323,18 @@
     if (RU && typeof RU.computeRouteStats === 'function') {
       try { st = RU.computeRouteStats(route); } catch (_) { st = null; }
     }
-    var distTxt = ((st && typeof st.dist === 'number' && !isNaN(st.dist)) ? st.dist
-      : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0)).toFixed(1) + ' km';
-    var ascentTxt = (st && typeof st.ascent === 'number' && !isNaN(st.ascent))
-      ? (st.ascent > 0 ? st.ascent + ' m' : '—')
-      : (((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) > 0
-        ? route.ascent + ' m' : '—');
-    var descentTxt = (st && typeof st.descent === 'number' && !isNaN(st.descent) && st.descent > 0)
-      ? st.descent + ' m'
-      : '—';
-    var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? formatDuration(route.duration) : '—';
+    // F16: honour the user's unit preference (the panels do) and fall back to
+    // route.descent for descent, mirroring dist/ascent.
+    var distKm = (st && typeof st.dist === 'number' && !isNaN(st.dist)) ? st.dist
+      : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0);
+    var distTxt = formatDistanceKm(distKm);
+    var ascentM = (st && typeof st.ascent === 'number' && !isNaN(st.ascent)) ? st.ascent
+      : ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0);
+    var ascentTxt = ascentM > 0 ? formatElevationM(ascentM) : '—';
+    var descentM = (st && typeof st.descent === 'number' && !isNaN(st.descent)) ? st.descent
+      : ((typeof route.descent === 'number' && !isNaN(route.descent)) ? route.descent : 0);
+    var descentTxt = descentM > 0 ? formatElevationM(descentM) : '—';
+    var durTxt = (typeof route.duration === 'number' && route.duration > 0) ? formatRouteDuration(route.duration) : '—';
     var startLabel = wps.length ? waypointLabel(wps[0]) : '';
     var endLabel = wps.length >= 2 ? waypointLabel(wps[wps.length - 1]) : '';
     var modeLabel = '';
@@ -400,7 +430,13 @@
           scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
           keyboard: false, tap: false, touchZoom: false
         });
-        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+        // Same basemap the map panel uses (F11) — honours the user's tile
+        // choice and stays inside the shared SW tile whitelist.
+        if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
+          window.mapLeaflet.createBaseLayer(window.L, window.mapLeaflet.activeTileId()).addTo(map);
+        } else {
+          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+        }
         var poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 }).addTo(map);
         var startM = window.L.marker(latlngs[0], {
           icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })

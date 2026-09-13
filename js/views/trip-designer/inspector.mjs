@@ -1511,6 +1511,14 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
         }
       }
     }
+    // RT-3: honour the distance-unit preference. Metric keeps the existing
+    // sub-kilometre metres form; imperial delegates to the canonical Units
+    // module (the same formatter the map card and Saved Routes panel use) so
+    // the inspector's straight-line readout never contradicts the route card.
+    if (typeof window !== 'undefined' && window.Units
+        && typeof window.Units.isImperial === 'function' && window.Units.isImperial()) {
+      try { return window.Units.formatDistance(distKm, { inKm: true }); } catch (_) { /* fall through */ }
+    }
     if (distKm < 1) return (distKm * 1000).toFixed(0) + ' m';
     return distKm.toFixed(1) + ' km';
   }

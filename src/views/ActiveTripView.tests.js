@@ -7507,6 +7507,68 @@ tester.group('Group 24-F — confirmed gear step merges the packed/unpacked coun
     'no checklist data falls back to the 0/0 merged label (got "' + gearState() + '")');
 });
 
+// ─── Group 24-G: gear step counts against the CANONICAL pack list ────────
+// The confirmed gear chip must report the same numbers as the Gear Pack
+// widget / Gear Weight card: packed = checklist entries that actually appear
+// in the canonical pack list (trip list ∪ owned closet ∪ ghosts), left = the
+// rest. A checklist carrying keys from a PREVIOUS trip must never inflate the
+// count (before this, "3 packed · 0 left" showed for a pack with one real
+// item ticked), and the end-of-day camp checklist joins the active-trip
+// teardown so a new trip starts with an unticked camp routine.
+tester.group('Group 24-G — gear step counts the canonical pack list + camp ticks join the teardown', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+
+  const stateWrites = {};
+  const makeStepMock = function () {
+    return {
+      className: '',
+      _badge: '',
+      _attrs: {},
+      classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      querySelector: function () { return null; },
+    };
+  };
+  const steps = { weather: makeStepMock(), gear: makeStepMock(), start: makeStepMock(), trail: makeStepMock(), summary: makeStepMock() };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '.ha-step.active') return null;
+      const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+      if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-state-') === 0) {
+        return { set textContent(v) { stateWrites[sel] = String(v); } };
+      }
+      if (sel.indexOf('[data-bind="rm-step-badge-') === 0) return { set textContent(v) {} };
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+  };
+  const gearState = function () { return stateWrites['[data-bind="rm-step-state-gear"]'] || ''; };
+
+  sandboxWindow.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  // 3-item closet + a checklist whose extra keys belong to a previous trip.
+  sandboxWindow.localStorage.setItem('td_gear_closet', JSON.stringify([
+    { name: 'Pack' }, { name: 'Sleep bag' }, { name: 'Shell' },
+  ]));
+  sandboxWindow.localStorage.setItem('td_gear_checklist',
+    JSON.stringify({ 'Pack': true, 'Old Tent': true, 'Old Stove': true }));
+  sandboxWindow.atHydrateStepper(canvas);
+  tester.assert(gearState() === 'Packed ✓ · 1 packed · 2 left',
+    'stale checklist keys do not inflate the count: "Packed ✓ · 1 packed · 2 left" (got "' + gearState() + '")');
+
+  // The end-of-day camp checklist rides the active-trip teardown (a new trip
+  // starts with an unticked camp routine, like the pack checklist).
+  tester.assert(Array.isArray(sandboxWindow.AT_ACTIVE_TRIP_KEYS)
+    && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf('td_camp_checklist') !== -1,
+    'td_camp_checklist is part of AT_ACTIVE_TRIP_KEYS');
+  sandboxWindow.localStorage.setItem('td_camp_checklist', JSON.stringify({ pitch: true, cook: true }));
+  sandboxWindow.atClearActiveTripState();
+  tester.assert(sandboxWindow.localStorage.getItem('td_camp_checklist') === null,
+    'atClearActiveTripState clears the camp checklist ticks');
+});
+
 // ─── Group 26: atHydratePitchesCard → atDerivePitches (current API) ──────────
 tester.group('Group 26 — atDerivePitches ranks by elevation target (8)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
@@ -7564,11 +7626,17 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
     'quick notes survive once the structured journal writes the shared key');
   tester.assertEq(JSON.parse(sb2.window.localStorage.getItem('td_active_trip_journal')).tripName, 'T',
     'structured journal object is untouched by quick-note reads');
-  // atSaveJournalEntry writes createdAt so rendered timestamps are real.
-  if (typeof sb2.atSaveJournalEntry === 'function') sb2.atSaveJournalEntry('Mood note', 'good');
+  // Quick-add notes write createdAt so rendered timestamps are real. This
+  // exercises the LIVE, window-exposed writer (globalQuickAddNote) — not a
+  // `typeof fn === 'function'` probe for a helper the module never exposes,
+  // which made the assertion below pass against the migrated legacy note
+  // regardless of the quick-add path.
+  sb2.window.globalQuickAddNote('Mood note', 'good');
   const moodNotes = sb2.window.atReadJournalNotes();
-  tester.assert(moodNotes[0].createdAt && !isNaN(Date.parse(moodNotes[0].createdAt)),
-    'mood entries carry a parseable createdAt timestamp');
+  const moodNote = moodNotes[moodNotes.length - 1];
+  tester.assert(moodNote && moodNote.text === 'Mood note' && moodNote.createdAt
+    && !isNaN(Date.parse(moodNote.createdAt)),
+    'quick-add entries carry a parseable createdAt timestamp');
   // atRenderLatestNote writes to the DOM.
   const bodyHtml = [];
   const timeWrites = [];
@@ -10011,6 +10079,49 @@ tester.group('globalOpenActiveTripMap opens the full MapPanel with the trip rout
     'name-only stop: origin + destination mark the map immediately (2 waypoints)');
   tester.assert(geocodeNames.indexOf('Lake Camp') !== -1,
     'name-only stop is forwarded to the geocoder (LocationCoordinator.resolve) for later placement');
+
+  // (d) RT-2: the routing profile follows the TRIP's own activity when no
+  //     saved route is attached. Before, transportMode was hardcoded 'walk',
+  //     so a cycling trip's Route widget read "🚶 Foot-hiking" and the MAP
+  //     button seeded the routing panel on the foot profile. The designer
+  //     vocabulary ('cycle') must map to the route vocabulary ('cycle').
+  const win4 = makeDefaultSandboxWindow();
+  win4.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Start', originLat: 41.0, originLon: 2.0,
+    destination: 'End', destinationLat: 41.5, destinationLon: 2.5,
+    activity: 'cycle', startDate: '2026-08-09',
+  });
+  const sb4 = runOrchestratorInSandbox(win4);
+  let mountCalls4 = null;
+  sb4.window.globalRightInspector = {
+    mountPanel: function (name, opts) { mountCalls4 = opts; },
+  };
+  sb4.window.globalOpenActiveTripMap();
+  const route4 = sb4.window.globalGetActiveTripRoute();
+  tester.assert(route4.transportMode === 'cycle',
+    'RT-2: a cycling trip with no saved route routes on the cycle profile (not walk)');
+  tester.assert(mountCalls4 && mountCalls4.transportMode === 'cycle',
+    'RT-2: the MAP button forwards the derived cycle profile to the MapPanel');
+
+  // (e) RT-2: the same derivation for the route vocabulary, and a saved route
+  //     that predates the transportMode field falls back to its activity
+  //     instead of silently walking.
+  const win5 = makeDefaultSandboxWindow();
+  win5.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Base', activity: 'hiking', routeId: 'r9', startDate: '2026-08-09',
+  });
+  win5.SavedRoutesPanel = {
+    getRoutes: function () {
+      return [{ id: 'r9', name: 'Legacy Ride', activity: 'cycling',
+        waypoints: [{ name: 'A', lat: 40.1, lon: -3.1 }, { name: 'B', lat: 40.2, lon: -3.0 }] }];
+    },
+  };
+  const sb5 = runOrchestratorInSandbox(win5);
+  const route5 = sb5.window.globalGetActiveTripRoute();
+  tester.assert(route5.transportMode === 'cycle',
+    'RT-2: a saved route with no transportMode derives its profile from route.activity');
+  tester.assert(route5.routeId === 'r9' && route5.waypoints.length === 2,
+    'RT-2: the saved-route branch still resolves the route itself');
 });
 
 
@@ -12350,18 +12461,34 @@ tester.group('Group 41-E — hero Journal chip: live subtitle under the name', f
   const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   sb3.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
   sb3.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
-  // JournalService stub: D0 has 5 of 10 sections needing attention → 50%.
+  // JournalService stub: the canonical completeness model reports 5 of 10
+  // sections logged → 50%. `journalCompletion` is the contract (audit 2026-09
+  // J3); the chip no longer derives its own percentage from a hardcoded /10.
   sb3.window.JournalService = {
     readJournalState: function () {
       return { days: { D0: { title: 'x', mood: 'ok', moments: [{}] } } };
     },
-    countSectionsNeedingAttention: function () { return 5; },
+    journalCompletion: function () { return { done: 5, total: 10, pct: 50 }; },
   };
   sb3.window.atHydrateHeroTools(makeJournalCanvas(cap3));
   tester.assert(cap3.journalStatus === '2 entries · 50%',
     'with journal state the subtitle carries count + completion % (got: ' + cap3.journalStatus + ')');
   tester.assert(String(cap3.journalAria || '').indexOf('2 entries · 50%') !== -1,
     'aria-label mirrors the visible count + completion %');
+
+  // 4. A JournalService WITHOUT the new contract (older bundle / pre-load
+  //    race) must degrade to count-only text, never crash or invent a %.
+  const cap4 = {};
+  const sb4 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb4.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
+  sb4.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+  sb4.window.JournalService = {
+    readJournalState: function () { return { days: { D0: {} } }; },
+    countSectionsNeedingAttention: function () { return 5; },
+  };
+  sb4.window.atHydrateHeroTools(makeJournalCanvas(cap4));
+  tester.assert(cap4.journalStatus === '2 entries',
+    'a service without journalCompletion degrades to count-only (got: ' + cap4.journalStatus + ')');
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →

@@ -176,11 +176,73 @@ function syncFileReader(loadFn) {
     assert(t, typeof flow.km === 'number' && flow.km > 0, 'distance computed (haversine chain)');
     assert(t, typeof flow.durMin === 'number' && flow.durMin > 0, 'duration computed (walking pace)');
     t.equal(flow.ascent, 30, 'ascent summed from <ele> gains (40-10), ignoring descents (40→20)');
+    // RT-1: descent is summed from the SAME elevation pairs — the downhill half
+    // used to be discarded, so an imported route could never show a real
+    // Descent (imports carry no routeFeature geometry to fall back to).
+    t.equal(flow.descent, 20, 'RT-1: descent summed from <ele> drops (40→20)');
     t.equal(flow.activity, 'hiking', 'default activity is hiking');
     t.equal(flow.wps[0].type, 'origin', 'first waypoint marked origin');
     t.equal(flow.wps[flow.wps.length - 1].type, 'dest', 'last waypoint marked dest');
     assert(t, typeof flow.render === 'function' && typeof flow.close === 'function',
       'flow exposes render(container) + close() for panel re-mount/cleanup');
+  });
+
+  // F6 — stats must cover the WHOLE file, and both panels must share one cap.
+  await group('route-importer.mjs: pre-cap stats + unified cap', (t) => {
+    const total = 5000;
+    const parser = {
+      parse: function (text, opts) {
+        const limit = (opts && opts.limit) || 500;
+        const all = [];
+        for (let i = 0; i < total; i++) all.push({ lat: 1 + i * 0.001, lon: 2 + i * 0.001, type: 'waypt' });
+        return { waypoints: all.slice(0, limit), total: total, truncatedTo: limit < total ? limit : null };
+      }
+    };
+    const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });
+    const { importer } = loadImporter({
+      routeUiHelpers: { haversineKm: () => 1, fmtRouteDist: (k) => k.toFixed(1) + ' km', fmtRouteElev: (m) => '+' + m + ' m', esc: (s) => String(s), t: (k, fb) => fb || k, toast: function () {} },
+      gpxParser: parser,
+      FileReader: FileReader,
+      localStorage: { getItem: function () { return null; } }
+    });
+    // No maxWaypoints passed → the shared default cap applies.
+    const flow = importer.startWithFile({ name: 'big.gpx', size: 100 }, { showActivity: false });
+    t.equal(importer.MAX_WAYPOINTS, 1000, 'RouteImporter exposes the one shared import cap');
+    t.equal(flow.wps.length, 1000, 'imported waypoints are capped at the shared default');
+    t.equal(flow.totalWps, total, 'totalWps reports the true pre-cap point count');
+    t.equal(flow.truncatedTo, 1000, 'truncatedTo records the applied cap');
+    t.equal(flow.km, 4999, 'distance covers the WHOLE file, not the capped slice (F6)');
+    t.equal(flow.ascent, 0, 'no elevation in the file → no fabricated ascent');
+    // RT-1: null (not 0) so the saved route keeps an honest '—' instead of
+    // claiming a flat profile it never measured.
+    t.equal(flow.descent, null, 'RT-1: no elevation in the file → descent is null, not a fake 0');
+  });
+
+  // F8 — the duration must follow the chosen activity's pace, not a fixed
+  // walking speed, and the transport profile must ride along for the save.
+  await group('route-importer.mjs: duration follows the activity pace', (t) => {
+    const gpx = gpxParserStub();
+    const FileReader = syncFileReader(function () { if (this.onload) this.onload(); });
+    const { importer } = loadImporter({
+      routeUiHelpers: {
+        haversineKm: () => 1, fmtRouteDist: (k) => String(k), fmtRouteElev: (m) => String(m),
+        esc: (s) => String(s), t: (k, fb) => fb || k, toast: function () {},
+        transportForActivity: (a) => (a === 'cycling' ? 'cycle' : 'walk'),
+        baseKphForActivity: (a) => (a === 'cycling' ? 15 : 4.5)
+      },
+      gpxParser: gpx,
+      FileReader: FileReader,
+      localStorage: { getItem: function () { return null; } }
+    });
+    const flow = importer.startWithFile({ name: 'ride.gpx', size: 100 }, { showActivity: true });
+    t.equal(flow.transportMode, 'walk', 'the default activity maps to the walk profile');
+    t.equal(Math.round(flow.durMin), Math.round((2 / 4.5) * 60),
+      'duration uses the activity pace (2 km @ 4.5 km/h)');
+    assert(t, /flow\.transportMode = _transportForActivity\(flow\.activity\)/.test(SRC)
+      && /flow\.durMin = _estimateDurMin\(km, flow\.activity\)/.test(SRC),
+      'parse records the activity transport + pace-based duration');
+    assert(t, /f\.activity = val;[\s\S]{0,200}?f\.transportMode = _transportForActivity\(val\);\s*f\.durMin = _estimateDurMin\(f\.km, val\);/.test(SRC),
+      'picking another activity recomputes transport + duration (not just the pill)');
   });
 
   await group('route-importer.mjs: empty parse lands on the error stage', (t) => {
@@ -243,6 +305,71 @@ function syncFileReader(loadFn) {
       && /if \(!f\._container\) f\._container = opts\.container \|\| null/.test(SRC),
       'startWithFile keeps the LIVE f._container (scoped to file landing, not the stale capture-time node)');
   });
+
+  // F4 — KMZ is a ZIP. The importer now reads what the app's own exporter
+  // writes: build a real KMZ with RouteExporter, unzip it with the importer,
+  // and parse the inner KML back into the same geometry + elevation.
+  await (async () => {
+    console.log('\nKMZ export → import round trip (F4)');
+    const t = (cond, msg) => { if (cond) passed++; else { failed++; console.log('  ✗ ' + msg); } };
+
+    const exporterSrc = fs.readFileSync(path.join(__dirname, 'route-exporter.mjs'), 'utf8');
+    const exSb = {
+      window: {
+        RouteUiHelpers: {
+          esc: (s) => String(s == null ? '' : s), t: (k, f) => f || k, toast: () => {},
+          fmtRouteDist: (k) => String(k), fmtDuration: (s) => String(s),
+          fmtRouteElev: (m) => String(m), ACTIVITY_LABELS: {}
+        },
+        mapLeaflet: null
+      },
+      module: { exports: {} },
+      console: console,
+      TextEncoder: typeof TextEncoder !== 'undefined' ? TextEncoder : undefined,
+      document: { createElement: () => ({}) }
+    };
+    vm.createContext(exSb);
+    vm.runInContext(exporterSrc, exSb);
+    const exporter = exSb.window.RouteExporter;
+
+    const kmlSb = { module: { exports: {} }, console: console };
+    vm.createContext(kmlSb);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, 'kml.mjs'), 'utf8'), kmlSb);
+    const KmlParser = kmlSb.module.exports;
+
+    const { importer } = loadImporter({ kmlParser: KmlParser });
+    t(!!importer && typeof importer.unzipKmz === 'function', 'RouteImporter exposes unzipKmz');
+
+    const route = {
+      name: 'Sierra Loop',
+      waypoints: [
+        { lat: 37.0, lon: -3.0, name: 'Start' },
+        { lat: 37.1, lon: -3.1, name: 'End' }
+      ],
+      routeFeature: { geometry: { coordinates: [
+        [-3.0, 37.0, 900], [-3.05, 37.05, 1200], [-3.1, 37.1, 1500]
+      ] } }
+    };
+    const bytes = exporter.buildKmzBytes(route);
+    // NB: `bytes` comes from another vm realm, so `instanceof Uint8Array`
+    // would be false even for a real typed array — check shape + signature.
+    t(!!bytes && bytes.length > 0 && Object.prototype.toString.call(bytes) === '[object Uint8Array]',
+      'a real KMZ archive is produced');
+    t(bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4,
+      'KMZ starts with a ZIP local file header (PK\u0003\u0004)');
+
+    const kml = await importer.unzipKmz(bytes);
+    t(typeof kml === 'string' && kml.indexOf('<kml') !== -1, 'unzipKmz returns the inner KML');
+    const parsed = KmlParser.parse(kml);
+    t(parsed.waypoints.length === 3, 'KMZ round trip preserves the geometry vertex count');
+    t(parsed.waypoints[1].elev === 1200 && parsed.waypoints[2].elev === 1500,
+      'KMZ round trip preserves elevation');
+    t(parsed.waypoints[0].lat === 37.0 && parsed.waypoints[0].lon === -3.0,
+      'KMZ round trip preserves coordinates');
+
+    const bad = await importer.unzipKmz(new Uint8Array([1, 2, 3, 4, 5]));
+    t(bad === null, 'a non-ZIP buffer resolves null (clean error, never a throw)');
+  })();
 
   const ok = failed === 0;
   console.log('\n' + passed + ' passed, ' + failed + ' failed');

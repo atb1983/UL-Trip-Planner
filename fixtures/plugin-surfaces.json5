@@ -532,7 +532,10 @@
     shortLabel: 'Map',
     color: 'emerald',
     icon: '🌍',
-    desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.',
+    // Audit F18: the map itself (tiles, My Location card, saved routes,
+    // elevation profiles, offline cache) needs no key — only route lines do.
+    // The copy must not read as "the map needs an API key".
+    desc: 'Explore your location with keyless tiles, overlays, saved routes and elevation profiles. A free OpenRouteService key is only needed for route lines.',
     isCard: true,
     location: 'plugin',
     surfaces: {

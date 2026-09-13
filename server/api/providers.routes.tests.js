@@ -86,7 +86,15 @@ function request(port, options, body) {
         }) };
       }
       if (url.includes('api.open-meteo.com/v1/elevation')) {
-        return { status: 200, json: () => ({ elevation: [300.4, 410.8, 379.9] }) };
+        // Open-Meteo answers with exactly one elevation per requested point —
+        // mirror that so a single-coordinate lookup is testable.
+        const latList = (url.match(/latitude=([^&]*)/) || [])[1];
+        const count = latList ? decodeURIComponent(latList).split(',').length : 0;
+        const canonical = [300.4, 410.8, 379.9];
+        const elevation = Array.from({ length: count }, (_, i) => (
+          canonical[i] !== undefined ? canonical[i] : 250.5
+        ));
+        return { status: 200, json: () => ({ elevation }) };
       }
       return {
         status: 200,
@@ -208,11 +216,29 @@ function request(port, options, body) {
       'elevation proxy queries Open-Meteo with lat/lon in order');
     assert.ok(!JSON.stringify(elev.body).includes('openrouteservice'), 'elevation response never touches ORS keys');
 
-    // Too few points is rejected by the schema before any upstream call.
+    // A SINGLE coordinate is a valid elevation question: the MapPanel's
+    // incremental fetch asks only for the waypoints still missing elevation,
+    // and that set is often one point. It must reach Open-Meteo, not bounce
+    // off the route schema's two-point minimum.
+    const singleElev = await request(port, { path: '/api/providers/elevation' }, { coordinates: [[8.68, 49.41]] });
+    assert.equal(singleElev.status, 200, 'single-coordinate elevation lookup is accepted');
+    assert.ok(Array.isArray(singleElev.body.elevations) && singleElev.body.elevations.length === 1,
+      'single-coordinate lookup returns one elevation');
+
+    // An EMPTY coordinate list is still rejected before any upstream call.
     const beforeElev = calls.length;
-    const invalidElev = await request(port, { path: '/api/providers/elevation' }, { coordinates: [[8.68, 49.41]] });
+    const invalidElev = await request(port, { path: '/api/providers/elevation' }, { coordinates: [] });
     assert.equal(invalidElev.status, 400);
-    assert.equal(calls.length, beforeElev, 'single-coordinate elevation request never reaches Open-Meteo');
+    assert.equal(calls.length, beforeElev, 'empty elevation request never reaches Open-Meteo');
+
+    // Over the 50-coordinate cap: rejected before any upstream call (the cap
+    // bounds upstream work per request, same as the route adapter).
+    const beforeElevCap = calls.length;
+    const overCapElev = await request(port, { path: '/api/providers/elevation' }, {
+      coordinates: Array.from({ length: 51 }, (_, i) => [8 + i / 1000, 49]),
+    });
+    assert.equal(overCapElev.status, 400);
+    assert.equal(calls.length, beforeElevCap, 'over-cap elevation request never reaches Open-Meteo');
 
     // Weather-map tile proxy (user request 2026-09): server-owned fetch of
     // OWM tiles with the resolved key — the browser never sees the key, and

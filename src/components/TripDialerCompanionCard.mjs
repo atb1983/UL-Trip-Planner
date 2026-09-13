@@ -33,12 +33,24 @@ export function computeCompanionReadiness(draft, gear, env) {
   var contact = (env && env.emergencyContact) || {};
   var hazNeedAck = env && env.hazardsNeedAck;
 
+  // Pillar order IS the blocker priority: route → weather → gear → pitch → sos,
+  // matching the compact widget's readiness order and the order the radar
+  // renders below. Diverging here is what made the card name a different
+  // blocker than the Trip Dialer widget for the same trip (audit 2026-09).
   var pillars = [
-    { key: 'route', icon: '🚀', label: 'Start date passed — update it', done: hasRoute && !startPassed, na: false },
-    { key: 'gear', icon: '🎒', label: (gear && gear.total > 0 ? gear.packed + ' of ' + gear.total + ' gear packed' : 'Pack your checklist'), done: !!(gear && gear.total > 0 && gear.packed === gear.total), na: !isPluginEnabled('gearManager') },
-    { key: 'sos', icon: '📡', label: 'Set an emergency contact', done: !!(contact.name || contact.phone), na: false },
-    { key: 'pitch', icon: '🏕️', label: wind != null ? 'Wind ' + wind + ' km/h at camp' : 'Verify camp pitch', done: wind != null && wind <= 20, na: !isPluginEnabled('pitch') },
-    { key: 'weather', icon: '🌤️', label: hazNeedAck ? 'Review serious hazards' : 'Review the forecast', done: !!wData && !hazNeedAck, na: !isPluginEnabled('weather') }
+    // Route keeps the 🗺️ icon the compact widget and the Full panel's rows
+    // render for this pillar (the card's 🚀 is the Trip Dialer brand chip).
+    { key: 'route', icon: '🗺️', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: false },
+    { key: 'weather', icon: '🌤️', label: hazNeedAck
+        ? _tdccT('dashboard.widget.tripDialerCompanion.pillarHazards', 'Review serious hazards')
+        : _tdccT('dashboard.widget.tripDialerCompanion.pillarWeather', 'Review the forecast'), done: !!wData && !hazNeedAck, na: !isPluginEnabled('weather') },
+    { key: 'gear', icon: '🎒', label: (gear && gear.total > 0
+        ? _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPacked', '{packed} of {total} gear packed', { packed: gear.packed, total: gear.total })
+        : _tdccT('dashboard.widget.tripDialerCompanion.pillarGearPack', 'Pack your checklist')), done: !!(gear && gear.total > 0 && gear.packed === gear.total), na: !isPluginEnabled('gearManager') },
+    { key: 'pitch', icon: '🏕️', label: wind != null
+        ? _tdccT('dashboard.widget.tripDialerCompanion.pillarPitchWind', 'Wind {wind} km/h at camp', { wind: wind })
+        : _tdccT('dashboard.widget.tripDialerCompanion.pillarPitch', 'Verify camp pitch'), done: wind != null && wind <= 20, na: !isPluginEnabled('pitch') },
+    { key: 'sos', icon: '📡', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarSos', 'Set an emergency contact'), done: !!(contact.name || contact.phone), na: false }
   ];
 
   var done = 0, pending = 0, blocker = null;
@@ -77,34 +89,37 @@ export function renderCompanionCardHtml(params) {
   var isPluginEnabled = (params.env && params.env.isPluginEnabled) || (function () { return true; });
 
   var gearTxt = gear.total > 0
-    ? gear.packed + '/' + gear.total + ' pkd'
-    : (phase === 'prep' ? 'Pack checklist' : '—');
+    ? _tdccT('dashboard.widget.tripDialerCompanion.gearPacked', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
+    : (phase === 'prep' ? _tdccT('dashboard.widget.tripDialerCompanion.gearPackChecklist', 'Pack checklist') : '—');
 
   var pill = '', pillClass = '';
-  if (phase === 'wrap') { pill = 'Completed'; pillClass = 'success'; }
-  else if (phase === 'active') { pill = '\uD83D\uDFE2 On Trail'; pillClass = 'live'; }
-  else { pill = (verdict.pct === 100 ? '100%' : verdict.pct + '%') + ' Ready'; pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
+  if (phase === 'wrap') { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
+  else if (phase === 'active') { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillOnTrail', '\uD83D\uDFE2 On Trail'); pillClass = 'live'; }
+  else { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillReady', '{pct}% Ready', { pct: verdict.pct }); pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
 
-  var microRadarHtml = '<div class="br-micro-radar" aria-label="5-pillar readiness summary">'
-    + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.route ? '' : ' warn') + '"></span><span>Route</span></div>'
-    + (isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.weather ? '' : ' warn') + '"></span><span>Weather</span></div>' : '')
-    + (isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.gear ? '' : ' warn') + '"></span><span>Gear</span></div>' : '')
-    + (isPluginEnabled('pitch') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.pitch ? '' : ' warn') + '"></span><span>Pitch</span></div>' : '')
-    + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.sos ? '' : ' warn') + '"></span><span>SOS</span></div>'
+  var radarLabel = function (key, fallback) {
+    return '<span>' + _tdccEsc(_tdccT(key, fallback)) + '</span>';
+  };
+  var microRadarHtml = '<div class="br-micro-radar" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.radarAria', '5-pillar readiness summary')) + '">'
+    + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.route ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarRoute', 'Route') + '</div>'
+    + (isPluginEnabled('weather') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.weather ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarWeather', 'Weather') + '</div>' : '')
+    + (isPluginEnabled('gearManager') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.gear ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarGear', 'Gear') + '</div>' : '')
+    + (isPluginEnabled('pitch') ? '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.pitch ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarPitch', 'Pitch') + '</div>' : '')
+    + '<div class="br-radar-pillar"><span class="br-dot' + (verdict.pillars.sos ? '' : ' warn') + '"></span>' + radarLabel('dashboard.widget.tripDialerCompanion.radarSos', 'SOS') + '</div>'
     + '</div>';
 
   var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? '' : ' ok') + '">'
     + (verdict.blocker
         ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
           + _tdccEsc(verdict.blocker.label)
-        : '✅ No blockers — ready to depart')
+        : _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.noBlockers', '✅ No blockers — ready to depart')))
     + '</div>';
 
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚀</span> Trip Dialer' + (phase === 'active' ? '<span class="br-card-sub"> · Live</span>' : '') + '</span>'
-    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Dialer details" title="Collapse/Expand">▾</button>'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'
@@ -115,10 +130,10 @@ export function renderCompanionCardHtml(params) {
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
-    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> Departs</span><strong class="br-tp-val">' + _tdccEsc(departs) + '</strong></div>'
-    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> Window</span><strong class="br-tp-val">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
-    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> Crew</span><strong class="br-tp-val">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
-    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
+    +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🚀</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val">' + _tdccEsc(departs) + '</strong></div>'
+    +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🗓️</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
+    +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">👥</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellCrew', 'Crew')) + '</span><strong class="br-tp-val">' + _tdccEsc(crewTxt) + '</strong></div>' : '')
+    +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellGear', 'Gear')) + '</span><strong class="br-tp-val">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
@@ -295,19 +310,21 @@ function _departsFromDate(iso) {
     var ms = Date.parse(iso);
     if (isNaN(ms)) return '—';
     var diff = ms - Date.now();
-    if (diff <= 0) return 'Today';
+    if (diff <= 0) return _tdccT('dashboard.widget.tripDialerCompanion.departsToday', 'Today');
     // Sub-day aware (user report): the old whole-day rounding collapsed
     // anything under half a day to a floor of 1, so a departure minutes
     // away read "1d left". Under 24h the countdown now counts hours and
     // minutes instead of lying about a whole day.
     var mins = Math.round(diff / 60000);
-    if (mins < 60) return 'in ' + Math.max(1, mins) + 'm';
+    if (mins < 60) return _tdccT('dashboard.widget.tripDialerCompanion.departsInMinutes', 'in {n}m', { n: Math.max(1, mins) });
     var hours = Math.floor(mins / 60);
     if (hours < 24) {
       var rem = mins % 60;
-      return 'in ' + hours + 'h' + (rem > 0 ? ' ' + rem + 'm' : '');
+      return rem > 0
+        ? _tdccT('dashboard.widget.tripDialerCompanion.departsInHoursMinutes', 'in {h}h {m}m', { h: hours, m: rem })
+        : _tdccT('dashboard.widget.tripDialerCompanion.departsInHours', 'in {h}h', { h: hours });
     }
-    return Math.round(diff / 86400000) + 'd left';
+    return _tdccT('dashboard.widget.tripDialerCompanion.departsDaysLeft', '{n}d left', { n: Math.round(diff / 86400000) });
   } catch (_) { return '—'; }
 }
 
@@ -371,11 +388,69 @@ function _crewTxt(draft, pluginOn) {
       humans = selected.length;
     }
     humans = humans > 0 ? humans : 1;
-    if (humans > 1 && pets > 0) return humans + ' · ' + pets + ' pets';
+    // Pet pluralisation lives in the dict, not in hand-rolled string math.
+    var petTxt = pets > 0
+      ? (pets > 1
+        ? _tdccT('dashboard.widget.tripDialerCompanion.crewPets', '{n} pets', { n: pets })
+        : _tdccT('dashboard.widget.tripDialerCompanion.crewPet', '{n} pet', { n: pets }))
+      : '';
+    if (humans > 1 && petTxt) {
+      return _tdccT('dashboard.widget.tripDialerCompanion.crewHumansPets', '{humans} · {pets}', { humans: humans, pets: petTxt });
+    }
     if (humans > 1) return String(humans);
-    if (pets > 0) return pets + ' pet' + (pets > 1 ? 's' : '');
-    return '';
+    return petTxt;
   } catch (_) { return ''; }
+}
+
+// ── i18n seam ──────────────────────────────────────────────────────────
+// The card renders in the Briefing side panel AND the Active Trip inspector,
+// so it resolves its copy the same way the widgets do: the flat bridge dict
+// (window.globalT) first, then the per-locale object dict (window.i18nDict),
+// then the English fallback baked into the call site. Before this the card was
+// English-only on every surface for `es` users (audit 2026-09).
+function _tdccLocale() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var s = window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    }
+  } catch (_) {}
+  try {
+    // Prefer the page's navigator (window.navigator) over any host global so
+    // the card follows the browser locale, not an embedder default.
+    var nav = (typeof window !== 'undefined' && window.navigator)
+      || (typeof navigator !== 'undefined' ? navigator : null);
+    if (nav && nav.language) {
+      var l = String(nav.language).slice(0, 2).toLowerCase();
+      if (l === 'en' || l === 'es') return l;
+    }
+  } catch (_) {}
+  return 'en';
+}
+
+function _tdccT(key, fallback, vars) {
+  var out = (fallback != null) ? fallback : key;
+  try {
+    if (typeof window !== 'undefined') {
+      var resolved = false;
+      if (typeof window.globalT === 'function') {
+        var g = window.globalT(key);
+        if (typeof g === 'string' && g && g !== key) { out = g; resolved = true; }
+      }
+      if (!resolved && window.i18nDict && window.i18nDict[key]) {
+        var entry = window.i18nDict[key];
+        var locale = _tdccLocale();
+        if (entry && typeof entry === 'object') out = (entry[locale] || entry.en) || out;
+        else if (typeof entry === 'string') out = entry;
+      }
+    }
+  } catch (_) {}
+  if (vars && typeof out === 'string') {
+    for (var vk in vars) {
+      if (vars.hasOwnProperty(vk)) out = out.split('{' + vk + '}').join(String(vars[vk]));
+    }
+  }
+  return out;
 }
 
 function _tdccEsc(str) {

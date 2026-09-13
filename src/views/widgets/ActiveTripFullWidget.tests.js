@@ -83,6 +83,24 @@ function buildSandbox(opts) {
     },
     globalDeployMission: opts.deployMission !== false ? function () { deployCalls.count++; } : undefined,
     globalShowPanel: function (p) { panelCalls.push(p); },
+    // RT-3: an injected Units stand-in mirrors js/units.mjs's contract so the
+    // imperial branch is testable without a browser localStorage.
+    Units: opts.units === 'imperial' ? {
+      isMetric: function () { return false; },
+      isImperial: function () { return true; },
+      system: function () { return 'imperial'; },
+      formatDistance: function (v, o) {
+        let n = (typeof v === 'number') ? v : parseFloat(v);
+        if (!isFinite(n)) return '--';
+        if (o && o.inKm) n = n * 1000;
+        return (n / 1609.344).toFixed(1) + ' mi';
+      },
+      formatElevation: function (v) {
+        let n = (typeof v === 'number') ? v : parseFloat(v);
+        if (!isFinite(n)) return '--';
+        return Math.round(n / 0.3048) + ' ft';
+      }
+    } : undefined,
     forecastTempGrade: function (t) {
       if (typeof t !== 'number' || !isFinite(t)) return '';
       if (t <= 0) return 'freezing';
@@ -229,6 +247,40 @@ async function runTests() {
       'gear rows carry real weights for the math wiring');
     t.assert(html.indexOf('📍 24.0 km') !== -1,
       'route badge uses the real draft distance');
+  });
+
+  // RT-3: every distance label in this companion goes through the canonical
+  // Units module, so an imperial user reads miles — and the previous
+  // hardcoded `.toFixed(1) + ' km'` threw on a non-numeric distance.
+  await tester.group('RT-3: distance + elevation labels honour the unit preference', (t) => {
+    const sb = buildSandbox({
+      units: 'imperial',
+      storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', destination: 'Loop', activity: 'hike', startDate: '2026-08-16', distance: 24 }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('📍 14.9 mi') !== -1,
+      'RT-3: route badge renders miles under the imperial preference (24 km → 14.9 mi)');
+    t.assert(html.indexOf('📍 24.0 km') === -1,
+      'RT-3: no kilometres leak into the imperial render');
+    t.assert(!/\d+ m elev|\d+ m to go|\d+ m total/.test(html),
+      'RT-3: no bare metre labels remain (all elevation/distances go through Units)');
+  });
+
+  // RT-4 kill-shot: a STRING distance used to crash `routeDist.toFixed(1)`.
+  await tester.group('RT-4: a string draft distance renders instead of throwing', (t) => {
+    const sb = buildSandbox({ storage: { td_shell_designer_draft: JSON.stringify({
+      origin: 'Base', destination: 'Ridge', distance: '24.0', durationDays: 2, activity: 'hike'
+    }) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let threw = null;
+    try { sb.sandbox.window.mountActiveTripFull(slot, {}); } catch (e) { threw = e; }
+    t.assert(threw === null, 'RT-4: a string distance does not throw');
+    t.assert(slot._innerHTML.indexOf('24.0 km') !== -1,
+      'RT-4: the string distance still renders as 24.0 km');
   });
 
   await tester.group('full widget shows honest empty states when data is absent', (t) => {

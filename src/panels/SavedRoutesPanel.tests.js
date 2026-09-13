@@ -487,8 +487,12 @@ async function runTests() {
     // Honest elevation (user request): the chart renders ONLY when every
     // waypoint carries real elevation data — the old fake `: 500` and
     // midpoint fallbacks are gone, so no fabricated profile is shown.
-    t.assert(/for \(var k = 0; k < wps\.length; k\+\+\) \{[\s\S]*?if \(wps\[k\]\.elev == null\) return ''/.test(mjsSrc),
-      'chart gated: omits the section when waypoints lack real elevation');
+    // F9: the chart consumes the SAME ElevationProfile.extractPoints the route
+    // sparkline uses (ORS geometry z-values first, per-waypoint `.elev` as
+    // fallback) and still omits the section when no real profile exists.
+    t.assert(/ElevationProfile\.extractPoints\(route\)/.test(mjsSrc)
+      && /if \(pts\.length < 2\) return ''/.test(mjsSrc),
+      'chart gated: omits the section unless real elevation points exist');
     t.assert(!/wps\[i\]\.elev != null \? wps\[i\]\.elev : 500/.test(mjsSrc),
       'no fake 500m elevation fallback');
     t.assert(!/minE \+ eRange \/ 2/.test(mjsSrc),
@@ -535,7 +539,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const route = sb.sandbox.window.SavedRoutesPanel.saveRoute({
       name: 'Test Ridge', waypoints: [{ lat: 40, lon: -3 }], distance: 12.4,
-      duration: 7200, ascent: 500, activity: 'hiking'
+      duration: 7200, ascent: 500, descent: 430, activity: 'hiking'
     });
     t.assert(route && route.id, 'returns stored route with id');
     const raw = sb.sandbox._storage['td_saved_routes'];
@@ -543,6 +547,22 @@ async function runTests() {
     const arr = JSON.parse(raw);
     t.assert(Array.isArray(arr) && arr.length === 1, 'one route stored');
     t.assert(arr[0].name === 'Test Ridge', 'route name persisted');
+    // RT-1: descent rides along with ascent — the AT Route card, the designer's
+    // route strip and the elevation widgets all read it, and it used to be
+    // dropped on save (every consumer showed a permanent '—').
+    t.assert(arr[0].descent === 430, 'RT-1: descent is persisted alongside ascent');
+  });
+
+  // RT-1: the detail card must render the persisted descent, not a hardcoded
+  // '—' — the label + value pair the AT/designer cards mirror.
+  await tester.group('RT-1: route detail card renders the persisted descent', (t) => {
+    t.assert(/panel\.savedRoutes\.descent/.test(mjsSrc)
+      && /sr-stat-val pink/.test(mjsSrc),
+      'detail card ships a Descent stat row wired to panel.savedRoutes.descent');
+    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'panel\.savedRoutes\.descent': 'Descent'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.descent': 'Descenso'/.test(i18nSrc),
+      'descent i18n key present in EN + ES');
   });
 
   await tester.group('saveRoute emits PluginEventBus data:updated', (t) => {
@@ -627,6 +647,47 @@ async function runTests() {
       'cache SUCCESS path re-enables the button (was stuck disabled)');
     t.assert(/'💾 ' \+ _t\('panel\.savedRoutes\.cached'/.test(mjsSrc),
       'detected cache renders a 💾 Cached label (not ⬇️ Download map)');
+  });
+
+  // ── User-reported regressions on the saved-route surfaces ─────────────
+  await tester.group('SavedRoutesPanel: cache truth only for downloaded routes (bug: premature "partial")', (t) => {
+    // The shared SW tile cache also holds tiles fetched by ordinary browsing,
+    // so coverage alone reported "Partial offline coverage" for a route the
+    // user never downloaded. Both the badge and the detail CTA now require the
+    // persisted download marker (mapCachedAt).
+    t.assert(/if \(detailRoute && detailRoute\.mapCachedAt\)/.test(mjsSrc),
+      'detail cache CTA only reflects a route that was actually downloaded');
+    t.assert(/if \(!route\.mapCachedAt\) \{ badge\.hidden = true; return; \}/.test(mjsSrc),
+      'course badge stays hidden for a route with no download marker');
+    t.assert(/_clearRouteCacheInfo\(detailRoute\.id\)/.test(mjsSrc),
+      'a recorded download that is gone from the tile store drops its marker (no stale claim)');
+  });
+
+  await tester.group('SavedRoutesPanel: preview map starts clean on the shared singleton (bug: stale waypoints)', (t) => {
+    // The inline map is a singleton the shell never rebuilds, so the Map
+    // editor's waypoint pins / polyline were still on screen when Saved
+    // Routes drew its preview.
+    const mlSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
+    t.assert(/clearRouteOverlays\(map\)/.test(mlSrc) && /clearRouteOverlays: clearRouteOverlays/.test(mlSrc),
+      'mapLeaflet exposes the shared clearRouteOverlays helper');
+    t.assert(/onReady: function \(\) \{[\s\S]{0,600}?clearRouteOverlays\(\)[\s\S]{0,400}?_drawPreviewRoute\(route\)/.test(mjsSrc),
+      'the preview boot drops stale route overlays BEFORE drawing this route');
+  });
+
+  await tester.group('SavedRoutesPanel: Plan Trip closes the panel and hands the route to the designer (bug: nothing happened, route missing)', (t) => {
+    const planBlock = mjsSrc.slice(mjsSrc.indexOf("querySelector('#sr-plan-btn')"), mjsSrc.indexOf("querySelector('#sr-draw-cancel')"));
+    t.assert(planBlock.length > 0, 'Plan Trip handler is locatable');
+    t.assert(/getAttribute\('data-route-id'\)/.test(planBlock) && /_findRoute\(_planId\)/.test(planBlock),
+      'Plan Trip resolves the route it belongs to (the detail CTA carries its id)');
+    t.assert(/globalRightInspector\.close\(\)/.test(planBlock),
+      'Plan Trip leaves the stacked Saved Routes panel so the designer is visible');
+    t.assert(/globalMountTripDesignerView\(canvas, _planRoute \? \{ route: _planRoute \} : \{\}\)/.test(planBlock),
+      'Plan Trip hands the route over as an explicit mount prop');
+    t.assert(/globalShellMode\.set\('designing'\)/.test(planBlock)
+      && /setTimeout\(function \(\)/.test(planBlock),
+      'Plan Trip flips to designing mode and mounts the designer on the next tick');
+    t.assert(/globalConfirmTripCreation\(go\)/.test(planBlock),
+      'the shared discard-active-trip gate still runs first');
   });
 
   await tester.group('Route title inline rename (user request)', (t) => {
@@ -967,6 +1028,16 @@ async function runTests() {
       'import persists duration in SECONDS (durMin minutes × 60), matching the _fmtDuration contract');
     t.assert(/\/\/ SECONDS, not minutes/.test(mjsSrc),
       'unit note documents the seconds contract at the persistence site');
+    // F8: the saved route keeps the activity's transport profile instead of a
+    // blanket 'walk' for every import.
+    t.assert(/transportMode: f\.transportMode \|\| 'walk'/.test(mjsSrc),
+      'F8: the import persists the activity transport profile (walk/cycle)');
+    // F17: Number() guard so an imported string distance can never throw.
+    t.assert(/\(Number\(r\.distance\) \|\| 0\)\.toFixed\(1\)/.test(mjsSrc),
+      'F17: getContent guards a string distance with Number()');
+    // F14: the body-appended activity picker is closed on unmount.
+    t.assert(/function unmount\(\) \{[\s\S]*?_closeActivityPicker\(\)/.test(mjsSrc),
+      'F14: unmount closes the floating activity picker (no stale overlay)');
     t.assert(/maxSize/.test(importerSrc) && /gpxTooLarge/.test(importerSrc),
       'import size guard + oversized toast wiring live in the shared importer');
     // Guided overlay flow: preview (pre-import summary), progress bar, done

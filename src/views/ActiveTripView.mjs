@@ -72,6 +72,10 @@ var AT_ACTIVE_TRIP_KEYS = [
   'td_gear_checklist',        // packed-item checklist — cleared at teardown so
                               // a new trip must be packed again (user request)
   'td_gear_used_state',       // packed-item used/unused audit state
+  'td_camp_checklist',        // end-of-day camp setup ticks (js/camp-checklist.mjs)
+                              // — cleared for the same reason as the pack
+                              // checklist: a new trip starts with an unticked
+                              // camp routine, not the finished trip's ticks
   AT_JOURNAL_NOTES_KEY,       // quick-add notes (split from the structured
                               // journal key — see AT_JOURNAL_NOTES_KEY docs)
   'td_active_trip_dead_weight_audit',
@@ -121,6 +125,14 @@ var WX_THRESH = {
 // deduction is emitted and the UI shows the Route row as n/a instead of a
 // fabricated 100/100.
 var ROUTE_CAPACITY_KM_DAY = { walk: 15, hike: 18, run: 30, cycle: 60, custom: 15 };
+// Activity → ORS transport profile. Mirrors RouteUiHelpers.ACTIVITY_TRANSPORT
+// (the canonical mapping) and covers BOTH vocabularies: saved routes carry the
+// route ids (hiking/walking/running/cycling) while the designer draft carries
+// the designer ids (walk/hike/run/cycle). See atTransportForActivity.
+var AT_ACTIVITY_TRANSPORT = {
+  hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle',
+  hike: 'walk', walk: 'walk', run: 'walk', cycle: 'cycle'
+};
 var ROUTE_INTENSITY_MULT  = { low: 0.7, mod: 1, high: 1.3 };
 var ROUTE_PENALTY_FACTOR  = 15;   // score points per +100% over capacity
 var ROUTE_PENALTY_CAP     = 30;   // max route-pacing deduction
@@ -4299,13 +4311,25 @@ function atGearNothingPacked() {
   return true;
 }
 
-// Packed/unpacked counts for the gear stepper chip label (user request):
-// the live `td_gear_checklist` key (name → true/false) is authoritative
-// when present; else the plan-time `lastApiResult.packedItems` snapshot;
-// else an empty { packed: 0, unpacked: 0 } so the label can stay hidden.
+// Packed/unpacked counts for the gear stepper chip label (user request).
+// Prefers the CANONICAL package accounting (atGearPackedRatio: the trip list
+// ∪ owned closet ∪ ghost-packed rows, which is what the Gear Pack widget and
+// the Gear Weight card count), so "N packed · M left" can never disagree with
+// the surfaces the user is looking at — and a checklist left over from a
+// PREVIOUS trip (stale keys) can never inflate "packed" past the real total.
+// Falls back to the raw `td_gear_checklist` key counts (then the plan-time
+// `lastApiResult.packedItems` snapshot) when no list is resolvable, which is
+// the context-less/early-boot case.
 function atGearPackCounts() {
   var packed = 0;
   var unpacked = 0;
+  try {
+    var union = atGearPackedRatio();
+    if (union && union.total > 0) {
+      var unionPacked = Math.min(Number(union.packed) || 0, Number(union.total) || 0);
+      return { packed: unionPacked, unpacked: Number(union.total) - unionPacked };
+    }
+  } catch (_) {}
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
     if (raw !== null && raw !== undefined) {
@@ -9152,6 +9176,7 @@ function globalActiveTripOnModeChange(mode) {
       if (isFreshGearSession) {
         window.localStorage.setItem('td_gear_checklist', '{}');
         window.localStorage.removeItem('td_gear_used_state');
+        window.localStorage.removeItem('td_camp_checklist');
         window.localStorage.removeItem('td_active_trip_dead_weight_audit');
         window.localStorage.removeItem('td_active_trip_dead_weight_reviewed');
       }
@@ -9887,28 +9912,24 @@ function atJournalEntryCount() {
 
 // Journal completion % across the trip's journal days (user request): the
 // hero Journal chip shows how filled-out the log is, not just the entry
-// count. Mirrors JournalService.countSectionsNeedingAttention (10 sections)
-// per day and averages the per-day completion. Returns null when there is
-// no journal state / no days, so callers can fall back to count-only text.
+// count. Uses the ONE canonical completeness model
+// (JournalService.journalCompletion) with the trip's plugin gates supplying
+// the denominator. It previously divided by a hardcoded 10 while the Full
+// panel's denominator shrank with the plugin set, so a trip with a plugin off
+// could never read 100% here even when the panel said every section was
+// logged (audit 2026-09 J3). Returns null when there is no journal state / no
+// days, so callers can fall back to count-only text.
 function atJournalCompletionPct() {
   try {
-    if (!(window.JournalService && typeof window.JournalService.readJournalState === 'function')) return null;
-    var state = window.JournalService.readJournalState() || {};
-    var days = state.days && typeof state.days === 'object' ? state.days : {};
-    var keys = Object.keys(days);
-    if (keys.length === 0) return null;
-    var sum = 0;
-    var total = 0;
-    for (var i = 0; i < keys.length; i++) {
-      var day = days[keys[i]] || {};
-      var pending = (typeof window.JournalService.countSectionsNeedingAttention === 'function')
-        ? window.JournalService.countSectionsNeedingAttention(day)
-        : 10;
-      var pct = Math.max(0, Math.min(100, Math.round(((10 - pending) / 10) * 100)));
-      sum += pct;
-      total++;
-    }
-    return total > 0 ? Math.round(sum / total) : null;
+    var svc = window.JournalService;
+    if (!(svc && typeof svc.readJournalState === 'function')) return null;
+    var state = svc.readJournalState() || {};
+    if (typeof svc.journalCompletion !== 'function') return null;
+    var enabled = (typeof window.atIsPluginEnabled === 'function')
+      ? window.atIsPluginEnabled
+      : function () { return true; };
+    var completion = svc.journalCompletion(state, enabled);
+    return completion ? completion.pct : null;
   } catch (_) { return null; }
 }
 
@@ -13381,13 +13402,39 @@ function _insertResolvedTripStop(name) {
 //     resolve (the map opener does this today).
 // Returns { routeId, routeName, routeFeature, transportMode, waypoints,
 //           pendingNames } — waypoints only carry coordinate stops.
+//
+// RT-2: the route algorithm profile follows the trip's own activity when no
+// saved route (or a saved route with no recorded transportMode) is present.
+// Before this, a cycling/riding trip with no associated route always came
+// back as 'walk' — the Trip Route widget advertised 🚶 Foot-hiking and the
+// MAP button seeded the routing panel on the foot profile, so a re-route
+// would be priced at walking pace. Both the saved-route ids
+// (hiking/walking/running/cycling) and the designer ids (walk/hike/run/cycle)
+// resolve through the shared RouteUiHelpers mapping (RT-2 alias entries).
+function atTransportForActivity(act) {
+  var key = (act == null) ? '' : String(act).toLowerCase();
+  try {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RH && typeof RH.transportForActivity === 'function') {
+      var mapped = RH.transportForActivity(key);
+      if (mapped) return mapped;
+    }
+  } catch (_) { /* fall through to the local table */ }
+  // Local mirror of RouteUiHelpers.ACTIVITY_TRANSPORT (kept minimal so a
+  // partial bootstrap still resolves the profile rather than walking).
+  return AT_ACTIVITY_TRANSPORT[key] || 'walk';
+}
+
 function globalGetActiveTripRoute() {
   var draft = {};
   try { draft = atReadRawTripDraft() || {}; } catch (_) { /* best-effort */ }
 
   var wps = [];
   var pendingNames = [];
-  var routeId = null, routeName = '', routeFeature = null, transportMode = 'walk';
+  var routeId = null, routeName = '', routeFeature = null;
+  // The trip's own activity is the baseline profile; a saved route's
+  // recorded transportMode overrides it below.
+  var transportMode = atTransportForActivity(draft.activity);
 
   // 1) Associated saved route wins — it carries full waypoint coordinates.
   if (draft.routeId && window.SavedRoutesPanel
@@ -13399,7 +13446,10 @@ function globalGetActiveTripRoute() {
         if (!r || r.id !== draft.routeId) continue;
         routeId = r.id;
         routeName = r.name || '';
-        transportMode = r.transportMode || 'walk';
+        // A saved route remembers how it was routed; legacy/imported routes
+        // that predate that field fall back to their activity (never a bare
+        // 'walk', which would mislabel a cycling route as foot-hiking).
+        transportMode = r.transportMode || atTransportForActivity(r.activity);
         routeFeature = r.routeFeature || null;
         wps = (Array.isArray(r.waypoints) ? r.waypoints : []).filter(function (wp) {
           return wp && typeof wp.lat === 'number' && typeof wp.lon === 'number';

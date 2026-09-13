@@ -1254,9 +1254,15 @@
     } else if (opts.mode === 'route') {
       renderRouteMarkers(L, opts.origin, opts.destination);
       // Auto-fire the route calculation once the markers are placed. The
-      // helper falls back to a dashed straight line if no ORS key is set,
-      // so the user always sees something useful.
-      maybeAutoFireRoute(opts.origin, opts.destination);
+      // helper draws the shared dashed straight-line preview when no ORS key
+      // is set, so the user always sees something useful.
+      // Transport/activity are optional passthroughs (audit F26): when a
+      // caller knows the trip's mode the right ORS profile is used, otherwise
+      // the shared router falls back to the walking family.
+      maybeAutoFireRoute(opts.origin, opts.destination, {
+        mode: opts.transportMode || opts.mode3 || null,
+        activity: opts.activity || null
+      });
     } else if (opts.pick) {
       // Pick mode: drop the pin at the given coords when present; with no
       // coords, open at the default view and try the live GPS position.
@@ -1360,18 +1366,30 @@
   // -------- Directions (OpenRouteService foot-hiking) --------
   // The browser receives only configured/masked status. Route execution and
   // credential selection stay inside the authenticated server adapter.
-  // `hasOrsKey` still gates the route-mode auto-fire path (maybeAutoFireRoute).
+  // The key probe, the 2..50 coordinate cap, the transport/activity →
+  // profile map, the missing-key policy and the stale-response guard all
+  // live in js/map-router.mjs (audit F19/F22/F23/F25/F26) — this surface and
+  // the Map panel consume the same seam so they can never disagree again.
+  const mapRouter = () => ((typeof window !== 'undefined' && window.MapRouter) || null);
   const hasOrsKey = () => {
+    const r = mapRouter();
+    if (r && typeof r.hasKey === 'function') return r.hasKey();
     const status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
     return !!(status.openrouteservice && status.openrouteservice.configured);
   };
 
-  async function fetchRoute(start, end) {
+  async function fetchRoute(start, end, opts) {
+    const o = opts || {};
+    const coordinates = [[start.lon, start.lat], [end.lng || end.lon, end.lat]];
+    const r = mapRouter();
+    if (r && typeof r.requestRoute === 'function') {
+      return r.requestRoute({ coordinates, mode: o.mode, activity: o.activity, elevation: true });
+    }
+    // Fallback for a shell that hasn't loaded the router module yet.
     const config = getConfig();
-    const profile = (config.routing && config.routing.profile) || 'foot-hiking';
     const body = {
-      profile,
-      coordinates: [[start.lon, start.lat], [end.lng || end.lon, end.lat]],
+      profile: (config.routing && config.routing.profile) || 'foot-hiking',
+      coordinates,
       elevation: true,
     };
     if (!window.API || typeof window.API.apiRequest !== 'function') {
@@ -1395,23 +1413,53 @@
   }
 
   // Dashed straight-line fallback used in route mode when no ORS key is set.
+  // Delegates to the shared router so the preview line is identical to the
+  // Map panel's (audit F19).
   function drawStraightLineFallback(origin, destination) {
     if (!mapInstance || !window.L) return;
     if (leafletRoute) { try { mapInstance.removeLayer(leafletRoute); } catch (e) {} leafletRoute = null; }
+    const r = mapRouter();
+    if (r && typeof r.applyMissingKeyPolicy === 'function') {
+      // `quiet` here: the caller decides when the shared explanation fires,
+      // so re-opening the map never repeats the toast.
+      const res = r.applyMissingKeyPolicy({
+        map: mapInstance,
+        origin,
+        destination,
+        quiet: true
+      });
+      if (res && res.layer) leafletRoute = res.layer;
+      return;
+    }
     leafletRoute = L.polyline(
       [[origin.lat, origin.lon], [destination.lat, destination.lon]],
       { color: '#888', weight: 3, opacity: 0.7, dashArray: '6, 8' }
     ).addTo(mapInstance);
-
   }
 
-  // Auto-fire the route in route mode. If an ORS key is set, fetch a real
-  // foot-hiking route; otherwise draw a dashed straight line and tell the
-  // user how to upgrade. The destination marker is the `end` of the route.
-  async function maybeAutoFireRoute(origin, destination) {
+  // Auto-fire the route in route mode. With an ORS key this fetches a real
+  // route; without one the shared missing-key policy draws the dashed preview
+  // and explains the key once per session (same behaviour as the Map panel).
+  // The destination marker is the `end` of the route.
+  async function maybeAutoFireRoute(origin, destination, opts) {
+    const o = opts || {};
     if (!hasOrsKey()) {
       drawStraightLineFallback(origin, destination);
-      if (typeof globalShowToast === 'function') {
+      const r = mapRouter();
+      if (r && typeof r.applyMissingKeyPolicy === 'function') {
+        r.applyMissingKeyPolicy({
+          map: mapInstance,
+          origin,
+          destination,
+          draw: false,   // the line is already drawn above
+          notify: function (level, key, fallback) {
+            if (typeof globalShowToast !== 'function') return;
+            let text = fallback;
+            try { if (window.globalT) text = window.globalT(key) || fallback; } catch (_) { text = fallback; }
+            globalShowToast(text, level || 'info');
+          }
+        });
+      } else if (typeof globalShowToast === 'function') {
         globalShowToast('Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.', 'info');
       }
       return;
@@ -1419,18 +1467,22 @@
     // Bump routeRequestId so any stale in-flight fetch (e.g. user opened
     // the insight map, then closed it, then re-opened before the first
     // route resolved) can't paint its result on top of the new markers.
-    // Same race-guard pattern as the routeRequestId used above.
     const myRequestId = ++routeRequestId;
     try {
-      const route = await fetchRoute(origin, destination);
+      const route = await fetchRoute(origin, destination, o);
       if (myRequestId !== routeRequestId) return; // a newer open won the race
       drawRoute(route);
     } catch (e) {
       console.warn('[MapView] Auto-route failed:', e);
       if (myRequestId !== routeRequestId) return;
       drawStraightLineFallback(origin, destination);
+      const info = (mapRouter() && typeof mapRouter().classifyError === 'function')
+        ? mapRouter().classifyError(e)
+        : { key: 'panel.map.routeError', fallback: 'Could not calculate route.', level: 'warn' };
       if (typeof globalShowToast === 'function') {
-        globalShowToast(`Route error: ${e.message || 'unknown'}. Showing straight line.`, 'error');
+        let text = info.fallback;
+        try { if (window.globalT) text = window.globalT(info.key) || info.fallback; } catch (_) { text = info.fallback; }
+        globalShowToast(text, info.level || 'warn');
       }
     }
   }

@@ -58,7 +58,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -91,6 +91,38 @@ async function runTests() {
     t.assert(h.ascentFromCoords([[0, 0, 100]]) === 0, 'ascentFromCoords needs ≥2 points → 0');
     t.assert(h.ascentFromCoords([[0, 0, 100], [0, 1, 80]]) === 0, 'ascentFromCoords ignores descents');
     t.assert(h.ascentFromCoords([[0, 0], [0, 1]]) === 0, 'ascentFromCoords skips points without elevation');
+  });
+
+  // RT-2: BOTH activity vocabularies must map. Saved routes/imports carry the
+  // route ids (hiking/walking/running/cycling); the Trip Designer draft carries
+  // the designer ids (walk/hike/run/cycle). Before the alias entries, the AT's
+  // route assembler turned a designer `cycle` into the 'walk' default — a
+  // cycling trip was routed on foot. This is the one mapping every surface
+  // consults, so it is pinned here.
+  await tester.group('RT-2: activity → transport profile covers both vocabularies', (t) => {
+    const { exports: h } = loadHelpers();
+    // Route vocabulary (saved routes + imports).
+    t.assert(h.transportForActivity('hiking') === 'walk', 'hiking → walk');
+    t.assert(h.transportForActivity('walking') === 'walk', 'walking → walk');
+    t.assert(h.transportForActivity('running') === 'walk', 'running → walk');
+    t.assert(h.transportForActivity('cycling') === 'cycle', 'cycling → cycle');
+    // Designer vocabulary (the td_shell_designer_draft activity pills).
+    t.assert(h.transportForActivity('walk') === 'walk', 'designer walk → walk');
+    t.assert(h.transportForActivity('hike') === 'walk', 'designer hike → walk');
+    t.assert(h.transportForActivity('run') === 'walk', 'designer run → walk');
+    t.assert(h.transportForActivity('cycle') === 'cycle',
+      'RT-2: designer cycle → cycle (used to fall through to the walk default)');
+    // Unknown / missing activity degrades to the walking profile, never throws.
+    t.assert(h.transportForActivity('hoverboard') === 'walk', 'unknown activity → walk');
+    t.assert(h.transportForActivity(undefined) === 'walk' && h.transportForActivity(null) === 'walk',
+      'missing activity → walk');
+    // Pace: aliases share their route-vocabulary twin's base speed, so an
+    // imported route's duration reflects the activity the user picked.
+    t.assert(h.baseKphForActivity('cycle') === h.baseKphForActivity('cycling'),
+      'RT-2: designer cycle shares the cycling base pace');
+    t.assert(h.baseKphForActivity('hike') === h.baseKphForActivity('hiking'),
+      'RT-2: designer hike shares the hiking base pace');
+    t.assert(h.baseKphForActivity('custom', 4.5) === 4.5, 'unknown activity falls back to the caller default');
   });
 
   await tester.group('descent helpers + the shared route-stats aggregator', (t) => {

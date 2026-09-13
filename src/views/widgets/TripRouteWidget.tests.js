@@ -429,5 +429,12 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML === '', 'slot cleared on unmount');
   });
 
+  // F11 — the route map must honour the user's basemap choice (shared config)
+  // so it also stays inside the shared SW tile whitelist.
+  await tester.group('10. Shared basemap (F11)', (t) => {
+    t.assert(/window\.mapLeaflet\.createBaseLayer\(window\.L, window\.mapLeaflet\.activeTileId\(\)\)/.test(widgetSrc),
+      'the route map layer comes from the shared tile config (honours the user choice)');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

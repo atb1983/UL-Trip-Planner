@@ -619,7 +619,14 @@
       // out of this map so computeStatus() never marks them demo/blocked.
       celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
       geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
-      map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key' },
+      // In-App Map (audit F18): the ORS key powers ROUTE CALCULATION only.
+      // Tiles, the My Location card, saved routes, elevation profiles and
+      // the offline cache are all keyless, so a missing ORS key must NOT
+      // mark the plugin demo/blocked — that made a working map demand a
+      // key. `optional: true` keeps computeStatus() available and pushes
+      // the key prompt onto the routing surfaces, which probe ORS
+      // themselves (MapRouter.hasKey → #mp-demo-badge / the dashed preview).
+      map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key', optional: true },
       // Trends shares Weather's openweather key. The literal keyName
       // 'openweather' is the only field computeStatus reads; listing it
       // here so applyDemoRender('trends', cardEl) and the corresponding
@@ -649,6 +656,9 @@
       const statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
       const configured = !!(statusMap[keyName] && statusMap[keyName].configured);
       if (configured) return { available: true, demo: false, keyName, reason: 'server-status' };
+      // Optional keys (audit F18): the plugin works without the key; only
+      // SOME surfaces need it (In-App Map → route lines). Never demo/blocked.
+      if (meta.optional) return { available: true, demo: false, keyName, optional: true, reason: 'key-optional' };
       return { available: false, demo: true, keyName, reason: 'key-missing' };
     }
 

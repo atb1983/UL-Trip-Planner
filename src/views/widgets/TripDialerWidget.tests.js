@@ -151,6 +151,10 @@ function buildMockSlot(id) {
   return slot;
 }
 
+// Unix-seconds sunset timestamp N minutes from now — the shape the weather
+// bridge hands the widgets (days[0].sunsetRaw).
+function sunsetInMinutes(mins) { return Math.floor((Date.now() + mins * 60000) / 1000); }
+
 function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
@@ -641,7 +645,7 @@ async function runTests() {
       _store: {
         td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00:00Z' }),
         td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
-        // Contact set → crew_sos rule stays silent, keeping the count at 4.
+        // Contact set → crew_check rule stays silent, keeping the count at 4.
         td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' })
       },
       getItem(k) { return this._store[k] || null; },
@@ -864,9 +868,9 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     // (a) Pre-trip paperwork suggestion (docs/permissions/visa/physical map).
-    //     Higher-priority rules (crew_sos, camp_pitch) are dismissed so the
+    //     Higher-priority rules (crew_check, camp_pitch) are dismissed so the
     //     carousel shows the paperwork card.
-    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['crew_sos', 'camp_pitch']);
+    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['crew_check', 'camp_pitch']);
     const slotA = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotA._innerHTML.includes('tp-sug-docs')
@@ -895,7 +899,7 @@ async function runTests() {
 
     // (b) Dismiss every suggestion → the hint appears in the suggestion
     //     column (sibling of the suggestion area, BEFORE the tracker box).
-    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']);
+    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']);
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
@@ -930,7 +934,7 @@ async function runTests() {
     // (d) Briefing What's next buttons render and wire to confirm-weather & start-trip
     //     (all prep suggestions dismissed first, so the hint is visible).
     const sbD = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1032,7 +1036,7 @@ async function runTests() {
     //     confirm action matches the CTA's tint (tp-btn-red) + wording
     //     (REVIEW HAZARDS & CONTINUE), with the hint box switched to warn.
     const lsRed = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1071,7 +1075,7 @@ async function runTests() {
     // (b) DOM-parity path: the hydrated CTA's own label is adopted verbatim
     //     (exact wording match, even if the AT view's copy changes).
     const lsDom = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1101,7 +1105,7 @@ async function runTests() {
     // (c) No hazard mode (no AT global, no CTA in DOM): both actions render
     //     as before — Confirm Forecast + Start Trip, no red tint.
     const lsOk = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1129,7 +1133,7 @@ async function runTests() {
     //     on "Review advisories & continue" after the user acknowledges
     //     (user report: the Trip Dialer didn't update after acknowledging).
     const lsSync = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1160,7 +1164,7 @@ async function runTests() {
     //     dialer stays stuck on "Review advisories & continue" while the
     //     hero CTA already shows Start Trip.
     const lsStale = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1198,7 +1202,7 @@ async function runTests() {
     //     absent, a satisfied briefing hides the CTA (display:none) — a
     //     hidden warn-red CTA must not re-arm the hazard gate.
     const lsHidden = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1228,7 +1232,7 @@ async function runTests() {
     //     "Review the weather briefing and confirm your forecast" and instead
     //     read as ready-to-start, collapsing to just the Start Trip action.
     const lsReady = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
@@ -1340,7 +1344,7 @@ async function runTests() {
       _store: {
         td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
         td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
-        // Contact set → crew_sos rule stays silent, keeping the count at 4.
+        // Contact set → crew_check rule stays silent, keeping the count at 4.
         td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' })
       },
       getItem(k) { return this._store[k] || null; },
@@ -1685,7 +1689,7 @@ async function runTests() {
       'daylight: sun metric still shows the sunset clock (got ' + (sun2 && sun2.textContent) + ')');
   });
 
-  await tester.group('wrap phase: What\'s next prompt with View Summary and New Trip actions', (t) => {
+  await tester.group('wrap phase: debrief set (trip numbers + gear review + journal) then the What\'s next prompt', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: { mission_completed_at: new Date().toISOString() },
@@ -1696,26 +1700,58 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     sb.sandbox.window.isMissionCompleted = true;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
+    const slot = buildMockSlot('slot-trip-dialer-at');
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
 
+    // The wrapper's distance/time/ascent feed the Trip Numbers card verbatim.
+    // `lastApiResult` is the legacy mission-result mirror the widget reads; here it
+    // is seeded on the vm sandbox only (never a product global).
+    const atWin = sb.sandbox.window;
+    atWin.lastApiResult = { distance: '18.4 km', duration: '7h 10m', elevationGain: '1,240 m' };
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+
+    // (a) The debrief set leads the wrap phase.
+    t.assert(slot._innerHTML.includes('id="tp-sug-wrap-stats"'),
+      'wrap phase: Trip Numbers card renders');
+    t.assert(slot._innerHTML.includes('id="tp-act-wrap-stats"'),
+      'wrap phase: the numbers card carries its Open Debrief action');
+    t.assert(slot._innerHTML.includes('18.4 km') && slot._innerHTML.includes('1,240 m'),
+      'the numbers card renders the real distance + ascent');
+
+    // (b) Dismissing it steps to the journal card (the second debrief slide).
+    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['trip_stats']);
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    t.assert(slot._innerHTML.includes('id="tp-sug-wrap-journal"')
+      && slot._innerHTML.includes('id="tp-act-wrap-journal"'),
+      'wrap phase: the Trip Journal card follows once the numbers card is dismissed');
+    const journalBtn = slot.querySelector('#tp-act-wrap-journal');
+    (journalBtn._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(JSON.parse(lsMock._store.td_guide_dismissed_suggestions).indexOf('journal_entry') !== -1,
+      'the journal action dismisses journal_entry');
+
+    // (c) Fully debriefed → the What's next prompt (View Summary / New Trip)
+    //     takes over, exactly as the "hint renders only when no suggestions are
+    //     showing" contract requires.
+    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['trip_stats', 'journal_entry', 'dead_weight']);
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
     t.assert(slot._innerHTML.includes('id="tp-act-wn-summary"'),
-      'wrap phase: View Summary button renders in What\'s next');
+      'wrap phase: View Summary button renders in What\'s next once debriefed');
     t.assert(slot._innerHTML.includes('id="tp-act-wn-newtrip"'),
       'wrap phase: New Trip button renders in What\'s next');
-
-    // Click View Summary -> opens Debrief panel
     const summaryBtn = slot.querySelector('#tp-act-wn-summary');
     (summaryBtn._handlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(sb.sandbox.window._openedFullPanels.indexOf('Debrief') !== -1,
       'View Summary button opens Debrief panel');
   });
 
-  await tester.group('crew_sos: solo trip without an emergency contact surfaces the SOS suggestion', (t) => {
+  await tester.group('crew_check: solo trip without an emergency contact surfaces the SOS line', (t) => {
     const i18n = minimalI18nDict();
-    // (a) Solo + no contact → Satellite SOS suggestion with Configure SOS action.
+    // Higher-priority prep rules are pre-dismissed so the merged crew card is
+    // the visible slide (the feed shows one card at a time).
+    const CREW_ISO = JSON.stringify(['pre_trip_check', 'camp_pitch', 'priority_notes']);
+    // (a) Solo + no contact → Crew & SOS card with Configure SOS action.
     const lsMockA = {
-      _store: {},
+      _store: { td_guide_dismissed_suggestions: CREW_ISO },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; }
@@ -1724,22 +1760,24 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(slotA._innerHTML.includes('id="tp-sug-sos"'),
-      'solo trip without a contact: Satellite SOS suggestion renders');
-    t.assert(slotA._innerHTML.includes('id="tp-act-sos"'),
+    t.assert(slotA._innerHTML.includes('id="tp-sug-crew"'),
+      'solo trip without a contact: the merged Crew & SOS card renders');
+    t.assert(slotA._innerHTML.includes('id="tp-act-crew"'),
       'solo trip without a contact: Configure SOS action renders');
+    t.assert(slotA._innerHTML.includes('Solo trip without a satellite SOS contact'),
+      'the card carries the solo-no-SOS line');
     // Clicking Configure SOS opens Profile → Emergency section and dismisses.
     sbA.sandbox.window.globalRightInspector = {
       mountPanel: function (panel, opts) { this.calls = this.calls || []; this.calls.push([panel, opts]); return true; },
     };
-    const sosBtn = slotA.querySelector('#tp-act-sos');
+    const sosBtn = slotA.querySelector('#tp-act-crew');
     (sosBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     t.assert(sbA.sandbox.window.globalRightInspector.calls &&
       sbA.sandbox.window.globalRightInspector.calls[0][0] === 'profile' &&
       sbA.sandbox.window.globalRightInspector.calls[0][1].section === 'emergency',
       'Configure SOS opens the Profile panel at the Emergency section');
-    t.assert(JSON.parse(lsMockA._store.td_guide_dismissed_suggestions).indexOf('crew_sos') !== -1,
-      'Configure SOS dismisses crew_sos');
+    t.assert(JSON.parse(lsMockA._store.td_guide_dismissed_suggestions).indexOf('crew_check') !== -1,
+      'Configure SOS dismisses crew_check');
 
     // (b) Emergency contact configured → suppressed.
     const lsMockB = {
@@ -1752,17 +1790,20 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(!slotB._innerHTML.includes('tp-sug-sos'),
-      'emergency contact configured: Satellite SOS suggestion suppressed');
+    t.assert(!slotB._innerHTML.includes('tp-sug-crew'),
+      'emergency contact configured + solo: the crew card is suppressed');
 
     // (c) Active human crew member → not solo → suppressed. (One explorer is
     //     the user themselves by canonical atComputeTripScore semantics, so
     //     "not solo" means 2+ active humans.)
     const lsMockC = {
-      _store: { crew_explorers_list: JSON.stringify([
-        { name: 'Alex', type: 'explorer', isActive: true },
-        { name: 'Sam', type: 'explorer', isActive: true },
-      ]) },
+      _store: {
+        td_guide_dismissed_suggestions: CREW_ISO,
+        crew_explorers_list: JSON.stringify([
+          { name: 'Alex', type: 'explorer', isActive: true },
+          { name: 'Sam', type: 'explorer', isActive: true },
+        ]),
+      },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; }
@@ -1771,8 +1812,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
     sbC.sandbox.window.mountTripDialerWidget(slotC, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(!slotC._innerHTML.includes('tp-sug-sos'),
-      'crew member synced: Satellite SOS suggestion suppressed (not solo)');
+    // Merged card (audit 2026-09): 2+ humans is NOT "no card" any more — the
+    // SOS line drops out but the crew-size logistics line keeps the card.
+    t.assert(slotC._innerHTML.includes('tp-sug-crew'),
+      'crew of 2+: the merged card still renders for the size line');
+    t.assert(slotC._innerHTML.indexOf('Solo trip without a satellite SOS contact') === -1,
+      'crew member synced: the SOS line is suppressed (not solo)');
 
     // (d) adventureTeam disabled → suppressed even solo + no contact.
     const lsMockD = {
@@ -1785,16 +1830,22 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
     sbD.sandbox.window.mountTripDialerWidget(slotD, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(!slotD._innerHTML.includes('tp-sug-sos'),
-      'adventureTeam plugin off: Satellite SOS suggestion suppressed');
+    t.assert(!slotD._innerHTML.includes('tp-sug-crew'),
+      'adventureTeam plugin off: the merged crew card is suppressed');
   });
 
-  await tester.group('crew-aware suggestions: active pets get packing advice, crews of 2+ get coordination', (t) => {
+  await tester.group('crew-aware suggestions: one merged Crew card carries pets + crew size', (t) => {
     const i18n = minimalI18nDict();
-    // Isolate the crew cards: silence the other prep suggestions.
-    const ISO = JSON.stringify(['crew_sos', 'pre_trip_check', 'camp_pitch', 'priority_notes']);
+    // Isolate the crew card: silence the other prep suggestions.
+    const ISO = JSON.stringify(['pre_trip_check', 'camp_pitch', 'priority_notes']);
+    // An emergency contact is seeded so the merged card is driven by the PET /
+    // SIZE lines here, not by the solo-no-SOS safety line (covered in its own
+    // group above).
     const mkLs = (extra) => {
-      const store = Object.assign({ td_guide_dismissed_suggestions: ISO }, extra || {});
+      const store = Object.assign({
+        td_guide_dismissed_suggestions: ISO,
+        td_user_profile: JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      }, extra || {});
       return {
         _store: store,
         getItem(k) { return this._store[k] || null; },
@@ -1803,8 +1854,8 @@ async function runTests() {
       };
     };
 
-    // (a) Active pet on the crew → Trail Partner Packing card names the pet
-    //     and offers Manage Crew.
+    // (a) Active pet on the crew → the merged card names the pet and offers
+    //     Manage Crew.
     const lsPet = mkLs({ crew_partners_list: JSON.stringify([
       { name: 'Koda', type: 'partner', petSize: 'medium', isActive: true },
     ]) });
@@ -1815,23 +1866,22 @@ async function runTests() {
     };
     const slotPet = buildMockSlot();
     sbPet.sandbox.window.mountTripDialerWidget(slotPet, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(slotPet._innerHTML.indexOf('id="tp-sug-pets"') !== -1
-      && slotPet._innerHTML.indexOf('Trail Partner Packing') !== -1,
-      'active pet on the crew: Trail Partner Packing card renders');
+    t.assert(slotPet._innerHTML.indexOf('id="tp-sug-crew"') !== -1,
+      'active pet on the crew: the merged crew card renders');
     t.assert(slotPet._innerHTML.indexOf('Koda') !== -1,
-      'pet card names the trail partner (Koda)');
-    t.assert(slotPet._innerHTML.indexOf('id="tp-act-pets"') !== -1
+      'crew card names the trail partner (Koda)');
+    t.assert(slotPet._innerHTML.indexOf('id="tp-act-crew"') !== -1
       && slotPet._innerHTML.indexOf('Manage Crew') !== -1,
-      'pet card offers the Manage Crew action');
-    const actPet = slotPet.querySelector('#tp-act-pets');
+      'crew card offers the Manage Crew action');
+    const actPet = slotPet.querySelector('#tp-act-crew');
     t.assert(actPet && actPet._handlers && actPet._handlers.click && actPet._handlers.click.length > 0,
       'Manage Crew action is wired');
     (actPet._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     t.assert(sbPet.sandbox.window.globalRightInspector.calls &&
       sbPet.sandbox.window.globalRightInspector.calls[0] === 'crew',
       'Manage Crew opens the Crew right-inspector panel');
-    t.assert(JSON.parse(lsPet._store.td_guide_dismissed_suggestions).indexOf('crew_pets') !== -1,
-      'Manage Crew dismisses crew_pets');
+    t.assert(JSON.parse(lsPet._store.td_guide_dismissed_suggestions).indexOf('crew_check') !== -1,
+      'Manage Crew dismisses crew_check');
 
     // (b) Inactive pet → no pet card (data-gated on active crew).
     const lsInactive = mkLs({ crew_partners_list: JSON.stringify([
@@ -1841,8 +1891,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbInactive.sandbox);
     const slotInactive = buildMockSlot();
     sbInactive.sandbox.window.mountTripDialerWidget(slotInactive, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(slotInactive._innerHTML.indexOf('tp-sug-pets') === -1,
-      'inactive pet: Trail Partner Packing suppressed');
+    t.assert(slotInactive._innerHTML.indexOf('tp-sug-crew') === -1,
+      'inactive pet: the crew card is suppressed');
 
     // (c) 2+ active humans → Crew Coordination card with the crew count.
     const lsCrew = mkLs({ crew_explorers_list: JSON.stringify([
@@ -1855,10 +1905,10 @@ async function runTests() {
     sbCrew.sandbox.window.mountTripDialerWidget(slotCrew, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     t.assert(slotCrew._innerHTML.indexOf('id="tp-sug-crew"') !== -1
       && slotCrew._innerHTML.indexOf('Crew Coordination') !== -1,
-      'crew of 2+: Crew Coordination card renders');
+      'crew of 2+: the merged card renders the coordination title');
     t.assert(slotCrew._innerHTML.indexOf('Crew of 2') !== -1,
       'crew card carries the canonical crew count (Crew of 2)');
-    t.assert(slotCrew._innerHTML.indexOf('id="tp-act-crew-size"') !== -1,
+    t.assert(slotCrew._innerHTML.indexOf('id="tp-act-crew"') !== -1,
       'crew card offers the Manage Crew action');
 
     // (d) Solo (no crew lists) → neither crew card renders.
@@ -1866,9 +1916,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbSolo.sandbox);
     const slotSolo = buildMockSlot();
     sbSolo.sandbox.window.mountTripDialerWidget(slotSolo, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(slotSolo._innerHTML.indexOf('tp-sug-pets') === -1
-      && slotSolo._innerHTML.indexOf('tp-sug-crew') === -1,
-      'solo trip: no crew packing or coordination cards');
+    t.assert(slotSolo._innerHTML.indexOf('tp-sug-crew') === -1,
+      'solo trip with an emergency contact (isolated crew rule): no crew card');
 
     // (e) adventureTeam off → both crew cards suppressed even with crew.
     const lsOff = mkLs({ plugin_adventureTeam: 'false', crew_partners_list: JSON.stringify([
@@ -1878,17 +1927,17 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
     const slotOff = buildMockSlot();
     sbOff.sandbox.window.mountTripDialerWidget(slotOff, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(slotOff._innerHTML.indexOf('tp-sug-pets') === -1,
-      'adventureTeam off: pet card suppressed');
+    t.assert(slotOff._innerHTML.indexOf('tp-sug-crew') === -1,
+      'adventureTeam off: crew card suppressed');
 
     // (f) Dict path (production via globalT): {names}/{verb}/{n} interpolate —
     //     never a literal placeholder (same trap as the {temp} regression).
     const i18nDictPath = Object.assign({}, minimalI18nDict(), {
-      'dashboard.widget.tripDialer.sugCrewPetsNamed': {
-        en: '{names} {verb} on the trip — pack food, fresh water, and paw/heat protection.',
-        es: '{names} {verb} en el viaje — empaca comida y agua fresca.',
+      'dashboard.widget.tripDialer.crewLinePetsNamed': {
+        en: '{names} on the trip — pack food, fresh water, and paw/heat protection.',
+        es: '{names} en el viaje — empaca comida y agua fresca.',
       },
-      'dashboard.widget.tripDialer.sugCrewSize': {
+      'dashboard.widget.tripDialer.crewLineSize': {
         en: 'Crew of {n} — scale water, food, and pack weight for everyone.',
         es: 'Tripulación de {n} — escala agua y comida para todos.',
       },
@@ -1902,17 +1951,16 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbDict.sandbox);
     const slotDict = buildMockSlot();
     sbDict.sandbox.window.mountTripDialerWidget(slotDict, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(slotDict._innerHTML.indexOf('Koda is on the trip') !== -1 &&
-      slotDict._innerHTML.indexOf('{names}') === -1 && slotDict._innerHTML.indexOf('{verb}') === -1,
-      'dict path: pet card interpolates the pet name + verb (no literal {names}/{verb})');
-    // Step the carousel to the crew card and verify the dict-driven count.
-    const nextDict = slotDict.querySelector('#tp-sug-next');
-    if (nextDict && nextDict._handlers && nextDict._handlers.click) {
-      (nextDict._handlers.click || []).forEach(function (fn) { fn({}); });
-    }
+    // Both lines live on ONE card now, so the name, verb and count all
+    // interpolate in the same render pass.
+    t.assert(slotDict._innerHTML.indexOf('Koda on the trip') !== -1 &&
+      slotDict._innerHTML.indexOf('{names}') === -1,
+      'dict path: the pet line interpolates the pet name (no literal {names})');
     t.assert(slotDict._innerHTML.indexOf('Crew of 2') !== -1 &&
       slotDict._innerHTML.indexOf('{n}') === -1,
-      'dict path: crew card interpolates the crew count (Crew of 2, no literal {n})');
+      'dict path: the size line interpolates the crew count (Crew of 2, no literal {n})');
+    t.assert(slotDict._innerHTML.indexOf('<br>') !== -1,
+      'the merged card stacks its checklist lines');
   });
 
   await tester.group('Sky Outlook opens the Celestial Outlook panel FULL (not the condensed overview)', (t) => {
@@ -1921,8 +1969,8 @@ async function runTests() {
     // both surfaces must open the panel with opts.fullscreen.
     const i18n = minimalI18nDict();
     const allButCelestial = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard',
-      'score_hazard', 'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_sos', 'crew_pets',
-      'crew_size', 'camp_pitch'];
+      'score_hazard', 'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check',
+      'camp_pitch'];
     const lsMock = {
       _store: {
         td_shell_designer_draft: JSON.stringify({
@@ -2075,13 +2123,15 @@ async function runTests() {
     // (a) Suggestions present → hint hidden (no duplicate banners).
     const slotA = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
-    t.assert(slotA._innerHTML.includes('tp-sug-sos'),
+    // Any prep suggestion counts — which one is visible depends on the
+    // priority matrix, and this group only cares that the column is occupied.
+    t.assert(/id="tp-sug-[a-z-]+"/.test(slotA._innerHTML),
       'precondition: at least one suggestion is showing');
     t.assert(slotA._innerHTML.indexOf('data-bind="tp-whats-next"') === -1,
       'suggestions present: What\'s next hint is hidden');
 
     // (b) All suggestions dismissed → hint appears (before the tracker box).
-    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']);
+    lsMock._store.td_guide_dismissed_suggestions = JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']);
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
@@ -2457,7 +2507,7 @@ async function runTests() {
       _store: {
         td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
         // Isolate the heat card: silence the other prep suggestions.
-        td_guide_dismissed_suggestions: JSON.stringify(['crew_sos', 'pre_trip_check', 'camp_pitch'])
+        td_guide_dismissed_suggestions: JSON.stringify(['crew_check', 'pre_trip_check', 'camp_pitch'])
       },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
@@ -2510,7 +2560,7 @@ async function runTests() {
       const lsMock = {
         _store: {
           td_shell_designer_draft: JSON.stringify(draft),
-          td_guide_dismissed_suggestions: JSON.stringify(['crew_sos', 'pre_trip_check', 'camp_pitch'])
+          td_guide_dismissed_suggestions: JSON.stringify(['crew_check', 'pre_trip_check', 'camp_pitch'])
         },
         getItem(k) { return this._store[k] || null; },
         setItem(k, v) { this._store[k] = String(v); },
@@ -2862,7 +2912,7 @@ async function runTests() {
     const base = function () { return JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }); };
     const allBut = function (keep) {
       var rules = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
-        'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_sos', 'crew_pets', 'crew_size', 'camp_pitch',
+        'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check', 'camp_pitch',
         'celestial_event'];
       return JSON.stringify(rules.filter(function (r) { return r !== keep; }));
     };
@@ -2942,7 +2992,7 @@ async function runTests() {
     // dialer widget's updates).
     const i18n = minimalI18nDict();
     const allSug = ['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard', 'score_hazard',
-      'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_sos', 'crew_pets', 'crew_size', 'camp_pitch',
+      'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check', 'camp_pitch',
       'celestial_event'];
     const lsMock = {
       _store: {
@@ -2976,7 +3026,7 @@ async function runTests() {
   await tester.group('What\'s next? hint is color-neutral (app flow, no plugin/hazard tint)', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {
-      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_sos']) },
+      _store: { td_guide_dismissed_suggestions: JSON.stringify(['pre_trip_check', 'camp_pitch', 'crew_check']) },
       getItem(k) { return this._store[k] || null; },
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; }
@@ -3008,7 +3058,10 @@ async function runTests() {
 
   await tester.group('surface awareness: dashboard never shows active-phase suggestions, Active Trip never shows prep-phase', (t) => {
     const i18n = minimalI18nDict();
-    function mountOn(slotId, extraStore, mountProps) {
+    // Sunset ~1h out so the sunset_pitch time gate is satisfied by default;
+    // tests that probe the gate pass their own weatherData.
+    const sunsetsSoon = () => sunsetInMinutes(60);
+    function mountOn(slotId, extraStore, mountProps, weatherOverride) {
       const lsMock = {
         _store: Object.assign({
           mission_deployed_at: new Date().toISOString(),
@@ -3017,8 +3070,8 @@ async function runTests() {
         setItem(k, v) { this._store[k] = String(v); },
         removeItem(k) { delete this._store[k]; }
       };
-      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: {
-        days: [{ wind: 12, hourly: [] }],
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherOverride || {
+        days: [{ wind: 12, hourly: [], sunsetRaw: sunsetsSoon() }],
         current: { wind: 8, rain: 60, temp: 18, condition: 'Rain' },
       } } });
       sb.sandbox.window.isMissionLocked = true;
@@ -3053,6 +3106,41 @@ async function runTests() {
     });
     t.assert(atWater._innerHTML.indexOf('id="tp-sug-water"') !== -1,
       'active-trip surface: water_refill suggestion renders');
+    t.assert(atWater._innerHTML.indexOf('id="tp-act-water"') !== -1,
+      'water_refill always carries its Hydration action (no action-less nudge)');
+
+    // (b2) sunset_pitch is TIME-GATED (audit 2026-09 D4). It used to fire at
+    //      any hour with generic copy whenever the sunset time was unknown.
+    const noSunset = mountOn('slot-trip-dialer-at', null, null, {
+      days: [{ wind: 12, hourly: [] }],
+      current: { wind: 8, temp: 18 },
+    });
+    t.assert(noSunset._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
+      'unknown sunset → no sunset_pitch card (generic advisory retired)');
+    const farSunset = mountOn('slot-trip-dialer-at', null, null, {
+      days: [{ wind: 12, hourly: [], sunsetRaw: sunsetInMinutes(360) }],
+      current: { wind: 8, temp: 18 },
+    });
+    t.assert(farSunset._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
+      'sunset 6h away → outside the 3h carry window, no card');
+
+    // (b3) water_refill follows the plugin that OWNS the Hydration surface
+    //      (weather), not `map` — the old map gate silently dropped the card
+    //      for map-off users whose hydration surface was live.
+    const mapOff = mountOn('slot-trip-dialer-at', {
+      plugin_map: 'false',
+      td_guide_dismissed_suggestions: JSON.stringify(['sunset_pitch']),
+    });
+    t.assert(mapOff._innerHTML.indexOf('id="tp-sug-water"') !== -1,
+      'map plugin off → water_refill still renders (weather owns Hydration)');
+    const weatherOff = mountOn('slot-trip-dialer-at', {
+      plugin_weather: 'false',
+      td_guide_dismissed_suggestions: JSON.stringify(['sunset_pitch']),
+    });
+    t.assert(weatherOff._innerHTML.indexOf('id="tp-sug-water"') === -1,
+      'weather plugin off → no water_refill card (its surface is not mounted)');
+    t.assert(weatherOff._innerHTML.indexOf('id="tp-act-water"') === -1,
+      'weather plugin off → no orphan water action button either');
 
     // (c) ACTIVE-TRIP slot + a PREP-phase trip (pre-deploy): the AT canvas
     //     owns the FULL trip lifecycle — the prep-phase feed (What's next /
@@ -3128,7 +3216,7 @@ async function runTests() {
     t.assert(dashA._innerHTML.indexOf('id="tp-dash-act-home"') !== -1,
       'dashboard: Set Home action is wired on the card');
     t.assert(dashA._innerHTML.indexOf('id="tp-sug-gear"') === -1
-      && dashA._innerHTML.indexOf('id="tp-sug-sos"') === -1
+      && dashA._innerHTML.indexOf('id="tp-sug-crew"') === -1
       && dashA._innerHTML.indexOf('id="tp-sug-sunset"') === -1,
       'dashboard: no trip-lifecycle suggestions (tp-sug-*) on this surface');
     t.assert(dashA._innerHTML.indexOf('id="tp-readiness-dial"') === -1
@@ -3171,6 +3259,42 @@ async function runTests() {
       && dashB._innerHTML.indexOf('id="tp-dash-sug-fav"') === -1,
       'dashboard: onboarding cards suppressed while a draft is in progress (§12.4)');
 
+    // (b2) A LIVE TRIP outranks the draft collapse (audit 2026-09 D3): the
+    //      draft early-return used to suppress active_trip_inprogress entirely,
+    //      so a running trip got no "your trip is live" card at all.
+    const dashLiveStore = {
+      user_location_name: 'Lisbon',
+      user_location_coords: JSON.stringify({ lat: 38.7223, lon: -9.1393 }),
+      td_gear_closet: JSON.stringify([{ name: 'Tent' }]),
+      td_favourite_places: JSON.stringify([{ name: 'Sintra' }]),
+      td_saved_routes: JSON.stringify([{ name: 'Coast loop' }]),
+      td_tips_viewed: JSON.stringify(['tip1']),
+      td_user_profile: JSON.stringify({ name: 'Alex', avatarUrl: 'https://example.com/alex.png' }),
+      pref_color_tint: 'cyan',
+      // A draft is open AND a trip is already live.
+      td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+      mission_deployed_at: new Date().toISOString(),
+    };
+    const sbB2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock(dashLiveStore) } });
+    vm.runInContext(stripEsm(mjsSrc), sbB2.sandbox);
+    const dashB2 = mountDash(sbB2, 'slot-trip-dialer', { draft: { origin: 'Yosemite', destination: 'Half Dome' } });
+    // The feed shows ONE card at a time, so the assertion is about WHICH card
+    // is visible: the live trip must be the first slide, with the draft still
+    // in the feed behind it ('1 of 2').
+    t.assert(dashB2._innerHTML.indexOf('id="tp-dash-sug-active-trip"') !== -1,
+      'live trip + draft → the active-trip card renders (the draft collapse no longer hides it)');
+    t.assert(dashB2._innerHTML.indexOf('id="tp-dash-sug-draft"') === -1,
+      'live trip + draft → the visible card is the live trip, not the planning nudge');
+    t.assert(dashB2._innerHTML.indexOf('1 of 2') !== -1,
+      'live trip + draft → both cards are queued (live trip first, draft second)');
+    // A draft with NO live trip still collapses the feed (§12.4 unbroken).
+    const sbB3 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: dashLsMock(Object.assign({}, dashLiveStore, { mission_deployed_at: undefined })) } });
+    vm.runInContext(stripEsm(mjsSrc), sbB3.sandbox);
+    const dashB3 = mountDash(sbB3, 'slot-trip-dialer', { draft: { origin: 'Yosemite', destination: 'Half Dome' } });
+    t.assert(dashB3._innerHTML.indexOf('id="tp-dash-sug-draft"') !== -1
+      && dashB3._innerHTML.indexOf('id="tp-dash-sug-ready"') === -1,
+      'draft without a live trip → the §12.4 collapse still applies');
+
     // (c) Dismissal isolation (spec §12.5): dismissing a dashboard card
     //     writes the SEPARATE td_guide_dashboard_dismissed key — never the
     //     trip-bound td_guide_dismissed_suggestions. And pre-seeding the trip
@@ -3206,6 +3330,36 @@ async function runTests() {
     const collapsed = sbOptsAll.sandbox.window.buildTripDialerDashboardSuggestions('en', { origin: 'Yosemite', destination: 'Half Dome' });
     t.assert(collapsed.total === 1 && collapsed.sugs[0].rule === 'draft_in_progress',
       'no opts → grid default keeps the §12.4 collapse (draft only)');
+
+    // (f2) The feed is CAPPED (audit 2026-09): a brand-new dashboard queues
+    //      far more cards than are useful one page at a time, so the top N
+    //      render and a single summary card stands in for the rest.
+    const capped = sbOptsAll.sandbox.window.buildTripDialerDashboardSuggestions('en', null);
+    const cappedRules = (capped.sugs || []).map(function (s) { return s.rule; });
+    t.assert(capped.sugs.length === 5,
+      'fresh dashboard → 4 real cards + 1 summary (got ' + capped.sugs.length + ')');
+    t.assert(cappedRules[cappedRules.length - 1] === 'more_items',
+      'the summary card sorts last (rules: ' + cappedRules.join(', ') + ')');
+    t.assert(/^\d+ more setup items/.test(capped.sugs[4].html),
+      'the summary card names how many cards are queued');
+    t.assert(!!capped.sugs[4].actionId && !!capped.sugs[4].dismissId,
+      'the summary card keeps a real action + dismissal (never an action-less tally)');
+    const uncapped = sbOptsAll.sandbox.window.buildTripDialerDashboardSuggestions('en', null, { all: true });
+    t.assert(uncapped.sugs.length > capped.sugs.length &&
+      uncapped.sugs.map(function (s) { return s.rule; }).indexOf('more_items') === -1,
+      'opts.all bypasses the cap (full eligible feed, no summary card)');
+    // The summary is the LAST slide, so step the carousel to it and confirm its
+    // action is wired on the rendered card.
+    const capSlot = mountDash(sbOptsAll, 'slot-trip-dialer');
+    for (let step = 0; step < 4; step++) {
+      const nextBtn = capSlot.querySelector('#tp-sug-next');
+      if (!nextBtn || !nextBtn._handlers || !nextBtn._handlers.click) break;
+      (nextBtn._handlers.click || []).forEach(function (fn) { fn({}); });
+    }
+    t.assert(capSlot._innerHTML.indexOf('id="tp-dash-act-more"') !== -1,
+      'stepping to the last slide reaches the summary card action');
+    t.assert(capSlot._innerHTML.indexOf('more setup items') !== -1,
+      'the summary slide shows the queued-item count');
 
     // (d) All rules satisfied, nothing else to suggest → the §12 all_set_ready
     //     forward-action card renders in the feed (a Plan New Trip card that
@@ -3809,6 +3963,113 @@ async function runTests() {
       'dashboard mount includes the mini-preview container');
     t.assert(slotDash._innerHTML.indexOf('tp-mp-ico') !== -1 && slotDash._innerHTML.indexOf('✨') !== -1,
       'dashboard mini-preview carries the summary icon + text (no blank body)');
+  });
+
+  await tester.group('on-trail progress rules: waypoint check-ins + real pace (audit 2026-09 D9)', (t) => {
+    const i18n = minimalI18nDict();
+    // Only the two new on-trail rules remain eligible.
+    const ISO = JSON.stringify(['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard',
+      'score_hazard', 'priority_notes', 'sunset_pitch', 'camp_pitch', 'gear_pack', 'water_refill',
+      'celestial_event', 'prime_opportunity', 'pre_trip_check', 'crew_check']);
+    const DRAFT = {
+      origin: 'Trailhead', destination: 'Summit',
+      waypoints: [{ id: 'w1', name: 'Creek' }, { id: 'w2', name: 'Ridge' }, { id: 'w3', name: 'Summit' }],
+    };
+    const mkLs = (extra) => {
+      const store = Object.assign({ td_guide_dismissed_suggestions: ISO }, extra || {});
+      return {
+        _store: store,
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+    };
+    function mountActive(stubWindow) {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs() } });
+      sb.sandbox.window.isMissionLocked = true;
+      sb.sandbox.window.localStorage.setItem('mission_deployed_at', new Date().toISOString());
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      Object.assign(sb.sandbox.window, stubWindow || {});
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: DRAFT, span: 2 });
+      return { slot: slot, sb: sb };
+    }
+
+    // (a) Real seams present, no check-ins yet → the check-in card counts 0/N.
+    const withCheckins = {
+      WaypointCheckins: {
+        loadCheckins: function () {
+          return [
+            { wpId: 'w1', routeKey: 'default', timestamp: Date.now() - 7200000, lat: 40.1, lon: -105.2 },
+          ];
+        },
+      },
+    };
+    const a = mountActive(withCheckins);
+    t.assert(a.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1,
+      'live trip + route waypoints → the waypoint check-in card renders');
+    t.assert(a.slot._innerHTML.indexOf('1 of 3 waypoints logged') !== -1,
+      'the check-in card counts the REAL logged waypoints (1 of 3)');
+    t.assert(a.slot._innerHTML.indexOf('id="tp-act-checkin"') !== -1,
+      'the check-in card offers its action');
+
+    // (b) All waypoints logged → no card (nothing left to nudge about).
+    const allLogged = {
+      WaypointCheckins: {
+        loadCheckins: function () {
+          return ['w1', 'w2', 'w3'].map(function (id, i) {
+            return { wpId: id, routeKey: 'default', timestamp: Date.now() - (3 - i) * 3600000, lat: 40.1, lon: -105.2 };
+          });
+        },
+      },
+    };
+    const b = mountActive(allLogged);
+    t.assert(b.slot._innerHTML.indexOf('tp-sug-checkin') === -1,
+      'every waypoint logged → the check-in card is suppressed');
+
+    // (c) Real pace behind plan → the behind-pace card names the delta.
+    const behind = mountActive({
+      WaypointCheckins: { loadCheckins: function () { return [{ wpId: 'w1', routeKey: 'default', timestamp: Date.now() }]; } },
+      PaceEngine: { checkInPace: function () { return { ok: true, minutesAhead: -45, label: '45 min behind' }; } },
+    });
+    t.assert(behind.slot._innerHTML.indexOf('id="tp-sug-pace"') !== -1,
+      'a real pace deficit → the behind-pace card renders');
+    t.assert(behind.slot._innerHTML.indexOf('45 min behind the planned pace') !== -1,
+      'the behind-pace card names the real deficit (45 min)');
+
+    // (d) Ahead of / on plan → no card. PaceEngine is the authority, so a small
+    //     deficit under the threshold stays silent too.
+    const ahead = mountActive({
+      WaypointCheckins: { loadCheckins: function () { return [{ wpId: 'w1', routeKey: 'default', timestamp: Date.now() }]; } },
+      PaceEngine: { checkInPace: function () { return { ok: true, minutesAhead: 12, label: '12 min ahead' }; } },
+    });
+    t.assert(ahead.slot._innerHTML.indexOf('tp-sug-pace') === -1,
+      'ahead of the plan → no behind-pace card');
+    const slightlyBehind = mountActive({
+      WaypointCheckins: { loadCheckins: function () { return [{ wpId: 'w1', routeKey: 'default', timestamp: Date.now() }]; } },
+      PaceEngine: { checkInPace: function () { return { ok: true, minutesAhead: -9, label: '9 min behind' }; } },
+    });
+    t.assert(slightlyBehind.slot._innerHTML.indexOf('tp-sug-pace') === -1,
+      'a 9-min deficit is under the 30-min threshold → no card');
+
+    // (e) No seams at all → neither new card fabricates progress.
+    const noSeams = mountActive({});
+    t.assert(noSeams.slot._innerHTML.indexOf('tp-sug-pace') === -1,
+      'no PaceEngine → no behind-pace card');
+
+    // (f) Route-less trip → no check-in card even with the store present.
+    const noRoute = (function () {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs() } });
+      sb.sandbox.window.isMissionLocked = true;
+      sb.sandbox.window.localStorage.setItem('mission_deployed_at', new Date().toISOString());
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      Object.assign(sb.sandbox.window, withCheckins);
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'A', destination: 'B' }, span: 2 });
+      return slot;
+    })();
+    t.assert(noRoute._innerHTML.indexOf('tp-sug-checkin') === -1,
+      'no route waypoints → no check-in card (never a fabricated 0 of 0)');
   });
 
   return tester.report();

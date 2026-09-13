@@ -29,11 +29,13 @@
  *   RouteImporter.start(opts)                — pick a file, then startWithFile
  *   RouteImporter.startWithFile(file, opts)  — full guided flow for a File
  *   Returns the flow object: { stage, name, wps, totalWps, truncatedTo, km,
- *     durMin, ascent, activity, customName, render(container), close() }
+ *     durMin, ascent, activity, transportMode, customName,
+ *     render(container), close() }
  *
  * opts:
  *   { container,       // element to mount the overlay into (positioned ancestor)
- *     maxWaypoints,    // parser + summary cap (SavedRoutes 1000, Map 500)
+ *     maxWaypoints,    // user-facing cap on IMPORTED waypoints (default 1000,
+ *                      //   shared by both panels — see RouteImporter.MAX_WAYPOINTS)
  *     showActivity,    // render the activity picker (persisted routes only)
  *     doneSub,         // resolved string under "Import complete"
  *     viewLabel,       // label for the primary done button
@@ -44,6 +46,15 @@
 
 (function () {
   'use strict';
+
+  // The user-facing import cap. ONE value for every caller (F6) so the same
+  // file imported through Saved Routes or the Map panel yields the same route.
+  var MAX_WAYPOINTS = 1000;
+  // Safety ceiling for the parse step: stats (distance / duration / ascent)
+  // are computed over everything the parser returns, BEFORE the user-facing
+  // cap is applied — so a truncated import never understates the route's real
+  // numbers. Beyond this the list is genuinely too big for the browser.
+  var PARSE_SAFETY_LIMIT = 20000;
 
   // Shared helpers from js/route-ui-helpers.mjs (sanctioned window bridge);
   // local fallbacks keep headless tests + degraded loads working.
@@ -57,6 +68,24 @@
     if (typeof UH.t === 'function') return UH.t(key, fallback);
     return fallback || key;
   }
+  // Activity → transport-mode + base pace (F8). Sourced from the shared
+  // RouteUiHelpers bridge so import, panel save and estimates all agree; local
+  // fallbacks keep headless tests working.
+  function _transportForActivity(act) {
+    if (typeof UH.transportForActivity === 'function') return UH.transportForActivity(act);
+    return act === 'cycling' ? 'cycle' : 'walk';
+  }
+  function _baseKphForActivity(act) {
+    if (typeof UH.baseKphForActivity === 'function') return UH.baseKphForActivity(act, 4.5);
+    return 4.5;
+  }
+  // Estimated duration (minutes) at the activity's own pace — never a
+  // hardcoded walking speed, so a cycling import doesn't get walking time.
+  function _estimateDurMin(km, act) {
+    if (!(km > 0)) return 0;
+    return (km / _baseKphForActivity(act)) * 60;
+  }
+
   function _toast(msg, type) {
     if (typeof UH.toast === 'function') { UH.toast(msg, type); return; }
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
@@ -252,6 +281,10 @@
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + kmTxt + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + durTxt + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
+        // RT-1: descent is parsed from the same <ele>/<altitude> pairs, so the
+        // review states it before the user commits the import (an em dash when
+        // the file carried no elevation at all).
+        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.descent">' + _esc(_t('panel.savedRoutes.descent', 'Descent')) + '</span><span class="sr-import-stat-val">' + ((typeof f.descent === 'number' && isFinite(f.descent)) ? _fmtRouteElev(f.descent) : '—') + '</span></div>' +
         '</div>' +
         _capNoteHtml(f) +
         activityHtml +
@@ -291,6 +324,7 @@
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + _fmtRouteDist(f.km) + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + _fmtDurationMin(f.durMin) + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
+        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.descent">' + _esc(_t('panel.savedRoutes.descent', 'Descent')) + '</span><span class="sr-import-stat-val">' + ((typeof f.descent === 'number' && isFinite(f.descent)) ? _fmtRouteElev(f.descent) : '—') + '</span></div>' +
         activityDoneHtml +
         '</div>' +
         _capNoteHtml(f) +
@@ -422,12 +456,11 @@
           if (f.stage !== 'preview') return;
           var val = btn.getAttribute('data-import-activity');
           f.activity = val;
-          var all = container.querySelectorAll('[data-import-activity]');
-          for (var x = 0; x < all.length; x++) {
-            var on = all[x].getAttribute('data-import-activity') === val;
-            all[x].classList.toggle('active', on);
-            all[x].setAttribute('aria-checked', on ? 'true' : 'false');
-          }
+          // Recompute the pace-derived summary too (F8) — picking Cycling must
+          // change the review's duration, not just the pill state.
+          f.transportMode = _transportForActivity(val);
+          f.durMin = _estimateDurMin(f.km, val);
+          _renderOverlay(f, container);
         });
       })(actOpts[a]);
     }
@@ -485,6 +518,100 @@
     };
   }
 
+  // ── KMZ (zipped KML) reader ──────────────────────────────────────────
+  // The exporter writes a STORE-only KMZ; real Google Earth KMZ usually
+  // DEFLATE-compresses doc.kml. A KMZ is a plain ZIP: read the End Of Central
+  // Directory, walk the central directory to the first .kml entry, then read
+  // its local header. STORE entries (method 0) decode directly; DEFLATE
+  // entries (method 8) inflate through DecompressionStream('deflate-raw')
+  // when the platform provides it. Dependency-free and never throws — it
+  // resolves to null so the caller can show a clean error.
+  function _u16(u8, off) { return u8[off] | (u8[off + 1] << 8); }
+  function _u32(u8, off) { return (u8[off] | (u8[off + 1] << 8) | (u8[off + 2] << 16) | (u8[off + 3] << 24)) >>> 0; }
+
+  function _kmzFindEntry(u8) {
+    var minOff = Math.max(0, u8.length - 65557);
+    var eocd = -1;
+    for (var i = u8.length - 22; i >= minOff; i--) {
+      if (_u32(u8, i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return null;
+    var count = _u16(u8, eocd + 10);
+    var p = _u32(u8, eocd + 16);
+    var first = null;
+    for (var e = 0; e < count; e++) {
+      if (_u32(u8, p) !== 0x02014b50) break;
+      var method = _u16(u8, p + 10);
+      var compSize = _u32(u8, p + 20);
+      var nameLen = _u16(u8, p + 28);
+      var extraLen = _u16(u8, p + 30);
+      var commentLen = _u16(u8, p + 32);
+      var localOff = _u32(u8, p + 42);
+      var name = '';
+      for (var n = 0; n < nameLen; n++) name += String.fromCharCode(u8[p + 46 + n]);
+      if (/\.kml$/i.test(name)) {
+        var entry = { method: method, compSize: compSize, localOff: localOff, name: name };
+        if (/^doc\.kml$/i.test(name)) return entry;
+        if (!first) first = entry;
+      }
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return first;
+  }
+
+  function _kmzEntryBytes(u8, entry) {
+    var p = entry.localOff;
+    if (_u32(u8, p) !== 0x04034b50) return null;
+    var nameLen = _u16(u8, p + 26);
+    var extraLen = _u16(u8, p + 28);
+    var start = p + 30 + nameLen + extraLen;
+    // Trust the central directory's size: some writers leave the local
+    // header's size fields at 0 behind a data descriptor.
+    var end = entry.compSize ? start + entry.compSize : u8.length;
+    return u8.subarray(start, Math.min(end, u8.length));
+  }
+
+  function _decodeUtf8(u8) {
+    if (typeof TextDecoder !== 'undefined') {
+      try { return new TextDecoder('utf-8').decode(u8); } catch (_) { /* fall through */ }
+    }
+    var s = '';
+    for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+    return s;
+  }
+
+  // Resolves to the inner KML string, or null when the archive can't be read.
+  function _unzipKmz(data) {
+    try {
+      var u8 = (data instanceof Uint8Array) ? data : new Uint8Array(data);
+      var entry = _kmzFindEntry(u8);
+      if (!entry) return Promise.resolve(null);
+      var raw = _kmzEntryBytes(u8, entry);
+      if (!raw || !raw.length) return Promise.resolve(null);
+      if (entry.method === 0) return Promise.resolve(_decodeUtf8(raw));
+      if (entry.method === 8 && typeof DecompressionStream === 'function') {
+        var ds = new DecompressionStream('deflate-raw');
+        var writer = ds.writable.getWriter();
+        writer.write(raw).then(function () { return writer.close(); }).catch(function () {});
+        var reader = ds.readable.getReader();
+        var chunks = [], total = 0;
+        var pump = function () {
+          return reader.read().then(function (r) {
+            if (r.done) {
+              var out = new Uint8Array(total), off = 0;
+              for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+              return _decodeUtf8(out);
+            }
+            chunks.push(r.value); total += r.value.length;
+            return pump();
+          });
+        };
+        return pump();
+      }
+      return Promise.resolve(null);
+    } catch (_) { return Promise.resolve(null); }
+  }
+
   // Entry point for BOTH the file picker and drag-and-drop. Reads + parses
   // the file, then shows the pre-import review. Returns the flow object.
   function startWithFile(file, opts, flow) {
@@ -514,6 +641,8 @@
       return flow;
     }
     if (container) _renderOverlay(flow, container);
+    // .kmz is a ZIP — read it as bytes and unzip to the inner KML first.
+    var isKmz = /\.kmz$/i.test(String(file && file.name || ''));
     var reader = new FileReader();
     reader.onprogress = function (e) {
       if (flow.stage !== 'progress') return;
@@ -525,14 +654,13 @@
         }
       }
     };
-    reader.onload = function () {
+    // Decode the document text into the review/preview state. `isKml` routes
+    // to KmlParser (used for .kml AND the inner KML of a .kmz), else GpxParser.
+    var _handleText = function (text, isKml) {
       flow.stage = 'progress';
       flow.pct = 52;
       flow.progressMsg = _t('panel.savedRoutes.parsing', 'Parsing waypoints…');
       _renderOverlay(flow, container);
-      // Route by the selected filename: .kml/.kmz → KmlParser, else GpxParser.
-      // Keeps a single import entry accepting every supported route format.
-      var isKml = /(\.km[lz])$/i.test(String(file && file.name || ''));
       if (isKml && (!window.KmlParser || typeof window.KmlParser.parse !== 'function')) {
         flow.stage = 'error';
         flow.error = _t('panel.savedRoutes.gpxUnavailable', 'KML importer unavailable. Please update the app.');
@@ -545,59 +673,101 @@
         _renderOverlay(flow, container);
         return;
       }
+      var maxWp = (typeof opts.maxWaypoints === 'number' && opts.maxWaypoints > 0)
+        ? opts.maxWaypoints : MAX_WAYPOINTS;
       var result;
       try {
+        // Parse up to the SAFETY ceiling so the summary stats cover the whole
+        // file; the user-facing cap is applied below, after the math (F6).
         result = isKml
-          ? window.KmlParser.parse(reader.result, { limit: opts.maxWaypoints || 1000 })
-          : window.GpxParser.parse(reader.result, { limit: opts.maxWaypoints || 1000 });
+          ? window.KmlParser.parse(text, { limit: PARSE_SAFETY_LIMIT })
+          : window.GpxParser.parse(text, { limit: PARSE_SAFETY_LIMIT });
       } catch (_) {
         flow.stage = 'error';
         flow.error = _t('panel.savedRoutes.gpxParseError', 'Invalid route file');
         _renderOverlay(flow, container);
         return;
       }
-      var wps = result && result.waypoints ? result.waypoints : [];
-      // True point count BEFORE the cap + whether it truncated, so the
-      // review/done summaries tell the honest story ("1,000 of 2,431").
-      flow.totalWps = (result && typeof result.total === 'number') ? result.total : wps.length;
-      flow.truncatedTo = (result && result.truncatedTo != null) ? result.truncatedTo : null;
-      if (!wps || !wps.length) {
+      var parsedWps = result && result.waypoints ? result.waypoints : [];
+      // True point count BEFORE the cap, so the review/done summaries tell the
+      // honest story ("1,000 of 2,431").
+      flow.totalWps = (result && typeof result.total === 'number') ? result.total : parsedWps.length;
+      if (!parsedWps.length) {
         flow.stage = 'error';
         flow.error = _t('panel.savedRoutes.gpxEmpty', 'No waypoints found in file');
         _renderOverlay(flow, container);
         return;
       }
-      if (wps.length) wps[0].type = 'origin';
-      if (wps.length) wps[wps.length - 1].type = 'dest';
-      flow.name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
-      flow.wps = wps;
+      // Stats over the FULL parsed list (pre-cap) so a capped import still
+      // reports the real distance/ascent of the whole file.
       var km = 0;
-      for (var i = 1; i < wps.length; i++) {
-        km += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wps[i].lat, wps[i].lon);
+      for (var i = 1; i < parsedWps.length; i++) {
+        km += _haversineKm(parsedWps[i - 1].lat, parsedWps[i - 1].lon, parsedWps[i].lat, parsedWps[i].lon);
       }
-      flow.km = km;
-      flow.durMin = (km / 4.5) * 60; // walking pace
       // Best-effort ascent from real per-waypoint elevation (GPX <ele> / KML
       // altitude — both parsers emit `.elev`; `.z` tolerated for legacy
       // records). GPX rarely carries elevation; flat estimate otherwise.
       var ascent = 0;
-      for (var j = 1; j < wps.length; j++) {
-        var z0 = wps[j - 1] && (wps[j - 1].z != null ? wps[j - 1].z : wps[j - 1].elev);
-        var z1 = wps[j] && (wps[j].z != null ? wps[j].z : wps[j].elev);
-        if (z0 != null && z1 != null && z1 > z0) ascent += (z1 - z0);
+      // RT-1: descent from the SAME elevation pairs. The downhill half of the
+      // profile used to be discarded, so an imported route could never show a
+      // real Descent (imported routes carry no routeFeature geometry to fall
+      // back to, unlike an ORS-routed one).
+      var descent = 0;
+      var sawElev = false;
+      for (var j = 1; j < parsedWps.length; j++) {
+        var z0 = parsedWps[j - 1] && (parsedWps[j - 1].z != null ? parsedWps[j - 1].z : parsedWps[j - 1].elev);
+        var z1 = parsedWps[j] && (parsedWps[j].z != null ? parsedWps[j].z : parsedWps[j].elev);
+        if (z0 == null || z1 == null) continue;
+        sawElev = true;
+        if (z1 > z0) ascent += (z1 - z0);
+        else if (z1 < z0) descent += (z0 - z1);
       }
+      // NOW apply the user-facing cap (the honest numbers above are kept).
+      var wps = parsedWps;
+      flow.truncatedTo = null;
+      if (wps.length > maxWp) {
+        wps = wps.slice(0, maxWp);
+        flow.truncatedTo = maxWp;
+      }
+      if (wps.length) wps[0].type = 'origin';
+      if (wps.length) wps[wps.length - 1].type = 'dest';
+      flow.name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
+      flow.wps = wps;
+      flow.km = km;
       flow.ascent = ascent;
+      // RT-1: null (not 0) when the file carried no elevation at all, so the
+      // saved route keeps an honest '—' instead of claiming a flat profile.
+      flow.descent = sawElev ? Math.round(descent) : null;
       flow.activity = opts.showActivity === false ? (opts.defaultActivity || 'hiking') : _activityDefault();
+      // F8: duration follows the chosen activity's pace, and the transport
+      // profile is recorded so the saved route remembers how it was routed.
+      flow.transportMode = _transportForActivity(flow.activity);
+      flow.durMin = _estimateDurMin(km, flow.activity);
       flow.customName = String((typeof localStorage !== 'undefined' && localStorage.getItem('customActivityName')) || '').trim() || null;
       flow.stage = 'preview';
       _renderOverlay(flow, container);
+    };
+    reader.onload = function () {
+      if (isKmz) {
+        _unzipKmz(reader.result).then(function (kml) {
+          if (kml == null) {
+            flow.stage = 'error';
+            flow.error = _t('panel.savedRoutes.kmzUnreadable', 'Could not read the KMZ archive');
+            _renderOverlay(flow, container);
+            return;
+          }
+          _handleText(kml, true);
+        });
+        return;
+      }
+      _handleText(reader.result, /(\.km[lz])$/i.test(String(file && file.name || '')));
     };
     reader.onerror = function () {
       flow.stage = 'error';
       flow.error = _t('panel.savedRoutes.gpxReadError', 'Failed to read file');
       _renderOverlay(flow, container);
     };
-    reader.readAsText(file);
+    if (isKmz) reader.readAsArrayBuffer(file); else reader.readAsText(file);
     return flow;
   }
 
@@ -633,6 +803,7 @@
     var flow = _newFlow(opts);
     flow.stage = 'pick';
     flow.activity = 'hiking';
+    flow.transportMode = _transportForActivity('hiking');
     var container = opts.container || null;
     if (container) _renderOverlay(flow, container);
     return flow;
@@ -641,7 +812,13 @@
   var RouteImporter = {
     start: start,
     startWithFile: startWithFile,
-    pickFile: pickFile
+    pickFile: pickFile,
+    // The one import cap both panels use (F6).
+    MAX_WAYPOINTS: MAX_WAYPOINTS,
+    // Pure ZIP reader for .kmz (STORE + DEFLATE via DecompressionStream).
+    // Exposed for the export → import round-trip contract; resolves to the
+    // inner KML string or null.
+    unzipKmz: _unzipKmz
   };
 
   if (typeof window !== 'undefined') window.RouteImporter = RouteImporter;
