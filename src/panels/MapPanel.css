@@ -249,9 +249,13 @@
   height: 1px; margin: 4px 6px;
   background: rgba(255,255,255,0.08);
 }
-/* ── Body (map + sidebar) ───────────────────────────────────────── */
+/* ── Body (map column + sidebar) ──────────────────────────────── */
 .mp-body {
   flex: 1; display: flex; min-height: 0; position: relative;
+}
+/* Map column: map on top, details panel pinned to the bottom. */
+.mp-map-col {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
 }
 .mp-map {
   flex: 1; min-width: 0; background: #0b0c10; position: relative; overflow: hidden;
@@ -571,7 +575,7 @@
    color-matched to the number bubble + map markers (green start, amber
    dest). Distinct icon + label make the route endpoints unmistakable. */
 .mp-wp-role-tag {
-  flex-shrink: 0; align-self: flex-start;
+  flex-shrink: 0; align-self: center;
   padding: 1px 6px; border-radius: 999px;
   font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
   line-height: 1.5; white-space: nowrap;
@@ -1123,19 +1127,22 @@
 }
 
 /* ── Details (route metadata + elevation profile) ──────────────── */
+/* Lives inside .mp-map-col at the bottom of the map area. Full width of the
+   map column, not a fixed-width sidebar. */
 .mp-details {
-  background: rgba(0,0,0,0.45);
+  background: rgba(9,10,15,0.85);
   border-top: 1px solid rgba(255,255,255,0.08);
   padding: 0; display: flex; flex-direction: column; gap: 0;
   flex-shrink: 0; width: 100%;
   position: relative;
   transition: background 0.2s ease;
+  backdrop-filter: blur(16px);
 }
-.mp-details:hover { background: rgba(0,0,0,0.55); }
+.mp-details:hover { background: rgba(9,10,15,0.9); }
 .mp-details-header {
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: center; justify-content: space-between;
   gap: 10px; cursor: pointer; user-select: none;
-  padding: 10px 18px; border-radius: 0;
+  padding: 8px 10px; border-radius: var(--radius-sm, 8px);
   transition: background 0.15s ease;
 }
 .mp-details-header:hover { background: rgba(255,255,255,0.03); }
@@ -1423,3 +1430,43 @@
   --mp-dest: #e67e22;
   --mp-step: #fbbf24;
 }
+
+/* ── Transport selection dialog ──────────────────────────────── */
+.mp-transport-dialog-overlay {
+  position: fixed; inset: 0; z-index: 10000;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+}
+.mp-transport-dialog {
+  background: var(--bg, #0b0f19); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 12px; padding: 20px; min-width: 260px; max-width: 320px;
+  display: flex; flex-direction: column; gap: 14px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+}
+.mp-transport-dialog-title {
+  font-family: 'Sora', sans-serif; font-weight: 800; font-size: 13px;
+  color: var(--text-primary, #f8fafc); text-align: center;
+}
+.mp-transport-dialog-options {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.mp-transport-dialog-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 12px 8px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #cbd5e1); font-size: 12px; font-weight: 700;
+  transition: all 0.15s ease; font-family: inherit;
+}
+.mp-transport-dialog-opt:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); }
+.mp-transport-dialog-opt.active {
+  background: rgba(6,182,212,0.18); border-color: var(--accent, #06b6d4); color: #fff;
+}
+.mp-transport-dialog-ico { font-size: 22px; }
+.mp-transport-dialog-label { font-size: 11px; }
+.mp-transport-dialog-cancel {
+  align-self: center; padding: 6px 16px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b); font-size: 11px; font-weight: 700;
+  font-family: inherit; transition: all 0.15s ease;
+}
+.mp-transport-dialog-cancel:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }

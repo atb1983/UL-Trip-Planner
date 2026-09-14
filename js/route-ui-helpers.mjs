@@ -646,6 +646,7 @@ export function baseKphForActivity(act, fallback) {
  * accessible name resolve it through the caller's own translator).
  */
 export const POINT_TYPES = [
+  { key: 'location',  icon: '📍', labelKey: 'panel.map.pointTypeLocation' },
   { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
   { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
   { key: 'camp',      icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },

@@ -3869,14 +3869,19 @@
     // the field being changed; the server merges it with the encrypted
     // sibling values so the browser never needs a raw-key cache.
     const payload = { [keyName]: value || '' };
-    // TEMP DIAGNOSTIC (user report: valid key never sticks) — request out.
-    console.error('[api-key:diag] POST /api/auth/api-keys | keyName=' + keyName +
-      ' | valueLen=' + String(value || '').trim().length +
-      ' | hasCsrfHeader=' + (typeof window.__csrfToken !== 'undefined'));
-    return fetch('/api/auth/api-keys', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+    // Fetch CSRF token for defense-in-depth (Origin check is primary for
+    // browsers; X-CSRF-Token is the fallback for non-browser clients).
+    var csrfHeaders = { 'Content-Type': 'application/json' };
+    var csrfP = (typeof __getCsrfToken === 'function')
+      ? __getCsrfToken() : Promise.resolve(null);
+    return csrfP.then(function (csrf) {
+      if (csrf) csrfHeaders['X-CSRF-Token'] = csrf;
+      return fetch('/api/auth/api-keys', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: csrfHeaders,
+        body: JSON.stringify(payload)
+      });
     })
       .then(function (res) {
         // A non-standard stub (tests) may omit `ok`; only an explicit
@@ -3889,10 +3894,6 @@
       })
       .then(function (result) {
         var data = result.data;
-        // TEMP DIAGNOSTIC (user report: valid key never sticks) — response back.
-        console.error('[api-key:diag] save response | httpOk=' + result.httpOk + ' | status=' + result.status +
-          ' | success=' + (data && data.success) +
-          (data && data.error ? ' | error=' + data.error : ''));
         // Fail-closed success gate. The server's error responses (401 / 403 /
         // 400 / 500) carry NO `success` field, and an unauthenticated POST can
         // 302 to an HTML login page whose body isn't JSON — so `success ===
