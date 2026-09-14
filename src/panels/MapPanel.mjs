@@ -330,19 +330,20 @@
     var cur = (wp && wp.pointType) || null;
     var customVal = (wp && wp.customPointType) ? String(wp.customPointType) : '';
     var hasType = !!_pointTypeInfo(wp);
+    // Default to "location" when no type is set.
+    var effectiveCur = cur || 'location';
     var h = '<div class="mp-wp-type-picker">'
       + '<div class="mp-wp-type-picker-label">' + _escM(_t('panel.map.chooseType', 'Waypoint type')) + '</div>'
       + '<div class="mp-wp-type-grid" role="radiogroup" aria-label="' + _escM(_t('panel.map.chooseType', 'Waypoint type')) + '">';
-    // Default "None" option — the waypoint starts untyped; selecting it
-    // clears any assigned built-in/custom type.
-    h += '<button type="button" class="mp-wp-type-opt' + (hasType ? '' : ' active') + '" data-point-type-key="" role="radio" aria-checked="' + (hasType ? 'false' : 'true') + '" title="' + _escM(_t('panel.map.pointTypeNone', 'None')) + '">'
+    // "None" option — clears any assigned type.
+    h += '<button type="button" class="mp-wp-type-opt' + (cur === null ? ' active' : '') + '" data-point-type-key="" role="radio" aria-checked="' + (cur === null ? 'true' : 'false') + '" title="' + _escM(_t('panel.map.pointTypeNone', 'None')) + '">'
       + '<span class="mp-wp-type-opt-ico" aria-hidden="true">—</span>'
       + '<span class="mp-wp-type-opt-label">' + _escM(_t('panel.map.pointTypeNone', 'None')) + '</span>'
       + '</button>';
     var typeCatalog = _pointTypes();
     for (var p = 0; p < typeCatalog.length; p++) {
       var pt = typeCatalog[p];
-      var active = pt.key === cur;
+      var active = pt.key === effectiveCur;
       h += '<button type="button" class="mp-wp-type-opt' + (active ? ' active' : '') + '" data-point-type-key="' + pt.key + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '" title="' + _escM(_t(pt.labelKey, pt.key)) + '">'
         + '<span class="mp-wp-type-opt-ico" aria-hidden="true">' + pt.icon + '</span>'
         + '<span class="mp-wp-type-opt-label">' + _escM(_t(pt.labelKey, pt.key)) + '</span>'
@@ -446,7 +447,6 @@
     sub.className = 'mp-wp-type-submenu';
     sub.innerHTML = '<button type="button" class="mp-wp-ctx-item mp-wp-type-back" data-action="type-back" role="menuitem">'
       + '<span aria-hidden="true">←</span> ' + _escM(_t('panel.map.backToMenu', 'Back to menu')) + '</button>'
-      + '<div class="mp-popover-separator" role="separator"></div>'
       + _buildPointTypePicker(wp);
     popover.appendChild(sub);
     popover._mpMenuKids = menuKids;
@@ -635,7 +635,6 @@
 
       // Types pill + popover (waypoint-type map filter — replaces the old
       // Overpass POI overlays; user request)
-      + '<div class="mp-popover-separator" role="separator"></div>'
       // Activity pill + popover (header toolbar, user request): what the
       // user is doing — the route's persistent identity + pace. Drives the
       // Calculate-time route-profile default (walking-family → on foot,
@@ -668,7 +667,6 @@
       + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span data-cache-hint hidden></span>'
       + '</div>'
-      + '<div class="mp-popover-separator" role="separator"></div>'
       + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
       + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
@@ -678,8 +676,12 @@
       + '</div>' // .mp-header-toolbar
       + '</div>'; // .mp-header
 
-    // Body (map + sidebar)
+    // Body (map column + sidebar)
     h += '<div class="mp-body">'
+
+      // Map column — flex-direction: column so the map fills the top and
+      // the details panel hugs the bottom of the map area.
+      + '<div class="mp-map-col">'
 
       // Map area
       // The accessible name tracks the mode: a read-only drill-in and an
@@ -691,6 +693,30 @@
       + '<div class="mp-map-lifecycle" data-map-lifecycle role="status" aria-live="polite">' + _t('panel.map.mapPreparing', 'Preparing map…') + '</div>'
       + '<div class="mp-map-connectivity" data-map-connectivity role="status" aria-live="polite" hidden></div>'
       + '</div>'
+
+      // Details panel — at the bottom of the map area (inside .mp-map-col)
+      + '<div class="mp-details collapsed" id="mp-details">'
+      + '<div class="mp-details-header" id="mp-details-header">'
+      + '<div class="mp-details-header-label">'
+      + '<button type="button" class="mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="' + _escM(_t('panel.savedRoutes.toggleDetails', 'Toggle route details')) + '" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
+      + '<h4 data-i18n="panel.map.details">Details</h4>'
+      + '</div>'
+      + '</div>'
+      + '<div class="mp-details-body" id="mp-details-body">'
+      + '<div class="mp-route-head" id="mp-route-head">'
+      + '<label class="mp-field-label" for="mp-route-title-input" data-i18n="panel.map.titleLabel">Title</label>'
+      + '<input type="text" class="mp-route-title-input" id="mp-route-title-input" maxlength="80" placeholder="' + _escM(_t('panel.map.routeTitlePlaceholder', 'Route title…')) + '" aria-label="' + _escM(_t('panel.map.routeTitlePlaceholder', 'Route title…')) + '" value="' + _escM(_routeTitle || _editRouteName || _geocodedName || _routeDefaultTitle()) + '">'
+      + '</div>'
+      + '<div class="mp-preview-stats">'
+      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">📏</span> <span data-i18n="panel.map.distance">Distance</span></div><div class="mp-stat-val accent" id="mp-preview-dist">--</div></div>'
+      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">⏱️</span> <span data-i18n="panel.map.duration">Duration</span> <span class="mp-stat-est">(' + _t('panel.map.estimated', 'est.') + ')</span></div><div class="mp-stat-val" id="mp-preview-dur">-- hrs</div></div>'
+      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">⛰️</span> <span data-i18n="panel.map.ascent">Ascent</span></div><div class="mp-stat-val green" id="mp-preview-elev">+-- m</div></div>'
+      + '</div>'
+      + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
+      + '<div class="mp-elevation-empty" id="mp-elevation-empty"><span class="mp-elevation-empty-ico" aria-hidden="true">⛰️</span><span data-i18n="panel.map.elevationEmpty">Add waypoints with elevation to see the profile</span></div>'
+      + '</div>'
+      + '</div>'
+      + '</div>' // .mp-map-col
 
       // Sidebar
       + '<div class="mp-sidebar" id="mp-sidebar">'
@@ -715,22 +741,6 @@
       + '<div class="mp-section-title mp-section-title--actions" data-i18n="panel.map.actions">Actions</div>'
        + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
       + '<button type="button" class="ul-cta ul-cta--primary" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
-      // Route-profile chooser (user request): the transport mode only matters
-      // when calculating — a compact pill next to Calculate lets the user pick
-      // the route algorithm (on foot / cycle / car / bus), pre-selected to the
-      // activity's default. Car + bus are transport-only and live here alone.
-      + '<div class="pp-relative" id="mp-calc-profile-wrap">'
-      + '<button type="button" class="mp-pill mp-calc-profile-pill" id="mp-calc-profile-btn" aria-haspopup="true" aria-expanded="false">'
-      + '<span aria-hidden="true">🚶</span> <span id="mp-calc-profile-label">' + TRANSPORT_LABELS.walk + '</span> ▾'
-      + '</button>'
-      + '<div class="mp-transport-popover right" id="mp-calc-profile-popover" role="menu" hidden>'
-      + '<div class="mp-transport-popover-label" data-i18n="panel.map.routeByLabel">Route by</div>'
-      + '<div class="mp-transport-item" data-transport="walk" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚶</span> <span data-i18n="panel.map.transportWalk">Walk</span><span class="mp-transport-default">Default</span></div>'
-      + '<div class="mp-transport-item" data-transport="cycle" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚴</span> <span data-i18n="panel.map.transportCycle">Cycle</span></div>'
-      + '<div class="mp-transport-item" data-transport="car" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚗</span> <span data-i18n="panel.map.transportCar">Car</span></div>'
-      + '<div class="mp-transport-item" data-transport="bus" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚌</span> <span data-i18n="panel.map.transportBus">Bus</span></div>'
-      + '</div>'
-      + '</div>'
        // Unified demo badge (2026-08): canonical widget-style markup —
        // .plugin-demo-badge + ⚠️ "Demo data" + role=button + keyboard +
        // data-gp-action (replaces the old 🎭 "Demo" mp-demo-badge chip).
@@ -741,18 +751,6 @@
 
       // Route-dependent section (shown only after a route is calculated)
       + '<div id="mp-route-dependent" style="display:none;">'
-
-      // Route Stats
-      + '<div>'
-      + '<div class="mp-section-title"><span data-i18n="panel.map.routeStats">Route Statistics</span><span class="mp-transport-badge" id="mp-transport-badge" style="display:none;"></span></div>'
-      + '<div class="mp-stats">'
-      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">📏</span> <span data-i18n="panel.map.distance">Distance</span></div><div class="mp-stat-val" id="mp-stat-dist">--</div></div>'
-      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">⛰️</span> <span data-i18n="panel.map.ascent">Ascent</span></div><div class="mp-stat-val accent" id="mp-stat-elev">+-- m</div></div>'
-      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">⏱️</span> <span data-i18n="panel.map.duration">Duration</span></div><div class="mp-stat-val" id="mp-stat-dur">-- hrs</div></div>'
-      + '</div></div>'
-
-      // Export Route button (inside route-dependent section)
-      + '<button type="button" class="mp-export-route-btn" id="mp-export-route-btn" data-i18n="panel.map.exportRoute">📤 Export Route</button>'
 
       // Route Details — turn-by-turn steps from ORS, hidden until route is calculated
       + '<div class="mp-route-details collapsed" id="mp-route-details" style="display:none;">'
@@ -781,40 +779,6 @@
       + '</div>' // .mp-sidebar
 
       + '</div>'; // .mp-body
-
-    // Elevation profile — ALWAYS visible in full view (user request): a
-    // collapsed header bar hugs the bottom of the map, and expands to the
-    // real elevation plot when waypoints/geometry carry per-point elevation.
-    // While no real elevation is available the expanded chart shows an honest
-    // empty-state (never a fabricated placeholder line).
-    // Details — the route's own panel at the bottom of the map: editable
-    // title + activity picker, the live preview stats, and the elevation
-    // profile, grouped in one collapsible section (user request). The sidebar
-    // top stays clean (search / waypoints / actions); the route metadata lives
-    // here. Collapsed by default shows just the Details bar; expanding reveals
-    // the whole group.
-    h += '<div class="mp-details collapsed" id="mp-details">'
-      + '<div class="mp-details-header" id="mp-details-header">'
-      + '<div class="mp-details-header-label">'
-      + '<button type="button" class="mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="' + _escM(_t('panel.savedRoutes.toggleDetails', 'Toggle route details')) + '" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
-      + '<h4 data-i18n="panel.map.details">Details</h4>'
-      + '</div>'
-      + '</div>'
-      + '<div class="mp-details-body" id="mp-details-body">'
-      + '<div class="mp-route-head" id="mp-route-head">'
-      + '<label class="mp-field-label" for="mp-route-title-input" data-i18n="panel.map.titleLabel">Title</label>'
-      + '<input type="text" class="mp-route-title-input" id="mp-route-title-input" maxlength="80" placeholder="' + _escM(_t('panel.map.routeTitlePlaceholder', 'Route title…')) + '" aria-label="' + _escM(_t('panel.map.routeTitlePlaceholder', 'Route title…')) + '" value="' + _escM(_routeTitle || _editRouteName || _geocodedName || _routeDefaultTitle()) + '">'
-      + '</div>'
-      + '<div class="mp-preview-stats">'
-      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">📏</span> <span data-i18n="panel.map.distance">Distance</span></div><div class="mp-stat-val accent" id="mp-preview-dist">--</div></div>'
-      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">⏱️</span> <span data-i18n="panel.map.duration">Duration</span> <span class="mp-stat-est">(' + _t('panel.map.estimated', 'est.') + ')</span></div><div class="mp-stat-val" id="mp-preview-dur">-- hrs</div></div>'
-      + '<div class="mp-stat"><div class="mp-stat-label"><span class="mp-stat-ico" aria-hidden="true">⛰️</span> <span data-i18n="panel.map.ascent">Ascent</span></div><div class="mp-stat-val green" id="mp-preview-elev">+-- m</div></div>'
-      + '</div>'
-      + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
-      + '<div class="mp-elevation-empty" id="mp-elevation-empty"><span class="mp-elevation-empty-ico" aria-hidden="true">⛰️</span><span data-i18n="panel.map.elevationEmpty">Add waypoints with elevation to see the profile</span></div>'
-      + '</div>'
-      + '</div>'
-      + '</div>';
 
     h += '</div>'; // .mp-body-root flex wrapper
     return h;
@@ -881,12 +845,9 @@
         + '<button type="button" class="mp-wp-ctx-btn" aria-label="' + _escM(_t('panel.map.wpActions', 'Waypoint actions')) + '" aria-expanded="false" title="' + _escM(_t('panel.map.actions', 'Actions')) + '">⋮</button>'
         + '<div class="mp-wp-ctx-popover hidden" role="menu">'
         + '<button type="button" class="mp-wp-ctx-item" data-action="set-type" role="menuitem"><span aria-hidden="true">🏷️</span> ' + _escM(_t('panel.map.setType', 'Set type')) + '</button>'
-        + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="copy-coords" role="menuitem"><span aria-hidden="true">📋</span> Copy Coordinates</button>'
-        + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="google-maps" role="menuitem"><span aria-hidden="true">🌍</span> Google Maps</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🌍</span> OpenStreetMap</button>'
-        + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
         + '</div></div>'
         + '</div>';
@@ -2683,7 +2644,8 @@
           _panelState.waypoints.push({
             lat: _pendingWaypoint.lat, lon: _pendingWaypoint.lon,
             name: _geocodedName || ('Waypoint ' + (n + 1)),
-            type: type
+            type: type,
+            pointType: 'location'
           });
           _clearPendingWaypoint();
           _renderWaypointList();
@@ -2717,28 +2679,11 @@
     if (calcBtn) {
       calcBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        _attemptCalculate(e, _currentTransport());
+        _showTransportDialog(slotEl);
       });
     }
 
-    // Route-profile chooser (calc time, user request): pick the route
-    // algorithm (on foot / cycle / car / bus). The profile pill sits next to
-    // Calculate; its default tracks the header Activity (walking-family → on
-    // foot, cycling → cycle). Selecting a mode runs the calc immediately.
-    _bindPopover(slotEl, 'mp-calc-profile-wrap', 'mp-calc-profile-btn', 'mp-calc-profile-popover', null);
-    _updateCalcProfilePill(slotEl);
-    var cpiItems = (_headerRoot() || slotEl).querySelectorAll('#mp-calc-profile-popover .mp-transport-item');
-    for (var cpi = 0; cpi < cpiItems.length; cpi++) {
-      (function (el) {
-        el.addEventListener('click', function () {
-          var mode = el.getAttribute('data-transport') || 'walk';
-          _selectCalcProfile(slotEl, mode);
-        });
-        el.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
-        });
-      })(cpiItems[cpi]);
-    }
+    // Route-profile chooser — removed (transport dialog shown from calc button).
 
     // Editable route title (sidebar head) — commit on Enter/blur, re-render
     // refresh not needed since the value lives in the input/state.
@@ -3048,6 +2993,51 @@
     if (res && res.layer) _fallbackRouteLine = res.layer;
   }
 
+  // Transport selection dialog — shown when the user clicks "Calculate Route".
+  // Creates an inline overlay with transport options. Selecting one runs the
+  // route calculation immediately.
+  function _showTransportDialog(slotEl) {
+    if (_panelState.waypoints.length < 2) {
+      _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to calculate a route'), 'warn');
+      return;
+    }
+    var cur = _currentTransport();
+    var modes = ['walk', 'cycle', 'car', 'bus'];
+    var h = '<div class="mp-transport-dialog-overlay" role="dialog" aria-label="' + _escM(_t('panel.map.chooseTransport', 'Choose transport')) + '">'
+      + '<div class="mp-transport-dialog">'
+      + '<div class="mp-transport-dialog-title">' + _escM(_t('panel.map.routeByLabel', 'Route by')) + '</div>'
+      + '<div class="mp-transport-dialog-options">';
+    for (var i = 0; i < modes.length; i++) {
+      var m = modes[i];
+      var isCur = m === cur;
+      h += '<button type="button" class="mp-transport-dialog-opt' + (isCur ? ' active' : '') + '" data-transport="' + m + '">'
+        + '<span class="mp-transport-dialog-ico" aria-hidden="true">' + (TRANSPORT_ICONS[m] || '🚶') + '</span>'
+        + '<span class="mp-transport-dialog-label">' + _escM(TRANSPORT_LABELS[m] || m) + '</span>'
+        + '</button>';
+    }
+    h += '</div>'
+      + '<button type="button" class="mp-transport-dialog-cancel">' + _escM(_t('common.cancel', 'Cancel')) + '</button>'
+      + '</div></div>';
+    var host = slotEl || document.body;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = h;
+    var overlay = wrap.firstChild;
+    host.appendChild(overlay);
+    function _close() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
+    overlay.querySelector('.mp-transport-dialog-cancel').addEventListener('click', _close);
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) _close(); });
+    var optBtns = overlay.querySelectorAll('.mp-transport-dialog-opt');
+    for (var j = 0; j < optBtns.length; j++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var mode = btn.getAttribute('data-transport') || 'walk';
+          _close();
+          _calculateRoute(mode);
+        });
+      })(optBtns[j]);
+    }
+  }
+
   // Shared calculate entry: waypoint-count + coordinate-cap + ORS-key checks,
   // then run the route with the given (or current) transport profile. Used by
   // the primary Calculate button AND the calc-time profile chooser (pick a
@@ -3138,6 +3128,16 @@
         _pushElevationData(feat);
         _routeFeature = feat;
         _renderRouteDetails();
+        // Expand the Details panel so the user sees route metadata + elevation
+        // immediately after calculation.
+        if (_slotEl) {
+          var detailsEl = _slotEl.querySelector('#mp-details');
+          if (detailsEl && detailsEl.classList.contains('collapsed')) {
+            detailsEl.classList.remove('collapsed');
+            var dBtn = _slotEl.querySelector('#mp-details-collapse-btn');
+            if (dBtn) dBtn.setAttribute('aria-expanded', 'true');
+          }
+        }
         if (!opts.quiet) _toast(_t('panel.map.routeReady', 'Route ready!'), 'success');
       }).catch(function (error) {
         if (!guard.isCurrent(guardId)) return;  // stale failure — ignore
@@ -4283,7 +4283,8 @@
       _panelState.waypoints.push({
         lat: lat, lon: lon,
         name: wpName,
-        type: type
+        type: type,
+        pointType: 'location'
       });
       if (_slotEl) {
         _renderWaypointList();
@@ -4357,7 +4358,7 @@
       var type = n === 0 ? 'origin' : 'waypt';  // never steals origin/dest from existing elements
       var autoName = /^Waypoint \d+$/i.test(String(name || ''));
       var wpName = autoName ? ('Waypoint ' + (n + 1)) : (name || _geocodedName || ('Waypoint ' + (n + 1)));
-      _panelState.waypoints.splice(at, 0, { lat: lat, lon: lon, name: wpName, type: type });
+      _panelState.waypoints.splice(at, 0, { lat: lat, lon: lon, name: wpName, type: type, pointType: 'location' });
       if (_slotEl) {
         _renderWaypointList();
         _updateStats();

@@ -1233,23 +1233,11 @@ async function runTests() {
     'the header activity picker routes through _bindPopover (resolves the relocated header root, no dead pill)');
   t.assert(/var headRoot = _headerRoot\(\) \|\| slotEl;[\s\S]*?var actItems = headRoot\.querySelectorAll\('#mp-activity-popover/.test(mpSrc),
     'the activity item handlers re-query the picker against the current header root (live after relocation)');
-  // Calc-time route-profile chooser (system redesign): Transport is no longer
-  // a header pill — a compact "Route by" pill next to Calculate lets the user
-  // pick the route algorithm, pre-set to the activity default.
-  t.assert(/id="mp-calc-profile-wrap"/.test(mpSrc)
-    && /id="mp-calc-profile-btn"/.test(mpSrc)
-    && /id="mp-calc-profile-label"/.test(mpSrc)
-    && /id="mp-calc-profile-popover"/.test(mpSrc),
-    'a calc-time route-profile chooser sits next to Calculate (pick the route algorithm)');
-  t.assert(/function _activityDefaultTransport/.test(mpSrc)
-    && /_currentTransport\(\)/.test(mpSrc),
-    'the profile default derives from the activity (walking-family → on foot, cycling → cycle)');
-  t.assert(/function _selectCalcProfile\(slotEl, mode\)[\s\S]*?_attemptCalculate\(null, mode\);/.test(mpSrc)
-    && /function _updateCalcProfilePill/.test(mpSrc),
-    'selecting a profile persists it and runs the route with the new mode');
-  t.assert(!/id="mp-transport-pill"/.test(mpSrc)
-    && !/function _updateTransportPill/.test(mpSrc),
-    'the header Transport pill is gone (route algorithm now lives at Calculate time)');
+  // Transport dialog: the Calculate Route button now opens a transport
+  // selection dialog instead of a standalone profile pill.
+  t.assert(/function _showTransportDialog/.test(mpSrc)
+    && /mp-transport-dialog-overlay/.test(mpSrc),
+    'the Calculate Route button opens a transport selection dialog');
   t.assert(/_routeTitle && _routeTitle\.trim\(\)[\s\S]{0,120}?\.trim\(\)/.test(mpSrc),
     'persist lets the editable title win over the derived name');
   // CSS for the title input + activity pill.
@@ -1291,13 +1279,12 @@ async function runTests() {
     'MapPanel consumes the shared catalog (no second copy to drift)');
   t.assert(/data-action="set-type"/.test(mpTypeSrc) && /panel\.map\.setType/.test(mpTypeSrc),
     'context menu includes a "Set type" action');
-  // Context-menu options are grouped with separators (user request):
-  // Copy / Explore / Conditions / Waypoint (set-type) / Danger (delete).
+  // Context-menu options are no longer grouped with separators (cleaned up).
   var ctxStart = mpTypeSrc.indexOf('<div class="mp-wp-ctx-popover');
   var ctxEnd = mpTypeSrc.indexOf("</div></div>'\n", ctxStart);
   var ctxMenuHtml = mpTypeSrc.slice(ctxStart, (ctxEnd > ctxStart ? ctxEnd : ctxStart + 1200));
-  t.assert((ctxMenuHtml.match(/class="mp-popover-separator"/g) || []).length >= 3,
-    'waypoint context-menu groups every option cluster with a separator');
+  t.assert((ctxMenuHtml.match(/class="mp-popover-separator"/g) || []).length === 0,
+    'waypoint context-menu no longer has separator divs');
   t.assert(ctxMenuHtml.indexOf('data-action="set-type"') < ctxMenuHtml.indexOf('copy-coords')
     && ctxMenuHtml.indexOf('openstreetmap') > ctxMenuHtml.indexOf('google-maps')
     && ctxMenuHtml.indexOf('google-maps') > ctxMenuHtml.indexOf('copy-coords')
@@ -1381,11 +1368,11 @@ async function runTests() {
   const elevCssSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/\.mp-elevation-empty\s*\{[^}]*justify-content: center/.test(elevCssSrc),
     'CSS defines the elevation empty-state style');
-  // Details header bar: centered (user request) with a VISIBLE down chevron
+  // Details header bar: space-between (title left, chevron right) with a VISIBLE down chevron
   // that flips up when expanded — not the old transparent grip strip
   // (color:transparent / font-size:0 must be gone).
-  t.assert(/\.mp-details-header \{[^}]*justify-content: center/.test(elevCssSrc),
-    'Details header is justified center');
+  t.assert(/\.mp-details-header \{[^}]*justify-content: space-between/.test(elevCssSrc),
+    'Details header is justified space-between');
   t.assert(/\.mp-details-header h4 \{[^}]*white-space: nowrap/.test(elevCssSrc),
     'Details heading stays on one line (nowrap)');
   t.assert(/\.mp-details-collapse-btn \{[^}]*color: var\(--text-secondary/.test(elevCssSrc)
@@ -1662,8 +1649,8 @@ async function runTests() {
     'the shared router error copy ships in EN + ES');
   t.assert(/demoBadge\.addEventListener\('click', _openOrsDemoDialog\);\s*demoBadge\.addEventListener\('keydown'/.test(mpBootSrc),
     'the demo badge binds the shared dialog handler (click + keyboard)');
-  t.assert(/calcBtn\.addEventListener\('click', function \(e\) \{[\s\S]*?_attemptCalculate\(e, _currentTransport\(\)\);/.test(mpBootSrc),
-    'the Calculate Route button routes through the shared _attemptCalculate guard');
+  t.assert(/calcBtn\.addEventListener\('click', function \(e\) \{[\s\S]*?_showTransportDialog\(slotEl\);/.test(mpBootSrc),
+    'the Calculate Route button opens the transport dialog');
   t.assert(!/if \(!hasOrsKey\) \{[\s\S]*?globalOpenPreferencesModal\('apikeys'\);\s*return;/.test(mpBootSrc),
     'the Calculate Route button no longer jumps straight to the preferences modal');
 
@@ -1726,11 +1713,11 @@ async function runTests() {
   // yet) they must show the route's REAL stored stats — not a straight-line
   // estimate (which previously inflated ascent to ~2,073 m and rounded the
   // distance to whole km) — so both surfaces agree.
-  t.assert((mpBootSrc.match(/mp-stat-ico/g) || []).length >= 6
+  t.assert((mpBootSrc.match(/mp-stat-ico/g) || []).length >= 3
     && /aria-hidden="true">📏<\/span>/.test(mpBootSrc)
     && /aria-hidden="true">⏱️<\/span>/.test(mpBootSrc)
     && /aria-hidden="true">⛰️<\/span>/.test(mpBootSrc),
-    'the route stats expose the SavedRoutes-style 📏 / ⏱️ / ⛰️ icons');
+    'the route stats expose the SavedRoutes-style 📏 / ⏱️ / ⛰️ icons (in mp-details)');
   t.assert(/function _savedRouteStats\(\)/.test(mpBootSrc)
     && /window\.SavedRoutesPanel\.getRoutes/.test(mpBootSrc)
     && /String\(_editRouteId\)/.test(mpBootSrc),
