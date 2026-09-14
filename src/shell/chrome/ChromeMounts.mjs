@@ -937,9 +937,7 @@ if (typeof window !== 'undefined') {
       '</div>' +
       '<div class="setup-banner-actions">' +
       '<button type="button" class="setup-banner-btn"><span aria-hidden="true">' + window.UL_ICONS.pin + '</span>Set Location</button>' +
-      // TODO(i18n): route dismiss aria-labels through t() with new i18nDict keys
-      // (matches the existing hardcoded-English pattern in this function).
-      '<button type="button" class="setup-banner-dismiss" aria-label="Dismiss location reminder"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
+      '<button type="button" class="setup-banner-dismiss" aria-label="' + (typeof window.globalT === 'function' ? window.globalT('setup.banner.dismiss.location') : 'Dismiss location reminder') + '"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -969,7 +967,7 @@ if (typeof window !== 'undefined') {
       '<div class="setup-banner-sub">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
       '<div class="setup-banner-actions">' +
       '<button type="button" class="setup-banner-btn"><span aria-hidden="true">' + window.UL_ICONS.key + '</span>Add API key</button>' +
-      '<button type="button" class="setup-banner-dismiss" aria-label="Dismiss API key reminder"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
+      '<button type="button" class="setup-banner-dismiss" aria-label="' + (typeof window.globalT === 'function' ? window.globalT('setup.banner.dismiss.apikey') : 'Dismiss API key reminder') + '"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
