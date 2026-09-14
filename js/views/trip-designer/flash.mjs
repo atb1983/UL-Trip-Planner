@@ -219,9 +219,30 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   if (!canvasEl) return;
   var state = tdGetState();
   var distPill = canvasEl.querySelector('#td-distance-pill-val');
-  if (distPill) {
-    distPill.textContent = (typeof state.distance === 'number' && state.distance > 0)
-      ? state.distance + ' km' : 'No distance set';
+  if (!distPill) return;
+  if (typeof state.distance === 'number' && state.distance > 0) {
+    distPill.textContent = state.distance + ' km';
+    return;
+  }
+  // Manual trip: state.distance is 0 (only set by presets/apply). Fall back
+  // to Haversine from the origin→destination chain so the pill always shows
+  // a distance when the coordinates are available.
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  var pts = [];
+  if (RU && typeof RU.orderedTripPoints === 'function') {
+    try { pts = RU.orderedTripPoints(state) || []; } catch (_) { pts = []; }
+  }
+  pts = pts.filter(function (p) {
+    return p && typeof p.lat === 'number' && typeof p.lon === 'number';
+  });
+  if (pts.length >= 2 && RU && typeof RU.haversineKm === 'function') {
+    var totalKm = 0;
+    for (var i = 1; i < pts.length; i++) {
+      totalKm += RU.haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+    }
+    distPill.textContent = totalKm.toFixed(1) + ' km';
+  } else {
+    distPill.textContent = 'No distance set';
   }
 };
 

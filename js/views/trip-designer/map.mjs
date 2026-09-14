@@ -154,7 +154,8 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
       '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
       '<span class="td-route-row-stat">' + stops + ' ' + tdResolveBadgeText('designer.routePicker.stops', 'stops') + '</span>' +
       // Cache badge (offline-map §10.1): hydrated from the REAL SW tile
-      // cache via isRouteCached (never metadata) by tdRefreshRouteCacheBadges.
+      // cache (never metadata) by tdRefreshRouteCacheBadges, which delegates to
+      // the shared reader window.OfflineMapAction.hydrateBadges.
       '<span class="td-route-row-cache-badge" data-td-cache-route="' + escId + '" hidden title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.cacheAvailable', 'Available offline')) + '"></span>' +
     '</div>' +
     tdBuildRouteSparkline(route) +
@@ -474,36 +475,42 @@ globalThis.tdCacheReadinessReset = function tdCacheReadinessReset() {
 
 // Hydrate every [data-td-cache-route] badge from the REAL SW tile cache
 // (💾 cached / ⚠️ partial / hidden missing) — never from persisted metadata
-// (offline-map §0.5). Async + idempotent; safe to call after any render.
+// (offline-map §0.5) — through the SHARED coverage reader
+// (window.OfflineMapAction.hydrateBadges), the same read the Saved Routes rows
+// use, so "cached" means one thing app-wide and the same route is read once.
+// A route with no download marker (mapCachedAt) keeps its badge hidden: the SW
+// tile cache also holds tiles from ordinary browsing, so coverage alone must
+// not claim an offline copy. Async + idempotent; safe after any render.
 globalThis.tdRefreshRouteCacheBadges = function tdRefreshRouteCacheBadges(canvasEl) {
-  if (!canvasEl || typeof window === 'undefined' || !window.mapLeaflet
-    || typeof window.mapLeaflet.isRouteCached !== 'function') return;
-  var badges = canvasEl.querySelectorAll('[data-td-cache-route]');
-  if (!badges.length) return;
+  if (!canvasEl || typeof window === 'undefined' || !window.OfflineMapAction
+    || typeof window.OfflineMapAction.hydrateBadges !== 'function') return;
+  var byId = {};
   var routes = tdReadSavedRoutes();
-  for (var b = 0; b < badges.length; b++) {
-    (function (badge) {
-      var id = badge.getAttribute('data-td-cache-route');
-      var route = null;
-      for (var r = 0; r < routes.length; r++) if (String(routes[r].id) === id) { route = routes[r]; break; }
-      if (!route) { badge.hidden = true; return; }
-      window.mapLeaflet.isRouteCached(route).then(function (state) {
-        if (state === 'cached') {
-          badge.hidden = false;
-          badge.textContent = '💾';
-          badge.className = 'td-route-row-cache-badge cached';
-          badge.title = tdResolveBadgeText('designer.routePicker.cacheAvailable', 'Available offline');
-        } else if (state === 'partial') {
-          badge.hidden = false;
-          badge.textContent = '⚠️';
-          badge.className = 'td-route-row-cache-badge partial';
-          badge.title = tdResolveBadgeText('designer.routePicker.cachePartial', 'Partial offline coverage');
-        } else {
-          badge.hidden = true;
-        }
-      }).catch(function () { badge.hidden = true; });
-    })(badges[b]);
+  for (var i = 0; i < routes.length; i++) {
+    if (routes[i] && routes[i].id != null) byId[String(routes[i].id)] = routes[i];
   }
+  return window.OfflineMapAction.hydrateBadges({
+    root: canvasEl,
+    selector: '[data-td-cache-route]',
+    attr: 'data-td-cache-route',
+    baseClass: 'td-route-row-cache-badge',
+    resolveRoute: function (id) { return byId[String(id == null ? '' : id)] || null; },
+    // Read against the tile window the route was actually warmed with (persisted
+    // on the record), so a non-OSM basemap or custom zoom is still detected.
+    optsFor: function (route) {
+      return {
+        tileId: (route && route.mapCacheTileId) || 'osm',
+        minZoom: (route && route.mapCacheZoomMin) || 12,
+        maxZoom: (route && route.mapCacheZoomMax) || 16
+      };
+    },
+    hasDownloadMarker: function (route) { return !!(route && route.mapCachedAt); },
+    t: tdResolveBadgeText,
+    keys: {
+      available: 'designer.routePicker.cacheAvailable',
+      partial: 'designer.routePicker.cachePartial'
+    }
+  });
 };
 
 globalThis.tdMarkRouteSelected = function tdMarkRouteSelected(canvasEl) {
@@ -931,6 +938,64 @@ globalThis.tdCreateNewRoute = function tdCreateNewRoute(canvasEl) {
   }
 };
 
+/* Open the canvas preview in the FULL read-only Map panel — the ONE drill-in
+   both the whole-surface tap and the card's visible ⛶ button run (see the
+   expand affordance in TripMapPreviewCard.mjs). The applied route is read off
+   the canvas at CALL time, so the fallback chain (applied route → the trip's
+   own origin/stops/destination → the live origin-preview coords) stays correct
+   however many refreshes happened since the tap was wired. Returns true when a
+   map was opened. */
+function tdOpenCanvasMapReadOnly(canvasEl) {
+  if (!canvasEl) return false;
+  var mapArea = canvasEl.querySelector('.td-insp-map');
+  var route = canvasEl._tdRoute;
+  if (!window.globalRightInspector
+      || typeof window.globalRightInspector.mountPanel !== 'function') return false;
+  try {
+    if (route) {
+      window.globalRightInspector.mountPanel('map', {
+        routeId: route.id,
+        routeName: route.name || '',
+        waypoints: route.waypoints || [],
+        transportMode: route.transportMode || 'walk',
+        routeFeature: route.routeFeature || null,
+        readOnly: true
+      }, { push: true, fullscreen: true });
+      return true;
+    }
+    // No route applied — open the FULL read-only map at the trip's own
+    // chain (origin → stops → destination) through the SAME shared
+    // resolver the preview card draws with, so the drill-in can never
+    // show a different route than the preview (user request). Falls back
+    // to the live origin/destination preview coords when the chain has no
+    // coordinates yet.
+    var chainWps = [];
+    try {
+      var chainState = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (chainState && typeof window !== 'undefined' && window.RouteUiHelpers
+          && typeof window.RouteUiHelpers.orderedTripPoints === 'function') {
+        chainWps = window.RouteUiHelpers.orderedTripPoints(chainState) || [];
+      }
+    } catch (_) { chainWps = []; }
+    if (chainWps.length >= 2) {
+      window.globalRightInspector.mountPanel('map', {
+        waypoints: chainWps,
+        readOnly: true
+      }, { push: true, fullscreen: true });
+      return true;
+    }
+    var pm = mapArea && mapArea._tdPreviewMap;
+    if (!pm) return false;
+    var previewWaypoints = [{ lat: pm.lat, lon: pm.lon, name: 'Origin' }];
+    if (pm.dest) previewWaypoints.push({ lat: pm.dest[0], lon: pm.dest[1], name: 'Destination' });
+    window.globalRightInspector.mountPanel('map', {
+      waypoints: previewWaypoints,
+      readOnly: true
+    }, { push: true, fullscreen: true });
+    return true;
+  } catch (_) { return false; }
+}
+
 globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
   if (!canvasEl) return;
   var openBtn = canvasEl.querySelector('#td-route-open');
@@ -939,11 +1004,12 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       tdOpenRoutePicker(canvasEl);
     });
   }
-  // Trip Map Preview tap-to-open (user request — no ⛶ button): the whole
-  // preview map opens the applied route in the full MapPanel as a READ-ONLY
-  // drill-in. The route stays uneditable here; editing happens via the route
-  // picker's ✎ which reuses tdOpenRouteInMap. Only acts when the card marks
-  // the map tappable (data-tappable="true" = a coordinate route is applied).
+  // Trip Map Preview open-in-full-map: the whole preview map is tappable AND
+  // the card carries a visible ⛶ button (both run tdOpenCanvasMapReadOnly, so
+  // there is ONE drill-in). The route stays uneditable here; editing happens
+  // via the route picker's ✎ which reuses tdOpenRouteInMap. Only acts when the
+  // card marks the map tappable (data-tappable="true" = a coordinate route is
+  // applied).
   var tdMapArea = canvasEl.querySelector('.td-insp-map');
   // === null (not truthiness): the guard attribute is set to '' on wire,
   // and '' is falsy — a truthiness check would re-wire on every call.
@@ -966,51 +1032,7 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
         if (Math.sqrt(dx * dx + dy * dy) > 6) return; // drag = pan, not a tap
       }
       tdMapDown = null;
-      var route = canvasEl._tdRoute;
-      if (!window.globalRightInspector
-          || typeof window.globalRightInspector.mountPanel !== 'function') return;
-      try {
-        if (route) {
-          window.globalRightInspector.mountPanel('map', {
-            routeId: route.id,
-            routeName: route.name || '',
-            waypoints: route.waypoints || [],
-            transportMode: route.transportMode || 'walk',
-            routeFeature: route.routeFeature || null,
-            readOnly: true
-          }, { push: true, fullscreen: true });
-          return;
-        }
-        // No route applied — open the FULL read-only map at the trip's own
-        // chain (origin → stops → destination) through the SAME shared
-        // resolver the preview card draws with, so the drill-in can never
-        // show a different route than the preview (user request). Falls back
-        // to the live origin/destination preview coords when the chain has no
-        // coordinates yet.
-        var chainWps = [];
-        try {
-          var chainState = (typeof tdGetState === 'function') ? tdGetState() : null;
-          if (chainState && typeof window !== 'undefined' && window.RouteUiHelpers
-              && typeof window.RouteUiHelpers.orderedTripPoints === 'function') {
-            chainWps = window.RouteUiHelpers.orderedTripPoints(chainState) || [];
-          }
-        } catch (_) { chainWps = []; }
-        if (chainWps.length >= 2) {
-          window.globalRightInspector.mountPanel('map', {
-            waypoints: chainWps,
-            readOnly: true
-          }, { push: true, fullscreen: true });
-          return;
-        }
-        var pm = tdMapArea._tdPreviewMap;
-        if (!pm) return;
-        var previewWaypoints = [{ lat: pm.lat, lon: pm.lon, name: 'Origin' }];
-        if (pm.dest) previewWaypoints.push({ lat: pm.dest[0], lon: pm.dest[1], name: 'Destination' });
-        window.globalRightInspector.mountPanel('map', {
-          waypoints: previewWaypoints,
-          readOnly: true
-        }, { push: true, fullscreen: true });
-      } catch (_) {}
+      tdOpenCanvasMapReadOnly(canvasEl);
     };
     tdMapArea.addEventListener('click', tdOpenMapDrillIn);
     tdMapArea.addEventListener('keydown', function (e) {
@@ -1103,7 +1125,10 @@ globalThis.tdRefreshCanvasMapPreview = function tdRefreshCanvasMapPreview(canvas
       getState: function () { return (typeof tdGetState === 'function') ? tdGetState() : state; },
       getRoute: function () { return canvasEl._tdRoute || null; },
       onCalculated: function (route) { tdApplyCalculatedRoute(canvasEl, route); },
-      onSave: function (route) { tdSaveCalculatedRoute(canvasEl, route); }
+      onSave: function (route) { tdSaveCalculatedRoute(canvasEl, route); },
+      // The card's visible ⛶ button: the same drill-in as the surface tap, so
+      // the affordance and the implicit gesture can never diverge.
+      onExpand: function () { tdOpenCanvasMapReadOnly(canvasEl); }
     });
   } catch (_) { /* best-effort — never break the form refresh */ }
 };
@@ -1265,6 +1290,30 @@ globalThis.tdTryInitLeafletMap = function tdTryInitLeafletMap(rootEl, state) {
     // First init — clear the decorative overlay content and create the map.
     // If a loaded-route host map is attached to a child, tear it down
     // cleanly first so the wipe doesn't orphan a live Leaflet instance.
+    //
+    // Guard: when the trip has 2+ chain points (origin + destination or
+    // stops), initRouteMap → renderMiniRouteMap will own the map on the
+    // canonical host. tdTryInitLeafletMap must NOT destroy that host or
+    // create its own container-level map — the two maps would fight over
+    // the same .td-insp-map container, and the deferred ensureLeaflet
+    // callback can re-enter after renderMiniRouteMap already set up the
+    // host, destroying it with innerHTML="". Yield entirely when a chain
+    // route exists so the canonical path is the sole owner.
+    var _chainPts = [];
+    var _RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    if (_RU && typeof _RU.orderedTripPoints === 'function') {
+      try { _chainPts = _RU.orderedTripPoints(state) || []; } catch (_) { _chainPts = []; }
+    }
+    _chainPts = _chainPts.filter(function (p) {
+      return p && typeof p.lat === 'number' && typeof p.lon === 'number';
+    });
+    if (_chainPts.length >= 2) {
+      // A chain route exists — let initRouteMap render it. The host may
+      // already be live from a prior initRouteMap call, or will be
+      // created by the upcoming tdRefreshCanvasMapPreview → initRouteMap.
+      tdMarkPreviewTappable(mapContainer, lat, lon, _resolveDestCoords(state));
+      return;
+    }
     var _routeHost = mapContainer.querySelector('#td-canvas-leaflet-host');
     if (_routeHost && _routeHost._tdLeafletMap) {
       try { _routeHost._tdLeafletMap.remove(); } catch (_) {}
