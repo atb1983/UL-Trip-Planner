@@ -39,6 +39,7 @@ const userSchema = new mongoose.Schema({
   passwordResetExpires: { type: Date, select: false },
   preferences: { type: mongoose.Schema.Types.Mixed, default: {} },
   isDeveloper: { type: Boolean, default: false },
+  recentLocations: { type: [{ name: String, lat: Number, lon: Number }], default: [], select: false },
   // Secret provider credentials are excluded from normal User queries.
   // Any server-side provider path must explicitly opt in with .select('+apiKeys').
   apiKeys: { type: apiKeysSchema, select: false }

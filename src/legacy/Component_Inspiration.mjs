@@ -88,12 +88,9 @@ async function getFavoritePlaces() {
  * Falls back to an empty array if no recent list has been recorded.
  */
 const SessionService = {
-  // TODO Phase 6: server.js's /api/rpc dispatcher should populate
-  // `globalThis.recentLocations` from `req.session.recentLocations`
-  // (or similar) before each call, so this stops being a no-op that
-  // always returns []. Until then the recents tier is intentionally
-  // empty and the inspiration card falls through to the hard-coded
-  // fallback list.
+  // Phase 6: server.js's /api/rpc dispatcher populates
+  // `globalThis.recentLocations` from the user's stored recent locations
+  // before each call. Falls back to an empty array if no list exists.
   getRecentLocations() {
     return Array.isArray(globalThis.recentLocations) ? globalThis.recentLocations.slice() : [];
   }

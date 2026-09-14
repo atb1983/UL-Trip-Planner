@@ -2715,6 +2715,18 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
   try {
     return await runWithUser(currentUser, async () => {
 
+    // Populate globalThis.recentLocations for Component_Inspiration (Phase 6).
+    // The legacy template renderer reads this before each RPC call so the
+    // inspiration card can use real recent locations instead of an empty array.
+    try {
+      const rpcUser = await User.findById(userId).select('+recentLocations');
+      globalThis.recentLocations = (rpcUser && Array.isArray(rpcUser.recentLocations))
+        ? rpcUser.recentLocations.filter(loc => loc && loc.name)
+        : [];
+    } catch (_) {
+      globalThis.recentLocations = [];
+    }
+
     // 1. Allowlist lookup ──────────────────────────────────────────────
     const schema = rpcSchemas[method];
     if (!schema) {

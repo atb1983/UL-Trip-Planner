@@ -12,6 +12,9 @@ async function run() {
           if (name === 'trip_logs') return 3;
           return 0;
         },
+        async updateOne(filter, update) {
+          return { modifiedCount: 1 };
+        },
       };
     },
   };
@@ -25,8 +28,9 @@ async function run() {
     getGearRepo: () => gearRepo,
   });
 
-  assert.deepEqual([...USER_METHODS], ['getUserProfileStats']);
+  assert.deepEqual([...USER_METHODS], ['getUserProfileStats', 'syncRecentLocations']);
   assert.equal(userHandler.canHandle('getUserProfileStats'), true);
+  assert.equal(userHandler.canHandle('syncRecentLocations'), true);
   assert.equal(userHandler.canHandle('nope'), false);
 
   const stats = await userHandler.execute('getUserProfileStats', [], 'user-a');
@@ -60,6 +64,15 @@ async function run() {
 
   await assert.rejects(() => userHandler.execute('nope', [], 'user-a'), /Unsupported user RPC method/);
   assert.throws(() => createUserHandler({}), /requires getDb/);
+
+  // syncRecentLocations — persists user's recent locations
+  const syncResult = await userHandler.execute('syncRecentLocations', [[{ name: 'Madrid', lat: 40.4, lon: -3.7 }]], 'user-a');
+  assert.equal(syncResult.success, true, 'syncRecentLocations returns success');
+  assert.equal(syncResult.count, 1, 'syncRecentLocations counts synced locations');
+
+  // syncRecentLocations — unauthenticated
+  const anonSync = await anonHandler.execute('syncRecentLocations', [[{ name: 'Madrid', lat: 40.4, lon: -3.7 }]], 'user-a');
+  assert.equal(anonSync.success, false, 'syncRecentLocations fails for unauthenticated user');
 
   console.log('user.tests.js: all assertions passed');
 }

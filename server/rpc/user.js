@@ -21,6 +21,7 @@
 
 const USER_METHODS = new Set([
   'getUserProfileStats',
+  'syncRecentLocations',
 ]);
 
 function createUserHandler({ getDb, getCurrentUser, getFavoritesRepo, getGearRepo, logger = console }) {
@@ -70,6 +71,30 @@ function createUserHandler({ getDb, getCurrentUser, getFavoritesRepo, getGearRep
         } catch (e) {
           logger.warn('[user] getUserProfileStats error:', e && e.message);
           return { ...ZERO_STATS };
+        }
+      }
+
+      if (method === 'syncRecentLocations') {
+        try {
+          const currentUser = getCurrentUser();
+          const userId = currentUser ? (currentUser.id || currentUser._id) : null;
+          if (!userId) return { success: false, error: 'Not authenticated' };
+          const db = getDb();
+          if (!db) return { success: false, error: 'Database unavailable' };
+          const locations = Array.isArray(_args[0]) ? _args[0] : [];
+          const capped = locations.slice(0, 8).map(loc => ({
+            name: String(loc.name || '').trim(),
+            lat: typeof loc.lat === 'number' ? loc.lat : null,
+            lon: typeof loc.lon === 'number' ? loc.lon : null,
+          })).filter(loc => loc.name);
+          await db.collection('users').updateOne(
+            { _id: userId },
+            { $set: { recentLocations: capped } }
+          );
+          return { success: true, count: capped.length };
+        } catch (e) {
+          logger.warn('[user] syncRecentLocations error:', e && e.message);
+          return { success: false, error: e.message };
         }
       }
 
