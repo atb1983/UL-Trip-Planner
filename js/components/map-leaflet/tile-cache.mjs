@@ -1,0 +1,543 @@
+/**
+ * tile-cache.mjs — mapLeaflet.js:1356-1821 + mapLeaflet.js:1852-1886
+ * ===========
+ *
+ * Seam extracted from the shared map module; see the module body for the
+ * original per-function documentation.
+ *
+ * Include contract:
+ *   - Real ESM, imported by js/components/map-leaflet/index.mjs, which the
+ *     shell's module block imports as '/js/components/map-leaflet/index.mjs'.
+ *   - The classic host (src/components/mapLeaflet.js) runs FIRST and creates
+ *     window.mapLeaflet; this module EXTENDS that object, never replaces it,
+ *     so the public surface stays exactly what it was.
+ *   - Load order matters: the host's inline <script> precedes the module block.
+ *
+ * Extracted verbatim from src/components/mapLeaflet.js (god-file split —
+ * ai-validate MAX_FILE_LENGTH). Bodies are moved unchanged so the split stays
+ * reviewable; only the module wrapper is new.
+ */
+
+import { mapSurface, provide } from './surface.mjs';
+
+/* The classic host owns the surface object; this module only extends it
+   (see surface.mjs for the missing-surface + non-clobber rules). */
+const surface = mapSurface();
+
+// ─── Public API ───────────────────────────────────────────────────────
+// ═══ Offline tile warming & coverage (offline-map proposal) ══════════
+// Pure, unit-testable helpers: bbox → tile URL expansion (with {s}
+// subdomain enumeration, §0.2), real-cache coverage checks (cache truth,
+// not metadata, §0.5), and <img>-preload warming (the SW's cacheFirst
+// stores the opaque response — §0.3 fix). Exposed via window.mapLeaflet
+// so SavedRoutesPanel and the trip designer share one implementation.
+function _tileSubdomains(template) {
+  if (template.indexOf('{s}') === -1) return [template];
+  // Leaflet's default subdomains for {s} templates (OSM/OpenTopoMap).
+  return ['a', 'b', 'c'].map(function (s) { return template.replace('{s}', s); });
+}
+
+function _fillTileUrl(template, z, x, y) {
+  return template.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+}
+
+// Web Mercator: lat/lon → tile x/y at zoom z (the standard slippy-map
+// formula Leaflet uses).
+function _latLonToTile(lat, lon, z) {
+  var latRad = lat * Math.PI / 180;
+  var n = Math.pow(2, z);
+  var x = Math.floor((lon + 180) / 360 * n);
+  var y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+  return { x: x, y: y };
+}
+
+// The tile index window a bbox covers at one zoom level (clamped to the
+// world). Shared by the URL builder and the cost counter below, so a
+// reported tile count can never disagree with what a download fetches.
+function _bboxTileRange(bbox, z) {
+  var n = Math.pow(2, z);
+  var sw = _latLonToTile(bbox[0], bbox[1], z);
+  var ne = _latLonToTile(bbox[2], bbox[3], z);
+  return {
+    x0: Math.max(0, Math.min(sw.x, ne.x)),
+    x1: Math.min(n - 1, Math.max(sw.x, ne.x)),
+    y0: Math.max(0, Math.min(sw.y, ne.y)),
+    y1: Math.min(n - 1, Math.max(sw.y, ne.y))
+  };
+}
+
+// Expand a bbox [south, west, north, east] into the full tile URL list
+// for zoomMin..zoomMax using a tile template (subdomains expanded).
+function _bboxTileUrls(bbox, template, zoomMin, zoomMax) {
+  var urls = [];
+  var templates = _tileSubdomains(template);
+  for (var z = zoomMin; z <= zoomMax; z++) {
+    var r = _bboxTileRange(bbox, z);
+    for (var t = 0; t < templates.length; t++) {
+      for (var x = r.x0; x <= r.x1; x++) {
+        for (var y = r.y0; y <= r.y1; y++) {
+          urls.push(_fillTileUrl(templates[t], z, x, y));
+        }
+      }
+    }
+  }
+  return urls;
+}
+
+// How many tiles a bbox needs at zoomMin..zoomMax — the cheap count behind
+// the "~N tiles" cost shown on a download action before it starts. Pure
+// arithmetic (no URL strings), and equal to tilesForBbox().length by
+// construction (same window helper).
+export function countTilesForBbox(bbox, opts) {
+  if (!bbox) return 0;
+  opts = opts || {};
+  var tile = tileConfig(opts.tileId);
+  var zoomMin = opts.minZoom != null ? opts.minZoom : 12;
+  var zoomMax = opts.maxZoom != null ? opts.maxZoom : 16;
+  zoomMax = Math.min(zoomMax, tile.maxZoom || 19);
+  var perZoom = _tileSubdomains(tile.url).length;
+  var total = 0;
+  for (var z = zoomMin; z <= zoomMax; z++) {
+    var r = _bboxTileRange(bbox, z);
+    total += (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1) * perZoom;
+  }
+  return total;
+}
+
+// The user's selected basemap id (persisted by the Map panel in
+// localStorage['mp_activeTile']) — shared with the preview widgets/cards
+// so they honour the same choice and stay inside the SW tile whitelist
+// (F11). Falls back to the first configured tile when nothing is saved.
+export function activeTileId() {
+  var config = surface.getConfig();
+  var tiles = (config && config.tiles) || [];
+  var saved = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) saved = window.localStorage.getItem('mp_activeTile');
+  } catch (_) { /* private mode — use the default */ }
+  if (saved) {
+    for (var i = 0; i < tiles.length; i++) if (tiles[i].id === saved) return saved;
+  }
+  return (tiles[0] && tiles[0].id) || 'osm';
+}
+
+// Resolve the tile config for a tileId (defaults to osm/first).
+export function tileConfig(tileId) {
+  var config = surface.getConfig();
+  var tiles = (config && config.tiles) || [];
+  var tile = null;
+  for (var i = 0; i < tiles.length; i++) {
+    if (tiles[i].id === (tileId || 'osm')) { tile = tiles[i]; break; }
+  }
+  if (!tile) tile = tiles[0];
+  return tile || { id: 'osm', url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19 };
+}
+
+// The real, versioned tile cache name (offline-map §0.4) — bridged from
+// the shared module so page helpers and the SW can never drift.
+function _tileCacheName() {
+  try {
+    if (typeof window !== 'undefined' && window.OfflineCache && window.OfflineCache.TILE_CACHE) {
+      return window.OfflineCache.TILE_CACHE;
+    }
+  } catch (_) { /* best-effort */ }
+  return null;
+}
+
+// Route → padded bbox. Accepts waypoints [{lat,lon}] or a GeoJSON
+// feature geometry; returns null when there are no usable points.
+// Bounding box for a raw point list — [{ lat, lon }] (or [lat, lon]
+// pairs). Padded so the area is never flush against the tile edges.
+// Shared by routeBbox and the trip-designer area cache (§12.2).
+export function bboxForPoints(pts) {
+  if (!pts || !pts.length) return null;
+  var south = 90, north = -90, west = 180, east = -180;
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    var lat = Number(p.lat != null ? p.lat : p[0]);
+    var lon = Number(p.lon != null ? p.lon : (p[1] != null ? p[1] : p[0]));
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    if (lat < south) south = lat;
+    if (lat > north) north = lat;
+    if (lon < west) west = lon;
+    if (lon > east) east = lon;
+  }
+  if (south > north || west > east) return null;
+  var dLat = Math.max(0.01, (north - south) * 0.15);
+  var dLon = Math.max(0.01, (east - west) * 0.15);
+  return [south - dLat, west - dLon, north + dLat, east + dLon];
+}
+
+export function routeBbox(route) {
+  var pts = [];
+  // Prefer the REAL geometry when present (F10): a route polyline bows
+  // outside the bbox of its stops, so warming from the waypoints alone can
+  // miss tiles the route actually crosses. Accepts `feature` (Map panel
+  // draft / warm route) or `routeFeature` (saved route record).
+  var geom = route && ((route.feature && route.feature.geometry) || (route.routeFeature && route.routeFeature.geometry));
+  if (geom && Array.isArray(geom.coordinates) && geom.coordinates.length) {
+    pts = geom.coordinates.map(function (c) { return { lat: c[1], lon: c[0] }; });
+  } else if (route && Array.isArray(route.waypoints) && route.waypoints.length) {
+    pts = route.waypoints;
+  } else if (route && Array.isArray(route.points) && route.points.length) {
+    pts = route.points;
+  }
+  return bboxForPoints(pts);
+}
+
+// Full tile URL list covering a bbox (or route) at zoomMin..zoomMax.
+export function tilesForBbox(bbox, opts) {
+  opts = opts || {};
+  var tile = tileConfig(opts.tileId);
+  var zoomMin = opts.minZoom != null ? opts.minZoom : 12;
+  var zoomMax = opts.maxZoom != null ? opts.maxZoom : 16;
+  zoomMax = Math.min(zoomMax, tile.maxZoom || 19);
+  return _bboxTileUrls(bbox, tile.url, zoomMin, zoomMax);
+}
+
+// Coverage against the REAL SW tile cache (cache truth, §0.5). Resolves
+// { state: 'cached'|'partial'|'missing', cached, total, missingUrls }.
+//
+// Matching runs with bounded concurrency (COVERAGE_CONCURRENCY in flight)
+// — the previous one-at-a-time promise chain issued a `cache.match` per
+// tile serially, so a zoom 12–16 bbox (thousands of URLs, ×{s} subdomains)
+// left the "Caching…" state frozen for minutes with no error surfaced
+// (user report: "download map / caching is stuck, no error").
+var COVERAGE_CONCURRENCY = 32;
+// A bbox counts as "cached" once this share of its tiles is stored. Some
+// tiles are simply unavailable upstream (404, host throttling, sub-domain
+// gaps), so demanding 100% reported a fully usable download as "partial"
+// forever (user report). Kept as a ratio so it also behaves for small
+// bboxes where one missing tile is a big percentage.
+var COVERAGE_FULL_RATIO = 0.95;
+// onProgress (optional) is called with (checked, total) as the scan walks.
+// The scan runs `cache.match` per tile, so over a warmed bbox (hundreds of
+// entries) it takes tens of seconds — without progress the caller's label
+// sat on the last warm count and looked frozen (user report).
+export function checkCacheCoverage(bbox, opts, onProgress) {
+  opts = opts || {};
+  var urls = tilesForBbox(bbox, opts);
+  var cacheName = _tileCacheName();
+  var noCache = { state: 'missing', cached: 0, total: urls.length, missingUrls: urls, cacheUnavailable: true };
+  if (!cacheName || typeof caches === 'undefined' || typeof caches.open !== 'function') {
+    return Promise.resolve(noCache);
+  }
+  var report = typeof onProgress === 'function' ? onProgress : function () {};
+  return caches.open(cacheName).then(function (cache) {
+    return new Promise(function (resolve) {
+      var cached = 0;
+      var missingUrls = [];
+      var idx = 0;
+      var active = 0;
+      var checked = 0;
+      function classify() {
+        if (!cached) return 'missing';
+        return (cached === urls.length || (cached / urls.length) >= COVERAGE_FULL_RATIO)
+          ? 'cached' : 'partial';
+      }
+      function settleIfDone() {
+        if (idx < urls.length || active > 0) return;
+        resolve({ state: classify(), cached: cached, total: urls.length, missingUrls: missingUrls });
+      }
+      // One tile per call, so the async handlers close over THAT tile's
+      // URL. Declaring `url` in the while body with `var` hoists it to
+      // pump()'s scope, so every callback in a batch resolved against
+      // whichever URL was assigned last: a miss was counted correctly but
+      // `missingUrls` named the WRONG tile (a scan with 4 misses pushed the
+      // same URL 4×). Since warmTilesForBbox warms exactly `missingUrls`,
+      // the warm re-fetched tiles that were already cached and left the
+      // genuinely missing ones on the shelf — a download could never
+      // converge to “Cached” (user report: stuck / partial forever).
+      function classifyOne(url) {
+        active++;
+        cache.match(url).then(function (hit) {
+          if (hit) cached++; else missingUrls.push(url);
+        }, function () {
+          // A single unusable entry never fails the whole scan.
+          missingUrls.push(url);
+        }).then(function () {
+          active--;
+          checked++;
+          if (checked === urls.length || checked % COVERAGE_CONCURRENCY === 0) {
+            try { report(checked, urls.length); } catch (_) {}
+          }
+          pump();
+        });
+      }
+      function pump() {
+        while (active < COVERAGE_CONCURRENCY && idx < urls.length) {
+          classifyOne(urls[idx++]);
+        }
+        settleIfDone();
+      }
+      pump();
+    });
+  }).catch(function () { return noCache; });
+}
+
+// Warm every missing tile for a bbox via detached <img> preloads (the
+// browser fetches them no-cors; the SW stores the opaque response — the
+// §0.3 fix — so they land in the tile cache). Skips already-cached
+// tiles (dedup, §11.2). Bounded by maxTiles (default 2000, §6).
+//
+// Persistence gate: an <img> preload only lands in td-tiles-* when the
+// service worker actually CONTROLS the page (its cacheFirst intercepts
+// the fetch). The SW registers on window.load and isn't controlling until
+// it activates + claims. If we preload before that, every tile loads over
+// the network but none are stored — the button would claim "Cached" and
+// the real cache would read empty on next load (§ review). So we wait for
+// a controlling SW (when one exists) before firing preloads, and then
+// re-verify REAL coverage before declaring success.
+export function warmTilesForBbox(bbox, opts) {
+  opts = opts || {};
+  var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
+  var onComplete = typeof opts.onComplete === 'function' ? opts.onComplete : function () {};
+  var concurrency = opts.concurrency || 8;
+  var maxTiles = opts.maxTiles || 2000;
+  // Hard ceilings, all overridable so tests/exotic callers stay fast.
+  // Without them a browser that can never activate a service worker
+  // (`navigator.serviceWorker.ready` stays pending forever when
+  // registration is blocked, storage is disabled, or the worker script
+  // fails) or a tile host that never answers left the caller stuck on
+  // "Caching…" with NO error — the user-reported silent freeze.
+  var swReadyTimeoutMs = opts.swReadyTimeoutMs != null ? opts.swReadyTimeoutMs : 5000;
+  var tileTimeoutMs = opts.tileTimeoutMs != null ? opts.tileTimeoutMs : 20000;
+  var totalTimeoutMs = opts.timeoutMs != null ? opts.timeoutMs : 120000;
+  // Wait until a service worker controls this page (or resolve true when
+  // there's no SW API / control is already established — unit tests and
+  // browsers without offline support must not hang here).
+  function ensureSwControl() {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker
+      || typeof navigator.serviceWorker.ready !== 'object') {
+      return Promise.resolve(true);
+    }
+    if (navigator.serviceWorker.controller) return Promise.resolve(true);
+    // `ready` never settles while no worker can activate (registration
+    // blocked, storage disabled, worker script failure), so race it against
+    // a deadline — the caller then fails closed with `cacheUnavailable`
+    // instead of hanging forever. A rejected registration can never grant
+    // control, so that path bails out immediately.
+    var readyRace = Promise.race([
+      Promise.resolve(navigator.serviceWorker.ready).then(function () { return 'ready'; }, function () { return 'failed'; }),
+      new Promise(function (resolveRace) { setTimeout(function () { resolveRace('timeout'); }, swReadyTimeoutMs); })
+    ]).catch(function () { return 'failed'; });
+    return readyRace.then(function (why) {
+      if (why === 'failed') return false;
+      return new Promise(function (resolveWait) {
+        var attempts = 0;
+        var maxAttempts = Math.max(1, Math.ceil(swReadyTimeoutMs / 100));
+        var poll = function () {
+          if (navigator.serviceWorker.controller) return resolveWait(true);
+          if (attempts++ >= maxAttempts) return resolveWait(false);
+          setTimeout(poll, 100);
+        };
+        poll();
+      });
+    }).catch(function () { return false; });
+  }
+  return ensureSwControl().then(function (controlled) {
+    if (!controlled) {
+      var rNc = { attempted: 0, skipped: 0, failed: 0, cached: 0, total: 0, cacheUnavailable: true, coverage: 0 };
+      onComplete(0, 0, rNc);
+      return rNc;
+    }
+    return new Promise(function (resolve, reject) {
+      var loaded = 0, failedC = 0, idx = 0, active = 0;
+      var settled = false;
+      var skipped = 0;
+      var covRef = null;
+      var watchdog = setTimeout(function () {
+        // Diagnostic for the tail stall: name how far the warm got so the
+        // console shows why it bailed instead of silently flipping to
+        // Retry (console.warn is a sanctioned seam, AGENTS §4.5).
+        console.warn('[mapLeaflet] tile warm timed out after ' + totalTimeoutMs + 'ms — '
+          + (loaded + failedC) + ' settled, ' + active + ' still in flight');
+        finalize({ attempted: loaded + failedC, skipped: skipped, failed: failedC, cached: 0,
+          total: covRef ? covRef.total : 0, capped: false, timedOut: true,
+          coverage: covRef && covRef.total ? Math.round((covRef.cached / covRef.total) * 100) : 0 });
+      }, totalTimeoutMs);
+      // Single settle point: onComplete + resolve fire exactly once (the
+      // watchdog and the normal path race each other).
+      function finalize(result) {
+        if (settled) return;
+        settled = true;
+        if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+        onComplete(loaded, failedC, result);
+        resolve(result);
+      }
+      checkCacheCoverage(bbox, opts).then(function (cov) {
+        covRef = cov;
+        var queue = (cov.missingUrls || []).slice(0, maxTiles);
+        skipped = cov.total - queue.length;
+        var doc = (typeof document !== 'undefined') ? document : null;
+        if (!doc || typeof doc.createElement !== 'function') {
+          finalize({ attempted: 0, skipped: skipped, failed: 0, cached: 0, total: cov.total, cacheUnavailable: true, coverage: cov.cached ? Math.round((cov.cached / cov.total) * 100) : 0 });
+          return;
+        }
+        function finishTile(ok) {
+          if (ok) loaded++; else failedC++;
+          active--;
+          onProgress(loaded + failedC, queue.length, 'warming');
+          pump();
+        }
+        // One tile per call so `done`/`tileTimer` are scoped to THAT tile.
+        // Declaring them in the while body with `var` hoists them to
+        // pump()'s scope, so every tile started in the same batch shared a
+        // single `done` flag and a single timer: the first tile of the
+        // batch to settle flipped `done`, and every sibling's
+        // onload/onerror then early-returned WITHOUT calling finishTile —
+        // its `active` slot was never released. `active` therefore stayed
+        // pegged at `concurrency`, the queue drained one tile per network
+        // round-trip, and the final batch's leaked slots meant
+        // `active === 0` never became true, so a warm with a handful of
+        // tiles left hung on “Caching… N/N” until the watchdog fired
+        // (user report: stuck almost at the end).
+        function startTile(url) {
+          active++;
+          var img = doc.createElement('img');
+          // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
+          // valid HTTP Referer, and blocks requests with none ("Access blocked
+          // — referer is required…"). Sending only the site origin keeps the
+          // privacy intent (no full path/query) while satisfying the policy —
+          // same signal the default strict-origin-when-cross-origin policy
+          // sends for the interactive map's own tiles.
+          img.referrerPolicy = 'origin';
+          // A preload that never fires load/error (hung socket, dead
+          // proxy, flaky tile host) must not hold the warm open forever —
+          // after tileTimeoutMs it counts as failed and the queue keeps
+          // moving, so the user gets an error/retry instead of a freeze.
+          var done = false;
+          var tileTimer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            finishTile(false);
+          }, tileTimeoutMs);
+          img.onload = function () {
+            if (done) return;
+            done = true;
+            clearTimeout(tileTimer);
+            finishTile(true);
+          };
+          img.onerror = function () {
+            if (done) return;
+            done = true;
+            clearTimeout(tileTimer);
+            finishTile(false);
+          };
+          img.src = url;
+        }
+        function pump() {
+          while (active < concurrency && idx < queue.length) {
+            startTile(queue[idx++]);
+          }
+          if (idx >= queue.length && active === 0) {
+            var attempted = loaded + failedC;
+            var result = { attempted: attempted, skipped: skipped, failed: failedC, cached: loaded, total: cov.total,
+              capped: (cov.missingUrls || []).length > maxTiles,
+              coverage: cov.total ? Math.round(((cov.cached + loaded) / cov.total) * 100) : 0 };
+            // Verify the tiles actually landed in the REAL tile cache.
+            // onload counts a network fetch — without SW interception the
+            // response is never stored. Re-check coverage and report the
+            // real stored count as `cached` / `verified` so callers never
+            // claim success for tiles that aren't cached (§ review).
+            // The verification scan is the long tail of a warm, so report
+            // it as its own phase — the caller can then show movement
+            // instead of a progress label stuck on the last warm count.
+            checkCacheCoverage(bbox, opts, function (checked, totalCov) {
+              onProgress(checked, totalCov, 'verifying');
+            }).then(function (after) {
+              result.cached = after.cached;
+              result.verified = after.cached;
+              result.verifiedAll = after.state === 'cached';
+              result.coverage = cov.total ? Math.round((after.cached / cov.total) * 100) : 0;
+              finalize(result);
+            }).catch(function () {
+              finalize(result);
+            });
+          }
+        }
+        pump();
+      }).catch(function (err) {
+        if (typeof opts.onError === 'function') opts.onError(err);
+        if (settled) return;
+        settled = true;
+        if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+        reject(err);
+      });
+    });
+  }).catch(function (err) {
+    if (typeof opts.onError === 'function') opts.onError(err);
+    throw err;
+  });
+}
+
+// Warm a saved route's bbox. Rejects (with onError) when the route has
+// no usable waypoints.
+export function warmRouteTiles(route, opts) {
+  opts = opts || {};
+  var bbox = routeBbox(route);
+  if (!bbox) {
+    var err = new Error('Route has no usable waypoints to cache.');
+    if (typeof opts.onError === 'function') opts.onError(err);
+    return Promise.reject(err);
+  }
+  return warmTilesForBbox(bbox, opts);
+}
+
+// 'cached' | 'partial' | 'missing' for a route (cache truth, §0.5).
+export function isRouteCached(route, opts) {
+  var bbox = routeBbox(route);
+  if (!bbox) return Promise.resolve('missing');
+  return checkCacheCoverage(bbox, opts).then(function (cov) { return cov.state; });
+}
+
+// Delete every cached tile covering a bbox from the REAL SW tile cache
+// (the inverse of warmTilesForBbox — cache truth, §0.5). Resolves
+// { deleted, total } — callers surface a toast. No-op on the network;
+// only removes entries already stored in the versioned tile cache.
+export function deleteTilesForBbox(bbox, opts) {
+  var urls = tilesForBbox(bbox, opts);
+  var cacheName = _tileCacheName();
+  if (!cacheName || typeof caches === 'undefined' || typeof caches.open !== 'function') {
+    return Promise.resolve({ deleted: 0, total: urls.length, cacheUnavailable: true });
+  }
+  return caches.open(cacheName).then(function (cache) {
+    return Promise.all(urls.map(function (u) {
+      return cache.delete(u).then(function (did) { return !!did; }, function () { return false; });
+    })).then(function (results) {
+      var deleted = 0;
+      for (var i = 0; i < results.length; i++) if (results[i]) deleted++;
+      return { deleted: deleted, total: urls.length };
+    });
+  }).catch(function () {
+    return { deleted: 0, total: urls.length, cacheUnavailable: true };
+  });
+}
+
+// Delete a route's cached map area. Rejects (with onError) when the route
+// has no usable waypoints.
+export function clearRouteCache(route, opts) {
+  opts = opts || {};
+  var bbox = routeBbox(route);
+  if (!bbox) {
+    var err = new Error('Route has no usable waypoints to clear.');
+    if (typeof opts.onError === 'function') opts.onError(err);
+    return Promise.reject(err);
+  }
+  return deleteTilesForBbox(bbox, opts);
+}
+
+/* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
+provide({
+  activeTileId: activeTileId,
+  bboxForPoints: bboxForPoints,
+  routeBbox: routeBbox,
+  tilesForBbox: tilesForBbox,
+  countTilesForBbox: countTilesForBbox,
+  checkCacheCoverage: checkCacheCoverage,
+  warmTilesForBbox: warmTilesForBbox,
+  warmRouteTiles: warmRouteTiles,
+  isRouteCached: isRouteCached,
+  deleteTilesForBbox: deleteTilesForBbox,
+  clearRouteCache: clearRouteCache,
+});

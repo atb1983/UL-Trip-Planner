@@ -10691,7 +10691,7 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   };
   const sb = runOrchestratorInSandbox(win2);
   let refreshed = null;
-  sb.window.TripMapPreviewCard.refresh = function (root, state, route) { refreshed = { state, route }; };
+  sb.window.TripMapPreviewCard.refresh = function (root, state, route, handlers) { refreshed = { state, route, handlers }; };
   sb.window.TripMapPreviewCard.refreshRouteDetails = function () {};
   const mapArea = {
     _attrs: { 'data-tappable': 'true' },
@@ -10740,6 +10740,35 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   clickH.fn({ clientX: 11, clientY: 10 });
   tester.assert(mountCalls && mountCalls.name === 'map',
     'stationary tap still opens the drill-in');
+
+  // The card's VISIBLE ⛶ button (user request: the preview is a read-only
+  // thumbnail, so the drill-in needs a discoverable affordance) and the
+  // surface tap must be ONE drill-in — the host hands the card its onExpand,
+  // and calling it opens exactly the same read-only fullscreen map.
+  tester.assert(refreshed && refreshed.handlers && typeof refreshed.handlers.onExpand === 'function',
+    'the host passes the card its onExpand handler (visible ⛶ affordance)');
+  mountCalls = null;
+  refreshed.handlers.onExpand();
+  tester.assert(mountCalls && mountCalls.name === 'map'
+    && mountCalls.opts.routeId === 'r1' && mountCalls.opts.readOnly === true
+    && mountCalls.flags && mountCalls.flags.fullscreen === true,
+    'onExpand opens the SAME read-only fullscreen MapPanel as the tap');
+
+  // …and it reads the route off the CARD at call time, so the button can never
+  // open a route the card has already replaced.
+  const currentCard = { _tdRoute: { id: 'r2', name: 'Newer', waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] } };
+  const currentCanvas = {
+    querySelector: function (sel) {
+      if (sel === '#td-canvas-map-card') return currentCard;
+      if (sel === '.td-insp-map') return mapArea;
+      return null;
+    },
+  };
+  mountCalls = null;
+  const openedCurrent = (typeof sb.atOpenCanvasMapReadOnly === 'function')
+    && sb.atOpenCanvasMapReadOnly(currentCanvas, { id: 'stale' });
+  tester.assert(openedCurrent === true && mountCalls && mountCalls.opts.routeId === 'r2',
+    'the drill-in prefers the card\u2019s CURRENT route over the mount-time one');
 
   // (c) Draft without routeId → origin-only preview (route null).
   const win3 = makeDefaultSandboxWindow();

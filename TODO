@@ -1,7 +1,0 @@
-<button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
-          <span class="td-route-ico" aria-hidden="true">🗺️</span>
-          <span>Load a route…</span>
-          <span class="td-route-hint">fills start · stops · end</span>
-          <span class="td-pill-chevron" aria-hidden="true">▸</span>
-        </button> this is pushed downwards
-        

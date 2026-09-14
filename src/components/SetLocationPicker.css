@@ -456,9 +456,12 @@
   background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 4px;
   z-index: 3;
 }
-/* Live Leaflet preview (In-App Map plugin enabled). The shared MapView
-   chrome-hiding rules (#map-inline-container.map-readonly …) apply from
-   MapView.html, so the map renders as a clean read-only tile. */
+/* Live Leaflet preview (In-App Map plugin enabled). The host is the canonical
+   preview markup (mapLeaflet.mapPreviewHtml → `mp-cond-map map-readonly` +
+   #map-inline-container); MapView.html / MapPanel.css hide the fullscreen
+   chrome on that pair, so the map renders as a clean read-only tile. The
+   wrapper owns the box, so the shared 180px compact height is overridden
+   here by the absolute fill. */
 .sl-map-preview #map-inline-container {
   position: absolute; inset: 0; z-index: 1;
   pointer-events: none; user-select: none;
@@ -467,9 +470,12 @@
 /* ── Click-to-expand read-only map overlay ──────────────────────────
    The preview is the shared #map-view-modal singleton mounted inline.
    Clicking it (or the ⛶ affordance) moves the SAME modal to <body> as
-   a fullscreen read-only overlay (.sl-map-expanded), with an injected
-   close button + Escape handling; collapsing re-parents it back into
-   #map-inline-container. One map, two containers — no second boot. */
+   a fullscreen read-only overlay through the shared flip
+   (mapLeaflet.expandMapPreview / collapseMapPreview): Escape and the
+   modal's own header ✕ both collapse, and collapsing re-parents it back
+   into #map-inline-container. One map, two containers — no second boot.
+   The overlay's chrome-suppression rule lives with the other shared
+   inline-map rules in MapPanel.css (`#map-view-modal.map-preview-expanded`). */
 .sl-map-preview-expandable { cursor: zoom-in; }
 .sl-map-preview-expandable .sl-map-preview-label,
 .sl-map-preview-expandable .sl-map-preview-coords {
@@ -492,15 +498,6 @@
 }
 .sl-map-expand-btn:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-}
-
-/* Expanded overlay: once the modal leaves #map-inline-container the
-   MapView.html read-only rules no longer match — keep the editing chrome
-   (locate/fit/measure/reset + right-click context menu) suppressed here
-   so the expanded view stays a read-only viewer. */
-#map-view-modal.sl-map-expanded .map-actions-ctrl,
-#map-view-modal.sl-map-expanded .map-ctx-popover {
-  display: none !important;
 }
 
 /* ── Reverse-lookup availability badge ──────────────────────────── */

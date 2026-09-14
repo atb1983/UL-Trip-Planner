@@ -79,6 +79,15 @@ const BRIDGE_SRC = fs.readFileSync(__dirname + '/../../js/i18n-bridge.mjs', 'utf
 // shipping projection instead of a stub.
 const ROUTE_HELPERS_SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8')
   .replace(/^\s*export\s+/gm, '');
+// Index-shell loads the shared map module before the card; the card now resolves
+// its preview host markup (mapPreviewHtml) and its private-map drawing
+// (renderMiniRouteMap) through it, so the harness mirrors that order and
+// exercises the shipping implementations instead of stubs.
+const MAP_LEAFLET_SRC = require(path.join(__dirname, '..', '..', 'scripts', 'map-leaflet-test-stack.cjs')).source();
+// The action bar's download / "💾 Cached" indicator is the SHARED
+// OfflineMapAction controller (index-shell inlines it before the card), so the
+// harness mirrors that order and exercises the shipping controller, not a stub.
+const OFFLINE_ACTION_SRC = fs.readFileSync(path.join(__dirname, 'OfflineMapAction.mjs'), 'utf8');
 
 // ─── Minimal DOM mock for the card tree ─────────────────────────────────────
 
@@ -132,6 +141,12 @@ function buildCardTree() {
     '[data-bind="canvas-map-coords"]': makeEl('canvas-map-coords'),
     '[data-bind="canvas-map-calc"]': makeEl('canvas-map-calc'),
     '[data-bind="canvas-map-save"]': makeEl('canvas-map-save'),
+    '#td-canvas-map-actions': makeEl('#td-canvas-map-actions'),
+    '[data-bind="canvas-map-stats"]': makeEl('canvas-map-stats'),
+    '[data-bind="canvas-map-cache"]': makeEl('canvas-map-cache'),
+    '[data-bind="canvas-map-expand"]': makeEl('canvas-map-expand'),
+    '[data-bind="canvas-map-cache-label"]': makeEl('canvas-map-cache-label'),
+    '[data-bind="canvas-map-cache-hint"]': makeEl('canvas-map-cache-hint'),
     '#td-canvas-map-route': makeEl('#td-canvas-map-route'),
     '#td-canvas-map-route-line': makeEl('#td-canvas-map-route-line'),
     '#td-canvas-map-route-start': makeEl('#td-canvas-map-route-start'),
@@ -184,6 +199,8 @@ function runModule(windowOverrides, opts) {
   };
   vm.createContext(sandbox);
   vm.runInContext(BRIDGE_SRC, sandbox, { filename: 'i18n-bridge.mjs' });
+  vm.runInContext(MAP_LEAFLET_SRC, sandbox, { filename: 'mapLeaflet.js' });
+  vm.runInContext(OFFLINE_ACTION_SRC, sandbox, { filename: 'OfflineMapAction.mjs' });
   if (!skipRouteHelpers) {
     vm.runInContext(ROUTE_HELPERS_SRC, sandbox, { filename: 'route-ui-helpers.mjs' });
     // A group's own RouteUiHelpers override replaces just the methods it wants
@@ -203,14 +220,36 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
   t.assert(win.TripMapPreviewCard && typeof win.TripMapPreviewCard === 'object',
     'window.TripMapPreviewCard attached');
   t.assert(/id="td-canvas-map-card"/.test(T), 'card root id');
-  t.assert(!/td-canvas-map-expand/.test(T),
-    'no ⛶ expand button (user request — the whole map is tappable)');
+  // Visible expand affordance (user request — supersedes the earlier
+  // "no ⛶ button" decision): the preview is a read-only thumbnail, so opening
+  // the full map is the only way to interact. The button must ship HIDDEN and
+  // be a real button with its own accessible name, never an icon div.
+  t.assert(/<button type="button" class="td-map-expand" data-bind="canvas-map-expand" hidden/.test(T),
+    'visible ⛶ expand button ships hidden (refresh decides)');
+  t.assert(/class="td-map-expand"[\s\S]{0,200}?data-i18n-aria-label="designer\.canvas\.map\.expand"/.test(T)
+    && /class="td-map-expand"[\s\S]{0,200}?data-i18n-title="designer\.canvas\.map\.expand"/.test(T),
+    'expand button carries its own accessible name + tooltip hooks');
+  t.assert(T.indexOf('data-bind="canvas-map-expand"') > T.indexOf('class="td-insp-map"')
+    && T.indexOf('data-bind="canvas-map-expand"') < T.indexOf('id="td-canvas-map-actions"'),
+    'the expand button lives INSIDE the map surface, not in the action bar');
   t.assert(/class="td-insp-map"[^>]*data-tappable="false"[^>]*data-i18n-aria-label="designer\.canvas\.map\.expand"/.test(T),
-    'map surface carries the tappable marker + expand aria-label hook');
+    'the map surface keeps its tappable marker + expand aria-label hook (both affordances stay)');
   t.assert(/id="td-canvas-map-empty"[\s\S]*?designer\.canvas\.map\.empty\.title/.test(T),
     'empty-state guidance + i18n key');
   t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(T),
     'real-map host present, hidden by default');
+  // …and that host is the CANONICAL preview markup (mapPreviewHtml), not the
+  // module's hand-written fallback div. The harness loads the real map module,
+  // so this asserts the shipping string; the `mp-cond-map map-readonly` pair is
+  // what MapView.html's inline-chrome suppression keys on, and a bespoke host
+  // renders the whole fullscreen modal inside the compact box.
+  t.assert(/class="mp-cond-map map-readonly td-canvas-leaflet-host"/.test(T),
+    'the private map host is the canonical preview markup (mp-cond-map map-readonly + the card class)');
+  // The card's preview owns a PRIVATE Leaflet instance, so it must never claim
+  // the shared singleton host id — a second #map-inline-container would give
+  // the shared #map-view-modal two mount points.
+  t.assert(T.indexOf('id="map-inline-container"') === -1,
+    'the card never claims the shared singleton host id (private preview map)');
   t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(T),
     'SVG route layer (line + start/end dots)');
   t.assert(/id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(T),
@@ -224,6 +263,64 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
   t.assert(/data-bind="canvas-map-save"[^>]*hidden/.test(T)
     && /designer\.canvas\.map\.saveRoute/.test(T),
     'save-to-library button present (hidden by default) + i18n hook');
+  // Route action bar BELOW the map (user request): the summary readout plus
+  // the download action, each hidden until refresh decides.
+  t.assert(/id="td-canvas-map-actions">[\s\S]*?data-bind="canvas-map-stats"[\s\S]*?data-bind="canvas-map-cache"[\s\S]*?<\/div>/.test(T),
+    'route action bar groups the summary + download action');
+  t.assert(T.indexOf('id="td-canvas-map-actions"') > T.indexOf('class="td-insp-map"'),
+    'the bar renders after (below) the map');
+  t.assert(/data-bind="canvas-map-stats"[^>]*role="status"/.test(T),
+    'summary line is a live status region');
+  t.assert(/data-bind="canvas-map-cache"[^>]*hidden/.test(T)
+    && /data-bind="canvas-map-cache-label"/.test(T),
+    'download action present (hidden by default) with its own label node');
+  // Cost line: the shared offline-map controller prices the area here BEFORE
+  // the download starts (tile count + approximate size), so the bar shows what
+  // an offline copy costs instead of only offering it.
+  t.assert(/data-bind="canvas-map-cache-hint"[^>]*hidden/.test(T),
+    'the bar ships the hidden offline-cost node the shared controller paints');
+  t.assert(MODULE_SRC.indexOf('hint: mapCard.querySelector(\'[data-bind="canvas-map-cache-hint"]\')') !== -1,
+    'the cost node is handed to the shared controller');
+});
+
+tester.group('action bar — summary describes what the preview draws', (t) => {
+  const { win } = runModule({
+    RouteUiHelpers: {
+      orderedTripPoints: () => [
+        { lat: 40.0, lon: -3.0, name: 'Home' },
+        { lat: 40.5, lon: -3.5, name: 'Mid' },
+        { lat: 41.0, lon: -4.0, name: 'End' },
+      ],
+      haversineKm: () => 41.2,
+    },
+  });
+  const { canvas, bySel } = buildCardTree();
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Home', destination: 'End' }, null);
+  t.assert(bySel['#td-canvas-map-actions'].hidden === false, 'bar shown for a drawable chain');
+  t.assert(bySel['[data-bind="canvas-map-stats"]'].textContent ===
+    'Straight line \u00B7 82.4 km \u00B7 1 stop',
+    'chain summary: straight-line label + shared haversine distance + stops');
+  t.assert(bySel['[data-bind="canvas-map-stats"]'].getAttribute('aria-label') === 'Route summary',
+    'summary carries an accessible label');
+
+  // Applied saved route → the bar reports the route's own distance/duration.
+  const { win: win2 } = runModule();
+  const { canvas: c2, bySel: b2 } = buildCardTree();
+  win2.TripMapPreviewCard.refresh(c2, { origin: 'A' }, {
+    id: 'sr-1', name: 'Sierra Loop', distance: 12.5, duration: 5400,
+    waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.2, lon: -3.0 }],
+  });
+  t.assert(b2['[data-bind="canvas-map-stats"]'].textContent === '12.5 km \u00B7 1h 30m',
+    'route summary: distance + duration in seconds (no stop line for 0 stops)');
+
+  // Nothing to describe (origin only) → the bar is gone, not an empty strip.
+  const { win: win3 } = runModule({
+    RouteUiHelpers: { orderedTripPoints: () => [{ lat: 40, lon: -3 }] },
+  });
+  const { canvas: c3, bySel: b3 } = buildCardTree();
+  win3.TripMapPreviewCard.refresh(c3, { origin: 'Home' }, null);
+  t.assert(b3['#td-canvas-map-actions'].hidden === true,
+    'no drawable points → no action bar');
 });
 
 tester.group('refresh — empty-state guidance until an origin is set', (t) => {
@@ -318,6 +415,67 @@ tester.group('refresh — live origin-preview map stays tappable (no route)', (t
   win.TripMapPreviewCard.refresh(canvas, { origin: '40.1, -3.1' }, null);
   t.assert(mapCont.getAttribute('data-tappable') === 'false',
     'without a live origin map the surface is not tappable');
+});
+
+tester.group('expand affordance — the visible ⛶ button mirrors the drill-in', (t) => {
+  const route = {
+    name: 'Fells Loop', activity: 'hiking', distance: 7.4, duration: 5400,
+    waypoints: [{ lat: 40.1, lon: -3.1, name: 'Start' }, { lat: 40.2, lon: -3.2, name: 'End' }],
+  };
+  const { win } = runModule();
+  const { canvas, bySel, mapCont } = buildCardTree();
+  const btn = bySel['[data-bind="canvas-map-expand"]'];
+  const clicks = () => btn._clicks.filter((c) => c.type === 'click');
+
+  // 1. No host handler → hidden. A button that cannot open anything is worse
+  // than no button (same contract as calculate / save).
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Start' }, route);
+  t.assert(btn.hidden === true,
+    'no host onExpand → the expand button stays hidden (never a dead button)');
+
+  // 2. Host handler + a drawable route → visible, labelled, and wired once.
+  let opened = 0;
+  const handlers = { onExpand: () => { opened++; } };
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Start' }, route, handlers);
+  t.assert(btn.hidden === false, 'route + onExpand → the expand button is visible');
+  t.assert(btn.getAttribute('aria-label') === 'Open map fullscreen',
+    'the accessible name is resolved imperatively (the markup is re-rendered in a canvas)');
+  t.assert(btn.getAttribute('title') === 'Open map fullscreen',
+    'the tooltip carries the same resolved label');
+  t.assert(clicks().length === 1, 'the click is wired exactly once per card');
+
+  // 3. One press opens ONE map: the handler runs and the click is stopped so it
+  // cannot bubble into the whole-surface tap that runs the same drill-in.
+  const ev = { defaultPrevented: false, stopped: false };
+  ev.preventDefault = () => { ev.defaultPrevented = true; };
+  ev.stopPropagation = () => { ev.stopped = true; };
+  clicks()[0].fn(ev);
+  t.assert(opened === 1, 'the visible button calls the host drill-in once');
+  t.assert(ev.stopped === true && ev.defaultPrevented === true,
+    'the press stops propagation (the surface tap would otherwise open a second map)');
+
+  // A later refresh must not stack a second listener.
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Start' }, route, handlers);
+  t.assert(clicks().length === 1, 're-refresh reuses the one wired click');
+
+  // 4. Nothing to open → hidden again, even with the host handler present.
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Start' }, null, handlers);
+  t.assert(btn.hidden === true,
+    'no route/chain → the button hides again (nothing to open)');
+
+  // 5. The live origin preview (no route) is a drill-in target too, exactly
+  // like the surface tap — both affordances share one condition.
+  mapCont._leafletMap = { setView() {}, remove() {} };
+  win.TripMapPreviewCard.refresh(canvas, { origin: '40.1, -3.1' }, null, handlers);
+  t.assert(btn.hidden === false && mapCont.getAttribute('data-tappable') === 'true',
+    'a live origin preview makes BOTH affordances available');
+
+  // 6. Static pins: the button is a real <button> bound once through the same
+  // handler seam, and it never grows its own drill-in implementation.
+  t.assert(MODULE_SRC.indexOf("mapCard.querySelector('[data-bind=\"canvas-map-expand\"]')") !== -1,
+    'the card resolves the expand button through its data-bind hook');
+  t.assert(!/mountPanel\(/.test(MODULE_SRC),
+    'the card never mounts a panel itself — the host owns the drill-in');
 });
 
 tester.group('refresh — the trip\u2019s own points draw a chain (no saved route)', (t) => {
@@ -622,24 +780,28 @@ tester.group('window.TripMapPreviewCard API surface', (t) => {
   }
 });
 
-tester.group('initRouteMap — lazy-loads Leaflet when window.L is absent', (t) => {
-  // User request: the designer canvas map preview stays a decorative
-  // placeholder until the user opens the fullscreen map (which booted
-  // Leaflet itself). A coordinate route must render a real tile map as
-  // soon as it is applied — initRouteMap kicks off the shared
-  // mapLeaflet.ensureLeaflet() lazy load and re-inits on resolve.
-  let ensureCalls = 0;
+tester.group('initRouteMap — delegates the private map to the shared renderer', (t) => {
+  // The card no longer builds its own Leaflet map: the drawing — lazy
+  // Leaflet load, base layer, canonical polyline, start/end glyphs,
+  // fit-to-bounds — is mapLeaflet.renderMiniRouteMap. This group pins the
+  // delegation; the renderer's own behaviour is asserted in
+  // mapLeaflet.tests.js.
+  let bootCalls = 0;
+  let lastBootOpts = null;
   const win = {
     L: null,
     console: console,
     mapLeaflet: {
-      ensureLeaflet() {
-        ensureCalls++;
-        return { then: function (fn) { ensureThen = fn; return this; }, catch: function () { return this; } };
+      renderMiniRouteMap(opts) {
+        bootCalls++;
+        lastBootOpts = opts;
+        if (!win.L) return false;
+        opts.host._tdLeafletMap = { fitBounds: function () {}, remove: function () {} };
+        opts.host.hidden = false;
+        return true;
       },
     },
   };
-  let ensureThen = null;
   const sb = { window: win, document: { createElement: function () { return makeEl('created'); } }, console: console };
   vm.createContext(sb);
   vm.runInContext(MODULE_SRC, sb);
@@ -651,18 +813,19 @@ tester.group('initRouteMap — lazy-loads Leaflet when window.L is absent', (t) 
       { name: 'Waypoint 2', lat: 40.2, lon: -3.0 },
     ],
   };
-  // First call: no Leaflet → SVG fallback + a lazy-load request recorded.
+  // First call: the renderer reports no Leaflet → SVG fallback, but the
+  // card HAS handed it the host + points.
   t.assert(win.TripMapPreviewCard.initRouteMap(canvas, route) === false,
     'no Leaflet → initRouteMap returns false (SVG fallback)');
-  t.assert(ensureCalls === 1,
-    'missing Leaflet triggers the shared ensureLeaflet lazy load');
-  // Teardown path (no route / <2 coord waypoints) must NOT trigger a load.
-  const beforeTeardown = ensureCalls;
+  t.assert(bootCalls === 1 && lastBootOpts && lastBootOpts.points.length === 2
+    && lastBootOpts.host === bySel['#td-canvas-leaflet-host'],
+    'the card hands its host + coordinate points to the shared renderer');
+  // Teardown path (no route / <2 coord waypoints) must NOT boot a map.
+  const beforeTeardown = bootCalls;
   win.TripMapPreviewCard.initRouteMap(canvas, { waypoints: [{ name: 'Only' }] });
-  t.assert(ensureCalls === beforeTeardown,
-    'no-route teardown does not lazy-load Leaflet');
-  // Resolve the lazy load → the retry draws the live map (fake window.L).
-  const realL = win.L;
+  t.assert(bootCalls === beforeTeardown,
+    'no-route teardown does not boot a preview map');
+  // With Leaflet available the shared renderer reports a live host map.
   win.L = {
     map: function () { return { fitBounds: function () {}, remove: function () {} }; },
     tileLayer: function () { return { addTo: function () {} }; },
@@ -671,11 +834,11 @@ tester.group('initRouteMap — lazy-loads Leaflet when window.L is absent', (t) 
     divIcon: function (o) { return o; },
     latLngBounds: function () { return {}; },
   };
-  ensureThen();
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, route) === true,
+    'with Leaflet the shared renderer reports a live map');
   t.assert(bySel['#td-canvas-leaflet-host'].hidden === false
     && bySel['#td-canvas-leaflet-host']._tdLeafletMap,
-    'after Leaflet resolves, the retry renders the live host map');
-  win.L = realL;
+    'the shared renderer marks the host live');
 });
 
 tester.group('F16: details strip honours the unit preference + descent fallback', (t) => {
@@ -701,15 +864,31 @@ tester.group('F16: details strip honours the unit preference + descent fallback'
 });
 
 tester.group('F11: preview map uses the shared basemap', (t) => {
-  t.assert(/window\.mapLeaflet\.createBaseLayer\(window\.L, window\.mapLeaflet\.activeTileId\(\)\)/.test(MODULE_SRC),
+  t.assert(/createBaseLayer\(window\.L, activeTileId\(\)\)/.test(MAP_LEAFLET_SRC),
     'the preview map layer comes from the shared tile config (honours the user choice)');
+  t.assert(/renderMiniRouteMap: renderMiniRouteMap/.test(MAP_LEAFLET_SRC)
+    && /renderMiniRouteMap\(\{ host: host, points: routePts, fitPadding: \[24, 24\] \}\)/.test(MODULE_SRC),
+    'the card renders its private map through the shared mapLeaflet owner');
 });
 
 tester.group('v10: preview map draws the canonical route line', (t) => {
-  t.assert(/window\.mapLeaflet\.createRoutePolyline\(latlngs, \{ weight: 3 \}\)/.test(MODULE_SRC),
+  t.assert(/createRoutePolyline\(latlngs, \{ weight: weight \}\)/.test(MAP_LEAFLET_SRC),
     'the route line comes from the shared mapLeaflet.createRoutePolyline owner');
-  t.assert(MODULE_SRC.indexOf("color: '#10b981'") === -1,
-    'no private route-line colour override remains on the mini surface');
+  t.assert(MODULE_SRC.indexOf("color: '#10b981'") === -1
+    && !/window\.L\.map\(host/.test(MODULE_SRC),
+    'no private route-line colour or private Leaflet map remains on the card');
+});
+
+tester.group('action bar — download action honours the shared cache seam', (t) => {
+  // A build without the mapLeaflet cache seam must show NO download button
+  // (a dead action is worse than none).
+  const noSeam = runModule({ mapLeaflet: { buildGpx: () => '' } });
+  const t1 = buildCardTree();
+  noSeam.win.TripMapPreviewCard.refresh(t1.canvas, { origin: 'A' }, {
+    name: 'R', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }],
+  });
+  t.assert(t1.bySel['[data-bind="canvas-map-cache"]'].hidden === true,
+    'no cache seam → download action hidden');
 });
 
 // ─── Async: the calculate / save action path ────────────────────────────────
@@ -839,6 +1018,121 @@ tester.group('v10: preview map draws the canonical route line', (t) => {
     t.assert(tree2.bySel['[data-bind="canvas-map-calc"]'].hidden === true
       && tree2.bySel['[data-bind="canvas-map-save"]'].hidden === true,
       'no host handlers → no action buttons');
+  });
+
+  await tester.groupAsync('action bar — download / Cached toggle rides the shared cache seam', async (t) => {
+    const warmCalls = [];
+    const clearCalls = [];
+    const coverageCalls = [];
+    const toasts = [];
+    let cacheState = 'missing';
+    const { win } = runModule({
+      mapLeaflet: {
+        activeTileId: () => 'cycle',
+        isRouteCached: (route, opts) => { coverageCalls.push({ route, opts }); return Promise.resolve(cacheState); },
+        warmRouteTiles: (route, opts) => {
+          warmCalls.push({ route, opts });
+          cacheState = 'cached';
+          opts.onComplete(2, 0, { attempted: 2, cached: 2, total: 2, coverage: 100, verified: 2, verifiedAll: true });
+          return Promise.resolve({ attempted: 2, cached: 2, total: 2 });
+        },
+        clearRouteCache: (route, opts) => {
+          clearCalls.push({ route, opts });
+          cacheState = 'missing';
+          return Promise.resolve({ deleted: 2, total: 2 });
+        },
+      },
+      globalShowToast: (m, l) => toasts.push({ m, l }),
+    });
+    const { canvas, bySel } = buildCardTree();
+    const route = {
+      id: 'sr-1', name: 'Ridge Loop',
+      waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 41.0, lon: -4.0 }],
+    };
+    const btn = () => bySel['[data-bind="canvas-map-cache"]'];
+    const label = () => bySel['[data-bind="canvas-map-cache-label"]'].textContent;
+    const click = () => {
+      const handler = btn()._clicks.filter((c) => c.type === 'click').pop();
+      handler.fn({ preventDefault() {}, stopPropagation() {} });
+    };
+
+    win.TripMapPreviewCard.refresh(canvas, { origin: 'A' }, route);
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(btn().hidden === false, 'download action shown when the cache seam exists');
+    t.assert(label() === '⬇️ Download map', 'missing coverage reads "Download map"');
+    t.assert(btn().getAttribute('data-cache-state') === null,
+      'no cached marker while the area is not stored');
+    t.assert(coverageCalls.length === 1 && coverageCalls[0].route.waypoints.length === 2,
+      'state comes from the REAL cache coverage check for the previewed points');
+
+    click();
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(warmCalls.length === 1 && warmCalls[0].route.waypoints.length === 2,
+      'the click warms the previewed route bbox through the shared seam');
+    t.assert(warmCalls[0].opts.tileId === 'cycle'
+      && warmCalls[0].opts.minZoom === 12 && warmCalls[0].opts.maxZoom === 16,
+      'warm uses the active basemap + the shared 12\u201316 zoom range');
+    t.assert(label() === '💾 Cached' && btn().getAttribute('data-cache-state') === 'cached',
+      'verified warm flips the action to the 💾 Cached indicator');
+    t.assert(toasts.some((x) => x.m === 'Map cached for offline use' && x.l === 'success'),
+      'a successful download is announced once');
+
+    click();
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(clearCalls.length === 1 && clearCalls[0].route.waypoints.length === 2,
+      'clicking the cached indicator deletes that cached area');
+    t.assert(label() === '⬇️ Download map' && btn().getAttribute('data-cache-state') === null,
+      'deleting flips the action back to Download map');
+    t.assert(toasts.some((x) => x.m === 'Cached map deleted'), 'deletion is announced');
+
+    // Partial coverage reads as its own (still clickable-to-delete) state.
+    cacheState = 'partial';
+    win.TripMapPreviewCard.refresh(canvas, { origin: 'A' }, {
+      id: 'sr-2', name: 'Other',
+      waypoints: [{ lat: 42.0, lon: -5.0 }, { lat: 43.0, lon: -6.0 }],
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(label() === '💾 Cached (partial)', 'partial coverage says so');
+    t.assert(btn().getAttribute('data-cache-state') === 'partial',
+      'partial state is exposed for styling');
+  });
+
+  await tester.groupAsync('action bar — the offline cost is on screen before the download starts', async (t) => {
+    // No mapLeaflet override: this group runs the SHIPPING tile math (the card
+    // test sandbox loads src/components/mapLeaflet.js), so the price the bar
+    // shows is the price a download would fetch.
+    const { win } = runModule();
+    const { canvas, card, bySel } = buildCardTree();
+    const btn = () => bySel['[data-bind="canvas-map-cache"]'];
+    const hint = () => bySel['[data-bind="canvas-map-cache-hint"]'];
+    win.TripMapPreviewCard.refresh(canvas, { origin: 'A' },
+      { id: 'c1', waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 40.1, lon: -3.1 }] });
+    await new Promise((r) => setTimeout(r, 0));
+
+    const text = hint().textContent;
+    t.assert(btn().hidden === false, 'the download action is offered');
+    t.assert(hint().hidden === false && /^~[\d/]+ tiles( \(capped\))? · ~[\d.]+ (KB|MB)$/.test(text),
+      'the bar prices the area before the click (' + text + ')');
+    t.assert(btn().getAttribute('data-cache-estimate') === text,
+      'the painted cost matches the control attribute');
+
+    // The count is the shared tile math for the card's OWN target — the same
+    // URL list the warm would request, not an independent guess.
+    const pts = card._tdCachePts || [];
+    t.assert(pts.length >= 2, 'the card resolved its cache target points');
+    const bbox = win.mapLeaflet.routeBbox({ waypoints: pts });
+    const opts = { tileId: win.mapLeaflet.activeTileId(), minZoom: 12, maxZoom: 16 };
+    const expected = win.mapLeaflet.tilesForBbox(bbox, opts).length;
+    t.assert(win.mapLeaflet.countTilesForBbox(bbox, opts) === expected,
+      'the counter agrees with the URL list the warm uses');
+    // A route bbox this size already exceeds the warm's 2000-tile bound, so the
+    // cost must name BOTH: what gets stored and what the area needs.
+    const stored = Math.min(expected, 2000);
+    const want = expected > stored
+      ? '~' + stored + '/' + expected + ' tiles (capped)'
+      : '~' + expected + ' tiles';
+    t.assert(text.indexOf(want) === 0,
+      'the shown tile count is what a download would fetch (' + text + ' vs ' + want + ')');
   });
 
   tester.report();

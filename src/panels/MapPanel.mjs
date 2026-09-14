@@ -109,6 +109,9 @@
      PANEL STATE
      ═══════════════════════════════════════════════════════════════ */
   var _slotEl = null;
+  // The SHARED offline-map action (window.OfflineMapAction) bound to this
+  // mount's "More → Download map" item; dropped on unmount.
+  var _dlMapAction = null;
   var _headerHostEl = null; // element now holding the map header (sheet-head when relocated, else _slotEl)
   var _sheetHeadTitleHidden = false; // true while the map owns the sheet head (title block hidden)
   var _mounted = false;
@@ -561,6 +564,16 @@
      HTML BUILDERS
      ═══════════════════════════════════════════════════════════════ */
 
+  /** Canonical compact preview host (mapLeaflet.mapPreviewHtml). Returns ''
+   *  when the shared map module is absent — a degraded env loses the picture,
+   *  it never gets a bespoke host that defeats every inline-chrome rule. */
+  function _mapPreviewHostHtml() {
+    var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    return (ml && typeof ml.mapPreviewHtml === 'function')
+      ? ml.mapPreviewHtml({ ariaLabel: _t('panel.map.readOnlyPreview', 'Read-only map preview') })
+      : '';
+  }
+
   // ── Condensed view (inspector slot) ──
   function _buildCondensedHtml(home) {
     var h = '<div class="mp-condensed' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '">';
@@ -574,8 +587,11 @@
       + '<div class="mp-cond-hero-sub">' + _escM(_mpCoordLabel(home.lat)) + ', ' + _escM(_mpCoordLabel(home.lon)) + '</div>'
       + '</div></div>';
 
-    // Small inline map preview (reuses map-inline-container ID for MapView inline-mode detection)
-    h += '<div class="mp-cond-map map-readonly" id="map-inline-container" aria-label="Read-only map preview"></div>';
+    // Small inline map preview — the CANONICAL host (mapLeaflet.mapPreviewHtml).
+    // The host id + `mp-cond-map map-readonly` pair ARE the contract MapView.html
+    // / MapPanel.css key the inline-chrome rules on, so this panel never
+    // hand-writes the div.
+    h += _mapPreviewHostHtml();
 
     // Open Full Map CTA — data-i18n so Spanish users see translated label
     h += '<button type="button" class="mp-open-full-btn" id="mp-open-full-btn" data-i18n="panel.map.openFull">⛶ Open Full Map Canvas</button>'
@@ -637,7 +653,7 @@
 
       // More (⋮) popover
       + '<div class="pp-relative" id="mp-more-wrap">'
-      + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋮</button>'
+      + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="' + _escM(_t('panel.map.moreOptions', 'More options')) + '">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
       + '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import</div>'
       + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export</div>'
@@ -645,7 +661,13 @@
       // Routes, scoped to the route being edited here. Label flips to
       // "💾 Cached (click to delete)" when the waypoint bbox is already in
       // the REAL SW tile cache (refreshed async every render).
-      + '<div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</div>'
+      // Offline-map item: the shared OfflineMapAction controller paints the
+      // label AND the area's cost ([data-cache-hint]) — the popover is only
+      // 180px wide, so the price rides its own sub-line (see MapPanel.css).
+      + '<div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
+      + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
+      + '<span data-cache-hint hidden></span>'
+      + '</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
       + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
@@ -660,7 +682,12 @@
     h += '<div class="mp-body">'
 
       // Map area
-      + '<div class="mp-map' + (_readOnlyMode ? ' map-readonly' : '') + '" id="map-inline-container" aria-label="Read-only map">'
+      // The accessible name tracks the mode: a read-only drill-in and an
+      // editable route map are different surfaces, and labelling the editable
+      // one "Read-only map" described the wrong thing to screen readers.
+      + '<div class="mp-map' + (_readOnlyMode ? ' map-readonly' : '') + '" id="map-inline-container" aria-label="'
+      + _escM(_readOnlyMode ? _t('panel.map.ariaReadOnly', 'Read-only map')
+        : _t('panel.map.ariaInteractive', 'Interactive route map')) + '">'
       + '<div class="mp-map-lifecycle" data-map-lifecycle role="status" aria-live="polite">' + _t('panel.map.mapPreparing', 'Preparing map…') + '</div>'
       + '<div class="mp-map-connectivity" data-map-connectivity role="status" aria-live="polite" hidden></div>'
       + '</div>'
@@ -673,7 +700,7 @@
       + '<div class="mp-search-wrap">'
       + '<span class="search-ico" aria-hidden="true">🔍</span>'
       + '<input type="text" id="mp-search" data-i18n-placeholder="panel.map.searchPlaceholder" placeholder="Search location or coordinates…">'
-      + '<button type="button" class="mp-search-go" id="mp-search-go" title="Search (Enter)" aria-label="Search">GO</button>'
+      + '<button type="button" class="mp-search-go" id="mp-search-go" title="' + _escM(_t('panel.map.searchGoTitle', 'Search (Enter)')) + '" aria-label="' + _escM(_t('panel.map.searchAria', 'Search')) + '">GO</button>'
       + '</div>'
 
       // Waypoints
@@ -731,7 +758,7 @@
       + '<div class="mp-route-details collapsed" id="mp-route-details" style="display:none;">'
       + '<div class="mp-section-title mp-section-title--details-header" id="mp-route-details-header">'
       + '📋 <span data-i18n="panel.map.routeDetails">Route Details</span>'
-      + '<button type="button" class="mp-clear-route-btn" id="mp-clear-route-btn" aria-label="Clear route" title="Clear route">✕</button>'
+      + '<button type="button" class="mp-clear-route-btn" id="mp-clear-route-btn" aria-label="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '" title="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '">✕</button>'
       + '<span class="mp-route-details-chevron" aria-hidden="true">▼</span>'
       + '</div>'
       + '<div class="mp-route-details-body" id="mp-route-details-body"></div>'
@@ -769,7 +796,7 @@
     h += '<div class="mp-details collapsed" id="mp-details">'
       + '<div class="mp-details-header" id="mp-details-header">'
       + '<div class="mp-details-header-label">'
-      + '<button type="button" class="mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="Toggle route details" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
+      + '<button type="button" class="mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="' + _escM(_t('panel.savedRoutes.toggleDetails', 'Toggle route details')) + '" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
       + '<h4 data-i18n="panel.map.details">Details</h4>'
       + '</div>'
       + '</div>'
@@ -851,7 +878,7 @@
         + (ptInfo ? '<span class="mp-wp-type-badge" title="' + _escM(ptInfo.label) + '">' + ptInfo.icon + '</span>' : '')
         + segmentDist
         + '<div class="mp-wp-ctx-wrap" data-wp-idx="' + i + '">'
-        + '<button type="button" class="mp-wp-ctx-btn" aria-label="Waypoint actions" aria-expanded="false" title="Actions">⋮</button>'
+        + '<button type="button" class="mp-wp-ctx-btn" aria-label="' + _escM(_t('panel.map.wpActions', 'Waypoint actions')) + '" aria-expanded="false" title="' + _escM(_t('panel.map.actions', 'Actions')) + '">⋮</button>'
         + '<div class="mp-wp-ctx-popover hidden" role="menu">'
         + '<button type="button" class="mp-wp-ctx-item" data-action="set-type" role="menuitem"><span aria-hidden="true">🏷️</span> ' + _escM(_t('panel.map.setType', 'Set type')) + '</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
@@ -1781,6 +1808,9 @@
     _mounted = false;
     _mapInitialized = false;
     _geocodedName = '';
+    // Drop the shared cache action bound to the torn-down More-popover item;
+    // a reopened panel rebinds to its own element.
+    _dlMapAction = null;
     // Tear down any in-flight import overlay so it can't leak into the next
     // mounted panel.
     if (_importFlow && typeof _importFlow.close === 'function') { _importFlow.close(); }
@@ -2358,25 +2388,19 @@
       });
     }
 
-    // ── Offline map cache (mirrors SavedRoutesPanel, user request) ────────
-    // Download the CURRENT map area (the edited waypoints' bbox) for offline
-    // use via the shared mapLeaflet warm/check/clear path. Cache state is read
-    // LIVE from the real SW tile cache (no persisted hint on the unsaved
-    // route), using the currently active tile + the same zoom range as the
-    // Saved Routes download. Click toggles: "Download map" → warm; when the
-    // bbox is already cached the label reads "💾 Cached" and clicking deletes.
-    var _mapCacheAvailable = false;  // true when the current bbox is cached → click deletes
-    function _cacheRouteForMap() {
+    // ── Offline map cache ─────────────────────────────────────────────────
+    // Download / "💾 Cached" for the CURRENT map area (the edited waypoints'
+    // bbox) is the SHARED OfflineMapAction controller — one offline-map flow
+    // for the whole app. This panel only supplies its own target, the
+    // saved-route cache hint, and the More-popover item lifecycle; the warm,
+    // the real SW-cache read and the toggle/deletes all live in that module.
+    function _cacheTargetForMap() {
+      var wps = _panelState.waypoints;
+      if (!Array.isArray(wps) || wps.length < 2) return null;   // nothing to cache
       return {
-        waypoints: _panelState.waypoints,
+        waypoints: wps,
         feature: _routeFeature || null,
         tileId: _panelState.activeTileId || 'osm'
-      };
-    }
-    function _cacheOptsForMap(route) {
-      return {
-        tileId: (route && route.tileId) || 'osm',
-        minZoom: 12, maxZoom: 16, maxTiles: 2000
       };
     }
     // Persist the tile/zoom we just warmed onto the SAVED route record (F10),
@@ -2393,147 +2417,50 @@
         });
       } catch (_) { /* hint only — never block the toast */ }
     }
+    // The shared controller, bound to whichever #mp-more-dlmap element the
+    // current render produced (the More popover is rebuilt from markup on
+    // every render, so the control is a new element each time).
+    function _downloadMapAction() {
+      if (_dlMapAction) return _dlMapAction;
+      var OMA = (typeof window !== 'undefined' && window.OfflineMapAction) || null;
+      if (!OMA || typeof OMA.attach !== 'function') return null;
+      _dlMapAction = OMA.attach({
+        getButton: function () { return (_headerRoot() || slotEl).querySelector('#mp-more-dlmap'); },
+        label: '[data-cache-label]',
+        hint: '[data-cache-hint]',
+        getTarget: _cacheTargetForMap,
+        // Same tile window the Saved Routes download uses for this route record.
+        optsFor: function (target) {
+          return { tileId: (target && target.tileId) || 'osm', minZoom: 12, maxZoom: 16, maxTiles: 2000 };
+        },
+        // The menu item stays put with nothing to cache (its click explains
+        // what is missing), and the popover's delegated handler below owns
+        // activation — never a second listener on the same item.
+        hideWhenNoTarget: false,
+        hideWhenUnavailable: false,
+        bind: false,
+        onMissingTarget: function () {
+          _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to download a map area'), 'warn');
+        },
+        // Record which basemap/zoom landed in the SW cache (F10) — only for a
+        // download that REALLY stored tiles, so a failed warm never leaves a
+        // Saved Routes record claiming an offline copy it does not have.
+        onSettled: function (target, outcome) {
+          if (outcome && outcome.kind === 'download' && outcome.ok) _persistMapCacheHint();
+        },
+        t: _t,
+        toast: _toast
+      });
+      return _dlMapAction;
+    }
     function _refreshDownloadMapItem() {
-      var item = (_headerRoot() || slotEl).querySelector('#mp-more-dlmap');
-      if (!item) return;
-      var wps = _panelState.waypoints;
-      if (!Array.isArray(wps) || wps.length < 2) {
-        _mapCacheAvailable = false;
-        item.textContent = '⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map');
-        item.removeAttribute('data-cache-state');
-        return;
-      }
-      if (!window.mapLeaflet || typeof window.mapLeaflet.isRouteCached !== 'function') return;
-      var route = _cacheRouteForMap();
-      window.mapLeaflet.isRouteCached(route, _cacheOptsForMap(route)).then(function (state) {
-        if (!item || !_slotEl || !_slotEl.isConnected) return;
-        _mapCacheAvailable = (state === 'cached' || state === 'partial');
-        if (_mapCacheAvailable) {
-          item.textContent = '💾 ' + (state === 'partial'
-            ? _t('panel.savedRoutes.cachePartialShort', 'Cached (partial)')
-            : _t('panel.savedRoutes.cached', 'Cached'));
-          item.setAttribute('data-cache-state', state);
-        } else {
-          item.textContent = '⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map');
-          item.removeAttribute('data-cache-state');
-        }
-      }).catch(function () {});
+      var action = _downloadMapAction();
+      if (action) action.refresh();
     }
-    function _downloadCurrentMap() {
-      var wps = _panelState.waypoints;
-      if (!Array.isArray(wps) || wps.length < 2) {
-        _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to download a map area'), 'warn');
-        return;
-      }
-      if (!window.mapLeaflet || typeof window.mapLeaflet.warmRouteTiles !== 'function') {
-        _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
-        return;
-      }
-      _toast(_t('panel.savedRoutes.caching', 'Caching map…'), 'info');
-      var route = _cacheRouteForMap();
-      var opts = _cacheOptsForMap(route);
-      var warmPromise;
-      try {
-        // The menu closes on click, so progress is surfaced via toasts (the
-        // inline button pattern Saved Routes uses can't update a closed menu).
-        // Per-tile toasts would be spam, but staying silent through the whole
-        // verification tail made the download look frozen (user report) — so
-        // one toast announces that (slower) phase.
-        var _verifyToastShown = false;
-        var cacheOpts = Object.assign({}, opts, {
-          onProgress: function (done, total, phase) {
-            if (phase === 'verifying' && !_verifyToastShown) {
-              _verifyToastShown = true;
-              _toast(_t('panel.savedRoutes.verifying', 'Verifying…'), 'info');
-            }
-          },
-          onComplete: function (loaded, failed, result) {
-            var attempted = result && typeof result.attempted === 'number' ? result.attempted : loaded + failed;
-            var cacheUnavailable = result && result.cacheUnavailable;
-            var cacheCoverage = result && typeof result.coverage === 'number' ? result.coverage : null;
-            var cacheCapped = !!(result && result.capped);
-            var verified = result && typeof result.verified === 'number' ? result.verified : null;
-            var verifiedAll = !!(result && result.verifiedAll);
-            // Deadline hit (stalled tiles / no usable service worker) — the
-            // warm always settles, so report it instead of a silent freeze.
-            if (result && result.timedOut) {
-              _toast(_t('panel.savedRoutes.cacheTimeout', 'Map download timed out — try again'), 'error');
-              _refreshDownloadMapItem();
-              return;
-            }
-            if (cacheUnavailable) {
-              _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
-              _refreshDownloadMapItem();
-              return;
-            }
-            if (attempted === 0 && loaded === 0 && failed === 0) {
-              _toast(_t('panel.savedRoutes.cacheRetry', 'Retry'), 'warn');
-              _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'warn');
-              _refreshDownloadMapItem();
-              return;
-            }
-            if (failed > 0 && loaded === 0) {
-              _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-            } else if (verified === 0 || (verified != null && !verifiedAll && cacheCoverage === 0)) {
-              _toast(_t('panel.savedRoutes.cacheRetryWaiting', 'Service worker not ready — try again in a moment'), 'warn');
-            } else {
-              _toast(cacheCapped
-                ? _t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
-                : _t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), cacheCapped ? 'warn' : 'success');
-            }
-            // Record which basemap/zoom landed in the SW cache (F10).
-            _persistMapCacheHint();
-            _refreshDownloadMapItem();
-          },
-          onError: function () {
-            _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-            _refreshDownloadMapItem();
-          }
-        });
-        warmPromise = window.mapLeaflet.warmRouteTiles(route, cacheOpts);
-      } catch (_) {
-        _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-        return;
-      }
-      if (warmPromise && typeof warmPromise.catch === 'function') {
-        warmPromise.catch(function () {
-          _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-          _refreshDownloadMapItem();
-        });
-      }
+    function _toggleDownloadMap() {
+      var action = _downloadMapAction();
+      if (action) action.toggle();
     }
-    function _deleteCurrentMapCache() {
-      if (!window.mapLeaflet || typeof window.mapLeaflet.clearRouteCache !== 'function') {
-        _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
-        return;
-      }
-      var route = _cacheRouteForMap();
-      var opts = _cacheOptsForMap(route);
-      var doDelete = function () {
-        window.mapLeaflet.clearRouteCache(route, opts).then(function (res) {
-          if (res && res.deleted > 0) {
-            _toast('🗑️ ' + _t('panel.savedRoutes.cacheDeleted', 'Cached map deleted'), 'success');
-          } else {
-            _toast(_t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), 'warn');
-          }
-          _refreshDownloadMapItem();
-        }).catch(function () {
-          _toast(_t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), 'warn');
-          _refreshDownloadMapItem();
-        });
-      };
-      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-        window.globalShowConfirmDialogV2({
-          title: _t('panel.savedRoutes.deleteCacheTitle', 'Delete cached map'),
-          message: _t('panel.savedRoutes.deleteCacheMsg', 'Remove this route\u2019s offline map? You will need an internet connection to download it again.'),
-          confirmLabel: _t('panel.savedRoutes.deleteCache', 'Delete cache'),
-          cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
-          iconHtml: '🗑️', type: 'danger',
-          onConfirm: doDelete
-        });
-      } else { doDelete(); }
-    }
-
     function _handleMoreAction(action) {
       if (!action) return;
       var home = _mapPanelReadHome(null);
@@ -2545,8 +2472,7 @@
           _exportRoute();
           break;
         case 'download-map':
-          if (_mapCacheAvailable) _deleteCurrentMapCache();
-          else _downloadCurrentMap();
+          _toggleDownloadMap();
           break;
         case 'google-maps':
           window.open('https://www.google.com/maps?q=' + home.lat + ',' + home.lon, '_blank');
@@ -3609,7 +3535,7 @@
       wpDots += '<circle cx="' + wm.x.toFixed(1) + '" cy="' + wm.y.toFixed(1) + '" r="4" fill="' + wm.color + '" stroke="#fff" stroke-width="1.5" class="mp-elev-wp-dot"/>';
       wpDots += '<text x="' + wm.x.toFixed(0) + '" y="' + (wm.y - 8) + '" fill="' + wm.color + '" font-size="9" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + wm.num + '</text>';
     }
-    chartEl.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart" id="mp-elev-svg">'
+    chartEl.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:100%;overflow:visible;" aria-label="' + _escM(_t('panel.map.elevationChartAria', 'Elevation profile chart')) + '" id="mp-elev-svg">'
       + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>'
       + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.02"/></linearGradient></defs>'
       // Grid lines
@@ -3801,7 +3727,7 @@
       }
       h += '<div class="mp-route-step" role="button" tabindex="0"'
         + ' data-step-lat="' + stepLat.toFixed(6) + '" data-step-lon="' + stepLon.toFixed(6) + '"'
-        + ' data-step-idx="' + i + '" title="Click to view on map">'
+        + ' data-step-idx="' + i + '" title="' + _escM(_t('panel.map.viewOnMap', 'Click to view on map')) + '">'
         + '<span class="mp-route-step-num" aria-hidden="true">' + (STEP_NUMS[i] || (i + 1)) + '</span>'
         + '<span class="mp-route-step-icon" aria-hidden="true">' + icon + '</span>'
         + '<span class="mp-route-step-instr">' + _escM(instr) + '</span>'

@@ -563,9 +563,27 @@
   animation: sr-cache-spin .7s linear infinite;
 }
 @keyframes sr-cache-spin { to { transform: rotate(360deg); } }
+/* The controller flips this spinner with the `hidden` attribute; the class's
+   own display rule would otherwise beat the UA [hidden] rule and leave it
+   spinning at rest. */
+.sr-cache-progress[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .sr-cache-progress { animation: none; }
 }
+
+/* Offline-map cost on the detail CTA (the shared OfflineMapAction controller
+   paints [data-cache-hint]): a sub-line under the label, so the button never
+   widens the actions row it shares with Edit / Plan Trip. */
+#sr-cache-btn { flex-wrap: wrap; }
+#sr-cache-btn [data-cache-hint] {
+  flex-basis: 100%;
+  margin-top: -2px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+#sr-cache-btn [data-cache-hint][hidden] { display: none; }
 
 .sr-cache-btn--cached {
   border-color: rgba(16,185,129,0.35) !important;

@@ -260,8 +260,13 @@
       ? _i18n('widget.savedRoutes.totalMi', 'total mi')
       : _i18n('widget.savedRoutes.totalKm', 'total km'));
     setText('sr-sum-act', Object.keys(actSet).length);
-    setText('sr-mp-count', routes.length + ' route' + (routes.length !== 1 ? 's' : ''));
-    setText('sr-mp-sub', (totalKm > 0 ? _fmtKm(totalKm) : '') + ' · ' + Object.keys(actSet).length + ' activities');
+    // Plural forms come from the dict (an English-only "route(s)" suffix is
+    // untranslatable): singular + plural keys, each falling back to English.
+    setText('sr-mp-count', routes.length + ' ' + (routes.length === 1
+      ? _i18n('widget.savedRoutes.route', 'route')
+      : _i18n('widget.savedRoutes.routes', 'routes')));
+    setText('sr-mp-sub', (totalKm > 0 ? _fmtKm(totalKm) : '') + ' · '
+      + Object.keys(actSet).length + ' ' + _i18n('widget.savedRoutes.activities', 'activities'));
 
     // ── Route rows (up to 3, clickable → deep-link) ──
     var listEl = slotEl.querySelector('#sr-cards');
@@ -273,7 +278,12 @@
           // One normalized activity feeds both the row icon and the badge, so
           // a route with no activity reads as Hiking in both (not 📍 + Hiking).
           var rAct = r.activity ? String(r.activity) : 'hiking';
-          rowsHtml += '<div class="sr-route-row" data-route-id="' + _esc(r.id || '') + '" role="button" tabindex="0" aria-label="Open route ' + _esc(r.name || 'Untitled') + '">' +
+          // Accessible name resolved through the dict (interpolated, THEN
+          // escaped) — the row's only text is the route name + stats, so this
+          // label is what a screen reader announces.
+          var rowAria = _i18n('panel.savedRoutes.openRouteAria', 'Open route {name}')
+            .replace('{name}', r.name || 'Untitled');
+          rowsHtml += '<div class="sr-route-row" data-route-id="' + _esc(r.id || '') + '" role="button" tabindex="0" aria-label="' + _esc(rowAria) + '">' +
             '<span class="sr-route-ico" aria-hidden="true">' + _activityIco(rAct) + '</span>' +
             '<span class="sr-route-name">' + _esc(r.name || 'Untitled') + '</span>' +
             '<span class="sr-route-meta">' + (r.distance != null && r.distance !== '' ? _esc(_fmtKm(r.distance)) : '--') + '</span>' +

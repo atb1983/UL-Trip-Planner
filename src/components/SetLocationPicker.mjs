@@ -44,14 +44,15 @@
  *       destroy }
  *   globalDestroySetLocationPicker(prefix)    → cleanup convenience
  *
- * MAP PREVIEW CLICK-TO-EXPAND: the live preview is the shared
- * #map-view-modal singleton mounted inline. Clicking it (or the ⛶
- * affordance) moves that SAME modal to <body> as a fullscreen READ-ONLY
- * overlay (.sl-map-expanded — editing chrome hidden). The modal's own
- * header ✕ (#map-view-close) collapses it (capture listener routes the
- * close through the picker's cleanup), Escape works too; collapsing
- * re-parents the modal back into #map-inline-container and re-sizes it.
- * One map, two containers — no second Leaflet boot.
+ * MAP PREVIEW: the preview host, its boot and its click-to-expand flip are
+ * the SHARED canonical contract (mapLeaflet.mapPreviewHtml /
+ * bootMapPreview / expandMapPreview — see the CANONICAL MAP PREVIEW note in
+ * mapLeaflet.js). The live preview is the #map-view-modal singleton mounted
+ * inline inside the canonical host; clicking it (or the ⛶ affordance) moves
+ * that SAME modal to <body> as a fullscreen READ-ONLY overlay, and the
+ * shared flip routes Escape + the modal's own header ✕ through its own
+ * collapse. One map, two containers — no second Leaflet boot, and no
+ * picker-local copy of the flip.
  *
  * NOTE: no `import`/`export` statements — GAS include-pipeline gotcha.
  */
@@ -64,6 +65,19 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /** The canonical compact preview host (mapLeaflet.mapPreviewHtml). The host
+   *  id + marker classes it carries ARE the contract MapView.html /
+   *  MapPanel.css key every inline-chrome rule on (see the CANONICAL MAP
+   *  PREVIEW note in mapLeaflet.js) — this component never hand-writes the
+   *  div. Returns '' when the shared map module is absent: a degraded env
+   *  loses the picture rather than getting a bespoke host that defeats every
+   *  inline-chrome rule. */
+  function _mapPreviewHostHtml() {
+    var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
+    return ml.mapPreviewHtml({ ariaLabel: _t('panel.map.readOnlyPreview', 'Read-only map preview') });
   }
 
   // ── Shared location helpers ───────────────────────────────────────
@@ -503,9 +517,10 @@
     // Map preview — live Leaflet map when the In-App Map plugin is on,
     // gradient placeholder otherwise. Showing the map needs only the
     // coordinates, so a failed reverse geocoder never blocks the preview.
-    // The ⛶ affordance (map plugin only) expands the SAME shared map
-    // into a fullscreen read-only overlay on click (see MAP PREVIEW
-    // CLICK-TO-EXPAND in the header).
+    // The host itself is the CANONICAL preview host (_mapPreviewHostHtml →
+    // mapLeaflet.mapPreviewHtml). The ⛶ affordance (map plugin only)
+    // expands the SAME shared map into a fullscreen read-only overlay on
+    // click (see MAP PREVIEW in the header).
     html += '<div class="sl-map-preview' + (mapEnabled ? ' sl-map-preview-expandable' : '') + '" id="' + id('map-preview') + '"' + (mapEnabled ? '' : ' style="display:none!important;"') + '>'
       + (mapEnabled
         ? '<div class="sl-map-preview-inner" id="' + id('map-preview-inner') + '">'
@@ -514,7 +529,7 @@
         : '')
       + '<div class="sl-map-preview-label" id="' + id('map-label') + '">&mdash;</div>'
       + '<div class="sl-map-preview-coords" id="' + id('map-coords') + '">&mdash;</div>'
-      + (mapEnabled ? '<div class="sl-map-leaflet map-readonly" id="map-inline-container"></div>' : '')
+      + (mapEnabled ? _mapPreviewHostHtml() : '')
       + (mapEnabled
         ? '<button type="button" class="sl-map-expand-btn" id="' + id('map-expand') + '" aria-label="Expand map preview" title="Expand map">⛶</button>'
         : '')
@@ -646,95 +661,12 @@
     // ── Click-to-expand read-only map overlay ─────────────────────────
     // The preview is the shared #map-view-modal singleton mounted inline
     // inside #map-inline-container. Expanding moves the SAME modal to
-    // <body> as a fullscreen read-only overlay (.sl-map-expanded);
-    // collapsing moves it back. One map, two containers.
+    // <body> as a fullscreen read-only overlay; collapsing moves it back.
+    // One map, two containers — and the whole flip (re-parent, style
+    // reset, Escape + native ✕ routing, size refresh) is the SHARED
+    // mapLeaflet.expandMapPreview / collapseMapPreview pair, so every
+    // preview surface expands identically.
     var expanded = false;
-    var expandKeydownBound = false;
-    var expandCloseClickBound = false;
-
-    /** Mirror of the map opener's fullscreen-restore branch (MapView.html):
-     *  re-parent the shared modal to <body> and clear the inline styles so
-     *  its base fullscreen CSS applies. Returns the modal (or null). */
-    function _expandInlineMapStyles() {
-      var mEl = document.getElementById('map-view-modal');
-      if (!mEl) return null;
-      document.body.appendChild(mEl);
-      mEl.style.position = '';
-      mEl.style.inset = '';
-      mEl.style.zIndex = '';
-      mEl.style.background = '';
-      mEl.style.backdropFilter = '';
-      mEl.style.webkitBackdropFilter = '';
-      mEl.style.padding = '';
-      mEl.style.display = '';
-      mEl.style.alignItems = '';
-      mEl.style.justifyContent = '';
-      var panel = mEl.querySelector('.map-panel');
-      if (panel) {
-        panel.style.maxWidth = '';
-        panel.style.width = '';
-        panel.style.height = '';
-        panel.style.maxHeight = '';
-        panel.style.borderRadius = '';
-      }
-      return mEl;
-    }
-
-    /** Mirror of the map opener's inline branch (MapView.html): re-parent
-     *  the modal back into #map-inline-container and strip the fullscreen
-     *  styling. */
-    function _collapseInlineMapStyles() {
-      var container = document.getElementById('map-inline-container');
-      var mEl = document.getElementById('map-view-modal');
-      if (!container || !mEl) return;
-      container.appendChild(mEl);
-      mEl.style.position = 'relative';
-      mEl.style.inset = 'auto';
-      mEl.style.zIndex = 'auto';
-      mEl.style.background = 'transparent';
-      mEl.style.backdropFilter = 'none';
-      mEl.style.webkitBackdropFilter = 'none';
-      mEl.style.padding = '0';
-      mEl.style.display = 'flex';
-      mEl.style.alignItems = 'stretch';
-      mEl.style.justifyContent = 'stretch';
-      var panel = mEl.querySelector('.map-panel');
-      if (panel) {
-        panel.style.maxWidth = 'none';
-        panel.style.width = '100%';
-        panel.style.height = '100%';
-        panel.style.maxHeight = 'none';
-        panel.style.borderRadius = '0';
-      }
-      mEl.classList.remove('hidden');
-      mEl.classList.remove('sl-map-expanded');
-    }
-
-    /** Escape collapses the overlay. Capture-phase so it runs BEFORE
-     *  MapView.html's own document keydown handler (which would otherwise
-     *  also hide the modal and fight the re-parenting). */
-    function onExpandKeydown(e) {
-      if (expanded && e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        collapsePreviewMap();
-      }
-    }
-
-    /** The modal's own header ✕ (#map-view-close) collapses the overlay
-     *  while it is expanded. Capture-phase + stopPropagation so MapView's
-     *  bubble handler never runs (collapsePreviewMap is the single close
-     *  path here — it re-parents + strips fullscreen styles). */
-    function onExpandCloseClick(e) {
-      if (!expanded) return;
-      var closeBtn = document.getElementById('map-view-close');
-      if (!closeBtn) return;
-      if (e.target === closeBtn || (closeBtn.contains && closeBtn.contains(e.target))) {
-        e.preventDefault();
-        e.stopPropagation();
-        collapsePreviewMap();
-      }
-    }
 
     // Fallback when the inline read-only preview map isn't available (the
     // In-App Map plugin toggle is off, or the async Leaflet boot hasn't
@@ -758,6 +690,12 @@
       } catch (_) { return false; }
     }
 
+    /** Expand the inline preview through the SHARED flip
+     *  (mapLeaflet.expandMapPreview): same modal, same Escape + native ✕
+     *  routing, same size refresh as every other preview surface. Falls back
+     *  to the full-screen read-only map opener when the live map isn't there
+     *  yet (plugin off / async boot pending) so the click is never a dead
+     *  end. */
     function expandPreviewMap() {
       if (expanded) return;
       if (state.lat == null || state.lon == null) {
@@ -765,43 +703,35 @@
         return;
       }
       // The live map must exist before we can expand it (Leaflet boots
-      // async after a validated location). When it's absent (plugin off or
-      // still booting), fall back to the full-screen read-only map so the
-      // click is never a dead end.
+      // async after a validated location).
       if (!window.mapLeaflet || !window.mapLeaflet.mapInstance) {
-        if (!_openFullReadOnlyMap()) return;
+        _openFullReadOnlyMap();
         return;
       }
-      var mEl = _expandInlineMapStyles();
-      if (!mEl) return;
+      var ml = window.mapLeaflet;
+      if (typeof ml.expandMapPreview !== 'function') {
+        _openFullReadOnlyMap();
+        return;
+      }
       expanded = true;
-      mEl.classList.add('sl-map-expanded');
-      mEl.classList.remove('hidden');
-      // No injected close button (user request): the shared modal's own
-      // header ✕ (#map-view-close) is visible in this fullscreen state —
-      // clicking it routes through the capture listener below so the
-      // picker's collapse cleanup still runs. Focus the native ✕ so
-      // keyboard users land in the overlay.
-      if (!expandKeydownBound) {
-        document.addEventListener('keydown', onExpandKeydown, true);
-        expandKeydownBound = true;
+      var ok = false;
+      try {
+        ok = ml.expandMapPreview({
+          // Restore focus to the preview's expand affordance (or the preview
+          // itself when the map plugin is off and there is no ⛶ button).
+          focusEl: el('map-expand') || el('map-preview'),
+          onCollapse: function () { expanded = false; }
+        });
+      } catch (_) { ok = false; }
+      if (!ok) {
+        expanded = false;
+        _openFullReadOnlyMap();
+        return;
       }
-      if (!expandCloseClickBound) {
-        // Capture-phase: run BEFORE MapView.html's own #map-view-close
-        // handler (bubble) so collapsePreviewMap() is the single close path
-        // while this overlay is open — no double re-parenting.
-        document.addEventListener('click', onExpandCloseClick, true);
-        expandCloseClickBound = true;
-      }
-      var nativeClose = document.getElementById('map-view-close');
-      if (nativeClose && typeof nativeClose.focus === 'function') {
-        try { nativeClose.focus(); } catch (_) {}
-      }
-      // Leaflet needs a size refresh after the DOM move.
+      // Re-centre on the picked location — the shared expand only re-sizes.
       setTimeout(function () {
         try {
           var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
-          if (mi && typeof mi.invalidateSize === 'function') mi.invalidateSize();
           if (mi && typeof mi.setView === 'function') mi.setView([state.lat, state.lon], 13);
         } catch (_) {}
       }, 60);
@@ -810,28 +740,9 @@
     function collapsePreviewMap() {
       if (!expanded) return;
       expanded = false;
-      if (expandKeydownBound) {
-        document.removeEventListener('keydown', onExpandKeydown, true);
-        expandKeydownBound = false;
+      if (window.mapLeaflet && typeof window.mapLeaflet.collapseMapPreview === 'function') {
+        try { window.mapLeaflet.collapseMapPreview(); } catch (_) {}
       }
-      if (expandCloseClickBound) {
-        document.removeEventListener('click', onExpandCloseClick, true);
-        expandCloseClickBound = false;
-      }
-      _collapseInlineMapStyles();
-      // Restore focus to the preview's expand affordance (or the preview
-      // itself when the map plugin is off and there is no ⛶ button).
-      var focusTarget = el('map-expand') || el('map-preview');
-      if (focusTarget && typeof focusTarget.focus === 'function') {
-        try { focusTarget.focus(); } catch (_) {}
-      }
-      // Re-size now that the map is back in the small preview box.
-      setTimeout(function () {
-        try {
-          var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
-          if (mi && typeof mi.invalidateSize === 'function') mi.invalidateSize();
-        } catch (_) {}
-      }, 60);
     }
 
     function updateIcon() {
@@ -1069,10 +980,15 @@
     // rendered but the map never appeared, with no console trace. Now we
     // only latch on a successful boot and retry a couple of times with
     // backoff, logging every bail reason so a real failure is visible.
+    // The boot goes through the SHARED preview boot (mapLeaflet.bootMapPreview):
+    // container resolution, the one-boot-per-host guard, bootInlineMap's
+    // cold-start fragment kick and its stale-size invalidate all live there,
+    // so this component only supplies its own container, its cancel guard and
+    // its ready handler. The plugin gate stays local — that is picker policy.
     function bootPreviewMap(name, lat, lon) {
       if (typeof window === 'undefined' || !window.mapLeaflet
-        || typeof window.mapLeaflet.bootInlineMap !== 'function') {
-        console.warn('[SetLocationPicker] map preview skipped — window.mapLeaflet.bootInlineMap unavailable');
+        || typeof window.mapLeaflet.bootMapPreview !== 'function') {
+        console.warn('[SetLocationPicker] map preview skipped — window.mapLeaflet.bootMapPreview unavailable');
         return;
       }
       if (!_isMapPluginEnabled()) {
@@ -1088,48 +1004,45 @@
       }
       var targetLat = lat, targetLon = lon, targetName = name || 'Home';
       clearTimeout(previewMapTimer);
-      previewMapTimer = setTimeout(function () {
-        var fired = false;
-        try {
-          var p = window.mapLeaflet.bootInlineMap({
-            home: { lat: targetLat, lon: targetLon, name: targetName },
-            // Own preview container: the page can hold several
-            // #map-inline-container singletons (MapPanel / SavedRoutes step
-            // containers) — passing ours guarantees the preview boots here
-            // and the modal never strands in a hidden container.
-            container: container,
-            // Caller-gone guard: stop the internal retry chain silently if
-            // this picker is destroyed during the boot window (the owner
-            // wipes the drawer's innerHTML, which detaches our container).
-            cancelCheck: function () { return !container || !container.isConnected; },
-            onReady: function () {
-              var inner = document.getElementById(id('map-preview-inner'));
-              if (inner) inner.style.display = 'none';
-              var modal = document.getElementById('map-view-modal');
-              if (!modal) {
-                // The shared modal can be missing if a panel teardown
-                // destroyed it without the rescue handshake — the next
-                // map open self-heals via FragmentLoader.remount.
-                console.warn('[SetLocationPicker] map boot completed but #map-view-modal missing');
-                return;
-              }
-              modal.classList.remove('hidden');
-              centerPreviewMap(targetLat, targetLon);
+      var scheduled = false;
+      try {
+        scheduled = window.mapLeaflet.bootMapPreview({
+          home: { lat: targetLat, lon: targetLon, name: targetName },
+          // Own preview container: the page can hold several
+          // #map-inline-container singletons (MapPanel / SavedRoutes step
+          // containers) — passing ours guarantees the preview boots here
+          // and the modal never strands in a hidden container.
+          container: container,
+          // Caller-gone guard: stop the internal retry chain silently if
+          // this picker is destroyed during the boot window (the owner
+          // wipes the drawer's innerHTML, which detaches our container).
+          cancelCheck: function () { return !container || !container.isConnected; },
+          onReady: function () {
+            var inner = document.getElementById(id('map-preview-inner'));
+            if (inner) inner.style.display = 'none';
+            var modal = document.getElementById('map-view-modal');
+            if (!modal) {
+              // The shared modal can be missing if a panel teardown
+              // destroyed it without the rescue handshake — the next
+              // map open self-heals via FragmentLoader.remount.
+              console.warn('[SetLocationPicker] map boot completed but #map-view-modal missing');
+              return;
             }
-          });
-          fired = !!p;
-        } catch (err) {
-          console.warn('[SetLocationPicker] map boot threw:', err && err.message ? err.message : err);
-        }
-        if (fired) {
-          previewMapBooted = true;
-          previewMapBootAttempts = 0;
-        } else {
-          // Boot bailed (prereq not ready / fragment cold-start miss) —
-          // retry with backoff instead of giving up silently.
-          _retryPreviewMap(targetName, targetLat, targetLon);
-        }
-      }, 50);
+            modal.classList.remove('hidden');
+            centerPreviewMap(targetLat, targetLon);
+          }
+        });
+      } catch (err) {
+        console.warn('[SetLocationPicker] map boot threw:', err && err.message ? err.message : err);
+      }
+      if (scheduled) {
+        previewMapBooted = true;
+        previewMapBootAttempts = 0;
+      } else {
+        // Boot bailed (prereq not ready / fragment cold-start miss) —
+        // retry with backoff instead of giving up silently.
+        _retryPreviewMap(targetName, targetLat, targetLon);
+      }
     }
 
     function _retryPreviewMap(name, lat, lon) {

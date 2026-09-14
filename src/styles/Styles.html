@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-09-11T15:59:55.355Z
+  Generated: 2026-09-13T20:01:36.688Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -1094,7 +1094,6 @@ button, input, select, textarea, label, form { margin: 0; }
       font-weight: bold;
       cursor: pointer;
       border-radius: 7px;
-      margin-top: 0;
       transition: all 0.2s ease;
     }
     .tab-btn.active {
@@ -1186,10 +1185,6 @@ button, input, select, textarea, label, form { margin: 0; }
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.3px;
-    /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
-       from _forms.css which otherwise pushes every CTA down (e.g. the
-       dashboard hero PLAN NEW TRIP button's phantom top gap). */
-    margin: 0;
     text-decoration: none;
     cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s, filter 0.15s;
@@ -1312,52 +1307,104 @@ button, input, select, textarea, label, form { margin: 0; }
 <!-- ── forms ──────────────────────────────────── -->
 <style>
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-.embedded-search-wrapper {
-      margin-bottom: 15px; /* More space */
-      position: relative; /* For search icon */
-    }
-    .embedded-search {
-      width: 100%;
-      padding: 12px 40px 12px 16px; /* Adjust padding for icon */
-      background: var(--card);
-      border: 1px solid rgba(255,255,255,0.15); /* Slightly stronger border */
-      border-radius: 10px;
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-      height: 45px; /* Taller search bar */
-      transition: border-color 0.2s ease, background 0.2s ease;
-    }
-    .embedded-search:focus {
-      border-color: var(--accent);
-      background: rgba(52, 152, 219, 0.1); /* Accent background on focus */
-    }
-    .embedded-search-wrapper::before { /* Search icon */
-      content: '🔍';
-      position: absolute;
-      left: 15px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: #888;
-      font-size: 18px;
-      pointer-events: none;
-    }
 
-    input, select, button { width: 100%; padding: 20px; border-radius: 10px; border: 1px solid var(--border); background: #1a1a1a; color: white; margin-top: 10px; font-size: 20px; box-sizing: border-box; }
-    button { background: var(--accent); font-weight: bold; cursor: pointer; border: none; margin-top: 25px; }
-    .hidden { display: none; }
-    label { font-size: 16px; color: #888; margin-top: 20px; display: block; font-weight: bold; text-transform: uppercase; }
+/* ═══════════════════════════════════════════════════════════════════
+   RETIRED SETUP SCREEN (#setup-view) — legacy form/CTA styles
+   ───────────────────────────────────────────────────────────────────
+   These rules were extracted verbatim from the old setup / gear-sheet
+   screen's inline <style>. That screen is now retired: its container is
+   permanently hidden (src/shell/chrome/Shell.html: `#setup-view
+   { display: none !important }`) and the module that owned it is gone
+   (src/shell/globalMountShell.mjs). Its signature selectors —
+   `.embedded-search-wrapper`, `#btn-maps`, `#btn-weather`,
+   `a[onclick="openGearSheet()"]` — appear in NO shipped markup any more.
 
-    a[onclick="openGearSheet()"]:hover {
-      background: var(--accent);
-      color: #fff !important;
-      box-shadow: 0 0 10px rgba(52, 152, 219, 0.4);
-    }
+   Unscoped, they were a global default for every form control in the app
+   (button/input/select/label), including `button { margin-top: 25px }` and
+   `button { background: var(--accent) }`: any control that did not declare
+   its own spacing inherited a legacy 20px/25px layout and was pushed off
+   centre (the designers of the current panels kept having to spend
+   `margin: 0` on it — see _panel-primitives.css / _widgets.css).
 
-    #btn-maps:hover, #btn-weather:hover {
-    background: #555 !important;
-    border-color: var(--accent);
-    }
+   They are scoped to `#setup-view` — the one container they were written
+   for — so the legacy screen keeps its own look if its markup is ever
+   restored, and nothing else inherits it. The app's actual baseline comes
+   from _preamble.css (`button, input, select, textarea, label, form
+   { margin: 0 }`); new surfaces style themselves with the design tokens.
+
+   DELETE THIS WHOLE BLOCK when the `#setup-view` container is removed.
+   ═══════════════════════════════════════════════════════════════════ */
+#setup-view .embedded-search-wrapper {
+  margin-bottom: 15px; /* More space */
+  position: relative; /* For search icon */
+}
+#setup-view .embedded-search {
+  width: 100%;
+  padding: 12px 40px 12px 16px; /* Adjust padding for icon */
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, 0.15); /* Slightly stronger border */
+  border-radius: 10px;
+  color: #fff;
+  font-size: 15px;
+  outline: none;
+  height: 45px; /* Taller search bar */
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+#setup-view .embedded-search:focus {
+  border-color: var(--accent);
+  background: rgba(52, 152, 219, 0.1); /* Accent background on focus */
+}
+#setup-view .embedded-search-wrapper::before { /* Search icon */
+  content: '🔍';
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #888;
+  font-size: 18px;
+  pointer-events: none;
+}
+
+#setup-view input,
+#setup-view select,
+#setup-view button {
+  width: 100%;
+  padding: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #1a1a1a;
+  color: white;
+  margin-top: 10px;
+  font-size: 20px;
+  box-sizing: border-box;
+}
+#setup-view button {
+  background: var(--accent);
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+  margin-top: 25px;
+}
+#setup-view label {
+  font-size: 16px;
+  color: #888;
+  margin-top: 20px;
+  display: block;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+#setup-view a[onclick="openGearSheet()"]:hover {
+  background: var(--accent);
+  color: #fff !important;
+  box-shadow: 0 0 10px rgba(52, 152, 219, 0.4);
+}
+
+#setup-view #btn-maps:hover,
+#setup-view #btn-weather:hover {
+  background: #555 !important;
+  border-color: var(--accent);
+}
 </style>
 
 <!-- ── gear ──────────────────────────────────── -->
@@ -3512,7 +3559,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     font-weight: 900;
     letter-spacing: 0.5px;
     text-transform: uppercase;
-    margin-top: 0;
   }
 
   .dashboard-topbar {
@@ -4507,7 +4553,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.13));
     color: var(--text-secondary, #94a3b8);
     width: auto;
-    margin: 0;
     flex: 0 0 auto;
     box-sizing: border-box;
     transition: all 0.15s ease;
@@ -5749,10 +5794,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     display: flex;
     align-items: center;
     gap: 8px;
-    /* margin: 0 neutralizes the legacy unscoped `button { margin-top: 25px }`
-       leak from _forms.css — without it every menu item is pushed 25px down,
-       stretching the menu vertically (same pattern as _buttons.css). */
-    margin: 0;
     padding: 8px 10px;
     border-radius: 6px;
     font-size: var(--widget-font-sm);
@@ -8024,10 +8065,6 @@ input.location-input {
 /* ── Buttons ──────────────────────────────────────────────────────── */
 .panel-btn {
   height: 44px;
-  /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-     `button { margin-top: 25px }` leak: panel toolbar buttons were pushed
-     25px low in their flex headers/toolbars (AGENTS.md §5.2). */
-  margin: 0;
   border-radius: var(--radius-sm, 8px);
   padding: 0 14px;
   font-weight: 800;
@@ -8104,10 +8141,6 @@ input.location-input {
 .panel-btn-save {
   flex: 1;
   height: 44px;
-  /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-     `button { margin-top: 25px }` leak: the Save button was pushed
-     25px down inside edit-form action rows (AGENTS.md §5.2). */
-  margin: 0;
   border-radius: var(--radius-sm, 8px);
   padding: 0 14px;
   font-weight: 800;
@@ -8223,9 +8256,6 @@ input.location-input {
 .panel-icon-btn {
   width: 36px;
   height: 36px;
-  /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-     `button { margin-top: 25px }` leak on icon action buttons (AGENTS.md §5.2). */
-  margin: 0;
   border-radius: var(--radius-sm, 8px);
   border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.04);
@@ -8291,8 +8321,6 @@ input.location-input {
 textarea.panel-field-input { resize: vertical; min-height: 80px; }
 
 .panel-field-select {
-  margin: 0;
-  margin-top: 0;
   width: 100%;
   height: 38px;
   min-height: 38px;
@@ -8617,7 +8645,6 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   opacity: 0;
   width: 100%;
   height: 100%;
-  margin: 0;
   cursor: pointer;
 }
 .panel-card-chk .box {
@@ -8665,10 +8692,6 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   flex-shrink: 0;
 }
 .panel-view-chip {
-  /* margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
-     leak (AGENTS.md §5.2) — without it the Grid/Table chips are shoved
-     downward inside the toggle. Mirrors the .at-qa-btn fix. */
-  margin: 0;
   height: 32px;
   padding: 0 12px;
   border-radius: 6px;
@@ -8942,10 +8965,6 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 /* AGENTS.md margin resets — browser default margins on form elements
    cause vertical misalignment in flex rows. These resets ensure all
    toolbar children are centered at the same height. */
-.cel-full-toolbar > * {
-  margin-top: 0;
-  margin-bottom: 0;
-}
 .cel-full-toolbar button,
 .cel-full-toolbar input,
 .cel-full-toolbar label {
@@ -9272,10 +9291,6 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .panel-overflow-row { display: flex; gap: 4px; padding: 2px 6px; }
 .panel-overflow-chk {
     flex: 1;
-    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-       `button { margin-top: 25px }` leak: these segmented chips sit in
-       flex rows and were pushed 25px low in the popover (AGENTS.md §5.2). */
-    margin: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -9314,11 +9329,6 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 .panel-overflow-action {
     width: 100%;
-    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-       `button { margin-top: 25px }` leak: menu action rows were pushed
-       25px low inside the popover (AGENTS.md §5.2). Same reset as
-       .panel-overflow-chk above. */
-    margin: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -9348,11 +9358,6 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 .panel-overflow-toggle {
     width: 100%;
-    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
-       `button { margin-top: 25px }` leak: the toggle row was pushed 25px
-       low inside the popover (AGENTS.md §5.2). Same reset as
-       .panel-overflow-chk / .panel-overflow-action. */
-    margin: 0;
     display: flex;
     align-items: center;
     gap: 10px;

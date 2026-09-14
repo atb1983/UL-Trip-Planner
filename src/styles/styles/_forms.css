@@ -1,47 +1,99 @@
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-.embedded-search-wrapper {
-      margin-bottom: 15px; /* More space */
-      position: relative; /* For search icon */
-    }
-    .embedded-search {
-      width: 100%;
-      padding: 12px 40px 12px 16px; /* Adjust padding for icon */
-      background: var(--card);
-      border: 1px solid rgba(255,255,255,0.15); /* Slightly stronger border */
-      border-radius: 10px;
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-      height: 45px; /* Taller search bar */
-      transition: border-color 0.2s ease, background 0.2s ease;
-    }
-    .embedded-search:focus {
-      border-color: var(--accent);
-      background: rgba(52, 152, 219, 0.1); /* Accent background on focus */
-    }
-    .embedded-search-wrapper::before { /* Search icon */
-      content: '🔍';
-      position: absolute;
-      left: 15px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: #888;
-      font-size: 18px;
-      pointer-events: none;
-    }
 
-    input, select, button { width: 100%; padding: 20px; border-radius: 10px; border: 1px solid var(--border); background: #1a1a1a; color: white; margin-top: 10px; font-size: 20px; box-sizing: border-box; }
-    button { background: var(--accent); font-weight: bold; cursor: pointer; border: none; margin-top: 25px; }
-    .hidden { display: none; }
-    label { font-size: 16px; color: #888; margin-top: 20px; display: block; font-weight: bold; text-transform: uppercase; }
+/* ═══════════════════════════════════════════════════════════════════
+   RETIRED SETUP SCREEN (#setup-view) — legacy form/CTA styles
+   ───────────────────────────────────────────────────────────────────
+   These rules were extracted verbatim from the old setup / gear-sheet
+   screen's inline <style>. That screen is now retired: its container is
+   permanently hidden (src/shell/chrome/Shell.html: `#setup-view
+   { display: none !important }`) and the module that owned it is gone
+   (src/shell/globalMountShell.mjs). Its signature selectors —
+   `.embedded-search-wrapper`, `#btn-maps`, `#btn-weather`,
+   `a[onclick="openGearSheet()"]` — appear in NO shipped markup any more.
 
-    a[onclick="openGearSheet()"]:hover {
-      background: var(--accent);
-      color: #fff !important;
-      box-shadow: 0 0 10px rgba(52, 152, 219, 0.4);
-    }
+   Unscoped, they were a global default for every form control in the app
+   (button/input/select/label), including `button { margin-top: 25px }` and
+   `button { background: var(--accent) }`: any control that did not declare
+   its own spacing inherited a legacy 20px/25px layout and was pushed off
+   centre (the designers of the current panels kept having to spend
+   `margin: 0` on it — see _panel-primitives.css / _widgets.css).
 
-    #btn-maps:hover, #btn-weather:hover {
-    background: #555 !important;
-    border-color: var(--accent);
-    }
+   They are scoped to `#setup-view` — the one container they were written
+   for — so the legacy screen keeps its own look if its markup is ever
+   restored, and nothing else inherits it. The app's actual baseline comes
+   from _preamble.css (`button, input, select, textarea, label, form
+   { margin: 0 }`); new surfaces style themselves with the design tokens.
+
+   DELETE THIS WHOLE BLOCK when the `#setup-view` container is removed.
+   ═══════════════════════════════════════════════════════════════════ */
+#setup-view .embedded-search-wrapper {
+  margin-bottom: 15px; /* More space */
+  position: relative; /* For search icon */
+}
+#setup-view .embedded-search {
+  width: 100%;
+  padding: 12px 40px 12px 16px; /* Adjust padding for icon */
+  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, 0.15); /* Slightly stronger border */
+  border-radius: 10px;
+  color: #fff;
+  font-size: 15px;
+  outline: none;
+  height: 45px; /* Taller search bar */
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+#setup-view .embedded-search:focus {
+  border-color: var(--accent);
+  background: rgba(52, 152, 219, 0.1); /* Accent background on focus */
+}
+#setup-view .embedded-search-wrapper::before { /* Search icon */
+  content: '🔍';
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #888;
+  font-size: 18px;
+  pointer-events: none;
+}
+
+#setup-view input,
+#setup-view select,
+#setup-view button {
+  width: 100%;
+  padding: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #1a1a1a;
+  color: white;
+  margin-top: 10px;
+  font-size: 20px;
+  box-sizing: border-box;
+}
+#setup-view button {
+  background: var(--accent);
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+  margin-top: 25px;
+}
+#setup-view label {
+  font-size: 16px;
+  color: #888;
+  margin-top: 20px;
+  display: block;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+#setup-view a[onclick="openGearSheet()"]:hover {
+  background: var(--accent);
+  color: #fff !important;
+  box-shadow: 0 0 10px rgba(52, 152, 219, 0.4);
+}
+
+#setup-view #btn-maps:hover,
+#setup-view #btn-weather:hover {
+  background: #555 !important;
+  border-color: var(--accent);
+}

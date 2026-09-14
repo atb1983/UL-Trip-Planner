@@ -113,6 +113,7 @@ const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8')
 const tdMapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
 const tdWiringSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
 const tdFlashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
+const tdDraftSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'draft.mjs'), 'utf8');
 // Shared Trip Map Preview card — the designer delegates to it (extracted
 // for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the designer
 // is MOUNTED: the canvas-side card is swapped in at mount time, not at
@@ -133,9 +134,20 @@ const FUTURE_START = new Date(Date.now() + 90 * 86400000).toISOString();
 // source in the same sandbox first (the designer bundle wires its own).
 const i18nBridgeSrc = stripEsm(fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-bridge.mjs'), 'utf8'));
 
+// The shared map module. index-shell includes it BEFORE the card, which now
+// resolves its preview host markup (mapLeaflet.mapPreviewHtml) at module-eval
+// time and its private-map drawing (mapLeaflet.renderMiniRouteMap) at runtime
+// — so the harness must mirror that include order. A group that pre-sets its
+// own `window.mapLeaflet` stub still wins: the module is idempotent.
+// The shared map module is split (classic CORE + ESM seam stack under
+// js/components/map-leaflet/) — the harness loads both in page order.
+const mapStack = require(path.join(REPO_ROOT, 'scripts', 'map-leaflet-test-stack.cjs'));
+const mapLeafletSrc = mapStack.source();
+
 /** Run the shared map-card module then the designer in the sandbox. */
 function runDesigner(sb) {
   vm.runInContext(i18nBridgeSrc, sb.sandbox, { filename: 'i18n-bridge.mjs' });
+  vm.runInContext(mapLeafletSrc, sb.sandbox, { filename: 'mapLeaflet.js' });
   vm.runInContext(stripEsm(mapCardSrc), sb.sandbox);
   vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 }
@@ -2981,6 +2993,83 @@ async function runTests() {
       'edit: ActiveTripView renders the ← Trip Designer breadcrumb button');
     t.assert(/at-btn-back-designer/.test(atSrc) && /__tdEditActivePending = true/.test(atSrc),
       'edit: AT wires the designer button to set __tdEditActivePending');
+  });
+
+  // Group 23b4 — every finished trip OWNS a route (user requirement 2026-09).
+  // The create → edit → update round trip must persist a route record for a
+  // purely MANUAL trip (start + stop + destination, no library route, no
+  // Calculate), restore it when the user comes back, and then UPDATE that one
+  // record instead of minting another.
+  await tester.group('a finished manual trip owns a route, and editing updates it', async (t) => {
+    const i18n = minimalI18nDict();
+    const futureISO = new Date(Date.now() + 5 * 86400000).toISOString();
+
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    // The shared route seam is what builds the manual record; the designer
+    // reads it off the sanctioned bridge (it is inlined ahead of the bundle
+    // in index-shell.html, so the sandbox mirrors that include order).
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
+    sb.win.globalMountTripDesignerView(sb.canvas);
+    const st = sb.win.__tripDesignerState;
+    st.origin = 'Madrid'; st.originName = 'Madrid'; st.originLat = 40.4; st.originLon = -3.7;
+    st.destination = 'Toledo'; st.destinationName = 'Toledo';
+    st.destinationLat = 39.86; st.destinationLon = -4.03;
+    st.destinations = ['Aranjuez'];
+    st['destination-1Name'] = 'Aranjuez';
+    st['destination-1Lat'] = 40.03; st['destination-1Lon'] = -3.6;
+    st['destination-1PointType'] = 'water';
+    st.activity = 'cycle'; st.intensity = 'high'; st.crew = 'solo';
+    st.startDate = futureISO; st.durationDays = 2; st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    (c._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+
+    const draft1 = JSON.parse(sb.win.localStorage.getItem('td_shell_designer_draft') || 'null');
+    t.assert(draft1 && draft1.route && Array.isArray(draft1.route.waypoints),
+      'create: a manual trip saves a route (no library route, no Calculate)');
+    t.assert(draft1 && draft1.route && draft1.route.waypoints.length === 3,
+      'create: the record lists start + stop + destination (got ' +
+        (draft1 && draft1.route && draft1.route.waypoints.length) + ')');
+    t.assert(draft1 && draft1.route && draft1.route.id === null && draft1.route.inline === true,
+      'create: the record is trip-local (inline, no library id)');
+    t.assert(draft1 && draft1.route && draft1.route.waypoints[1]
+      && draft1.route.waypoints[1].name === 'Aranjuez'
+      && draft1.route.waypoints[1].pointType === 'water',
+      'create: the middle stop keeps its name + POI type');
+    t.assert(draft1 && draft1.route && draft1.route.transportMode === 'cycle'
+      && draft1.route.activity === 'cycle',
+      'create: the activity type rides the record');
+    t.assert(draft1 && typeof draft1['destination-1Lat'] === 'number'
+      && draft1['destination-1Lat'] === 40.03,
+      'create: the stop coordinates are persisted (not just its label)');
+
+    // Reopen the trip in the designer: the route comes back, and the next save
+    // UPDATES that same record.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb2);
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb2.sandbox.window);
+    sb2.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft1));
+    sb2.win.__tdEditActivePending = true;
+    sb2.win.globalMountTripDesignerView(sb2.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const st2 = sb2.win.__tripDesignerState;
+    t.assert(st2.route && st2.route.waypoints.length === 3,
+      'edit: the reopened trip carries its route instead of losing it');
+    t.assert(st2['destination-1Lat'] === 40.03 && st2['destination-1Lon'] === -3.6,
+      'edit: the intermediate stop is restored with its coordinates');
+    t.assert(st2.destinations && st2.destinations.length === 1,
+      'edit: the stop label is restored so the form is editable');
+
+    st2.startDate = new Date(Date.now() + 6 * 86400000).toISOString();
+    const uBtn = sb2.canvas.querySelector('#td-btn-deploy-sticky');
+    (uBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const draft2 = JSON.parse(sb2.win.localStorage.getItem('td_shell_designer_draft') || 'null');
+    t.assert(draft2 && draft2.route && draft2.route.id === null,
+      'update: the trip keeps ONE trip-owned route (no second route created)');
+    t.assert(draft2 && draft2.route && draft2.route.waypoints.length === 3
+      && draft2.route.waypoints[1].name === 'Aranjuez',
+      'update: the record is rebuilt from the current chain, still complete');
   });
 
   // Group 23b5 — Saved Routes → "Plan Trip" route handoff (user report:
@@ -9800,15 +9889,22 @@ async function runTests() {
       'map card carries the saved-route details (name/activity/path + distance·duration·ascent·stops) — one card');
     t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(mapCardSrc),
       'canvas map preview has the SVG route layer (line + start/end dots)');
-    // User request: the Trip Map Preview card opens the applied route
-    // FULLSCREEN in read-only mode — the ⛶ head button is GONE; the WHOLE
-    // preview map is tappable (click / Enter / Space), wired to a readOnly
-    // MapPanel drill-in, marked tappable only once coords exist.
-    t.assert(!/td-canvas-map-expand/.test(mapCardSrc),
-      'no ⛶ expand button (whole map is the affordance)');
-    t.assert(/tdOpenMapDrillIn = function[\s\S]*?readOnly: true/.test(mjsSrc)
+    // The Trip Map Preview card opens the applied route FULLSCREEN in
+    // read-only mode through ONE drill-in. User request 2026-09 supersedes the
+    // earlier "no ⛶ button" decision: the preview is a READ-ONLY thumbnail, so
+    // the card now carries a VISIBLE ⛶ button (canvas-map-expand) AND keeps the
+    // whole map tappable (click / Enter / Space) — both call the same
+    // tdOpenCanvasMapReadOnly, so the affordance and the gesture cannot
+    // diverge. The host passes it as the card's onExpand handler.
+    t.assert(/<button type="button" class="td-map-expand" data-bind="canvas-map-expand" hidden/.test(mapCardSrc),
+      'the card ships the visible ⛶ expand button (hidden until refresh decides)');
+    t.assert(/onExpand: function \(\) \{ tdOpenCanvasMapReadOnly\(canvasEl\); \}/.test(mjsSrc),
+      'the designer hands the button the SAME drill-in as the surface tap');
+    t.assert(/function tdOpenCanvasMapReadOnly\(canvasEl\)[\s\S]*?mountPanel\('map'[\s\S]*?readOnly: true/.test(mjsSrc)
       && /tdMapArea\.addEventListener\('click', tdOpenMapDrillIn\)/.test(mjsSrc),
       'map tap opens the MapPanel read-only drill-in');
+    t.assert(/var tdOpenMapDrillIn = function \(e\) \{[\s\S]*?tdOpenCanvasMapReadOnly\(canvasEl\);/.test(mjsSrc),
+      'the tap handler delegates to the one shared drill-in (no second copy)');
     // User request: the origin/destination PREVIEW map (no route applied) is
     // tappable too — tapping opens the FULL read-only map at the preview
     // coordinates. tdTryInitLeafletMap marks the surface tappable + records
@@ -9818,7 +9914,7 @@ async function runTests() {
     t.assert(/function tdMarkPreviewTappable\(/.test(mjsSrc)
       && /mapContainer\._tdPreviewMap = \{ lat: lat, lon: lon, dest: destCoords \|\| null \}/.test(mjsSrc),
       'origin preview marks the surface tappable + records preview coords');
-    t.assert(/var pm = tdMapArea\._tdPreviewMap;\s*if \(!pm\) return;[\s\S]*?waypoints: previewWaypoints[\s\S]*?readOnly: true/.test(mjsSrc),
+    t.assert(/var pm = mapArea && mapArea\._tdPreviewMap;\s*if \(!pm\) return false;[\s\S]*?waypoints: previewWaypoints[\s\S]*?readOnly: true/.test(mjsSrc),
       'no-route tap falls back to the preview-coordinate read-only map');
     // User request 2026-09: the no-route tap must open the trip's OWN chain
     // (origin → stops → destination) through the same shared resolver the
@@ -9865,9 +9961,14 @@ async function runTests() {
     t.assert(/function tdTryInitCanvasRouteMap\(canvasEl, route\)/.test(mjsSrc)
       && /TripMapPreviewCard\.initRouteMap/.test(mjsSrc),
       'designer keeps a thin tdTryInitCanvasRouteMap wrapper delegating to the shared module');
-    t.assert(/fitBounds\(window\.L\.latLngBounds\(latlngs\), \{ padding: \[24, 24\] \}\)/.test(mapCardSrc)
+    // The drawing is the shared private-preview renderer now: the card hands
+    // its canonical host + points over, mapLeaflet owns the polyline + fit.
+    const mapLeafletPreviewSrc = mapStack.source();
+    t.assert(/fitBounds\(window\.L\.latLngBounds\(latlngs\), \{ padding: pad \}\)/.test(mapLeafletPreviewSrc)
+      && /function renderMiniRouteMap\(opts\)/.test(mapLeafletPreviewSrc)
+      && /renderMiniRouteMap\(\{ host: host, points: routePts, fitPadding: \[24, 24\] \}\)/.test(mapCardSrc)
       && /td-canvas-leaflet-host/.test(mapCardSrc),
-      'shared initRouteMap renders the full waypoint polyline fitted to bounds');
+      'shared renderMiniRouteMap renders the full waypoint polyline fitted to bounds');
     // Bug: the Trip Map Preview went BLANK when a coordinate origin was set
     // (no route applied). tdTryInitLeafletMap wiped the card's children and
     // created a live origin map; the map teardown then killed that map
@@ -9889,6 +9990,11 @@ async function runTests() {
     // ── Static: [hidden] CSS guards (display:flex must not defeat hidden)
     t.assert(/\.td-route-trigger\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-route-trigger[hidden] beats its display:flex');
+    // Regression: the legacy unscoped `button { margin-top: 25px }` from
+    // _forms.css lands on any <button> whose class never declares a margin,
+    // which pushed this trigger 25px down inside the route bar.
+    t.assert(/\.td-route-trigger\s*\{[\s\S]*?margin:\s*0;/.test(htmlSrc),
+      'CSS guard: the load-route trigger resets the legacy button margin leak');
     t.assert(/\.td-route-applied\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-route-applied[hidden] beats its display:flex');
     t.assert(/\.td-route-picker-card\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
@@ -9939,6 +10045,19 @@ async function runTests() {
       'route row carries the cache badge hook (data-td-cache-route)');
     t.assert(/tdRefreshRouteCacheBadges\(/.test(mjsSrc),
       'route list render hydrates the cache badges');
+    // The badge READ is shared: the designer delegates to the same
+    // OfflineMapAction.hydrateBadges reader the Saved Routes rows use, and
+    // never calls the coverage seam itself.
+    t.assert(/OfflineMapAction\.hydrateBadges/.test(tdMapSrc)
+      && /selector: '\[data-td-cache-route\]'/.test(tdMapSrc)
+      && /baseClass: 'td-route-row-cache-badge'/.test(tdMapSrc),
+      'route badges hydrate through the shared OfflineMapAction.hydrateBadges reader');
+    t.assert(/keys: \{\s*available: 'designer\.routePicker\.cacheAvailable',\s*partial: 'designer\.routePicker\.cachePartial'/.test(tdMapSrc),
+      'the shared reader paints the designer\u2019s own i18n copy');
+    t.assert(!/window\.mapLeaflet\.isRouteCached/.test(tdMapSrc),
+      'the designer does not call the coverage seam directly');
+    t.assert(/hasDownloadMarker: function \(route\) \{ return !!\(route && route\.mapCachedAt\); \}/.test(tdMapSrc),
+      'the designer only claims coverage for a route it really downloaded');
     t.assert(/id="td-cache-readiness"/.test(mjsSrc),
       'WHERE template includes the cache readiness banner');
     t.assert(/tdWireCacheReadiness\(canvasEl\)/.test(mjsSrc),
@@ -9997,6 +10116,46 @@ async function runTests() {
     const routes = sandbox.tdReadSavedRoutes();
     t.assert(routes.length === 1 && routes[0].name === 'Sierra Grand Loop',
       'tdReadSavedRoutes reads the canonical store (fallback path without the panel)');
+
+    // ── Runtime: badges go through the SHARED coverage reader ──────
+    // The stub stands in for the sanctioned OfflineMapAction bridge (the
+    // designer only ever READS it, lazily, at call time).
+    const badgeCalls = [];
+    const badgeBridgeStub = {
+      hydrateBadges(opts) { badgeCalls.push(opts); return Promise.resolve(0); },
+    };
+    sandbox.window.OfflineMapAction = badgeBridgeStub;
+    sandbox.tdRefreshRouteCacheBadges(sb.canvas);
+    t.assert(badgeCalls.length === 1 && badgeCalls[0].root === sb.canvas,
+      'tdRefreshRouteCacheBadges delegates to the shared reader for this canvas');
+    const call = badgeCalls[0] || {};
+    t.assert(call.selector === '[data-td-cache-route]' && call.attr === 'data-td-cache-route'
+      && call.baseClass === 'td-route-row-cache-badge',
+      'the designer declares its own badge selector/attr/class to the shared reader');
+    t.assert(call.keys && call.keys.available === 'designer.routePicker.cacheAvailable'
+      && call.keys.partial === 'designer.routePicker.cachePartial' && call.t === sandbox.tdResolveBadgeText,
+      'the shared reader paints the designer i18n copy');
+    t.assert(call.resolveRoute('sr-route-1') && call.resolveRoute('sr-route-1').name === 'Sierra Grand Loop',
+      'the reader resolves routes from the canonical store');
+    t.assert(call.resolveRoute('nope') === null, 'an unknown route id resolves to null (badge hidden)');
+    t.assert(call.hasDownloadMarker(savedRoute) === false
+      && call.hasDownloadMarker(Object.assign({}, savedRoute, { mapCachedAt: 1 })) === true,
+      'badges require the download marker before claiming coverage (shared SW cache caveat)');
+    t.assert(call.optsFor(savedRoute).tileId === 'osm' && call.optsFor(savedRoute).minZoom === 12
+      && call.optsFor(savedRoute).maxZoom === 16,
+      'badge reads default to the shared OSM 12–16 window');
+    t.assert(call.optsFor(Object.assign({}, savedRoute, {
+      mapCacheTileId: 'cycle', mapCacheZoomMin: 14, mapCacheZoomMax: 15,
+    })).tileId === 'cycle',
+      'a route records the basemap it was warmed with');
+    // No shared bridge (a view sandbox inlining only the designer) → the badge
+    // stays hidden instead of throwing.
+    const noBridgeBefore = badgeCalls.length;
+    sandbox.window.OfflineMapAction = undefined;
+    sandbox.tdRefreshRouteCacheBadges(sb.canvas);
+    t.assert(badgeCalls.length === noBridgeBefore,
+      'no shared bridge → no badge read and no throw');
+    sandbox.window.OfflineMapAction = badgeBridgeStub;
 
     // The picker is a RIGHT-PANEL drawer: open adds .open (slide-in),
     // close removes it; Escape closes it too.
@@ -10300,6 +10459,9 @@ async function runTests() {
     // =` write is a new global the repo-wide window-namespace gate blocks
     // in test files too (F5 enforcement; bracket form isn't a write site).
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // This stub owns the surface for the group: the classic core skips itself
+    // (its idempotence guard) and the ESM seams leave an unstamped surface
+    // alone, so the designer reads exactly these two methods.
     sb.sandbox.window['mapLeaflet'] = mapLeaflet;
     runDesigner(sb);
     const sandbox = sb.sandbox;
@@ -10880,8 +11042,24 @@ async function runTests() {
       'tdSetField drops a stale calculated route on a location change');
     t.assert(/SavedRoutesPanel\.saveRoute\(/.test(tdMapSrc),
       'the explicit Save action writes through the Saved Routes library');
-    t.assert(/route: state\.route \|\| null/.test(tdWiringSrc),
-      'the inline route rides the deploy handoff (so the AT reads it like a loaded route)');
+    t.assert(/route: _tdTripRouteForSave\(state\),/.test(tdWiringSrc),
+      'the trip route rides the deploy handoff (so the AT reads it like a loaded route)');
+    // A trip ALWAYS owns a route (user requirement 2026-09): the handoff
+    // resolves loaded → calculated → a record BUILT from the manual chain, so
+    // a pure manual trip is not a special case downstream. A library
+    // association mints no record — one would SHADOW the saved route in
+    // resolveActiveRoute (its inline branch is read first).
+    t.assert(/function _tdTripRouteForSave\(state\)/.test(tdWiringSrc)
+      && /if \(state\.routeId\) return null;/.test(tdWiringSrc)
+      && /buildTripRoute\(state, \{ calculated: current \}\)/.test(tdWiringSrc),
+      'the manual chain is saved as the trip route; a loaded library route is never shadowed');
+    t.assert(/current\.routeFeature \|\| current\.gpx/.test(tdWiringSrc),
+      'a calculated route is kept verbatim instead of being rebuilt as a straight chain');
+    // …and the edit round-trip restores it, so re-editing UPDATES the record.
+    t.assert(/st\.route = \(draft\.route && typeof draft\.route === 'object'\) \? draft\.route : null;/.test(tdDraftSrc),
+      'the edit hydrate restores the trip route record');
+    t.assert(/draft\[_tdSk \+ 'Lat'\]/.test(tdWiringSrc) && /draft\[sk \+ 'Lat'\]/.test(tdDraftSrc),
+      'intermediate stops keep their coordinates across the save/restore round-trip');
   });
 
   return tester.report();

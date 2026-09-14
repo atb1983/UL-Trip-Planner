@@ -79,7 +79,13 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     + '.dash-map-mini-body{flex:1;min-width:0}'
     + '.dash-map-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.dash-map-mini-coords{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;letter-spacing:0.2px;margin-top:1px}'
-    + '@media (prefers-reduced-motion:reduce){.dash-map-pin{animation:none}.dash-map-set-btn,.dash-map-preview{transition:none!important}}';
+    // Live GPS indicator — shown when the active-trip card tracks the
+    // device's real-time position (navigator.geolocation.watchPosition).
+    + '.dash-map-live{position:absolute;top:8px;right:8px;z-index:10;display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:12px;background:rgba(6,182,212,0.92);backdrop-filter:blur(4px);font-size:9px;font-weight:800;color:#f0feff;letter-spacing:0.4px;text-transform:uppercase;box-shadow:0 2px 8px rgba(0,0,0,0.3);pointer-events:none}'
+    + '.dash-map-live-dot{width:6px;height:6px;border-radius:50%;background:#fff;animation:dashMapLivePulse 1.5s ease-in-out infinite}'
+    + '@keyframes dashMapLivePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.7)}}'
+    + '.dash-map-accuracy{position:absolute;top:8px;left:8px;z-index:10;padding:2px 6px;border-radius:8px;background:rgba(0,0,0,0.55);backdrop-filter:blur(3px);font-size:8px;color:var(--text-secondary,#94a3b8);font-weight:700;pointer-events:none}'
+    + '@media (prefers-reduced-motion:reduce){.dash-map-live-dot{animation:none}.dash-map-set-btn,.dash-map-preview{transition:none!important}}';
 
   // ── Templates ────────────────────────────────────────────────
 
@@ -153,6 +159,8 @@ import { resolveText } from '/js/i18n-bridge.mjs';
           // name + coordinates (see _renderPopulated) so assistive tech reads the
           // place, not a static English string.
           '<div class="dash-map-preview" id="dash-map-preview" role="img">' +
+            (isActive ? '<div class="dash-map-live" data-bind="map-live" hidden><span class="dash-map-live-dot" aria-hidden="true"></span> ' + _esc(_wtext('widget.map.live', 'LIVE')) + '</div>' : '') +
+            (isActive ? '<div class="dash-map-accuracy" data-bind="map-accuracy" hidden></div>' : '') +
           '</div>' +
           '<div class="dash-map-loc" data-bind="map-name">--</div>' +
           '<div class="dash-map-coords" data-bind="map-coords">--</div>' +
@@ -173,6 +181,42 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   function _readHomeCoords() {
     if (typeof window === 'undefined' || !window.globalLocationStore) return null;
     try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
+  }
+
+  /**
+   * Canonical location-label predicates live in GlobalLocationStore so this
+   * widget, the topbar location badge and the set-location picker agree on
+   * what counts as a place NAME. Guarded: a partial bridge (older bundle, a
+   * test sandbox) must never break the card.
+   */
+  function _placeLabel(name) {
+    var store = (typeof window !== 'undefined') ? window.globalLocationStore : null;
+    if (store && typeof store.placeLabel === 'function') {
+      try { return String(store.placeLabel(name) || ''); } catch (_) { /* fall through */ }
+    }
+    // No canonical predicate on the bridge: treat the name as a real one (the
+    // pre-existing behaviour) rather than declaring every location nameless.
+    return _stripName(name);
+  }
+
+  function _stripName(name) {
+    var store = (typeof window !== 'undefined') ? window.globalLocationStore : null;
+    if (store && typeof store.stripGeocoderFallbackName === 'function') {
+      try { return String(store.stripGeocoderFallbackName(name) || ''); } catch (_) { /* fall through */ }
+    }
+    return String(name == null ? '' : name).trim();
+  }
+
+  /**
+   * The pin's single glyph. Only a real place NAME may contribute its initial:
+   * a coordinate-fallback label ("38.9838, -3.9305" — what the server stores
+   * when reverse-geocoding fails) painted its own first character, so the
+   * dashboard pin read "3" as if it were a waypoint/count badge (user report).
+   * No name → the location glyph.
+   */
+  function _pinGlyph(name) {
+    var label = _placeLabel(name);
+    return label ? label.charAt(0).toUpperCase() : '📍';
   }
 
   /**
@@ -277,6 +321,67 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     });
   }
 
+  // ── GPS watch ───────────────────────────────────────────────
+
+  /**
+   * Watch the device's real-time GPS position. Returns a promise that resolves
+   * with { lat, lon, accuracy } on the first fix, and calls `onFix` for
+   * subsequent updates so the map marker moves with the user.
+   *
+   * Falls back to the trip waypoint when GPS is unavailable (desktop,
+   * permission denied, timeout). The caller stores the returned watchId on
+   * the slot element for cleanup in unmountMapWidget.
+   */
+  function _startGpsWatch(slotEl, onFix) {
+    if (typeof navigator === 'undefined' || !navigator.geolocation
+        || typeof navigator.geolocation.watchPosition !== 'function') {
+      return Promise.resolve(null);
+    }
+    return new Promise(function (resolve) {
+      var resolved = false;
+      var watchId = navigator.geolocation.watchPosition(
+        function (pos) {
+          var fix = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          };
+          if (!resolved) { resolved = true; resolve(fix); }
+          if (typeof onFix === 'function') onFix(fix);
+        },
+        function () {
+          // GPS unavailable — the caller keeps the waypoint fallback.
+          if (!resolved) { resolved = true; resolve(null); }
+        },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+      );
+      // Store for cleanup on unmount.
+      if (slotEl) slotEl._dashMapGpsWatchId = watchId;
+    });
+  }
+
+  function _stopGpsWatch(slotEl) {
+    if (!slotEl || typeof navigator === 'undefined' || !navigator.geolocation) return;
+    var id = slotEl._dashMapGpsWatchId;
+    if (typeof id === 'number') {
+      try { navigator.geolocation.clearWatch(id); } catch (_) {}
+      slotEl._dashMapGpsWatchId = null;
+    }
+  }
+
+  /**
+   * Move the existing Leaflet marker to a new position (GPS update) instead
+   * of tearing down and re-creating the whole map.
+   */
+  function _moveMapMarker(containerEl, lat, lon) {
+    var map = containerEl && containerEl._leaflet_map;
+    if (!map || typeof window === 'undefined' || !window.L) return;
+    if (containerEl._leaflet_gpsMarker) {
+      containerEl._leaflet_gpsMarker.setLatLng([lat, lon]);
+    }
+    map.setView([lat, lon], Math.max(map.getZoom(), 13));
+  }
+
   // ── Mini map ─────────────────────────────────────────────────
 
   function _bootMiniMap(containerEl, lat, lon, name) {
@@ -314,8 +419,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
         }
 
-        var letter = (name && String(name).trim()) ? String(name).charAt(0).toUpperCase() : '📍';
-        var markerHtml = '<div class="dash-map-pin" aria-hidden="true">' + _esc(letter) + '</div>';
+        var markerHtml = '<div class="dash-map-pin" aria-hidden="true">' + _esc(_pinGlyph(name)) + '</div>';
 
         var icon = L.divIcon({
           html: markerHtml,
@@ -324,8 +428,9 @@ import { resolveText } from '/js/i18n-bridge.mjs';
           iconAnchor: [11, 11]
         });
 
-        L.marker([lat, lon], { icon: icon, interactive: false }).addTo(map);
+        var marker = L.marker([lat, lon], { icon: icon, interactive: false }).addTo(map);
         containerEl._leaflet_map = map;
+        containerEl._leaflet_gpsMarker = marker;
       } catch (_) {}
     }).catch(function () {
       // Leaflet failed to load — leave the dark preview background
@@ -341,7 +446,13 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 
   function _renderPopulated(slotEl, name, lat, lon, cache, loading, error, isActive) {
     slotEl.innerHTML = populatedTemplate(isActive);
-    setText(slotEl, 'map-name', name);
+    // Never surface the internal geocoder-fallback marker ("(no-server-geocoder)
+    // 38.9838, -3.9305") — it is plumbing, not copy. When the marker is all
+    // there is, the coordinate pair itself is the honest label, the same
+    // convention the set-location picker uses.
+    var displayName = _stripName(name);
+    var labelIsCoords = !_placeLabel(name) && !!displayName;
+    setText(slotEl, 'map-name', displayName);
     // Guard: a name-only home can carry null coords — show the name, never
     // crash on lat.toFixed (lat is null).
     var coordTxt = (typeof lat === 'number' && typeof lon === 'number')
@@ -374,8 +485,11 @@ import { resolveText } from '/js/i18n-bridge.mjs';
         var prefix = isActive
           ? _wtext('widget.map.previewAriaActive', 'Map preview of the current trip location')
           : _wtext('widget.map.previewAria', 'Map preview of your saved location');
+        // A coordinate-fallback name already IS the coordinate pair, so the
+        // coords must not be announced a second time after it.
         previewEl.setAttribute('aria-label',
-          coordTxt ? prefix + ': ' + name + ' — ' + coordTxt : prefix + ': ' + name);
+          (coordTxt && !labelIsCoords) ? prefix + ': ' + displayName + ' — ' + coordTxt
+            : prefix + ': ' + displayName);
       }
       if (!loading) _bootMiniMap(previewEl, lat, lon, name);
     }
@@ -397,7 +511,9 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     // the place, not the home-base editor.
     slotEl.setAttribute('aria-label', isActive
       ? _wtext('widget.map.openPlaceAria', 'Open details for the current trip location')
-      : 'Set home base location');
+      // Same resolver as the active branch: this used to be a hardcoded English
+      // literal, so the dashboard card announced English in every locale.
+      : _wtext('widget.map.setHomeAria', 'Set home base location'));
     slotEl.classList.add('dash-map-widget--clickable');
     if (!slotEl._dashMapOpenHomeWired) {
       slotEl._dashMapOpenHomeWired = true;
@@ -513,6 +629,32 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 
     _renderPopulated(slotEl, name, lat, lon, cache, needsFetch && !cache, null, usingActive);
 
+    // Active trip → start live GPS tracking. The initial render uses the
+    // trip waypoint; GPS fixes update the marker + labels in-place.
+    if (usingActive) {
+      _startGpsWatch(slotEl, function _onGpsFix(fix) {
+        if (!slotEl || !slotEl.parentNode) return;
+        // Update the map marker to the live position.
+        var preview = slotEl.querySelector('#dash-map-preview');
+        if (preview) _moveMapMarker(preview, fix.lat, fix.lon);
+        // Update the label text to show live coordinates.
+        setText(slotEl, 'map-name', _wtext('widget.map.currentPosition', 'Current Position'));
+        setText(slotEl, 'map-coords', fix.lat.toFixed(4) + '\u00b0, ' + fix.lon.toFixed(4) + '\u00b0');
+        // Show the LIVE badge + accuracy ring.
+        var liveEl = slotEl.querySelector('[data-bind="map-live"]');
+        if (liveEl) liveEl.hidden = false;
+        var accEl = slotEl.querySelector('[data-bind="map-accuracy"]');
+        if (accEl) {
+          accEl.hidden = false;
+          accEl.textContent = '\u2248 ' + Math.round(fix.accuracy) + ' m';
+        }
+        // Update the accessible name.
+        if (preview && typeof preview.setAttribute === 'function') {
+          preview.setAttribute('aria-label', _wtext('widget.map.previewAriaActive', 'Map preview of the current trip location') + ': ' + fix.lat.toFixed(4) + ', ' + fix.lon.toFixed(4));
+        }
+      });
+    }
+
     if (needsFetch) {
       if (!slotEl._dashMapFetchId) slotEl._dashMapFetchId = 0;
       var thisFetch = ++slotEl._dashMapFetchId;
@@ -534,11 +676,13 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 
   function unmountMapWidget(slotEl) {
     if (!slotEl) return;
+    _stopGpsWatch(slotEl);
     try {
       var preview = slotEl.querySelector('#dash-map-preview');
       if (preview && preview._leaflet_map) {
         preview._leaflet_map.remove();
         preview._leaflet_map = null;
+        preview._leaflet_gpsMarker = null;
       }
     } catch (_) {}
     slotEl.innerHTML = '';

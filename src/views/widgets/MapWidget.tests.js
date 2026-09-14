@@ -51,6 +51,23 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'MapWidget.mjs'), 'utf8');
 // sandbox has no import graph, so evaluate the SAME source in-scope (below)
 // instead of stubbing it — the tests then exercise the shipping resolver.
 const i18nBridgeSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18n-bridge.mjs'), 'utf8');
+// The canonical coordinate-label predicates ship on GlobalLocationStore. Same
+// rule as the i18n bridge above: evaluate the real module and borrow them so
+// these tests pin the SHIPPING predicate instead of a re-typed regex. Its
+// module-scope side effects (storage read, cross-tab subscribe, the
+// window.globalLocationStore assignment) run against a throwaway window, so
+// the per-test `home` injection below stays authoritative.
+const storeSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'utils', 'GlobalLocationStore.mjs'), 'utf8');
+function realStorePredicates() {
+  const w = {
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    addEventListener: () => {}, removeEventListener: () => {}
+  };
+  const sb = { console, document: {}, window: w };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(storeSrc), sb, { filename: 'GlobalLocationStore.mjs' });
+  return w.globalLocationStore;
+}
 
 function buildMockSlot() {
   const slot = {
@@ -127,6 +144,26 @@ function buildMockSlot() {
   return slot;
 }
 
+/**
+ * A Leaflet stub real enough to reach the marker + its divIcon, so the PIN
+ * markup is assertable. The default sandbox stub is deliberately too bare:
+ * it resolves to a bare function, `L.map` throws, and the widget's catch
+ * swallows it — which is how the coordinate-initial pin shipped unobserved.
+ */
+function fakeLeaflet() {
+  const calls = { markers: [], divIcons: [] };
+  const map = { addLayer() {}, fitBounds() {}, setView() {}, invalidateSize() {}, remove() {} };
+  return {
+    calls,
+    L: {
+      map: function() { return map; },
+      tileLayer: function() { return { addTo() { return this; } }; },
+      divIcon: function(o) { calls.divIcons.push(o); return { _icon: o }; },
+      marker: function(latlng, o) { calls.markers.push({ latlng, opts: o }); return { addTo() { return this; } }; }
+    }
+  };
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
@@ -134,9 +171,12 @@ function buildSandbox(opts) {
   // Every localStorage write, so tests can assert that a mount does NOT touch
   // a key it must leave alone (the AT card and the home cache).
   const writes = {};
+  // Pass `opts.leaflet` (from fakeLeaflet().L) in tests that must reach the
+  // pin markup; the bare default is kept for everything else so the richer
+  // stub can't silently change those assertions.
   const fakeMapLeaflet = {
     ensureLeaflet: function() {
-      return Promise.resolve(function() { return {}; });
+      return Promise.resolve(opts.leaflet || function() { return {}; });
     }
   };
   const win = {
@@ -164,11 +204,21 @@ function buildSandbox(opts) {
         return '<div class="widget' + (extraClass ? ' ' + extraClass : '') + '"' + labelledBy + '>' + body + '</div>';
       }
     },
-    globalLocationStore: {
+    // Only the predicates come from the real module — `getHomeLocationFlat`
+    // stays the per-test `home` injection (the real one would read this
+    // throwaway sandbox's empty storage and blank every fixture).
+    globalLocationStore: Object.assign({
       getHomeLocationFlat: function() {
         return opts.home || null;
       }
-    },
+    }, (function() {
+      const real = realStorePredicates();
+      return {
+        stripGeocoderFallbackName: real.stripGeocoderFallbackName,
+        isCoordLikeName: real.isCoordLikeName,
+        placeLabel: real.placeLabel
+      };
+    })()),
     WikiService: {
       getSummary: function() { return Promise.resolve(null); }
     },
@@ -530,6 +580,80 @@ async function runTests() {
       'the chip dot rule is gone with it');
     t.assert(mjsSrc.indexOf('dash-map-veil') === -1,
       'the chip-legibility veil is gone with the chip');
+  });
+
+  // User report: the dashboard pin showed "3". The home name was a
+  // coordinate-fallback label ("38.9838, -3.9305", what the server stores when
+  // reverse-geocoding fails), so the pin painted its own first CHARACTER — a
+  // digit that reads as a waypoint/count badge on a card that only shows the
+  // user's location. Only a real place name may contribute an initial.
+  await tester.group('the pin shows a place initial only for a real place name', async (t) => {
+    async function mountWith(home) {
+      const leaf = fakeLeaflet();
+      const sb = buildSandbox({
+        home,
+        leaflet: leaf.L,
+        // A matching cache entry keeps the card from entering its loading
+        // branch, which is what boots the pin synchronously.
+        storage: {
+          user_location_info_cache: JSON.stringify({
+            locationName: home.name, wikiSummary: '', wikiThumbnail: '',
+            wikiUrl: '', unsplashImage: '', fetchedAt: Date.now()
+          })
+        }
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountMapWidget(slot, {});
+      await new Promise((r) => setTimeout(r, 0));
+      const glyph = leaf.calls.divIcons.length
+        ? /<div class="dash-map-pin"[^>]*>([^<]*)</.exec(leaf.calls.divIcons[0].html)
+        : null;
+      return { slot, leaf, glyph: glyph ? glyph[1] : null };
+    }
+
+    const coordLike = await mountWith({ lat: 38.9838, lon: -3.9305, name: '38.9838, -3.9305' });
+    t.assert(coordLike.leaf.calls.markers.length === 1, 'precondition: the pin marker was created');
+    t.assert(coordLike.glyph === '📍',
+      'a coordinate-fallback name paints the location glyph, never a digit (got ' + JSON.stringify(coordLike.glyph) + ')');
+
+    const marked = await mountWith({ lat: 40.41, lon: -3.70, name: '(no-server-geocoder) 40.4100, -3.7000' });
+    t.assert(marked.glyph === '📍', 'the marker-prefixed fallback is recognised too (not its "(")');
+
+    const named = await mountWith({ lat: 40.41, lon: -3.70, name: 'Madrid' });
+    t.assert(named.glyph === 'M', 'a real place name still contributes its initial');
+  });
+
+  // The geocoder-fallback marker is internal plumbing — it must never be
+  // rendered as the card's location name.
+  await tester.group('the internal geocoder marker never reaches the card', async (t) => {
+    const leaf = fakeLeaflet();
+    const raw = '(no-server-geocoder) 40.4100, -3.7000';
+    const sb = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: raw },
+      leaflet: leaf.L,
+      storage: {
+        user_location_info_cache: JSON.stringify({
+          locationName: raw, wikiSummary: '', wikiThumbnail: '',
+          wikiUrl: '', unsplashImage: '', fetchedAt: Date.now()
+        })
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountMapWidget(slot, {});
+    await new Promise((r) => setTimeout(r, 0));
+
+    const shown = slot._textByFingerprint['data-bind="map-name"'];
+    t.assert(shown === '40.4100, -3.7000',
+      'the name line shows the coordinate pair without the internal marker (got ' + JSON.stringify(shown) + ')');
+    t.assert(slot._innerHTML.indexOf('no-server-geocoder') === -1,
+      'the marker token appears nowhere in the rendered card');
+    const aria = slot._nodeAttrs['#dash-map-preview|aria-label'];
+    t.assert(aria && aria.indexOf('no-server-geocoder') === -1,
+      'the preview aria-label never announces the internal marker');
+    t.assert(aria && (aria.match(/40\.4100/g) || []).length === 1,
+      'a coordinate-fallback name is not announced twice (name + coords echo)');
   });
 
   // F11 — the mini-map must honour the user's basemap and stay inside the

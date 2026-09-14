@@ -216,6 +216,35 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   st.destinations = draft.destinations || [];
   st.routeId = draft.routeId || '';
   st.routeName = draft.routeName || '';
+  // The trip's OWN route (user requirement 2026-09): a manual trip's record —
+  // the chain record the save built, or the route the user calculated — rides
+  // back in so the reopened designer shows the route the trip actually has and
+  // the next save UPDATES this record instead of creating another. Its WHERE
+  // stays editable: unlike a loaded library route, the pills chain is never
+  // hidden for a trip-owned record.
+  st.route = (draft.route && typeof draft.route === 'object') ? draft.route : null;
+  // …and each intermediate stop keeps its coordinates, which `destinations`
+  // (labels only) does not carry. Older drafts saved before the stop keys were
+  // persisted fall back to the route record's waypoints, matched BY NAME —
+  // never by position, so a renamed or removed stop cannot shift another
+  // stop's coordinates onto itself.
+  for (var si = 0; si < st.destinations.length; si++) {
+    var sk = 'destination-' + (si + 1);
+    if (typeof draft[sk + 'Lat'] === 'number') st[sk + 'Lat'] = draft[sk + 'Lat'];
+    if (typeof draft[sk + 'Lon'] === 'number') st[sk + 'Lon'] = draft[sk + 'Lon'];
+    if (draft[sk + 'Name']) st[sk + 'Name'] = draft[sk + 'Name'];
+    if (draft[sk + 'PointType']) st[sk + 'PointType'] = draft[sk + 'PointType'];
+    if (typeof st[sk + 'Lat'] !== 'number' && st.route && Array.isArray(st.route.waypoints)) {
+      var label = String(st.destinations[si] == null ? '' : st.destinations[si]).trim();
+      for (var wi = 0; label && wi < st.route.waypoints.length; wi++) {
+        var w = st.route.waypoints[wi];
+        if (w && w.name === label && typeof w.lat === 'number' && typeof w.lon === 'number') {
+          st[sk + 'Lat'] = w.lat; st[sk + 'Lon'] = w.lon;
+          break;
+        }
+      }
+    }
+  }
 
   // What — the deployed draft stores CANONICAL designer activity ids (the
   // designer's own createHandler writes state.activity), so restore
@@ -258,6 +287,22 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   // Weather — always LIVE.
   st.forecastSource = 'live';
   tdSetWeatherService('live');
+
+  // A ROUTED record (the Calculate result: ORS routeFeature / a literal GPX)
+  // is restored as the trip's ACTIVE route, so the details card and the map
+  // come back exactly as the user left them. A chain-only record is
+  // deliberately NOT applied this way: the map card already draws the trip's
+  // own chain from state, and applying it as an applied route would hide the
+  // Calculate affordance the manual flow needs.
+  if (st.route && !st.routeId && (st.route.routeFeature || st.route.gpx)) {
+    canvasEl._tdRoute = st.route;
+    if (typeof tdRefreshRouteDetailsCard === 'function') {
+      try { tdRefreshRouteDetailsCard(canvasEl, st.route); } catch (_) {}
+    }
+    if (typeof tdRefreshCanvasMapPreview === 'function') {
+      try { tdRefreshCanvasMapPreview(canvasEl, st); } catch (_) {}
+    }
+  }
 
   // Deploy CTA becomes an update action for an existing trip.
   var deployBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
