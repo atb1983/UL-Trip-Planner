@@ -5522,12 +5522,13 @@ function atSyncSectionEmptyStates(canvas) {
   }
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var pairs = [
-    ['#ov-focus-grid', '#ov-focus-empty'],
-    ['#ov-secondary-grid', '#ov-secondary-empty']
+    ['#ov-focus-grid', '#ov-focus-empty', '#ov-focus-head'],
+    ['#ov-secondary-grid', '#ov-secondary-empty', '#ov-secondary-head']
   ];
   for (var p = 0; p < pairs.length; p++) {
     var grid = canvas.querySelector(pairs[p][0]);
     var empty = canvas.querySelector(pairs[p][1]);
+    var head = canvas.querySelector(pairs[p][2]);
     if (!grid || !empty || typeof grid.querySelectorAll !== 'function') continue;
     var slots = grid.querySelectorAll('[data-widget]');
     var anyVisible = false;
@@ -5542,9 +5543,13 @@ function atSyncSectionEmptyStates(canvas) {
         empty.setAttribute('hidden', '');
         empty.setAttribute('aria-hidden', 'true');
       }
+      if (head && typeof head.style !== 'undefined') head.style.display = '';
     } else {
       if (typeof empty.removeAttribute === 'function') empty.removeAttribute('hidden');
       if (typeof empty.setAttribute === 'function') empty.setAttribute('aria-hidden', 'false');
+      // Hide the section head when no cards are visible (TODO: also hide
+      // ov-section-head when no focus cards are visible).
+      if (head && typeof head.style !== 'undefined') head.style.display = 'none';
     }
   }
 }
@@ -8114,8 +8119,8 @@ function atHydrateInsightsCard(canvas, draft) {
   if (!draft) draft = atReadTripDraft();
   var advisories = atDeriveAdvisories(draft);
   if (!advisories || !advisories.length) {
-    // No advisories — hide the card entirely. TODO: also hide ov-section-head
-    // when no focus cards are visible (AT-11+ will fill the grid).
+    // No advisories — hide the card entirely. Section head is also hidden
+    // by atSyncSectionEmptyStates when no focus cards are visible.
     if (card.style) card.style.display = 'none';
     return;
   }
