@@ -407,21 +407,25 @@ async function runTests() {
       'no settings variant leaves the ⚙️ emoji as bare inline text');
   });
 
-  // ─── 5b. Legacy button margin leak neutralized ────────────
-  // Regression: the unscoped `button { margin-top: 25px }` rule in
-  // _forms.css leaks onto every .wam-item menu button, pushing each item
-  // 25px down and stretching the menu vertically (user report: WAM menu
-  // "pushed downwards" on many widgets). Both the injected WAM_CSS and
-  // the shared _widgets.css must reset the margin.
-  await tester.group('WidgetActionMenu: .wam-item resets the legacy button margin leak', function (t) {
+  // ─── 5b. No per-surface margin neutralizer needed ─────────
+  // The unscoped `button { margin-top: 25px }` rule in _forms.css is now scoped
+  // to the permanently hidden #setup-view container, and _preamble.css carries
+  // the global form-control reset (`button, input, select, textarea, label,
+  // form { margin: 0 }`). The defensive `margin: 0` the shared .wam-item
+  // primitive used to carry was measured dead in Chromium against real markup
+  // and retired; src/styles/styles.tests.js rule 6 now pins the global reset it
+  // depended on. The widget's own injected WAM_CSS keeps its copy, because that
+  // sheet is self-contained and must not depend on the app reset's load order.
+  await tester.group('WidgetActionMenu: .wam-item needs no legacy margin neutralizer', function (t) {
     t.assert(/\.wam-item\{display:flex;align-items:center;gap:8px;width:100%;margin:0;/.test(MENU_SRC),
-      'injected WAM_CSS .wam-item carries margin:0 (no 25px gap between items)');
+      'injected WAM_CSS .wam-item keeps its own margin:0 (self-contained sheet)');
     var widgetsCss = fs.readFileSync(
       path.join(__dirname, '../../styles/styles/_widgets.css'),
       'utf8'
     );
-    t.assert(/\.wam-item \{[\s\S]*?margin: 0;/.test(widgetsCss),
-      '_widgets.css .wam-item carries margin: 0 (parity with the injected CSS)');
+    var block = (widgetsCss.match(/\.wam-item \{[\s\S]*?\}/) || [''])[0];
+    t.assert(block.length > 0 && !/margin/.test(block),
+      '_widgets.css .wam-item declares no margin (retired: the leak is scoped to #setup-view)');
   });
 
   // ─── 6. Persisted state restored on attach ──────────────

@@ -372,24 +372,18 @@
         + ' style="width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--border-mockup,rgba(255,255,255,0.06));margin-bottom:10px;display:block;"/>';
     }
 
-    // Map — the SHARED compact read-only inline preview, when the In-App Map
-    // plugin is on: the exact host contract MapPanel's condensed preview and
-    // the Set Location picker mount the singleton #map-view-modal into
-    // (`mp-cond-map map-readonly` + #map-inline-container).
-    //
-    // The host id + classes ARE the contract: MapView.html / MapPanel.css key
-    // every inline-chrome rule on `#map-inline-container` (and `.mp-cond-map`
-    // / `.map-readonly`) to hide the fullscreen title bar, ✕ and editing kit.
-    // A bespoke wrapper id (`#pd-map`) matched none of them, so this thumbnail
-    // rendered the whole fullscreen modal — framed header included — inside a
-    // 150px box while every other inline preview stayed clean.
+    // Map — the CANONICAL compact read-only preview host, when the In-App Map
+    // plugin is on. mapLeaflet.mapPreviewHtml owns the markup and the host
+    // id/classes it carries are the contract MapView.html / MapPanel.css key
+    // every inline-chrome rule on (see the CANONICAL MAP PREVIEW note in
+    // mapLeaflet.js) — a bespoke wrapper id like the old `#pd-map` matched
+    // none of them, so this thumbnail rendered the whole fullscreen modal,
+    // framed header included, inside a 150px box.
     //
     // Coordinates are already printed above, so a disabled plugin costs
     // nothing but the picture.
     if (place.hasCoords && place.mapEnabled) {
-      html += '<div class="mp-cond-map map-readonly" id="map-inline-container"'
-        + ' aria-label="' + _escPh(_t('placeDetails.mapPreview', 'Read-only map preview')) + '"'
-        + ' style="margin-bottom:10px;"></div>';
+      html += _placeMapPreviewHostHtml();
     }
 
     // Wikipedia — one extract, one link.
@@ -447,17 +441,30 @@
     };
   }
 
+  /** The canonical compact preview host (mapLeaflet.mapPreviewHtml). Empty
+   *  string when the shared map module is absent — a degraded env loses the
+   *  thumbnail rather than getting a bespoke host that defeats every
+   *  inline-chrome rule (the #pd-map regression). */
+  function _placeMapPreviewHostHtml() {
+    var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
+    return ml.mapPreviewHtml({
+      ariaLabel: _t('placeDetails.mapPreview', 'Read-only map preview'),
+      style: 'margin-bottom:10px;'
+    });
+  }
+
   function _bootPlaceMapPh(slotEl, place) {
     if (!slotEl || !place.hasCoords || !place.mapEnabled) return;
     if (typeof window === 'undefined' || !window.mapLeaflet
-        || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
+        || typeof window.mapLeaflet.bootMapPreview !== 'function') return;
     // Scoped to THIS slot: the page legitimately holds several
     // #map-inline-container hosts (MapPanel, SavedRoutes, the picker), and
-    // bootInlineMap must mount into ours, never a hidden sibling.
+    // the shared boot must mount into ours, never a hidden sibling.
     var container = slotEl.querySelector('#map-inline-container');
     if (!container || !container.isConnected) return;
     try {
-      window.mapLeaflet.bootInlineMap({
+      window.mapLeaflet.bootMapPreview({
         home: { lat: place.lat, lon: place.lon, name: place.name },
         container: container,
         cancelCheck: function () { return !container || !container.isConnected; }

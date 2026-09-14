@@ -79,6 +79,10 @@ function loadMapPanel(mockWindow) {
           name: (props && props.name) || 'Ciudad Real, ES',
         }),
         rescueMapModal: () => {},
+        // Canonical preview markup (mapLeaflet.mapPreviewHtml) — mirrors the
+        // shipping string so the panel's host/id contract is exercised here.
+        mapPreviewHtml: (opts) => '<div class="mp-cond-map map-readonly" id="map-inline-container"'
+          + ' aria-label="' + ((opts && opts.ariaLabel) || 'Read-only map preview') + '"></div>',
       },
     },
     mockWindow || {}
@@ -380,6 +384,11 @@ async function runTests() {
     mapLeaflet: {
       readHomeLocation: function () { return { lat: 40, lon: -3, name: 'Home' }; },
       rescueMapModal: function () {},
+      // Canonical preview markup — mirrors mapLeaflet.mapPreviewHtml.
+      mapPreviewHtml: function (opts) {
+        return '<div class="mp-cond-map map-readonly" id="map-inline-container"'
+          + ' aria-label="' + ((opts && opts.ariaLabel) || 'Read-only map preview') + '"></div>';
+      },
       openMap: function () {},
       mapInstance: null,
       switchBaseLayer: function () {},
@@ -528,39 +537,56 @@ async function runTests() {
 
   // ── 3e. Offline-map download in the map editor (user request) ────
   console.log('\n3e. Offline map download in the map editor');
-  // "Download map" mirrors Saved Routes' offline cache, scoped to the route
-  // being edited: a ⋮-menu item that warms the waypoint bbox via the shared
-  // mapLeaflet warm/check/clear path, flips to "Cached (click to delete)"
-  // when the real SW cache already covers it, and requires 2+ waypoints.
+  // "Download map" scopes the app's ONE offline-map flow (the shared
+  // OfflineMapAction controller) to the route being edited: a ⋮-menu item
+  // that warms the waypoint bbox, flips to "Cached (click to delete)" when the
+  // real SW cache covers it, and requires 2+ waypoints. The panel keeps NO
+  // private copy of the flow — it only declares its target + hint.
   var dlSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(/data-action="download-map"/.test(dlSrc)
     && /id="mp-more-dlmap"/.test(dlSrc),
     'the More menu offers a Download map item');
-  t.assert(/function _cacheRouteForMap/.test(dlSrc)
-    && /waypoints: _panelState\.waypoints/.test(dlSrc)
-    && /function _refreshDownloadMapItem/.test(dlSrc)
-    && /function _downloadCurrentMap/.test(dlSrc)
-    && /function _deleteCurrentMapCache/.test(dlSrc),
-    'the map editor has cache helpers (route-from-waypoints, refresh, warm, clear)');
-  t.assert(/window\.mapLeaflet\.warmRouteTiles\(route, cacheOpts\)/.test(dlSrc)
-    && /window\.mapLeaflet\.isRouteCached/.test(dlSrc)
-    && /window\.mapLeaflet\.clearRouteCache\(route, opts\)/.test(dlSrc),
-    'download/check/clear route through the shared mapLeaflet offline path');
-  // Line-ending agnostic (\r?\n): the repo stores LF, but a Windows checkout
-  // with core.autocrlf=true materializes CRLF, which made the literal-\n
-  // variant fail locally while passing on LF CI.
-  t.assert(/case 'download-map':\r?\n[\s\S]*?if \(_mapCacheAvailable\) _deleteCurrentMapCache\(\);\r?\n\s*else _downloadCurrentMap\(\);/.test(dlSrc),
-    'clicking Download map deletes when the bbox is already cached, else warms');
-  t.assert(/_t\('panel\.savedRoutes\.caching', 'Caching map…'\)/.test(dlSrc)
-    && /_t\('panel\.savedRoutes\.cacheUnavailable'/.test(dlSrc),
-    'the map cache flow reuses the already-translated saved-routes cache strings');
+  t.assert(/function _cacheTargetForMap/.test(dlSrc)
+    && /if \(!Array\.isArray\(wps\) \|\| wps\.length < 2\) return null;/.test(dlSrc)
+    && /waypoints: wps,/.test(dlSrc),
+    'the map editor resolves its own cache target (the waypoint bbox, 2+ points)');
+  t.assert(/window\.OfflineMapAction/.test(dlSrc)
+    && /OMA\.attach\(\{/.test(dlSrc)
+    && /getButton: function \(\) \{ return \(_headerRoot\(\) \|\| slotEl\)\.querySelector\('#mp-more-dlmap'\); \}/.test(dlSrc)
+    && /getTarget: _cacheTargetForMap/.test(dlSrc),
+    'the item is bound to the SHARED OfflineMapAction controller');
+  // Cost line: the controller prices the area before the download starts — the
+  // item ships a label node + the hidden hint node it paints.
+  t.assert(/<span data-cache-label>/.test(dlSrc) && /<span data-cache-hint hidden><\/span>/.test(dlSrc)
+    && /label: '\[data-cache-label\]'/.test(dlSrc) && /hint: '\[data-cache-hint\]'/.test(dlSrc),
+    'the item files the cost on its own sub-line before the click');
+  const dlCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  t.assert(/#mp-more-dlmap \{ flex-wrap: wrap; \}/.test(dlCss)
+    && /#mp-more-dlmap \[data-cache-hint\]\[hidden\] \{ display: none; \}/.test(dlCss),
+    'the 180px popover wraps the cost under the label instead of stretching it');
+  // The whole point of the migration: exactly one warm/check/clear flow in the
+  // app. If any of these reappear here, a second copy has grown back.
+  t.assert(!/warmRouteTiles/.test(dlSrc) && !/isRouteCached/.test(dlSrc)
+    && !/clearRouteCache/.test(dlSrc)
+    && !/function _downloadCurrentMap/.test(dlSrc)
+    && !/function _deleteCurrentMapCache/.test(dlSrc)
+    && !/_mapCacheAvailable/.test(dlSrc),
+    'no panel-local download/check/clear copy (one offline-map flow app-wide)');
+  // The menu keeps its own delegated activation (no second click listener).
+  t.assert(/case 'download-map':\r?\n\s*_toggleDownloadMap\(\);/.test(dlSrc)
+    && /bind: false/.test(dlSrc),
+    'clicking Download map delegates to the shared toggle (delegated handler owns activation)');
+  t.assert(/_t\('panel\.map\.needWaypoints', 'Add at least 2 waypoints to download a map area'\)/.test(dlSrc)
+    && /onMissingTarget: function \(\) \{/.test(dlSrc),
+    'activating it with <2 waypoints explains what is missing');
   // F10: a download from the Map panel must record WHICH basemap it warmed, so
   // the Saved Routes badge check (which reads mapCacheTileId) agrees instead of
-  // checking the 'osm' default and reporting a non-OSM download missing.
+  // checking the 'osm' default and reporting a non-OSM download missing. Only
+  // a download that REALLY stored tiles records it.
   t.assert(/function _persistMapCacheHint/.test(dlSrc)
     && /updateRouteCacheInfo\(_editRouteId/.test(dlSrc)
-    && /_persistMapCacheHint\(\);/.test(dlSrc),
-    'F10: a successful map download persists the tile hint on the saved route');
+    && /outcome\.kind === 'download' && outcome\.ok\) _persistMapCacheHint\(\);/.test(dlSrc),
+    'F10: a SUCCESSFUL map download persists the tile hint on the saved route');
   // F5: never fabricate per-waypoint elevation from the route summary — the
   // ramp was overwritten real profiles and fed the exports invented data.
   t.assert(!/wps\[w\.\]?\.elev = w \* stepElev/.test(dlSrc)
@@ -995,8 +1021,7 @@ async function runTests() {
     'tall CTA CSS has reduced height (36px)');
   // Canonical .ul-cta --ghost: the bespoke .mp-btn-secondary rules are
   // gone; the scoped id rule stretches it full-width, keeps the 40px
-  // height, and adds the 8px breathing gap under the tall primary CTA
-  // (the .ul-cta base already resets the legacy button margin leak).
+  // height, and adds the 8px breathing gap under the tall primary CTA.
   t.assert(/#mp-save-plan-btn \{[\s\S]*?width: 100%[\s\S]*?min-height: 40px[\s\S]*?margin-top: 8px/.test(mpCss),
     'secondary CTA stretches full-width with a 40px height + 8px gap');
   // The green intent comes from the canonical .ul-cta--success modifier;
@@ -1006,10 +1031,10 @@ async function runTests() {
     'secondary CTA does not override the success tint (green text survives)');
   t.assert(!/\.mp-btn-secondary/.test(mpCss),
     'bespoke .mp-btn-secondary rules removed (canonical ul-cta --ghost)');
-  // The primary CTA also resets the same legacy `button { margin-top: 25px }`
-  // leak so the pinned action pair stays vertically flush.
+  // The primary CTA pins its own `margin: 0` so the action pair stays
+  // vertically flush regardless of any inherited spacing.
   t.assert(/\.mp-btn-primary \{[\s\S]*?margin: 0;/.test(mpCss),
-    'primary CTA resets the legacy button margin leak');
+    'primary CTA pins margin: 0 so the action pair stays flush');
   t.assert(/radial-gradient\([^)]*#a78bfa/.test(mpCss) || /--violet/.test(mpCss),
     'sidebar gets the violet color wash');
   t.assert(/radial-gradient\([^)]*#06b6d4/.test(mpCss) || /--accent/.test(mpCss),
@@ -1850,12 +1875,13 @@ async function runTests() {
     'tooltip caption keys exist in EN + ES');
 
   // ── Download-map progress (user report: it looked frozen) ──────────
-  // The menu closes on click, so there is no inline progress chip — but the
-  // long cache-verification tail now announces itself once instead of leaving
-  // the user staring at nothing after the "Caching map…" toast.
-  t.assert(/onProgress: function \(done, total, phase\) \{\s*if \(phase === 'verifying' && !_verifyToastShown\)/.test(mpBootSrc)
-    && /_t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(mpBootSrc),
-    'the Map panel announces the verification phase once');
+  // The menu closes on click, so there is no inline progress chip — the long
+  // cache-verification tail is announced once by the SHARED controller (its
+  // own suite pins the "Verifying…" label); this panel only supplies the
+  // toast sink it announces through.
+  t.assert(/OMA\.attach\(\{/.test(dlSrc)
+    && /toast: _toast/.test(dlSrc),
+    'the Map panel delegates download progress to the shared controller (toast sink)');
 
   // ── 16b. Incremental waypoint elevation (behavioural) ─────────────────
   // Bug: the auto-fetch only fired while NO elevation was known at all, so a

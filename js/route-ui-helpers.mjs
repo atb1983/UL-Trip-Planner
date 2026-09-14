@@ -329,15 +329,44 @@ function _coordWaypoints(list) {
   return out;
 }
 
-// The trip's own itinerary: origin → stops → destination, with a stored
-// home-coordinates fallback for a trip whose origin has no coords yet.
-// Coordinate-less stops are queued as names, never dropped silently.
-function _synthesizeItinerary(d, result) {
-  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
-  var originLat = num(d.originLat), originLon = num(d.originLon);
+/** Numeric coordinate or null (never NaN/Infinity/string). */
+function _num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
+
+/**
+ * The trip's own chain: origin → stops → destination, with a stored
+ * home-coordinates fallback for a trip whose origin has no coords yet.
+ * Coordinate-less stops are queued as names, never dropped silently.
+ *
+ * ONE owner: `_synthesizeItinerary` (the resolver's last resort) and
+ * `buildTripRoute` (the record the designer persists) both read the chain
+ * through here, so a trip's stored route and its synthesized fallback can
+ * never describe different places.
+ *
+ * It reads the SAME state keys `orderedTripPoints` reads (originLat/Lon +
+ * originObj, `destination-<n>Lat/Lon/Name/PointType` with the `destinations`
+ * label as a fallback, destinationLat/Lon + destinationObj) — that projection
+ * is the placed-only view of this chain, so the map preview can never plot a
+ * point the trip's route doesn't list.
+ *
+ * Returns { waypoints, points, pendingNames }:
+ *   waypoints    — placed points, in route order
+ *   points       — EVERY chain entry in route order: a placed point or a bare
+ *                  { name } for one not placed yet, so a persisted route
+ *                  record keeps the trip's real point order (and the resolver
+ *                  can still queue that name for geocoding)
+ *   pendingNames — name-only STOPS (the resolver's geocode queue; contract
+ *                  unchanged — adding the endpoints here would make the AT
+ *                  insert a geocoded origin looking like an intermediate stop)
+ */
+function _tripChain(d) {
+  d = d || {};
+  var waypoints = [];
+  var points = [];
+  var pendingNames = [];
+  var originLat = _num(d.originLat), originLon = _num(d.originLon);
   var originObj = (d.originObj && typeof d.originObj.lat === 'number') ? d.originObj : null;
   if ((originLat == null || originLon == null) && originObj) {
-    originLat = num(originObj.lat); originLon = num(originObj.lon);
+    originLat = _num(originObj.lat); originLon = _num(originObj.lon);
   }
   if (originLat == null || originLon == null) {
     try {
@@ -345,32 +374,61 @@ function _synthesizeItinerary(d, result) {
         ? window.localStorage.getItem('user_location_coords') : null;
       var c = raw ? JSON.parse(raw) : null;
       if (c) {
-        var clat = num(c.lat), clon = num(c.lon);
+        var clat = _num(c.lat), clon = _num(c.lon);
         if (clat != null && clon != null) { originLat = clat; originLon = clon; }
       }
     } catch (_) { /* storage unavailable — the origin simply stays unplaced */ }
   }
   if (originLat != null && originLon != null) {
-    result.waypoints.push({ lat: originLat, lon: originLon, name: d.originName || d.origin || 'Start' });
+    var originPt = { lat: originLat, lon: originLon, name: d.originName || d.origin || 'Start' };
+    waypoints.push(originPt); points.push(originPt);
+  } else if (d.originName || d.origin) {
+    // The start exists but cannot be placed yet — it is still the trip's
+    // first point, so the chain keeps it (named) in position.
+    var unplacedOrigin = String(d.originName || d.origin).trim();
+    if (unplacedOrigin) points.push({ name: unplacedOrigin });
   }
   if (Array.isArray(d.destinations)) {
     for (var di = 0; di < d.destinations.length; di++) {
       var stop = d.destinations[di];
-      var sName = (stop && typeof stop === 'object')
-        ? (stop.name ? String(stop.name).trim() : '')
-        : String(stop == null ? '' : stop).trim();
-      var sLat = num(stop && stop.lat), sLon = num(stop && stop.lon);
+      var key = 'destination-' + (di + 1);
+      var stopObj = (stop && typeof stop === 'object') ? stop : null;
+      // The picker writes the stop's label into `destinations` and its place
+      // name into `<key>Name`; either is a usable name.
+      var sName = String(d[key + 'Name']
+        || (stopObj && stopObj.name)
+        || (typeof stop === 'string' ? stop : '') || '').trim();
+      var sLat = _num(d[key + 'Lat']), sLon = _num(d[key + 'Lon']);
+      if (sLat == null || sLon == null) {
+        sLat = _num(stopObj && stopObj.lat); sLon = _num(stopObj && stopObj.lon);
+      }
       if (sLat != null && sLon != null) {
-        result.waypoints.push({ lat: sLat, lon: sLon, name: sName || ('Stop ' + (di + 1)) });
+        var stopPt = { lat: sLat, lon: sLon, name: sName || ('Stop ' + (di + 1)) };
+        var stopType = (stopObj && stopObj.pointType) || d[key + 'PointType'] || '';
+        if (stopType) stopPt.pointType = stopType;
+        if (stopObj && stopObj.customPointType) stopPt.customPointType = stopObj.customPointType;
+        waypoints.push(stopPt); points.push(stopPt);
       } else if (sName) {
-        result.pendingNames.push(sName);
+        pendingNames.push(sName);
+        points.push({ name: sName });
       }
     }
   }
-  var destLat = num(d.destinationLat), destLon = num(d.destinationLon);
+  var destLat = _num(d.destinationLat), destLon = _num(d.destinationLon);
   if (destLat != null && destLon != null) {
-    result.waypoints.push({ lat: destLat, lon: destLon, name: d.destinationName || d.destination || 'Destination' });
+    var destPt = { lat: destLat, lon: destLon, name: d.destinationName || d.destination || 'Destination' };
+    waypoints.push(destPt); points.push(destPt);
+  } else if (d.destinationName || d.destination) {
+    var unplacedDest = String(d.destinationName || d.destination).trim();
+    if (unplacedDest) points.push({ name: unplacedDest });
   }
+  return { waypoints: waypoints, points: points, pendingNames: pendingNames };
+}
+
+function _synthesizeItinerary(d, result) {
+  var chain = _tripChain(d);
+  result.waypoints = result.waypoints.concat(chain.waypoints);
+  result.pendingNames = result.pendingNames.concat(chain.pendingNames);
   if (result.waypoints.length || result.pendingNames.length) result.source = 'itinerary';
 }
 
@@ -411,6 +469,17 @@ export function resolveActiveRoute(draft, opts) {
     result.routeName = d.route.name || d.routeName || '';
     result.routeFeature = d.route.routeFeature || null;
     result.gpx = d.route.gpx || null;
+    // A trip-owned record keeps a point the user named but has not placed yet
+    // as a coordinate-less waypoint; queue its name so the caller can
+    // forward-geocode it (exactly what the synthesized-itinerary branch does)
+    // instead of the stop silently disappearing.
+    var named = Array.isArray(d.route.waypoints) ? d.route.waypoints : [];
+    for (var ni = 0; ni < named.length; ni++) {
+      var nw = named[ni];
+      if (nw && nw.name && !(typeof nw.lat === 'number' && typeof nw.lon === 'number')) {
+        result.pendingNames.push(String(nw.name));
+      }
+    }
     return result;
   }
   if (Array.isArray(d.waypoints) && d.waypoints.length && take(d.waypoints, 'flat')) {
@@ -437,6 +506,61 @@ export function resolveActiveRoute(draft, opts) {
   // 5) No associated route → the trip's own itinerary.
   if (synthesize) _synthesizeItinerary(d, result);
   return result;
+}
+
+/**
+ * The trip's OWN route record: the manual chain (start → stops → destination)
+ * as a route object, so a finished trip always has a route — even when the user
+ * never loaded one from the library and never ran Calculate, and even when the
+ * chain is a single placed point (the start).
+ *
+ * Uniform handling (user requirement 2026-09): the record carries the SAME
+ * fields a loaded/calculated route does (waypoints + stats + routeFeature +
+ * gpx + transportMode), so `resolveActiveRoute` takes its `inline` branch for a
+ * manual trip and every downstream surface — the Active Trip hero, the MAP
+ * button, the Trip Route widget, the exporters — reads ONE artefact instead of
+ * re-deriving an itinerary.
+ *
+ * Trip-LOCAL by design: no library id is minted, so re-editing a trip UPDATES
+ * this one record instead of creating another route. Copying it into Saved
+ * Routes stays the explicit Save action.
+ *
+ * `opts.calculated` — the route the designer calculated for this trip. Its
+ * routed geometry + stats are kept verbatim; the chain always supplies the
+ * waypoints, so an edited trip's route never describes places the form no
+ * longer names.
+ *
+ * Returns null when the trip has nothing to describe yet (no placed and no
+ * named point), so an empty draft is never given fabricated geometry.
+ */
+export function buildTripRoute(state, opts) {
+  opts = opts || {};
+  var st = (state && typeof state === 'object') ? state : null;
+  if (!st) return null;
+  var chain = _tripChain(st);
+  if (!chain.points.length) return null;
+  var calc = (opts.calculated && typeof opts.calculated === 'object') ? opts.calculated : null;
+  var activity = st.activity || (calc && calc.activity) || '';
+  var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+  return {
+    id: null,
+    // The inline discriminator every consumer already knows: derived from the
+    // trip, not the library (so tdInvalidateInlineRoute may drop it when a
+    // location changes and the save rebuilds it from the new chain).
+    inline: true,
+    name: (calc && calc.name) || st.routeName || st.tripName || 'Trip route',
+    activity: activity,
+    transportMode: (calc && calc.transportMode) || transportForActivity(activity),
+    waypoints: chain.points,
+    routeFeature: (calc && calc.routeFeature) || null,
+    gpx: (calc && calc.gpx) || null,
+    // No routed stats exist without a calculation — never invent them; the
+    // surfaces that need numbers measure the waypoints they are given.
+    distance: calc ? num(calc.distance) : null,
+    duration: calc ? num(calc.duration) : null,
+    ascent: calc ? num(calc.ascent) : null,
+    descent: calc ? num(calc.descent) : null
+  };
 }
 
 // The check-in / hero view of the same rule: the trip's waypoint list
@@ -673,6 +797,7 @@ if (typeof window !== 'undefined') {
     findSavedRoute: findSavedRoute,
     readActiveRouteWaypoints: readActiveRouteWaypoints,
     readSavedRoutes: readSavedRoutes,
+    buildTripRoute: buildTripRoute,
     orderedTripPoints: orderedTripPoints,
     activeRouteKey: activeRouteKey,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,

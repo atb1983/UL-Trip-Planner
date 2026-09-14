@@ -1,0 +1,778 @@
+/**
+ * OfflineMapAction.tests.js — shared offline-map action controller suite.
+ * ======================================================================
+ * SimpleTester pattern (mirrors src/components/TripMapPreviewCard.tests.js).
+ * Loads src/components/OfflineMapAction.mjs via vm.runInContext with a minimal
+ * control mock and a stub mapLeaflet seam, then exercises:
+ *
+ *   1. create(): a missing button yields a safe no-op controller
+ *   2. refresh(): hidden without the cache seam / without a target
+ *   3. missing → download → 💾 Cached → delete round trip + toasts
+ *   4. the re-read throttle (same target re-reads once) + force
+ *   5. a target that moved mid-scan never paints a stale state
+ *   6. warm opts: active basemap + the shared zoom range; progress labels
+ *   7. the failure matrix (timeout / unavailable / unverified / capped)
+ *   8. delete goes through the shared confirmation dialog when present
+ *
+ * Run: `node src/components/OfflineMapAction.tests.js`
+ */
+
+function makeTester() {
+  const groups = [];
+  let current = null;
+  let pass = 0;
+  let fail = 0;
+  function group(name, fn) {
+    current = { name, assertions: [] };
+    groups.push(current);
+    fn(api);
+  }
+  async function groupAsync(name, fn) {
+    current = { name, assertions: [] };
+    groups.push(current);
+    await fn(api);
+  }
+  function assert(cond, msg) {
+    current.assertions.push({ ok: !!cond, msg });
+    if (cond) pass++; else fail++;
+  }
+  function report() {
+    console.log(`\nOfflineMapAction: ${pass} passed, ${fail} failed`);
+    for (const g of groups) {
+      const bad = g.assertions.filter((a) => !a.ok);
+      if (bad.length) {
+        console.log(`  ✗ ${g.name}`);
+        for (const a of bad) console.log(`    - ${a.msg}`);
+      }
+    }
+    process.exitCode = fail ? 1 : 0;
+  }
+  const api = { group, groupAsync, assert, report, counts: () => ({ pass, fail }) };
+  return api;
+}
+
+const tester = makeTester();
+
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const MODULE_SRC = fs.readFileSync(path.join(__dirname, 'OfflineMapAction.mjs'), 'utf8');
+
+// ─── Minimal control mock ───────────────────────────────────────────────────
+
+function makeControl() {
+  const el = {
+    hidden: false,
+    disabled: false,
+    textContent: '',
+    _attrs: {},
+    _clicks: [],
+    _classes: {},
+    classList: {
+      add(...names) { names.forEach((n) => { el._classes[n] = true; }); },
+      remove(...names) { names.forEach((n) => { delete el._classes[n]; }); },
+      contains(n) { return !!el._classes[n]; },
+    },
+    // Selector targets (label/progress) are absent on the mock: the controller
+    // must fall back to the control itself without throwing.
+    querySelector() { return null; },
+    setAttribute(n, v) { el._attrs[String(n).toLowerCase()] = String(v); },
+    getAttribute(n) { return Object.prototype.hasOwnProperty.call(el._attrs, String(n).toLowerCase()) ? el._attrs[String(n).toLowerCase()] : null; },
+    removeAttribute(n) { delete el._attrs[String(n).toLowerCase()]; },
+    addEventListener(type, fn) { el._clicks.push({ type, fn }); },
+  };
+  return el;
+}
+
+const TARGET = {
+  waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 41.0, lon: -4.0 }],
+  routeFeature: null
+};
+
+// ─── Badge + root mocks (hydrateBadges) ─────────────────────────────────────
+
+function makeBadge(id, attr) {
+  return {
+    hidden: true,
+    textContent: '',
+    className: 'badge',
+    title: '',
+    _id: id,
+    _attr: attr || 'data-cache-route',
+    getAttribute(name) { return name === this._attr ? this._id : null; },
+  };
+}
+
+function makeRoot(badges, selector) {
+  const sel = selector || '[data-cache-route]';
+  return { querySelectorAll(s) { return s === sel ? badges : []; } };
+}
+
+/** Load the module with a fake mapLeaflet seam. Returns the controller. */
+function load(overrides) {
+  const o = overrides || {};
+  const button = o.button || makeControl();
+  const label = o.label || makeControl();
+  const toasts = [];
+  const win = Object.assign({
+    console: console,
+    globalShowToast: (m, l) => toasts.push({ m, l }),
+  }, o.window || {});
+  if (o.mapLeaflet !== null) {
+    win.mapLeaflet = Object.assign({
+      activeTileId: () => 'osm',
+      isRouteCached: () => Promise.resolve('missing'),
+      warmRouteTiles: () => Promise.resolve({}),
+      clearRouteCache: () => Promise.resolve({ deleted: 0, total: 0 }),
+    }, o.mapLeaflet || {});
+  }
+  const sandbox = { window: win, console: console };
+  vm.createContext(sandbox);
+  vm.runInContext(MODULE_SRC, sandbox, { filename: 'OfflineMapAction.mjs' });
+  const controller = sandbox.window.OfflineMapAction.create(Object.assign({
+    button: button,
+    label: label,
+    getTarget: () => TARGET,
+  }, o.opts || {}));
+  return { win, controller, button, label, toasts };
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+// ─── Groups ─────────────────────────────────────────────────────────────────
+
+tester.group('create() — a missing button yields a safe no-op controller', (t) => {
+  const { win } = load();
+  const c = win.OfflineMapAction.create({});
+  t.assert(typeof c.refresh === 'function' && typeof c.toggle === 'function'
+    && typeof c.download === 'function' && typeof c.deleteCached === 'function',
+    'all controller methods exist without a button');
+  t.assert(c.refresh() === false, 'refresh reports nothing to do');
+  c.toggle(); c.download(); c.deleteCached();
+  t.assert(c.state() === 'missing', 'state stays missing');
+  t.assert(typeof win.OfflineMapAction.create === 'function', 'window.OfflineMapAction.create exposed');
+});
+
+(async function runAsyncGroups() {
+  await tester.groupAsync('refresh() — hidden without the seam or without a target', async (t) => {
+    const noSeam = load({ mapLeaflet: null });
+    t.assert(noSeam.controller.refresh() === false, 'no cache seam → refresh false');
+    t.assert(noSeam.button.hidden === true, 'no cache seam → control hidden (never dead)');
+
+    const noTarget = load({ opts: { getTarget: () => null } });
+    t.assert(noTarget.controller.refresh() === false, 'no target → refresh false');
+    t.assert(noTarget.button.hidden === true, 'no target → control hidden');
+
+    const short = load({ opts: { getTarget: () => ({ waypoints: [{ lat: 1, lon: 2 }] }) } });
+    t.assert(short.controller.refresh() === true, 'a target object still refreshes');
+    await tick();
+    // A single-point target is the host's business; the controller only needs a
+    // signature-safe target, so it must not throw while signing it.
+    t.assert(short.label.textContent === '⬇️ Download map', 'single-point target paints the idle label');
+  });
+
+  await tester.groupAsync('download → 💾 Cached → delete round trip', async (t) => {
+    const warmCalls = [];
+    const clearCalls = [];
+    const coverageCalls = [];
+    let cacheState = 'missing';
+    const { controller, button, label, toasts } = load({
+      mapLeaflet: {
+        activeTileId: () => 'cycle',
+        isRouteCached: (route, opts) => { coverageCalls.push({ route, opts }); return Promise.resolve(cacheState); },
+        warmRouteTiles: (route, opts) => {
+          warmCalls.push({ route, opts });
+          cacheState = 'cached';
+          opts.onComplete(2, 0, { attempted: 2, cached: 2, total: 2, coverage: 100, verified: 2, verifiedAll: true });
+          return Promise.resolve({ attempted: 2, cached: 2, total: 2 });
+        },
+        clearRouteCache: (route, opts) => {
+          clearCalls.push({ route, opts });
+          cacheState = 'missing';
+          return Promise.resolve({ deleted: 2, total: 2 });
+        },
+      },
+    });
+
+    t.assert(controller.refresh() === true, 'refresh reads the real cache state');
+    await tick();
+    t.assert(button.hidden === false, 'control shown with the seam present');
+    t.assert(label.textContent === '⬇️ Download map', 'missing coverage reads "Download map"');
+    t.assert(button.getAttribute('data-cache-state') === null, 'no cached marker yet');
+    t.assert(coverageCalls.length === 1 && coverageCalls[0].route === TARGET,
+      'coverage is read for the host target');
+    t.assert(coverageCalls[0].opts.tileId === 'cycle' && coverageCalls[0].opts.minZoom === 12
+      && coverageCalls[0].opts.maxZoom === 16 && coverageCalls[0].opts.maxTiles === 2000,
+      'reads use the active basemap + the shared 12–16 / 2000-tile range');
+    t.assert(button.getAttribute('aria-label') === 'Download map', 'idle accessible name says download');
+
+    controller.toggle();
+    await tick();
+    t.assert(warmCalls.length === 1, 'toggle warms the target');
+    t.assert(warmCalls[0].opts.minZoom === 12 && warmCalls[0].opts.maxZoom === 16,
+      'warm uses the same zoom range as the read');
+    t.assert(label.textContent === '💾 Cached' && button.getAttribute('data-cache-state') === 'cached',
+      'verified warm flips to the 💾 Cached indicator');
+    t.assert(button.disabled === false && button.getAttribute('aria-busy') === null,
+      'the control is re-enabled after the warm settles');
+    t.assert(controller.state() === 'cached', 'controller state reflects the cache');
+    t.assert(button.getAttribute('aria-label') === 'Delete cached map',
+      'the cached indicator announces the delete action');
+    t.assert(toasts.some((x) => x.m === 'Map cached for offline use' && x.l === 'success'),
+      'success is announced once');
+
+    controller.toggle();
+    await tick();
+    t.assert(clearCalls.length === 1 && clearCalls[0].route === TARGET, 'clicking Cached deletes the area');
+    t.assert(label.textContent === '⬇️ Download map', 'delete flips back to Download map');
+    t.assert(toasts.some((x) => x.m === 'Cached map deleted'), 'deletion is announced');
+  });
+
+  await tester.groupAsync('refresh() — throttled per target, force re-reads', async (t) => {
+    let calls = 0;
+    const { controller } = load({
+      mapLeaflet: { isRouteCached: () => { calls++; return Promise.resolve('missing'); } },
+    });
+    controller.refresh();
+    await tick();
+    t.assert(calls === 1, 'first refresh scans');
+    controller.refresh();
+    await tick();
+    t.assert(calls === 1, 'a second refresh with the same target does not re-scan');
+    controller.refresh(true);
+    await tick();
+    t.assert(calls === 2, 'force re-reads the cache');
+
+    // A different target always re-scans.
+    const moved = load({
+      mapLeaflet: { isRouteCached: () => { calls++; return Promise.resolve('missing'); } },
+      opts: { getTarget: () => ({ waypoints: [{ lat: 10, lon: 10 }, { lat: 11, lon: 11 }] }) },
+    });
+    moved.controller.refresh();
+    await tick();
+    t.assert(calls === 3, 'a moved target re-scans immediately');
+  });
+
+  await tester.groupAsync('refresh() — a target that moved mid-scan never paints stale state', async (t) => {
+    let resolveFirst = null;
+    let calls = 0;
+    let current = TARGET;
+    const { controller, label } = load({
+      mapLeaflet: {
+        isRouteCached: () => {
+          calls++;
+          if (calls === 1) return new Promise((res) => { resolveFirst = res; });
+          return Promise.resolve('missing');
+        },
+      },
+      opts: { getTarget: () => current },
+    });
+    controller.refresh();
+    await tick();
+    t.assert(calls === 1, 'the first scan runs');
+    current = { waypoints: [{ lat: 5, lon: 5 }, { lat: 6, lon: 6 }] };
+    controller.refresh();
+    await tick();
+    t.assert(calls === 1, 'a refresh while a scan is in flight is not duplicated');
+    resolveFirst('cached');       // the stale answer for the OLD points
+    await tick();
+    t.assert(calls === 2, 'the moved target gets its own scan once the first settles');
+    t.assert(controller.state() === 'missing',
+      'the stale "cached" answer is discarded');
+    t.assert(label.textContent === '⬇️ Download map', 'the label keeps the current target\'s state');
+  });
+
+  await tester.groupAsync('warm progress + failure matrix', async (t) => {
+    let warmOpts = null;
+    let warmed = false;
+    const progress = makeControl();
+    const { controller, button, label, toasts } = load({
+      mapLeaflet: {
+        // The controller re-reads the REAL cache after a warm, so the stub has
+        // to report the stored state once the download completed.
+        isRouteCached: () => Promise.resolve(warmed ? 'cached' : 'missing'),
+        warmRouteTiles: (route, opts) => { warmOpts = opts; return Promise.resolve({}); },
+      },
+      opts: { progress: progress },
+    });
+    controller.refresh();
+    await tick();
+    t.assert(progress.hidden === true, 'the warming spinner stays hidden at rest');
+    controller.download();
+    t.assert(button.disabled === true && button.getAttribute('aria-busy') === 'true',
+      'the control is disabled + aria-busy while warming');
+    t.assert(label.textContent === '⏳ Caching…', 'warming label');
+    t.assert(progress.hidden === false, 'the warming spinner shows while tiles are fetched');
+    warmOpts.onProgress(5, 10, 'warming');
+    t.assert(label.textContent === '⏳ Caching… 5/10', 'per-tile progress rides the label');
+    warmOpts.onProgress(2, 10, 'verifying');
+    t.assert(label.textContent === '⏳ Caching… Verifying…', 'the verification pass has its own label');
+    t.assert(toasts.some((x) => x.m === 'Verifying…'), 'the verification pass is announced once');
+    warmed = true;
+    warmOpts.onComplete(10, 0, { attempted: 10, cached: 10, total: 10, coverage: 100, verified: 10, verifiedAll: true });
+    await tick();
+    t.assert(label.textContent === '💾 Cached', 'a fully verified warm reports Cached');
+    t.assert(progress.hidden === true, 'the warming spinner hides once the download settled');
+
+    // Failure outcomes (one controller each, driven through onComplete).
+    const run = async (result, loaded, failed) => {
+      const h = load({ mapLeaflet: { warmRouteTiles: (r, opts) => { h.opts = opts; return Promise.resolve({}); } } });
+      h.controller.refresh();
+      await tick();
+      h.controller.download();
+      h.opts.onComplete(loaded, failed, result);
+      await tick();
+      return h;
+    };
+    const timedOut = await run({ attempted: 1, timedOut: true }, 0, 1);
+    t.assert(timedOut.toasts.some((x) => x.m === 'Map download timed out — try again' && x.l === 'error'),
+      'a deadline reports a timeout, not a silent freeze');
+    const unavailable = await run({ attempted: 0, cacheUnavailable: true }, 0, 0);
+    t.assert(unavailable.toasts.some((x) => x.m === 'Offline maps are not available on this device'),
+      'no usable service worker reports the offline-unavailable error');
+    const allFailed = await run({ attempted: 3, cached: 0, total: 3, coverage: 0, verified: 0 }, 0, 3);
+    t.assert(allFailed.toasts.some((x) => x.m === 'Could not cache the map — check your connection' && x.l === 'error'),
+      'every tile failing reports the connection error');
+    const stalled = await run({ attempted: 4, cached: 0, total: 4, coverage: 0, verified: 0, verifiedAll: false }, 4, 0);
+    t.assert(stalled.toasts.some((x) => x.m === 'Service worker not ready — try again in a moment'),
+      'a warm that stored nothing reports the waiting state');
+    const capped = await run({ attempted: 2000, cached: 900, total: 2400, coverage: 38, verified: 900, verifiedAll: false, capped: true }, 2000, 0);
+    t.assert(capped.toasts.some((x) => x.m === 'Partial offline coverage' && x.l === 'warn'),
+      'a capped/partial download says so');
+  });
+
+  await tester.groupAsync('deleteCached() — confirmation dialog owns the destructive step', async (t) => {
+    const clearCalls = [];
+    let confirmed = null;
+    let cancelled = null;
+    const dialogs = [];
+    const { win, controller } = load({
+      window: {
+        globalShowConfirmDialogV2: (o) => { dialogs.push(o); confirmed = o.onConfirm; cancelled = o.cancel; },
+      },
+      mapLeaflet: {
+        isRouteCached: () => Promise.resolve('cached'),
+        clearRouteCache: (route, opts) => { clearCalls.push({ route, opts }); return Promise.resolve({ deleted: 2, total: 2 }); },
+      },
+    });
+    controller.refresh();
+    await tick();
+    t.assert(controller.state() === 'cached', 'cached state picked up');
+    controller.deleteCached();
+    t.assert(dialogs.length === 1 && dialogs[0].type === 'danger',
+      'the destructive delete goes through the shared dialog');
+    t.assert(typeof cancelled !== 'function', 'no side effect is wired to a cancel path');
+    t.assert(dialogs[0].cancelLabel === 'Cancel' && dialogs[0].confirmLabel === 'Delete cache',
+      'the dialog offers an explicit cancel + confirm');
+    t.assert(clearCalls.length === 0, 'nothing is deleted before confirmation');
+    confirmed();
+    await tick();
+    t.assert(clearCalls.length === 1 && clearCalls[0].route === TARGET,
+      'confirming deletes exactly the host target');
+
+    // No dialog available → delete proceeds directly (never a native confirm).
+    const direct = load({
+      mapLeaflet: {
+        isRouteCached: () => Promise.resolve('cached'),
+        clearRouteCache: () => Promise.resolve({ deleted: 1, total: 1 }),
+      },
+    });
+    direct.controller.refresh();
+    await tick();
+    direct.controller.deleteCached();
+    await tick();
+    t.assert(direct.toasts.some((x) => x.m === 'Cached map deleted'),
+      'without a dialog the delete still runs and reports');
+
+    // No clearRouteCache on the seam → honest error, no crash.
+    const noClear = load({ mapLeaflet: { clearRouteCache: null } });
+    delete noClear.win.mapLeaflet.clearRouteCache;
+    noClear.controller.refresh();
+    await tick();
+    noClear.controller.deleteCached();
+    t.assert(noClear.toasts.some((x) => x.m === 'Offline maps are not available on this device'),
+      'a seam without delete support reports it instead of throwing');
+  });
+
+  await tester.groupAsync('host hooks — optsFor, download-marker gate, settle/state callbacks', async (t) => {
+    const settled = [];
+    const states = [];
+    const reads = [];
+    const route = {
+      id: 'r1', mapCachedAt: 1234, mapCacheTileId: 'cycle', mapCacheZoomMin: 10, mapCacheZoomMax: 14,
+      waypoints: TARGET.waypoints.slice(),
+    };
+    const h = load({
+      mapLeaflet: {
+        isRouteCached: (r, opts) => { reads.push(opts); return Promise.resolve('cached'); },
+        warmRouteTiles: (r, opts) => {
+          reads.push(opts);
+          opts.onComplete(2, 0, { attempted: 2, cached: 2, total: 2, coverage: 100, verified: 2, verifiedAll: true });
+          return Promise.resolve({});
+        },
+      },
+      opts: {
+        getTarget: () => route,
+        optsFor: (tg) => ({ tileId: tg.mapCacheTileId, minZoom: tg.mapCacheZoomMin, maxZoom: tg.mapCacheZoomMax }),
+        hasDownloadMarker: (tg) => !!tg.mapCachedAt,
+        onSettled: (tg, outcome) => settled.push({ id: tg && tg.id, outcome }),
+        onStateChange: (tg, state) => states.push({ id: tg && tg.id, state }),
+      },
+    });
+    h.controller.refresh();
+    await tick();
+    t.assert(reads.length === 1 && reads[0].tileId === 'cycle' && reads[0].minZoom === 10 && reads[0].maxZoom === 14
+      && reads[0].maxTiles === 2000,
+      "the host's own tile/zoom window drives the read (bounds still enforced)");
+    t.assert(h.label.textContent === '💾 Cached' && h.controller.state() === 'cached',
+      'a marked target reports its stored coverage');
+    t.assert(states.length === 1 && states[0].state === 'cached' && states[0].id === 'r1',
+      'onStateChange reports the fresh read to the host');
+
+    h.controller.download();
+    await tick();
+    t.assert(settled.length === 1 && settled[0].id === 'r1'
+      && settled[0].outcome.kind === 'download' && settled[0].outcome.ok === true,
+      'a verified download settles ok:true so the host can persist its marker');
+    t.assert(settled[0].outcome.opts && settled[0].outcome.opts.tileId === 'cycle'
+      && settled[0].outcome.opts.minZoom === 10 && settled[0].outcome.opts.maxZoom === 14,
+      'the settled outcome carries the tile window that was actually warmed');
+
+    // Same coverage, no marker: the SW cache is shared with ordinary browsing,
+    // so this target must NOT claim an offline copy.
+    const unmarked = load({
+      mapLeaflet: { isRouteCached: () => Promise.resolve('partial') },
+      opts: {
+        getTarget: () => ({ id: 'r2', waypoints: TARGET.waypoints.slice() }),
+        hasDownloadMarker: () => false,
+      },
+    });
+    unmarked.controller.refresh();
+    await tick();
+    t.assert(unmarked.label.textContent === '⬇️ Download map' && unmarked.controller.state() === 'missing',
+      'coverage is never claimed for a target with no download marker');
+  });
+
+  await tester.groupAsync('a failed warm keeps offering ↻ Retry (never a silent reset)', async (t) => {
+    let opts = null;
+    const h = load({ mapLeaflet: { warmRouteTiles: (r, o) => { opts = o; return Promise.resolve({}); } } });
+    h.controller.refresh();
+    await tick();
+    h.controller.download();
+    opts.onComplete(0, 3, { attempted: 3, cached: 0, total: 3, coverage: 0, verified: 0 });
+    await tick();
+    t.assert(h.label.textContent === '↻ Retry', 'a failed warm paints Retry');
+    t.assert(h.button.disabled === false, 'the Retry control stays clickable');
+    t.assert(h.button.getAttribute('data-cache-state') === null,
+      'a failed warm never marks the control as stored');
+    t.assert(h.controller.state() === 'missing', 'state stays missing after a failure');
+    h.controller.toggle();
+    await tick();
+    t.assert(h.label.textContent === '⏳ Caching…', 'Retry re-runs the download');
+  });
+
+  await tester.groupAsync('attach() — rebinds a re-rendered control, bind:false leaves activation to the host', async (t) => {
+    const missing = [];
+    let el = makeControl();
+    const { win } = load({ opts: { getTarget: () => null } });
+    const action = win.OfflineMapAction.attach({
+      getButton: () => el,
+      getTarget: () => TARGET,
+      label: '[data-cache-label]',
+      activeClass: 'is-cached',
+      bind: false,
+      onMissingTarget: () => missing.push(Date.now()),
+    });
+    t.assert(action.refresh(true) === true, 'attach() resolves the control through getButton');
+    await tick();
+    t.assert(el.textContent === '⬇️ Download map', 'a missing selector label falls back to the control itself');
+    t.assert(el._clicks.length === 0, 'bind:false adds no listener (the host drives toggle)');
+
+    // A re-render replaces the element: the same handle must bind the new one.
+    const first = el;
+    el = makeControl();
+    action.refresh(true);
+    await tick();
+    t.assert(first.textContent === '⬇️ Download map' && el.textContent === '⬇️ Download map',
+      'a new control element is picked up by the same action handle');
+    t.assert(action.state() === 'missing', 'state is reported through the handle');
+
+    // The stored state toggles the host class + the marker attribute.
+    let stored = true;
+    const cached = load({
+      opts: { activeClass: 'is-cached', getTarget: () => TARGET },
+      mapLeaflet: {
+        isRouteCached: () => Promise.resolve(stored ? 'cached' : 'missing'),
+        clearRouteCache: () => { stored = false; return Promise.resolve({ deleted: 3, total: 3 }); },
+      },
+    });
+    cached.controller.refresh(true);
+    await tick();
+    t.assert(cached.button._classes['is-cached'] === true && cached.button.getAttribute('data-cache-state') === 'cached',
+      'activeClass + data-cache-state mark the stored control');
+    cached.controller.deleteCached();
+    await tick();
+    t.assert(!cached.button._classes['is-cached'], 'deleting the area drops the stored class');
+
+    // Nothing to cache + a visible control → the host hook explains it.
+    const noTarget = load({
+      opts: { getTarget: () => null, hideWhenNoTarget: false, onMissingTarget: () => missing.push('x') },
+    });
+    noTarget.controller.refresh();
+    t.assert(noTarget.button.hidden === false, 'hideWhenNoTarget:false keeps the control visible');
+    noTarget.controller.toggle();
+    t.assert(missing.length === 1 && missing[0] === 'x', 'activating it calls onMissingTarget');
+
+    // No seam at all + hideWhenUnavailable:false → visible, honest error.
+    const noSeam = load({ mapLeaflet: null, opts: { hideWhenUnavailable: false } });
+    noSeam.controller.refresh();
+    t.assert(noSeam.button.hidden === false, 'hideWhenUnavailable:false keeps the control visible');
+    noSeam.controller.download();
+    t.assert(noSeam.toasts.some((x) => x.m === 'Offline maps are not available on this device'),
+      'a visible control without the seam reports the device limitation');
+  });
+
+  await tester.groupAsync('deleteCached() — the control reports progress while the area is cleared', async (t) => {
+    let resolveClear = null;
+    let stored = true;
+    const { controller, label } = load({
+      mapLeaflet: {
+        isRouteCached: () => Promise.resolve(stored ? 'cached' : 'missing'),
+        clearRouteCache: () => new Promise((res) => {
+          resolveClear = () => { stored = false; res({ deleted: 3, total: 3 }); };
+        }),
+      },
+    });
+    controller.refresh();
+    await tick();
+    controller.deleteCached();
+    await tick();
+    t.assert(label.textContent === '⏳ Deleting…', 'the control says it is deleting');
+    resolveClear();
+    await tick();
+    t.assert(label.textContent === '⬇️ Download map', 'the control returns to Download map after the delete');
+  });
+
+  await tester.groupAsync('cost estimate — the action prices the area before it starts', async (t) => {
+    const hint = makeControl();
+    const seam = {
+      routeBbox: () => [40, -3, 40.1, -3.1],
+      countTilesForBbox: () => 412,
+    };
+    const h = load({ opts: { hint: hint }, mapLeaflet: seam });
+    h.controller.refresh();
+    await tick();
+    t.assert(hint.hidden === false && hint.textContent === '~412 tiles · ~7.2 MB',
+      'the action shows the tile count + approximate size before anything is fetched');
+    t.assert(h.button.getAttribute('data-cache-estimate') === '~412 tiles · ~7.2 MB',
+      'the cost is readable off the control (hosts/tests), not just painted');
+    t.assert(String(h.button.getAttribute('title')).indexOf('412 tiles; offline copy about 7.2 MB') !== -1,
+      'the tooltip explains the area cost');
+    t.assert(String(h.button.getAttribute('aria-label')).indexOf('Download map · ~412 tiles') === 0,
+      'the accessible name carries the cost with the action');
+
+    // A warm announces the same number it advertised.
+    h.controller.download();
+    t.assert(h.toasts.some((x) => x.m === 'Caching… · ~412 tiles · ~7.2 MB'),
+      'the download toast repeats the advertised cost');
+
+    // Once the area is stored the question changes (click deletes) — the cost
+    // goes away with the download affordance.
+    const stored = load({
+      opts: { hint: makeControl() },
+      mapLeaflet: Object.assign({ isRouteCached: () => Promise.resolve('cached') }, seam),
+    });
+    stored.controller.refresh();
+    await tick();
+    t.assert(stored.controller.state() === 'cached', 'the area reads as stored');
+    t.assert(stored.button.getAttribute('data-cache-estimate') === null,
+      'a stored area drops the download cost');
+
+    // Over the cap: the estimate reports what will ACTUALLY be fetched.
+    const capped = load({
+      opts: { hint: makeControl() },
+      mapLeaflet: { routeBbox: () => [40, -3, 41, -2], countTilesForBbox: () => 50000 },
+    });
+    capped.controller.refresh();
+    await tick();
+    t.assert(capped.button.getAttribute('data-cache-estimate') === '~2000/50000 tiles (capped) · ~35 MB',
+      'a bbox past maxTiles names both numbers and prices only the capped set');
+    t.assert(String(capped.button.getAttribute('title')).indexOf('50000 tiles') !== -1,
+      'the tooltip counts the whole area, not just the stored subset');
+
+    // Small areas read in KB rather than a misleading "0.5 MB".
+    const small = load({
+      opts: { hint: makeControl() },
+      mapLeaflet: { routeBbox: () => [40, -3, 40.01, -3.01], countTilesForBbox: () => 30 },
+    });
+    small.controller.refresh();
+    await tick();
+    t.assert(small.button.getAttribute('data-cache-estimate') === '~30 tiles · ~540 KB',
+      'a small area is priced in KB');
+
+    // Hosts may tune the average tile size; the ~ prefix stays.
+    const heavy = load({
+      opts: { hint: makeControl(), avgTileBytes: 64 * 1024 },
+      mapLeaflet: { routeBbox: () => [40, -3, 40.1, -3.1], countTilesForBbox: () => 412 },
+    });
+    heavy.controller.refresh();
+    await tick();
+    t.assert(heavy.button.getAttribute('data-cache-estimate') === '~412 tiles · ~26 MB',
+      'avgTileBytes overrides the average tile size');
+
+    // A seam without the tile math: no price, and the action still works.
+    const noMath = load({ opts: { hint: makeControl() }, mapLeaflet: { routeBbox: null } });
+    delete noMath.win.mapLeaflet.routeBbox;
+    noMath.controller.refresh();
+    await tick();
+    t.assert(noMath.button.getAttribute('data-cache-estimate') === null,
+      'no tile math → no invented cost');
+    t.assert(noMath.label.textContent === '⬇️ Download map', 'the action itself still renders');
+  });
+
+  await tester.groupAsync('hydrateBadges() — the one route-coverage reader', async (t) => {
+    // Two badges for the SAME route must share a single cache read.
+    const reads = [];
+    let state = 'cached';
+    const h = load({
+      mapLeaflet: {
+        activeTileId: () => 'osm',
+        isRouteCached: (route, opts) => { reads.push({ route, opts }); return Promise.resolve(state); },
+      },
+    });
+    const route = { id: 'r1', name: 'Loop', mapCachedAt: 1, waypoints: TARGET.waypoints };
+    const b1 = makeBadge('r1');
+    const b2 = makeBadge('r1');
+    const seenKeys = [];
+    const painted = await h.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([b1, b2]),
+      resolveRoute: (id) => (id === 'r1' ? route : null),
+      hasDownloadMarker: (r) => !!r.mapCachedAt,
+      baseClass: 'x-badge',
+      t: (k, fb) => { seenKeys.push(k); return fb; },
+      keys: { available: 'k.avail', partial: 'k.partial' },
+    });
+    t.assert(reads.length === 1, 'two badges for one route → ONE cache read');
+    t.assert(reads[0].route === route, 'the read uses the host-resolved route record');
+    t.assert(painted === 2, 'both badges report as painted');
+    t.assert(b1.hidden === false && b1.textContent === '\uD83D\uDCBE'
+      && b1.className === 'x-badge cached', 'cached paints the 💾 marker + modifier class');
+    t.assert(b2.className === 'x-badge cached' && b2.title === 'Available offline',
+      'every badge of that route gets the same paint + host title');
+    t.assert(seenKeys.length === 2 && seenKeys[0] === 'k.avail' && seenKeys[1] === 'k.avail',
+      'the host dictionary supplies the badge copy (its own key namespace)');
+
+    // Partial coverage is its own state, not a synonym for cached.
+    state = 'partial';
+    const pb = makeBadge('r1');
+    await h.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([pb]), resolveRoute: () => route, baseClass: 'x-badge',
+      t: (k, fb) => k + '|' + fb, keys: { available: 'k.avail', partial: 'k.partial' },
+    });
+    t.assert(pb.hidden === false && pb.textContent === '\u26A0\uFE0F'
+      && pb.className === 'x-badge partial' && pb.title === 'k.partial|Partial offline coverage',
+      'partial paints ⚠️ + the partial key');
+
+    // Missing coverage (and an unknown route) resets the badge to its empty state.
+    state = 'missing';
+    const mb = makeBadge('r1');
+    mb.hidden = false; mb.textContent = '💾'; mb.className = 'x-badge cached';
+    await h.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([mb]), resolveRoute: () => route, baseClass: 'x-badge',
+    });
+    t.assert(mb.hidden === true && mb.textContent === '' && mb.className === 'x-badge',
+      'missing coverage hides + clears the badge');
+    const unknown = makeBadge('gone');
+    const readsBefore = reads.length;
+    const nobody = await h.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([unknown]), resolveRoute: () => null, baseClass: 'x-badge',
+    });
+    t.assert(nobody === 0 && unknown.hidden === true, 'an unknown route id paints nothing');
+    t.assert(reads.length === readsBefore, 'an unknown route is never read');
+
+    // The marker gate: the SW tile cache is shared with ordinary browsing, so a
+    // route the user never downloaded is hidden WITHOUT a read.
+    const untrusted = makeBadge('r2');
+    const before = reads.length;
+    const skipped = await h.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([untrusted]),
+      resolveRoute: () => ({ id: 'r2', waypoints: TARGET.waypoints }),
+      hasDownloadMarker: (r) => !!r.mapCachedAt,
+      baseClass: 'x-badge',
+    });
+    t.assert(untrusted.hidden === true, 'a route with no download marker stays hidden');
+    t.assert(reads.length === before && skipped === 0,
+      'an untrusted route is not read at all (the answer could never be shown)');
+
+    // The host's persisted tile window reaches the read (a non-OSM basemap or
+    // custom zoom range would otherwise always report missing).
+    const windowed = [];
+    const h2 = load({
+      mapLeaflet: {
+        activeTileId: () => 'osm',
+        isRouteCached: (r, opts) => { windowed.push(opts); return Promise.resolve('cached'); },
+      },
+    });
+    await h2.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([makeBadge('r3')]),
+      resolveRoute: () => ({ id: 'r3', mapCachedAt: 1, mapCacheTileId: 'cycle',
+        mapCacheZoomMin: 14, mapCacheZoomMax: 15, waypoints: TARGET.waypoints }),
+      optsFor: (r) => ({ tileId: r.mapCacheTileId, minZoom: r.mapCacheZoomMin, maxZoom: r.mapCacheZoomMax }),
+      hasDownloadMarker: (r) => !!r.mapCachedAt,
+      baseClass: 'x-badge',
+    });
+    t.assert(windowed.length === 1 && windowed[0].tileId === 'cycle'
+      && windowed[0].minZoom === 14 && windowed[0].maxZoom === 15,
+      'the badge reads the window the route was actually warmed with');
+
+    // Defaults when the host declares nothing: the active basemap + 12–16.
+    const dflt = load({
+      mapLeaflet: {
+        activeTileId: () => 'topo',
+        isRouteCached: (r, opts) => { windowed.push(opts); return Promise.resolve('cached'); },
+      },
+    });
+    await dflt.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([makeBadge('r4')]), resolveRoute: () => ({ id: 'r4' }), baseClass: 'x-badge',
+    });
+    const last = windowed[windowed.length - 1];
+    t.assert(last.tileId === 'topo' && last.minZoom === 12 && last.maxZoom === 16,
+      'no host window → the active basemap over the shared 12–16 range');
+
+    // A READ-ONLY seam is enough for a badge (no warm/clear needed)…
+    const readOnly = load({ mapLeaflet: { isRouteCached: () => Promise.resolve('cached') } });
+    delete readOnly.win.mapLeaflet.warmRouteTiles;
+    await readOnly.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([makeBadge('r5')]), resolveRoute: () => ({ id: 'r5' }), baseClass: 'x-badge',
+    });
+    t.assert(readOnly.controller.refresh() === false, 'a read-only seam hides the control (no warm)');
+
+    // …while no seam at all leaves every badge untouched (never a broken paint).
+    const noSeam = load({ mapLeaflet: null });
+    const orphan = makeBadge('r6');
+    orphan.hidden = false; orphan.className = 'x-badge cached';
+    const nada = await noSeam.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([orphan]), resolveRoute: () => ({ id: 'r6' }), baseClass: 'x-badge',
+    });
+    t.assert(nada === 0 && orphan.hidden === false,
+      'no cache seam → nothing painted, no throw');
+
+    // A failed read is not evidence of an offline copy.
+    const failing = load({ mapLeaflet: { isRouteCached: () => Promise.reject(new Error('boom')) } });
+    const fb = makeBadge('r7');
+    fb.hidden = false; fb.className = 'x-badge cached';
+    const failed = await failing.win.OfflineMapAction.hydrateBadges({
+      root: makeRoot([fb]), resolveRoute: () => ({ id: 'r7' }), baseClass: 'x-badge',
+    });
+    t.assert(failed === 0 && fb.hidden === true && fb.className === 'x-badge',
+      'a rejected read hides the badge instead of claiming coverage');
+
+    // No badges / no root → a resolved 0, never a rejection.
+    t.assert(await h.win.OfflineMapAction.hydrateBadges({ root: makeRoot([]) }) === 0,
+      'no badges → 0');
+    t.assert(await h.win.OfflineMapAction.hydrateBadges({}) === 0, 'no root → 0');
+  });
+
+  tester.report();
+})().catch((e) => { console.error(e); process.exitCode = 1; });

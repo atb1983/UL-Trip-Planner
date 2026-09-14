@@ -198,7 +198,7 @@ const tester = new SimpleTester();
 
     t.assert(slot.innerHTML.includes('water-radar-widget'), 'Rendered with water-radar-widget class');
     t.assert(slot.innerHTML.includes('aria-labelledby="water-radar-title"'), 'Complies with BaseWidget ARIA labelledBy');
-    t.assert(slot.innerHTML.includes('On-Trail Water Radar'), 'Rendered title in header');
+    t.assert(slot.innerHTML.includes('Trail POI Radar'), 'Rendered title in header');
     t.assert(slot.innerHTML.includes('wr-mini-preview'), 'Included collapsed mini-preview state');
     // No dummy data (user request): without route waypoints the widget
     // renders an honest empty state — never the old sample sources.
@@ -484,7 +484,7 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountWaterRadarWidget(slot, { waypoints: wp });
     t.assert(slot.innerHTML.includes('FIRST:'), 'header meta reads FIRST: before the launch');
-    t.assert(slot.innerHTML.includes('💧 First Fill:'), 'mini preview names the FIRST fill before the launch');
+    t.assert(slot.innerHTML.includes('First:'), 'mini preview names the FIRST fill before the launch');
     t.assert(slot.innerHTML.includes('First Reliable Fill'), 'hero headline reads First Reliable Fill before the launch');
     t.assert(/Not started . first reliable fill: Cedar Spring/.test(slot.innerHTML),
       'hero sub explains the not-started state with the real source name');
@@ -503,7 +503,7 @@ const tester = new SimpleTester();
     const slotL = createMockElement('div');
     sl.mountWaterRadarWidget(slotL, { waypoints: wp });
     t.assert(slotL.innerHTML.includes('NEXT: '), 'header meta reads NEXT once live');
-    t.assert(slotL.innerHTML.includes('💧 Next Source:'), 'mini preview names the NEXT source once live');
+    t.assert(slotL.innerHTML.includes('Next:'), 'mini preview names the NEXT source once live');
     t.assert(slotL.innerHTML.includes('Next Reliable Fill'), 'hero headline reads Next Reliable Fill once live');
     t.assert(!/first reliable fill/.test(slotL.innerHTML),
       'no pre-launch copy leaks into the live card');

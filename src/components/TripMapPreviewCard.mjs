@@ -30,7 +30,31 @@
  *       start → end path · distance · duration · ascent · stops).
  *   - initRouteMap(rootEl, route)
  *       Best-effort Leaflet host init/teardown; returns true when a live
- *       tile map is showing, false otherwise (SVG fallback path).
+ *       tile map is showing, false otherwise (SVG fallback path). The host
+ *       markup is the CANONICAL preview markup (mapLeaflet.mapPreviewHtml,
+ *       id: null — see the template note) and the drawing is the shared
+ *       mapLeaflet.renderMiniRouteMap private-preview renderer.
+ *   - calculateRoute(state, opts)
+ *       Routes the trip's own chain through the shared MapRouter seam and
+ *       resolves a canonical (inline) route object, or null. Never rejects.
+ *
+ * Expand affordance: the preview is a READ-ONLY thumbnail (a private,
+ * non-interactive Leaflet instance), so the card carries a visible ⛶ button
+ * (`[data-bind="canvas-map-expand"]`) that opens the full read-only map. It is
+ * shown only while the drill-in has a target AND the host supplied
+ * `handlers.onExpand`; the whole map surface stays tappable and both routes
+ * run the host's ONE drill-in (the button stops propagation so they cannot
+ * fire twice). Hosts: `tdOpenCanvasMapReadOnly` (Trip Designer),
+ * `atOpenCanvasMapReadOnly` (Active Trip).
+ *
+ * Route action bar (below the map, part of TEMPLATE): the route's summary
+ * (distance · duration · stops — "Straight line" + the shared haversine for a
+ * manual trip's own chain), then calculate / download-or-Cached / save. The
+ * download action is a TOGGLE over the REAL SW tile cache, delegated to the
+ * shared window.OfflineMapAction controller (src/components/OfflineMapAction.mjs,
+ * included before this card; same 12–16 zoom range + active basemap the Map
+ * panel and Saved Routes use). calculate / save call the host's handlers;
+ * download needs no host support. Nothing is persisted by the card.
  *
  * Styling note: the card's CSS (.td-canvas-map-card, .td-insp-map,
  * .td-map-empty, .td-canvas-leaflet-host, .td-canvas-route-details …) lives
@@ -143,6 +167,114 @@
     return ACTIVITY_META[act] || ACTIVITY_META.hiking;
   }
 
+  // ─── Route action bar (below the map) ───────────────────────────────────
+  // ONE bar under the preview: what the route is (distance · duration ·
+  // stops — straight-line for a manual trip's own chain), then the actions:
+  // calculate (manual chain → real route), download / Cached (the route's map
+  // area in the REAL SW tile cache) and save (the explicit library write).
+  // The buttons live here and not on the map overlay so they never cover the
+  // tiles and stay reachable on a narrow card.
+
+  /** "1 stop" / "3 stops" — never "1 stops". */
+  function stopsText(n) {
+    if (!n || n < 1) return '';
+    return n === 1
+      ? resolveText('designer.canvas.map.stopsOne', '1 stop')
+      : resolveText('designer.canvas.map.stopsMany', '{n} stops', { n: n });
+  }
+
+  /** The bar's summary line: distance · duration · stops for whatever the
+   *  preview above is drawing (a loaded/calculated route, or the trip's own
+   *  straight-line chain). Empty when there is nothing to describe. */
+  function routeSummaryText(route, pts, chainFromTrip) {
+    var parts = [];
+    var km = null;
+    var durSec = 0;
+    if (chainFromTrip) {
+      parts.push(resolveText('designer.canvas.map.straightLine', 'Straight line'));
+      var sl = straightLineKm(pts);
+      if (sl) km = parseFloat(sl);
+    } else if (route) {
+      var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+      var st = null;
+      if (RU && typeof RU.computeRouteStats === 'function') {
+        try { st = RU.computeRouteStats(route); } catch (_) { st = null; }
+      }
+      var d = (st && typeof st.dist === 'number' && !isNaN(st.dist)) ? st.dist
+        : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : null);
+      if (d != null && d > 0) km = d;
+      durSec = (st && typeof st.duration === 'number' && st.duration > 0) ? st.duration
+        : ((typeof route.duration === 'number' && route.duration > 0) ? route.duration : 0);
+    }
+    if (km != null) parts.push(formatDistanceKm(km));
+    if (durSec > 0) parts.push(formatRouteDuration(durSec));
+    var stops = stopsText(pts && pts.length >= 2 ? pts.length - 2 : 0);
+    if (stops) parts.push(stops);
+    return parts.join(' · ');
+  }
+
+  /** The cacheable target for this card: the points the preview draws, plus
+   *  the route's REAL geometry when there is one (a polyline bows outside the
+   *  bbox of its stops, so warming from waypoints alone misses tiles). */
+  function cardCacheTarget(mapCard) {
+    var pts = (mapCard && mapCard._tdCachePts) || [];
+    if (!Array.isArray(pts) || pts.length < 2) return null;
+    var route = (mapCard && mapCard._tdCacheRoute) || null;
+    return {
+      waypoints: pts,
+      routeFeature: (route && route.routeFeature) || null,
+      feature: (route && route.feature) || null
+    };
+  }
+
+  /** The card's offline-map action — the SHARED OfflineMapAction controller
+   *  over the mapLeaflet tile-cache seam (window.OfflineMapAction, included
+   *  before this card). Created once per card; a host without the module (a
+   *  view sandbox inlining only the card) or without the seam gets a HIDDEN
+   *  action rather than a dead one. */
+  function offlineActionFor(mapCard) {
+    if (mapCard._tdOfflineAction) return mapCard._tdOfflineAction;
+    var button = mapCard.querySelector('[data-bind="canvas-map-cache"]');
+    if (!button) return null;
+    var OMA = (typeof window !== 'undefined' && window.OfflineMapAction) || null;
+    if (!OMA || typeof OMA.create !== 'function') { button.hidden = true; return null; }
+    mapCard._tdOfflineAction = OMA.create({
+      button: button,
+      label: mapCard.querySelector('[data-bind="canvas-map-cache-label"]'),
+      hint: mapCard.querySelector('[data-bind="canvas-map-cache-hint"]'),
+      getTarget: function () { return cardCacheTarget(mapCard); },
+      t: resolveText,
+      toast: function (msg, level) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            window.globalShowToast(msg, level || 'info');
+          }
+        } catch (_) { /* toast is best-effort */ }
+      }
+    });
+    return mapCard._tdOfflineAction;
+  }
+
+  // The card's real-map host markup — the CANONICAL preview host with a
+  // caller-owned id and NO #map-inline-container id (see the template note).
+  // Falls back to the plain host div when the shared map module has not
+  // loaded (early boot / sandbox), which is exactly what this card shipped.
+  // (typeof guard, not a direct call: this runs at module-eval time, and a
+  // host that inlines the card without the i18n bridge would otherwise throw
+  // before any of the card exists.)
+  var PREVIEW_HOST_ARIA = (typeof resolveText === 'function')
+    ? resolveText('designer.canvas.map.placeholder', 'Map preview placeholder')
+    : 'Map preview placeholder';
+  var PREVIEW_HOST_HTML = (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.mapPreviewHtml === 'function')
+    ? window.mapLeaflet.mapPreviewHtml({
+        id: 'td-canvas-leaflet-host',
+        extraClass: 'td-canvas-leaflet-host',
+        ariaLabel: PREVIEW_HOST_ARIA,
+        hidden: true
+      })
+    : '<div class="td-canvas-leaflet-host" id="td-canvas-leaflet-host" hidden></div>';
+
   // ─── Card template — exact ids shared with the Trip Designer ─────────────
   var TEMPLATE = `
 <div class="td-insp-card td-canvas-map-card" id="td-canvas-map-card">
@@ -162,10 +294,14 @@
     <!-- Real-map host (loaded-route mode): when the applied route's
          waypoints carry lat/lon and Leaflet is loaded, a live tile map
          with the full waypoint polyline + start/end markers is rendered
-         HERE (initRouteMap). The SVG layer below is the no-tiles /
-         no-coords fallback — exactly one of them is visible at a time.
-         Hidden by default. -->
-    <div class="td-canvas-leaflet-host" id="td-canvas-leaflet-host" hidden></div>
+         HERE (initRouteMap → mapLeaflet.renderMiniRouteMap). The SVG layer
+         below is the no-tiles / no-coords fallback — exactly one of them is
+         visible at a time. Hidden by default. ${PREVIEW_HOST_HTML} is the
+         CANONICAL preview markup (mapLeaflet.mapPreviewHtml) with id: null:
+         this card owns a PRIVATE Leaflet instance, so the page must not
+         grow a second #map-inline-container for the shared singleton modal
+         to mount into. -->
+    ${PREVIEW_HOST_HTML}
     <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
     <!-- Loaded-route layer: a normalized SVG polyline + start/end dots
          drawn from the applied route's waypoints (viewBox 0 0 100 100,
@@ -195,16 +331,52 @@
       <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
       <span class="mo-actions">
         <span data-bind="canvas-map-coords">—</span>
-        <!-- Manual trip → a real route (user request): the calculate action
-             routes the trip's own chain through the shared MapRouter seam
-             (the same one MapView/MapPanel use) and applies the result
-             inline (no library write). The Save action is the explicit opt-in
-             to the Saved Routes library. Both toggle in refresh(); the host
-             supplies the apply/save handlers via the 4th refresh arg. -->
-        <button type="button" class="mo-btn mo-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
-        <button type="button" class="mo-btn mo-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span></button>
       </span>
     </div>
+    <!-- Visible expand affordance (user request — supersedes the earlier
+         "no ⛶ button" decision). This preview is a READ-ONLY thumbnail: its
+         private Leaflet instance is deliberately non-interactive (a clean
+         thumbnail, not a second map to fight the panel over), so expanding is
+         the ONLY way to pan/zoom/inspect the route. The whole map stays
+         tappable, but an invisible tap is not a discoverable affordance — this
+         gives the drill-in a visible control, a focus stop and an accessible
+         name. refresh() shows it only when the read-only map has something to
+         open AND the host supplied an onExpand handler: same contract as
+         calculate/save, because a button that cannot do anything is worse
+         than none. Click stops propagation so one press opens ONE map (the
+         surface tap would otherwise fire the same drill-in a second time). -->
+    <button type="button" class="td-map-expand" data-bind="canvas-map-expand" hidden
+      aria-label="Open map fullscreen" title="Open map fullscreen"
+      data-i18n-aria-label="designer.canvas.map.expand"
+      data-i18n-title="designer.canvas.map.expand"><span aria-hidden="true">⛶</span></button>
+  </div>
+  <!-- Route action bar — BELOW the map (user request): what the route is
+       (distance · duration, straight-line for a manual trip's own chain),
+       then the actions. The map overlay holds only the hint + the
+       coordinates readout; the buttons live here so they never cover the
+       tiles and stay reachable on a narrow card.
+
+       Calculate: routes the trip's own chain through the shared MapRouter
+       seam (the same one MapView/MapPanel use) and applies the result inline
+       (no library write). Save: the explicit opt-in to the Saved Routes
+       library. Map: downloads this route's map area for offline use, and
+       flips to a 💾 indicator when the REAL SW tile cache already covers it
+       (clicking the indicator deletes it — same toggle contract as the Map
+       panel and Saved Routes). All three toggle in refresh(); the host
+       supplies the handlers via the 4th refresh arg, and the map button
+       works without them through the shared mapLeaflet cache seam. -->
+  <div class="td-canvas-map-actions" id="td-canvas-map-actions">
+    <span class="td-cma-stats" data-bind="canvas-map-stats" role="status"
+      aria-label="Route summary">—</span>
+    <span class="td-cma-btns">
+      <button type="button" class="td-cma-btn td-cma-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
+      <!-- Offline-map cost, painted by the shared OfflineMapAction controller
+           (data-cache-hint): "~412 tiles · ~7.4 MB" while the button would
+           download, empty + hidden once the area is stored. -->
+      <span class="td-cma-est" data-bind="canvas-map-cache-hint" hidden></span>
+      <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="canvas-map-cache" hidden><span data-bind="canvas-map-cache-label">⬇️ Download map</span></button>
+      <button type="button" class="td-cma-btn td-cma-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span></button>
+    </span>
   </div>
   <!-- Saved-route mode: when a route is applied, this card ALSO shows the
        route's identity + stats under the map (name, activity, start → end
@@ -232,7 +404,11 @@
    *  buttons stay hidden (a dead button is worse than none). */
   function refresh(rootEl, state, route, handlers) {
     if (!rootEl || !state) return;
-    if (handlers) _attachActions(rootEl, handlers);
+    // Always wired (not just when the host passes handlers): calculate + save
+    // need the host's actions, but the download action runs through the shared
+    // mapLeaflet cache seam alone, so a card whose host supplies nothing still
+    // gets a live button instead of a dead one.
+    _attachActions(rootEl, handlers);
     // Query by id (same pattern as the designer's env card) so any host
     // canvas / sandboxed DOM resolves it too.
     var mapCard = rootEl.querySelector('#td-canvas-map-card');
@@ -286,16 +462,32 @@
     // _leafletMap when a route replaces the origin map, so the flag can
     // never stay stale behind a real route.
     var tappable = routePts.length >= 2 || !!(mapArea && mapArea._leafletMap);
+    var expandLabel = resolveText('designer.canvas.map.expand', 'Open map fullscreen');
     if (mapArea) {
       mapArea.setAttribute('data-tappable', tappable ? 'true' : 'false');
       if (tappable) {
         mapArea.setAttribute('role', 'button');
         mapArea.setAttribute('tabindex', '0');
-        mapArea.setAttribute('aria-label', resolveText('designer.canvas.map.expand', 'Open map fullscreen'));
+        mapArea.setAttribute('aria-label', expandLabel);
       } else {
         mapArea.setAttribute('role', 'img');
         mapArea.setAttribute('aria-label', resolveText('designer.canvas.map.placeholder', 'Map preview placeholder'));
         mapArea.removeAttribute('tabindex');
+      }
+    }
+    // The visible ⛶ affordance mirrors that tappable state, and additionally
+    // needs the host's drill-in: without onExpand the click could never open
+    // anything, so the button stays hidden rather than looking live. The
+    // label is set imperatively as well as through data-i18n-*, because the
+    // card's markup is re-rendered inside a canvas and the attribute walker
+    // may already have run for this node.
+    var expandBtn = mapCard.querySelector('[data-bind="canvas-map-expand"]');
+    if (expandBtn) {
+      var expandReady = typeof (mapCard._tdActions || {}).onExpand === 'function';
+      expandBtn.hidden = !(tappable && expandReady);
+      if (expandReady) {
+        expandBtn.setAttribute('aria-label', expandLabel);
+        expandBtn.setAttribute('title', expandLabel);
       }
     }
     // Loaded-route mode prefers a REAL tile map (full waypoint polyline +
@@ -365,15 +557,43 @@
     // (route, pins) instead of looking broken.
     var empty = mapCard.querySelector('#td-canvas-map-empty');
     if (empty) empty.hidden = !!(!!state.origin || routePts.length >= 2);
+    // ── Route action bar (below the map) ────────────────────────────────
+    // Summary: what the preview above is drawing — distance · duration ·
+    // stops (the trip's own chain is labelled as the straight line it is).
+    // The bar exists only when there is something to describe, so the card
+    // never renders an empty strip under the map.
+    var actionsEl = mapCard.querySelector('#td-canvas-map-actions');
+    var statsEl = mapCard.querySelector('[data-bind="canvas-map-stats"]');
+    var summary = routePts.length >= 2 ? routeSummaryText(route, routePts, chainFromTrip) : '';
+    if (statsEl) {
+      statsEl.textContent = summary || '—';
+      statsEl.setAttribute('aria-label', resolveText('designer.canvas.map.summaryAria', 'Route summary'));
+    }
+    if (actionsEl) actionsEl.hidden = routePts.length < 2;
     // Action visibility. Calculate: the trip has a drawable chain and no
     // route applied yet (a loaded route needs no calculation). Save: an
-    // inline route is applied that is not yet in the library. Both also
-    // require the host to have supplied handlers.
+    // inline route is applied that is not yet in the library. Both require
+    // the HOST's handlers (a button that cannot apply anything is worse than
+    // none); download needs only the shared cache seam.
+    var acts = mapCard._tdActions || {};
+    var calcReady = typeof acts.onCalculated === 'function' && typeof acts.getState === 'function';
+    // Save needs only the host's write action: the route to save is either the
+    // host's current one (getRoute) or the route this card is showing.
+    var saveReady = typeof acts.onSave === 'function';
+    // What this card is showing — the fallback source for the save action (and
+    // the identity of the route the bar's summary describes).
+    mapCard._tdRoute = route || null;
     var calcBtn = mapCard.querySelector('[data-bind="canvas-map-calc"]');
     var saveBtn = mapCard.querySelector('[data-bind="canvas-map-save"]');
-    var wired = !!(mapCard._tdActions);
-    if (calcBtn) calcBtn.hidden = !(wired && routePts.length >= 2 && !route);
-    if (saveBtn) saveBtn.hidden = !(wired && !!route && !route.id);
+    if (calcBtn) calcBtn.hidden = !(calcReady && routePts.length >= 2 && !route);
+    if (saveBtn) saveBtn.hidden = !(saveReady && !!route && !route.id);
+    // The download action caches exactly what the preview draws (route
+    // geometry when there is one, else the trip's own chain); the shared
+    // controller re-reads the real SW cache state for it (throttled).
+    mapCard._tdCachePts = routePts.slice();
+    mapCard._tdCacheRoute = chainFromTrip ? null : (route || null);
+    var offline = offlineActionFor(mapCard);
+    if (offline) offline.refresh();
   }
 
   // ─── Calculate a real route for the trip's own chain ────────────────────
@@ -524,7 +744,9 @@
   function _attachActions(rootEl, handlers) {
     var mapCard = rootEl.querySelector('#td-canvas-map-card');
     if (!mapCard) return;
-    mapCard._tdActions = handlers || {};
+    // Keep the handlers a host supplied earlier when a later refresh omits
+    // them (the download action refreshes the card on its own).
+    mapCard._tdActions = handlers || mapCard._tdActions || {};
     var calc = mapCard.querySelector('[data-bind="canvas-map-calc"]');
     var save = mapCard.querySelector('[data-bind="canvas-map-save"]');
     if (calc && !calc._tdWired) {
@@ -551,8 +773,32 @@
         if (e && typeof e.preventDefault === 'function') e.preventDefault();
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         var h = mapCard._tdActions || {};
-        var r = (typeof h.getRoute === 'function') ? h.getRoute() : null;
+        var r = (typeof h.getRoute === 'function') ? h.getRoute() : (mapCard._tdRoute || null);
         if (r && typeof h.onSave === 'function') h.onSave(r);
+      });
+    }
+    // Visible expand affordance: delegates to the host's onExpand — the SAME
+    // read-only MapPanel drill-in the whole-surface tap runs — and stops the
+    // click from bubbling, so one press opens one map instead of two.
+    var expand = mapCard.querySelector('[data-bind="canvas-map-expand"]');
+    if (expand && !expand._tdWired) {
+      expand._tdWired = true;
+      expand.addEventListener('click', function (e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        var h = mapCard._tdActions || {};
+        if (typeof h.onExpand === 'function') h.onExpand();
+      });
+    }
+    var cache = mapCard.querySelector('[data-bind="canvas-map-cache"]');
+    if (cache && !cache._tdWired) {
+      cache._tdWired = true;
+      cache.addEventListener('click', function (e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        // The map surface is tap-to-open; a button press must not drill in.
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        var action = offlineActionFor(mapCard);
+        if (action) action.toggle();
       });
     }
   }
@@ -640,19 +886,6 @@
       }
       return false;
     }
-    // Lazy-load Leaflet via the shared mapLeaflet loader: a coordinate
-    // route should render a real tile map as soon as it is applied, even
-    // when no map panel has booted yet (otherwise the preview stays on the
-    // SVG fallback until the user opens the fullscreen map). ensureLeaflet
-    // is idempotent; on resolve, re-init in place.
-    if (!window.L) {
-      if (window.mapLeaflet && typeof window.mapLeaflet.ensureLeaflet === 'function') {
-        window.mapLeaflet.ensureLeaflet()
-          .then(function () { initRouteMap(rootEl, route); })
-          .catch(function () { /* offline — keep the SVG fallback */ });
-      }
-      return false;
-    }
     // A route IS being drawn — the host map is the single live map, so any
     // container-level map must die to avoid two stacked tile layers.
     if (cont._leafletMap) {
@@ -663,58 +896,30 @@
     var host = rootEl.querySelector('#td-canvas-leaflet-host');
     if (!host) {
       // Edge case: a prior coord-origin init wiped the container children.
-      // Re-create the host as the first child.
+      // Re-create the host as the first child, carrying the SAME canonical
+      // marker classes the template's host has (mapPreviewHtml's class set),
+      // minus the #map-inline-container id — this map is private.
       if (typeof document === 'undefined') return false;
       host = document.createElement('div');
       host.className = 'td-canvas-leaflet-host';
       host.id = 'td-canvas-leaflet-host';
       host.hidden = true;
+      var mlHost = (typeof window !== 'undefined') && window.mapLeaflet;
+      if (mlHost && typeof mlHost.MAP_PREVIEW_HOST_CLASS === 'string') {
+        host.className += ' ' + mlHost.MAP_PREVIEW_HOST_CLASS;
+      }
       cont.insertBefore(host, cont.firstChild);
     }
-    var latlngs = routePts.map(function (w) { return [w.lat, w.lon]; });
-    try {
-      if (!host._tdLeafletMap) {
-        host.hidden = false;
-        var map = window.L.map(host, {
-          zoomControl: false, attributionControl: true, dragging: false,
-          scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
-          keyboard: false, tap: false, touchZoom: false
-        });
-        // Same basemap the map panel uses (F11) — honours the user's tile
-        // choice and stays inside the shared SW tile whitelist.
-        if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
-          window.mapLeaflet.createBaseLayer(window.L, window.mapLeaflet.activeTileId()).addTo(map);
-        } else {
-          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
-        }
-        // Canonical route line (mapLeaflet.createRoutePolyline) so this mini
-        // surface and the map panel / AT Route card share one colour + cap
-        // style. Fallback keeps the card self-contained if the helper is not
-        // loaded yet.
-        var poly = (window.mapLeaflet && typeof window.mapLeaflet.createRoutePolyline === 'function')
-          ? window.mapLeaflet.createRoutePolyline(latlngs, { weight: 3 })
-          : null;
-        if (!poly) poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 });
-        poly.addTo(map);
-        var startM = window.L.marker(latlngs[0], {
-          icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
-        }).addTo(map);
-        var endM = window.L.marker(latlngs[latlngs.length - 1], {
-          icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
-        }).addTo(map);
-        host._tdLeafletMap = map;
-        host._tdLeafletPolyline = poly;
-        host._tdLeafletMarkers = [startM, endM];
-      } else {
-        // Update the existing map in place (route swap).
-        host.hidden = false;
-        host._tdLeafletPolyline.setLatLngs(latlngs);
-        host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
-        host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
-      }
-      host._tdLeafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: [24, 24] });
-      return true;
-    } catch (_) { /* Leaflet may not be loaded — best-effort */ return false; }
+    // Leaflet load, base layer, canonical route polyline, start/end glyphs,
+    // fit-to-bounds and in-place route swaps are owned by the SHARED private
+    // preview renderer (mapLeaflet.renderMiniRouteMap) — this card only
+    // supplies its host and points, so one route renders one shape on every
+    // private-preview surface. It also lazy-loads Leaflet via the shared
+    // loader, so a coordinate route tiles immediately even when no map
+    // surface has booted yet.
+    var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    if (!ml || typeof ml.renderMiniRouteMap !== 'function') return false;
+    return ml.renderMiniRouteMap({ host: host, points: routePts, fitPadding: [24, 24] });
   }
 
   window.TripMapPreviewCard = {

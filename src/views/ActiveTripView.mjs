@@ -11126,6 +11126,48 @@ function atSaveCalculatedRoute(canvas, route) {
   atRefreshTripMapPreview(canvas);
 }
 
+/* Open the Active Trip's canvas preview in the FULL read-only Map panel — the
+   ONE drill-in both the whole-surface tap and the card's visible ⛶ button run
+   (see the expand affordance in TripMapPreviewCard.mjs). The route is read off
+   the card at CALL time (it stores what the last refresh was handed), so the
+   button can never open a stale route; `fallback`/`inlineRoute` are this
+   mount's resolved values, used before the card has been refreshed. Returns
+   true when a map was opened. */
+function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return false;
+  var card = canvas.querySelector('#td-canvas-map-card');
+  var current = (card && card._tdRoute) || fallback || inlineRoute || null;
+  // Prefer the resolved saved route; otherwise open the trip's OWN chain
+  // (origin → stops → destination) through the shared assembler the MAP
+  // button and the Trip Route widget already use. Before this the tap bailed
+  // unless a saved route existed, so a manual trip's preview looked tappable
+  // but did nothing.
+  var props = null;
+  if (current) {
+    props = {
+      routeId: current.id, routeName: current.name || '', waypoints: current.waypoints || [],
+      transportMode: current.transportMode || 'walk', routeFeature: current.routeFeature || null,
+      readOnly: true
+    };
+  } else if (typeof window.globalGetActiveTripRoute === 'function') {
+    var data = null;
+    try { data = window.globalGetActiveTripRoute(); } catch (_) { data = null; }
+    if (data && Array.isArray(data.waypoints) && data.waypoints.length) {
+      props = { waypoints: data.waypoints, transportMode: data.transportMode,
+        routeFeature: data.routeFeature || null, readOnly: true };
+      if (data.routeId) { props.routeId = data.routeId; props.routeName = data.routeName || ''; }
+    }
+  }
+  if (!props) return false;
+  try {
+    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
+      return true;
+    }
+  } catch (_) { /* best-effort */ }
+  return false;
+}
+
 function atRefreshTripMapPreview(canvas) {
   if (!canvas || typeof window === 'undefined') return;
   // User request: with the In-App Map plugin disabled the Trip Map Preview
@@ -11171,14 +11213,18 @@ function atRefreshTripMapPreview(canvas) {
       getState: function () { return atReadTripDraft() || {}; },
       getRoute: function () { return inlineRoute || route || null; },
       onCalculated: function (r) { atApplyCalculatedRoute(canvas, r); },
-      onSave: function (r) { atSaveCalculatedRoute(canvas, r); }
+      onSave: function (r) { atSaveCalculatedRoute(canvas, r); },
+      // The card's visible ⛶ button: the same drill-in as the surface tap, so
+      // the affordance and the implicit gesture can never diverge.
+      onExpand: function () { atOpenCanvasMapReadOnly(canvas, route, inlineRoute); }
     });
     if (route) window.TripMapPreviewCard.refreshRouteDetails(canvas, route);
   } catch (_) { /* best-effort */ }
-  // Tap-to-open affordance (user request — no ⛶ button): the whole preview
-  // map opens the route read-only in the full MapPanel (same drill-in as the
-  // Trip Designer). Wired once per mount; only acts when the card marks the
-  // map tappable (data-tappable="true" = a coordinate route / trip chain).
+  // Open-in-full-map: the whole preview map is tappable AND the card carries
+  // a visible ⛶ button (both run atOpenCanvasMapReadOnly, so there is ONE
+  // drill-in, same as the Trip Designer). Wired once per mount; only acts when
+  // the card marks the map tappable (data-tappable="true" = a coordinate route
+  // / trip chain).
   var mapArea = canvas.querySelector('.td-insp-map');
   // === null (not truthiness): the guard attribute is set to '' on wire,
   // and '' is falsy — a truthiness check would re-wire on every call.
@@ -11202,33 +11248,7 @@ function atRefreshTripMapPreview(canvas) {
         if (Math.sqrt(dx * dx + dy * dy) > 6) return; // drag = pan, not a tap
       }
       atMapDown = null;
-      // Prefer the resolved saved route; otherwise open the trip's OWN chain
-      // (origin → stops → destination) through the shared assembler the MAP
-      // button and the Trip Route widget already use. Before this the tap
-      // bailed unless a saved route existed, so a manual trip's preview looked
-      // tappable but did nothing.
-      var props = null;
-      if (route) {
-        props = {
-          routeId: route.id, routeName: route.name || '', waypoints: route.waypoints || [],
-          transportMode: route.transportMode || 'walk', routeFeature: route.routeFeature || null,
-          readOnly: true
-        };
-      } else if (typeof window.globalGetActiveTripRoute === 'function') {
-        var data = null;
-        try { data = window.globalGetActiveTripRoute(); } catch (_) { data = null; }
-        if (data && Array.isArray(data.waypoints) && data.waypoints.length) {
-          props = { waypoints: data.waypoints, transportMode: data.transportMode,
-            routeFeature: data.routeFeature || null, readOnly: true };
-          if (data.routeId) { props.routeId = data.routeId; props.routeName = data.routeName || ''; }
-        }
-      }
-      if (!props) return;
-      try {
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
-        }
-      } catch (_) { /* best-effort */ }
+      atOpenCanvasMapReadOnly(canvas, route, inlineRoute);
     };
     mapArea.addEventListener('click', atOpenMapDrillIn);
     mapArea.addEventListener('keydown', function (e) {

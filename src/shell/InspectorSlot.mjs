@@ -543,6 +543,7 @@ export class InspectorSlot {
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
         'space-invaders': '👾',
         'TipsFull': '💡',
+        'TripRouteFull': '🗺️',
       };
 
       // Friendly display titles for panels whose raw id is an internal
@@ -566,6 +567,9 @@ export class InspectorSlot {
         // Read-only place panel (opened by the Active Trip's My Location
         // card) — the raw id would read "Place details".
         'place-details': 'Location Details',
+        // Trip Route full panel (opened by the Active Trip card's whole-card
+        // tap) — the prettifier would otherwise read "Trip Route Full".
+        'TripRouteFull': 'Trip Route',
       };
       // Prettify: keep the raw registry names from leaking. Splits
       // camelCase so FullWidget bridges read "Weather Full" / "Insights

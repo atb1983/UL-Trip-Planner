@@ -7,6 +7,11 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+// The shared map module is split: classic CORE (mapLeaflet.js) + the ESM seam
+// stack (js/components/map-leaflet/*, entry index.mjs). This helper yields both
+// in page load order so every sandbox below sees the complete window.mapLeaflet
+// surface instead of a half-built one.
+const mapStack = require(path.join(__dirname, '..', '..', 'scripts', 'map-leaflet-test-stack.cjs'));
 
 class Tester {
   constructor() { this.passed = 0; this.failed = 0; }
@@ -34,7 +39,7 @@ function loadMapLeaflet(inspector) {
   };
   const sandbox = { window, document, console, setTimeout, clearTimeout };
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sandbox);
+  vm.runInContext(mapStack.source(), sandbox);
   return window.mapLeaflet;
 }
 
@@ -65,7 +70,7 @@ function loadMapLeafletV2(opts) {
   };
   const sandbox = { window, document, console, setTimeout, clearTimeout, localStorage: window.localStorage };
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sandbox);
+  vm.runInContext(mapStack.source(), sandbox);
   return { mapLeaflet: window.mapLeaflet, window, toasts, document };
 }
 
@@ -124,7 +129,7 @@ function run() {
   const sbWin = { console: { log() {}, warn() {}, error() {} } };
   const sb = { window: sbWin, document: { head: { appendChild() {} } }, console, MouseEvent: MouseEventStub };
   vm.createContext(sb);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+  vm.runInContext(mapStack.source(), sb);
 
   t.assert(MouseEventStub.prototype.mozPressure === 0,
     'existing mozPressure accessor is replaced with the silent 0 getter');
@@ -133,7 +138,7 @@ function run() {
   t.assert(nativeReads === 0,
     'the deprecated native getters are never invoked (no console warnings)');
 
-  const mjsSrc = fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8');
+  const mjsSrc = mapStack.source();
   t.assert(!/\'mozPressure\' in MouseEvent\.prototype/.test(mjsSrc)
     && /\['mozPressure', 'mozInputSource'\]\.forEach/.test(mjsSrc),
     'shim overrides both accessors unconditionally (no existence guard)');
@@ -261,7 +266,7 @@ function run() {
     const iconWin = { console: { log() {}, warn() {}, error() {} } };
     const iconSb = { window: iconWin, document: iconDoc, console, setTimeout, clearTimeout };
     vm.createContext(iconSb);
-    vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), iconSb);
+    vm.runInContext(mapStack.source(), iconSb);
     const iconP = iconWin.mapLeaflet.ensureLeaflet();
     // Simulate Leaflet finishing load with an Icon.Default that carries a
     // stale/broken imagePath (as if _detectIconPath ran early). Leaflet is
@@ -286,7 +291,7 @@ function run() {
     };
     const secondSb = { window: secondWin, document: secondDoc, console, setTimeout, clearTimeout };
     vm.createContext(secondSb);
-    vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), secondSb);
+    vm.runInContext(mapStack.source(), secondSb);
     secondWin.L = {
       map: function () {},
       Icon: { Default: { imagePath: '/vendor/leaflet/dist' } }
@@ -302,7 +307,7 @@ function run() {
     // lazy map-view fragment and re-boots on registration (built app strips
     // MapView.html into fragments/map-view.html), but still returns null so
     // the caller keeps its unset guard + retry contract.
-    const mlSrc = fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8');
+    const mlSrc = mapStack.source();
     t.assert(/typeof _mapOpener !== 'function'/.test(mlSrc),
       'bootInlineMap guards on the registered opener, not the hoisted openMap');
     t.assert(/function _kickInlineMapFragment/.test(mlSrc)
@@ -528,7 +533,7 @@ function run() {
           });
         }
         vm.createContext(sb);
-        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        vm.runInContext(mapStack.source(), sb);
         win.mapLeaflet.mapInstance = map;
         return { mapLeaflet: win.mapLeaflet, map, win, sb, boundsCalls };
       }
@@ -645,7 +650,7 @@ function run() {
         };
         const sb = { window: win, console };
         vm.createContext(sb);
-        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        vm.runInContext(mapStack.source(), sb);
         win.mapLeaflet.mapInstance = map;
         return { mapLeaflet: win.mapLeaflet, map, win };
       }
@@ -714,7 +719,7 @@ function run() {
         };
         const sb = { window: win, console };
         vm.createContext(sb);
-        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        vm.runInContext(mapStack.source(), sb);
         win.mapLeaflet.mapInstance = map;
         return { mapLeaflet: win.mapLeaflet, map, drawn };
       }
@@ -786,7 +791,7 @@ function run() {
         };
         const sb = { window: win, document: { body: { contains: () => true } }, console, setTimeout, clearTimeout };
         vm.createContext(sb);
-        vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+        vm.runInContext(mapStack.source(), sb);
         win.mapLeaflet.mapInstance = map;
         return { mapLeaflet: win.mapLeaflet, map, group };
       }
@@ -866,7 +871,7 @@ function run() {
       // never activates must fail closed, not hang the warm).
       if (hOpts.navigator) sandbox.navigator = hOpts.navigator;
       vm.createContext(sandbox);
-      vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sandbox);
+      vm.runInContext(mapStack.source(), sandbox);
       return { mapLeaflet: window.mapLeaflet, imgs, cacheStore };
     }
 
@@ -941,6 +946,24 @@ function run() {
         'F10: routeBbox prefers the real geometry over the waypoint bbox');
       t.assert(ml.routeBbox({ routeFeature: { geometry: { coordinates: [[-3, 39], [-3.2, 41]] } } })[0] < 39,
         'F10: routeBbox also reads a saved route\'s routeFeature geometry');
+
+      // countTilesForBbox: the cost shown on a download action BEFORE it runs.
+      // It must equal what the download would actually fetch — same window
+      // helper as tilesForBbox, so the two can never drift apart.
+      const testBb = ml.routeBbox({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] });
+      const urls = ml.tilesForBbox(testBb, { tileId: 'osm', minZoom: 12, maxZoom: 16 });
+      t.assert(typeof ml.countTilesForBbox === 'function', 'countTilesForBbox is exported');
+      t.assert(ml.countTilesForBbox(testBb, { tileId: 'osm', minZoom: 12, maxZoom: 16 }) === urls.length,
+        'the counted tile total equals the URL list a download fetches');
+      t.assert(ml.countTilesForBbox(testBb, { tileId: 'osm', minZoom: 12, maxZoom: 12 })
+        < ml.countTilesForBbox(testBb, { tileId: 'osm', minZoom: 12, maxZoom: 16 }),
+        'a narrower zoom window costs fewer tiles');
+      t.assert(ml.countTilesForBbox(testBb, { tileId: 'osm', minZoom: 12, maxZoom: 16 })
+        === ml.tilesForBbox(testBb, { tileId: 'osm', minZoom: 12, maxZoom: 16, maxTiles: 10 }).length,
+        'maxTiles does not change the count (the warm applies the cap, not the math)');
+      t.assert(ml.countTilesForBbox(null, {}) === 0, 'no bbox → 0 tiles (never NaN)');
+      t.assert(ml.countTilesForBbox([40, -3, 40, -3], { tileId: 'osm', minZoom: 16, maxZoom: 16 }) > 0,
+        'a zero-area bbox still covers its own tile');
 
       // F11: the previews (widget/card) share the user's basemap choice.
       t.assert(typeof ml.activeTileId === 'function' && typeof ml.createBaseLayer === 'function',
@@ -1358,6 +1381,167 @@ function run() {
       t.assert(mlp.createRoutePolyline([[40, -3]], {}) === null
         && mlp.createRoutePolyline(null, {}) === null,
         'fewer than 2 points returns null (nothing drawn, no throw)');
+    })();
+
+    // ── Canonical map preview — markup, boot, expand, private mini map ──
+    // One markup + one boot + one expand for every compact preview surface.
+    // The host id + marker classes ARE the styling contract MapView.html /
+    // MapPanel.css key their inline-chrome rules on, so the string is pinned
+    // literally here: a surface that hand-writes its own host defeats those
+    // rules and renders the whole fullscreen modal inside a thumbnail.
+    (function () {
+      const mlx = loadMapLeafletV2().mapLeaflet;
+
+      const def = mlx.mapPreviewHtml();
+      t.assert(def === '<div class="mp-cond-map map-readonly" id="map-inline-container"'
+          + ' aria-label="Read-only map preview"></div>',
+        'mapPreviewHtml() is the canonical compact host (class pair + host id + default label)');
+      t.assert(mlx.MAP_PREVIEW_HOST_ID === 'map-inline-container'
+        && mlx.MAP_PREVIEW_HOST_CLASS === 'mp-cond-map map-readonly',
+        'the host id + marker class pair are exposed as the contract constants');
+
+      // id: null — a PRIVATE preview map must never add a second
+      // #map-inline-container for the shared singleton modal to mount into.
+      const priv = mlx.mapPreviewHtml({ id: null, extraClass: 'td-canvas-leaflet-host', hidden: true });
+      t.assert(!/ id="/.test(priv)
+        && priv.indexOf('<div class="mp-cond-map map-readonly td-canvas-leaflet-host"') === 0
+        && / hidden><\/div>$/.test(priv),
+        'id:null omits the shared host id (private maps) while keeping the canonical classes');
+
+      // variant 'readonly' keeps the full-size view-only preview's own class
+      // set (Saved Routes preview + draw mode keep their navigation kit).
+      t.assert(mlx.mapPreviewHtml({ variant: 'readonly', extraClass: 'pp-fill' })
+          .indexOf('<div class="map-readonly pp-fill" id="map-inline-container"') === 0,
+        'the readonly variant emits only map-readonly (no compact box)');
+
+      // Escaped label — the string crosses an output boundary.
+      const evil = mlx.mapPreviewHtml({ ariaLabel: '"><img src=x onerror=alert(1)>' });
+      t.assert(evil.indexOf('<img') === -1 && evil.indexOf('&quot;') !== -1,
+        'mapPreviewHtml escapes the caller label (no markup injection)');
+    })();
+
+    await (async function () {
+      // bootMapPreview: resolves the caller's OWN host, defers one tick, then
+      // hands off to bootInlineMap. A busy host is skipped (one boot per host)
+      // so a panel re-render cannot queue duplicate boots.
+      const host = { isConnected: true, id: 'map-inline-container' };
+      const booted = [];
+      const root = { querySelector: (sel) => (sel === '#map-inline-container' ? host : null) };
+      const mlx = loadMapLeafletV2({
+        getElementById: (id) => (id === 'map-inline-container' ? host : null),
+        inspector: null,
+      }).mapLeaflet;
+      mlx.registerMapOpener(async function (bundle) { booted.push(bundle.opts); });
+
+      const scheduled = mlx.bootMapPreview({ root: root, home: { lat: 40, lon: -3, name: 'Home' } });
+      t.assert(scheduled === true && booted.length === 0,
+        'bootMapPreview schedules the boot (one tick, slot has attached)');
+      t.assert(mlx.bootMapPreview({ root: root }) === false,
+        'a second boot for the same host is skipped (one-boot-per-host guard)');
+
+      // Cancelled before the tick — nothing boots, and the guard clears so a
+      // later render can try again.
+      const host2 = { isConnected: true, id: 'map-inline-container' };
+      const root2 = { querySelector: () => host2 };
+      const mlx2 = loadMapLeafletV2({ getElementById: () => host2 }).mapLeaflet;
+      mlx2.registerMapOpener(async function (bundle) { booted.push(bundle.opts); });
+      mlx2.bootMapPreview({ root: root2, cancelCheck: () => true, delay: 0 });
+      await new Promise(function (r) { setTimeout(r, 5); });
+      t.assert(mlx2.bootMapPreview({ root: root2, delay: 0 }) === true,
+        'a cancelled boot releases the host guard (next render retries)');
+    })();
+
+    (function () {
+      // renderMiniRouteMap: the canonical PRIVATE preview map (a surface that
+      // must keep its own Leaflet instance next to the shared singleton).
+      const calls = { maps: 0, fits: 0, latlngs: [] };
+      const fakeL = {
+        map: function () { calls.maps++; return { fitBounds() { calls.fits++; }, remove() {} }; },
+        tileLayer: function () { return { addTo() { return this; } }; },
+        polyline: function (latlngs) { calls.latlngs.push(latlngs); return { setLatLngs() {}, addTo() { return this; } }; },
+        marker: function () { return { setLatLng() {}, addTo() { return this; } }; },
+        divIcon: function (o) { return o; },
+        latLngBounds: function () { return {}; },
+      };
+      const mlx = loadMapLeafletV2({ L: fakeL }).mapLeaflet;
+      const host = { hidden: true, isConnected: true };
+      const pts = [{ lat: 40.0, lon: -3.0 }, { lat: 40.1, lon: -3.1 }];
+
+      t.assert(mlx.renderMiniRouteMap({ host, points: pts }) === true,
+        'renderMiniRouteMap draws a private map for a coordinate route');
+      t.assert(calls.maps === 1 && calls.fits === 1 && host.hidden === false,
+        'the map is created once, fitted to the route, and the host is revealed');
+      t.assert(host._tdLeafletMarkers.length === 2 && host._tdLeafletPolyline,
+        'start/end markers + the canonical polyline are stored on the host slots');
+
+      // Route swap updates in place (no second L.map → no stacked tile layer).
+      mlx.renderMiniRouteMap({ host, points: [{ lat: 41, lon: -4 }, { lat: 41.1, lon: -4.1 }] });
+      t.assert(calls.maps === 1 && calls.fits === 2,
+        'a route swap reuses the live map (in-place update, no re-init)');
+
+      // Teardown: fewer than 2 coordinate points hides the host again.
+      mlx.renderMiniRouteMap({ host, points: [{ lat: 41, lon: -4 }] });
+      t.assert(host.hidden === true && host._tdLeafletMap === null,
+        'under 2 points tears the private map down and hides the host');
+      t.assert(mlx.renderMiniRouteMap({ points: pts }) === false
+        && mlx.renderMiniRouteMap({ host: null }) === false,
+        'a missing host is a clean false (no throw)');
+    })();
+
+    (function () {
+      // expandMapPreview / collapseMapPreview: the ONE preview ⇄ fullscreen
+      // flip. The singleton modal is re-parented to <body>, reset to its base
+      // fullscreen CSS, and handed back to the caller's host on collapse.
+      const listeners = { click: [], keydown: [] };
+      const modal = {
+        parentNode: null,
+        classList: {
+          _set: { hidden: true },
+          remove(c) { delete this._set[c]; },
+          add(c) { this._set[c] = true; },
+          contains(c) { return !!this._set[c]; },
+        },
+        style: {},
+        querySelector: () => null,
+      };
+      const home = {
+        id: 'map-inline-container', isConnected: true, focus() {},
+        appendChild(node) { node.parentNode = home; },
+      };
+      modal.parentNode = home;
+      const closeBtn = { focus() {}, contains: () => false, addEventListener() {} };
+      const doc = {
+        body: { appendChild(node) { node.parentNode = doc.body; } },
+        getElementById: (id) => (id === 'map-view-modal' ? modal : (id === 'map-view-close' ? closeBtn : null)),
+        addEventListener: (type, fn) => { if (listeners[type]) listeners[type].push(fn); },
+        removeEventListener: (type, fn) => {
+          if (!listeners[type]) return;
+          listeners[type] = listeners[type].filter((f) => f !== fn);
+        },
+      };
+      const win = { console: { log() {}, warn() {}, error() {} } };
+      const sandbox = { window: win, document: doc, console, setTimeout, clearTimeout };
+      vm.createContext(sandbox);
+      vm.runInContext(mapStack.source(), sandbox);
+      const mlx = sandbox.window.mapLeaflet;
+
+      let collapsed = 0;
+      t.assert(mlx.expandMapPreview({ onCollapse: () => { collapsed++; } }) === true,
+        'expandMapPreview flips the preview to the fullscreen modal');
+      t.assert(modal.classList.contains('map-preview-expanded')
+        && !modal.classList.contains('hidden'),
+        'the expanded modal carries the canonical class and is visible');
+      t.assert(listeners.keydown.length === 1 && listeners.click.length === 1,
+        'Escape + the native ✕ are wired once (capture phase, not per-expand)');
+
+      // Escape collapses through the shared handler and hands the modal back.
+      listeners.keydown[0]({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
+      t.assert(collapsed === 1 && modal.parentNode === home,
+        'Escape collapses the overlay back into the preview host');
+      t.assert(listeners.keydown.length === 0 && listeners.click.length === 0,
+        'the document listeners are removed on collapse (no leak)');
+      t.assert(mlx.collapseMapPreview() === false,
+        'collapseMapPreview is a safe no-op when nothing is expanded');
     })();
 
     if (!t.report()) process.exit(1);

@@ -618,6 +618,9 @@
       "wirePreferenceHandlers",
       "wirePreferencesViewToggle"
     ],
+    "src/components/OfflineMapAction.mjs": [
+      "OfflineMapAction"
+    ],
     "src/components/RecentLocations.html": [
       "globalDeleteRecentLocation",
       "globalRenderRecentLocationsComponent"
@@ -1729,9 +1732,10 @@
       "AppCache",
       "DemoDataDialog",
       "GearKit",
-      "InsightsWidgetAdvisories",
-      "L",
-      "OpenWeatherMapProvider",
+      "InsightsWidgetAdvisories",        "L",
+        "OfflineMapAction",
+        "OpenWeatherMapProvider",
+        "RouteUiHelpers",
       "TD_PRESETS_ENTRY_FLASH_DELAY_MS",
       "TD_PRESETS_FLASH_MS",
       "WeatherDemoState",
@@ -2273,6 +2277,11 @@
       "mountTripHistoryWidget",
       "refreshTripHistoryWidget",
       "unmountTripHistoryWidget"
+    ],
+    "src/views/widgets/TripRouteFullWidget.mjs": [
+      "TripRouteFullTemplate",
+      "mountTripRouteFull",
+      "unmountTripRouteFull"
     ],
     "src/views/widgets/TripRouteWidget.mjs": [
       "mountTripRouteWidget",

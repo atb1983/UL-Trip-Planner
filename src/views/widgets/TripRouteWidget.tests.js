@@ -49,6 +49,18 @@ function stripEsm(src) {
     .replace(/^\s*export\s+/gm, '');
 }
 
+// The shared map module (classic core + ESM seams). The widget must render its
+// host through mapLeaflet.mapPreviewHtml, so the canonical-markup pins below use
+// the REAL helper instead of a re-typed copy of the string.
+const MAP_STACK = require(path.join(__dirname, '..', '..', '..', 'scripts', 'map-leaflet-test-stack.cjs'));
+let _previewSeamWin = null;
+function realMapPreviewHtml() {
+  if (!_previewSeamWin) {
+    _previewSeamWin = MAP_STACK.loadSeam('js/components/map-leaflet/preview.mjs');
+  }
+  return _previewSeamWin.mapLeaflet.mapPreviewHtml;
+}
+
 const WIDGET_DIR = path.join(__dirname);
 const widgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripRouteWidget.mjs'), 'utf8');
 
@@ -218,9 +230,12 @@ function fakeLeaflet() {
     fitBounds: function () {}, setView: function () {}, invalidateSize: function () {},
     getZoom: function () { return 13; }, flyTo: function () {}, remove: function () {}
   };
-  return {
+  const api = {
     _markers: markers,
-    map: function () { return map; },
+    // The options the widget booted with — the canonical preview instance is
+    // PASSIVE, so this is where a re-enabled drag/zoom would show up.
+    _lastOpts: null,
+    map: function (el, opts) { api._lastOpts = opts; return map; },
     tileLayer: function () { return { addTo: function () { return this; } }; },
     polyline: function () { return { addTo: function () { return this; }, setLatLngs: function () {} }; },
     latLngBounds: function (ll) { return { _ll: ll }; },
@@ -236,6 +251,7 @@ function fakeLeaflet() {
       return m;
     }
   };
+  return api;
 }
 
 // window event bus stub (add/remove/dispatch) for the live re-mark path.
@@ -276,13 +292,21 @@ const tester = new SimpleTester();
     t.assert(/globalGetActiveTripRoute/.test(widgetSrc), 'reads via the shared trip-route assembler');
   });
 
-  await tester.group('2. Populated render — map host, stats, pills, footer', (t) => {
-    const { sandbox } = runSandbox();
+  await tester.group('2. Populated render — canonical map host, stats, pills, footer', (t) => {
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() }
+    });
     const slot = createMockElement('div');
     slot.setAttribute('data-widget-state', 'expanded');
     sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
     const html = slot.innerHTML;
-    t.assert(html.indexOf('tr-map-host') !== -1, 'renders a map host');
+    // `tr-map-host` also appears in the widget's injected CSS, so a raw
+    // substring check proves nothing — assert the rendered element's class
+    // attribute comes from the shared helper.
+    t.assert(/class="mp-cond-map map-readonly tr-map-host"/.test(html),
+      'renders the CANONICAL preview host (mp-cond-map map-readonly + the widget hook)');
+    t.assert(html.indexOf('id="map-inline-container"') === -1,
+      'a private preview map does not grow a second #map-inline-container');
     t.assert(html.indexOf('tr-map-placeholder') !== -1, 'map placeholder present (Leaflet not loaded in tests)');
     t.assert(html.indexOf('Alpine Loop') !== -1, 'route name in the widget');
     t.assert(html.indexOf('12.4') !== -1, 'saved-route distance shown');
@@ -293,6 +317,58 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('Trailhead') !== -1 && html.indexOf('Summit Cabin') !== -1, 'first + last names rendered');
     t.assert(html.indexOf('tr-open-map') === -1, 'no open-full-map button (user request: removed)');
     t.assert(html.indexOf('widget.tripRoute.openFullMap') === -1, 'no dangling openFullMap i18n key reference');
+  });
+
+  // The preview host is the SHARED one — the same markup contract as the
+  // location picker's preview and the Saved Routes route preview, so the app
+  // has one preview box instead of a per-widget copy (user request).
+  await tester.group('2b. Preview host contract — shared helper, one box owner, passive map', (t) => {
+    t.assert(/window\.mapLeaflet/.test(widgetSrc) && /\.mapPreviewHtml\(/.test(widgetSrc),
+      'the widget builds its host through mapLeaflet.mapPreviewHtml (never a hand-written div)');
+    t.assert(widgetSrc.indexOf('class="mp-cond-map') === -1,
+      'it never spells the canonical markup itself — the shared helper is the one owner');
+    t.assert(/extraClass: 'tr-map-host'/.test(widgetSrc),
+      'it passes the widget hook as extraClass, not a bespoke host id');
+    t.assert(/id: null/.test(widgetSrc),
+      'it asks for a PRIVATE preview (id: null) so the shared modal and MapView.html\'s read-only detection cannot resolve to it');
+    t.assert(!/\.tr-map-host\{[^}]*height/.test(widgetSrc),
+      'the widget declares no box of its own — .mp-cond-map in MapPanel.css owns height/border/background');
+    t.assert(!/\.tr-map-host \{[^}]*margin/.test(widgetSrc),
+      'no defensive margin on the preview host either (the global form-control reset covers it)');
+    t.assert(/ariaLabel: _t\('widget\.tripRoute\.mapAria'/.test(widgetSrc),
+      'the host carries an accessible name from the shared i18n key, not a bare aria-label');
+
+    // Degraded env — the shared map module is absent entirely. The widget must
+    // render NO host rather than falling back to a bespoke div: a local host is
+    // exactly how the old copy defeated .mp-cond-map's box and the inline-chrome
+    // rules, and a bare `class="tr-map-host"` div would carry no aria-label.
+    const { sandbox: bare } = runSandbox();
+    const bareSlot = createMockElement('div');
+    bareSlot.setAttribute('data-widget-state', 'expanded');
+    bare.mountTripRouteWidget(bareSlot, { routeData: ROUTE_DATA });
+    const bareHtml = bareSlot.innerHTML;
+    // `tr-map-host` also appears in the inlined <style>, so a raw substring
+    // check proves nothing — look for an ELEMENT carrying it.
+    t.assert(!/class="[^"]*tr-map-host/.test(bareHtml),
+      'with no mapLeaflet the widget renders NO map host at all (never a hand-written div)');
+    t.assert(bareHtml.indexOf('tr-map-placeholder') !== -1,
+      'the degraded env keeps the placeholder — which stands on its own instead of collapsing');
+
+    const L = fakeLeaflet();
+    const { sandbox } = runSandbox({
+      L: L,
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() }
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const opts = L._lastOpts;
+    t.assert(!!opts, 'the preview map booted through the shared Leaflet');
+    t.assert(!!opts && opts.dragging === false && opts.touchZoom === false
+      && opts.boxZoom === false && opts.keyboard === false && opts.tap === false
+      && opts.zoomControl === false,
+      'the preview map boots PASSIVE, matching every other canonical preview (renderMiniRouteMap)');
+    t.assert(!!opts && opts.attributionControl === true, 'the attribution control stays (tile credit)');
   });
 
   await tester.group('3. Saved-route stats precedence', (t) => {
@@ -372,7 +448,8 @@ const tester = new SimpleTester();
       divIcon: (o) => o
     };
     const mapLeaflet = {
-      ensureLeaflet: () => Promise.resolve()
+      ensureLeaflet: () => Promise.resolve(),
+      mapPreviewHtml: realMapPreviewHtml()
     };
     const { sandbox } = runSandbox({ L: L, mapLeaflet: mapLeaflet });
     const slot = createMockElement('div');
@@ -496,7 +573,10 @@ const tester = new SimpleTester();
       latLngBounds: (ll) => ({ _ll: ll }),
       divIcon: (o) => o
     };
-    const { sandbox: sb2 } = runSandbox({ L: L, mapLeaflet: { ensureLeaflet: () => Promise.resolve() } });
+    const { sandbox: sb2 } = runSandbox({
+      L: L,
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() }
+    });
     const slot2 = createMockElement('div');
     slot2.setAttribute('data-widget-state', 'expanded');
     sb2.mountTripRouteWidget(slot2, {
@@ -788,6 +868,85 @@ const tester = new SimpleTester();
     t.assert(widgetSrc.indexOf("color: '#10b981'") === -1
       && widgetSrc.indexOf("color:'#10b981'") === -1,
       'the private emerald route line is gone (one route colour across surfaces)');
+  });
+
+  // User request: the whole card opens the FULL Trip Route panel (the
+  // inspector variant), exactly like the Score / Gear Optimizer / Hydration
+  // cards. The card's own buttons keep their behaviour.
+  await tester.group('17. Whole-card tap → the full Trip Route panel', (t) => {
+    t.assert(/globalOpenWidgetFullPanel\('TripRoute'\)/.test(widgetSrc),
+      "opens via the canonical globalOpenWidgetFullPanel('TripRoute')");
+    t.assert(/widget\.tripRoute\.openFull/.test(widgetSrc),
+      'the keyboard affordance takes its accessible name from an i18n key');
+    // The earlier user request removed the open-full-MAP control; this opens a
+    // different destination (the route panel), so those names stay retired.
+    t.assert(!/tr-open-map/.test(widgetSrc) && !/openFullMap/.test(widgetSrc),
+      'no re-added open-full-map button (earlier user request stands)');
+    // The root must NOT become a button: its body holds real buttons, and
+    // nesting them inside role="button" is invalid ARIA. The keyboard path
+    // lives on the map hero, which contains no controls.
+    t.assert(/var hero = slotEl\.querySelector\('\.tr-map-stack'\);[\s\S]{0,700}?setAttribute\('role', 'button'\)/.test(widgetSrc),
+      'the map hero carries role="button" (the valid focusable target)');
+    t.assert(!/var root = slotEl\.querySelector\('\.tr-widget-root'\);[\s\S]{0,700}?setAttribute\('role', 'button'\)/.test(widgetSrc),
+      'the card ROOT never takes role="button" (invalid with nested buttons)');
+
+    // A target whose `closest` matches is interactive; the card background none.
+    function target(kind) {
+      return { closest: function (sel) { return (kind && String(sel).indexOf(kind) !== -1) ? this : null; } };
+    }
+
+    // ── Pointer: card background opens; a real control does not ──────────
+    var opened = [];
+    const s1 = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      globalOpenWidgetFullPanel: function (name) { opened.push(name); return true; }
+    });
+    const slot1 = createMockElement('div');
+    slot1.setAttribute('data-widget-state', 'expanded');
+    s1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
+    const root = slot1.querySelector('.tr-widget-root');
+    root.trigger('click', { target: target(null), stopPropagation() {} });
+    t.assert(opened.length === 1 && opened[0] === 'TripRoute',
+      'a card-background tap opens the full panel');
+
+    opened.length = 0;
+    root.trigger('click', { target: target('button'), stopPropagation() {} });
+    t.assert(opened.length === 0,
+      'a tap on a real control (waypoint pill / check-in / ⋯ trigger) does NOT open the panel');
+
+    // ── Keyboard: the map hero is the valid focusable button ─────────────
+    const hero = slot1.querySelector('.tr-map-stack');
+    t.assert(hero.getAttribute('tabindex') === '0', 'the map hero is focusable');
+    t.assert(hero.getAttribute('role') === 'button', 'the map hero is a button (no controls inside it)');
+    t.assert(!!hero.getAttribute('aria-label'), 'the map hero has an accessible name');
+    opened.length = 0;
+    hero.trigger('keydown', { key: 'Enter', preventDefault() {} });
+    t.assert(opened.length === 1, 'Enter on the hero opens the full panel');
+    opened.length = 0;
+    hero.trigger('keydown', { key: ' ', preventDefault() {} });
+    t.assert(opened.length === 1, 'Space on the hero opens the full panel');
+    opened.length = 0;
+    hero.trigger('keydown', { key: 'a' });
+    t.assert(opened.length === 0, 'other keys are ignored');
+
+    // ── Fallback: no shared opener yet (pre-load race / sandbox) ─────────
+    var mounted = [];
+    const s2 = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      globalRightInspector: {
+        _panels: {},
+        getPanel: function (n) { return this._panels[n] || null; },
+        registerPanel: function (n, p) { this._panels[n] = p; },
+        mountPanel: function (n) { mounted.push(n); return true; }
+      },
+      mountTripRouteFull: function () {}
+    });
+    const slot2 = createMockElement('div');
+    slot2.setAttribute('data-widget-state', 'expanded');
+    s2.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
+    slot2.querySelector('.tr-widget-root').trigger('click', { target: target(null), stopPropagation() {} });
+    t.assert(mounted.length === 1 && mounted[0] === 'TripRouteFull',
+      'without the shared opener it mounts the TripRouteFull panel directly');
   });
 
   process.exit(tester.report() ? 0 : 1);

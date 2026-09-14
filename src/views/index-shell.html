@@ -1756,6 +1756,10 @@
     import '/js/widgets/NotesWidget.mjs';
     import '/js/widgets/NotesFullWidget.mjs';
     import '/js/widgets/TripRouteWidget.mjs';
+    // TripRouteFullWidget — the inspector "Trip Route" panel. MUST load so the
+    // card's whole-card tap + the gallery Full/Compact toggle resolve
+    // (globalOpenWidgetFullPanel('TripRoute') → the TripRouteFull variant).
+    import '/js/widgets/TripRouteFullWidget.mjs';
     import '/js/barometric-trend.mjs';
     import '/js/safety-beacon.mjs';
     import '/js/gps-trail.mjs';
@@ -1791,6 +1795,23 @@
     import '/js/widgets/WeatherTimelineWidget.mjs';
     import '/js/widgets/WeatherTimelineFullWidget.mjs';
     import '/js/widgets/WaterRadarWidget.mjs';
+   /* Shared map module — ESM seam stack (js/components/map-leaflet/index.mjs).
+        The classic <script> include of src/components/mapLeaflet.js above owns
+        the map CORE and creates window.mapLeaflet; these modules (routes ·
+        tile-cache · overlays · exporters · preview) EXTEND that same object, so
+        the public map surface is unchanged. They must evaluate BEFORE any
+        surface that resolves map members at module-eval time (TripMapPreviewCard
+        reads mapLeaflet.mapPreviewHtml when this block runs) — static import
+        hoisting guarantees that for every inlined include below. Never move the
+        classic include under this block: the seams throw when the core is
+        missing rather than shipping half a map. */
+   import '/js/components/map-leaflet/index.mjs';
+   /* Shared offline-map download / "💾 Cached" controller (OfflineMapAction.mjs).
+        THE one offline-map flow: exposes window.OfflineMapAction, which the Trip
+        Map Preview card's action bar, the Map panel's More → Download item and
+        the Saved Routes detail CTA all bind to (create/attach). Loaded BEFORE
+        those consumers so they always find it. */
+   <?!= include('src/components/OfflineMapAction.mjs'); ?>
    /* Shared Trip Map Preview card (extracted from TripDesignerView so the
         Active Trip can mount the same preview surface). Exposes
         window.TripMapPreviewCard. Inline scriptlets below this line that read

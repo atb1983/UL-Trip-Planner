@@ -38,10 +38,20 @@
     // Expanded body — map first, stats strip, pills, footer.
     + '.tr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
     + '.tr-body{padding:4px 2px 2px;display:flex;flex-direction:column;gap:8px}'
-    // Map host — Leaflet fills this; falls back to a quiet placeholder tint.
-    + '.tr-map-host{position:relative;height:172px;border-radius:12px;border:1px solid rgba(16,185,129,0.22);background:linear-gradient(145deg,rgba(16,185,129,0.07),rgba(6,182,212,0.04));overflow:hidden}'
-    + '.tr-map-host .leaflet-container{background:#0b1424;font-family:inherit}'
-    + '.tr-map-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700;letter-spacing:0.3px;text-transform:uppercase}'
+    // Map host — the CANONICAL preview markup (mapLeaflet.mapPreviewHtml →
+    // `mp-cond-map map-readonly`), whose 180px box, border, background and
+    // pointer-events live in MapPanel.css (inlined by the shell for every
+    // page). The widget therefore declares NO box of its own: a local height
+    // or border would win the cascade and defeat the shared one. `.tr-map-host`
+    // survives only as this widget's lookup hook, and `.tr-map-stack` is the
+    // positioned parent the loading placeholder overlays.
+    + '.tr-map-stack{position:relative}'
+    + '.tr-map-host .leaflet-container{font-family:inherit}'
+    // The loading placeholder overlays the preview box while Leaflet boots;
+    // with no shared host (a degraded env where the map module is absent) it
+    // stands on its own instead of collapsing to a zero-height sliver.
+    + '.tr-map-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700;letter-spacing:0.3px;text-transform:uppercase;min-height:140px}'
+    + '.tr-map-host~.tr-map-placeholder{position:absolute;inset:0;min-height:0}'
     // Numbered marker icons (Leaflet divIcon).
     + '.tr-marker{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50% 50% 50% 4px;background:linear-gradient(140deg,#10b981,#0d9488);border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 8px rgba(0,0,0,0.45);color:#fff;font:800 10px/1 Sora,sans-serif;transform:rotate(-45deg)}'
     + '.tr-marker>span{transform:rotate(45deg)}'
@@ -114,7 +124,7 @@
     + '.tr-here-meta{font-size:9.5px;color:var(--text-secondary,#94a3b8);font-family:var(--font-mono,monospace)}'
     + '.tr-here-pace{font-size:10px;font-weight:800;color:var(--success,#10b981);margin-top:1px}'
     + '.tr-here-pace--neutral{color:var(--text-tertiary,#64748b);font-weight:700}'
-    + '.tr-checkin-btn{flex-shrink:0;min-height:44px;min-width:96px}'
+    + '.tr-checkin-btn{flex-shrink:0;min-height:44px;width:fit-content}'
     + '@media (prefers-reduced-motion:reduce){.tr-wp-pill,.tr-empty-cta{transition:none!important}.tr-wp-pill:hover,.tr-empty-cta:hover{transform:none}}';
 
   function _esc(s) {
@@ -608,6 +618,24 @@
     return '';
   }
 
+  /** The canonical preview host (mapLeaflet.mapPreviewHtml). Returns '' when
+   *  the shared map module is absent — a degraded env loses the picture, it
+   *  never gets a bespoke host that defeats the shared box and inline-chrome
+   *  rules. `id: null` because this widget keeps its OWN Leaflet instance: the
+   *  canonical contract asks a private preview not to grow a second
+   *  #map-inline-container, which MapView.html's read-only detection reads by
+   *  document id and the shared modal would otherwise mount into. */
+  function _mapPreviewHostHtml() {
+    var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    return (ml && typeof ml.mapPreviewHtml === 'function')
+      ? ml.mapPreviewHtml({
+        ariaLabel: _t('widget.tripRoute.mapAria', 'Route preview map'),
+        id: null,
+        extraClass: 'tr-map-host'
+      })
+      : '';
+  }
+
   function _buildBody(slotEl, data, opts, state) {
     opts = opts || {};
     var stats = _computeStats(data);
@@ -639,7 +667,8 @@
     }
     var body = ''
       + '<div class="tr-body">'
-      + '<div class="tr-map-host" id="tr-map-host">'
+      + '<div class="tr-map-stack">'
+      + _mapPreviewHostHtml()
       + mapPlaceholder
       + '</div>'
       + _statsStripHtml(stats)
@@ -811,10 +840,17 @@
     }
     var latlngs = wps.map(function (w) { return [w.lat, w.lon]; });
     if (!host._trMap) {
+      // Passive, matching every other canonical preview map: the shared
+      // mapPreviewHtml box sets pointer-events:none, so pan/zoom gestures
+      // can never reach the container. The pins stay tappable — Leaflet's own
+      // `.leaflet-marker-icon.leaflet-interactive` rule re-enables
+      // pointer-events on them — which is why the marker click handler below
+      // (opens the bound popup + highlights the pill) is live, not dead code.
+      // The waypoint pills are the second path to the same popup.
       var map = window.L.map(host, {
         zoomControl: false, attributionControl: true,
-        dragging: true, scrollWheelZoom: false, doubleClickZoom: false,
-        boxZoom: true, keyboard: true, tap: true, touchZoom: true
+        dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+        boxZoom: false, keyboard: false, tap: false, touchZoom: false
       });
       // Same basemap the map panel uses (F11) — honours the user's tile
       // choice and stays inside the shared SW tile whitelist.
@@ -958,10 +994,78 @@
     } catch (_) {}
   }
 
+  // ── Whole-card tap → the FULL Trip Route panel (user request) ─────
+  // The card's body lives in the right inspector as TripRouteFull. Canonical
+  // opener first (globalOpenWidgetFullPanel → the TripRouteFull registry
+  // variant), then a direct mount for a pre-load race / sandbox — the same
+  // two-step the Score and Hydration cards use.
+  function _openTripRouteFullPanel() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { if (window.globalOpenWidgetFullPanel('TripRoute')) return; } catch (_) { /* fall through */ }
+    }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
+          typeof window.mountTripRouteFull === 'function') {
+        var fullName = 'TripRouteFull';
+        if (typeof window.globalRightInspector.getPanel !== 'function' ||
+            !window.globalRightInspector.getPanel(fullName)) {
+          window.globalRightInspector.registerPanel(fullName, {
+            mount: function (el, p) { window.mountTripRouteFull(el, p || {}); },
+            unmount: function (el) { if (typeof window.unmountTripRouteFull === 'function') window.unmountTripRouteFull(el); }
+          });
+        }
+        window.globalRightInspector.mountPanel(fullName);
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  /**
+   * The card is one tap target, but its body holds REAL buttons — the waypoint
+   * pills, the check-in action, the ⋯ menu trigger. So the root takes a bare
+   * click (bailing on any interactive descendant, and both of those handlers
+   * already stopPropagation) and does NOT take role="button"/tabindex:
+   * nesting buttons inside a button is invalid ARIA. The keyboard path lives
+   * on the map hero instead — no controls inside it, so it CAN be a button,
+   * and Enter/Space on a focused pill still jumps to that pill's waypoint.
+   */
+  function _wireCardTap(slotEl) {
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    var root = slotEl.querySelector('.tr-widget-root');
+    if (root && !root.__trCardTap) {
+      root.__trCardTap = function (ev) {
+        var t = ev && ev.target;
+        var interactive = (t && typeof t.closest === 'function')
+          ? t.closest('button, a, input, select, textarea, .wam-trigger')
+          : null;
+        if (interactive) return;
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openTripRouteFullPanel();
+      };
+      root.addEventListener('click', root.__trCardTap);
+    }
+    var hero = slotEl.querySelector('.tr-map-stack');
+    if (hero && !hero.__trHeroWired && typeof hero.addEventListener === 'function') {
+      hero.__trHeroWired = true;
+      hero.addEventListener('keydown', function (ev) {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        _openTripRouteFullPanel();
+      });
+      if (hero.setAttribute) {
+        hero.setAttribute('tabindex', '0');
+        hero.setAttribute('role', 'button');
+        hero.setAttribute('aria-label', _t('widget.tripRoute.openFull', 'Open the full trip route panel'));
+      }
+      if (hero.style) hero.style.cursor = 'pointer';
+    }
+  }
+
   function _wire(slotEl, props, data) {
     if (!slotEl) return;
     _watchExpand(slotEl, data);
     _wireCheckin(slotEl, data);
+    _wireCardTap(slotEl);
     var pillRow = slotEl.querySelector('.tr-wp-row');
     if (pillRow) {
       // Keep handler identity for potential off/on; one listener per render.

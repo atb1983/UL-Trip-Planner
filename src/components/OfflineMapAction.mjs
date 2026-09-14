@@ -1,0 +1,774 @@
+/**
+ * OfflineMapAction.mjs — shared offline-map download / "💾 Cached" controller.
+ * ===========================================================================
+ * ONE implementation of the tile-cache action every map surface needs: report
+ * what the area COSTS before anything is fetched (tile count + approximate
+ * size, from the shared tile math), warm a route's bbox into the REAL
+ * service-worker tile cache, read the coverage back from that same cache, and
+ * flip the control into a "💾 Cached" indicator whose click deletes the area
+ * again (behind the shared confirmation dialog).
+ *
+ * Owners (all three go through this module — do not grow a fourth copy):
+ *   - TripMapPreviewCard's route action bar   (window.OfflineMapAction.create)
+ *   - Map panel "More → Download map" item    (…attach, bind:false)
+ *   - Saved Routes detail "Download map" CTA  (…attach)
+ *
+ * The COVERAGE READ is shared too: hydrateBadges() paints a host's route
+ * badges (Saved Routes list rows, the trip designer's route picker) from the
+ * same seam, so no surface calls isRouteCached on its own. A badge is a
+ * read-only view of the cache — it never warms or deletes.
+ *
+ * Include contract:
+ *   - Inlined via `<?!= include('src/components/OfflineMapAction.mjs'); ?>` in
+ *     index-shell.html's module block, BEFORE the consumers that call it.
+ *   - No `import`/`export` statements (GAS include-pipeline convention).
+ *   - Attaches ONE documented global: window.OfflineMapAction (registered in
+ *     scripts/window-namespace-repo-baseline.json).
+ *
+ * Cache truth: every read/write goes through the shared mapLeaflet seam
+ * (isRouteCached / warmRouteTiles / clearRouteCache → the versioned SW tile
+ * cache via OfflineCache.TILE_CACHE), with the same 12–16 zoom range and the
+ * user's active basemap, so one route's area is one set of tiles everywhere.
+ * A host without that seam (or without this module — e.g. a view sandbox that
+ * inlines only the card) gets a HIDDEN control, never a dead one (hosts that
+ * prefer a visible, honest-erroring control pass hideWhenUnavailable:false).
+ *
+ * Host hooks (see create() for the full list): getTarget, optsFor (the tile
+ * window a saved route was warmed with), hasDownloadMarker (only a target the
+ * user REALLY downloaded may claim coverage — the SW cache is shared with
+ * ordinary browsing), onMissingTarget, onStateChange, onSettled (persist the
+ * route's cache hint + re-check list badges).
+ */
+
+(function () {
+  'use strict';
+
+  var MIN_ZOOM = 12;
+  var MAX_ZOOM = 16;
+  var MAX_TILES = 2000;
+  // Average raster tile (256px) over the app's basemap whitelist. Deliberately
+  // an approximation and always rendered with a "~": real tiles swing from a
+  // few hundred bytes (blank/water) to ~50 KB (dense terrain), so the cost line
+  // is an order-of-magnitude answer, not a promise. Hosts can override it.
+  var AVG_TILE_BYTES = 18 * 1024;
+  // The coverage scan runs one cache.match per tile, and hosts refresh their
+  // control on every form edit. One signature + a minimum interval per
+  // controller keeps the indicator honest without hammering the Cache API.
+  var RECHECK_MS = 30000;
+
+  /** Fallback i18n resolver — hosts pass their own `t` (hosts that inline this
+   *  module have the shared resolveText in scope); this keeps the module
+   *  self-contained with English copy. */
+  function defaultT(key, fallback, vars) {
+    var out = (fallback != null) ? fallback : key;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var via = window.globalT(key);
+        if (typeof via === 'string' && via && via !== key) out = via;
+      }
+    } catch (_) { /* English literal */ }
+    if (vars && typeof out === 'string') {
+      for (var k in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, k)) {
+          out = out.split('{' + k + '}').join(String(vars[k]));
+        }
+      }
+    }
+    return out;
+  }
+
+  function defaultToast(message, level) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(message, level || 'info');
+      }
+    } catch (_) { /* toast is best-effort */ }
+  }
+
+  /** The READ half of the seam — enough to answer "is this area stored?".
+   *  Kept separate from cacheApi() so a badge still reports coverage on a
+   *  build that can read the tile cache but not warm it. */
+  function coverageApi() {
+    var ml = (typeof window !== 'undefined' && window.mapLeaflet) || null;
+    return (ml && typeof ml.isRouteCached === 'function') ? ml : null;
+  }
+
+  /** The shared offline-cache seam, or null when this device/build has none. */
+  function cacheApi() {
+    var ml = coverageApi();
+    return (ml && typeof ml.warmRouteTiles === 'function') ? ml : null;
+  }
+
+  /** Any coverage answer the seam can give, normalized to the three states the
+   *  UI knows ('cached' | 'partial' | 'missing'). */
+  function normState(raw) {
+    return (raw === 'cached' || raw === 'partial') ? raw : 'missing';
+  }
+
+  /** The ACTIVE basemap the shared flow warms/reads with. */
+  function activeTileId(api) {
+    try {
+      if (api && typeof api.activeTileId === 'function') return api.activeTileId() || 'osm';
+    } catch (_) { /* default */ }
+    return 'osm';
+  }
+
+  /** A host's tile-window declaration resolved over the shared defaults — one
+   *  definition, so every warm/read/badge agrees on what "this area" means. */
+  function resolveCacheOpts(src, api, defaults) {
+    src = src || {};
+    return {
+      tileId: src.tileId || activeTileId(api),
+      minZoom: num(src.minZoom, defaults.minZoom),
+      maxZoom: num(src.maxZoom, defaults.maxZoom),
+      maxTiles: num(src.maxTiles, defaults.maxTiles)
+    };
+  }
+
+  /** Cheap identity of the target's point set — re-reading the tile cache is
+   *  only worth it when the area actually moved. */
+  function signatureOf(target) {
+    var pts = (target && target.waypoints) || [];
+    if (!Array.isArray(pts) || pts.length < 2) return '';
+    var a = pts[0], b = pts[pts.length - 1];
+    return pts.length + ':' + a.lat.toFixed(3) + ',' + a.lon.toFixed(3)
+      + ':' + b.lat.toFixed(3) + ',' + b.lon.toFixed(3);
+  }
+
+  /** `label`/`progress` may be an element OR a selector inside the control, so
+   *  a host that re-renders its markup can rebind by selector (see attach). */
+  function nodeOf(button, ref) {
+    if (!ref) return null;
+    if (typeof ref === 'string') {
+      try { return button.querySelector(ref); } catch (_) { return null; }
+    }
+    return ref;
+  }
+
+  function num(value, fallback) {
+    return (typeof value === 'number' && isFinite(value)) ? value : fallback;
+  }
+
+  /**
+   * Build a controller bound to one control element.
+   *
+   * opts:
+   *   button     (required) the control to paint + toggle (button, or a
+   *              role="menuitem" element when bind:false).
+   *   label      (optional) child node (or selector) whose textContent carries
+   *              the label; falls back to the control itself.
+ *   progress   (optional) child node (or selector) shown only while warming
+ *              (the Saved Routes spinner) — hidden otherwise.
+ *   hint       (optional) child node (or selector) that carries the area's
+ *              estimated cost ("~412 tiles · ~7.4 MB") while the control
+ *              would download; empty + hidden once the area is stored. The
+ *              same string is always set as data-cache-estimate on the
+ *              control, and the full sentence rides title/aria-label.
+ *   avgTileBytes (optional) override for the average tile size behind the
+ *              size estimate (default 18 KB — see AVG_TILE_BYTES).
+   *   getTarget  (required) () => cache target ({ waypoints, routeFeature,
+   *              feature }) or null when there is nothing to cache.
+   *   optsFor    (optional) (target, api) => { tileId, minZoom, maxZoom,
+   *              maxTiles } — the window a saved route was warmed with.
+   *   hasDownloadMarker (optional) (target) => boolean. When it returns false
+   *              the read coverage is never painted as cached/partial: the SW
+   *              tile cache also holds tiles from ordinary browsing, so only a
+   *              target the user really downloaded may claim offline coverage.
+   *   onMissingTarget   (optional) () => void — the control was activated with
+   *              nothing to act on (e.g. <2 waypoints).
+   *   onStateChange     (optional) (target, state) => void — a fresh read.
+   *   onSettled         (optional) (target, outcome) => void, outcome = { kind:
+   *              'download'|'delete', ok, result, opts }. Runs BEFORE the
+   *              post-action re-read, so persisting a marker here is visible to
+   *              the refresh.
+   *   activeClass  (optional) class toggled on the control while stored.
+   *   keepWhenUnavailable / keepWhenNoTarget (default false) keep the control
+   *              visible (painted as a download) instead of hiding it.
+   *   bind        (default true) attach the control's own click listener; pass
+   *              false when a delegated host handler drives toggle().
+   *   t / toast   (optional) (key, fallback) => string / (message, level) => void.
+   *   minZoom / maxZoom / maxTiles / recheckMs  (optional) overrides.
+   *
+   * Returns { refresh(force), toggle(), download(), deleteCached(), state() }.
+   */
+  function create(opts) {
+    var o = opts || {};
+    var button = o.button;
+    if (!button || typeof button.addEventListener !== 'function') {
+      return { refresh: function () { return false; }, toggle: function () {},
+        download: function () {}, deleteCached: function () {}, state: function () { return 'missing'; } };
+    }
+    var label = nodeOf(button, o.label);
+    var progress = nodeOf(button, o.progress);
+    var hint = nodeOf(button, o.hint);
+    var t = typeof o.t === 'function' ? o.t : defaultT;
+    var toast = typeof o.toast === 'function' ? o.toast : defaultToast;
+    var minZoomOpt = num(o.minZoom, MIN_ZOOM);
+    var maxZoomOpt = num(o.maxZoom, MAX_ZOOM);
+    var maxTilesOpt = num(o.maxTiles, MAX_TILES);
+    var avgTileBytes = num(o.avgTileBytes, AVG_TILE_BYTES);
+    var recheckMs = num(o.recheckMs, RECHECK_MS);
+    var hideWhenUnavailable = o.hideWhenUnavailable !== false;
+    var hideWhenNoTarget = o.hideWhenNoTarget !== false;
+
+    var state = 'missing';      // 'missing' | 'partial' | 'cached'
+    // What the current target's area costs to download, refreshed with the
+    // target ({ tiles, total, capped, bytes, short, title }). Null when the
+    // host's map module can't describe the area.
+    var estimate = null;
+    // A warm that failed left nothing usable behind: keep offering the action
+    // as "↻ Retry" instead of dropping back to a "Download map" that reads
+    // like the failure never happened.
+    var retryPending = false;
+    var lastSig = '';
+    var lastCheckedAt = 0;
+    var scanning = false;
+    var busy = false;
+
+    function target() {
+      try { return (typeof o.getTarget === 'function') ? o.getTarget() : null; } catch (_) { return null; }
+    }
+
+    /** The tile window to read + write for `tg`: the host's own window when it
+     *  declares one (a saved route carries the basemap it was warmed with),
+     *  else the active basemap over the shared 12–16 range. */
+    function cacheOpts(api, tg) {
+      var src = null;
+      if (typeof o.optsFor === 'function') {
+        try { src = o.optsFor(tg, api) || null; } catch (_) { src = null; }
+      }
+      return resolveCacheOpts(src, api, {
+        minZoom: minZoomOpt, maxZoom: maxZoomOpt, maxTiles: maxTilesOpt
+      });
+    }
+
+    /** Interpolate {var} placeholders — hosts' `t` (RouteUiHelpers.t) takes no
+     *  vars, so the controller does the substitution itself. */
+    function fill(template, vars) {
+      var out = String(template == null ? '' : template);
+      for (var k in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, k)) {
+          out = out.split('{' + k + '}').join(String(vars[k]));
+        }
+      }
+      return out;
+    }
+
+    /** "7.4 MB" / "540 KB" — one decimal below 10 MB, whole above. */
+    function fmtSize(bytes) {
+      var mb = bytes / (1024 * 1024);
+      if (mb >= 1) return mb.toFixed(mb >= 10 ? 0 : 1) + ' MB';
+      return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    }
+
+    /** The area's cost, so the user knows what an offline download buys before
+     *  starting it: tile count (bounded by the same maxTiles the warm uses) and
+     *  an approximate size. Free when the map module exposes the tile math. */
+    function estimateFor(api, tg, copts) {
+      if (!api || typeof api.routeBbox !== 'function' || typeof api.countTilesForBbox !== 'function') return null;
+      var bbox = null;
+      try { bbox = api.routeBbox(tg); } catch (_) { bbox = null; }
+      if (!bbox) return null;
+      var total = 0;
+      try { total = api.countTilesForBbox(bbox, copts); } catch (_) { total = 0; }
+      if (!(total > 0)) return null;
+      var tiles = Math.min(total, copts.maxTiles);
+      var capped = total > copts.maxTiles;
+      var size = fmtSize(tiles * avgTileBytes);
+      var vars = { count: tiles, total: total, size: size };
+      return {
+        tiles: tiles,
+        total: total,
+        capped: capped,
+        bytes: tiles * avgTileBytes,
+        // Both the key AND the English fallback differ per branch — a shared
+        // fallback would silently drop the cap from the copy wherever the
+        // dictionary isn't loaded yet (fallback copy is what ships). The capped
+        // form states BOTH numbers: how much of the area is stored (the warm's
+        // maxTiles bound) and how much it covers in total, so "capped" is never
+        // a mystery. The tooltip counts the whole area.
+        short: fill(t(capped
+          ? 'panel.savedRoutes.estimateCapped'
+          : 'panel.savedRoutes.estimate',
+        capped ? '~{count}/{total} tiles (capped) · ~{size}' : '~{count} tiles · ~{size}'), vars),
+        title: fill(t('panel.savedRoutes.estimateTitle',
+          'Offline map area: {total} tiles; offline copy about {size}'), vars)
+      };
+    }
+
+    /** Drop any painted cost (hidden control / nothing to download). */
+    function clearEstimate() {
+      estimate = null;
+      button.removeAttribute('data-cache-estimate');
+      if (hint) { hint.textContent = ''; hint.hidden = true; }
+    }
+
+    /** May this target's coverage be reported as an offline copy at all? */
+    function trusted(tg) {
+      if (typeof o.hasDownloadMarker !== 'function') return true;
+      try { return !!o.hasDownloadMarker(tg); } catch (_) { return false; }
+    }
+
+    function stored() { return state === 'cached' || state === 'partial'; }
+
+    /** Paint the control. `next` is a real cache state, 'warming' or 'retry'. */
+    function paint(next, detail) {
+      var text;
+      if (next === 'warming') {
+        text = '⏳ ' + t('panel.savedRoutes.caching', 'Caching…') + (detail ? ' ' + detail : '');
+      } else if (next === 'cached') {
+        text = '💾 ' + t('panel.savedRoutes.cached', 'Cached');
+      } else if (next === 'partial') {
+        text = '💾 ' + t('panel.savedRoutes.cachePartialShort', 'Cached (partial)');
+      } else if (next === 'retry') {
+        text = '↻ ' + t('panel.savedRoutes.cacheRetry', 'Retry');
+      } else if (next === 'deleting') {
+        text = '⏳ ' + t('panel.savedRoutes.deletingCache', 'Deleting…');
+      } else {
+        text = '⬇️ ' + t('panel.savedRoutes.downloadMap', 'Download map');
+      }
+      if (label) label.textContent = text; else button.textContent = text;
+      var isStored = (next === 'cached' || next === 'partial');
+      if (isStored) button.setAttribute('data-cache-state', next);
+      else button.removeAttribute('data-cache-state');
+      if (progress) progress.hidden = (next !== 'warming');
+      if (typeof o.activeClass === 'string' && o.activeClass) {
+        if (isStored) button.classList.add(o.activeClass);
+        else button.classList.remove(o.activeClass);
+      }
+      // The area's cost, offered only while the control downloads (a stored
+      // area's click deletes, and "how big is it" is no longer the question).
+      var showCost = !!estimate && !isStored && next !== 'deleting';
+      if (hint) {
+        hint.textContent = showCost ? estimate.short : '';
+        hint.hidden = !showCost;
+      }
+      if (showCost) button.setAttribute('data-cache-estimate', estimate.short);
+      else button.removeAttribute('data-cache-estimate');
+      // Toggle contract: once the area is stored, a click deletes it — so the
+      // label, title and accessible name all describe that action.
+      button.setAttribute('title', isStored
+        ? t('panel.savedRoutes.deleteCacheTitle', 'This route\u2019s map is stored offline — click to delete it')
+        : (showCost ? estimate.title : t('panel.savedRoutes.cacheTitle', 'Download this route\u2019s map area for offline use')));
+      button.setAttribute('aria-label', isStored
+        ? t('panel.savedRoutes.deleteCacheLabel', 'Delete cached map')
+        : t('panel.savedRoutes.downloadMap', 'Download map') + (showCost ? ' \u00b7 ' + estimate.short : ''));
+    }
+
+    /** Repaint the cost line alone (no cache read) — for a target that moved
+     *  while a scan was in flight or inside the re-read throttle window. */
+    function paintCost() {
+      if (busy) return;                          // warming/deleting owns the label
+      paint(retryPending ? 'retry' : state);
+    }
+
+    /** Read the real cache state and paint (throttled; force re-reads). */
+    function refresh(force) {
+      var api = cacheApi();
+      var tg = target();
+      if (!api || !tg) {
+        // No seam (a build/device without offline maps) or nothing to cache:
+        // hide the control, unless the host asked for a visible one.
+        if ((!api && hideWhenUnavailable) || (!tg && hideWhenNoTarget)) {
+          button.hidden = true;
+          clearEstimate();
+          lastSig = '';
+          retryPending = false;
+          return false;
+        }
+        button.hidden = false;
+        clearEstimate();
+        lastSig = '';
+        retryPending = false;
+        paint('missing');
+        return false;
+      }
+      button.hidden = false;
+      var copts = cacheOpts(api, tg);
+      var prevCost = estimate ? estimate.short : '';
+      estimate = estimateFor(api, tg, copts);
+      var sig = signatureOf(tg);
+      var now = Date.now();
+      // The cost follows the CURRENT target even when the coverage read is
+      // throttled or still in flight (a verification scan takes a while).
+      if (estimate && estimate.short !== prevCost) paintCost();
+      if (!force) {
+        if (busy || scanning) return true;                                  // one scan in flight
+        if (sig === lastSig && (now - lastCheckedAt) < recheckMs) return true;
+      }
+      if (sig !== lastSig) retryPending = false;   // the old failure was another area
+      lastSig = sig;
+      lastCheckedAt = now;
+      scanning = true;
+      Promise.resolve(api.isRouteCached(tg, copts)).then(function (next) {
+        scanning = false;
+        // The target may have moved while the scan ran — never paint a state
+        // that belongs to a different area; re-read the one on screen instead.
+        if (signatureOf(target() || {}) !== sig) { refresh(true); return; }
+        state = trusted(tg) ? normState(next) : 'missing';
+        if (state === 'missing') {
+          // Never let a re-read silently downgrade a failed action to a plain
+          // "Download map" — the area is still not stored.
+          if (retryPending) paint('retry'); else paint('missing');
+        } else {
+          retryPending = false;
+          paint(state);
+        }
+        if (typeof o.onStateChange === 'function') {
+          try { o.onStateChange(tg, state); } catch (_) { /* host hook */ }
+        }
+      }, function () {
+        scanning = false;
+      });
+      return true;
+    }
+
+    /** Re-read the cache state after an action settled, then tell the host. */
+    function settle(outcome) {
+      busy = false;
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      if (progress) progress.hidden = true;
+      lastCheckedAt = 0;
+      scanning = false;
+      var tg = target();
+      var info = outcome || { kind: 'download', ok: false, result: null, opts: null };
+      info.target = tg;
+      if (typeof o.onSettled === 'function') {
+        try { o.onSettled(tg, info); } catch (_) { /* host hook */ }
+      }
+      refresh(true);
+    }
+
+    /** Announce a warm's outcome; true when the area really landed in the SW
+     *  cache. The same matrix everywhere, so a failed/partial download reads
+     *  identically wherever it was started. */
+    function report(loaded, failed, result) {
+      var attempted = (result && typeof result.attempted === 'number') ? result.attempted : (loaded + failed);
+      var coverage = (result && typeof result.coverage === 'number') ? result.coverage : null;
+      var verified = (result && typeof result.verified === 'number') ? result.verified : null;
+      var verifiedAll = !!(result && result.verifiedAll);
+      if (result && result.timedOut) {
+        toast(t('panel.savedRoutes.cacheTimeout', 'Map download timed out — try again'), 'error');
+        return false;
+      }
+      if (result && result.cacheUnavailable) {
+        toast(t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
+        return false;
+      }
+      if (attempted === 0 && loaded === 0 && failed === 0) {
+        toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'warn');
+        return false;
+      }
+      if (failed > 0 && loaded === 0) {
+        toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+        return false;
+      }
+      if (verified === 0 || (verified != null && !verifiedAll && coverage === 0)) {
+        // Tiles went over the network but were NOT persisted to the real SW
+        // cache (service worker not controlling yet) — never claim "Cached".
+        toast(t('panel.savedRoutes.cacheRetryWaiting', 'Service worker not ready — try again in a moment'), 'warn');
+        return false;
+      }
+      var capped = !!(result && result.capped);
+      toast(capped
+        ? t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
+        : t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), capped ? 'warn' : 'success');
+      return true;
+    }
+
+    /** Download the current target's map area for offline use. */
+    function download() {
+      var tg = target();
+      if (!tg) {
+        if (typeof o.onMissingTarget === 'function') {
+          try { o.onMissingTarget(); } catch (_) { /* host hook */ }
+        }
+        return;
+      }
+      var api = cacheApi();
+      if (!api) {
+        toast(t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      retryPending = false;
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      paint('warming');
+      // Say what is being fetched — the same cost the action showed before the
+      // click, so the toast and the control agree.
+      toast(t('panel.savedRoutes.caching', 'Caching…') + (estimate ? ' · ' + estimate.short : ''), 'info');
+      var usedOpts = cacheOpts(api, tg);
+      var verifying = false;
+      var warm;
+      try {
+        warm = api.warmRouteTiles(tg, {
+          tileId: usedOpts.tileId, minZoom: usedOpts.minZoom,
+          maxZoom: usedOpts.maxZoom, maxTiles: usedOpts.maxTiles,
+          onProgress: function (done, total, phase) {
+            // The verification pass over a warmed bbox is the long tail of a
+            // download — its own label instead of a frozen warm count.
+            if (phase === 'verifying') {
+              if (!verifying) {
+                verifying = true;
+                toast(t('panel.savedRoutes.verifying', 'Verifying…'), 'info');
+              }
+              paint('warming', t('panel.savedRoutes.verifying', 'Verifying…'));
+            } else {
+              paint('warming', done + '/' + total);
+            }
+          },
+          onComplete: function (loaded, failed, result) {
+            var ok = report(loaded, failed, result);
+            if (!ok) retryPending = true;
+            settle({ kind: 'download', ok: ok, result: result, opts: usedOpts });
+          },
+          onError: function () {
+            toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+            retryPending = true;
+            settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
+          }
+        });
+      } catch (_) {
+        toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+        retryPending = true;
+        settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
+        return;
+      }
+      if (warm && typeof warm.catch === 'function') {
+        warm.catch(function () {
+          retryPending = true;
+          settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
+        });
+      }
+    }
+
+    /** Delete the current target's cached map area. */
+    function deleteCached() {
+      var tg = target();
+      if (!tg) {
+        if (typeof o.onMissingTarget === 'function') {
+          try { o.onMissingTarget(); } catch (_) { /* host hook */ }
+        }
+        return;
+      }
+      var api = cacheApi();
+      if (!api || typeof api.clearRouteCache !== 'function') {
+        toast(t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
+        return;
+      }
+      var usedOpts = cacheOpts(api, tg);
+      var doDelete = function () {
+        busy = true;
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        paint('deleting');
+        Promise.resolve(api.clearRouteCache(tg, usedOpts)).then(function (res) {
+          var ok = !!(res && res.deleted > 0);
+          toast(ok
+            ? t('panel.savedRoutes.cacheDeleted', 'Cached map deleted')
+            : t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), ok ? 'success' : 'warn');
+          settle({ kind: 'delete', ok: ok, result: res, opts: usedOpts });
+        }, function () {
+          toast(t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), 'warn');
+          settle({ kind: 'delete', ok: false, result: null, opts: usedOpts });
+        });
+      };
+      // Destructive and offline-irreversible → the shared confirmation dialog
+      // (never a native confirm), same as the panels.
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: t('panel.savedRoutes.deleteCacheTitle', 'Delete cached map'),
+          message: t('panel.savedRoutes.deleteCacheMsg',
+            'Remove this route\u2019s offline map? You will need an internet connection to download it again.'),
+          confirmLabel: t('panel.savedRoutes.deleteCache', 'Delete cache'),
+          cancelLabel: t('panel.savedRoutes.cancel', 'Cancel'),
+          iconHtml: '🗑️', type: 'danger',
+          onConfirm: doDelete
+        });
+      } else { doDelete(); }
+    }
+
+    function toggle() {
+      if (busy) return;
+      if (stored()) deleteCached();
+      else download();
+    }
+
+    if (o.bind !== false) {
+      button.addEventListener('click', function (ev) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        toggle();
+      });
+    }
+
+    return {
+      refresh: refresh,
+      toggle: toggle,
+      download: download,
+      deleteCached: deleteCached,
+      state: function () { return state; }
+    };
+  }
+
+  /**
+   * Same controller, but bound to whatever element `getButton()` returns right
+   * now — for hosts that re-render their markup (panels rebuild innerHTML, so
+   * the control is a NEW element each render). A changed element gets a fresh
+   * controller; a caller keeps the same handle. `label`/`progress` selectors
+   * are re-resolved inside the new control.
+   *
+   * Returns the same { refresh, toggle, download, deleteCached, state } shape.
+   */
+  function attach(opts) {
+    var o = opts || {};
+    if (typeof o.getButton !== 'function') return create(o);
+    var boundEl = null;
+    var ctl = null;
+    function ensure() {
+      var el = null;
+      try { el = o.getButton(); } catch (_) { el = null; }
+      if (el !== boundEl) {
+        boundEl = el;
+        ctl = el ? create(Object.assign({}, o, { button: el, getButton: null })) : null;
+      }
+      return ctl;
+    }
+    return {
+      refresh: function (force) { var c = ensure(); return c ? c.refresh(force) : false; },
+      toggle: function () { var c = ensure(); if (c) c.toggle(); },
+      download: function () { var c = ensure(); if (c) c.download(); },
+      deleteCached: function () { var c = ensure(); if (c) c.deleteCached(); },
+      state: function () { return ctl ? ctl.state() : 'missing'; }
+    };
+  }
+
+  /** Clear a badge back to its empty state (unknown/undownloaded/missing area). */
+  function resetBadge(badge, baseClass) {
+    badge.hidden = true;
+    badge.textContent = '';
+    badge.className = baseClass;
+  }
+
+  /** Paint one badge from a real cache state. The icons are the app's single
+   *  "offline copy" vocabulary; the copy comes from the host's dictionary. */
+  function paintBadge(badge, state, baseClass, t, availableKey, partialKey) {
+    if (state === 'cached') {
+      badge.hidden = false;
+      badge.textContent = '\uD83D\uDCBE';
+      badge.className = baseClass + ' cached';
+      badge.title = t(availableKey, 'Available offline');
+    } else if (state === 'partial') {
+      badge.hidden = false;
+      badge.textContent = '\u26A0\uFE0F';
+      badge.className = baseClass + ' partial';
+      badge.title = t(partialKey, 'Partial offline coverage');
+    } else {
+      resetBadge(badge, baseClass);
+    }
+  }
+
+  /**
+   * The ONE route-coverage reader: read the REAL tile cache for the routes a
+   * host is rendering and paint that host's badges (💾 cached / ⚠️ partial /
+   * hidden missing). Every badge surface (Saved Routes rows, the trip
+   * designer's route picker) goes through this, so the app has a single read
+   * path and a single definition of what "cached" means — the cache itself,
+   * never persisted metadata (§0.5).
+   *
+   * opts:
+   *   root        (required) element to scan for badges.
+   *   selector / attr   the badge selector + the id attribute it carries
+   *              (default '[data-cache-route]' / 'data-cache-route').
+   *   resolveRoute (required) (id) => route|null — the host's own record lookup.
+   *   optsFor     (route) => { tileId, minZoom, maxZoom } — the window the route
+   *              was actually warmed with (a saved route records its basemap +
+   *              zoom range; a non-OSM or custom-range warm is undetectable
+   *              without it).
+   *   hasDownloadMarker (route) => boolean — the SW tile cache is shared with
+   *              ordinary browsing, so only a route the user REALLY downloaded
+   *              may claim an offline copy. An untrusted badge is hidden
+   *              WITHOUT a read (the answer could never be shown).
+   *   baseClass   the host's badge class (the cached/partial modifier is added).
+   *   keys        { available, partial } i18n keys for the badge titles.
+   *   t           (key, fallback) => string.
+   *
+   * Badges for the same route + window share ONE read, however many render it.
+   * Resolves with the number of badges painted (0 when there is nothing to do —
+   * no badge, no seam, or every badge untrusted), and never rejects.
+   */
+  function hydrateBadges(opts) {
+    var o = opts || {};
+    var root = o.root;
+    var api = coverageApi();
+    if (!root || !api || typeof root.querySelectorAll !== 'function') return Promise.resolve(0);
+    var selector = o.selector || '[data-cache-route]';
+    var attr = o.attr || 'data-cache-route';
+    var baseClass = o.baseClass || 'cache-badge';
+    var t = typeof o.t === 'function' ? o.t : defaultT;
+    var keys = o.keys || {};
+    var availableKey = keys.available || 'panel.savedRoutes.cacheAvailable';
+    var partialKey = keys.partial || 'panel.savedRoutes.cachePartial';
+    var defaults = {
+      minZoom: num(o.minZoom, MIN_ZOOM),
+      maxZoom: num(o.maxZoom, MAX_ZOOM),
+      maxTiles: num(o.maxTiles, MAX_TILES)
+    };
+
+    var badges = root.querySelectorAll(selector);
+    if (!badges || !badges.length) return Promise.resolve(0);
+
+    var groups = {};
+    var order = [];
+    for (var i = 0; i < badges.length; i++) {
+      var badge = badges[i];
+      var id = badge.getAttribute(attr);
+      var route = null;
+      try {
+        route = (typeof o.resolveRoute === 'function') ? o.resolveRoute(id) : null;
+      } catch (_) { route = null; }
+      var trusted = !!route;
+      if (trusted && typeof o.hasDownloadMarker === 'function') {
+        try { trusted = !!o.hasDownloadMarker(route); } catch (_) { trusted = false; }
+      }
+      if (!trusted) { resetBadge(badge, baseClass); continue; }
+      var src = null;
+      if (typeof o.optsFor === 'function') {
+        try { src = o.optsFor(route, api) || null; } catch (_) { src = null; }
+      }
+      var copts = resolveCacheOpts(src, api, defaults);
+      // One route + one window = one cache read, shared by every badge that
+      // renders it (the same route appears in more than one list).
+      var key = String(id) + '|' + copts.tileId + '|' + copts.minZoom + '|' + copts.maxZoom;
+      if (!groups[key]) {
+        groups[key] = { route: route, copts: copts, badges: [] };
+        order.push(key);
+      }
+      groups[key].badges.push(badge);
+    }
+    if (!order.length) return Promise.resolve(0);
+
+    return Promise.all(order.map(function (key) {
+      var g = groups[key];
+      return Promise.resolve(api.isRouteCached(g.route, g.copts)).then(function (raw) {
+        var state = normState(raw);
+        for (var b = 0; b < g.badges.length; b++) {
+          paintBadge(g.badges[b], state, baseClass, t, availableKey, partialKey);
+        }
+        return g.badges.length;
+      }, function () {
+        // A failed read is not evidence of an offline copy — hide the badge.
+        for (var b = 0; b < g.badges.length; b++) resetBadge(g.badges[b], baseClass);
+        return 0;
+      });
+    })).then(function (counts) {
+      var painted = 0;
+      for (var c = 0; c < counts.length; c++) painted += counts[c];
+      return painted;
+    });
+  }
+
+  window.OfflineMapAction = { create: create, attach: attach, hydrateBadges: hydrateBadges };
+})();

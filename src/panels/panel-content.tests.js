@@ -470,6 +470,15 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     const gsdSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
     vm.runInContext(stripEsm(gsdSrc), sandbox, { filename: 'GearSwapDialog.mjs' });
   }
+  // Inject the REAL canonical map module whenever the loaded module consumes
+  // its preview contract — the host id + `mp-cond-map map-readonly` markup ARE
+  // the contract MapView.html / MapPanel.css key their inline-chrome rules on,
+  // so the sandbox must exercise the shipping string, not a copy. A caller's
+  // explicit mapLeaflet mock (mockWindow) still wins.
+  if (src.indexOf('window.mapLeaflet') !== -1 && !mock.window.mapLeaflet) {
+    const mapLeafletSrc = require(path.join(__dirname, '..', '..', 'scripts', 'map-leaflet-test-stack.cjs')).source();
+    vm.runInContext(mapLeafletSrc, sandbox, { filename: 'mapLeaflet-stack.js' });
+  }
   // Preload shared components the panel composes (same sandbox window).
   (preloadFiles || []).forEach((rel) => {
     const compSrc = fs.readFileSync(path.join(__dirname, rel), 'utf8');
@@ -1764,7 +1773,11 @@ async function runTests() {
     // re-boots with the same opts once the opener registers — so the inline
     // preview appears without the user retrying. The container-missing and
     // throw paths still log reason-aware warnings.
-    const leafletSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
+    // The shared map module is split: classic CORE (mapLeaflet.js) + the ESM
+    // seam stack (js/components/map-leaflet/*). The test-stack helper returns
+    // both in page order, so core AND preview-seam assertions read the shipping
+    // sources instead of one half of them.
+    const leafletSrc = require(path.join(__dirname, '..', '..', 'scripts', 'map-leaflet-test-stack.cjs')).source();
     t.assert(/function _kickInlineMapFragment/.test(leafletSrc)
       && /fl\.mount\('map-view', 'map-view-mount'\)/.test(leafletSrc)
       && /bootInlineMap\(pendingOpts\)/.test(leafletSrc),
@@ -1844,8 +1857,17 @@ async function runTests() {
       'inlineMapModal is the shared inline-mount helper (re-parent + inline styles + unhide), exported');
     t.assert(/window\.__mapViewOnClose = _mapOnClose;/.test(pickerSrc),
       'doMap wires the picked-center callback to window.__mapViewOnClose (Pick on map sets the location)');
-    t.assert(/bootInlineMap\(\{[\s\S]*?container: container,/.test(pickerSrc),
+    // The boot + the expand flip are the SHARED canonical contract
+    // (mapLeaflet.bootMapPreview / expandMapPreview / collapseMapPreview);
+    // the picker supplies its own container so the singleton modal can never
+    // strand in a hidden sibling panel's same-id host.
+    t.assert(/bootMapPreview\(\{[\s\S]*?container: container,/.test(pickerSrc),
       'picker boots its preview into its OWN #map-inline-container (never a hidden panel container)');
+    t.assert(/mapPreviewHtml:\s*mapPreviewHtml/.test(leafletSrc)
+      && /bootMapPreview:\s*bootMapPreview/.test(leafletSrc)
+      && /expandMapPreview:\s*expandMapPreview/.test(leafletSrc)
+      && /collapseMapPreview:\s*collapseMapPreview/.test(leafletSrc),
+      'mapLeaflet exports the canonical preview markup + boot + expand/collapse contract');
 
     // ── Clear/update → Wikipedia + map preview cleared (user request):
     // clearing or re-typing the search must immediately clear the stale
@@ -1988,11 +2010,27 @@ async function runTests() {
     t.assert(/sl-map-expand-btn/.test(pickerSrc)
       && /sl-map-preview-expandable/.test(pickerSrc)
       && /expandPreviewMap\(\)/.test(pickerSrc)
-      && /collapsePreviewMap\(\)/.test(pickerSrc)
-      && /onExpandKeydown/.test(pickerSrc)
-      && /_expandInlineMapStyles/.test(pickerSrc)
-      && /_collapseInlineMapStyles/.test(pickerSrc),
-      'component expands the shared inline map into a fullscreen read-only overlay (expand/collapse + Escape)');
+      && /expandMapPreview\(\{/.test(pickerSrc)
+      && /collapseMapPreview\(\)/.test(pickerSrc),
+      'component expands the shared inline map through the canonical flip (expand/collapse + Escape + native ✕)');
+    t.assert(!/_expandInlineMapStyles|_collapseInlineMapStyles|onExpandKeydown|expandKeydownBound/.test(pickerSrc),
+      'the picker holds no local copy of the expand flip (single source: mapLeaflet)');
+    // …and the preview HOST is the canonical markup too, not a hand-written
+    // div (user request: one canonical/shareable map preview). The host id +
+    // `mp-cond-map map-readonly` pair ARE what MapView.html's inline-chrome
+    // suppression keys on, so a bespoke class silently renders the WHOLE
+    // fullscreen modal inside the compact box — the failure the retired
+    // `sl-map-leaflet` host produced (see the note in preview.mjs).
+    t.assert(/function _mapPreviewHostHtml\(\)[\s\S]*?return ml\.mapPreviewHtml\(/.test(pickerSrc),
+      'the picker builds its preview host through mapLeaflet.mapPreviewHtml');
+    t.assert(/if \(!ml \|\| typeof ml\.mapPreviewHtml !== 'function'\) return '';/.test(pickerSrc),
+      'a degraded environment loses the picture instead of getting a bespoke host');
+    t.assert(pickerSrc.indexOf('sl-map-leaflet') === -1
+      && pickerSrc.indexOf('class="mp-cond-map') === -1
+      && pickerSrc.indexOf('id="map-inline-container"') === -1,
+      'no bespoke preview host: the retired class and literal host markup are gone');
+    // (The functional host round-trip is asserted below, on the markup the
+    // sandboxed generator produces with the SHIPPING map stack injected.)
     // When the inline map isn't available (plugin off / async boot pending),
     // tapping the preview falls back to the canonical full-screen read-only
     // opener (MapService.open) so the 📍 pin is never a dead-end click.
@@ -2012,8 +2050,20 @@ async function runTests() {
       'expand affordance renders when the map plugin is enabled');
     t.assert(noExpandHtml.indexOf('sl-map-expand-btn') === -1 && noExpandHtml.indexOf('x-map-expand') === -1,
       'expand affordance is omitted when the map plugin is disabled');
-    t.assert(pickerCss.indexOf('#map-view-modal.sl-map-expanded .map-actions-ctrl') !== -1
-      && pickerCss.indexOf('#map-view-modal.sl-map-expanded .map-ctx-popover') !== -1,
+    // The preview HOST round-trip, proved with the SHIPPING map module:
+    // loadPanel injects the real canonical stack (see its note), so this is
+    // the real mapPreviewHtml output — the canonical class pair + the shared
+    // host id — and never the retired bespoke host.
+    t.assert(expandHtml.indexOf('class="mp-cond-map map-readonly"') !== -1
+      && expandHtml.indexOf('id="map-inline-container"') !== -1
+      && expandHtml.indexOf('sl-map-leaflet') === -1,
+      'the picker emits the REAL canonical preview host (mp-cond-map map-readonly + the shared host id)');
+    // The expanded overlay leaves #map-inline-container, so the inline
+    // read-only rules stop matching — the canonical flip's own class keeps
+    // the editing chrome suppressed, in the shared map stylesheet.
+    const mapPanelCssForExpand = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+    t.assert(mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-actions-ctrl') !== -1
+      && mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-ctx-popover') !== -1,
       'expanded overlay keeps the map read-only (editing chrome stays hidden outside the container)');
     // Injected close button removed (user request): the shared modal's own
     // header ✕ (#map-view-close) collapses the overlay — a capture-phase
@@ -2023,10 +2073,10 @@ async function runTests() {
       && pickerCss.indexOf('.sl-map-preview-expandable') !== -1,
       'injected close button CSS removed; expand affordance + expandable styles kept');
     t.assert(!/sl-map-expand-close/.test(pickerSrc)
-      && /onExpandCloseClick/.test(pickerSrc)
-      && /expandCloseClickBound/.test(pickerSrc)
-      && /getElementById\('map-view-close'\)/.test(pickerSrc),
-      'injected close button gone; native ✕ click routed through collapse cleanup');
+      && /_previewExpandClick/.test(leafletSrc)
+      && /getElementById\('map-view-close'\)/.test(leafletSrc)
+      && /_previewExpandKeydown/.test(leafletSrc),
+      'injected close button gone; native ✕ + Escape routed through the shared collapse cleanup');
 
     // The old panel css file is gone — no duplicate source of truth.
     t.assert(!fs.existsSync(path.join(__dirname, 'SetLocationPanel.css')),
@@ -7452,20 +7502,24 @@ async function runTests() {
       'search input is 36px with margin:0 (no legacy margin-top push)');
     t.assert(/\.hist-hero-right \.panel-overflow-btn \{[^}]*width: ?36px;[^}]*height: ?36px[^}]*align-items: ?center/.test(cssSrc),
       '⋯ button is 36px and centers its glyph (hero action zone, not toolbar)');
-    // The Grid/Table toggle chips must neutralize the legacy _forms.css
-    // `button { margin-top: 25px }` leak (AGENTS.md §5.2) — margin:0 keeps
-    // them vertically centered inside the toggle (mirrors .at-qa-btn). The
-    // canonical fix lives in the SHARED .panel-view-chip primitive
-    // (src/styles/styles/_panel-primitives.css, regenerated into
-    // Styles.html) — not per-panel hacks, which would drift (audit:uikit
-    // CHECK 5).
+    // The Grid/Table toggle chips used to carry a defensive `margin: 0` against
+    // the legacy unscoped `button { margin-top: 25px }` leak. That leak is now
+    // scoped to the permanently hidden `#setup-view` container and
+    // `_preamble.css` resets every form control globally, so the per-surface
+    // neutralizer was measured dead in Chromium (no real chip's computed margin
+    // changes without it) and retired. The SHARED .panel-view-chip primitive
+    // must therefore declare NO margin of its own — a silent one here would be
+    // the drift the old fix was guarding against (audit:uikit CHECK 5) — in the
+    // canonical partial and in the regenerated Styles.html.
     const primitivesCss = fs.readFileSync(
       path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
-    t.assert(/\.panel-view-chip \{[^}]*margin: ?0/.test(primitivesCss),
-      'shared .panel-view-chip primitive carries margin:0 (no legacy margin-top push)');
+    const chipBlock = (primitivesCss.match(/\.panel-view-chip \{[^}]*\}/) || [''])[0];
+    t.assert(chipBlock.length > 0 && !/margin/.test(chipBlock),
+      'shared .panel-view-chip primitive declares no margin (leak is scoped to #setup-view)');
     const stylesHtml = fs.readFileSync(path.join(__dirname, '..', 'styles', 'Styles.html'), 'utf8');
-    t.assert(/\.panel-view-chip \{[^}]*margin: ?0/.test(stylesHtml),
-      'Styles.html regenerated output carries the margin:0 fix');
+    const chipBlockComposed = (stylesHtml.match(/\.panel-view-chip \{[^}]*\}/) || [''])[0];
+    t.assert(chipBlockComposed.length > 0 && !/margin/.test(chipBlockComposed),
+      'Styles.html regenerated output matches (run: npm run sync:styles)');
     t.assert(!/\.hist-view-toggle-slot \.panel-view-chip \{[^}]*margin: ?0/.test(cssSrc),
       'HistoryPanel.css no longer re-declares the chip margin fix (shared primitive owns it)');
 
@@ -7836,18 +7890,19 @@ async function runTests() {
   });
 
   // User report: the ⋯ menu Group-by toggle (history #hist-group-toggle,
-  // discovery #disc-ov-groupby) was pushed ~25px low — the shared
-  // .panel-overflow-toggle primitive carries width:100% + padding but no
-  // margin:0, so the legacy unscoped `_forms.css` `button { margin-top:
-  // 25px }` leak applied (AGENTS.md §5.2). Same reset as the adjacent
-  // .panel-overflow-chk / .panel-overflow-action primitives.
-  await tester.group('panel-overflow-toggle neutralizes the legacy button margin leak', (t) => {
+  // discovery #disc-ov-groupby) was once pushed ~25px low by the legacy
+  // unscoped `_forms.css` `button { margin-top: 25px }` leak. That leak is now
+  // scoped to the permanently hidden #setup-view container and _preamble.css
+  // resets form controls globally, so the defensive `margin: 0` on this
+  // primitive was measured dead in Chromium and retired — the rule must keep
+  // its full-width row layout and declare no margin of its own.
+  await tester.group('panel-overflow-toggle keeps its full-width row (no margin override)', (t) => {
     const prim = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
     const block = prim.match(/\.panel-overflow-toggle \{[^}]*\}/);
     t.assert(!!block, '.panel-overflow-toggle rule exists in the shared primitives');
-    t.assert(block && /margin:\s*0/.test(block[0]),
-      '.panel-overflow-toggle carries margin:0 (neutralizes the legacy button { margin-top: 25px } leak that pushed the Group-by toggle down)');
-    t.assert(block && /width:\s*100%/.test(block[0]),
+    t.assert(!!block && !/margin/.test(block[0]),
+      '.panel-overflow-toggle declares no margin (retired neutralizer; the global form-control reset covers it)');
+    t.assert(!!block && /width:\s*100%/.test(block[0]),
       '.panel-overflow-toggle keeps its full-width row layout');
   });
 

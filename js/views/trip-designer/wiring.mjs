@@ -2,6 +2,38 @@
  * Functions attach to globalThis; shared state lives in ./state.mjs.
  */
 
+/* The trip's route record for the deployed handoff — a trip ALWAYS has a route
+ * (user requirement 2026-09: "the trip always has a route, even if it's just 1
+ * waypoint (start)"). Resolution order:
+ *   1. a loaded library route — `routeId` IS the association, and minting a
+ *      record for it would SHADOW the library entry in resolveActiveRoute
+ *      (its inline branch is read before the saved-route branch), so there is
+ *      deliberately no record in that case;
+ *   2. the trip's current inline route when it carries real routed geometry
+ *      (the Calculate result: ORS routeFeature + a literal GPX) — kept
+ *      verbatim, because a straight chain can never replace a routed track;
+ *   3. otherwise a record BUILT from the manual chain through the shared
+ *      RouteUiHelpers.buildTripRoute seam (start → stops → destination plus
+ *      the activity type), so a pure manual trip is not a special case
+ *      downstream. Built fresh on every save, so an edited chain is never
+ *      described by a stale waypoint list — the trip's route is UPDATED, not
+ *      recreated.
+ */
+function _tdTripRouteForSave(state) {
+  if (!state || typeof state !== 'object') return null;
+  if (state.routeId) return null;
+  var current = (state.route && typeof state.route === 'object') ? state.route : null;
+  if (current && (current.routeFeature || current.gpx)) return current;
+  var built = null;
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.buildTripRoute === 'function') {
+      built = window.RouteUiHelpers.buildTripRoute(state, { calculated: current });
+    }
+  } catch (_) { built = null; }
+  return built || current || null;
+}
+
 globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
   // Back to Dashboard — close inspector + flip mode.
   const backBtn = canvasEl.querySelector('#td-btn-back');
@@ -95,12 +127,18 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // re-reading the WHERE chain (which is hidden while loaded).
           routeId: state.routeId || '',
           routeName: state.routeName || '',
-          // Inline route for a MANUAL trip (user request): the route the
-          // designer calculated — waypoints + ORS routeFeature + a literal GPX
-          // — so ActiveTripView treats a manual trip exactly like a loaded one
-          // (this is the resolver's `draft.route` inline branch; routeId stays
-          // '' because no library entry was written).
-          route: state.route || null,
+          // The trip's route — ALWAYS present (user requirement 2026-09).
+          // Resolution order at save time: the route the user loaded
+          // (routeId above, the association), else the route the designer
+          // calculated (`state.route`: ORS routeFeature + a literal GPX),
+          // else a record BUILT from the manual chain (start → stops →
+          // destination, activity type included) so a pure manual trip is
+          // not a special case downstream. The resolver's `inline` branch
+          // reads this, which makes a manual trip's route indistinguishable
+          // from a loaded one. Trip-local: no library id is minted, so
+          // re-editing UPDATES this record instead of creating another
+          // route.
+          route: _tdTripRouteForSave(state),
           // Hike is the DEFAULT activity (user contract): the What section
           // starts blank by design, but a trip never runs with an empty
           // activity — every downstream consumer (deployed view, archive,
@@ -141,6 +179,20 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           packWeight: state.packWeight || 0,
           savedAt: new Date().toISOString(),
         };
+        // Each intermediate stop keeps its COORDINATES, not just its label:
+        // `destinations` carries display labels only, so without these keys an
+        // edit round-trip (and the Active Trip's itinerary synthesis) lost
+        // every middle stop and the trip's route degraded to a straight
+        // start → end line. Same flat key names the location picker writes, so
+        // the restored form is the form that was saved.
+        var _tdStops = state.destinations || [];
+        for (var _tdSi = 0; _tdSi < _tdStops.length; _tdSi++) {
+          var _tdSk = 'destination-' + (_tdSi + 1);
+          draft[_tdSk + 'Lat'] = (typeof state[_tdSk + 'Lat'] === 'number') ? state[_tdSk + 'Lat'] : null;
+          draft[_tdSk + 'Lon'] = (typeof state[_tdSk + 'Lon'] === 'number') ? state[_tdSk + 'Lon'] : null;
+          draft[_tdSk + 'Name'] = state[_tdSk + 'Name'] || '';
+          draft[_tdSk + 'PointType'] = state[_tdSk + 'PointType'] || '';
+        }
         window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
         // Phase 136 — persist trip to MongoDB for cross-device sync. Offline
         // (offline-app proposal §3.2): queue the save in the durable outbox

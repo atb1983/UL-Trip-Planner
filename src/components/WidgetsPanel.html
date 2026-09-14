@@ -2147,6 +2147,12 @@
       // gallery preview mounts the real widget into a slot-mission-tips-at
       // stand-in (same pattern as slot-score-at above).
       'slot-mission-tips-at': 'TrailTips',
+      // Trip Route is an Active-Trip widget with no dashboard slot — the
+      // mapping both mounts the real widget into a slot-trip-route-at
+      // stand-in (same pattern as slot-score-at above) AND is what lets the
+      // gallery's Full/Compact toggle resolve its TripRouteFull variant
+      // (`_resolveWidgetName(id) + 'Full'`).
+      'slot-trip-route-at': 'TripRoute',
       'slot-support': 'Support',
       'slot-sponsor': 'Sponsor',
       'slot-celestial-outlook': 'CelestialOutlook',
@@ -2172,6 +2178,10 @@
       'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
       'slot-gear-optimizer': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
       'slot-mission-tips-at': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
+      // Trip Route seeds routeData: the widget reads props.routeData first, so
+      // the gallery preview shows a real route instead of the AT's empty state
+      // (this trip has no route in a preview context).
+      'slot-trip-route-at': { routeData: { routeId: 'preview-route', routeName: 'Ridge Loop', transportMode: 'walk', distance: 12.4, ascent: 640, descent: 700, duration: 14400, waypoints: [{ lat: 40.10, lon: -3.10, name: 'Trailhead' }, { lat: 40.20, lon: -3.20, name: 'Canyon View' }, { lat: 40.30, lon: -3.30, name: 'Summit Cabin' }] } },
       'slot-support': { data: { title: 'Support Trip Dialed' } },
       'slot-sponsor': { data: { items: [{ name: 'Ultralight Tent', price: '$299', image: null }] } },
       'slot-celestial-outlook': { data: { events: [{ name: 'Perseid Meteor Shower', date: '2026-08-12', type: 'meteor' }] } },

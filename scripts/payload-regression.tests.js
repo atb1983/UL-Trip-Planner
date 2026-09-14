@@ -137,7 +137,6 @@ const DOUBLE_DECODE = '&quot;&quot; onmouseover=&quot;alert(1)&quot;';
     t.assert(!mv.includes('.bindTooltip(name,'), 'MapView: no raw unescaped name tooltip remains');
 
     const ml = readSource('src/components/mapLeaflet.js');
-    t.assert(ml.includes('function _escHtml(str)'), 'mapLeaflet: _escHtml helper present');
     // The Overpass POI tooltips were removed, so the old `.bindTooltip(_escHtml(name)`
     // pins no longer describe any sink. The user-controlled strings that still
     // reach marker tooltip markup are the captioned waypoint values, so pin
@@ -147,6 +146,18 @@ const DOUBLE_DECODE = '&quot;&quot; onmouseover=&quot;alert(1)&quot;';
     t.assert(ml.includes('esc(values.name)') && ml.includes('esc(values.type)'),
       'mapLeaflet: waypoint tooltip escapes user-controlled name + type');
     t.assert(!ml.includes('.bindTooltip(name,'), 'mapLeaflet: no raw unescaped tooltip name');
+
+    // The preview host markup interpolates ids/labels/styles, so its escaper
+    // is a real output boundary (not just a helper that exists). It moved with
+    // the preview seam in the map god-file split — pin the helper AND its use.
+    const preview = readSource('js/components/map-leaflet/preview.mjs');
+    t.assert(preview.includes('function escHtml(value)'),
+      'mapLeaflet preview seam: escHtml helper present');
+    t.assert(preview.includes(".replace(/'/g, '&#39;')"),
+      'mapLeaflet preview seam: escHtml keeps the full 5-char map (single quote included)');
+    t.assert(preview.includes("escHtml(hostId)") && preview.includes("escHtml(opts.ariaLabel")
+      && preview.includes("escHtml(opts.style)"),
+      'mapLeaflet preview seam: host id + aria-label + style all escaped at the markup boundary');
   });
 
   const ok = tester.report();

@@ -60,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -470,6 +470,96 @@ async function runTests() {
     const none = h.resolveActiveRoute({ routeId: '' });
     t.assert(none.routeFeature === null && none.gpx === null,
       'no inline route → null geometry + null GPX');
+  });
+
+  await tester.group('buildTripRoute — every trip owns a route (user requirement 2026-09)', (t) => {
+    const h = loadHelpers().exports;
+
+    // The minimum: a single placed start is already a route.
+    const startOnly = h.buildTripRoute({
+      originLat: 40.4, originLon: -3.7, originName: 'Home',
+      activity: 'hike', tripName: 'Sierra',
+    });
+    t.assert(!!startOnly && startOnly.waypoints.length === 1,
+      'a trip with only its start still gets a route record');
+    t.assert(startOnly.id === null && startOnly.inline === true,
+      'the record is trip-local (no library id) and inline');
+    t.assert(startOnly.waypoints[0].name === 'Home' && startOnly.waypoints[0].lat === 40.4,
+      'the start waypoint carries its name + coordinates');
+    t.assert(startOnly.activity === 'hike' && startOnly.transportMode === 'walk',
+      'the activity type rides the record and drives the routing profile');
+    t.assert(startOnly.routeFeature === null && startOnly.gpx === null && startOnly.distance === null,
+      'no calculation → no invented geometry or stats');
+
+    // The full manual chain, including a middle stop whose coordinates live in
+    // the flat keys the location picker writes (not in `destinations`).
+    const chain = h.buildTripRoute({
+      originLat: 40.4, originLon: -3.7, originName: 'Home',
+      destinations: ['Lake'],
+      'destination-1Lat': 41, 'destination-1Lon': -3.5, 'destination-1Name': 'Lake',
+      'destination-1PointType': 'water',
+      destinationLat: 41.5, destinationLon: -3.2, destinationName: 'Summit',
+      activity: 'cycle',
+    });
+    t.assert(chain.waypoints.length === 3,
+      'start + stop + destination are all in the record (got ' + chain.waypoints.length + ')');
+    t.assert(chain.waypoints[1].name === 'Lake' && chain.waypoints[1].pointType === 'water',
+      'the middle stop keeps its name + POI type');
+    t.assert(chain.transportMode === 'cycle', 'the activity drives the transport profile');
+    t.assert(chain.waypoints[2].name === 'Summit', 'the destination closes the chain');
+    t.assert(chain.waypoints[0].name === 'Home' && chain.waypoints[1].lat === 41,
+      'the record is in route order start → stops → destination');
+
+    // A stop named but not placed stays in the chain by name, never dropped.
+    const unplaced = h.buildTripRoute({
+      originLat: 40.4, originLon: -3.7, destinations: ['Refugio'],
+      destinationLat: 41, destinationLon: -3,
+    });
+    t.assert(unplaced.waypoints.length === 3 && unplaced.waypoints[1].name === 'Refugio'
+      && typeof unplaced.waypoints[1].lat !== 'number',
+      'a coordinate-less stop keeps its place in the chain');
+
+    // Nothing to describe → null, never fabricated geometry.
+    t.assert(h.buildTripRoute({}) === null && h.buildTripRoute(null) === null,
+      'an empty trip gets no route record');
+
+    // A calculated result is carried verbatim — a straight chain can never
+    // replace a routed track.
+    const feature = { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3, 40], [-4, 41]] } };
+    const routed = h.buildTripRoute({
+      originLat: 40, originLon: -3, destinationLat: 41, destinationLon: -4, activity: 'walk',
+    }, {
+      calculated: {
+        name: 'Calculated', routeFeature: feature, gpx: '<gpx/>',
+        distance: 12.5, duration: 3, ascent: 400, descent: 380, transportMode: 'cycle',
+      },
+    });
+    t.assert(routed.routeFeature === feature && routed.gpx === '<gpx/>'
+      && routed.distance === 12.5 && routed.ascent === 400,
+      'a calculated result supplies the geometry + stats');
+    t.assert(routed.transportMode === 'cycle' && routed.name === 'Calculated',
+      'the calculated profile + name win over the trip defaults');
+
+    // Round trip through the resolver: the record answers as the trip's route.
+    const resolved = h.resolveActiveRoute({ route: chain, originLat: 40.4, originLon: -3.7 },
+      { synthesize: true, coordsOnly: true });
+    t.assert(resolved.source === 'inline' && resolved.waypoints.length === 3,
+      'the record resolves as the trip route (source inline)');
+
+    t.assert(typeof loadHelpers().win.RouteUiHelpers.buildTripRoute === 'function',
+      'the window bridge carries buildTripRoute for the classic designer');
+  });
+
+  await tester.group('a trip-owned record keeps the geocode queue for its named stops', (t) => {
+    const h = loadHelpers().exports;
+    const record = h.buildTripRoute({
+      originLat: 40.4, originLon: -3.7, destinations: ['Refugio'],
+      destinationLat: 41, destinationLon: -3,
+    });
+    const r = h.resolveActiveRoute({ route: record, originLat: 40.4, originLon: -3.7 },
+      { synthesize: true, coordsOnly: true });
+    t.assert(r.pendingNames.length === 1 && r.pendingNames[0] === 'Refugio',
+      'a name-only waypoint is queued for forward-geocoding, not lost');
   });
 
   await tester.group('projectRouteSvg — the ONE route-shape projection', (t) => {

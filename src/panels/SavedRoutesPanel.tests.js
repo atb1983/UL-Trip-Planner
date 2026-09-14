@@ -584,28 +584,57 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel: offline map cache contract (offline-map proposal)', (t) => {
-    // Detail view ships a Download-map CTA wired to _downloadRouteMap.
+    // Detail view ships a Download-map CTA whose label + spinner are paint
+    // targets of the SHARED OfflineMapAction controller (one offline-map flow
+    // for the whole app — this panel only supplies route/target/persistence).
     t.assert(/id="sr-cache-btn"/.test(mjsSrc), 'detail view has #sr-cache-btn (Download map)');
-    t.assert(/querySelector\('#sr-cache-btn'\)/.test(mjsSrc) &&
-      /_downloadRouteMap\(/.test(mjsSrc), 'sr-cache-btn wired to _downloadRouteMap');
+    t.assert(/window\.OfflineMapAction\.attach\(\{/.test(mjsSrc)
+      && /getButton: function \(\) \{ return slotEl\.querySelector\('#sr-cache-btn'\); \}/.test(mjsSrc)
+      && /label: '\[data-cache-label\]'/.test(mjsSrc)
+      && /progress: '\[data-cache-progress\]'/.test(mjsSrc),
+      'sr-cache-btn is bound to the shared OfflineMapAction controller');
+    // Cost line: the controller prices the area BEFORE the download starts.
+    t.assert(/<span data-cache-hint hidden><\/span>/.test(mjsSrc)
+      && /hint: '\[data-cache-hint\]'/.test(mjsSrc),
+      'the detail CTA carries the offline cost node the shared controller paints');
+    // The migration's point: no second warm/check/clear flow in the panel.
+    t.assert(!/warmRouteTiles/.test(mjsSrc) && !/clearRouteCache\(/.test(mjsSrc)
+      && !/function _downloadRouteMap/.test(mjsSrc)
+      && !/function _deleteRouteCache/.test(mjsSrc),
+      'no panel-local download/delete flow (the controller owns both)');
     // Every visible route row carries a cache-truth badge (offline-map §0.5)
     // that is hydrated from the real SW cache, never persisted state.
     t.assert(/data-cache-route="/.test(mjsSrc), 'course rows carry data-cache-route badge hooks');
-    t.assert(/window\.mapLeaflet\.isRouteCached/.test(mjsSrc),
-      'badges hydrate from window.mapLeaflet.isRouteCached (real SW cache truth)');
-    t.assert(/sr-cache-badge (cached|partial)/.test(mjsSrc) &&
-      /badge\.hidden = true/.test(mjsSrc), 'cached/partial states + missing hidden');
-    // Warming goes through mapLeaflet.warmRouteTiles, with progress + failure
-    // paths, and the completed hint persists route cache metadata.
-    t.assert(/warmRouteTiles\(/.test(mjsSrc), 'warming delegates to mapLeaflet.warmRouteTiles');
-    // The warm has two phases (fetching, then the slow cache verification) and
-    // the button labels them separately so the download never looks frozen on
-    // the last warm count (user report).
-    t.assert(/onProgress: function \(done, total, phase\)/.test(mjsSrc)
-      && /phase === 'verifying'/.test(mjsSrc)
-      && /_t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(mjsSrc),
-      'download progress switches to a Verifying… label for the verification phase');
+    // Badges read coverage through the SHARED reader (one read path app-wide),
+    // never by calling the seam themselves.
+    t.assert(/OfflineMapAction\.hydrateBadges/.test(mjsSrc)
+      && /baseClass: 'sr-cache-badge'/.test(mjsSrc),
+      'row badges hydrate through the shared OfflineMapAction.hydrateBadges reader');
+    t.assert(!/mapLeaflet\.isRouteCached/.test(mjsSrc),
+      'the panel does not call the coverage seam directly');
+    t.assert(/hasDownloadMarker: function \(route\) \{ return !!\(route && route\.mapCachedAt\); \}/.test(mjsSrc),
+      'only a really-downloaded route may claim offline coverage');
+    // The warm's two-phase labelling (fetching, then the slow verification)
+    // lives in the controller; the panel ships the spinner it animates and the
+    // route's own tile window is passed through optsFor.
+    const controllerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'OfflineMapAction.mjs'), 'utf8');
+    t.assert(/phase === 'verifying'/.test(controllerSrc)
+      && /t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(controllerSrc)
+      && /paint\('warming', done \+ '\/' \+ total\)/.test(controllerSrc),
+      'the shared controller labels the verification phase separately (not frozen)');
+    t.assert(/optsFor: function \(route\) \{/.test(mjsSrc)
+      && /tileId: \(route && route\.mapCacheTileId\) \|\| 'osm'/.test(mjsSrc)
+      && /maxTiles: 2000/.test(mjsSrc),
+      'the controller warms/checks the tile window recorded on this route');
     const i18n = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    // The cost copy is interpolated by the controller ({count}/{total}/{size}) —
+    // hosts' t() takes no vars, so both spellings must exist in both locales.
+    t.assert(/'panel\.savedRoutes\.estimate': '~\{count\} tiles · ~\{size\}'/.test(i18n)
+      && /'panel\.savedRoutes\.estimate': '~\{count\} mosaicos · ~\{size\}'/.test(i18n)
+      && /'panel\.savedRoutes\.estimateCapped': '~\{count\}\/\{total\} tiles \(capped\)/.test(i18n)
+      && /'panel\.savedRoutes\.estimateCapped': '~\{count\}\/\{total\} mosaicos \(limitado\)/.test(i18n)
+      && /'panel\.savedRoutes\.estimateTitle'/.test(i18n),
+      'the offline-cost keys exist in EN + ES');
     t.assert(/'panel\.savedRoutes\.verifying': 'Verifying…'/.test(i18n)
       && /'panel\.savedRoutes\.verifying': 'Verificando…'/.test(i18n)
       && /'designer\.where\.verifying': 'Verifying…'/.test(i18n)
@@ -613,8 +642,10 @@ async function runTests() {
       'verifying-phase i18n keys exist in EN + ES (panel + trip designer)');
     t.assert(/mapCachedAt/.test(mjsSrc) && /mapCacheTileId/.test(mjsSrc),
       'cache hint persisted on the route record (mapCachedAt/mapCacheTileId)');
-    // Guard: offline unavailable surfaces a toast, never a crash.
-    t.assert(/cacheUnavailable/.test(mjsSrc), 'unavailable-device fallback present');
+    // Guard: offline unavailable surfaces a toast, never a crash — and the CTA
+    // stays visible (hideWhenUnavailable:false) so its click can explain.
+    t.assert(/cacheUnavailable/.test(controllerSrc) && /hideWhenUnavailable: false/.test(mjsSrc),
+      'unavailable-device fallback present (controller toast, CTA kept)');
     // i18n: every cache string has both locales.
     const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const keys = ['cacheAvailable', 'cachePartial', 'cacheUnavailable', 'caching',
@@ -626,48 +657,58 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel: offline map download handles unavailable/empty warming', (t) => {
-    t.assert(/warmPromise = window\.mapLeaflet\.warmRouteTiles/.test(mjsSrc),
-      'download captures the warming promise');
-    t.assert(/warmPromise\.catch\(function \(\)/.test(mjsSrc),
-      'download resets the button when warming rejects');
-    t.assert(/cacheUnavailable/.test(mjsSrc) && /attempted === 0/.test(mjsSrc),
-      'download reports unavailable or empty cache warming instead of claiming success');
-    t.assert(/maxTiles: 2000/.test(mjsSrc),
-      'download bounds the number of tiles requested');
-    t.assert(/sr-cache-progress/.test(mjsSrc),
-      'download exposes a progress affordance while warming tiles');
-    t.assert(/result\.coverage/.test(mjsSrc) && /result\.capped/.test(mjsSrc),
-      'download reports coverage and bounded partial completion');
-    // Persistence gate: the success branch must NOT claim “Cached” unless the
-    // warm step VERIFIED the tiles truly landed in the SW cache (verified /
-    // verifiedAll). Tiles fetched over the network but not persisted (SW not
-    // controlling) surface a retry + “service worker not ready” instead of a
-    // lying “Cached” that vanishes after restart.
-    t.assert(/result && typeof result\.verified/.test(mjsSrc)
-      && /verified === 0/.test(mjsSrc)
-      && /cacheRetryWaiting/.test(mjsSrc),
+    // Every failure/partial/success branch now lives in the shared controller;
+    // this panel's contract is that its button binds to that flow and that a
+    // successful warm is the ONLY thing that persists the record marker.
+    const ctlSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'OfflineMapAction.mjs'), 'utf8');
+    t.assert(/cacheUnavailable/.test(ctlSrc) && /attempted === 0/.test(ctlSrc),
+      'the shared controller reports unavailable/empty warming instead of claiming success');
+    t.assert(/maxTiles/.test(ctlSrc) && /var MAX_TILES = 2000;/.test(ctlSrc),
+      'the shared controller bounds the number of tiles requested');
+    t.assert(/sr-cache-progress/.test(mjsSrc)
+      && /data-cache-progress aria-hidden="true" hidden/.test(mjsSrc),
+      'the button ships the warming progress affordance the controller animates');
+    // The spinner's own display rule beats the UA [hidden] rule — without this
+    // override it spins at rest (it is toggled by the hidden attribute). Same
+    // for the cost sub-line the controller hides once the area is stored.
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-cache-progress\[hidden\] \{ display: none; \}/.test(cssSrc)
+      && /#sr-cache-btn \{ flex-wrap: wrap; \}/.test(cssSrc)
+      && /#sr-cache-btn \[data-cache-hint\]\[hidden\] \{ display: none; \}/.test(cssSrc),
+      'the resting spinner + cost line are actually hidden and wrap under the label');
+    t.assert(/result\.coverage/.test(ctlSrc) && /result\.capped/.test(ctlSrc),
+      'the shared controller reports coverage and bounded partial completion');
+    // Persistence gate: never claim “Cached” unless the warm step VERIFIED the
+    // tiles truly landed in the SW cache (tiles fetched over the network but
+    // not persisted surface a retry + “service worker not ready” instead).
+    t.assert(/result && typeof result\.verified/.test(ctlSrc)
+      && /verified === 0/.test(ctlSrc)
+      && /cacheRetryWaiting/.test(ctlSrc),
       'cache success gates on verified real storage (no lying “Cached” when unpersisted)');
     // User request: after a successful download the button must reflect the
     // cached state and stay clickable (→ delete). Regression for the stuck
-    // `disabled ⬇️ Descargar mapa` state — the success branch re-enables just
-    // like every error path does, and the cached label replaces the download.
-    t.assert(/btn\.disabled = false;[\s\S]{0,200}?_persistRouteCacheInfo\(id,/.test(mjsSrc),
-      'cache SUCCESS path re-enables the button (was stuck disabled)');
-    t.assert(/'💾 ' \+ _t\('panel\.savedRoutes\.cached'/.test(mjsSrc),
+    // `disabled ⬇️ Descargar mapa` state — settle() re-enables on EVERY path
+    // (success included, before the re-read paints “💾 Cached”).
+    t.assert(/function settle\(outcome\) \{[\s\S]{0,200}?button\.disabled = false;/.test(ctlSrc),
+      'cache settle re-enables the button (was stuck disabled)');
+    t.assert(/'💾 ' \+ t\('panel\.savedRoutes\.cached'/.test(ctlSrc),
       'detected cache renders a 💾 Cached label (not ⬇️ Download map)');
+    // A failed warm must not leave a stale download marker behind either.
+    t.assert(/outcome\.kind === 'download' && outcome\.ok && route && outcome\.opts/.test(mjsSrc),
+      'only a verified download records the route cache marker');
   });
 
   // ── User-reported regressions on the saved-route surfaces ─────────────
   await tester.group('SavedRoutesPanel: cache truth only for downloaded routes (bug: premature "partial")', (t) => {
     // The shared SW tile cache also holds tiles fetched by ordinary browsing,
     // so coverage alone reported "Partial offline coverage" for a route the
-    // user never downloaded. Both the badge and the detail CTA now require the
-    // persisted download marker (mapCachedAt).
-    t.assert(/if \(detailRoute && detailRoute\.mapCachedAt\)/.test(mjsSrc),
+    // user never downloaded. Both the badge reader and the detail CTA require
+    // the persisted download marker (mapCachedAt).
+    t.assert(/hasDownloadMarker: function \(route\) \{ return !!\(route && route\.mapCachedAt\); \}/.test(mjsSrc),
       'detail cache CTA only reflects a route that was actually downloaded');
-    t.assert(/if \(!route\.mapCachedAt\) \{ badge\.hidden = true; return; \}/.test(mjsSrc),
-      'course badge stays hidden for a route with no download marker');
-    t.assert(/_clearRouteCacheInfo\(detailRoute\.id\)/.test(mjsSrc),
+    t.assert(/OfflineMapAction\.hydrateBadges\(\{[\s\S]{0,2000}?hasDownloadMarker:/.test(mjsSrc),
+      'course badges only claim an offline copy for a route that was really downloaded');
+    t.assert(/onStateChange: function \(route, state\) \{[\s\S]{0,200}?_clearRouteCacheInfo\(route\.id\)/.test(mjsSrc),
       'a recorded download that is gone from the tile store drops its marker (no stale claim)');
   });
 
@@ -675,7 +716,7 @@ async function runTests() {
     // The inline map is a singleton the shell never rebuilds, so the Map
     // editor's waypoint pins / polyline were still on screen when Saved
     // Routes drew its preview.
-    const mlSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
+    const mlSrc = require(path.join(__dirname, '..', '..', 'scripts', 'map-leaflet-test-stack.cjs')).source();
     t.assert(/clearRouteOverlays\(map\)/.test(mlSrc) && /clearRouteOverlays: clearRouteOverlays/.test(mlSrc),
       'mapLeaflet exposes the shared clearRouteOverlays helper');
     t.assert(/onReady: function \(\) \{[\s\S]{0,600}?clearRouteOverlays\(\)[\s\S]{0,400}?_drawPreviewRoute\(route\)/.test(mjsSrc),
@@ -945,7 +986,7 @@ async function runTests() {
     // tile usage policy of openstreetmap") — the PDF raster map came out
     // blank/grey. Every tile loader (shared mapLeaflet renderer the panel
     // delegates to) must send an 'origin' referer, never 'no-referrer'.
-    const mapLeafletSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'mapLeaflet.js'), 'utf8');
+    const mapLeafletSrc = require(path.join(__dirname, '..', '..', 'scripts', 'map-leaflet-test-stack.cjs')).source();
     t.assert(!/referrerPolicy = 'no-referrer'/.test(mapLeafletSrc),
       'no tile loader strips the Referer (OSM tile policy blocks no-referrer)');
     t.assert(/referrerPolicy = 'origin'/.test(mapLeafletSrc),

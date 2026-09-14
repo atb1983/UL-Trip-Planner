@@ -1225,8 +1225,95 @@ none and removes the two baseline entries the deleted files owned.
 - **`AT_FOCUS_TEMPLATE_ORDER` / `AT_SECONDARY_TEMPLATE_ORDER` are dead.** Both
 were already unreferenced (`atAllMovableSlots()` derives the movable set from
 the step lists); the first one was edited here to keep it consistent, but
-deleting the pair is an unrelated cleanup.
-- **Trip Route is `pluginId: 'system'` in the gallery catalogue but `'map'` in
-the WidgetRegistry meta.** Pre-existing, and the widget-plugin audit only
-checks ownership for slots declared in a plugin's surfaces — worth
-reconciling, not worth folding into a merge.
+deleting the pair is an unrelated cleanup.- **Trip Route is `pluginId: 'system'` in the gallery catalogue but `'map'` in the WidgetRegistry meta.** Pre-existing, and the widget-plugin audit only
+  checks ownership for slots declared in a plugin's surfaces — worth
+  reconciling, not worth folding into a merge.
+
+---
+
+## One canonical map preview (2026-09-13)
+
+User request: “make this our shareable or canonical map preview… same behaviour we
+want to write down in a method”, for the Set Location picker preview, MapPanel's
+`mp-cond-map` thumbnail and the Trip Designer canvas card (`.td-insp-map`).
+
+### What was duplicated
+
+The inline-preview contract already existed but was hand-written at every call site:
+
+| Concern | Before |
+|---|---|
+| Host markup | `<div class="mp-cond-map map-readonly" id="map-inline-container" aria-label="…"></div>` typed out in MapPanel + SetLocationPanel; the picker had drifted to its own `sl-map-leaflet map-readonly` host |
+| Boot | Four copies of the same 50 ms `setTimeout` → `bootInlineMap({ home, container, cancelCheck, onReady })`, each with its own retry/latch policy |
+| Expand | `SetLocationPicker` mirrored the fullscreen flip locally (`_expandInlineMapStyles`, `_collapseInlineMapStyles`, `onExpandKeydown`, `onExpandCloseClick`, `.sl-map-expanded`) next to MapView's own copy in `mapLeaflet.resetModalToFullscreen` / `inlineMapModal` |
+| Private preview map | `TripMapPreviewCard.initRouteMap` built its own `L.map` + base layer + polyline + start/end divIcons + `fitBounds` |
+
+The host id + class pair is not decoration: MapView.html and MapPanel.css key every
+inline-chrome rule on `#map-inline-container` plus `.mp-cond-map` / `.map-readonly`.
+A host that matches neither renders the WHOLE fullscreen modal — framed header, ✕
+and editing kit — inside a thumbnail. That is the same failure the `#pd-map` wrapper
+shipped (see the section above), and the reason the markup is a single function now.
+
+### The method
+
+`src/components/mapLeaflet.js` gained one documented block (see CANONICAL MAP
+PREVIEW there):
+
+```js
+mapLeaflet.mapPreviewHtml({ ariaLabel, id, variant, extraClass, style, hidden })  // markup
+mapLeaflet.bootMapPreview({ root|container|containerId, home|lat/lon/name,
+                            skipSingleMarker, cancelCheck, onReady, onState, delay })
+mapLeaflet.expandMapPreview({ modal, home, onCollapse, focusEl })  // preview ⇄ fullscreen
+mapLeaflet.collapseMapPreview()
+mapLeaflet.renderMiniRouteMap({ host, points, fitPadding, weight })  // PRIVATE map
+mapLeaflet.destroyMiniRouteMap(host)
+```
+
+Design decisions worth recording:
+
+- **`variant: 'readonly'`** emits `map-readonly` only. The Saved Routes preview and
+draw mode are full-size interactive surfaces with their own toolbars; folding them
+into the 180 px `pointer-events:none` compact box would have silently disabled
+panning (and draw mode's click-to-place). Same method, documented second variant.
+- **`id: null`** for a private preview map. The page legitimately holds several
+`#map-inline-container` hosts, each booted with an explicit container, but a PRIVATE
+map must not add another one for the shared singleton to mount into.
+- **`bootMapPreview`'s one-boot-per-host guard** (an `_mapPreviewPending` flag on the
+host, cleared on ready/error/cancel) replaces four different latch policies; panels
+no longer need their own “already booted” boolean.
+- **`map-preview-expanded`** is the canonical expanded class; the picker's
+`sl-map-expanded` and its local copy of the flip are gone, and the
+chrome-suppression rule moved next to the other shared inline-map rules in
+`src/panels/MapPanel.css`.
+- **The Trip Designer card keeps a private Leaflet instance** (user choice): the
+canvas preview and the inspector Map panel can be on screen together, and the
+singleton `#map-view-modal` can only live in one container at a time. Its host
+*markup* and *drawing* still go through the method — `mapPreviewHtml({ id: null })`
+and `renderMiniRouteMap` — so one route renders one shape everywhere; the card only
+supplies its host, its points, and the id/extra class that its own box needs (with a
+scoped override in `TripDesignerView.html` neutralising the shared compact box).
+
+### Verification
+
+`mapLeaflet.tests.js` **233 pass** (20 new: canonical markup byte-for-byte, `id: null`,
+the readonly variant, label escaping, one-boot-per-host + cancel-release, private
+renderer create/update/teardown, the expand ⇄ collapse flip incl. Escape and listener
+cleanup). `TripMapPreviewCard.tests.js` **117 pass**, `TripDesignerView.tests.js`
+**1670 pass**, `ActiveTripView.tests.js` **1811 pass**, `MapPanel.tests.js` **362 pass**,
+`SavedRoutesPanel.tests.js` **329 pass**, `panel-content.tests.js` **3312 pass · 0 failed**.
+
+`npm test` leaves **3 failures, all pre-existing and unrelated**: `DashboardView.tests.js`
+(5 — the active-trip chip set, matching the baseline recorded above),
+`PreferencesCondensed.tests.js` (1, plugin key-status closure count) and
+`retired-dashboard-widgets.tests.js` (1, the `tripDialer` entry in
+`fixtures/plugin-surfaces.json5`). None of them reads a file this change touched.
+`npm run lint`, `audit:console`, `check:mirror-pairs`, `audit:uikit`,
+`audit:dashboard-ux`, `audit:server-routes`, `audit:gas-style`, `audit:map-entrypoint`,
+`check:index-shell-graph`, `check:html-orphans`, `check:html-scripts` and `vite build`
+are clean. `audit:parse5-fragile` stays red on one pre-existing hit
+(`src/shell/chrome/RailMounts.mjs:447`, untouched); `audit:window-namespace:gate-repo`
+on the same 9 pre-existing findings. `audit:secrets` cannot run here (`git` is not
+installed in this checkout).
+
+`npm run sync:esm` was run for the two new `panel.map.readOnlyPreview` i18n entries
+(EN + ES) — the `public/js/i18n-dict.mjs` mirror is generated, never hand-edited.

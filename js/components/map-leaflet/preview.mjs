@@ -1,0 +1,400 @@
+/**
+ * preview.mjs — mapLeaflet.js:2055-2375
+ * ========================================
+ *
+ * Seam extracted from the shared map module; see the module body for the
+ * original per-function documentation.
+ *
+ * Include contract:
+ *   - Real ESM, imported by js/components/map-leaflet/index.mjs, which the
+ *     shell's module block imports as '/js/components/map-leaflet/index.mjs'.
+ *   - The classic host (src/components/mapLeaflet.js) runs FIRST and creates
+ *     window.mapLeaflet; this module EXTENDS that object, never replaces it,
+ *     so the public surface stays exactly what it was.
+ *   - Load order matters: the host's inline <script> precedes the module block.
+ *
+ * Extracted verbatim from src/components/mapLeaflet.js (god-file split —
+ * ai-validate MAX_FILE_LENGTH). Bodies are moved unchanged so the split stays
+ * reviewable; only the module wrapper is new.
+ */
+
+import { mapSurface, provide } from './surface.mjs';
+import { activeTileId } from './tile-cache.mjs';
+/* The route polyline is built by the routes seam. This import is load-bearing:
+   the seam stack is bundled by scope-flattening for the test suites, so a bare
+   cross-seam call still resolves there while a real browser ESM module throws
+   `createRoutePolyline is not defined` — which renderMiniRouteMap's catch
+   swallows, yielding a silently blank preview (panes, no tiles, no markers).
+   js/components/map-leaflet/index.tests.js now pins every cross-seam call. */
+import { createRoutePolyline } from './routes.mjs';
+
+/* The classic host owns the surface object; this module only extends it
+   (see surface.mjs for the missing-surface + non-clobber rules). */
+const surface = mapSurface();
+
+/**
+ * PR-A11: Leaflet tooltips/popups render string content as HTML, so external
+ * data and user-supplied names must be escaped before bindTooltip/bindPopup
+ * (AGENTS.md §3.6). The preview host markup interpolates ids, labels and
+ * styles, so it escapes through the shared `RouteUiHelpers.esc` when that
+ * bridge is loaded and falls back to the same five-character escaper the map
+ * core used — the bridge-first pattern `waypointTooltipHtml` already follows.
+ *
+ * Deliberately NOT `import { esc } from '../../route-ui-helpers.mjs'`: that
+ * would make this stack load RouteUiHelpers as a module side effect and break
+ * sandboxes that isolate the bridge. Resolve it at call time instead.
+ */
+function escHtml(value) {
+  var UH = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (UH && typeof UH.esc === 'function') return UH.esc(value);
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CANONICAL MAP PREVIEW
+   ═══════════════════════════════════════════════════════════════════
+   ONE markup + ONE boot + ONE expand for every compact map preview.
+
+   The host id and marker classes ARE the styling contract: MapView.html
+   and MapPanel.css key every inline-chrome rule on
+   `#map-inline-container` plus `.mp-cond-map` / `.map-readonly` (they
+   hide the fullscreen title bar, ✕ and the editing kit inside a
+   preview). A bespoke host id or class matches none of them, and the
+   preview renders the WHOLE fullscreen modal inside a compact box —
+   the failure `#pd-map` and the picker's old `sl-map-leaflet` host
+   each shipped. So no surface hand-writes the div: every preview calls
+   mapPreviewHtml() and mounts through bootMapPreview().
+
+   Surfaces on this contract: MapPanel (condensed), SavedRoutesPanel
+   (route preview), SetLocationPicker (location preview + expand) and
+   SetLocationPanel (place-details read-only thumbnail). A surface that
+   must keep its OWN Leaflet instance (it can be on screen next to the
+   inspector Map panel, and the shared #map-view-modal singleton can
+   only live in one container at a time) uses renderMiniRouteMap()
+   instead — same markup, private map. */
+export var MAP_PREVIEW_HOST_ID = 'map-inline-container';
+export var MAP_PREVIEW_HOST_CLASS = 'mp-cond-map map-readonly';
+var MAP_PREVIEW_CLASS_EXPANDED = 'map-preview-expanded';
+
+/**
+ * Canonical preview host markup.
+ *
+ * opts: {
+ *   ariaLabel?: string   — accessible name (callers pass i18n'd copy)
+ *   id?: string|null     — default MAP_PREVIEW_HOST_ID. Pass null for a
+ *                          PRIVATE preview map so the page never grows a
+ *                          second #map-inline-container for the shared
+ *                          singleton modal to mount into.
+ *   extraClass?: string  — caller-owned layout hooks
+ *   variant?: 'compact' | 'readonly'
+ *                        compact (default) = mp-cond-map map-readonly, the
+ *                        180px pointer-events:none thumbnail;
+ *                        readonly = map-readonly only, the full-size
+ *                        view-only preview that keeps its navigation kit
+ *                        (Saved Routes preview + draw mode)
+ *   style?: string
+ *   hidden?: boolean
+ * }
+ */
+export function mapPreviewHtml(opts) {
+  opts = opts || {};
+  var cls = (opts.variant === 'readonly' ? 'map-readonly' : MAP_PREVIEW_HOST_CLASS)
+    + (opts.extraClass ? ' ' + opts.extraClass : '');
+  var hostId = (opts.id === null || opts.id === '') ? '' : (opts.id || MAP_PREVIEW_HOST_ID);
+  return '<div class="' + cls + '"'
+    + (hostId ? ' id="' + escHtml(hostId) + '"' : '')
+    + ' aria-label="' + escHtml(opts.ariaLabel || 'Read-only map preview') + '"'
+    + (opts.style ? ' style="' + escHtml(opts.style) + '"' : '')
+    + (opts.hidden ? ' hidden' : '')
+    + '></div>';
+}
+
+// One in-flight boot per host. Re-rendering a panel calls bootMapPreview
+// again on every pass; without this the same preview would queue several
+// boots for one container. Cleared on ready/error, so a genuine failure
+// still retries on the next render.
+function _previewBootClear(container) {
+  if (container) container._mapPreviewPending = false;
+}
+
+/**
+ * Boot the shared inline map into a canonical preview host.
+ *
+ * Resolves the host (explicit container → root.querySelector → document
+ * by id) and defers one tick so the caller's slot has attached, then
+ * boots through bootInlineMap, which owns the Leaflet load, the
+ * cold-start fragment retry and the stale-size invalidate.
+ *
+ * A caller-provided container is AUTHORITATIVE: the page legitimately
+ * holds several #map-inline-container hosts, and silently falling back
+ * to another same-id host would strand the singleton modal in a hidden
+ * sibling. When no host resolves, only the id is forwarded so
+ * bootInlineMap's own retry chain can still find it later.
+ *
+ * opts: {
+ *   root?: Element, container?: Element, containerId?: string,
+ *   home? | lat?/lon?/name?,
+ *   skipSingleMarker?: boolean (caller draws its own overlays in onReady)
+ *   cancelCheck?: function, onReady?: function, onState?: function,
+ *   delay?: number (default 50)
+ * }
+ * Returns true when the boot was scheduled. onReady (not the return
+ * value) is the success signal — callers latch there, or rely on the
+ * one-boot-per-host guard instead of latching at all.
+ */
+export function bootMapPreview(opts) {
+  opts = opts || {};
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  var hostId = opts.containerId || MAP_PREVIEW_HOST_ID;
+  var container = opts.container || null;
+  if (!container && opts.root && typeof opts.root.querySelector === 'function') {
+    container = opts.root.querySelector('#' + hostId);
+  }
+  if (!container) container = document.getElementById(hostId);
+  if (container && container._mapPreviewPending) return false;
+  if (container) container._mapPreviewPending = true;
+  var delay = (typeof opts.delay === 'number') ? opts.delay : 50;
+  setTimeout(function () {
+    if (typeof opts.cancelCheck === 'function' && opts.cancelCheck()) {
+      _previewBootClear(container);
+      return;
+    }
+    var bootOpts = {
+      home: opts.home || surface.readHomeLocation(opts),
+      skipSingleMarker: !!opts.skipSingleMarker
+    };
+    if (container) bootOpts.container = container;
+    else bootOpts.containerId = hostId;
+    if (typeof opts.cancelCheck === 'function') bootOpts.cancelCheck = opts.cancelCheck;
+    bootOpts.onState = function (state) {
+      if (state === 'ready' || state === 'error') _previewBootClear(container);
+      if (typeof opts.onState === 'function') { try { opts.onState(state); } catch (_) {} }
+    };
+    bootOpts.onReady = function () {
+      _previewBootClear(container);
+      if (typeof opts.onReady === 'function') { try { opts.onReady(); } catch (_) {} }
+    };
+    var booted = surface.bootInlineMap(bootOpts);
+    if (!booted) _previewBootClear(container);
+  }, delay);
+  return true;
+}
+
+// ── Expand / collapse (preview ⇄ fullscreen) ────────────────────────
+// The preview IS the shared #map-view-modal singleton mounted inline.
+// Expanding moves that SAME modal to <body> and restores its base
+// fullscreen CSS; collapsing hands it back to the preview host. One map,
+// two containers — no second Leaflet boot, and identical behaviour on
+// every preview surface.
+var _previewExpanded = false;
+var _previewExpandState = null;
+var _previewExpandKeydown = null;
+var _previewExpandClick = null;
+
+function _previewInvalidateLater() {
+  setTimeout(function () {
+    var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (mi && typeof mi.invalidateSize === 'function') { try { mi.invalidateSize(); } catch (_) {} }
+  }, 60);
+}
+
+/**
+ * Expand the shared inline preview to the fullscreen modal.
+ * opts: {
+ *   modal?: Element,      — default #map-view-modal
+ *   home?: Element,       — preview host to return to (defaults to the
+ *                           modal's current parent when it is a preview
+ *                           host)
+ *   onCollapse?: function,— caller cleanup (e.g. restoring its own guard)
+ *   focusEl?: Element     — focus target after collapse
+ * }
+ * Returns true when the modal flipped to fullscreen.
+ */
+export function expandMapPreview(opts) {
+  opts = opts || {};
+  if (typeof document === 'undefined') return false;
+  var modal = opts.modal || document.getElementById('map-view-modal');
+  if (!modal) return false;
+  var home = opts.home || null;
+  if (!home) {
+    var prev = modal.parentNode;
+    if (prev && prev.id === MAP_PREVIEW_HOST_ID) home = prev;
+  }
+  document.body.appendChild(modal);
+  surface.resetModalToFullscreen(modal);
+  // Same-container contract as MapView's own close path, so a close that
+  // routes through MapView still returns the modal to this preview.
+  modal._tdInlineHome = home || null;
+  modal.classList.remove('hidden');
+  modal.classList.add(MAP_PREVIEW_CLASS_EXPANDED);
+  _previewExpanded = true;
+  _previewExpandState = { modal: modal, home: home, onCollapse: opts.onCollapse, focusEl: opts.focusEl || null };
+  if (!_previewExpandKeydown) {
+    // Capture-phase so this runs BEFORE MapView's own document keydown
+    // handler; without it both paths would race to hide/re-parent the
+    // modal and the preview would come back empty.
+    _previewExpandKeydown = function (e) {
+      if (_previewExpanded && e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        collapseMapPreview();
+      }
+    };
+    _previewExpandClick = function (e) {
+      if (!_previewExpanded) return;
+      var btn = document.getElementById('map-view-close');
+      if (!btn) return;
+      if (e.target === btn || (btn.contains && btn.contains(e.target))) {
+        e.preventDefault();
+        e.stopPropagation();
+        collapseMapPreview();
+      }
+    };
+    document.addEventListener('keydown', _previewExpandKeydown, true);
+    document.addEventListener('click', _previewExpandClick, true);
+  }
+  var closeBtn = document.getElementById('map-view-close');
+  if (closeBtn && typeof closeBtn.focus === 'function') { try { closeBtn.focus(); } catch (_) {} }
+  _previewInvalidateLater();
+  return true;
+}
+
+/**
+ * Collapse an expanded preview back into its host. No-op when nothing is
+ * expanded, so a caller may call it defensively on unmount.
+ */
+export function collapseMapPreview() {
+  if (!_previewExpanded || typeof document === 'undefined') return false;
+  _previewExpanded = false;
+  if (_previewExpandKeydown) { document.removeEventListener('keydown', _previewExpandKeydown, true); _previewExpandKeydown = null; }
+  if (_previewExpandClick) { document.removeEventListener('click', _previewExpandClick, true); _previewExpandClick = null; }
+  var st = _previewExpandState || {};
+  _previewExpandState = null;
+  var modal = st.modal || document.getElementById('map-view-modal');
+  if (modal) {
+    modal.classList.remove(MAP_PREVIEW_CLASS_EXPANDED);
+    modal._tdInlineHome = null;
+    var home = st.home;
+    if (home && home.isConnected && home.id === MAP_PREVIEW_HOST_ID) {
+      surface.inlineMapModal(modal, home);
+    } else {
+      modal.classList.add('hidden');
+    }
+  }
+  if (typeof st.onCollapse === 'function') { try { st.onCollapse(); } catch (_) {} }
+  var focusTarget = st.focusEl || st.home || null;
+  if (focusTarget && typeof focusTarget.focus === 'function') { try { focusTarget.focus(); } catch (_) {} }
+  _previewInvalidateLater();
+  return true;
+}
+
+// ── Private preview map (own Leaflet instance) ──────────────────────
+/**
+ * Tear down a renderMiniRouteMap instance and hide its host.
+ */
+export function destroyMiniRouteMap(host) {
+  if (!host) return;
+  if (host._tdLeafletMap) { try { host._tdLeafletMap.remove(); } catch (_) {} }
+  host._tdLeafletMap = null;
+  host._tdLeafletPolyline = null;
+  host._tdLeafletMarkers = null;
+  host.hidden = true;
+}
+
+/**
+ * Canonical PRIVATE preview map: a compact, non-interactive Leaflet
+ * instance drawn on the caller's own host. Used by surfaces that must
+ * show a preview while the shared #map-view-modal singleton is held by
+ * another panel (the Trip Designer canvas renders next to the inspector
+ * Map panel). Same base layer, route colour and start/end glyphs as the
+ * shared map, so one route renders one shape everywhere.
+ *
+ * Creates, updates or tears the instance down in place; the host's
+ * `_tdLeafletMap` / `_tdLeafletPolyline` / `_tdLeafletMarkers` slots are
+ * the canonical handles for caller-side teardown.
+ *
+ * opts: { host: Element, points: [{lat,lon}], fitPadding?: [n,n], weight?: number }
+ * Returns true when a live map is showing.
+ */
+export function renderMiniRouteMap(opts) {
+  opts = opts || {};
+  var host = opts.host;
+  if (!host || typeof document === 'undefined') return false;
+  var pts = (opts.points || []).filter(function (p) {
+    return p && typeof p.lat === 'number' && typeof p.lon === 'number'
+      && isFinite(p.lat) && isFinite(p.lon);
+  });
+  if (pts.length < 2) { destroyMiniRouteMap(host); return false; }
+  if (typeof window === 'undefined') return false;
+  if (!window.L) {
+    // Lazy-load Leaflet through the shared loader so a coordinate route
+    // renders tiles even when no map surface has booted yet.
+    surface.ensureLeaflet()
+      .then(function () {
+        if (typeof host.isConnected === 'boolean' && !host.isConnected) return;
+        renderMiniRouteMap(opts);
+      })
+      .catch(function () { /* offline — caller keeps its SVG fallback */ });
+    return false;
+  }
+  var latlngs = pts.map(function (p) { return [p.lat, p.lon]; });
+  var weight = (typeof opts.weight === 'number') ? opts.weight : 3;
+  try {
+    if (!host._tdLeafletMap) {
+      host.hidden = false;
+      var map = window.L.map(host, {
+        zoomControl: false, attributionControl: true, dragging: false,
+        scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
+        keyboard: false, tap: false, touchZoom: false
+      });
+      surface.createBaseLayer(window.L, activeTileId()).addTo(map);
+      var poly = createRoutePolyline(latlngs, { weight: weight });
+      if (!poly) poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: weight, opacity: 0.9 });
+      poly.addTo(map);
+      var startM = window.L.marker(latlngs[0], {
+        icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
+      }).addTo(map);
+      var endM = window.L.marker(latlngs[latlngs.length - 1], {
+        icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
+      }).addTo(map);
+      host._tdLeafletMap = map;
+      host._tdLeafletPolyline = poly;
+      host._tdLeafletMarkers = [startM, endM];
+    } else {
+      host.hidden = false;
+      host._tdLeafletPolyline.setLatLngs(latlngs);
+      host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
+      host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
+    }
+    var pad = Array.isArray(opts.fitPadding) ? opts.fitPadding : [24, 24];
+    host._tdLeafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: pad });
+    return true;
+  } catch (err) {
+    // NEVER silent. A preview that fails here is indistinguishable from one
+    // with nothing to draw, which is how a missing cross-seam import (a bare
+    // `createRoutePolyline` call, ReferenceError on every render) shipped a
+    // permanently blank map nobody could triage. The caller still keeps its
+    // SVG fallback.
+    globalThis._Logger?.warn('[mapLeaflet] private preview map failed to render', (err && err.message) || String(err));
+    return false;
+  }
+}
+
+/* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
+provide({
+  mapPreviewHtml: mapPreviewHtml,
+  bootMapPreview: bootMapPreview,
+  expandMapPreview: expandMapPreview,
+  collapseMapPreview: collapseMapPreview,
+  renderMiniRouteMap: renderMiniRouteMap,
+  destroyMiniRouteMap: destroyMiniRouteMap,
+  // Styling contract constants (the host exposed them as getters; the values
+  // are static strings, so plain properties are the same contract).
+  MAP_PREVIEW_HOST_ID: MAP_PREVIEW_HOST_ID,
+  MAP_PREVIEW_HOST_CLASS: MAP_PREVIEW_HOST_CLASS,
+});

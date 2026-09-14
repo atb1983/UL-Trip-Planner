@@ -84,6 +84,42 @@ function getHomeLocationFlat() {
   return null;
 }
 
+/**
+ * stripGeocoderFallbackName(name) — drop the internal fallback marker the
+ * server stores when reverse-geocoding fails ("(no-server-geocoder) 38.9839,
+ * -3.9305") so the wrapped coordinate pair can be shown on its own.
+ * That token is internal: it must never reach a user-facing label.
+ */
+function stripGeocoderFallbackName(name) {
+  return String(name == null ? '' : name).trim().replace(/^\(no-server-geocoder\)\s*/i, '').trim();
+}
+
+/**
+ * isCoordLikeName(name) — true when a location "name" is really just its
+ * coordinates ("38.9839, -3.9305"), i.e. no friendly place name was ever
+ * resolved. This is the canonical predicate: the topbar location badge
+ * (ChromeMounts), the set-location picker, MapPanel and this store must all
+ * agree on what counts as a coordinate label — otherwise a surface treats a
+ * bare coordinate pair as a place name (the Map widget painted its initial
+ * `3` from "38.9838, …" on the dashboard pin).
+ */
+function isCoordLikeName(name) {
+  var s = stripGeocoderFallbackName(name);
+  if (!s) return false;
+  return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
+}
+
+/**
+ * placeLabel(name) — the location string a surface may show as a place NAME.
+ * Returns '' when there is no real name (empty or a coordinate fallback), so
+ * callers fall back to their own generic copy ("Current location") or glyph
+ * instead of echoing coordinates or a digit as if they named a place.
+ */
+function placeLabel(name) {
+  var s = stripGeocoderFallbackName(name);
+  return isCoordLikeName(s) ? '' : s;
+}
+
 function setHomeLocation(coords, name) {
   if (!coords || typeof coords.lat !== 'number' || typeof coords.lon !== 'number') return;
   try {
@@ -165,6 +201,9 @@ _setupCrossTabSync();
 export const globalLocationStore = {
   getHomeLocation,
   getHomeLocationFlat,
+  stripGeocoderFallbackName,
+  isCoordLikeName,
+  placeLabel,
   setHomeLocation,
   onChange
 };

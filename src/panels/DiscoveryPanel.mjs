@@ -941,7 +941,14 @@
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lat != null ? place.lat.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLatitude', 'Latitude') + '</div></div>' +
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLongitude', 'Longitude') + '</div></div>' +
       '</div>' +
-      // ── Small map preview (internal — mirrors set-location's sl-map-preview) ──
+      // ── Small map preview (internal) — a SINGLE static OSM tile as a CSS
+      //    background-image, deliberately NOT a Leaflet preview: opening a
+      //    place's details boots no map instance, and a tap routes to this
+      //    panel's own "Open on map" action rather than the canonical preview
+      //    contract (mapLeaflet.mapPreviewHtml / bootMapPreview /
+      //    expandMapPreview — see the CANONICAL MAP PREVIEW note in
+      //    mapLeaflet.js). The old "mirrors set-location's sl-map-preview"
+      //    note is gone with that bespoke host. ──
       '<div class="disc-detail-map-preview" id="disc-detail-map-preview" role="button" tabindex="0" aria-label="' + _discT('panel.discovery.openOnMap', 'Open on map') + ': ' + _esc(place.name) + '" style="background-image:url(\'' + _osmTileUrl(place.lat || 0, place.lon || 0, 14) + '\')">' +
         '<div class="disc-detail-map-pin" aria-hidden="true">📍</div>' +
         '<div class="disc-detail-map-overlay">' +

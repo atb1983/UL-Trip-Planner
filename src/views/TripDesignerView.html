@@ -5726,10 +5726,12 @@
     color: var(--td-text-primary);
   }
 
-  /* Trip Map Preview tap-to-open (user request — no ⛶ button): the WHOLE
-     preview map is the expand affordance. refresh sets data-tappable once a
-     route with coordinates is applied; hosts wire click + Enter/Space to
-     the read-only MapPanel drill-in. */
+  /* Trip Map Preview open-in-full-map. TWO affordances, ONE drill-in:
+     the WHOLE preview map stays tappable, and the card's visible ⛶ button
+     (.td-map-expand) makes that discoverable + gives it a focus stop.
+     refresh sets data-tappable once a route with coordinates is applied;
+     hosts wire click + Enter/Space + the button to the read-only MapPanel
+     drill-in. */
   .td-insp-map[data-tappable="true"] {
     cursor: pointer;
   }
@@ -5742,6 +5744,50 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .td-insp-map[data-tappable="true"]:hover { box-shadow: none; }
+  }
+
+  /* The visible expand button (top-right of the preview). Above the tile
+     host (z 1) and the decorative pin (z 5); the coords overlay owns the
+     bottom edge, so the two never collide. The glyph box is 32px on a 190px
+     card, and a pseudo-element grows the hit area to the required 44×44
+     (AGENTS §5.2) without adding visual weight. */
+  .td-map-expand {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 7;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
+    background: rgba(10, 14, 22, 0.72);
+    color: var(--td-text-primary);
+    font-size: 14px;
+    line-height: 1;
+    font-family: inherit;
+    cursor: zoom-in;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  }
+  .td-map-expand::after { content: ''; position: absolute; inset: -6px; }
+  .td-map-expand[hidden] { display: none; }
+  .td-map-expand:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 22%, rgba(10, 14, 22, 0.72));
+    color: #fff;
+    transform: scale(1.06);
+  }
+  .td-map-expand:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-map-expand { transition: none; }
+    .td-map-expand:hover { transform: none; }
   }
 
   .td-insp-head .ic {
@@ -5825,6 +5871,21 @@
     background: #0c1526;
   }
 
+  /* The host is the CANONICAL preview markup (mapLeaflet.mapPreviewHtml), so
+     it carries .mp-cond-map's box (180px, radius, border, pointer-events).
+     This card already owns the box and its private map has no MapView chrome
+     to hide, so neutralise the shared compact box and let
+     .td-canvas-leaflet-host keep its absolute fill. */
+  .td-insp-map .mp-cond-map.td-canvas-leaflet-host {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    border: 0;
+    border-radius: inherit;
+    box-shadow: none;
+  }
+
   @keyframes tdRadarPing {
     0% { width: 20px; height: 20px; opacity: 0.8; }
     100% { width: 180px; height: 180px; opacity: 0; }
@@ -5878,46 +5939,15 @@
     color: #67e8f9;
   }
 
-  /* Right cluster: the coords readout + the calculate / save actions. */
+  /* Right cluster of the overlay: the coordinates readout. The route actions
+     live in the bar BELOW the map (.td-canvas-map-actions) so they never
+     cover the tiles and stay reachable on a narrow card. */
   .map-overlay .mo-actions {
     display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
   }
-  .map-overlay .mo-btn {
-    /* Neutralize the legacy unscoped `button { margin-top:25px; width:100% }`
-       leak from _forms.css — same pattern as the other designer buttons. */
-    margin: 0;
-    width: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 9px;
-    border-radius: 8px;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.2px;
-    cursor: pointer;
-    white-space: nowrap;
-    color: #a5f3fc;
-    /* Token color-mix washes (never hardcoded brand rgba) so the button
-       re-tints with the selected theme, like the rest of the designer. */
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-    transition: filter 0.15s ease, transform 0.15s ease;
-  }
-  /* An explicit display would otherwise beat the UA [hidden] rule. */
-  .map-overlay .mo-btn[hidden] { display: none; }
-  .map-overlay .mo-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
-  .map-overlay .mo-btn:focus-visible { outline: 2px solid var(--td-accent, #06b6d4); outline-offset: 2px; }
-  .map-overlay .mo-btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
-  .map-overlay .mo-btn--save {
-    color: #6ee7b7;
-    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
-    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
-  }
-  @media (prefers-reduced-motion: reduce) { .map-overlay .mo-btn { transition: none; } }
 
   /* Map preview empty-state guidance — shown until an origin is set, then
      tdRefreshCanvasMapPreview hides it. Explains what appears (route line,
@@ -7984,6 +8014,10 @@
   }
 
   .td-route-trigger {
+    /* Neutralize the legacy unscoped `button { margin-top: 25px; width: 100% }`
+       leak from _forms.css — it pushed this trigger 25px below the section
+       heading (same reset the sibling route-bar controls carry). */
+    margin: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -8570,6 +8604,104 @@
     opacity: 0.38;
     cursor: not-allowed;
     box-shadow: none;
+  }
+
+  /* ── Route action bar on the Trip Map Preview card ─────────────── */
+  /* Below the map (user request): the route's own summary — distance ·
+     duration · stops, or "Straight line" for a manual trip's chain — then
+     the actions: calculate, download (/ 💾 Cached when the real SW tile
+     cache already covers the area) and save. */
+  .td-canvas-map-actions[hidden] {
+    display: none;
+  }
+  .td-canvas-map-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 9px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .td-cma-stats {
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #67e8f9;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-cma-btns {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .td-cma-btn {
+    /* Neutralize the legacy unscoped `button { margin-top:25px; width:100% }`
+       leak from _forms.css — same pattern as the other designer buttons. */
+    margin: 0;
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    min-height: 30px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    white-space: nowrap;
+    color: #a5f3fc;
+    /* Token color-mix washes (never hardcoded brand rgba) so the button
+       re-tints with the selected theme, like the rest of the designer. */
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    transition: filter 0.15s ease, transform 0.15s ease;
+  }
+  /* An explicit display would otherwise beat the UA [hidden] rule. */
+  .td-cma-btn[hidden] { display: none; }
+  .td-cma-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .td-cma-btn:focus-visible { outline: 2px solid var(--td-accent, #06b6d4); outline-offset: 2px; }
+  .td-cma-btn[aria-busy="true"],
+  .td-cma-btn:disabled { opacity: 0.6; cursor: progress; }
+  .td-cma-btn--save {
+    color: #6ee7b7;
+    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+  }
+  /* What the offline download costs (shared OfflineMapAction paints it): tile
+     count + approximate size, next to the button it belongs to, so the price
+     is on screen BEFORE the click. Tabular figures keep it from jittering as
+     the route is edited. */
+  .td-cma-est {
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-tertiary, #94a3b8);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .td-cma-est[hidden] { display: none; }
+  /* Cached / partial — the click deletes, so it reads as the "stored" state
+     (same green the Saved Routes badge uses). */
+  .td-cma-btn--cache[data-cache-state] {
+    color: #6ee7b7;
+    background: color-mix(in srgb, var(--td-success, #10b981) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) { .td-cma-btn { transition: none; } }
+  /* Touch: 44px targets and the summary on its own line instead of the two
+     clusters competing for a narrow card. */
+  @media (max-width: 720px), (pointer: coarse) {
+    .td-canvas-map-actions { align-items: flex-start; }
+    .td-cma-stats { width: 100%; white-space: normal; }
+    .td-cma-btn { min-height: 44px; padding: 10px 14px; font-size: 11px; }
   }
 
   /* ── Saved-route mode on the Trip Map Preview card ─────────────── */

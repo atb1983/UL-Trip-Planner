@@ -290,6 +290,9 @@
   function _deleteRoute(id) { var a = _getRouteActions(); if (a) a.remove(id); }
   function _changeRouteActivity(id, value, opts) { var a = _getRouteActions(); return a ? a.setActivity(id, value, opts) : false; }
 
+  // Shared offline-map action (window.OfflineMapAction) bound to the detail
+  // view's Download-map CTA; dropped on unmount.
+  var _detailCacheAction = null;
   var _drawMode = false;      // true when drawing a new route on an inline map
   var _drawWaypoints = [];     // [{ lat, lon, name }] — temporary waypoints being drawn
   var _drawMapInit = false;    // track whether Leaflet was initialized for draw mode
@@ -327,8 +330,12 @@
   }
 
   // ── Offline map cache (offline-map proposal) ──────────────────────────
-  // Persist the cache metadata on the route record (a HINT — the badge and
-  // every state read derive from the real SW cache via isRouteCached, §0.5).
+  // Download / "💾 Cached" is the SHARED OfflineMapAction controller (one
+  // offline-map flow for the whole app); this panel supplies only the route,
+  // the persisted tile window, the download-marker gate and the record
+  // metadata. Persist the cache metadata on the route record (a HINT — the
+  // badge and every state read derive from the real SW cache through the
+  // shared reader, OfflineMapAction.hydrateBadges, §0.5).
   function _persistRouteCacheInfo(id, info) {
     var routes = _loadRoutes();
     for (var i = 0; i < routes.length; i++) {
@@ -343,259 +350,119 @@
     _saveRoutes(routes);
   }
 
-  // Populate every visible [data-cache-route] badge from the real SW tile
-  // cache (💾 cached / ⚠️ partial / hidden missing). Async + idempotent.
+  // Populate every visible [data-cache-route] badge (💾 cached / ⚠️ partial /
+  // hidden missing) through the SHARED coverage reader — the one read path the
+  // trip designer's badges use too, so "cached" means the same thing and the
+  // same route is read once however many lists render it. The detail view's
+  // Download-map CTA is NOT painted here — the shared OfflineMapAction
+  // controller owns it (see _cacheActionForDetail). Async + idempotent.
   function _refreshCacheBadges(slotEl) {
-    if (!slotEl || typeof window === 'undefined' || !window.mapLeaflet
-      || typeof window.mapLeaflet.isRouteCached !== 'function') return;
+    if (!slotEl || typeof window === 'undefined' || !window.OfflineMapAction
+      || typeof window.OfflineMapAction.hydrateBadges !== 'function') return;
+    var byId = {};
     var routes = _loadRoutes();
-    var detailBtn = slotEl.querySelector('#sr-cache-btn');
-    var detailRoute = null;
-    if (detailBtn) {
-      var _did = detailBtn.getAttribute('data-route-id');
-      for (var dr = 0; dr < routes.length; dr++) if (String(routes[dr].id == null ? '' : routes[dr].id) === String(_did == null ? '' : _did)) { detailRoute = routes[dr]; break; }
+    for (var i = 0; i < routes.length; i++) {
+      if (routes[i] && routes[i].id != null) byId[String(routes[i].id)] = routes[i];
     }
-    var badges = slotEl.querySelectorAll('[data-cache-route]');
-    // Update the detail cache button from the SELECTED route's real cache
-    // state (so a reopened panel shows "Cached — click to delete" instead of
-    // always "Download map"). Same tile/zoom opts the download used.
-    //
-    // Only for a route the user ACTUALLY downloaded (persisted `mapCachedAt`
-    // marker). The SW tile cache is shared with ordinary browsing, so coverage
-    // alone reported "partial" for a route nobody warmed (user report: "saved
-    // route says partial offline coverage but I haven't downloaded the map").
-    if (detailRoute && detailRoute.mapCachedAt) {
-      window.mapLeaflet.isRouteCached(detailRoute, {
-        tileId: detailRoute.mapCacheTileId || 'osm',
-        minZoom: detailRoute.mapCacheZoomMin || 12,
-        maxZoom: detailRoute.mapCacheZoomMax || 16
-      }).then(function (state) {
-        if (!detailBtn) return;
-        if (state === 'cached' || state === 'partial') {
-          detailBtn.innerHTML = '💾 ' + (state === 'partial'
-            ? _t('panel.savedRoutes.cachePartialShort', 'Cached (partial)')
-            : _t('panel.savedRoutes.cached', 'Cached'));
-          detailBtn.setAttribute('data-cache-state', state);
-          detailBtn.setAttribute('aria-label', _t('panel.savedRoutes.deleteCacheLabel', 'Delete cached map'));
-          detailBtn.title = _t('panel.savedRoutes.deleteCacheTitle', 'This route\'s map is stored offline — click to delete it');
-          detailBtn.classList.remove('ul-cta--ghost');
-          detailBtn.classList.add('ul-cta--ghost', 'sr-cache-btn--cached');
-        } else {
-          detailBtn.innerHTML = '⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map');
-          detailBtn.removeAttribute('data-cache-state');
-          detailBtn.setAttribute('aria-label', _t('panel.savedRoutes.downloadMap', 'Download map'));
-          detailBtn.title = _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use');
-          detailBtn.classList.remove('sr-cache-btn--cached');
-          // The recorded download is gone from the tile store — forget it so
-          // the state stops claiming an offline copy.
-          _clearRouteCacheInfo(detailRoute.id);
-        }
-      }).catch(function () { /* keep default label */ });
-    }
-    if (!badges.length) return;
-    for (var b = 0; b < badges.length; b++) {
-      (function (badge) {
-        var id = badge.getAttribute('data-cache-route');
-        var route = null;
-        for (var r = 0; r < routes.length; r++) if (String(routes[r].id == null ? '' : routes[r].id) === String(id == null ? '' : id)) { route = routes[r]; break; }
-        if (!route) { badge.hidden = true; return; }
-        // No download marker → this route was never warmed for offline use.
-        // Tiles cached by ordinary map browsing must not masquerade as
-        // coverage for it (user report: premature "Partial offline
-        // coverage").
-        if (!route.mapCachedAt) { badge.hidden = true; return; }
-        // Check against the SAME tile/zoom the download used (persisted on the
-        // route record) — detection must match what was actually warmed. A
-        // non-OSM tile or custom zoom range would otherwise always report
-        // 'missing' on reopen (user report: map not detected after download).
-        window.mapLeaflet.isRouteCached(route, {
+    return window.OfflineMapAction.hydrateBadges({
+      root: slotEl,
+      selector: '[data-cache-route]',
+      attr: 'data-cache-route',
+      baseClass: 'sr-cache-badge',
+      resolveRoute: function (id) { return byId[String(id == null ? '' : id)] || null; },
+      // Check against the SAME tile/zoom the download used (persisted on the
+      // route record) — detection must match what was actually warmed. A
+      // non-OSM tile or custom zoom range would otherwise always report
+      // 'missing' on reopen (user report: map not detected after download).
+      optsFor: function (route) {
+        return {
           tileId: (route && route.mapCacheTileId) || 'osm',
           minZoom: (route && route.mapCacheZoomMin) || 12,
           maxZoom: (route && route.mapCacheZoomMax) || 16
-        }).then(function (state) {
-          if (state === 'cached') {
-            badge.hidden = false;
-            badge.textContent = '💾';
-            badge.className = 'sr-cache-badge cached';
-            badge.title = _t('panel.savedRoutes.cacheAvailable', 'Available offline');
-          } else if (state === 'partial') {
-            badge.hidden = false;
-            badge.textContent = '⚠️';
-            badge.className = 'sr-cache-badge partial';
-            badge.title = _t('panel.savedRoutes.cachePartial', 'Partial offline coverage');
-          } else {
-            badge.hidden = true;
-          }
-        }).catch(function () { badge.hidden = true; });
-      })(badges[b]);
-    }
-  }
-
-  // Download a route's map area for offline use — <img> preload warming
-  // through the SW (offline-map §0.3 fix). Reports progress on the button
-  // and persists the cache hint on completion.
-  function _downloadRouteMap(id, btn, slotEl) {
-    var route = _findRoute(id);
-    if (!route) return;
-    if (!window.mapLeaflet || typeof window.mapLeaflet.warmRouteTiles !== 'function') {
-      _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
-      return;
-    }      var tileId = (route && route.mapCacheTileId) || 'osm';
-    var zoomMin = (route && route.mapCacheZoomMin) || 12;
-    var zoomMax = (route && route.mapCacheZoomMax) || 16;
-    btn.disabled = true;      btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…') + ' <span class="sr-cache-progress" aria-hidden="true"></span>';
-    var warmPromise;
-    try {
-      warmPromise = window.mapLeaflet.warmRouteTiles(route, {
-      tileId: tileId, minZoom: zoomMin, maxZoom: zoomMax,
-      maxTiles: 2000,
-      // Two phases: fetching the tiles, then verifying what really landed in
-      // the SW cache. The verification pass over a warmed bbox is slow, so it
-      // gets its own label instead of leaving "Caching… n/N" frozen on screen
-      // (user report).
-      onProgress: function (done, total, phase) {
-        btn.innerHTML = phase === 'verifying'
-          ? '🔎 ' + _t('panel.savedRoutes.verifying', 'Verifying…') + ' ' + done + '/' + total
-          : '⏳ ' + _t('panel.savedRoutes.caching', 'Caching…') + ' ' + done + '/' + total;
+        };
       },
-      onComplete: function (loaded, failed, result) {
-        var attempted = result && typeof result.attempted === 'number' ? result.attempted : loaded + failed;
-        var cacheUnavailable = result && result.cacheUnavailable;
-        var cacheCoverage = result && typeof result.coverage === 'number' ? result.coverage : null;
-        var cacheCapped = !!(result && result.capped);
-        // After warming, never claim success unless the tiles REALLY landed in
-        // the SW tile cache. `loaded` counts network <img> fetches — if the
-        // service worker wasn't controlling the page, nothing was stored, and
-        // the button must say "Download" after a restart (it would be lying
-        // otherwise). warmTilesForBbox re-verifies the real cache and reports
-        // `verified`/`verifiedAll`; here we surface that truth (§ review).
-        var verified = result && typeof result.verified === 'number' ? result.verified : null;
-        var verifiedAll = !!(result && result.verifiedAll);
-        // Deadline hit (stalled tiles or no usable service worker): the warm
-        // always settles now, so surface it as a real error + Retry instead of
-        // leaving the button on “Caching…” forever (user report).
-        if (result && result.timedOut) {
-          btn.disabled = false;
-          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-          _toast(_t('panel.savedRoutes.cacheTimeout', 'Map download timed out — try again'), 'error');
-          _refreshCacheBadges(slotEl);
-          return;
-        }
-        if (cacheUnavailable) {
-          btn.disabled = false;
-          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-          _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
-          return;
-        }
-        if (attempted === 0 && loaded === 0 && failed === 0) {
-          btn.disabled = false;
-          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-          _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'warn');
-          return;
-        }
-        if (failed > 0 && loaded === 0) {
-
-          btn.disabled = false;
-          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-          _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-        } else if (verified === 0 || (verified != null && !verifiedAll && cacheCoverage === 0)) {
-          // Tiles fetched over the network but NOT persisted to the real SW
-          // cache (e.g. the service worker wasn't ready/controlling yet).
-          // Don't lie with “Cached” — surface a retry instead, so the user
-          // knows the download didn't take.
-          btn.disabled = false;
-          btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-          _toast(_t('panel.savedRoutes.cacheRetryWaiting', 'Service worker not ready — try again in a moment'), 'warn');
-        } else {
-          // Re-enable on SUCCESS too — every error path resets it, so without
-          // this the button stays disabled after a successful download (the
-          // user request: it must flip to a clickable "Cached" / delete state,
-          // never a dead disabled "Download map"). Only claim success when
-          // warmTilesForBbox verified the tiles are REALLY in the cache.
-          btn.disabled = false;
-          _persistRouteCacheInfo(id, { tileId: tileId, zoomMin: zoomMin, zoomMax: zoomMax, at: Date.now() });
-          btn.innerHTML = '✓ ' + _t('panel.savedRoutes.cached', 'Cached') + (cacheCoverage != null ? ' ' + cacheCoverage + '%' : '');
-          _toast(cacheCapped
-            ? _t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
-            : _t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), cacheCapped ? 'warn' : 'success');
-        }
-        _refreshCacheBadges(slotEl);
-      },
-      onError: function () {
-        btn.disabled = false;
-        btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-        _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
+      // No download marker → this route was never warmed for offline use.
+      // Tiles cached by ordinary map browsing must not masquerade as coverage
+      // for it (user report: premature "Partial offline coverage").
+      hasDownloadMarker: function (route) { return !!(route && route.mapCachedAt); },
+      t: _t,
+      keys: {
+        available: 'panel.savedRoutes.cacheAvailable',
+        partial: 'panel.savedRoutes.cachePartial'
       }
-      });
-    } catch (_) {
-      btn.disabled = false;
-      btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-      _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-      return;
-    }
-    // warmRouteTiles reports asynchronous failures through its rejected
-    // promise. Handle them explicitly; otherwise the button remains stuck on
-    // “Caching…” and browsers may log an unhandled rejection.
-    if (warmPromise && typeof warmPromise.catch === 'function') {
-      warmPromise.catch(function () {
-        btn.disabled = false;
-        btn.innerHTML = '↻ ' + _t('panel.savedRoutes.cacheRetry', 'Retry');
-        _toast(_t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-      });
-    }
+    });
   }
 
-  // Delete a route's cached map area from the REAL SW tile cache (user
-  // request: once a route is cached, allow removing that cache). Removes the
-  // persisted hint too, so the badge + button truthfully return to
-  // "Download map".
-  function _deleteRouteCache(id, btn, slotEl) {
-    var route = _findRoute(id);
-    if (!route) return;
-    if (!window.mapLeaflet || typeof window.mapLeaflet.clearRouteCache !== 'function') {
-      _toast(_t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
-      return;
-    }      var tileId = (route && route.mapCacheTileId) || 'osm';
-    var zoomMin = (route && route.mapCacheZoomMin) || 12;
-    var zoomMax = (route && route.mapCacheZoomMax) || 16;
-    var doDelete = function () {
-      btn.disabled = true;
-      btn.innerHTML = '⏳ ' + _t('panel.savedRoutes.deletingCache', 'Deleting…');
-      window.mapLeaflet.clearRouteCache(route, {
-        tileId: tileId, minZoom: zoomMin, maxZoom: zoomMax
-      }).then(function (res) {
-        btn.disabled = false;
-        if (res && res.deleted > 0) {
-          _clearRouteCacheInfo(id);
-          btn.removeAttribute('data-cache-state');
-          btn.innerHTML = '⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map');
-          btn.title = _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use');
-          _toast('🗑️ ' + _t('panel.savedRoutes.cacheDeleted', 'Cached map deleted'), 'success');
-        } else {
-          btn.innerHTML = '💾 ' + _t('panel.savedRoutes.cached', 'Cached');
-          _toast(_t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), 'warn');
+  // The detail view's Download-map CTA — the SHARED offline-map flow
+  // (window.OfflineMapAction): warm the route's bbox into the real SW tile
+  // cache, read that cache back, and toggle "Download map" ⇄ "💾 Cached"
+  // (click → delete behind the shared confirmation). One controller per
+  // mount; attach() rebinds when the detail view re-renders its button.
+  function _cacheActionForDetail(slotEl) {
+    if (typeof window === 'undefined' || !window.OfflineMapAction
+      || typeof window.OfflineMapAction.attach !== 'function') return null;
+    if (_detailCacheAction) return _detailCacheAction;
+    _detailCacheAction = window.OfflineMapAction.attach({
+      getButton: function () { return slotEl.querySelector('#sr-cache-btn'); },
+      label: '[data-cache-label]',
+      progress: '[data-cache-progress]',
+      hint: '[data-cache-hint]',
+      activeClass: 'sr-cache-btn--cached',
+      getTarget: function () {
+        var btn = slotEl.querySelector('#sr-cache-btn');
+        var id = btn && btn.getAttribute('data-route-id');
+        return id ? _findRoute(id) : null;
+      },
+      // Check against the SAME tile/zoom the download used (persisted on the
+      // route record) — detection must match what was actually warmed. A
+      // non-OSM tile or custom zoom range would otherwise always report
+      // 'missing' on reopen (user report: map not detected after download).
+      optsFor: function (route) {
+        return {
+          tileId: (route && route.mapCacheTileId) || 'osm',
+          minZoom: (route && route.mapCacheZoomMin) || 12,
+          maxZoom: (route && route.mapCacheZoomMax) || 16,
+          maxTiles: 2000
+        };
+      },
+      // The SW tile cache is shared with ordinary browsing, so coverage alone
+      // reported "Partial offline coverage" for a route nobody warmed (user
+      // report). Only a route the user ACTUALLY downloaded (persisted
+      // `mapCachedAt` marker) may claim an offline copy.
+      hasDownloadMarker: function (route) { return !!(route && route.mapCachedAt); },
+      // Keep the CTA visible without the cache seam (its click explains the
+      // device can't do offline maps) instead of yanking it from the actions.
+      hideWhenUnavailable: false,
+      onSettled: function (route, outcome) {
+        // Only a download that REALLY stored tiles records the marker, so the
+        // badge/CTA can never claim an offline copy the tile store lacks.
+        if (outcome && outcome.kind === 'download' && outcome.ok && route && outcome.opts) {
+          _persistRouteCacheInfo(route.id, {
+            tileId: outcome.opts.tileId,
+            zoomMin: outcome.opts.minZoom,
+            zoomMax: outcome.opts.maxZoom,
+            at: Date.now()
+          });
         }
         _refreshCacheBadges(slotEl);
-      }).catch(function () {
-        btn.disabled = false;
-        btn.innerHTML = '💾 ' + _t('panel.savedRoutes.cached', 'Cached');
-        _toast(_t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), 'warn');
-        _refreshCacheBadges(slotEl);
-      });
-    };
-    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-      window.globalShowConfirmDialogV2({
-        title: _t('panel.savedRoutes.deleteCacheTitle', 'Delete cached map'),
-        message: _t('panel.savedRoutes.deleteCacheMsg', 'Remove this route\'s offline map? You will need an internet connection to download it again.'),
-        confirmLabel: _t('panel.savedRoutes.deleteCache', 'Delete cache'),
-        cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
-        iconHtml: '🗑️',
-        type: 'danger',
-        onConfirm: doDelete
-      });
-    } else {
-      doDelete();
-    }
+      },
+      onStateChange: function (route, state) {
+        // The recorded download is gone from the tile store — forget it so the
+        // state stops claiming an offline copy.
+        if (route && route.mapCachedAt && state === 'missing') _clearRouteCacheInfo(route.id);
+      },
+      t: _t,
+      toast: _toast
+    });
+    return _detailCacheAction;
+  }
+
+  // Detail cache state: the shared CTA first (it owns the button label/title),
+  // then the list badges. Idempotent — safe to call after every render.
+  function _refreshCacheState(slotEl) {
+    var action = _cacheActionForDetail(slotEl);
+    if (action) action.refresh();
+    _refreshCacheBadges(slotEl);
   }
 
   // Remove the persisted cache hint from the route record (the real SW cache
@@ -937,6 +804,21 @@
     return coords.length >= 2;
   }
 
+  /** The shared inline-map host (mapLeaflet.mapPreviewHtml, 'readonly'
+   *  variant). Both the route preview and draw mode render this exact markup;
+   *  the host id + `map-readonly` marker ARE the contract MapView.html /
+   *  MapPanel.css key their inline rules on, so the panel never hand-writes
+   *  the div. Returns '' when the shared map module is absent. */
+  function _srPreviewHostHtml() {
+    var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
+    return ml.mapPreviewHtml({
+      variant: 'readonly',
+      ariaLabel: _t('panel.savedRoutes.mapPreview', 'Route map preview'),
+      extraClass: 'pp-fill'
+    });
+  }
+
   // ── Route map preview — real Leaflet map (initialized by _wirePreviewMap) ──
   function _buildRouteMap(route) {
     var wps = route && route.waypoints ? route.waypoints : [];
@@ -955,7 +837,7 @@
     // (Draw mode's container intentionally has NO such class — it must stay
     // interactive so the user can place waypoints by clicking.)
     return '<div class="sr-map">' +
-      '<div id="map-inline-container" class="map-readonly pp-fill" ></div>' +
+      _srPreviewHostHtml() +
       // Map tools: locate-me (center on the user's device location) +
       // zoom-to-waypoints (re-fit the route bounds after panning/zooming).
       '<div class="sr-map-tools">' +
@@ -1039,7 +921,7 @@
       '<span class="gain">+' + Math.round(route.ascent || 0) + 'm gain</span>' +
       '</span></button>' +
       '<div class="sr-elev-chart" id="' + chartId + '">' +
-      '<svg viewBox="0 0 ' + VB.W + ' ' + VB.H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile">' +
+      '<svg viewBox="0 0 ' + VB.W + ' ' + VB.H + '" style="width:100%;height:100%;overflow:visible;" aria-label="' + _esc(_t('panel.savedRoutes.elevation', 'Elevation Profile')) + '">' +
       '<defs><linearGradient id="' + lineId + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>' +
       '<linearGradient id="' + areaId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.02"/></linearGradient></defs>' +
       '<line x1="' + VB.padX + '" y1="' + VB.padY + '" x2="' + (VB.W - VB.padX) + '" y2="' + VB.padY + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
@@ -1125,7 +1007,16 @@
       '<div class="sr-detail-actions">' +
       '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</button>' +
+      // Offline-map CTA. The label + warming spinner are the SHARED
+      // OfflineMapAction controller's paint targets (see _cacheActionForDetail):
+      // it owns the wording, so the button only ships the hooks.
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" aria-label="' + _t('panel.savedRoutes.downloadMap', 'Download map') + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">'
+      + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
+      + '<span class="sr-cache-progress" data-cache-progress aria-hidden="true" hidden></span>'
+      // The area's cost (shared controller paints [data-cache-hint]) — a
+      // sub-line, so the CTA doesn't widen the actions row (see the panel CSS).
+      + '<span data-cache-hint hidden></span>'
+      + '</button>' +
       '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
       '</div>' +
@@ -1151,7 +1042,7 @@
   function _buildDrawMode() {
     var n = _drawWaypoints.length;
     return '<div class="sr-draw-map" id="sr-draw-map">' +
-      '<div id="map-inline-container" class="map-readonly pp-fill"></div>' +
+      _srPreviewHostHtml() +
       '<div class="sr-draw-toolbar">' +
       '<span class="sr-draw-hint">🌍 ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
       '<span class="sr-draw-hint pp-flex" ></span>' +
@@ -1321,7 +1212,7 @@
 
     // Sidebar
     html += '<div class="sr-sidebar' + sidebarCls + '" id="sr-sidebar">' +
-      '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
+      '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" aria-label="' + _esc(_t('panel.savedRoutes.sidebarToggle', 'Toggle sidebar')) + '" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
       '<div class="sr-sidebar-content" id="sr-sidebar-content">' +
       '<div class="sr-search-bar">' +
       '<div class="sr-search-wrap">' +
@@ -1491,8 +1382,9 @@
         if (cbtn) cbtn.addEventListener('click', function () { _enterDrawMode(); });
       }
     }
-    // Re-check any offline-cache badges that now exist in the refreshed list.
-    _refreshCacheBadges(slotEl);
+    // Re-check the detail CTA + any offline-cache badges that now exist in
+    // the refreshed list.
+    _refreshCacheState(slotEl);
   }
 
   function bindEvents(slotEl) {
@@ -1832,21 +1724,11 @@
     }
 
     // ── Download map for offline use (offline-map proposal) ──
-    var cacheBtn = slotEl.querySelector('#sr-cache-btn');
-    if (cacheBtn) {
-      cacheBtn.addEventListener('click', function () {
-        var _rid = this.getAttribute('data-route-id');
-        if (this.getAttribute('data-cache-state')) {
-          _deleteRouteCache(_rid, this, slotEl);
-        } else {
-          _downloadRouteMap(_rid, this, slotEl);
-        }
-      });
-    }
-    // Reflect REAL cache truth on every visible route badge + the detail
-    // cache button (offline-map §0.5) — async, runs after render so the
-    // course items exist.
-    _refreshCacheBadges(slotEl);
+    // The shared controller binds the detail CTA itself (its own click
+    // listener + toggle), so there is no per-panel wiring here.
+    // Reflect REAL cache truth on the detail CTA + every visible route badge
+    // (offline-map §0.5) — async, runs after render so the list items exist.
+    _refreshCacheState(slotEl);
 
     // ── Plan Trip button ──
     var planBtn = slotEl.querySelector('#sr-plan-btn');
@@ -2549,6 +2431,9 @@
   }
 
   function unmount() {
+    // Drop the shared cache action bound to the torn-down detail CTA; a
+    // reopened panel rebinds to its own button.
+    _detailCacheAction = null;
     // Reset inline flex styles on the sheet body
     if (_slotEl && _slotEl.style) {
       _slotEl.style.display = '';
