@@ -275,6 +275,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'setup.card.gear.action': 'Open Gear Closet',
     'setup.card.later': 'Do this later',
     'setup.card.dismiss': 'Dismiss setup reminders',
+    'setup.banner.dismiss.location': 'Dismiss location reminder',
+    'setup.banner.dismiss.apikey': 'Dismiss API key reminder',
     // Wizard step 2 (user request 2026-08): generate starter gear. The old
     // import/gear-closet steps (sample CSV + Pack Wizard + empty closet) are
     // gone — the welcome dialog now GENERATES a sample Gear Closet from the
@@ -5316,6 +5318,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'setup.card.gear.action': 'Abrir Armario de equipo',
     'setup.card.later': 'Hacerlo más tarde',
     'setup.card.dismiss': 'Descartar recordatorios de configuración',
+    'setup.banner.dismiss.location': 'Descartar recordatorio de ubicación',
+    'setup.banner.dismiss.apikey': 'Descartar recordatorio de clave API',
     'onboarding.welcome.generating.title': 'Creando tu Equipo Inicial',
     'onboarding.welcome.generating.initial': 'Generando equipo de muestra\u2026',
     'onboarding.welcome.generating.failed': 'No se pudo crear el equipo de muestra. Puedes añadir artículos cuando quieras desde Configuración \u2192 Armario de Equipo.',
