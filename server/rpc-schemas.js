@@ -166,6 +166,7 @@ const toggleMultipleItemsPacked = z.union([
 
 // Mission state + user
 const getUserProfileStats = z.tuple([]);
+const syncRecentLocations = z.tuple([z.array(z.object({ name: z.string(), lat: z.number().nullable(), lon: z.number().nullable() }).passthrough()).max(20)]);
 const setMissionLockState = z.tuple([z.boolean()]);
 const getLastMissionState = z.tuple([]);
 
@@ -339,6 +340,7 @@ const fetchNearbyLocations = z.tuple([
 const rpcSchemas = {
   // ── user ───────────────────────────────────────────────────────────
   getUserProfileStats,
+  syncRecentLocations,
 
   // ── saved locations ────────────────────────────────────────────────
   getFavoritePlaces,
