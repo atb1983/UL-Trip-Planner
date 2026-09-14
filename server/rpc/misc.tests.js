@@ -17,7 +17,20 @@ async function run() {
     getPluginTiers: () => [{ id: 'overview', tier: 'basic' }],
   };
   const ctx = () => context;
-  const miscHandler = createMiscHandler({ getContext: ctx });
+
+  // Mock DB for getLastMissionState tests
+  const mockMissionStates = {};
+  const mockDb = {
+    collection(name) {
+      return {
+        async findOne(query) {
+          if (name === 'mission_states') return mockMissionStates[query.userId] || null;
+          return null;
+        },
+      };
+    },
+  };
+  const miscHandler = createMiscHandler({ getContext: ctx, getDb: () => mockDb });
 
   assert.ok(MISC_METHODS.has('getGearData'));
   assert.ok(MISC_METHODS.has('getLastMissionState'));
@@ -34,7 +47,15 @@ async function run() {
   assert.deepEqual(invalid, { error: 'Please enter a destination to fetch the forecast.' });
 
   // No-ops
+  // getLastMissionState — returns default when no state persisted
   assert.deepEqual(await miscHandler.execute('getLastMissionState', [], 'user-a'),
+    { params: { weatherMode: 'live' }, result: { weather: null, briefing: null } });
+  // getLastMissionState — returns persisted state when available
+  mockMissionStates['user-b'] = { state: { params: { weatherMode: 'mock' }, result: { weather: { temp: 20 }, briefing: 'sunny' } } };
+  assert.deepEqual(await miscHandler.execute('getLastMissionState', [], 'user-b'),
+    { params: { weatherMode: 'mock' }, result: { weather: { temp: 20 }, briefing: 'sunny' } });
+  // getLastMissionState — unauthenticated returns default
+  assert.deepEqual(await miscHandler.execute('getLastMissionState', [], ''),
     { params: { weatherMode: 'live' }, result: { weather: null, briefing: null } });
   assert.deepEqual(await miscHandler.execute('setMissionLockState', [true], 'user-a'),
     { success: true, persisted: false, lockState: true, note: 'Phase 34 no-op stub (no canonical per-user mission-lock state yet)' });
@@ -54,6 +75,9 @@ async function run() {
   // getPluginTiers without context fn → []
   const bareHandler = createMiscHandler({ getContext: () => ({}) });
   assert.deepEqual(await bareHandler.execute('getPluginTiers', [], 'user-a'), []);
+  // getLastMissionState without getDb → default
+  assert.deepEqual(await bareHandler.execute('getLastMissionState', [], 'user-a'),
+    { params: { weatherMode: 'live' }, result: { weather: null, briefing: null } });
 
   await assert.rejects(() => miscHandler.execute('nope', [], 'user-a'), /Unsupported misc RPC method/);
   assert.throws(() => createMiscHandler({}), /requires getContext/);

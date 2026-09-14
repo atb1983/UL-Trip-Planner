@@ -206,7 +206,7 @@ const userHandler = createUserHandler({
   getFavoritesRepo: () => context.FavoritePlacesRepositoryInstance,
   getGearRepo: () => context.GearRepositoryInstance,
 });
-const miscHandler = createMiscHandler({ getContext: () => context });
+const miscHandler = createMiscHandler({ getContext: () => context, getDb: () => db });
 
 const crewHandler = createCrewHandler({ getDb: () => db });
 const favouritesHandler = createFavouritesHandler({
@@ -1756,14 +1756,9 @@ try {
     //    .mjs which fall through to defaults when state.result?.weather
     //    is null).
     //
-    //  TODO Phase 7: the /api/rpc dispatcher should rebind
-    //  `context.getLastMissionState` per request to read from
-    //  `req.session.lastMission` (or a per-user Mongo collection).
-    //  Hook point: server.js ~line 1430, just before
-    //  `const result = await context[method](...validArgs)`.
-    //  Today every user gets the same default, so the "resume last
-    //  mission" UX is degraded for returning visitors — they always
-    //  see the fresh-visitor branch.
+    // Phase 7: getLastMissionState now reads from mission_states collection
+    // via the misc RPC handler (misc.js). This legacy VM-context bridge stub
+    // is retained as a fallback but the RPC path is the canonical read.
     if (typeof context.getLastMissionState !== 'function') {
       const getLastMissionState = () => ({
         params: { weatherMode: 'live' },

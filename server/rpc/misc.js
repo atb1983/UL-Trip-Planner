@@ -33,7 +33,7 @@ const MISC_METHODS = new Set([
   'getPluginTiers',
 ]);
 
-function createMiscHandler({ getContext, logger = console }) {
+function createMiscHandler({ getContext, getDb, logger = console }) {
   if (typeof getContext !== 'function') {
     throw new Error('createMiscHandler requires getContext().');
   }
@@ -103,6 +103,21 @@ function createMiscHandler({ getContext, logger = console }) {
         return getGearData(args[0]);
       }
       if (method === 'getLastMissionState') {
+        if (!_userId) {
+          return { params: { weatherMode: 'live' }, result: { weather: null, briefing: null } };
+        }
+        try {
+          const db = getDb && getDb();
+          if (!db) {
+            return { params: { weatherMode: 'live' }, result: { weather: null, briefing: null } };
+          }
+          const doc = await db.collection('mission_states').findOne({ userId: _userId });
+          if (doc && doc.state && typeof doc.state === 'object') {
+            return doc.state;
+          }
+        } catch (e) {
+          logger.warn('[misc] getLastMissionState read failed:', (e && e.message) || String(e));
+        }
         return { params: { weatherMode: 'live' }, result: { weather: null, briefing: null } };
       }
       if (method === 'setMissionLockState') {
