@@ -76,6 +76,43 @@ for (const { name, css } of partials) {
 assert(marginLeaks.length === 0,
   `unscoped form-control margins (a legacy leak): ${marginLeaks.join(' | ')}`);
 
+// ── 1b. No unscoped form-control element rule may set width, padding,
+//        font-size, or color defaults — the same cascade-leak class as
+//        margins. A single `button { width: 100% }` or `select { color: #fff }`
+//        in a partial silently becomes the app-wide default.
+const CASCADE_PROPS = [
+  { prop: 'width',        re: /(?:^|;)\s*width\s*:\s*([^;]+)/g,              label: 'width' },
+  { prop: 'padding',      re: /(?:^|;)\s*padding(?:-(?:top|right|bottom|left))?\s*:\s*([^;]+)/g, label: 'padding' },
+  { prop: 'font-size',    re: /(?:^|;)\s*font-size\s*:\s*([^;]+)/g,         label: 'font-size' },
+  { prop: 'color',        re: /(?:^|;)\s*color\s*:\s*([^;]+)/g,             label: 'color' },
+];
+const cascadeLeaks = [];
+for (const { name, css } of partials) {
+  for (const r of rules(css)) {
+    if (!ELEMENT_ONLY.test(r.sel)) continue;
+    for (const { re, label } of CASCADE_PROPS) {
+      const localRe = new RegExp(re.source, re.flags);
+      for (const m of r.body.matchAll(localRe)) {
+        const value = m[1].trim().replace(/!important/gi, '').trim();
+        // width: auto is benign; padding: 0 is the reset; font-size/colour
+        // are never zero-safe — any declaration on a bare element leaks.
+        if (label === 'width' && /^(auto|100%)$/.test(value)) {
+          cascadeLeaks.push(`${name}: ${r.sel} { ${label}: ${value} }`);
+        } else if (label === 'padding' && /^(0|0px|0\s+0|0px\s+0px|0\s+0\s+0|0px\s+0px\s+0px|0\s+0\s+0\s+0|0px\s+0px\s+0px\s+0px)$/.test(value)) {
+          // padding: 0 is benign — the preamble reset owns it
+        } else if (label !== 'width' && label !== 'padding') {
+          // font-size and color: ANY declaration on a bare element leaks
+          cascadeLeaks.push(`${name}: ${r.sel} { ${label}: ${value} }`);
+        } else if (label === 'padding') {
+          cascadeLeaks.push(`${name}: ${r.sel} { ${label}: ${value} }`);
+        }
+      }
+    }
+  }
+}
+assert(cascadeLeaks.length === 0,
+  `unscoped form-control cascade leaks (width/padding/font-size/color): ${cascadeLeaks.join(' | ')}`);
+
 // ── 2. _forms.css is scoped to the retired setup screen ──
 const forms = partials.find((p) => p.name === '_forms.css');
 assert(!!forms, '_forms.css exists');

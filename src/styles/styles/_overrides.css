@@ -69,7 +69,9 @@
   display: none !important;
 }
 
-select {
+/* Scoped to #setup-view — retired setup screen legacy. Unscoped, this
+   leaked width:100% + padding + font-size + color onto every <select> app-wide. */
+#setup-view select {
   /* 1. Reset & Custom Arrow (Keep your previous logic) */
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -99,13 +101,13 @@ select {
   cursor: pointer;
 }
 
-select:focus, select:hover {
+#setup-view select:focus, #setup-view select:hover {
   background-color: rgba(255, 255, 255, 0.12);
   border-color: var(--accent);
 }
 
 /* 4. FIX FOR FOLDERS/OPTIONS COLOR */
-select option {
+#setup-view select option {
   background-color: #1e1e1e; /* Dark background for the dropdown menu */
   color: white;
 }
