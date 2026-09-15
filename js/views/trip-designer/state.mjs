@@ -124,7 +124,14 @@ globalThis.WHERE_TEMPLATE = `
       <div class="td-route-bar" id="td-route-bar">
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
           <span class="td-route-ico" aria-hidden="true">🗺️</span>
-          <span data-i18n="designer.where.loadRoute">Load a route…</span>
+          <!-- Two labels, one visible: the full call-to-action while the chain
+               is still empty, and a quiet link once the user has committed a
+               starting point (tdRefreshRouteBarMode sets .td-route-bar--manual)
+               so the library entry point stops competing with the manual form
+               the user is filling in. Both carry data-i18n, so a language
+               switch translates the hidden one too. -->
+          <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Load a route…</span>
+          <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">or load a saved route</span>
           <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">fills start · stops · end</span>
           <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </button>
@@ -158,7 +165,15 @@ globalThis.WHERE_TEMPLATE = `
                  tagged in the Map panel reads the same here. Filled by
                  tdRefreshRouteDetailsCard. -->
             <span class="td-route-stat" id="td-route-detail-waypoints"></span>
+            <!-- Estimates marker (user request): a '≈' chip that appears only
+                 while the route has NO calculated line, so the numbers beside
+                 it can't be mistaken for a routed measurement. Filled by
+                 tdRefreshRouteDetailsCard from the shared
+                 RouteUiHelpers.routeStatsAreEstimated rule. -->
+            <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" hidden></span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
+            <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
+            <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
           </div>
         </div>
       </div>
@@ -214,6 +229,13 @@ globalThis.WHERE_TEMPLATE = `
         <span class="td-add-stop-ico" aria-hidden="true">＋</span>
         <span data-i18n="designer.where.addStop">Add stop</span>
       </button>
+      <!-- Stop-cap hint (v13): discoverable BEFORE the limit is hit. Hidden
+           until the route reaches the soft cap, then it names the rule (and
+           at the ceiling the reason the button is disabled). role="status" so
+           a screen reader hears the change without a focus move. Filled by
+           tdRefreshAddStopCap — never by static copy, so the count and the
+           message can't disagree. -->
+      <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
 
       <!-- Straight-line route distance between the selected points
            (user request): shown once ≥2 locations carry coordinates.
@@ -223,6 +245,25 @@ globalThis.WHERE_TEMPLATE = `
         <span class="td-route-dist-ico" aria-hidden="true">📏</span>
         <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
         <span class="td-route-dist-legs" data-bind="td-route-dist-legs" aria-hidden="true"></span>
+      </div>
+
+      <!-- Route actions — the route LIFECYCLE lives with the chain that feeds
+           it (user request): the same two actions the map card used to own
+           alone (Calculate → routed geometry, applied inline; Save to Routes →
+           the explicit library write) now sit under the straight-line strip, so
+           "describe the route → calculate it → keep it" is one continuous flow
+           instead of a scroll down to a different card. The map card keeps the
+           map's own concerns (⛶ expand, Download map, the summary line).
+           Visibility is NOT re-derived here: TripMapPreviewCard.actionState()
+           is the single owner and tdRefreshRouteActions mirrors it, so the two
+           surfaces can never disagree about when an action is available. -->
+      <div class="td-route-actions" id="td-route-actions" hidden>
+        <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" hidden>
+          <span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span>
+        </button>
+        <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
+          <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
+        </button>
       </div>
 
       </div><!-- /td-route-chain -->
@@ -311,7 +352,7 @@ globalThis.WHO_TEMPLATE = `
 </section>
 `;
 globalThis.WHEN_TEMPLATE = `
-  <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
+  <section class="td-form-section collapsed" role="region" aria-labelledby="td-when-title" id="td-sec-when">
     <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
       <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>

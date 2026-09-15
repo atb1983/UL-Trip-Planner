@@ -54,6 +54,10 @@ const EXPECTED = {
   mapPreviewHtml: 'function', bootMapPreview: 'function', expandMapPreview: 'function',
   collapseMapPreview: 'function', renderMiniRouteMap: 'function', destroyMiniRouteMap: 'function',
   MAP_PREVIEW_HOST_ID: 'string', MAP_PREVIEW_HOST_CLASS: 'string',
+  // Canonical LOCATION pin — a deliberate ADDITION (not a split artefact): the
+  // single-place previews draw this instead of a route marker, so a location
+  // preview can never be mistaken for a route view.
+  LOCATION_PIN_CLASS: 'string', locationPinIcon: 'function', makeLocationMarker: 'function',
   // routes seam
   routeCoordsToLatLngs: 'function', createRoutePolyline: 'function',
   flattenRouteSteps: 'function', buildStepMarkers: 'function',
@@ -67,6 +71,10 @@ const EXPECTED = {
   toggleRainViewerLayer: 'function', rainViewerLayerState: 'function',
   renderGpsTrail: 'function', clearGpsTrail: 'function', renderSightLines: 'function',
   clearSightLines: 'function', clearRouteOverlays: 'function',
+  // Deliberate ADDITION to the surface (not a split artefact): the open-time
+  // reset every map open calls, so a surface cannot inherit another's layers.
+  // It is derived from js/components/map-leaflet/overlay-ownership.mjs.
+  clearConsumerOverlays: 'function',
   // exporters seam
   buildGpx: 'function', downloadTextFile: 'function', renderPdfMapImage: 'function',
   // core (still in mapLeaflet.js)

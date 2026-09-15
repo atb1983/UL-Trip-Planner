@@ -619,24 +619,28 @@ export class InspectorSlot {
 
       // The fullscreen toggle (⛶ Full screen / Exit) is redundant — and
       // therefore hidden — when the panel is one of:
-      //   • the map panel (its own fullscreen drill-in; user navigates
-      //     with Back ← + X instead — user request)
       //   • a Full widget variant (ForecastFull / ScoreFull / … mounted via
       //     globalOpenWidgetFullPanel): the panel IS the full widget view
       //     already, so ⛶ would re-open the same full surface — user request
+      //   • the Trail Invaders easter-egg game (it mounts fullscreen already)
       //   • a drill-in nav stack (back button visible; Back + Close is the
-      //     navigation, same rationale as the map)
+      //     navigation)
+      // The MAP panel deliberately KEEPS the toggle (user request): that sheet
+      // expansion is how the map's full canvas is reached, and the canvas is
+      // the whole panel — the map column (map + its Details panel below it)
+      // AND the sidebar column to its right. Expanding the bare map instead
+      // left the details and the sidebar behind in the sheet.
       // Every other panel keeps the toggle. The back rule below only ADDS
-      // hiding — it must never re-show the toggle the map/Full rules hid.
+      // hiding — it must never re-show the toggle the Full/game rules hid.
       const fullToggle = c.querySelector('[data-sheet-fullscreen]');
-      if (fullToggle) fullToggle.hidden = (panelId === 'map') || (panelId === 'space-invaders') || /Full$/.test(panelId);
+      if (fullToggle) fullToggle.hidden = (panelId === 'space-invaders') || /Full$/.test(panelId);
       if (textEl) textEl.textContent = _sheetT('shell.sheet.title.' + panelId, TITLES[panelId]
         || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'));
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
 
       // Hide fullscreen toggle when the back button is visible (user is in
       // a drill-in nav stack; fullscreen is redundant with Back + Close).
-      // Only adds hiding — a map / Full-widget mount stays hidden even when
+      // Only adds hiding — a Full-widget / game mount stays hidden even when
       // the back button is absent.
       const backBtn = c.querySelector('[data-sheet-back]');
       if (fullToggle && backBtn && !backBtn.hidden) {
@@ -805,6 +809,14 @@ export class InspectorSlot {
       // it goes back to (e.g. "← Routes" on the Map), not a bare arrow.
       const dest = this._backDestination();
       if (dest) btn.textContent = dest;
+      // Back + Close is the navigation in a drill-in, so the ⛶ toggle gives
+      // way (user request). Applied HERE as well as in mountPanel because
+      // mountPanel's own rule runs BEFORE this sync, while the back button
+      // still holds the previous mount's hidden state — so a Routes → Builder
+      // drill-in would otherwise leave the toggle showing next to Back.
+      // Additive only: hiding the back button never re-shows the toggle.
+      const ft = c.querySelector('[data-sheet-fullscreen]');
+      if (ft) ft.hidden = true;
     } else {
       btn.hidden = true;
     }

@@ -49,7 +49,9 @@
     // Sparkline rules are scoped under .at-insp-elev-chart so this injected
     // <style> can never bleed onto the dashboard mini widget's identical
     // class names (each widget ships its own style block).
-    + '.at-insp-elev-chart .ep-spark-peak-label{font-family:Sora,sans-serif;font-size:9px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
+    // Same load-bearing fill as the dashboard sparkline: without it the label
+    // falls back to the SVG default (black) on a dark card.
+    + '.at-insp-elev-chart .ep-spark-peak-label{fill:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-size:9px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
     + '.at-insp-elev-chart .ep-spark-area{opacity:0;animation:epSparkFade 0.5s ease 0.25s forwards}'
     + '.at-insp-elev-chart .ep-spark-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:epSparkDraw 0.9s cubic-bezier(0.16,1,0.3,1) 0.1s forwards}'
     + '@keyframes epSparkDraw{to{stroke-dashoffset:0}}'

@@ -5,9 +5,9 @@
  */
 
 // ── "Start here" show-count cap ───────────────────────────────────────
-// Only show the gate-hint spotlight to new users (up to TD_GATE_HINT_MAX_SHOWS
-// times), then suppress it. Uses a dedicated localStorage key so it doesn't
-// interfere with the Dashboard badge counter.
+// Show the gate-hint badge (and its spotlight) to new users only — up to
+// TD_GATE_HINT_MAX_SHOWS arms, then retire it for good. Uses a dedicated
+// localStorage key so it doesn't interfere with the Dashboard badge counter.
 var TD_GATE_HINT_MAX_SHOWS = 2;
 var TD_GATE_HINT_SHOWN_KEY = 'td_designer_gate_hint_shown';
 function _tdGateHintShownCount() {
@@ -168,18 +168,25 @@ globalThis.tdArmGateHintDismiss = function tdArmGateHintDismiss(canvasEl) {
     try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
     canvasEl._tdGateHintTimer = null;
   }
-  // Persistence: only spotlight to new users a couple of times.
-  // After TD_GATE_HINT_MAX_SHOWS views the spotlight is skipped but
-  // the hint badge still clears (so Reset still re-shows the text badge).
-  var doSpotlight = _tdGateHintShownCount() < TD_GATE_HINT_MAX_SHOWS;
-  if (doSpotlight) {
-    _tdGateHintIncrShown();
-    // Spotlight: dim the whole screen except the banner + its gate hint
-    // (mirrors the Dashboard hero spotlight). Shown on every arm (mount,
-    // Reset); the dismiss timer + the mutation observer take it down.
-    _tdSpotlightShow(canvasEl);
-    _tdWireSpotlightObserver(canvasEl);
+  // Persistence: the '👇 Start here' badge is onboarding chrome — it
+  // introduces the starting-point gate to a NEW user and then gets out of
+  // the way for good. It is counted once per arm (mount and Reset), so
+  // after TD_GATE_HINT_MAX_SHOWS shows it is retired: the badge stays faded
+  // out and neither the dismiss timer nor the spotlight is armed. The
+  // banner's own glow still marks the gate, so nothing is lost but the
+  // nagging. (Checking BEFORE incrementing is what makes the cap exact:
+  // shows 1 and 2 render, show 3 onward never does.)
+  if (_tdGateHintShownCount() >= TD_GATE_HINT_MAX_SHOWS) {
+    if (hint && hint.classList) hint.classList.add('td-gate-hint-out');
+    _tdSpotlightHide();
+    return;
   }
+  _tdGateHintIncrShown();
+  // Spotlight: dim the whole screen except the banner + its gate hint
+  // (mirrors the Dashboard hero spotlight). Shown on every arm (mount,
+  // Reset); the dismiss timer + the mutation observer take it down.
+  _tdSpotlightShow(canvasEl);
+  _tdWireSpotlightObserver(canvasEl);
   canvasEl._tdGateHintTimer = setTimeout(function () {
     canvasEl._tdGateHintTimer = null;
     var h = canvasEl.querySelector('#td-gate-hint');

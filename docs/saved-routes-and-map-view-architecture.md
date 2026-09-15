@@ -1,4 +1,4 @@
-# Saved Routes · Map Panel · Location/Trip surfaces — Deep Consistency Audit
+# Saved Routes and Map View — Architecture & Consistency Audit
 
 **Date:** 2026-09-12
 **Branch audited:** `polishing`
@@ -776,3 +776,338 @@ The Trip Map Preview card's `.map-overlay` gained a **Calculate route** action: 
 - `audit:window-namespace:gate-repo` unchanged (9 pre-existing — the new designer helpers ride the established `globalThis.td*` seam and the AT helpers are module-scoped functions).
 
 **Verify with:** `node src/components/TripMapPreviewCard.tests.js`, `node js/route-ui-helpers.tests.js`, `node src/views/TripDesignerView.tests.js`, `node src/views/ActiveTripView.tests.js`, `node src/panels/SavedRoutesPanel.tests.js`, `npm run lint`.
+
+---
+
+# Addendum v12 — waypoint type semantics, routing inputs, and the unsaved-changes guard (2026-09-14)
+
+User request: audit the map view's waypoint model — we now have waypoints with `pointType` (water, food, camp, summit, …) that are POI markers, not route via-points; route-calculation waypoints that participate in ORS routing; and ORS turn-by-turn steps. Should routing waypoints be limited separately from POIs? Are the three kinds handled correctly today?
+
+## 20. Current waypoint model — three things that share one array
+
+`_panelState.waypoints` (`MapPanel.mjs:127`) stores every marker the user places:
+
+```
+{ lat, lon, name, type: 'origin'|'waypt'|'dest', pointType?, customPointType? }
+```
+
+| Field | Role | Controls routing? |
+|---|---|---|
+| `type` | Structural: first = `origin`, last = `dest`, middle = `waypt` | No — only affects chip colour / label |
+| `pointType` | POI badge: `water`, `food`, `camp`, `landmark`, `trailhead`, `summit`, `viewpoint`, `shelter`, `hazard` | **No — the router ignores it** |
+| `customPointType` | User-typed POI label | **No — the router ignores it** |
+
+The route request at `_calculateRoute` (`:3083–3087`) sends every waypoint in order:
+
+```js
+for (var i = 0; i < wps.length; i++) {
+  coords.push([wps[i].lon, wps[i].lat]);
+}
+```
+
+There is no filter. A water-source POI placed between start and destination is sent to ORS as a via-point. The server cap of 50 (`map-router.mjs:55`) applies to the total, so 20 routing stops + 30 POIs = 50 and the route request fails.
+
+Turn-by-turn instructions come back from ORS inside `routeFeature.properties.segments[].steps[]` and are rendered by `_renderRouteDetails` (`:3654–3746`). They are display-only — not user waypoints, not editable, not tappable for weather.
+
+## 21. Findings
+
+### High
+
+#### W1 — All waypoints are sent to the ORS router, including POI markers
+
+`MapPanel.mjs:3083–3087` pushes every entry in `_panelState.waypoints` to `/providers/openrouteservice/route`. A waypoint typed as `water`, `camp`, `food`, `landmark`, etc. is treated identically to a mid-route stop.
+
+**Impact:** POI waypoints bloat the coordinate list (wasting the 50-point server cap), can produce unintuitive via-routes through locations the user only wanted to *note*, and mean a trip with many water/camp markers can hit the cap even when the actual route has few stops.
+
+**Fix shape:** filter the coordinate list to routing waypoints only. The natural discriminator is a new `routing` boolean on each waypoint object:
+
+```js
+// Routing waypoint (participates in ORS calculation)
+{ lat, lon, name, type: 'waypt', routing: true }
+
+// POI waypoint (shown on map, excluded from route)
+{ lat, lon, name, type: 'waypt', pointType: 'water', routing: false }
+```
+
+Default rules preserving current behaviour for untyped waypoints:
+- `type: 'origin'` → `routing: true` (always)
+- `type: 'dest'` → `routing: true` (always)
+- Mid-route waypoint with no `pointType` / no `customPointType` → `routing: true` (backward compat: untyped waypts route)
+- Mid-route waypoint with a `pointType` or `customPointType` → `routing: false` (POI, not in route calc)
+
+The user can override per-waypoint with a toggle in the sidebar row / marker context menu.
+
+### Medium
+
+#### W2 — `_snapshotWaypoints` / `_waypointsEqual` ignore `pointType`, so type changes bypass the unsaved-changes guard
+
+`_snapshotWaypoints` (`:53–58`) captures `{ lat, lon, name, type }` only. `_waypointsEqual` (`:60–67`) compares `lat`, `lon`, `name` only. Changing a waypoint's `pointType` or `customPointType` (via the ⋮ → Set type picker at `:329–358`) does **not** set `_hasUnsavedChanges()` to true, so closing the panel discards the type assignment without a "Discard changes?" prompt.
+
+**Impact:** the user assigns "Water source" to a waypoint, closes the panel, reopens — the type is gone. The same gap means the "Discard changes?" dialog fires on every close after a coordinate change, even when the only difference is a type assignment that was already saved.
+
+**Fix shape:** include `pointType` and `customPointType` in both the snapshot and the equality check.
+
+#### W3 — The sidebar shows all waypoints in one flat list with no routing/POI distinction
+
+`_renderWaypointList` (`:809–888`) renders every waypoint identically: numbered chip, optional type badge, leg distance, role tag (Start / Destination). A waypoint typed as `water` looks the same as a routing midpoint except for the small badge icon. There is no section header, no "Route stops" / "POIs" grouping, and no visual cue that a typed waypoint is excluded from routing.
+
+**Impact:** the user cannot tell at a glance which markers participate in the route and which are optional side-notes. This is the UI gap behind the W1 routing confusion.
+
+**Fix shape:** two sections in the sidebar — "Route stops" (routing waypoints, ordered, reorderable) and "POIs" (non-routing, alphabetical or map-order, no leg distances). A waypoint's routing status is toggled from its context menu or a small chip in its row.
+
+#### W4 — No per-waypoint weather for POI waypoints
+
+The in-app weather integration (`PR-TF.27`, `overlays.mjs`) renders a map-wide rain layer and the weather envelope reads routing waypoints only. There is no way to tap a POI waypoint (water source, campsite, food) and see its forecast. The ORS turn-by-turn steps rendered by `_renderRouteDetails` are tappable but only center the map — they do not offer weather.
+
+**Impact:** a user who drops a "Water" waypoint at a spring cannot check whether that spring is frozen or whether rain is forecast there without manually searching for the location.
+
+**Fix shape:** extend the waypoint marker click / context menu with a "Show forecast" action that calls the existing weather RPC for that coordinate. The ORS step items in `_renderRouteDetails` can carry the same action.
+
+### Low
+
+#### W5 — The "Types map filter was removed" but nothing replaced it
+
+The comment at `:1034` ("Every route waypoint renders a marker (the Types map filter was removed)") documents a removed feature. POI waypoints can currently never be hidden from the map. If a user adds many water/food markers the map can become cluttered with no toggle to clean it up.
+
+**Fix shape:** a small filter chip row above the waypoint list (or a map-layer toggle) that shows/hides POI categories, keeping routing waypoints always visible.
+
+#### W6 — Route instructions (ORS steps) are rendered but not surfaced as navigable waypoints
+
+`_renderRouteDetails` (`:3654`) flattens `segments[].steps` into a list of up to 8 items showing "Turn left after 100 m" etc. These are display-only. They are not part of the waypoint list, cannot be checked off, and cannot have weather shown for their location. The user asked about "route calculation waypoints where we show instructions about turn left, turn right after 100m" — those exist in the rendered HTML but are not interactive beyond centering the map.
+
+**Fix shape:** if navigation-waypoint interaction is desired, render steps as a separate "Directions" section with tappable rows that open the weather forecast for the step's midpoint coordinate. This is additive — the current step list stays as the brief view.
+
+## 22. Routing-waypoint limit recommendation
+
+| Category | Suggested limit | Rationale |
+|---|---|---|
+| **Routing waypoints** (start, destination, mid-route via points) | **15 soft / 50 hard** | 15 is plenty for a complex day or multi-day route. The server hard cap stays at 50. The soft cap prompts the user at 15: *"This route has many stops — consider splitting it into two days."* |
+| **POI waypoints** (water, food, camp, shelter, summit, …) | **Unlimited** | They are just markers — they do not bloat the route request once W1 is fixed. |
+| **Route instructions** (ORS turn-by-turn steps) | Display-only, unlimited | Derived from the route response; not user waypoints. |
+
+The soft cap is enforced client-side before the ORS request (in `_scheduleAutoRoute` and the Calculate button). It does not prevent adding more stops — it nudges. The hard cap is already enforced by `_routeCoordinateCapExceeded` (`:2972–2976`).
+
+## 23. Recommended remediation order
+
+1. **W2** — include `pointType` / `customPointType` in the unsaved-changes guard (small, no behaviour change beyond fixing the silent-discard bug).
+2. **W1** — add the `routing` boolean and filter the coordinate list in `_calculateRoute`. Default rules preserve current behaviour for untyped waypoints.
+3. **W3** — split the sidebar into "Route stops" and "POIs" sections, with a per-waypoint routing toggle.
+4. **W4** — add "Show forecast" to waypoint marker actions and ORS step rows.
+5. **W5, W6** — POI visibility filter and interactive step rows (nice-to-have, lower priority).
+
+## 24. Coverage gaps to add
+
+- **Unsaved-changes type test** — assigning `pointType` to a waypoint sets `_hasUnsavedChanges()` to true; clearing it also sets it.
+- **Routing-filter test** — `_calculateRoute` sends only `routing: true` waypoints to the API; a POI waypoint between two routing stops does not appear in the coordinate list.
+- **Default-routing test** — an untyped mid-route waypoint still routes (backward compat); a typed one does not.
+- **Soft-cap test** — adding the 16th routing waypoint shows the nudge toast; POI waypoints do not count toward it.
+- **Per-waypoint-forecast test** — tapping a waypoint's "Show forecast" action calls the weather RPC for that coordinate and renders the result.
+
+## 25. Verification commands
+
+```bash
+node src/panels/MapPanel.tests.js
+node src/panels/SavedRoutesPanel.tests.js
+node js/route-ui-helpers.tests.js
+npm run lint
+```
+
+**Baseline:** all of the above pass today. The findings here are **not** covered by existing tests — notably, `MapPanel.tests.js` has no group for the unsaved-changes guard on `pointType` changes, and no group asserting which waypoints the route request sends.
+
+---
+
+# Addendum v13 — trip-designer waypoint cap and export content gaps (2026-09-14)
+
+User request: the Trip Designer lets users add as many intermediate stops as they want between start and destination with no limit, but a day trip with 20 destinations makes no sense. Also, when exporting GPX and PDF, the exports should include the full route context: route details for GPX, and waypoints + POIs + route details for PDF.
+
+## 26. Trip-designer waypoint limit
+
+### Current state — no cap on intermediate stops
+
+The Trip Designer's "Add stop" button (`tdWireAddStop` in `js/views/trip-designer/wiring.mjs:545-558`) opens the location picker for the next `destination-<n>` slot with **no count check**. A user can add arbitrarily many stops between origin and final destination:
+
+```js
+globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
+  var addStopBtn = canvasEl.querySelector('#td-add-stop');
+  if (addStopBtn) {
+    addStopBtn.addEventListener('click', function () {
+      var container = canvasEl.querySelector('#td-extra-dests');
+      var childCount = (container && container.children.length) || 0;
+      tdOpenLocationPicker(canvasEl, 'destination-' + (childCount + 1));  // no cap
+    });
+  }
+};
+```
+
+These `destination-<n>Lat/Lon` fields feed into `RouteUiHelpers.orderedTripPoints` and the map preview card's polyline. The MapPanel's route calculation cap (50 coordinates, soft 15) is **not** enforced here because the designer's stops become the MapPanel waypoints only when the trip is opened in the map — the designer itself has no routing gate.
+
+### Recommended design
+
+Apply the same soft/hard cap at the point of stop addition, not at export or route-calculation time. This keeps the rule in one place and gives immediate feedback.
+
+| Tier | Limit | Behaviour |
+|---|---|---|
+| **Soft** | 15 intermediate stops | The "Add stop" button shows a nudge: *"This route has many stops — consider splitting into two days."* The stop is still created. |
+| **Hard** | 20 intermediate stops | The button is disabled with a toast: *"Maximum 20 stops per route. Remove a stop or split the route."* |
+| **Origin + destination** | Always allowed | These are structural; they do not count toward the stop cap. |
+
+A "stop" here is any `destination-<n>` slot with coordinates. Named-only stops without coordinates are not counted (they cannot participate in routing).
+
+The same cap text should appear in the Trip Designer's Where section, adjacent to the "Add stop" button, so the rule is discoverable before the user hits the limit.
+
+### Fix shape
+
+In `tdWireAddStop`, before calling `tdOpenLocationPicker`:
+
+1. Count existing `destination-<n>Lat/Lon` slots that carry finite coordinates.
+2. If count ≥ 20: show the hard-cap toast and return.
+3. If count ≥ 15: show the soft-cap nudge (once per session or once per draft) and allow the picker to open.
+4. Disable or dim the "Add stop" button at the hard cap.
+
+## 27. Export content gaps
+
+### 27.1 GPX export — missing route steps and POI metadata
+
+**Current behaviour** (`js/components/map-leaflet/exporters.mjs:54-74`, `js/route-exporter.mjs:245-256`):
+
+`buildGpx` writes a `<trk>` with `<trkpt>` elements from the route's track geometry (ORS `routeFeature` coordinates when available, else the waypoint list). Each point carries `<lat>`, `<lon>`, `<ele>` (when present), and `<name>`. The export overlay shows distance/ascent/duration stats.
+
+**What is missing:**
+
+| Missing item | Why it matters |
+|---|---|
+| Route turn-by-turn steps | A GPX consumer (GPS device, Komoot, Strava) shows the route but not the navigation instructions. The user has to re-derive "turn left after 200 m" from the geometry. |
+| POI markers (water, camp, food, …) | Waypoints carry `pointType` / `customPointType` in the saved-route store, but `buildGpx` writes only `<name>` — the type is lost. A water-source waypoint imported into a GPS device reads as a generic waypoint. |
+| Route segments metadata | ORS returns `segments[].steps[]` with `distance`, `instruction`, `type`. None of this survives into the GPX. |
+
+**Recommended GPX enrichment:**
+
+- Add `<desc>` elements to each `<trkpt>` carrying the waypoint's type label when `pointType` or `customPointType` is set (e.g. `<desc>Water source</desc>`). This is GPX-standard and survives re-import.
+- Add a `<extensions>` block under `<trk>` containing the ORS turn-by-turn steps as `<gpxx:RoutePoint>` or a custom `<ul:step>` element with `instruction`, `distance`, and `type`. Consumers that don't understand the extension ignore it; those that do (including the app's own importer) can surface the directions.
+- Alternatively: emit a separate companion `.gpx` for POIs as `<wpt>` elements with `<desc>` carrying the type, distinct from the track.
+
+### 27.2 PDF export — missing waypoint list, POI list, and route details
+
+**Current behaviour** (`js/route-exporter.mjs:384-416`, `js/components/map-leaflet/exporters.mjs:174-262`):
+
+`_buildJpg` calls `renderPdfMapImage(pts, {scale: 2})` which rasterises base tiles + a cyan polyline + numbered start/end markers onto a canvas, then downloads as JPEG. The PDF flow (`_buildPdf`) delegates to an `onPdf` callback supplied by the host — in practice it renders the same map image inside a print window.
+
+**What is missing:**
+
+| Missing item | Current state |
+|---|---|
+| Waypoint list (route stops) | Not rendered anywhere in the PDF. The numbered markers show position but not name. |
+| POI list | Not rendered. POI waypoints are invisible in the export. |
+| Route turn-by-turn instructions | Not rendered. The map image shows the line but not "turn left / turn right". |
+| Route stats (distance, ascent, duration, descent) | The export overlay shows these in-app before download, but they are not stamped onto the image or included in the print window's page content. |
+
+**Recommended PDF enrichment:**
+
+The PDF export should be a **composite document**, not just a map image. The minimum viable version:
+
+1. **Map image** (top 60-70% of page): the existing `renderPdfMapImage` raster — tiles + route polyline + numbered markers.
+2. **Waypoint table** (below the map): origin → each routing stop → destination, with name, leg distance, and cumulative distance.
+3. **POI list** (below the waypoint table): icon + name + type label for each POI waypoint.
+4. **Route details** (below the POI list or on a second page if long): numbered turn-by-turn instructions from the ORS `segments[].steps[]` array, with instruction text and distance.
+5. **Stats footer**: distance, ascent, descent, duration, transport mode.
+
+For the print-window PDF flow (`_buildPdf` → `onPdf` callback), the host page already has access to the full route object (`f.route`) including `routeFeature`, `waypoints`, and `descent`. The callback can compose the print window's `document.write` with the same sections.
+
+For the JPG flow (`_buildJpg`), a single image cannot hold a table — this should either be deprecated in favour of PDF, or the JPG export should continue to export the map image only (documented as "map preview, not a full report").
+
+### 27.3 KML export — same gaps as GPX
+
+KML (`_buildKmlString`) writes a single `<LineString>` with geometry coordinates and optional altitude. It has the same structural gaps as GPX: no POI placemarks, no route steps, no waypoint names. The recommended GPX enrichment (extensions block, POI `<wpt>` elements) should be mirrored in the KML builder.
+
+## 28. Summary of new rules
+
+| Surface | Current limit / content | Proposed limit / content |
+|---|---|---|
+| MapPanel waypoints | 50 total (server cap), no POI separation | 15 soft / 50 hard for routing waypoints; POIs unlimited and excluded from route requests |
+| Trip Designer stops | Unlimited | 15 soft / 20 hard intermediate stops; nudge + disable at thresholds |
+| GPX export | Track geometry + waypoint names | + POI `<desc>` per waypoint, + route steps in `<extensions>` |
+| PDF export | Map image only | Map image + waypoint table + POI list + route details + stats |
+| KML export | Geometry LineString only | + POI placemarks, + route steps (mirror GPX enrichment) |
+| Unsaved-changes guard | Snapshot/equal ignore `pointType` | Include `pointType` + `customPointType` (W2 from v12) |
+
+## 29. Coverage gaps to add
+
+- **Trip-designer stop-cap test** — adding the 16th stop shows a nudge; the 21st is blocked; origin and destination do not count.
+- **GPX POI-description test** — a waypoint with `pointType: 'water'` exports with `<desc>Water source</desc>` in the GPX.
+- **GPX route-steps extension test** — a calculated route exports its ORS steps inside a `<trk><extensions><ul:steps>` block.
+- **PDF composite test** — the PDF export contains a waypoint table, a POI list, and a route-details section beneath the map image.
+- **PDF stats test** — distance, ascent, descent, duration, and transport mode appear in the PDF footer.
+- **KML POI placemark test** — a saved route with typed waypoints exports separate `<Placemark>` elements for each POI alongside the route LineString.
+
+## 30. Verification commands
+
+```bash
+node src/panels/MapPanel.tests.js
+node src/panels/SavedRoutesPanel.tests.js
+node js/route-ui-helpers.tests.js
+node js/route-exporter.tests.js
+node js/components/map-leaflet/exporters.tests.js
+node js/views/trip-designer/state.tests.js
+npm run lint
+```
+
+**Baseline:** all of the above pass today. The findings in §26-27 are **not** covered by existing tests — the trip designer has no stop-cap test group, and the exporter tests assert only the geometry/waypoint payload, not POI metadata or route steps.
+
+---
+
+# Addendum v14 — shared-map layer ownership (2026-09-14)
+
+## 31. One map, many surfaces: the inheritance problem
+
+Every map surface in the app mounts the SAME Leaflet instance — `#map-view-modal` is a singleton the shell re-parents between `#map-inline-container` hosts (the Map panel, the Saved Routes preview, the location/place previews, the trip designer's route viewer). Nothing rebuilds that map between mounts, so any layer a surface leaves attached is silently inherited by the next one. Two shipped bugs came from exactly this:
+
+- a route loaded in the map view stayed painted in the **My Location / place-details preview**;
+- a previous route's waypoint pins appeared when **creating a new route** (the original `clearRouteOverlays` fix), and — because the teardown only covered *route* layers — a distance measurement, a "locate me" marker, and the Saved Routes **draw-mode click handler** survived into unrelated surfaces (the handler kept dropping draw pins into whatever opened the map next).
+
+## 32. The ownership table (single source of truth)
+
+`js/components/map-leaflet/overlay-ownership.mjs` lists every member a surface may attach a layer to, each with an owner and a reset policy:
+
+| Policy | Meaning | Cleared by |
+|---|---|---|
+| `route` | Route/preview content: waypoint groups, route polyline, step + distance markers, draft/hover markers, Saved Routes preview + draw groups (and the draw click handler) | `clearRouteOverlays` on every open **and** before a consumer redraws its own route |
+| `open` | Tool output of the opener (measurement, locate marker + accuracy circle, standalone draft pins) and the module-owned GPS-trail / sight-line groups | `clearConsumerOverlays` on every open |
+| `preference` | Basemap choice, precipitation overlay, RainViewer radar (and their intent flags) | never — deliberate inheritance |
+| `n/a` | Wiring flags, exposed actions, the opener's reset hook | not a layer |
+
+The teardowns are **derived** from that table (`layerKeysFor` / `clearersForReset` / `keysForReset`), so a hand-written key list cannot drift from it. The opener (`MapView.html`) calls `clearConsumerOverlays(mapInstance)` in the same teardown as its own `clearMarkersAndRoute()`, and the opener's private tool closures are reset through a registered hook (`_tdResetOwnLayers`).
+
+Two reset moments, deliberately different: **open** starts from a clean map (a fresh surface must never inherit another's route *or* tool output), while **redraw** clears only route layers — so a surface that re-renders its own route keeps whatever its own tools drew.
+
+## 33. The gate
+
+```bash
+npm run audit:map-overlay-ownership
+```
+
+Fails when (1) a member is written on the shared instance (`mi._x = …` / `mapInstance._x = …`) with no registry row, (2) a module-level seam holder attached to a map has no row, (3) the teardown stops being key-driven or a declared clearer/handler is not wired, or (4) the opener stops calling the open-time reset. Wired into `check:all` / `check:gates`; self-tested by `scripts/audit-map-overlay-ownership.tests.js` (which drives every detector with synthetic violations so the gate cannot pass vacuously).
+
+---
+
+# Addendum v15 — the Map panel's expand is the WHOLE panel (2026-09-14)
+
+## 34. The map canvas is the panel, not the map div
+
+The Map panel's full view is ONE composition: `.mp-body` is a row of `.mp-map-col` (the map, with its Details panel pinned under it) and the `#mp-sidebar` column to their right. `InspectorSlot` therefore keeps the sheet-head ⛶ **Full screen / Exit** toggle on `panelId === 'map'` — expanding the sheet *is* how the canvas is reached, and the canvas includes the details and the sidebar. Excluding the map (the previous rule, on the rationale that the map had "its own fullscreen drill-in") produced exactly the complaint this addendum records: a bare-map expansion that left the Details panel and the sidebar behind in the sheet.
+
+Rules that still hold:
+
+- **A drill-in hides it.** When the back button is visible (Routes → Builder), Back + Close is the navigation and the toggle gives way. This is applied in `_syncBackButton` as well as in `mountPanel`, because `mountPanel`'s own check runs *before* the back button's visibility for that mount is established (it still holds the previous mount's value), which otherwise left ⛶ sitting next to Back.
+- **Narrow viewports never restack.** `.mp-body` stays `flex-direction: row` at every width; the responsive blocks tune the sidebar's width only (28% at ≤960px, 38% at ≤560px). Measured in Chromium at 1440/1200/1000/820/560/420/360px: the sidebar starts exactly at the map column's right edge and the Details panel sits under the map, with no horizontal overflow.
+- **`#mp-open-full-btn`** on the condensed card toggles the same `.rail-sheet-wrapper.fullscreen` class, and the panel's `MutationObserver` switches views in both directions — expand lands on the full canvas, collapse returns to the condensed card.
+
+Verification: `node src/shell/shell.tests.js` (the toggle is visible on a top-level map mount, hidden for a Routes → Builder drill-in, hidden for `space-invaders` and `*Full` panels), plus `node src/panels/MapPanel.tests.js` and `node src/panels/panel-content.tests.js`.
+
+## 35. Stop-row chrome: SVG action icons, no role chip
+
+Two changes to the Map panel's stop rows, both user requests:
+
+- **Action icons are inline SVG, never emoji.** The row's weather / edit / delete buttons (and the POI + ORS-step forecast chips) drew emoji, whose glyph comes from the PLATFORM's emoji font — where a codepoint is missing the browser substitutes a placeholder box, which is exactly how the delete button rendered on one machine while its neighbours looked fine. The icons are now `ICO_*` constants built by `_icoSvg()` with `stroke="currentColor"`, the same convention the map's fit-all / expand controls use, sized by `.mp-icon-btn svg` in the stylesheet rather than by a font shorthand. `currentColor` also means the destructive button tints its icon on hover. Text CTAs (e.g. "✏️ Edit route stops") keep their emoji prefix — they are labels, not icons.
+- **The Start / End role chip is removed.** The row's bubble already identifies each end by position (green ⛳ origin, amber 🏁 destination, 📍 between), which is what the map markers use too, and the chip cost the name column 32–87px of the sidebar's ~299px content width. Gone from the markup, the stylesheet and the dictionary (`panel.map.endWaypoint`, whose only consumer it was; `panel.map.startWaypoint` remains — the map markers and Saved Routes use it). The MAP MARKERS keep their long role labels.
+
+Verification: `node src/panels/MapPanel.tests.js` — the icons are asserted by shape (the row buttons interpolate an `ICO_*` constant, the SVG strokes `currentColor`, and no icon-only button falls back to an emoji glyph), the chip by absence (markup, stylesheet and key), and the row's column order (icon → body → actions) plus the name column's width floor.

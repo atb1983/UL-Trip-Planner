@@ -807,8 +807,28 @@
       // P7.5: sync map instance to the extracted mapLeaflet.js module
       // so its shared helpers can access it.
       window.mapLeaflet.mapInstance = mapInstance;
+      // Expose the fit action on the instance too: the Saved Routes preview's
+      // fallback fit anchor delegates here instead of hand-rolling a second
+      // waypoint collector, so the app keeps ONE fit implementation (_fitAllWaypoints,
+      // which already walks every route group drawn on this map).
+      mapInstance._fitAllWaypoints = _fitAllWaypoints;
       mapInstance._baseLayer = createBaseLayer(L, initialTileId);
       mapInstance._baseLayer.addTo(mapInstance);
+      // This opener's OWN tool layers, as three named groups with one reset
+      // policy ('open' — see js/components/map-leaflet/overlay-ownership.mjs):
+      // the distance measurement, the "locate me" marker + accuracy circle, and
+      // the standalone waypoint-draft pins. They used to be added straight to
+      // the map from closures, so nothing could remove them: a measurement, a
+      // locate marker or a draft pin left on the SINGLETON map showed up in the
+      // next surface (the location previews), and the measurement stayed ARMED
+      // — its click handler was still bound for the next open.
+      mapInstance._mvMeasureGroup = L.layerGroup().addTo(mapInstance);
+      mapInstance._mvLocateGroup = L.layerGroup().addTo(mapInstance);
+      mapInstance._mvDraftGroup = L.layerGroup().addTo(mapInstance);
+      // The ownership registry invokes this hook from clearConsumerOverlays()
+      // on every open, so the seam can reset this opener's tool output without
+      // knowing anything about it (the closures below are private here).
+      mapInstance._tdResetOwnLayers = _resetOwnToolLayers;
 
       // ── Fit-all-waypoints is part of the ZOOM control (user request) ──
       // The fit button is appended into the same .leaflet-bar that holds ZOOM+
@@ -937,13 +957,50 @@
         return !!(ic && (ic.classList.contains('mp-cond-map') || ic.classList.contains('map-readonly')));
       }
 
+      // Every measurement layer lives in `_mvMeasureGroup` (the registered
+      // owner member), so clearing is one call and nothing can be orphaned by
+      // a partial teardown.
+      function _measureGroup() {
+        return (mapInstance && mapInstance._mvMeasureGroup) || null;
+      }
+
+      // Attach a measurement layer to its owner group (registered member),
+      // falling back to the map itself only if the group is missing.
+      function _addMeasureLayer(layer) {
+        var grp = _measureGroup();
+        if (grp && typeof grp.addLayer === 'function') { try { grp.addLayer(layer); return layer; } catch (_) {} }
+        if (layer && typeof layer.addTo === 'function') layer.addTo(mapInstance);
+        return layer;
+      }
+
       function _clearMeasurement() {
-        if (_measLine && mapInstance) { try { mapInstance.removeLayer(_measLine); } catch (_) {} }
-        if (_measMarker1 && mapInstance) { try { mapInstance.removeLayer(_measMarker1); } catch (_) {} }
-        if (_measMarker2 && mapInstance) { try { mapInstance.removeLayer(_measMarker2); } catch (_) {} }
-        if (_measLabel && mapInstance) { try { mapInstance.removeLayer(_measLabel); } catch (_) {} }
+        var grp = _measureGroup();
+        if (grp && typeof grp.clearLayers === 'function') { try { grp.clearLayers(); } catch (_) {} }
         _measLine = null; _measMarker1 = null; _measMarker2 = null; _measLabel = null;
         _measPoint1 = null; _measPoint2 = null;
+      }
+
+      /**
+       * Full tool reset for a FRESH open: the drawn measurement plus the armed
+       * tool state (mode flag, bound click handler, button highlight). Called
+       * through the ownership registry's `_tdResetOwnLayers` hook, so a
+       * measurement can never be inherited — neither its layers NOR its armed
+       * handler — by the next surface that opens the shared map.
+       */
+      function _resetOwnToolLayers() {
+        _measuring = false;
+        _clearMeasurement();
+        if (_measClickHandler && mapInstance) {
+          try { mapInstance.off('click', _measClickHandler); } catch (_) {}
+        }
+        _measClickHandler = null;
+        if (measBtn) { measBtn.style.color = ''; measBtn.classList.remove('measuring'); }
+        // Locate marker + accuracy circle, and the standalone draft pins.
+        var locate = mapInstance && mapInstance._mvLocateGroup;
+        if (locate && typeof locate.clearLayers === 'function') { try { locate.clearLayers(); } catch (_) {} }
+        userLocationMarker = null; userLocationCircle = null;
+        var draft = mapInstance && mapInstance._mvDraftGroup;
+        if (draft && typeof draft.clearLayers === 'function') { try { draft.clearLayers(); } catch (_) {} }
       }
 
       function _toggleMeasureMode() {
@@ -970,21 +1027,21 @@
           if (!_measPoint1) {
             // First point
             _measPoint1 = { lat: e.latlng.lat, lng: e.latlng.lng };
-            _measMarker1 = L.circleMarker([_measPoint1.lat, _measPoint1.lng], {
+            _measMarker1 = _addMeasureLayer(L.circleMarker([_measPoint1.lat, _measPoint1.lng], {
               radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
               color: '#fff', weight: 2, opacity: 1
-            }).addTo(mapInstance);
+            }));
             if (typeof globalShowToast === 'function') globalShowToast('Now click the second point…', 'info');
           } else if (!_measPoint2) {
             // Second point — draw line + label
             _measPoint2 = { lat: e.latlng.lat, lng: e.latlng.lng };
-            _measMarker2 = L.circleMarker([_measPoint2.lat, _measPoint2.lng], {
+            _measMarker2 = _addMeasureLayer(L.circleMarker([_measPoint2.lat, _measPoint2.lng], {
               radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
               color: '#fff', weight: 2, opacity: 1
-            }).addTo(mapInstance);
-            _measLine = L.polyline([[_measPoint1.lat, _measPoint1.lng], [_measPoint2.lat, _measPoint2.lng]], {
+            }));
+            _measLine = _addMeasureLayer(L.polyline([[_measPoint1.lat, _measPoint1.lng], [_measPoint2.lat, _measPoint2.lng]], {
               color: '#fbbf24', weight: 3, dashArray: '6 8', opacity: 0.9
-            }).addTo(mapInstance);
+            }));
             // Haversine distance
             var R = 6371;
             var dLat = (_measPoint2.lat - _measPoint1.lat) * Math.PI / 180;
@@ -995,18 +1052,17 @@
             var distKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             var distStr = distKm < 1 ? (Math.round(distKm * 1000) + ' m') : (distKm.toFixed(1) + ' km');
             var mid = mapInstance.latLngToLayerPoint(e.latlng);
-            _measLabel = L.tooltip({ permanent: true, direction: 'center', className: 'mp-dist-measure-label' })
+            _measLabel = _addMeasureLayer(L.tooltip({ permanent: true, direction: 'center', className: 'mp-dist-measure-label' })
               .setLatLng([(_measPoint1.lat + _measPoint2.lat) / 2, (_measPoint1.lng + _measPoint2.lng) / 2])
-              .setContent('<b>' + distStr + '</b>')
-              .addTo(mapInstance);
+              .setContent('<b>' + distStr + '</b>'));
           } else {
             // Third click — reset and start over
             _clearMeasurement();
             _measPoint1 = { lat: e.latlng.lat, lng: e.latlng.lng };
-            _measMarker1 = L.circleMarker([_measPoint1.lat, _measPoint1.lng], {
+            _measMarker1 = _addMeasureLayer(L.circleMarker([_measPoint1.lat, _measPoint1.lng], {
               radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
               color: '#fff', weight: 2, opacity: 1
-            }).addTo(mapInstance);
+            }));
             if (typeof globalShowToast === 'function') globalShowToast('Now click the second point…', 'info');
           }
         };
@@ -1100,6 +1156,9 @@
         const lat = e.latlng.lat;
         const lon = e.latlng.lng;
         const name = `Waypoint ${landmarksCount + 1}`;
+        // Draft pins live in `_mvDraftGroup` (registered owner member) — as a
+        // bare `.addTo(mapInstance)` they were untracked, so a draft pin from
+        // one open stayed on the singleton map for the next surface.
         L.marker([lat, lon], {
           icon: L.divIcon({
             html: `🚩`,
@@ -1107,7 +1166,7 @@
             iconSize: [24, 24],
             iconAnchor: [12, 24]
           })
-        }).addTo(mapInstance)
+        }).addTo(mapInstance._mvDraftGroup || mapInstance)
           .bindPopup(`<b>${name}</b><br>Coordinates: ${lat.toFixed(4)}, ${lon.toFixed(4)}`)
           .openPopup();
       });
@@ -1226,7 +1285,7 @@
                   html: '🚩', className: 'custom-pin-icon',
                   iconSize: [24, 24], iconAnchor: [12, 24]
                 })
-              }).addTo(mapInstance)
+              }).addTo(mapInstance._mvDraftGroup || mapInstance)
                 .bindPopup('<b>' + name + '</b><br>Coordinates: ' + _ctxLat.toFixed(4) + ', ' + _ctxLon.toFixed(4))
                 .openPopup();
               // Bridge to MapPanel waypoints list when running inline
@@ -1248,6 +1307,32 @@
     // route polyline are torn down and rebuilt for the new mode.
     currentMode = opts.mode;
     clearMarkersAndRoute();
+    // The OPEN-TIME reset of the shared singleton (user reports: "after loading
+    // a route in the map view, the My Location preview kept showing that
+    // route"; earlier, "creating a new route showed the previously shown
+    // waypoints"). The inline map is ONE instance the shell never rebuilds, so
+    // every surface inherits whatever the previous one left attached:
+    // • clearMarkersAndRoute() above drops THIS opener's own markers/route/pick
+    //   marker;
+    // • clearConsumerOverlays() drops everything the ownership registry marks
+    //   as surface content or tool output — the consumers' route + preview
+    //   groups (MapPanel `_mp*`, SavedRoutes `_sr*`), the map handlers a surface
+    //   bound for its own mode, the module-owned GPS trail / sight lines, and
+    //   this opener's tool layers through its `_tdResetOwnLayers` hook
+    //   (measurement · locate · draft pins) — see
+    //   js/components/map-leaflet/overlay-ownership.mjs.
+    // 'preference' members (basemap, precipitation, radar) are deliberately
+    // NOT touched: they are the user's global map choices.
+    // Consumers that DO draw (MapPanel, SavedRoutesPanel, the trip designer's
+    // route viewer) pass skipSingleMarker and re-draw in onReady, which runs
+    // after this teardown — so a redraw never loses its own route.
+    if (window.mapLeaflet && typeof window.mapLeaflet.clearConsumerOverlays === 'function') {
+      try { window.mapLeaflet.clearConsumerOverlays(mapInstance); } catch (e) {}
+    } else if (window.mapLeaflet && typeof window.mapLeaflet.clearRouteOverlays === 'function') {
+      // Degraded env (seam stack missing / not yet loaded): still drop the
+      // route overlays rather than inheriting them.
+      try { window.mapLeaflet.clearRouteOverlays(mapInstance); } catch (e) {}
+    }
 
     if (opts.mode === 'multi') {
       renderMultiMarkers(L, opts.points);
@@ -1321,10 +1406,34 @@
     });
   }
 
+  // ONE marker for every SINGLE-LOCATION open: the Set Location picker preview,
+  // the place-details preview, the Set Location panel and the standalone
+  // saved-location view. It is the canonical LOCATION pin
+  // (mapLeaflet.makeLocationMarker → a teardrop + halo), never the route
+  // markers this same map draws — a numbered/point-type waypoint chip, the
+  // ORANGE destination dot or the 📍 route-start glyph. The old pin was
+  // buildMarkerIcon('#e67e22'), i.e. literally the destination colour, so a
+  // location preview could be mistaken for a route view (user report).
+  // `label` names the pin for hover + assistive tech (the pin itself carries
+  // no text, so it is otherwise a nameless glyph); the map still centres on it.
   function renderSingleMarker(L, lat, lon, name) {
     const config = getConfig();
-    leafletMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#e67e22') }).addTo(mapInstance);
-    if (name) leafletMarker.bindTooltip(_escHtml(name), { permanent: false, direction: 'top' });
+    const ml = window.mapLeaflet;
+    const label = name
+      || (typeof window.globalT === 'function' ? window.globalT('panel.map.locationPin') : '')
+      || 'Your location';
+    let marker = null;
+    if (ml && typeof ml.makeLocationMarker === 'function') {
+      marker = ml.makeLocationMarker(L, lat, lon, { label: label });
+    }
+    if (marker) {
+      leafletMarker = marker.addTo(mapInstance);
+    } else {
+      // Degraded env (seam not loaded): keep a pin, but never the route
+      // destination colour — a preview must not read as a route even then.
+      leafletMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#06b6d4') }).addTo(mapInstance);
+      if (name) leafletMarker.bindTooltip(_escHtml(name), { permanent: false, direction: 'top' });
+    }
     mapInstance.setView([lat, lon], mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
   }
 
@@ -1572,12 +1681,16 @@
         const lon = pos.coords.longitude;
         const accuracy = (typeof pos.coords.accuracy === 'number' && pos.coords.accuracy > 0) ? pos.coords.accuracy : null;
         // Drop any previous user-location marker/circle before placing
-        // a new one so a second click doesn't stack pins.
-        if (userLocationMarker && mapInstance) { try { mapInstance.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
-        if (userLocationCircle && mapInstance) { try { mapInstance.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
+        // a new one so a second click doesn't stack pins. Both live in
+        // `_mvLocateGroup` (the registered owner member), which the open-time
+        // reset clears — otherwise "You are here" from one surface's locate
+        // click stayed pinned on the map for every later one.
+        const locateGroup = mapInstance._mvLocateGroup || mapInstance;
+        if (userLocationMarker) { try { locateGroup.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
+        if (userLocationCircle) { try { locateGroup.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
         userLocationMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#3498db') })
           .bindTooltip('📍 You are here', { direction: 'top', permanent: false })
-          .addTo(mapInstance);
+          .addTo(locateGroup);
         if (accuracy) {
           // Clamp the displayed radius so a coarse fix (e.g. 30 km
           // Wi-Fi-only indoors) doesn't draw a continent-sized polygon
@@ -1586,7 +1699,7 @@
           // the map can reach.
           const displayRadius = Math.min(accuracy, 5000);
           userLocationCircle = L.circle([lat, lon], { radius: displayRadius, color: '#3498db', fillColor: '#3498db', fillOpacity: 0.12, weight: 1 })
-            .addTo(mapInstance);
+            .addTo(locateGroup);
         }
         const currentZoom = (typeof mapInstance.getZoom === 'function') ? mapInstance.getZoom() : 10;
         if (typeof mapInstance.setView === 'function') mapInstance.setView([lat, lon], Math.max(currentZoom, 14));

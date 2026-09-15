@@ -79,6 +79,37 @@ t('same-origin non-static non-API GETs stay network-only', () => {
   assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/some-dynamic-route', 'json', ORIGIN), 'network-only');
 });
 
+// ── strategyFor: the dev server is never intercepted ────────────────
+// `.mjs` matches STATIC_EXT_RE, so a Vite dev module used to classify as
+// 'static' and get cached by the worker — a stale module graph, broken HMR, and
+// "A ServiceWorker intercepted the request and encountered an unexpected error"
+// on whichever /src/ module its respondWith failed for.
+t('dev-server modules are never cached as static assets', () => {
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/panels/MapPanel.mjs', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/panels/MapPanel.css', 'style', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/@vite/client', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/@id/__x00__virtual', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/@fs/tmp/x.mjs', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/node_modules/.vite/deps/leaflet.js', 'script', ORIGIN), 'network-only');
+  // HMR query params don't change the verdict.
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs?t=1699999999', 'script', ORIGIN), 'network-only');
+});
+t('the dev-path bypass does not swallow the real app asset paths', () => {
+  // Built output is served under /js/ + /styles/ — those stay cacheable, and a
+  // route that merely CONTAINS "src" is not a dev path.
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/js/offline-cache.mjs', 'script', ORIGIN), 'static');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/styles/theme.css', 'style', ORIGIN), 'static');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/source-map.json', 'json', ORIGIN), 'static');
+});
+t('isDevServerUrl only matches dev-server paths', () => {
+  assert.strictEqual(OC.isDevServerUrl(ORIGIN + '/src/utils/Config.mjs'), true);
+  assert.strictEqual(OC.isDevServerUrl(ORIGIN + '/js/Config.mjs'), false);
+  assert.strictEqual(OC.isDevServerUrl(ORIGIN + '/index.html'), false);
+  assert.strictEqual(OC.isDevServerUrl(''), false);
+  assert.strictEqual(OC.isDevServerUrl('not-a-url'), false);
+});
+
 // ── helpers ───────────────────────────────────────────────────────────
 t('isTileUrl host matching', () => {
   assert.strictEqual(OC.isTileUrl('https://b.tile.openstreetmap.org/1/1/1.png'), true);

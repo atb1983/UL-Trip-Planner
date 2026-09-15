@@ -77,7 +77,11 @@
   function _mapPreviewHostHtml() {
     var ml = (typeof window !== 'undefined') && window.mapLeaflet;
     if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
-    return ml.mapPreviewHtml({ ariaLabel: _t('panel.map.readOnlyPreview', 'Read-only map preview') });
+    // A SINGLE-LOCATION preview names itself as one (user request): the pin
+    // this host draws is a location pin, never a route marker, so calling it a
+    // "read-only map preview" invited the wrong reading. Route previews keep
+    // panel.map.readOnlyPreview.
+    return ml.mapPreviewHtml({ ariaLabel: _t('panel.map.locationPreview', 'Location preview') });
   }
 
   // ── Shared location helpers ───────────────────────────────────────

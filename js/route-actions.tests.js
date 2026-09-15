@@ -1,0 +1,255 @@
+/**
+ * js/route-actions.tests.js — behavioural tests for the shared route-actions
+ * module (js/route-actions.mjs): the floating ⋯ "Route actions" menu.
+ *
+ * The panel + course rows only forward to `createRouteActions(...).openMenu`,
+ * and every trigger stops propagation before calling it — which means the
+ * document's outside-click closer never sees a trigger press. So the menu's
+ * open/close contract is owned HERE, and it is only observable by actually
+ * driving the module: pressing ⋯ twice must CLOSE the menu, not re-render it
+ * in place. A source-level assertion cannot catch that (the bug was an absent
+ * branch, not a missing symbol), so this test loads the real module through
+ * the in-memory ESM bundler and drives it against a minimal fake DOM.
+ *
+ * Run: node js/route-actions.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { build, findRepoRoot } = require('../scripts/bundle-trip-designer-test.cjs');
+
+const ROOT = findRepoRoot(__dirname);
+const ROUTE_KEY = 'td_saved_routes';
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log('\n' + name);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
+  }
+  report() {
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(f => console.log('  - ' + f));
+    return this.failed === 0;
+  }
+}
+
+// ── Minimal fake DOM ────────────────────────────────────────────────────────
+// Only what the menu path actually touches: classList, style, attributes,
+// geometry (positioning), innerHTML and listener registration.
+function fakeEl(tag) {
+  const attrs = {};
+  const classes = new Set();
+  const listeners = {};
+  const el = {
+    tagName: String(tag || 'div').toUpperCase(),
+    id: '',
+    style: {},
+    _html: '',
+    children: [],
+    offsetWidth: 180,
+    offsetHeight: 140,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c),
+      toggle: (c, on) => { if (on === undefined ? classes.has(c) : !on) classes.delete(c); else classes.add(c); }
+    },
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    getAttribute: (k) => (k in attrs ? attrs[k] : null),
+    hasAttribute: (k) => k in attrs,
+    addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+    removeEventListener: () => {},
+    dispatch: (type, ev) => { (listeners[type] || []).forEach(fn => fn(ev || {})); },
+    appendChild: (child) => { el.children.push(child); child.parentNode = el; return child; },
+    removeChild: () => {},
+    contains: (node) => node === el || el.children.indexOf(node) !== -1,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+    getBoundingClientRect: () => ({ left: 300, top: 40, right: 324, bottom: 64, width: 24, height: 24 })
+  };
+  Object.defineProperty(el, 'innerHTML', {
+    get: () => el._html,
+    set: (v) => { el._html = String(v); el.children.length = 0; }
+  });
+  return el;
+}
+
+function loadRouteActions(opts) {
+  opts = opts || {};
+  const docHandlers = { click: [], keydown: [] };
+  const menuHosts = [];
+  const documentFake = {
+    createElement: (tag) => fakeEl(tag),
+    body: {
+      appendChild: (child) => { menuHosts.push(child); return child; },
+      querySelector: () => null
+    },
+    addEventListener: (type, fn) => { if (docHandlers[type]) docHandlers[type].push(fn); },
+    removeEventListener: () => {},
+    getElementById: () => null
+  };
+  const win = {
+    innerWidth: 1200,
+    innerHeight: 800,
+    localStorage: {
+      _data: {},
+      getItem(k) { return k in this._data ? this._data[k] : null; },
+      setItem(k, v) { this._data[k] = String(v); },
+      removeItem(k) { delete this._data[k]; }
+    },
+    globalT: (k, fb) => fb || k,
+    globalShowToast: () => {},
+    globalShowConfirmDialogV2: () => true
+  };
+  win.localStorage.setItem(ROUTE_KEY, JSON.stringify(opts.routes || []));
+
+  const sb = {
+    console,
+    window: win,
+    document: documentFake,
+    globalThis: null,
+    localStorage: win.localStorage,
+    navigator: {},
+    setTimeout,
+    clearTimeout,
+    module: { exports: {} }
+  };
+  sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(build(path.join(ROOT, 'js', 'route-actions.mjs'), ROOT), sb);
+
+  const factory = sb.createRouteActions || (win.createRouteActions);
+  const actions = typeof factory === 'function' ? factory({}) : null;
+  return { actions, win, menuHosts, docHandlers };
+}
+
+function sampleRoute() {
+  return {
+    id: 'sr-1', name: 'Green Valley Loop', activity: 'hiking',
+    distance: 12.4, duration: 7200, ascent: 520,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.2, lon: -3.2, name: 'End', type: 'dest' }
+    ]
+  };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('module loads and exposes the menu API', (t) => {
+    const { actions, menuHosts } = loadRouteActions({ routes: [sampleRoute()] });
+    t.assert(actions && typeof actions.openMenu === 'function',
+      'createRouteActions() returns openMenu');
+    t.assert(menuHosts.length === 0,
+      'no menu element is created until the first open (lazy mount)');
+  });
+
+  await tester.group('⋯ opens the menu on a first press', (t) => {
+    const { actions, menuHosts } = loadRouteActions({ routes: [sampleRoute()] });
+    const trigger = fakeEl('button');
+    actions.openMenu(trigger, 'sr-1');
+    const menu = menuHosts[0];
+    t.assert(!!menu, 'the floating menu was mounted into document.body');
+    t.assert(menu && menu.classList.contains('open') && menu.style.display === 'flex',
+      'first press opens the menu (open class + flex display)');
+    t.assert(trigger.getAttribute('aria-expanded') === 'true',
+      'the trigger reports aria-expanded=true');
+    t.assert(menu && menu.id === 'sr-actions-overflow-menu',
+      'the one reused floating menu keeps its stable id');
+  });
+
+  await tester.group('a SECOND press on the same ⋯ closes the menu (reported bug)', (t) => {
+    const { actions, menuHosts } = loadRouteActions({ routes: [sampleRoute()] });
+    const trigger = fakeEl('button');
+    actions.openMenu(trigger, 'sr-1');
+    const menu = menuHosts[0];
+    const innerAfterOpen = menu.innerHTML;
+    actions.openMenu(trigger, 'sr-1');
+    t.assert(menu.style.display === 'none',
+      'the menu hides on the second press instead of re-opening in place');
+    t.assert(!menu.classList.contains('open'),
+      'the open class is removed (CSS-only close, no rebuild)');
+    t.assert(trigger.getAttribute('aria-expanded') === 'false',
+      'the trigger reports aria-expanded=false');
+    t.assert(menu.innerHTML === innerAfterOpen,
+      'the menu contents were not rebuilt for a press that only dismisses');
+    t.assert(menuHosts.length === 1,
+      'still exactly one menu element (the reused floating menu)');
+  });
+
+  await tester.group('pressing ⋯ again after closing re-opens it', (t) => {
+    const { actions, menuHosts } = loadRouteActions({ routes: [sampleRoute()] });
+    const trigger = fakeEl('button');
+    actions.openMenu(trigger, 'sr-1');
+    const menu = menuHosts[0];
+    actions.openMenu(trigger, 'sr-1');   // close
+    actions.openMenu(trigger, 'sr-1');   // open again
+    t.assert(menu.style.display === 'flex' && menu.classList.contains('open'),
+      'the toggle cycles instead of latching shut');
+    t.assert(trigger.getAttribute('aria-expanded') === 'true',
+      'aria-expanded tracks the re-open');
+    actions.openMenu(trigger, 'sr-1');   // close again
+    t.assert(menu.style.display === 'none' && trigger.getAttribute('aria-expanded') === 'false',
+      'and closes again — the toggle is stable across cycles');
+  });
+
+  await tester.group('a DIFFERENT ⋯ stays an open, not a toggle', (t) => {
+    const { actions, menuHosts } = loadRouteActions({ routes: [sampleRoute()] });
+    const first = fakeEl('button');
+    const second = fakeEl('button');
+    actions.openMenu(first, 'sr-1');
+    const menu = menuHosts[0];
+    actions.openMenu(second, 'sr-1');
+    t.assert(menu.style.display === 'flex' && menu.classList.contains('open'),
+      'pressing another trigger while open keeps the menu open');
+    t.assert(second.getAttribute('aria-expanded') === 'true',
+      'the new trigger reports aria-expanded=true');
+    t.assert(first.getAttribute('aria-expanded') === 'false',
+      'the previous trigger is reset to aria-expanded=false');
+  });
+
+  await tester.group('outside click + Escape still dismiss the menu', (t) => {
+    const { actions, menuHosts, docHandlers } = loadRouteActions({ routes: [sampleRoute()] });
+    const trigger = fakeEl('button');
+    actions.openMenu(trigger, 'sr-1');
+    const menu = menuHosts[0];
+    t.assert(docHandlers.click.length >= 1 && docHandlers.keydown.length >= 1,
+      'the module registered its document closers on first open');
+    docHandlers.click.forEach(fn => fn({ target: fakeEl('div') }));
+    t.assert(menu.style.display === 'none' && trigger.getAttribute('aria-expanded') === 'false',
+      'a click outside the menu closes it');
+    actions.openMenu(trigger, 'sr-1');
+    docHandlers.keydown.forEach(fn => fn({ key: 'Escape' }));
+    t.assert(menu.style.display === 'none' && trigger.getAttribute('aria-expanded') === 'false',
+      'Escape closes it');
+  });
+
+  await tester.group('the toggle lives in the ONE shared owner the panel forwards to', (t) => {
+    const src = fs.readFileSync(path.join(ROOT, 'js', 'route-actions.mjs'), 'utf8');
+    t.assert(/if \(_actionsMenuEl\.classList\.contains\('open'\) && _overflowBtnEl === triggerEl\) \{\s*\n\s*_closeActionsMenu\(\);/.test(src),
+      'openMenu short-circuits to close when the same trigger is pressed again');
+    // The panel must not grow a second menu/toggle implementation of its own.
+    const panelSrc = fs.readFileSync(path.join(ROOT, 'src', 'panels', 'SavedRoutesPanel.mjs'), 'utf8');
+    t.assert(!/function _ensureActionsMenu/.test(panelSrc)
+      && /_openRouteActionsMenu\(trigger, trigger\.getAttribute/.test(panelSrc),
+      'the panel only forwards trigger presses to the shared module');
+  });
+
+  return tester.report();
+}
+
+runTests().then((ok) => { process.exit(ok ? 0 : 1); });

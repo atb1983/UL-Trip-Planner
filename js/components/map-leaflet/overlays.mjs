@@ -19,6 +19,7 @@
  */
 
 import { mapSurface, provide } from './surface.mjs';
+import { layerKeysFor, clearersForReset, handlersForReset, keysForReset } from './overlay-ownership.mjs';
 
 /* The classic host owns the surface object; this module only extends it
    (see surface.mjs for the missing-surface + non-clobber rules). */
@@ -260,10 +261,10 @@ export function renderGpsTrail(layers, opts) {
   return true;
 }
 
-export function clearGpsTrail() {
-  var map = window.mapLeaflet.mapInstance;
-  if (_trailGroup && map && map.hasLayer && map.hasLayer(_trailGroup)) {
-    map.removeLayer(_trailGroup);
+export function clearGpsTrail(map) {
+  var m = map || window.mapLeaflet.mapInstance;
+  if (_trailGroup && m && m.hasLayer && m.hasLayer(_trailGroup)) {
+    m.removeLayer(_trailGroup);
   }
   _trailGroup = null;
   _trailMap = null;
@@ -304,40 +305,102 @@ export function renderSightLines(lines, opts) {
   return true;
 }
 
-export function clearSightLines() {
-  var map = window.mapLeaflet.mapInstance;
-  if (_sightGroup && map && map.hasLayer && map.hasLayer(_sightGroup)) {
-    map.removeLayer(_sightGroup);
+export function clearSightLines(map) {
+  var m = map || window.mapLeaflet.mapInstance;
+  if (_sightGroup && m && m.hasLayer && m.hasLayer(_sightGroup)) {
+    m.removeLayer(_sightGroup);
   }
   _sightGroup = null;
   _sightMap = null;
 }
 
-// ─── Route-overlay cleanup (bug: stale waypoints on a shared map) ──
-// The inline map is a SINGLETON modal whose container lives in the shell,
-// so it is never rebuilt between panel mounts. Every consumer therefore
-// inherits whatever the previous one drew: the Map panel's waypoint group
-// (`_mpWpGroup`), its route polyline/steps (`_mpRoute`, `_mpStepMarkers`,
-// `_mpDistMarkers`, `_mpStepTooltip`), its draft pin and elevation hover
-// marker, and the Saved Routes preview group (`_srPreviewGroup`).
-// User report: "creating a new route showed the previously shown
-// waypoints". Each consumer now drops ALL route overlays before drawing
-// its own, so a fresh route (or another route's preview) starts blank.
-var ROUTE_OVERLAY_KEYS = [
-  '_mpWpGroup', '_mpRoute', '_mpStepMarkers', '_mpDistMarkers',
-  '_mpStepTooltip', '_mpPendingMarker', '_mpElevHoverMarker',
-  '_srPreviewGroup'
-];
-export function clearRouteOverlays(map) {
-  var mi = map || (typeof window !== 'undefined' && window.mapLeaflet
-    ? window.mapLeaflet.mapInstance : null);
+/* The module-owned groups that live on the shared instance, by the clearer name
+   the ownership registry declares. Resolved here (not through the public
+   surface) so the open-time reset calls them directly and stays testable. */
+var OPEN_CLEARERS = { clearGpsTrail: clearGpsTrail, clearSightLines: clearSightLines };
+
+// ─── Shared-map teardown (bug: one surface inheriting another's overlays) ──
+//
+// The inline map is ONE Leaflet instance the shell never rebuilds, so every
+// consumer inherits whatever the previous one left attached. Which members can
+// hold a layer, who may write each one, and when it is removed is declared in
+// `overlay-ownership.mjs` — the lists below are derived from that table, never
+// hand-maintained here, so "a new layer" and "a new reset rule" cannot drift
+// apart (scripts/audit-map-overlay-ownership.mjs fails the build otherwise).
+//
+// TWO reset moments, deliberately different:
+//   • clearRouteOverlays()  — route/preview content ('route' policy). Runs on
+//     every open AND again before a consumer redraws its own route (MapPanel /
+//     SavedRoutesPanel call it in onReady), so a redraw can never double-draw
+//     and a new surface never shows the previous route.
+//   • clearConsumerOverlays() — the open-time reset ('route' + 'open'): route
+//     content, surface-bound map handlers, the module-owned groups that live
+//     on the same instance (GPS trail, sight lines) and the opener's own reset
+//     hook. Only an OPEN calls it; a redraw keeps the surface's tool output.
+// 'preference' policy members (basemap, precipitation, radar) are NEVER
+// touched here — they are the user's global map choices, not surface content.
+var ROUTE_OVERLAY_KEYS = layerKeysFor('route');
+
+function _removeInstanceLayers(mi, keys) {
   if (!mi || typeof mi.removeLayer !== 'function') return 0;
   var removed = 0;
-  for (var i = 0; i < ROUTE_OVERLAY_KEYS.length; i++) {
-    var key = ROUTE_OVERLAY_KEYS[i];
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
     if (!mi[key]) continue;
     try { mi.removeLayer(mi[key]); removed++; } catch (_) {}
     mi[key] = null;
+  }
+  return removed;
+}
+
+function _resolveMap(map) {
+  return map || ((typeof window !== 'undefined' && window.mapLeaflet)
+    ? window.mapLeaflet.mapInstance : null);
+}
+
+/** Drop every consumer-owned route/preview overlay (reset policy 'route'). */
+export function clearRouteOverlays(map) {
+  return _removeInstanceLayers(_resolveMap(map), ROUTE_OVERLAY_KEYS);
+}
+
+/** Unbind the map event handlers a surface bound for its own mode. */
+function _detachConsumerHandlers(mi) {
+  var entries = handlersForReset('route');
+  var detached = 0;
+  for (var i = 0; i < entries.length; i++) {
+    var fn = mi[entries[i].key];
+    if (typeof fn !== 'function') { mi[entries[i].key] = null; continue; }
+    if (typeof mi.off === 'function') {
+      try { mi.off(entries[i].event, fn); detached++; } catch (_) {}
+    }
+    mi[entries[i].key] = null;
+  }
+  return detached;
+}
+
+/**
+ * The OPEN-time reset: every shared-map member a previous surface could have
+ * left behind, removed by policy. Consumers that redraw their own route call
+ * `clearRouteOverlays()` instead — see the two reset moments above.
+ */
+export function clearConsumerOverlays(map) {
+  var mi = _resolveMap(map);
+  var removed = clearRouteOverlays(mi);
+  if (!mi) return removed;
+  _detachConsumerHandlers(mi);
+  // Module-owned groups attached to the SAME instance (reset 'open'):
+  // the dev GPS trail and the waypoint sight lines.
+  var clearers = clearersForReset('open');
+  for (var i = 0; i < clearers.length; i++) {
+    var fn = OPEN_CLEARERS[clearers[i].clearer];
+    if (typeof fn === 'function') { try { fn(mi); } catch (_) {} }
+  }
+  // The opener's own tool layers (measurement · locate · draft pins) live in
+  // its closures, so the seam only invokes the reset hook it registers.
+  var hooks = keysForReset('open', 'hook');
+  for (var h = 0; h < hooks.length; h++) {
+    var hook = mi[hooks[h]];
+    if (typeof hook === 'function') { try { hook(); } catch (_) {} }
   }
   return removed;
 }
@@ -356,4 +419,5 @@ provide({
   renderSightLines: renderSightLines,
   clearSightLines: clearSightLines,
   clearRouteOverlays: clearRouteOverlays,
+  clearConsumerOverlays: clearConsumerOverlays,
 });

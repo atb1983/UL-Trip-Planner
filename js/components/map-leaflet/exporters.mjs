@@ -41,8 +41,9 @@ function _xmlEsc(s) {
  *
  * opts: {
  *   name: string,
- *   waypoints: [{lat, lon, name?, elev?}],  // fallback track
- *   track:     [{lat, lon, elev?, name?}]    // full route geometry (wins)
+ *   waypoints: [{lat, lon, name?, elev?, desc?}],  // fallback track
+ *   track:     [{lat, lon, elev?, name?, desc?}]    // full route geometry (wins)
+ *   steps:     [{instruction, distance?, type?}]     // turn-by-turn, optional
  * }
  *
  * The FULL geometry (when supplied) is written as the <trk> with per-point
@@ -50,6 +51,16 @@ function _xmlEsc(s) {
  * instead of a coarse polyline through the stops. Without `track` the
  * waypoints still form the track (legacy behaviour) — plus <ele> when they
  * carry elevation. Returns the GPX XML string, or null when nothing exists.
+ *
+ * Two enrichments keep the file a report rather than a bare line:
+ *   - `desc` on a point carries its POI type label ("Water source"), so a
+ *     marker survives a round-trip into a GPS device as more than a dot. The
+ *     caller supplies the label (resolved once in route-ui-helpers) — this
+ *     seam stays a pure formatter with no i18n dependency.
+ *   - `steps` are written into a <trk><extensions> block under the `ul`
+ *     namespace. Extensions are optional by design: consumers that don't know
+ *     them ignore them, and the app's own directions come from the in-app
+ *     route object anyway.
  */
 export function buildGpx(opts) {
   var name = (opts && opts.name) || 'UL Trip Planner Route';
@@ -57,16 +68,33 @@ export function buildGpx(opts) {
   var track = (opts && Array.isArray(opts.track) && opts.track.length) ? opts.track : null;
   if (!wps.length && !track) return null;
   var pts = track || wps;
+  var steps = (opts && Array.isArray(opts.steps)) ? opts.steps : [];
   var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
-    + '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1">\n'
-    + '  <trk>\n    <name>' + _xmlEsc(name) + '</name>\n    <trkseg>\n';
+    + '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1"'
+    + ' xmlns:ul="https://tripdialed.app/gpx/1">\n'
+    + '  <trk>\n    <name>' + _xmlEsc(name) + '</name>\n';
+  if (steps.length) {
+    gpx += '    <extensions>\n      <ul:steps>\n';
+    for (var s = 0; s < steps.length; s++) {
+      var step = steps[s] || {};
+      var dist = (typeof step.distance === 'number' && isFinite(step.distance)) ? step.distance : null;
+      gpx += '        <ul:step instruction="' + _xmlEsc(step.instruction || 'Continue') + '"'
+        + (dist != null ? ' distance="' + dist.toFixed(0) + '"' : '')
+        + (step.type != null ? ' type="' + _xmlEsc(step.type) + '"' : '')
+        + '/>\n';
+    }
+    gpx += '      </ul:steps>\n    </extensions>\n';
+  }
+  gpx += '    <trkseg>\n';
   for (var i = 0; i < pts.length; i++) {
     var wp = pts[i];
     if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
     var ele = (typeof wp.elev === 'number' && isFinite(wp.elev)) ? wp.elev : null;
+    var desc = wp.desc ? String(wp.desc).trim() : '';
     gpx += '      <trkpt lat="' + wp.lat.toFixed(6) + '" lon="' + wp.lon.toFixed(6) + '">\n'
       + (ele != null ? '        <ele>' + ele.toFixed(1) + '</ele>\n' : '')
       + '        <name>' + _xmlEsc(wp.name || ('WP' + (i + 1))) + '</name>\n'
+      + (desc ? '        <desc>' + _xmlEsc(desc) + '</desc>\n' : '')
       + '      </trkpt>\n';
   }
   gpx += '    </trkseg>\n  </trk>\n</gpx>';

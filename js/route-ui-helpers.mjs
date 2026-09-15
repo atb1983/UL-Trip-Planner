@@ -196,6 +196,68 @@ export function computeRouteStats(route) {
 }
 
 /**
+ * Route-stats provenance — whether the numbers computeRouteStats() returns were
+ * MEASURED along a real line or ESTIMATED for a line that does not exist yet.
+ *
+ * This distinction is the user's, not ours. A manual trip defined as
+ * start → destination with no calculated route reports a straight-line distance
+ * and a speed-derived duration, so "22,0 km · 4h 54m · +3 m" reads as measured
+ * fact when it is a placeholder. Every surface that PRINTS those numbers
+ * consults this so it can say so instead of implying precision it never had.
+ *
+ *   'calculated' — a routing engine or the designer produced the line: real
+ *                  routeFeature geometry (the ORS polyline) or its literal GPX.
+ *   'measured'   — an imported file carried the line and its elevation, so
+ *                  distance and elevation are read off the user's own track.
+ *   'estimated'  — no line at all: distance is straight-line between the
+ *                  points, duration and elevation are derived from it.
+ *
+ * A record's own `statsSource` wins when it is one of the three (producers
+ * declare it at save time). Records written before the field existed declare
+ * nothing, so the line geometry decides — correct for every legacy case except
+ * an imported file, and that is the conservative direction: the note
+ * UNDER-claims (a straight-line warning on a real track) rather than promising
+ * precision that isn't there.
+ */
+export const ROUTE_STATS_SOURCES = ['calculated', 'measured', 'estimated'];
+
+/**
+ * Does this route carry a REAL line — router output (routeFeature geometry) or
+ * the literal GPX a designer calculation produced? Fewer than two coordinates
+ * is not a line, so it does not count.
+ */
+export function hasRouteLineGeometry(route) {
+  route = route || {};
+  var coords = route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  if (Array.isArray(coords) && coords.length >= 2) return true;
+  return typeof route.gpx === 'string' && route.gpx.length > 0;
+}
+
+/**
+ * Resolve a route's stats provenance → 'calculated' | 'measured' | 'estimated'.
+ * Never throws and never fabricates: an unknown/absent shape resolves on the
+ * geometry, so a partially-populated route still gets an honest answer.
+ */
+export function routeStatsSource(route) {
+  route = route || {};
+  var declared = route.statsSource;
+  for (var i = 0; i < ROUTE_STATS_SOURCES.length; i++) {
+    if (declared === ROUTE_STATS_SOURCES[i]) return declared;
+  }
+  return hasRouteLineGeometry(route) ? 'calculated' : 'estimated';
+}
+
+/**
+ * True when the route's displayed distance / duration / elevation are
+ * placeholder values rather than measurements — the surfaces' cue to label
+ * them as estimates.
+ */
+export function routeStatsAreEstimated(route) {
+  return routeStatsSource(route) === 'estimated';
+}
+
+/**
  * Shared route-shape projection — the ONE lat/lon → SVG viewBox math every
  * route surface draws with: the designer/AT Trip Map Preview card, the AT
  * Full widget's Route Map card, the Saved Routes row thumbnails and the PDF
@@ -680,6 +742,23 @@ export function pointTypeIcon(wp) {
 
 }
 
+/**
+ * Human label for a waypoint's POI type, for the places that need one OUTSIDE
+ * the UI — an exported GPX `<desc>`, a KML placemark name, a PDF row. Returns
+ * '' when the waypoint has no POI type (the neutral 📍 location included, which
+ * is not a POI) and when the label cannot be resolved: a document that says
+ * "panel.map.pointTypeWater" is worse than one that says nothing.
+ */
+export function pointTypeLabel(wp) {
+  if (!wp) return '';
+  var custom = wp.customPointType && String(wp.customPointType).trim();
+  if (custom) return custom;
+  var built = pointType(wp.pointType);
+  if (!built || built.key === 'location') return '';
+  if (typeof window === 'undefined' || typeof window.globalT !== 'function') return '';
+  try { return window.globalT(built.labelKey) || ''; } catch (_) { return ''; }
+}
+
 // ── The trip's own point chain ──────────────────────────────────────────
 //
 // The trip's points in ROUTE ORDER — origin → intermediate stops →
@@ -793,6 +872,10 @@ if (typeof window !== 'undefined') {
     ascentFromCoords: ascentFromCoords,
     descentFromCoords: descentFromCoords,
     computeRouteStats: computeRouteStats,
+    ROUTE_STATS_SOURCES: ROUTE_STATS_SOURCES,
+    hasRouteLineGeometry: hasRouteLineGeometry,
+    routeStatsSource: routeStatsSource,
+    routeStatsAreEstimated: routeStatsAreEstimated,
     projectRouteSvg: projectRouteSvg,
     resolveActiveRoute: resolveActiveRoute,
     findSavedRoute: findSavedRoute,
@@ -812,5 +895,6 @@ if (typeof window !== 'undefined') {
     POINT_TYPES: POINT_TYPES,
     pointType: pointType,
     pointTypeIcon: pointTypeIcon,
+    pointTypeLabel: pointTypeLabel,
   };
 }

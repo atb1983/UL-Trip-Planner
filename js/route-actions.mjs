@@ -19,7 +19,7 @@
 // Shared formatting/escaping/activity helpers come from js/route-ui-helpers.mjs
 // (single source of truth — findings F2/P1); no per-file redefinitions.
 
-import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, projectRouteSvg as _projectRouteSvg, ACTIVITY_EMOJI, ACTIVITY_LABELS } from '/js/route-ui-helpers.mjs';
+import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, haversineKm as _haversineKm, projectRouteSvg as _projectRouteSvg, pointTypeLabel as _pointTypeLabel, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_LABELS, TRANSPORT_EMOJI } from '/js/route-ui-helpers.mjs';
 
 export const ROUTE_STORAGE_KEY = 'td_saved_routes';
 
@@ -144,6 +144,21 @@ export function createRouteActions(host) {
 
   function _openRouteActionsMenu(triggerEl, routeId) {
     _ensureActionsMenu();
+    // Toggle: a second press on the SAME trigger closes the menu. The trigger
+    // handlers stop propagation, so the document outside-click closer never
+    // sees this click — without this guard the menu could only be dismissed
+    // by clicking somewhere else. A DIFFERENT trigger (or the same one after
+    // a list re-render) still opens normally.
+    if (_actionsMenuEl.classList.contains('open') && _overflowBtnEl === triggerEl) {
+      _closeActionsMenu();
+      return;
+    }
+    // Moving to a DIFFERENT trigger: clear the old one's aria-expanded, or the
+    // menu reads as open on two rows at once.
+    if (_overflowBtnEl && _overflowBtnEl !== triggerEl
+      && typeof _overflowBtnEl.setAttribute === 'function') {
+      _overflowBtnEl.setAttribute('aria-expanded', 'false');
+    }
     _actionsRouteId = routeId;
     _overflowBtnEl = triggerEl;
     _actionsMenuEl.innerHTML = _buildActionsMenuInner(routeId);
@@ -716,6 +731,37 @@ export function createRouteActions(host) {
   }
 
   // ── PDF composition ──────────────────────────────────────────────────────
+  // Straight-line leg distance for the PDF's waypoint table. The routed
+  // distance is a route total, not a per-leg figure — measuring the chain
+  // keeps the column honest (and the SAME shared haversine the strip and the
+  // preview card use, so the numbers agree across surfaces).
+  function _pdfLegKm(lat1, lon1, lat2, lon2) {
+    return _haversineKm(lat1, lon1, lat2, lon2);
+  }
+
+  // Normalized ORS turn-by-turn steps for the printed report. [] when the
+  // route was never routed — the report then simply has no directions
+  // section instead of an empty heading.
+  function _pdfRouteSteps(route) {
+    var segs = (route && route.routeFeature && route.routeFeature.properties
+      && route.routeFeature.properties.segments) || [];
+    var out = [];
+    for (var s = 0; s < segs.length; s++) {
+      var steps = segs[s] && segs[s].steps;
+      if (!Array.isArray(steps)) continue;
+      for (var i = 0; i < steps.length; i++) {
+        var st = steps[i] || {};
+        var instr = String(st.instruction || '').replace(/<[^>]*>/g, '').trim();
+        if (!instr) continue;
+        out.push({
+          instruction: instr,
+          distance: (typeof st.distance === 'number' && isFinite(st.distance)) ? st.distance : null
+        });
+      }
+    }
+    return out;
+  }
+
   function _buildRoutePdfHtml(route, rasterMapDataUrl) {
     var act = route.activity || 'hiking';
     var actLabel = (act === 'custom' && route.customActivityName && String(route.customActivityName).trim())
@@ -723,12 +769,49 @@ export function createRouteActions(host) {
     var dist = route.distance != null ? _fmtRouteDist(route.distance) : '--';
     var dur = _fmtDuration(route.duration);
     var ascent = route.ascent != null ? '+' + _fmtRouteElev(route.ascent) : '-- m';
+    // Descent + transport mode ride the stats row too — the export used to show
+    // three of the route's five headline numbers (v13 §27.2).
+    var descent = (typeof route.descent === 'number' && isFinite(route.descent))
+      ? '-' + _fmtRouteElev(route.descent) : '-- m';
+    var transport = route.transportMode
+      ? ((TRANSPORT_EMOJI[route.transportMode] || '') + ' ' + (TRANSPORT_LABELS[route.transportMode] || route.transportMode)).trim()
+      : '';
     var wps = route.waypoints || [];
     var rows = '';
+    // Leg distance + cumulative distance make the table a route sheet rather
+    // than a coordinate dump; a POI row carries its type label.
+    var cumKm = 0;
     for (var i = 0; i < wps.length; i++) {
-      rows += '<tr><td>' + (i + 1) + '</td><td>' + _esc(wps[i].name || ('Waypoint ' + (i + 1))) + '</td>' +
-        '<td>' + (typeof wps[i].lat === 'number' ? wps[i].lat.toFixed(5) : '--') + '</td>' +
-        '<td>' + (typeof wps[i].lon === 'number' ? wps[i].lon.toFixed(5) : '--') + '</td></tr>';
+      var w = wps[i];
+      var legKm = null;
+      var prev = wps[i - 1];
+      if (prev && typeof prev.lat === 'number' && typeof prev.lon === 'number'
+        && typeof w.lat === 'number' && typeof w.lon === 'number') {
+        legKm = _pdfLegKm(prev.lat, prev.lon, w.lat, w.lon);
+        cumKm += legKm;
+      }
+      var poiLabel = _pointTypeLabel(w);
+      rows += '<tr><td>' + (i + 1) + '</td><td>' + _esc(w.name || ('Waypoint ' + (i + 1)))
+        + (poiLabel ? ' <span class="poi">' + _esc(poiLabel) + '</span>' : '') + '</td>'
+        + '<td>' + (legKm != null ? _fmtRouteDist(legKm) : '--') + '</td>'
+        + '<td>' + (legKm != null ? _fmtRouteDist(cumKm) : '--') + '</td>'
+        + '<td>' + (typeof w.lat === 'number' ? w.lat.toFixed(5) : '--') + '</td>'
+        + '<td>' + (typeof w.lon === 'number' ? w.lon.toFixed(5) : '--') + '</td></tr>';
+    }
+    // Turn-by-turn directions from the ORS response. Omitted entirely for a
+    // hand-drawn chain (no geometry → nothing invented).
+    var steps = _pdfRouteSteps(route);
+    var stepsSection = '';
+    if (steps.length) {
+      var stepRows = '';
+      for (var s = 0; s < steps.length; s++) {
+        stepRows += '<li>' + _esc(steps[s].instruction)
+          + (steps[s].distance != null ? ' <span class="step-dist">'
+            + _esc(_fmtRouteDist(steps[s].distance / 1000)) + '</span>' : '') + '</li>';
+      }
+      stepsSection = '<h2 style="font-size:14px;margin:18px 0 6px;">'
+        + _t('panel.map.routeDetails', 'Route details') + '</h2>'
+        + '<ol class="steps">' + stepRows + '</ol>';
     }
     // Map section: a real raster basemap <img> when rendered, else the
     // offline vector schematic. rasterMapDataUrl is a validated data: URL
@@ -741,22 +824,30 @@ export function createRouteActions(host) {
     return '<!doctype html><html><head><meta charset="utf-8"><title>' + _esc(route.name) + '</title>' +
       '<style>body{font-family:system-ui,sans-serif;color:#111;padding:24px;max-width:640px;margin:0 auto;}' +
       'h1{font-size:20px;margin:0 0 4px;} .meta{color:#555;font-size:12px;margin-bottom:16px;}' +
-      '.stats{display:flex;gap:16px;margin-bottom:16px;} .stats div{font-size:13px;}' +
+      '.stats{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:16px;} .stats div{font-size:13px;}' +
       '.stats b{display:block;font-size:16px;} table{width:100%;border-collapse:collapse;font-size:12px;}' +
       'th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;} th{background:#f5f5f5;}' +
+      '.poi{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:4px;background:#e0f2fe;color:#075985;font-size:10px;}' +
+      '.steps{margin:0;padding-left:20px;font-size:12px;line-height:1.6;} .step-dist{color:#666;}' +
       '@media print{body{padding:0;}}</style></head><body>' +
       '<h1>' + _esc(route.name) + '</h1>' +
-      '<div class="meta">' + _esc(actLabel) + ' · ' + _esc(_fmtDate(route.createdAt)) + '</div>' +
+      '<div class="meta">' + _esc(actLabel)
+        + (transport ? ' · ' + _esc(transport) : '')
+        + ' · ' + _esc(_fmtDate(route.createdAt)) + '</div>' +
       '<div class="stats">' +
       '<div>' + _t('panel.savedRoutes.distance', 'Distance') + '<b>' + dist + '</b></div>' +
       '<div>' + _t('panel.savedRoutes.duration', 'Duration') + '<b>' + dur + '</b></div>' +
       '<div>' + _t('panel.savedRoutes.ascent', 'Ascent') + '<b>' + ascent + '</b></div>' +
+      '<div>' + _t('panel.savedRoutes.descent', 'Descent') + '<b>' + descent + '</b></div>' +
       '<div>' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '<b>' + wps.length + '</b></div>' +
       '</div>' +
-      '<table><thead><tr><th>#</th><th>' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</th><th>Lat</th><th>Lon</th></tr></thead><tbody>' +
+      '<table><thead><tr><th>#</th><th>' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</th>'
+        + '<th>' + _t('panel.savedRoutes.leg', 'Leg') + '</th>'
+        + '<th>' + _t('panel.savedRoutes.total', 'Total') + '</th><th>Lat</th><th>Lon</th></tr></thead><tbody>' +
       rows + '</tbody></table>' +
       mapSection +
       _buildRoutePdfElevSvg(route) +
+      stepsSection +
       '<p style="margin-top:16px;font-size:11px;color:#888;">' + _t('panel.savedRoutes.title', 'Routes') + ' · Trip Dialed</p>' +
       '</body></html>';
   }

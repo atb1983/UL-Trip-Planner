@@ -24,6 +24,7 @@ import './form.mjs';
 import './starting.mjs';
 import './when.mjs';
 import './map.mjs';
+import './where-route-actions.mjs';
 import './location.mjs';
 import './weather.mjs';
 import './draft.mjs';
@@ -131,6 +132,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       .replace('>0<span class="td-hero-ring-total">/5</span>', '>0<span class="td-hero-ring-total">/' + reqTotal + '</span>')
       .replace('0/5 required', '0/' + reqTotal + ' required');
   }
+  // Entry paint guard (see the [data-td-booting] rule in
+  // TripDesignerView.html): suppress the section max-height transition for
+  // the first paint + the deferred init below, so the collapsed roadmap is
+  // what gets PAINTED instead of animated into. Cleared at the end of the
+  // deferred block.
+  if (typeof canvasEl.setAttribute === 'function') canvasEl.setAttribute('data-td-booting', '');
   canvasEl.innerHTML = localized;
 
   // Navigation transition (user request): entering the Trip Designer
@@ -307,6 +314,10 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     }
     if (typeof tdRefreshCacheReadiness === 'function') {
       try { tdRefreshCacheReadiness(canvasEl); } catch (_) { /* best-effort */ }
+    }
+    // Stop cap: removing a stop must put the Add-stop button back in service.
+    if (typeof tdRefreshAddStopCap === 'function') {
+      try { tdRefreshAddStopCap(canvasEl); } catch (_) { /* best-effort */ }
     }
   });
   canvasEl._tdStateUnsub = _unsub;
@@ -529,6 +540,11 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
 
     // Refresh inspector (handles canvas-side map + env preview)
     tdScheduleInspectorRefresh(canvasEl);
+
+    // Entry paint guard ends here: the roadmap has painted (and the gateway
+    // state, if any, has been applied), so re-enable the section transition
+    // for every user-driven expand/collapse from now on.
+    if (typeof canvasEl.removeAttribute === 'function') canvasEl.removeAttribute('data-td-booting');
   }, 0);
 };
 

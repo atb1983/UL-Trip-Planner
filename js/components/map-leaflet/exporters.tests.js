@@ -66,6 +66,39 @@ const geom = surface.buildGpx({ track: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] 
 check((geom.match(/<trkpt /g) || []).length === 2,
   'buildGpx writes the full track geometry when supplied (not just the stops)');
 
+// v13 §27.1 — a POI's type and the route's directions survive the export.
+const poi = surface.buildGpx({
+  name: 'POI route',
+  waypoints: [
+    { lat: 40, lon: -3, name: 'Spring', desc: 'Water source' },
+    { lat: 41, lon: -4, name: 'Camp', desc: '<Camp> & "tent"' },
+  ],
+});
+check(poi.indexOf('<desc>Water source</desc>') !== -1,
+  'buildGpx writes a POI type as <desc> on its trkpt');
+check(poi.indexOf('<desc>&lt;Camp&gt; &amp; &quot;tent&quot;</desc>') !== -1,
+  'the <desc> value is XML-escaped (a user label is an output boundary)');
+check(poi.indexOf('<desc>') === -1 || (poi.match(/<desc>/g) || []).length === 2,
+  'a point with no type gets no empty <desc>');
+
+const noSteps = surface.buildGpx({ waypoints: [{ lat: 1, lon: 2 }] });
+check(noSteps.indexOf('ul:steps') === -1 && noSteps.indexOf('xmlns:ul') !== -1,
+  'the ul namespace is declared but no empty <ul:steps> block is written');
+const withSteps = surface.buildGpx({
+  waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }],
+  steps: [
+    { instruction: 'Turn left & <keep> going', distance: 150.4, type: 0 },
+    { instruction: 'Arrive at camp', distance: 2000, type: 10 },
+  ],
+});
+check(withSteps.indexOf('<extensions>') !== -1 && withSteps.indexOf('<ul:steps>') !== -1,
+  'buildGpx writes the turn-by-turn steps inside a <trk><extensions> block');
+check(withSteps.indexOf('instruction="Turn left &amp; &lt;keep&gt; going"') !== -1
+  && withSteps.indexOf('distance="150"') !== -1 && withSteps.indexOf('type="0"') !== -1,
+  'each step carries its escaped instruction + distance + ORS type');
+check(withSteps.indexOf('</trkseg>') > withSteps.indexOf('</ul:steps>'),
+  'the extensions block sits before the trkseg (valid GPX 1.1 ordering)');
+
 check(surface.downloadTextFile({ filename: 'x.gpx', text: null }) === undefined,
   'downloadTextFile skips a null body instead of writing an empty blob');
 let clicked = 0;

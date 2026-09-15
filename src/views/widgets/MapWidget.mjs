@@ -48,7 +48,14 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     // place name directly above the card's own name line, so the same string
     // appeared twice. The name lives once, in normal text flow, below.)
     // Map pin — glowing cyan dot with soft pulse
-    + '.dash-map-pin{width:22px;height:22px;border-radius:50%;background:var(--accent,#06b6d4);border:3px solid #fff;box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7);display:flex;align-items:center;justify-content:center;font-size:9px;color:#06222b;font-weight:900;font-family:Sora,sans-serif;animation:dashMapPinPulse 2.2s ease-in-out infinite}'
+    + '.dash-map-pin{position:relative;width:22px;height:22px;border-radius:50%;background:var(--accent,#06b6d4);border:3px solid #fff;box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7);display:flex;align-items:center;justify-content:center;font-size:9px;color:#06222b;font-weight:900;font-family:Sora,sans-serif;animation:dashMapPinPulse 2.2s ease-in-out infinite}'
+    // The tail makes this a LOCATION PIN (circle + pointer), the same
+    // silhouette the shared map draws for a single place — so it can never be
+    // read as one of the route markers the map surfaces use (a numbered /
+    // point-type waypoint chip, the orange destination dot, the route-start
+    // emoji). The monogram stays inside the head, counter-rotated by nothing:
+    // the pin itself is not rotated (unlike the shared pin's CSS teardrop).
+    + '.dash-map-pin::after{content:\'\';position:absolute;left:50%;top:100%;width:0;height:0;margin:-2px 0 0 -7px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--accent,#06b6d4);filter:drop-shadow(0 1px 2px rgba(0,0,0,0.45))}'
     + '@keyframes dashMapPinPulse{0%,100%{box-shadow:0 0 0 4px rgba(6,182,212,0.25),0 2px 10px rgba(6,182,212,0.7)}50%{box-shadow:0 0 0 9px rgba(6,182,212,0.06),0 2px 16px rgba(6,182,212,0.95)}}'
     + '.dash-map-loc{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:2px;line-height:1.3}'
     + '.dash-map-coords{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-variant-numeric:tabular-nums}'
@@ -421,11 +428,13 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 
         var markerHtml = '<div class="dash-map-pin" aria-hidden="true">' + _esc(_pinGlyph(name)) + '</div>';
 
+        // The anchor is the TAIL TIP: the pin points at the coordinate, like
+        // the shared map's canonical location pin.
         var icon = L.divIcon({
           html: markerHtml,
           className: '',
-          iconSize: [22, 22],
-          iconAnchor: [11, 11]
+          iconSize: [22, 30],
+          iconAnchor: [11, 29]
         });
 
         var marker = L.marker([lat, lon], { icon: icon, interactive: false }).addTo(map);

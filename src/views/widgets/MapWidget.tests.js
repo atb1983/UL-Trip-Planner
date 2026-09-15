@@ -624,6 +624,43 @@ async function runTests() {
     t.assert(named.glyph === 'M', 'a real place name still contributes its initial');
   });
 
+  // The card shows the user's LOCATION, so its marker has to read as a location
+  // pin and not as one of the map's route markers (a numbered / point-type
+  // waypoint chip, the orange destination dot, the route-start emoji). The tail
+  // does that — and the anchor must be its TIP, or the pin floats half its
+  // height off the coordinate (user request).
+  await tester.group('the dashboard pin reads as a location pin, not a route marker', async (t) => {
+    const leaf = fakeLeaflet();
+    const sb = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' },
+      leaflet: leaf.L,
+      storage: {
+        user_location_info_cache: JSON.stringify({
+          locationName: 'Madrid', wikiSummary: '', wikiThumbnail: '',
+          wikiUrl: '', unsplashImage: '', fetchedAt: Date.now()
+        })
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountMapWidget(slot, {});
+    await new Promise((r) => setTimeout(r, 0));
+
+    t.assert(/\.dash-map-pin::after\{[^}]*border-top:9px solid/.test(mjsSrc),
+      'the pin paints its tail as a CSS triangle (no extra markup to keep in sync)');
+    const icon = leaf.calls.divIcons[0];
+    t.assert(!!icon && Array.isArray(icon.iconSize) && Array.isArray(icon.iconAnchor),
+      'precondition: the pin divIcon was created with a size + anchor');
+    t.assert(icon.iconAnchor[0] === icon.iconSize[0] / 2
+      && icon.iconAnchor[1] === icon.iconSize[1] - 1,
+      'the pin anchors its TAIL TIP on the coordinate (got ' + JSON.stringify(icon.iconAnchor) + ')');
+    t.assert(icon.iconSize[1] > icon.iconSize[0],
+      'the icon box is taller than it is wide, leaving room for the tail');
+    t.assert(/class="dash-map-pin"/.test(icon.html)
+      && !/mp-wp-map-marker|mapview-dest-marker|mapview-multi-pin|td-leaflet-start-icon/.test(icon.html),
+      'the pin uses its own class — never one of the route marker classes');
+  });
+
   // The geocoder-fallback marker is internal plumbing — it must never be
   // rendered as the card's location name.
   await tester.group('the internal geocoder marker never reaches the card', async (t) => {

@@ -371,7 +371,9 @@
     <span class="td-cma-btns">
       <button type="button" class="td-cma-btn td-cma-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
       <!-- Offline-map cost, painted by the shared OfflineMapAction controller
-           (data-cache-hint): "~412 tiles · ~7.4 MB" while the button would
+           (data-cache-hint): "~7.4 MB", or "~60% · ~35 MB" when the warm
+           only stores part of the area (a share, not a tile count — the
+           counts ran the button wide) while the button would
            download, empty + hidden once the area is stored. -->
       <span class="td-cma-est" data-bind="canvas-map-cache-hint" hidden></span>
       <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="canvas-map-cache" hidden><span data-bind="canvas-map-cache-label">⬇️ Download map</span></button>
@@ -387,12 +389,15 @@
     <div class="td-route-details-name" id="td-route-details-name"></div>
     <div class="td-route-details-act" id="td-route-details-act"></div>
     <div class="td-route-details-path" id="td-route-details-path"></div>
+    <!-- Two cells — elevation only. Distance, duration and stops are the
+         trip's own fields and already carry their own readouts (the route
+         meta line above this strip names distance · duration, the waypoint
+         counter names the stops), so repeating them here said the same
+         thing twice in a narrower place (user request). The strip's job is
+         the one pair nothing else prints: the vertical profile. -->
     <div class="td-route-details-grid">
-      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.distance">Distance</span><span class="rd-val" data-bind="rd-dist"></span></div>
-      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.duration">Duration</span><span class="rd-val" data-bind="rd-dur"></span></div>
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.ascent">Ascent</span><span class="rd-val" data-bind="rd-ascent"></span></div>
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.descent">Descent</span><span class="rd-val" data-bind="rd-descent"></span></div>
-      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.stops">Stops</span><span class="rd-val" data-bind="rd-stops"></span></div>
     </div>
   </div>
 </div>
@@ -585,8 +590,14 @@
     mapCard._tdRoute = route || null;
     var calcBtn = mapCard.querySelector('[data-bind="canvas-map-calc"]');
     var saveBtn = mapCard.querySelector('[data-bind="canvas-map-save"]');
-    if (calcBtn) calcBtn.hidden = !(calcReady && routePts.length >= 2 && !route);
-    if (saveBtn) saveBtn.hidden = !(saveReady && !!route && !route.id);
+    // The visibility RULE lives in actionState() so a host that renders the
+    // same two actions elsewhere (the Trip Designer's WHERE chain) mirrors
+    // this card instead of re-deriving the conditions.
+    var visible = actionState({
+      calcReady: calcReady, saveReady: saveReady, points: routePts, route: route
+    });
+    if (calcBtn) calcBtn.hidden = !visible.canCalculate;
+    if (saveBtn) saveBtn.hidden = !visible.canSave;
     // The download action caches exactly what the preview draws (route
     // geometry when there is one, else the trip's own chain); the shared
     // controller re-reads the real SW cache state for it (throttled).
@@ -737,6 +748,37 @@
     } catch (_) { /* toast is best-effort */ }
   }
 
+  /**
+   * The ONE owner of the route-action visibility rule. Calculate needs a
+   * drawable chain (two LOCATED points) and no route applied yet — a loaded
+   * route needs no calculation. Save needs an inline route that is not in the
+   * library yet (`!route.id`). Both need a host that can actually act
+   * (`calcReady`/`saveReady`), because a button that cannot do anything is
+   * worse than none.
+   *
+   * Exported so a host that renders the actions somewhere else calls this with
+   * the same inputs instead of re-deriving them: `points` is the trip's ordered
+   * chain (unlocated entries ignored; this card passes its already-located
+   * routePts, the Trip Designer the raw orderedTripPoints output — both resolve
+   * to the same count), so the two surfaces can never disagree about when an
+   * action is available.
+   */
+  function actionState(opts) {
+    var o = opts || {};
+    var pts = Array.isArray(o.points) ? o.points : [];
+    var located = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      if (p && typeof p.lat === 'number' && isFinite(p.lat)
+          && typeof p.lon === 'number' && isFinite(p.lon)) located++;
+    }
+    var route = o.route || null;
+    return {
+      canCalculate: !!o.calcReady && located >= 2 && !route,
+      canSave: !!o.saveReady && !!route && !route.id
+    };
+  }
+
   // Wire the calculate + save buttons once per card. The handlers live on the
   // card node (host-supplied via refresh's 4th arg) so this module stays
   // host-agnostic — the designer applies to its state, the Active Trip to its
@@ -808,29 +850,28 @@
     if (!rootEl || !route) return;
     var meta = activityMeta(route.activity);
     var wps = route.waypoints || [];
-    var stops = Math.max(0, wps.length - 2);
     // Route stats from ONE shared source (user request): the canonical
     // RouteUiHelpers.computeRouteStats aggregator (same module the AT Trip
-    // Route widget + map panel consume) so descent and the distance/ascent
-    // pair can never diverge between the two surfaces. Local fallbacks keep
-    // the card self-contained when the bridge is absent (early boot / tests).
+    // Route widget + map panel consume) so descent and the ascent pair can
+    // never diverge between the two surfaces. Local fallbacks keep the card
+    // self-contained when the bridge is absent (early boot / tests).
     var st = null;
     var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
     if (RU && typeof RU.computeRouteStats === 'function') {
       try { st = RU.computeRouteStats(route); } catch (_) { st = null; }
     }
     // F16: honour the user's unit preference (the panels do) and fall back to
-    // route.descent for descent, mirroring dist/ascent.
-    var distKm = (st && typeof st.dist === 'number' && !isNaN(st.dist)) ? st.dist
-      : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0);
-    var distTxt = formatDistanceKm(distKm);
+    // route.descent for descent, mirroring ascent.
+    // Signed, like every other elevation readout in the app: a bare number
+    // gave no clue whether it was climbed or dropped, and this strip is the
+    // only place that pairs both. The '—' stays unsigned — it is absence,
+    // not a value.
     var ascentM = (st && typeof st.ascent === 'number' && !isNaN(st.ascent)) ? st.ascent
       : ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0);
-    var ascentTxt = ascentM > 0 ? formatElevationM(ascentM) : '—';
+    var ascentTxt = ascentM > 0 ? ('+ ' + formatElevationM(ascentM)) : '—';
     var descentM = (st && typeof st.descent === 'number' && !isNaN(st.descent)) ? st.descent
       : ((typeof route.descent === 'number' && !isNaN(route.descent)) ? route.descent : 0);
-    var descentTxt = descentM > 0 ? formatElevationM(descentM) : '—';
-    var durTxt = (typeof route.duration === 'number' && route.duration > 0) ? formatRouteDuration(route.duration) : '—';
+    var descentTxt = descentM > 0 ? ('- ' + formatElevationM(descentM)) : '—';
     var startLabel = wps.length ? waypointLabel(wps[0]) : '';
     var endLabel = wps.length >= 2 ? waypointLabel(wps[wps.length - 1]) : '';
     var modeLabel = '';
@@ -851,11 +892,8 @@
     set(details, '#td-route-details-act', meta.ico + ' ' + meta.label + modeLabel);
     set(details, '#td-route-details-path',
       (startLabel && endLabel) ? (startLabel + ' → ' + endLabel) : (startLabel || endLabel));
-    set(details, '[data-bind="rd-dist"]', distTxt);
-    set(details, '[data-bind="rd-dur"]', durTxt);
     set(details, '[data-bind="rd-ascent"]', ascentTxt);
     set(details, '[data-bind="rd-descent"]', descentTxt);
-    set(details, '[data-bind="rd-stops"]', String(stops));
   }
 
   /** Best-effort Leaflet host init/teardown for the loaded-route polyline. */
@@ -927,6 +965,8 @@
     refresh: refresh,
     refreshRouteDetails: refreshRouteDetails,
     initRouteMap: initRouteMap,
-    calculateRoute: calculateRoute
+    calculateRoute: calculateRoute,
+    // The shared decision behind both surfaces' Calculate/Save buttons.
+    actionState: actionState
   };
 })();
