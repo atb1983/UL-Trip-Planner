@@ -667,25 +667,22 @@
    "downhill" against the green Ascent without inventing a new token. */
 .sr-stat-val.pink { color: var(--rose, #f472b6); }
 
-/* Estimates note — sits under the one-line stats row when the route has no
-   calculated line, so the four values above are not read as measurements.
-   Muted + amber (a caveat, not an error), one ellipsizable line: the full
-   sentence is in the title/aria-label, because a narrow rail can only ever
-   truncate it here. */
-.sr-stats-note {
-  display: flex; align-items: center; gap: 4px;
-  margin-top: 6px; padding: 4px 7px;
-  border-radius: var(--radius-sm, 8px);
-  background: rgba(245,158,11,0.10);
-  border: 1px solid rgba(245,158,11,0.28);
-  color: var(--warning, #f59e0b);
-  font-size: 8.5px; font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.3px;
-  min-width: 0;
+/* Estimates caveat — a WARNING ICON inside the stats row (user request). The
+   four cells print straight-line placeholders in the same confident style as a
+   measured route, so the row marks itself; the separate note line it replaces
+   cost 24px of the rail for one sentence. The icon is the row's own fifth grid
+   track, added ONLY when the route is estimated (`is-estimated`) — an
+   unestimated row keeps four equal columns and no empty track behind it.
+   Amber = caveat, not error. The icon is the only visible cue, so the full
+   sentence lives on its title + accessible name. */
+.sr-stats.is-estimated {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
 }
-.sr-stats-note-ico { flex: 0 0 auto; font-size: 10px; }
-.sr-stats-note-text {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.sr-stats-warn {
+  align-self: center; justify-self: center;
+  font-size: 12px; line-height: 1;
+  color: var(--warning, #f59e0b);
+  cursor: help;
 }
 
 /* Detail info group */

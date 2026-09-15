@@ -1,0 +1,1465 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+  :root{--bg:#0b0f19;--text-primary:#f8fafc;--text-secondary:#94a3b8;--text-tertiary:#64748b;
+    --accent:#06b6d4;--accent-blue:#3b82f6;--accent-purple:#a78bfa;--success:#10b981;
+    --warning:#f59e0b;--critical:#ef4444;--rose:#f472b6;--border-mockup:rgba(255,255,255,0.08);
+    --radius-sm:8px}
+  html,body{margin:0;padding:0;background:#020617;color:#f8fafc;font-family:Inter,system-ui,sans-serif}
+  #wrap{background:var(--bg);min-height:1100px}
+  .ul-cta{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#f8fafc;font:800 10px/1 Inter,sans-serif;text-transform:uppercase;letter-spacing:.4px;cursor:pointer}
+  .ul-cta--primary{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.4);color:#06b6d4}
+  .ul-cta--success{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.4);color:#10b981}
+  .ul-cta--ghost{background:transparent}
+  .sr-badge.hiking{background:rgba(16,185,129,.12);color:#10b981;border:1px solid rgba(16,185,129,.25);font-size:8px;padding:2px 7px;border-radius:4px;font-weight:800}
+  .sr-intensity{color:#f59e0b;letter-spacing:2px}
+</style>
+<style>/**
+ * SavedRoutesPanel.css — matches proposal/saved_routes_panel_mockup.html v3.
+ * ==========================================================================
+ * Design tokens: var(--accent), --text-primary, --border-mockup, etc.
+ * Naming: sr-* prefix (saved routes). No @scope — namespaced classes.
+ */
+
+.sr-root {
+  position: relative; /* positioning context for the absolute GPX import overlay */
+  /* z-index: 0 makes .sr-root a stacking context: the import overlay's high
+     z-index (1200) stays inside the panel and can never cover the inspector
+     sheet head / rail chrome that sit outside it. */
+  z-index: 0;
+  display: flex; flex-direction: column;
+  flex: 1; min-height: 0; overflow: hidden;
+}
+/* Per-panel button reset — neutralizes the unscoped legacy global rule
+   `input, select, button { width: 100%; margin-top: 25px; }` in Styles.html
+   that forces every button full-width + top-margin (breaks horizontal
+   flex rows like .sr-sort-row). Scoped reset per AGENTS.md guidance.
+   Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar),
+   .sr-filter-toggle (needs its explicit 44×44px size — a higher-specificity
+   width:auto here would collapse the ⋯ button back to the glyph's width),
+   and .sr-detail-toggle (needs its full-width collapsible bar — width:auto
+   would shrink it back to the chevron's glyph width). */
+.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle):not(.sr-import-pick-drop):not(.sr-detail-toggle) {
+  width: auto; margin-top: 0;
+}
+
+/* ── Sheet-head injected actions (＋ New Route, ⋯) ───────────────────
+   The .rail-sheet-head .actions row mixes the shell's 30px controls
+   (⛶ Exit / ✕ / ←) with panel-injected .ul-cta buttons. The injected
+   CTAs must match the row: same 30px height (no 34px min-height),
+   tighter padding, and no hover lift (translateY) that breaks the
+   shared center line. */
+.rail-sheet-head .actions .ul-cta {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+.rail-sheet-head .actions .ul-cta:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ── Header ────────────────────────────────────────────────────────── */
+.sr-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 13px 18px; flex-shrink: 0; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
+}
+.sr-header h2 {
+  font-family: 'Sora', sans-serif; font-weight: 800;
+  font-size: 13px; color: var(--text-primary, #f8fafc);
+  display: flex; align-items: center; gap: 8px;
+  text-transform: uppercase; letter-spacing: 1px;
+  margin: 0; flex: 1; min-width: 0;
+}
+.sr-header h2 .subtitle {
+  font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 600;
+  text-transform: none; letter-spacing: 0; margin-left: 6px;
+  background: rgba(255,255,255,0.04); padding: 3px 10px;
+  border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+/* Header New Route / detail actions / empty CTA use the canonical .ul-cta
+   system (src/styles/styles/_buttons.css) — no panel-specific button chrome. */
+
+/* ── Body ──────────────────────────────────────────────────────────── */
+.sr-body { flex: 1; display: flex; min-height: 0; }
+
+/* ── Sidebar ───────────────────────────────────────────────────────── */
+.sr-sidebar {
+  width: 330px; min-width: 280px; flex-shrink: 0;
+  background: rgba(9,10,15,0.75);
+  border-right: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  position: relative;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease;
+}
+.sr-sidebar.collapsed {
+  width: 42px; min-width: 42px; padding: 12px 6px; gap: 0; overflow: hidden;
+  background: transparent; border-right-color: transparent; backdrop-filter: none;
+}
+.sr-sidebar.collapsed .sr-sidebar-content { display: none; }
+
+/* Sidebar content — the sidebar's own gap only applies to its direct
+   children (the single content wrapper), so the main components inside
+   (search → sort row → course list) get their own vertical separation. */
+.sr-sidebar-content {
+  display: flex; flex-direction: column; gap: 12px;
+  flex: 1; min-height: 0;
+}
+.sr-sidebar-content > * { flex-shrink: 0; }
+.sr-sidebar-content .sr-course-list { flex-shrink: 1; }
+
+/* ── Collapse toggles — shared visual language (consolidated) ────────
+   Both the sidebar edge grip and the route-detail bar are collapse
+   controls and share the same look: a transparent surface that reveals
+   the shared accent hover + focus glow, plus a common raised surface so the
+   two toggles look like ONE control family (sidebar grip + detail bar).
+   Only orientation/sizing stays per-toggle (see their own rules below). */
+.sr-sidebar-toggle, .sr-detail-toggle {
+  margin-top: 0; padding: 0; border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.35); overflow: visible;
+  color: var(--text-tertiary, #64748b);
+  cursor: pointer; font-family: inherit; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.sr-sidebar-toggle:hover, .sr-detail-toggle:hover {
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.35);
+  background: rgba(6,182,212,0.10);
+  text-shadow: 0 0 10px rgba(6,182,212,0.4);
+}
+.sr-sidebar-toggle:active, .sr-detail-toggle:active {
+  background: rgba(6,182,212,0.16);
+}
+.sr-sidebar-toggle:focus-visible, .sr-detail-toggle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* Sidebar edge grip — vertically centered on the rail's inner edge. */
+.sr-sidebar-toggle {
+  position: absolute; top: 0; bottom: 0; right: 0;  /* flush — no top/bottom gap */
+  width: 14px; min-width: 14px; font-size: 14px; font-weight: 800; z-index: 2;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.sr-sidebar-toggle::before { content: '‹'; }
+.sr-sidebar-toggle:hover { width: 18px; }
+/* Collapsed: the grip fills the whole 42px rail — no left gap either.
+   width must be auto: with left+right+width all set, CSS drops `right`
+   (over-constrained), which would anchor the grip left and leave the
+   gap on the map side instead. */
+.sr-sidebar.collapsed .sr-sidebar-toggle {
+  left: 0; right: 0; width: auto;
+  border-radius: 0 6px 6px 0;
+  box-shadow: 2px 0 12px rgba(0,0,0,0.3);
+}
+.sr-sidebar.collapsed .sr-sidebar-toggle:hover { width: auto; }
+.sr-sidebar.collapsed .sr-sidebar-toggle::before { content: '›'; color: var(--accent, #06b6d4); }
+
+/* ── Search ────────────────────────────────────────────────────────── */
+.sr-search-bar {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+}
+/* Height 44px matches .sr-filter-toggle (44×44 touch target, AGENTS.md §5.2)
+   so the search field and the filter button form one even row. */
+.sr-search-wrap {
+  display: flex; align-items: center; gap: 6px; height: 44px;
+  flex: 1 1 0%; min-width: 0; box-sizing: border-box;
+  padding: 0 8px 0 10px; border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: all 0.22s ease;
+}
+.sr-filter-wrap { position: relative; flex: 0 0 auto; }
+.sr-search-wrap:focus-within {
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+}
+.sr-search-wrap .search-ico {
+  font-size: 11px; opacity: 0.4; flex-shrink: 0; transition: opacity 0.15s;
+}
+.sr-search-wrap:focus-within .search-ico { opacity: 0.8; }
+.sr-search-wrap input {
+  flex: 1 1 0%; min-width: 0; width: auto; background: transparent; border: none;
+  font-size: 11px; color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-weight: 600; padding: 0;
+  margin: 0;
+}
+/* Reset user-agent margins on form elements inside search for flex alignment */
+.sr-search-wrap button, .sr-search-wrap input, .sr-search-wrap label { margin: 0; }
+.sr-search-wrap input::placeholder {
+  color: var(--text-tertiary, #64748b); font-weight: 500;
+}
+
+/* ── Filter/more (⋯) toggle + popover ─────────────────────────── */
+.sr-filter-toggle {
+  /* 44×44 touch target (AGENTS.md §5.2) — the previous 36px was too
+     squeezed to click; padding keeps the hit area generous without
+     enlarging the visual button. */
+  /* margin: 0 — this button is EXCLUDED from the .sr-root width/margin
+     reset (its 44px width must survive), so it must neutralize the legacy
+     unscoped button margin-top 25px leak itself (AGENTS.md §5.2). */
+  margin: 0;
+  height: 44px; width: 44px; padding: 0; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); cursor: pointer; font-size: 12px;
+  font-family: inherit; display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.15s; flex-shrink: 0; line-height: 1;
+}
+.sr-filter-toggle-ico {
+  font-size: 20px; font-weight: 900; line-height: 1; letter-spacing: 2px;
+}
+
+.sr-filter-toggle:hover {
+  background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.18);
+}
+.sr-filter-toggle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-filter-toggle[aria-expanded="true"] {
+  background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+.sr-filter-popover {
+  position: absolute; top: calc(100% + 8px); left: auto; right: 0; z-index: 40;
+  min-width: 220px;
+  display: none; flex-direction: column; gap: 6px; padding: 8px;
+  background: rgba(18,24,38,0.98); border: 1px solid rgba(255,255,255,0.16);
+  border-radius: var(--radius-sm, 8px); box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.sr-filter-popover.open { display: flex; animation: srPopIn 0.16s ease-out; }
+@keyframes srPopIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.sr-popover-section { display: flex; flex-direction: column; gap: 4px; }
+.sr-popover-label {
+  font-size: 8px; font-weight: 800; color: var(--text-tertiary, #64748b);
+  text-transform: uppercase; letter-spacing: 0.6px; padding: 2px 2px;
+}
+.sr-popover-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.sr-popover-option {
+  height: 26px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); font-size: 9px; font-weight: 700;
+  cursor: pointer; font-family: inherit; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: all 0.12s;
+}
+.sr-popover-option:hover {
+  background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.20);
+}
+.sr-popover-option:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-popover-option.active {
+  background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+  color: var(--accent, #06b6d4);
+}
+.sr-popover-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 2px 0; }
+.sr-popover-action {
+  height: 32px; padding: 0 10px; border-radius: 6px; border: none;
+  background: none; color: var(--text-secondary, #cbd5e1); font-size: 10px; font-weight: 700;
+  cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 6px;
+  text-align: left; transition: all 0.12s;
+}
+.sr-popover-action:hover {
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+}
+.sr-popover-action:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px;
+}
+.sr-popover-clear {
+  height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);
+  background: none; color: var(--text-tertiary, #64748b); font-size: 10px; font-weight: 700;
+  cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 0.5px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.12s;
+}
+.sr-popover-clear:hover {
+  background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.18);
+}
+.sr-popover-clear:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Sort row ──────────────────────────────────────────────────────── */
+.sr-sort-row {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.6px;
+  padding: 0 2px; flex-wrap: wrap;
+}
+.sr-sort-pill {
+  height: 30px; padding: 0 12px; border-radius: var(--radius-sm, 8px);
+  flex: 0 0 auto;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  font-size: 9px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s; font-family: inherit;
+  text-transform: uppercase; letter-spacing: 0.3px;
+}
+.sr-sort-pill:hover {
+  background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.15);
+}
+.sr-sort-pill:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-sort-pill.active {
+  background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+  color: var(--accent, #06b6d4);
+}
+
+/* ── Course list ───────────────────────────────────────────────────── */
+.sr-course-list {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+}
+.sr-course-item {
+  padding: 10px 12px; border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative; overflow: hidden;
+  border-left: 3px solid transparent;
+}
+.sr-course-item:hover {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.14);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+.sr-course-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-course-item.selected {
+  background: rgba(6,182,212,0.08);
+  border-color: rgba(6,182,212,0.35);
+  border-left-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 2px rgba(6,182,212,0.06), 0 4px 16px rgba(6,182,212,0.08);
+}
+.sr-course-item > * { position: relative; z-index: 1; }
+.sr-course-header {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
+}
+.sr-course-icon {
+  font-size: 18px; flex-shrink: 0; width: 22px; text-align: center; line-height: 1;
+}
+.sr-course-name {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-course-meta {
+  font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 600;
+  display: flex; align-items: center; gap: 6px;
+}
+.sr-course-meta .meta-sep { color: var(--text-tertiary, #64748b); opacity: 0.25; font-weight: 800; }
+
+/* Offline-map badge on a route row and on the condensed detail card
+   (offline-map §10.1). The shared OfflineMapAction controller owns the STATE
+   — it clears `hidden` and swaps the class to `.cached` / `.partial` — but the
+   look belongs to the host. This class had no rule at all, so the painted
+   💾 / ⚠️ landed as a bare inline glyph wedged against the relTime with no
+   size or spacing of its own; the trip designer's twin
+   (.td-route-row-cache-badge) was styled from the start. `display` is
+   deliberately left to the UA so `[hidden]` keeps working on first paint. */
+.sr-cache-badge {
+  margin-left: auto;
+  font-size: 10px;
+  line-height: 1;
+  cursor: default;
+  flex-shrink: 0;
+}
+.sr-cache-badge.cached { color: var(--success, #10b981); }
+.sr-cache-badge.partial { color: var(--warning, #f59e0b); filter: saturate(0.7); }
+
+/* Left-accent colors per activity */
+.sr-course-item.hiking { border-left-color: rgba(16,185,129,0.25); }
+.sr-course-item.hiking.selected { border-left-color: var(--success, #10b981); }
+.sr-course-item.cycling { border-left-color: rgba(6,182,212,0.25); }
+.sr-course-item.cycling.selected { border-left-color: var(--accent, #06b6d4); }
+.sr-course-item.running { border-left-color: rgba(245,158,11,0.25); }
+.sr-course-item.running.selected { border-left-color: var(--warning, #f59e0b); }
+
+/* Activity-specific hover gradient */
+.sr-course-item::before {
+  content: ''; position: absolute; inset: 0;
+  opacity: 0; transition: opacity 0.18s ease;
+  z-index: 0;
+}
+.sr-course-item:hover::before { opacity: 1; }
+.sr-course-item.hiking::before { background: linear-gradient(135deg, rgba(16,185,129,0.10), transparent 60%); }
+.sr-course-item.cycling::before { background: linear-gradient(135deg, rgba(6,182,212,0.08), transparent 60%); }
+.sr-course-item.running::before { background: linear-gradient(135deg, rgba(245,158,11,0.10), transparent 60%); }
+
+/* Mini sparkline bar */
+/* Mini route-shape preview — real polyline thumbnail per course row.
+   Rendered from the route's actual geometry (saved ORS polyline or
+   waypoints); the row omits the strip entirely when no coordinates exist. */
+.sr-route-preview {
+  margin-top: 6px; height: 34px; border-radius: 6px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  overflow: hidden;
+}
+.sr-route-preview-svg {
+  display: block; width: 100%; height: 100%;
+}
+.sr-course-item:hover .sr-route-preview,
+.sr-course-item.selected .sr-route-preview {
+  border-color: rgba(6,182,212,0.28);
+  background: rgba(6,182,212,0.05);
+}
+.sr-spark {
+  display: flex; align-items: flex-end; gap: 1.5px; height: 16px;
+  margin-top: 5px; opacity: 0.4;
+}
+.sr-course-item:hover .sr-spark, .sr-course-item.selected .sr-spark { opacity: 0.7; }
+.sr-spark-bar {
+  flex: 1; min-width: 3px; border-radius: 1px 1px 0 0;
+  background: var(--accent, #06b6d4);
+}
+
+/* Intensity pill — ⚡ graded easy / moderate / strenuous */
+.sr-intensity {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 8px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+  white-space: nowrap; text-transform: uppercase; letter-spacing: 0.3px;
+}
+.sr-intensity .sr-intensity-ico { font-size: 9px; }
+.sr-intensity.easy { color: var(--text-success, #34d399); border-color: rgba(16,185,129,0.25); background: rgba(16,185,129,0.08); }
+.sr-intensity.moderate { color: var(--text-warning, #fbbf24); border-color: rgba(245,158,11,0.25); background: rgba(245,158,11,0.08); }
+.sr-intensity.strenuous { color: var(--critical, #ef4444); border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); }
+
+/* Badges */
+.sr-badge {
+  font-size: 7px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
+  text-transform: uppercase; letter-spacing: 0.4px;
+}
+.sr-badge.hiking { background: rgba(16,185,129,0.12); color: var(--success, #10b981); border: 1px solid rgba(16,185,129,0.25); }
+.sr-badge.cycling { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border: 1px solid rgba(6,182,212,0.25); }
+.sr-badge.running { background: rgba(245,158,11,0.12); color: var(--warning, #f59e0b); border: 1px solid rgba(245,158,11,0.25); }
+
+/* ── Main area ─────────────────────────────────────────────────────── */
+.sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* Map preview (SVG) */
+.sr-map {
+  flex: 1; min-height: 220px; background: #0b0c10;
+  position: relative; overflow: hidden;
+  /* Containment: trap the inline Leaflet map's own stacking context here.
+     Leaflet panes use z-index up to 700 (popup) and controls 1000 — with
+     position:relative + z-index:auto (no stacking context) they escaped into
+     the panel and painted ABOVE the GPX import overlay (z-index), covering
+     the done card so it couldn't be closed. z-index:0 makes this container a
+     stacking context, so the map can never cover the panel's overlay layer. */
+  z-index: 0;
+}
+.sr-map-overlay-info {
+  position: absolute; bottom: 12px; left: 12px; z-index: 2;
+  background: rgba(11,15,25,0.9);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: 6px; padding: 6px 10px; font-size: 9px;
+  color: var(--text-secondary, #94a3b8);
+  font-weight: 700; backdrop-filter: blur(6px);
+  display: flex; align-items: center; gap: 6px;
+}
+.sr-map-overlay-info .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.sr-map-overlay-info .dot.origin { background: var(--success, #10b981); }
+.sr-map-overlay-info .dot.dest { background: var(--accent, #06b6d4); }
+
+/* Map tools — 📍 locate-me + ⛶ zoom-to-waypoints (overlay top-right) */
+.sr-map-tools {
+  position: absolute; top: 10px; right: 10px; z-index: 3;
+  display: flex; gap: 6px;
+}
+.sr-map-tool {
+  width: 30px; height: 30px; padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(11,15,25,0.85);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 13px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  transition: all 0.15s ease;
+}
+.sr-map-tool:hover {
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.45);
+  transform: translateY(-1px);
+}
+.sr-map-tool:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Detail panel ──────────────────────────────────────────────────── */
+.sr-detail {
+  border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  background: rgba(15,23,42,0.6); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent); max-height: 380px; overflow-y: auto;
+  flex-shrink: 0;
+  display: flex; flex-direction: column;
+  padding: 0;
+}
+.sr-detail-header {
+  position: relative; z-index: 1;
+  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
+  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+}
+/* Full-width grip-bar toggle across the top of the detail area. Only the
+   chevron (centered, pointing down when expanded, up when collapsed);
+   text removed per request. Shared surface/hover/focus live in the
+   consolidated .sr-sidebar-toggle, .sr-detail-toggle rule above. */
+.sr-detail-toggle {
+  width: 100%; height: 30px; padding: 0;
+  /* Lighter surface than the dark sidebar grip so the detail bar reads as a
+     raised, in-content control rather than a heavy black strip. */
+  background: rgba(255,255,255,0.04);
+  font-size: 12px; text-align: center;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.sr-detail-toggle:hover { background: rgba(6,182,212,0.10); }
+.sr-detail-toggle-chevron {
+  transition: transform 0.15s ease;
+  font-size: 18px; font-weight: 800; line-height: 1;
+  color: var(--text-secondary, #94a3b8);
+}
+.sr-detail-toggle:hover .sr-detail-toggle-chevron { color: var(--accent, #06b6d4); }
+.sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(180deg); }
+.sr-detail-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.sr-detail.collapsed .sr-detail-body { display: none; }
+/* Detail title + actions share one header row: title left, actions right. */
+.sr-detail-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.sr-detail-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); display: flex; align-items: center; gap: 10px;
+  min-width: 0; flex: 1 1 auto;
+}
+.sr-detail-title .route-id {
+  font-size: 8px; color: var(--text-tertiary, #64748b); font-weight: 700;
+  background: rgba(255,255,255,0.04); padding: 2px 8px; border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-title-rename {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; min-height: 28px; padding: 0 6px;
+  font-size: 12px; line-height: 1;
+  color: var(--text-tertiary, #94a3b8);
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  cursor: pointer; transition: all 0.15s ease;
+  margin-left: -4px;
+}
+.sr-title-rename:hover, .sr-title-rename:focus-visible {
+  color: var(--accent, #22d3ee);
+  background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12);
+  outline: none;
+}
+.sr-title-input {
+  flex: 1 1 auto; min-width: 0;
+  font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--accent, #22d3ee); border-radius: 6px;
+  padding: 4px 8px; outline: none;
+  box-shadow: 0 0 0 3px rgba(34,211,238,0.15);
+}
+/* Detail cache button in its cached state: tinted so it reads as a
+   management action (click to delete the offline map) rather than a
+   download CTA. */
+.sr-cache-progress {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: sr-cache-spin .7s linear infinite;
+}
+@keyframes sr-cache-spin { to { transform: rotate(360deg); } }
+/* The controller flips this spinner with the `hidden` attribute; the class's
+   own display rule would otherwise beat the UA [hidden] rule and leave it
+   spinning at rest. */
+.sr-cache-progress[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sr-cache-progress { animation: none; }
+}
+
+/* Offline-map cost on the detail CTA (the shared OfflineMapAction controller
+   paints [data-cache-hint]): a sub-line under the label, so the button never
+   widens the actions row it shares with Edit / Plan Trip. */
+#sr-cache-btn { flex-wrap: wrap; }
+#sr-cache-btn [data-cache-hint] {
+  flex-basis: 100%;
+  margin-top: -2px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+#sr-cache-btn [data-cache-hint][hidden] { display: none; }
+
+.sr-cache-btn--cached {
+  border-color: rgba(16,185,129,0.35) !important;
+  color: var(--success, #10b981) !important;
+  background: rgba(16,185,129,0.08) !important;
+}
+.sr-cache-btn--cached:hover, .sr-cache-btn--cached:focus-visible {
+  border-color: rgba(239,68,68,0.45) !important;
+  color: var(--critical, #ef4444) !important;
+  background: rgba(239,68,68,0.10) !important;
+}
+
+/* Stats row — ONE line (user request). Four equal columns instead of a 3-up
+   grid that pushed Descent onto a second row. minmax(0, 1fr) lets each cell
+   shrink below its content width so the row never wraps, and the label text is
+   its own ellipsizable span (a bare text node inside a flex row is never
+   ellipsized). */
+.sr-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+}
+.sr-stat {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px); padding: 8px 6px; text-align: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: default; position: relative; overflow: hidden;
+  min-width: 0;
+}
+.sr-stat::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(6,182,212,0.06), transparent 60%);
+  opacity: 0; transition: opacity 0.18s ease;
+}
+.sr-stat:hover {
+  background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14);
+  transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+.sr-stat:hover::before { opacity: 1; }
+.sr-stat-label {
+  font-size: 7.5px; color: var(--text-tertiary, #64748b); font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px;
+  position: relative; z-index: 1;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  white-space: nowrap; min-width: 0;
+}
+.sr-stat-label-ico { flex: 0 0 auto; }
+.sr-stat-label-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-stat-est { flex: 0 0 auto; opacity: 0.7; margin-left: 1px; }
+.sr-stat-val {
+  font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc);
+  font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums;
+  transition: color 0.18s ease; position: relative; z-index: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-stat:hover .sr-stat-val { color: var(--accent, #06b6d4); }
+.sr-stat-val.accent { color: var(--accent, #06b6d4); }
+.sr-stat-val.green { color: var(--success, #10b981); }
+.sr-stat-val.purple { color: var(--accent-purple, #a78bfa); }
+/* Descent — the markup shipped a `pink` modifier with no rule, so the value
+   rendered in the default white beside its coloured siblings. Rose reads as
+   "downhill" against the green Ascent without inventing a new token. */
+.sr-stat-val.pink { color: var(--rose, #f472b6); }
+
+/* Estimates caveat — a WARNING ICON inside the stats row (user request). The
+   four cells print straight-line placeholders in the same confident style as a
+   measured route, so the row marks itself; the separate note line it replaces
+   cost 24px of the rail for one sentence. The icon is the row's own fifth grid
+   track, added ONLY when the route is estimated (`is-estimated`) — an
+   unestimated row keeps four equal columns and no empty track behind it.
+   Amber = caveat, not error. The icon is the only visible cue, so the full
+   sentence lives on its title + accessible name. */
+.sr-stats.is-estimated {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
+.sr-stats-warn {
+  align-self: center; justify-self: center;
+  font-size: 12px; line-height: 1;
+  color: var(--warning, #f59e0b);
+  cursor: help;
+}
+
+/* Detail info group */
+.sr-detail-group {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 10px 14px; border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+}
+.sr-detail-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 11px; color: var(--text-secondary, #94a3b8); padding: 3px 0;
+}
+.sr-detail-row .label {
+  font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.6px;
+  display: flex; align-items: center; gap: 5px;
+}
+.sr-detail-row .label .ico { font-size: 11px; opacity: 0.6; }
+
+/* Detail actions — canonical .ul-cta (Edit primary, Plan success) +
+   a ⋯ overflow menu consolidating Duplicate / Export GPX / Delete. */
+.sr-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; padding-top: 2px; justify-content: flex-end; }
+.sr-actions-overflow-menu {
+  position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 40;
+  min-width: 168px; padding: 4px; display: none; flex-direction: column; gap: 2px;
+  background: rgba(18,24,38,0.98); border: 1px solid rgba(255,255,255,0.16);
+  border-radius: var(--radius-sm, 8px); box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.sr-actions-overflow-menu.open { display: flex; animation: srPopIn 0.16s ease-out; }
+.sr-actions-overflow-menu .ul-cta {
+  width: 100%; justify-content: flex-start; min-height: 30px;
+  padding: 6px 10px; font-size: 10px; border-radius: 6px;
+}
+/* Danger tier — higher specificity than .ul-cta--ghost so no !important
+   needed (audit-important gate stays clean). */
+.sr-actions-overflow-menu .ul-cta.sr-overflow-danger { color: var(--critical, #ef4444); }
+.sr-actions-overflow-menu .ul-cta.sr-overflow-danger:hover {
+  background: rgba(239,68,68,0.12);
+  border-color: rgba(239,68,68,0.3);
+  color: var(--critical, #ef4444);
+}
+.sr-overflow-divider {
+  height: 1px; margin: 3px 6px; background: rgba(255,255,255,0.10);
+}
+
+/* Per-route "⋯" trigger (course rows + detail actions) */
+.sr-overflow-trigger {
+  width: 28px; min-width: 28px; height: 28px; padding: 0; margin-left: auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 7px; border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  cursor: pointer; font-size: 15px; line-height: 1; flex-shrink: 0;
+  transition: all 0.15s;
+}
+.sr-overflow-trigger:hover {
+  background: rgba(255,255,255,0.10); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.2);
+}
+.sr-overflow-trigger:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-overflow-trigger[aria-expanded="true"] {
+  background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+/* Floating (body-appended) ⋯ menu — position:fixed so it is never clipped
+   by the panel's scroll containers, and above sheet/modal chrome. */
+.sr-actions-overflow-menu.sr-floating {
+  position: fixed; bottom: auto; right: auto; z-index: 200;
+}
+
+/* Editable activity badge — click to change the route's activity. */
+.sr-badge--editable {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 7px; cursor: pointer; user-select: none;
+  font: inherit; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.sr-badge--editable:hover { filter: brightness(1.12); }
+.sr-badge--editable:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-badge--editable .sr-badge-caret {
+  font-size: 8px; opacity: 0.75; line-height: 1;
+}
+
+/* Activity picker (floating, above sheet chrome) — pill radiogroup like the
+   importer's review card, so the two pickers share one visual language. */
+.sr-actions-overflow-menu.sr-activity-picker {
+  padding: 8px; gap: 8px; align-items: stretch;
+}
+.sr-activity-picker .sr-import-act-lbl {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary, #64748b);
+  padding: 2px 4px;
+}
+.sr-activity-picker .sr-import-act-opts {
+  display: flex; flex-direction: column; gap: 3px;
+  align-items: stretch;
+}
+.sr-activity-picker .sr-import-act-opt {
+  justify-content: flex-start;
+}
+
+.sr-stat-est { color: var(--text-tertiary, #64748b); font-weight: 600; font-size: 10px; }
+
+/* ── Elevation chart — collapsed by default (header toggle) ────────── */
+/* Padding lives on the HEADER, not the wrapper (user request: the whole header
+   must be tappable). The old split — wrapper padded 16px, header a bare
+   text-height button — left every padded strip of the "header" as dead space,
+   so only the label hit and the card read as broken. One padded, full-bleed
+   header row means the whole strip toggles, and it also gives the control a
+   44px touch target instead of ~11px of text. */
+.sr-elev-wrap {
+  margin-top: 2px; padding: 0; overflow: hidden;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.35);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: border-color 0.18s ease;
+}
+.sr-elev-wrap:hover { border-color: rgba(255,255,255,0.14); }
+.sr-elev-wrap-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 44px; margin: 0; padding: 10px 14px;
+  box-sizing: border-box;
+  background: none; border: none; font-family: inherit;
+  font-size: 9px; color: var(--text-tertiary, #64748b);
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+  cursor: pointer;
+  text-align: left;
+  /* Rounds with the card so the hover/active tint fills the strip. */
+  border-radius: calc(var(--radius-sm, 8px) - 1px);
+}
+.sr-elev-wrap-header:hover {
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.03);
+}
+.sr-elev-wrap-header:active { background: rgba(255,255,255,0.06); }
+.sr-elev-wrap-header:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+  border-radius: 6px;
+}
+/* Label · readout · chevron: the chevron ends the row (canonical disclosure),
+   so nothing sits between the readout and the affordance that opens it. */
+.sr-elev-title { display: inline-flex; align-items: center; gap: 6px; }
+.sr-elev-chev {
+  display: inline-block; flex: 0 0 auto;
+  font-size: 8px; line-height: 1;
+  transition: transform 0.2s ease; color: var(--text-secondary, #94a3b8);
+}
+.sr-elev-wrap:not(.collapsed) .sr-elev-chev { transform: rotate(90deg); }
+.sr-elev-minmax { display: inline-flex; gap: 14px; margin-left: auto; min-width: 0; }
+.sr-elev-wrap-header .gain { color: var(--success, #10b981); }
+/* Hidden by default; opens on header click. No display:none swap animation
+   so the collapse is instant and the detail panel never jumps. */
+.sr-elev-wrap.collapsed .sr-elev-chart { display: none; }
+/* Inset by margin (not padding) so the chart keeps its exact 90px box for the
+   SVG's height:100%; the header's own bottom padding supplies the gap. */
+.sr-elev-chart {
+  height: 90px; position: relative; margin: 0 16px 16px;
+}
+.sr-elev-chart svg { animation: srChartIn 0.5s ease-out; }
+@keyframes srChartIn { from { opacity: 0; transform: scaleY(0.85); } to { opacity: 1; transform: scaleY(1); } }
+
+/* ── Empty state ───────────────────────────────────────────────────── */
+.sr-empty {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 48px;
+}
+.sr-empty-content { text-align: center; max-width: 340px; }
+.sr-empty-icons {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 16px;
+}
+.sr-empty-icon-main { font-size: 52px; opacity: 0.9; }
+.sr-empty-icon-side { font-size: 36px; opacity: 0.5; }
+.sr-empty-icon-select { font-size: 40px; }
+.sr-empty-title {
+  font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 6px;
+}
+.sr-empty-desc {
+  font-size: 12px; color: var(--text-secondary, #94a3b8);
+  line-height: 1.6; margin-bottom: 18px;
+}
+.sr-empty-cta {
+  height: 34px; padding: 0 18px; font-size: 10px;
+}
+/* The Import from file button keeps its ghost border but gains a subtle
+   filled background so it reads as a real secondary action next to the
+   solid Create button, not a bare text link. */
+.sr-empty-import {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.18);
+}
+.sr-empty-import:hover {
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.28);
+}
+.sr-empty-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Stat label icon — replaces inline style="font-size:10px" */
+.sr-stat-label-ico { font-size: 10px; }
+
+/* ── Draw mode ─────────────────────────────────────────────────────── */
+.sr-draw-map {
+  flex: 1; min-height: 0; background: #0b0c10;
+  position: relative; overflow: hidden;
+}
+.sr-draw-toolbar {
+  position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 10px 16px;
+  background: rgba(11,15,25,0.92);
+  border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.sr-draw-counter {
+  font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255,255,255,0.06);
+  padding: 4px 12px; border-radius: 20px;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.sr-draw-counter .count { color: var(--accent, #06b6d4); }
+.sr-draw-hint {
+  font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 600;
+}
+/* Draw mode Cancel / Save now use the canonical .ul-cta system
+   (ghost + primary) — the global disabled style covers <2 waypoints. */
+
+/* ── No-results state ──────────────────────────────────────────────── */
+.sr-no-results {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+.sr-no-results-content { text-align: center; max-width: 280px; }
+.sr-no-results-ico { font-size: 36px; opacity: 0.6; margin-bottom: 8px; }
+.sr-no-results-title {
+  font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-no-results-desc {
+  font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+/* ── Create new route (pinned to sidebar bottom) ─────────────────────  
+   The button is the last child of the scrollable `.sr-course-list`, so we
+   pin it to the visible bottom with `position: sticky` (its natural spot is
+   an opaque footer that never scrolls out of view above the routes). Solid
+   background + top shadow separate it from rows scrolling beneath. */
+.sr-create-route-btn {
+  position: sticky; bottom: 0; z-index: 1;
+  width: 100%; margin: 0; padding: 11px 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid transparent;
+  background: var(--accent-blue, #3b82f6);
+  color: #fff; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1;
+  box-shadow: 0 -6px 14px rgba(0,0,0,0.35), 0 4px 14px rgba(59,130,246,0.35);
+  transition: all 0.15s ease;
+}
+.sr-create-route-btn:hover {
+  background: var(--accent-blue, #3b82f6);
+  filter: brightness(1.12);
+  border-color: rgba(255,255,255,0.35);
+}
+.sr-create-route-btn:focus-visible {
+  outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px;
+}
+
+/* ── Empty-state drag-and-drop target ─────────────────────────── */
+.sr-empty {
+  position: relative;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 12px);
+}
+.sr-empty.sr-drop-active {
+  border-color: rgba(6, 182, 212, 0.6);
+  background: rgba(6, 182, 212, 0.06);
+}
+.sr-empty-drop-hint {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0 auto 14px; padding: 6px 12px;
+  font-size: 10px; font-weight: 700; color: var(--text-tertiary, #64748b);
+  border: 1px dashed rgba(148, 163, 184, 0.4);
+  border-radius: 999px; background: rgba(255,255,255,0.02);
+}
+.sr-empty-drop-hint-ico { font-size: 12px; }
+.sr-drop-active .sr-empty-drop-hint {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.08);
+}
+
+/* ── GPX import overlay (preview / progress / done / error) ───── */
+.sr-import-overlay {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  /* 1200 = above every panel element AND above Leaflet's max z-index (1000
+     controls) as defense in depth — the map containment on .sr-map already
+     traps the panes, but a re-parented modal must never sit over the card. */
+  z-index: 1200; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 12, 20, 0.72);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.sr-import-card {
+  width: 100%; max-width: 340px; padding: 20px;
+  background: var(--surface-2, #0f1624);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  border-radius: var(--radius, 14px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  text-align: center;
+}
+.sr-import-card-ico { font-size: 34px; margin-bottom: 8px; }
+.sr-import-card-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-import-card-sub {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 14px;
+}
+.sr-import-card-msg {
+  font-size: 12px; color: var(--text-secondary, #94a3b8);
+  line-height: 1.5; margin-bottom: 14px;
+}
+.sr-import-stats {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 16px; text-align: left;
+}
+.sr-import-stat {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-import-stat-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.sr-import-stat-val {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sr-import-cap-note {
+  margin: -4px 0 14px; padding: 8px 10px; border-radius: 8px;
+  font-size: 11px; line-height: 1.45; text-align: left;
+  color: var(--warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+/* Import activity picker (review card) — pill radiogroup */
+.sr-import-act { margin-bottom: 14px; text-align: left; }
+.sr-import-act-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b); margin-bottom: 8px;
+}
+.sr-import-act-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sr-import-act-opt {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.2;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-import-act-opt .sr-import-act-ico { flex-shrink: 0; }
+.sr-import-act-opt .sr-import-act-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-import-act-opt:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+}
+.sr-import-act-opt.active {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.12);
+}
+.sr-import-act-opt:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-import-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap;
+}
+.sr-import-actions .ul-cta { margin: 0; }
+.sr-import-progress {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px;
+}
+.sr-import-progress-bar {
+  flex: 1; height: 8px; border-radius: 999px;
+  background: rgba(255,255,255,0.08); overflow: hidden;
+}
+.sr-import-progress-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), #22d3ee);
+  transition: width 0.12s linear;
+}
+.sr-import-progress-pct {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-accent, #22d3ee); min-width: 34px; text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-import-progress-fill { transition: none; }
+}
+
+/* ── Import pick stage (shared route-importer pick) ─────────────── */
+.sr-import-pick-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; width: 100%; padding: 28px 16px; margin-bottom: 8px;
+  border: 1.5px dashed rgba(255,255,255,0.18); border-radius: 10px;
+  background: rgba(255,255,255,0.02); cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8); transition: all 0.15s ease;
+}
+.sr-import-pick-drop:hover {
+  border-color: rgba(6,182,212,0.5); color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.05);
+}
+.sr-import-pick-drop.drag-active {
+  border-color: rgba(6,182,212,0.7); color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.10);
+}
+.sr-import-pick-drop:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-import-pick-drop-ico { font-size: 26px; }
+.sr-import-pick-or {
+  font-size: 10px; color: var(--text-tertiary, #64748b); margin: 8px 0;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.sr-import-pick-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-bottom: 12px;
+}
+.sr-import-pick-chip {
+  padding: 7px 12px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-import-pick-chip:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+  color: var(--accent, #06b6d4);
+}
+.sr-import-pick-chip:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Export overlay (shared js/route-exporter.mjs) ──────────────── */
+.sr-export-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 3000; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 12, 20, 0.72);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.sr-export-card {
+  width: 100%; max-width: 360px; max-height: calc(100vh - 48px); overflow-y: auto;
+  padding: 20px; background: var(--surface-2, #0f1624);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  border-radius: var(--radius, 14px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  text-align: center;
+}
+.sr-export-card-ico { font-size: 34px; margin-bottom: 8px; }
+.sr-export-card-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-export-card-sub {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 14px;
+}
+.sr-export-stats {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 16px; text-align: left;
+}
+.sr-export-stat {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-export-stat-lbl {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.sr-export-stat-ico { flex-shrink: 0; font-size: 12px; }
+.sr-export-stat-val {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sr-export-formats {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+  margin-bottom: 6px;
+}
+.sr-export-format {
+  display: inline-flex; align-items: center; gap: 5px;
+  /* Neutralize the unscoped legacy `input, select, button { padding: 20px;
+     margin-top: 25px; width: 100% }` rule in Styles.html — the exporter
+     overlay mounts into document.body (outside .sr-root's scoped button
+     reset), so without this the chips are pushed down 25px and stretch
+     full-width, breaking the format row. Same self-neutralization pattern
+     as .sr-search-wrap button / .sr-export-actions .ul-cta. */
+  margin: 0; width: auto; height: auto;
+  padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-export-format:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+}
+.sr-export-format.active {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.12);
+}
+.sr-export-format:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-export-format[disabled] {
+  opacity: 0.4; cursor: not-allowed;
+}
+.sr-export-format-ico { flex-shrink: 0; }
+.sr-export-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap; margin-top: 16px;
+}
+.sr-export-actions .ul-cta { margin: 0; }
+
+/* ── Condensed view (recent saved routes list) ───────────────────── */
+/* The .sheet-condensed / .panel-condensed / .panel-mini-stats /
+   .panel-featured / .panel-open-full-btn primitives come from the
+   shared _panel-primitives.css (canonical condensed pattern). */
+.sr-cond-item {
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.sr-cond-item:hover { background: rgba(6,182,212,0.06); }
+.sr-cond-item:active { transform: scale(0.99); }
+.sr-cond-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+  border-radius: var(--radius, 12px);
+}
+.sr-cond-empty {
+  padding: 16px 20px; text-align: center;
+}
+.sr-cond-empty-ico { font-size: 28px; opacity: 0.7; margin-bottom: 6px; }
+.sr-cond-empty-text {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); font-weight: 600;
+}
+
+/* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
+:root {
+  --sr-dest: #e67e22;
+  --sr-mapBg: #0b0c10;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DEEPER RESKIN (2026-08) — lift the dark surfaces, add ambient light,
+   and give the full panel a livelier feel with restrained motion.
+   Later in the file ⇒ these rules win over the older dark-surface rules.
+   The map canvases (.sr-map / .sr-draw-map) intentionally stay dark —
+   they render map tiles/SVG, not panel chrome.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Ambient panel background — soft color glows instead of near-black flat */
+.sr-root{background:
+  radial-gradient(900px 520px at 88% -12%,rgba(6,182,212,0.13),transparent 62%),
+  radial-gradient(720px 440px at -8% 18%,rgba(167,139,250,0.10),transparent 58%),
+  radial-gradient(620px 420px at 55% 112%,rgba(16,185,129,0.08),transparent 62%),
+  linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015) 300px)}
+
+/* Header — brighter glass + soft cyan underline glow */
+.sr-header{background:
+  radial-gradient(420px 120px at 82% -30%,rgba(6,182,212,0.16),transparent 70%),
+  linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02));
+  border-bottom-color:rgba(6,182,212,0.22)}
+.sr-header h2{text-shadow:0 1px 10px rgba(6,182,212,0.30)}
+
+/* Sidebar — lifted glass instead of near-black */
+.sr-sidebar{background:
+  radial-gradient(520px 380px at -14% -10%,rgba(167,139,250,0.10),transparent 60%),
+  linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015));
+  border-right-color:rgba(255,255,255,0.10)}
+
+/* Search — lighter field */
+.sr-search-wrap{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+.sr-search-wrap:focus-within{border-color:rgba(6,182,212,0.45);box-shadow:0 0 0 3px rgba(6,182,212,0.12)}
+
+/* Course list — lighter cards, cyan hover glow */
+.sr-course-item{background:linear-gradient(150deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));border-color:rgba(255,255,255,0.10)}
+.sr-course-item:hover{background:linear-gradient(150deg,rgba(255,255,255,0.09),rgba(255,255,255,0.04));border-color:rgba(6,182,212,0.35);box-shadow:0 8px 22px rgba(6,182,212,0.12),inset 0 1px 0 rgba(255,255,255,0.07)}
+.sr-course-item.selected{background:linear-gradient(150deg,rgba(6,182,212,0.14),rgba(6,182,212,0.05));border-color:rgba(6,182,212,0.45)}
+
+/* Sort pills — match the lighter chrome */
+.sr-sort-pill{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+.sr-sort-pill:hover{background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.25)}
+
+/* Detail panel — ambient glow, brighter stat tiles + info group */
+.sr-detail{background:
+  radial-gradient(560px 300px at 90% -8%,rgba(6,182,212,0.10),transparent 60%),
+  radial-gradient(480px 300px at -6% 16%,rgba(167,139,250,0.08),transparent 55%),
+  linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012) 260px)}
+.sr-detail-title{text-shadow:0 1px 10px rgba(6,182,212,0.30)}
+.sr-stat{background:linear-gradient(160deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03));border-color:rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}
+.sr-stat:hover{background:linear-gradient(160deg,rgba(255,255,255,0.12),rgba(255,255,255,0.05));border-color:rgba(6,182,212,0.35);box-shadow:0 8px 22px rgba(6,182,212,0.14),inset 0 1px 0 rgba(255,255,255,0.10)}
+.sr-detail-group{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
+
+/* Elevation chart — lighter card instead of black well */
+.sr-elev-wrap{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
+.sr-elev-wrap:hover{border-color:rgba(6,182,212,0.35)}
+
+/* Buttons — canonical .ul-cta globals already lifted; no sr-btn overrides. */
+
+/* Draw mode — lighter floating toolbar */
+.sr-draw-toolbar{background:rgba(10,14,24,0.85);border-top-color:rgba(255,255,255,0.10)}
+
+/* Sync with reduced-motion preference — kill the new effects too */
+@media (prefers-reduced-motion: reduce){
+  .sr-course-item,.sr-stat{transform:none!important;box-shadow:none!important}
+  .sr-course-item::before{opacity:0!important}
+  .sr-elev-chart svg{animation:none!important}
+  /* New effects killed via later-in-cascade same-specificity rules
+     (no important-declarations — audit-important stays at baseline). */
+  .sr-filter-popover.open,.sr-actions-overflow-menu.open{animation:none}
+}
+</style>
+<style>body{display:flex;gap:24px;padding:16px;align-items:flex-start} .cap{font:700 11px Inter,sans-serif;color:#64748b;margin-bottom:6px;text-transform:uppercase;letter-spacing:.6px}
+/* The scratch page shows the detail UNCLIPPED: .sr-detail's 380px scroll box is a shell concern and hides what we are measuring. */
+.sr-detail{max-height:none!important;overflow:visible!important}</style>
+</head><body><div class="col"><div class="cap">rail 300px</div><div id="wrap" style="width:300px">
+<div class="sr-detail">
+  <div class="sr-detail-header">
+    <button type="button" class="sr-detail-toggle" id="sr-detail-toggle" aria-label="Toggle route details" aria-expanded="true" aria-controls="sr-detail-body"><span class="sr-detail-toggle-chevron" aria-hidden="true">▾</span></button>
+  </div>
+  <div class="sr-detail-body" id="sr-detail-body">
+    <div class="sr-detail-header">
+      <div class="sr-detail-title" id="sr-detail-title">
+        <span aria-hidden="true">⛰️</span> <span class="sr-title-text" id="sr-title-text">Camino del Cid</span>
+        <button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="Rename route" title="Rename route">✏️</button>
+        <span class="route-id">#sr1789</span>
+      </div>
+      <div class="sr-detail-actions">
+        <button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn"><span data-cache-label>⬇️ Download map</span><span class="sr-cache-progress" data-cache-progress aria-hidden="true" hidden></span><span data-cache-hint hidden></span></button>
+        <button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn">✏️ Edit Route</button>
+        <button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn">🧭 Plan Trip</button>
+        <button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="Route actions" aria-haspopup="true" aria-expanded="false">⋯</button>
+      </div>
+    </div>
+    <div class="sr-stats is-estimated">
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> <span class="sr-stat-label-text">Distance</span></div><div class="sr-stat-val accent">25,0 km</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">Duration</span><span class="sr-stat-est">(est.)</span></div><div class="sr-stat-val ">7h 22m</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> <span class="sr-stat-label-text">Ascent</span></div><div class="sr-stat-val green">+656m</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">Descent</span></div><div class="sr-stat-val pink">597m</div></div>
+      <span class="sr-stats-warn" role="img" title="This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates." aria-label="This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.">⚠️</span>
+    </div>
+    <div class="sr-detail-group">
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> Activity</span><span class="sr-badge hiking">Hiking</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🚶</span> Transport</span><span>Walking</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> Created</span><span>15 Sep 2026</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> Waypoints</span><span>2 stops</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> Difficulty</span><span class="sr-intensity">●●○○</span></div>
+    </div>
+    <div class="sr-elev-wrap collapsed">
+      <button type="button" class="sr-elev-wrap-header" aria-expanded="false" aria-controls="sr-elev-chart-sr1789237794268" aria-label="Toggle elevation profile">
+        <span class="sr-elev-title">📈 Elevation Profile</span>
+        <span class="sr-elev-minmax"><span>Min 597m</span><span>Max 656m</span><span class="gain">+3m gain</span></span>
+        <span class="sr-elev-chev" aria-hidden="true">▸</span>
+      </button>
+      <div class="sr-elev-chart" id="sr-elev-chart-sr1789237794268">
+        <svg viewBox="0 0 300 90" style="width:100%;height:100%;overflow:visible;"><path d="M10,60 L150,30 L290,55" fill="none" stroke="var(--accent, #06b6d4)" stroke-width="2"/></svg>
+      </div>
+    </div>
+  </div>
+</div></div></div><div class="col"><div class="cap">rail 380px</div><div id="wrap" style="width:380px">
+<div class="sr-detail">
+  <div class="sr-detail-header">
+    <button type="button" class="sr-detail-toggle" id="sr-detail-toggle" aria-label="Toggle route details" aria-expanded="true" aria-controls="sr-detail-body"><span class="sr-detail-toggle-chevron" aria-hidden="true">▾</span></button>
+  </div>
+  <div class="sr-detail-body" id="sr-detail-body">
+    <div class="sr-detail-header">
+      <div class="sr-detail-title" id="sr-detail-title">
+        <span aria-hidden="true">⛰️</span> <span class="sr-title-text" id="sr-title-text">Camino del Cid</span>
+        <button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="Rename route" title="Rename route">✏️</button>
+        <span class="route-id">#sr1789</span>
+      </div>
+      <div class="sr-detail-actions">
+        <button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn"><span data-cache-label>⬇️ Download map</span><span class="sr-cache-progress" data-cache-progress aria-hidden="true" hidden></span><span data-cache-hint hidden></span></button>
+        <button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn">✏️ Edit Route</button>
+        <button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn">🧭 Plan Trip</button>
+        <button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="Route actions" aria-haspopup="true" aria-expanded="false">⋯</button>
+      </div>
+    </div>
+    <div class="sr-stats is-estimated">
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> <span class="sr-stat-label-text">Distance</span></div><div class="sr-stat-val accent">25,0 km</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">Duration</span><span class="sr-stat-est">(est.)</span></div><div class="sr-stat-val ">7h 22m</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> <span class="sr-stat-label-text">Ascent</span></div><div class="sr-stat-val green">+656m</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">Descent</span></div><div class="sr-stat-val pink">597m</div></div>
+      <span class="sr-stats-warn" role="img" title="This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates." aria-label="This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.">⚠️</span>
+    </div>
+    <div class="sr-detail-group">
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> Activity</span><span class="sr-badge hiking">Hiking</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🚶</span> Transport</span><span>Walking</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> Created</span><span>15 Sep 2026</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> Waypoints</span><span>2 stops</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> Difficulty</span><span class="sr-intensity">●●○○</span></div>
+    </div>
+    <div class="sr-elev-wrap collapsed">
+      <button type="button" class="sr-elev-wrap-header" aria-expanded="false" aria-controls="sr-elev-chart-sr1789237794268" aria-label="Toggle elevation profile">
+        <span class="sr-elev-title">📈 Elevation Profile</span>
+        <span class="sr-elev-minmax"><span>Min 597m</span><span>Max 656m</span><span class="gain">+3m gain</span></span>
+        <span class="sr-elev-chev" aria-hidden="true">▸</span>
+      </button>
+      <div class="sr-elev-chart" id="sr-elev-chart-sr1789237794268">
+        <svg viewBox="0 0 300 90" style="width:100%;height:100%;overflow:visible;"><path d="M10,60 L150,30 L290,55" fill="none" stroke="var(--accent, #06b6d4)" stroke-width="2"/></svg>
+      </div>
+    </div>
+  </div>
+</div></div></div><div class="col"><div class="cap">rail 700px</div><div id="wrap" style="width:700px">
+<div class="sr-detail">
+  <div class="sr-detail-header">
+    <button type="button" class="sr-detail-toggle" id="sr-detail-toggle" aria-label="Toggle route details" aria-expanded="true" aria-controls="sr-detail-body"><span class="sr-detail-toggle-chevron" aria-hidden="true">▾</span></button>
+  </div>
+  <div class="sr-detail-body" id="sr-detail-body">
+    <div class="sr-detail-header">
+      <div class="sr-detail-title" id="sr-detail-title">
+        <span aria-hidden="true">⛰️</span> <span class="sr-title-text" id="sr-title-text">Camino del Cid</span>
+        <button type="button" class="sr-title-rename" id="sr-title-rename" aria-label="Rename route" title="Rename route">✏️</button>
+        <span class="route-id">#sr1789</span>
+      </div>
+      <div class="sr-detail-actions">
+        <button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn"><span data-cache-label>⬇️ Download map</span><span class="sr-cache-progress" data-cache-progress aria-hidden="true" hidden></span><span data-cache-hint hidden></span></button>
+        <button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn">✏️ Edit Route</button>
+        <button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn">🧭 Plan Trip</button>
+        <button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="Route actions" aria-haspopup="true" aria-expanded="false">⋯</button>
+      </div>
+    </div>
+    <div class="sr-stats is-estimated">
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> <span class="sr-stat-label-text">Distance</span></div><div class="sr-stat-val accent">25,0 km</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">Duration</span><span class="sr-stat-est">(est.)</span></div><div class="sr-stat-val ">7h 22m</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> <span class="sr-stat-label-text">Ascent</span></div><div class="sr-stat-val green">+656m</div></div>
+      <div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">Descent</span></div><div class="sr-stat-val pink">597m</div></div>
+      <span class="sr-stats-warn" role="img" title="This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates." aria-label="This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.">⚠️</span>
+    </div>
+    <div class="sr-detail-group">
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> Activity</span><span class="sr-badge hiking">Hiking</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🚶</span> Transport</span><span>Walking</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> Created</span><span>15 Sep 2026</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> Waypoints</span><span>2 stops</span></div>
+      <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> Difficulty</span><span class="sr-intensity">●●○○</span></div>
+    </div>
+    <div class="sr-elev-wrap collapsed">
+      <button type="button" class="sr-elev-wrap-header" aria-expanded="false" aria-controls="sr-elev-chart-sr1789237794268" aria-label="Toggle elevation profile">
+        <span class="sr-elev-title">📈 Elevation Profile</span>
+        <span class="sr-elev-minmax"><span>Min 597m</span><span>Max 656m</span><span class="gain">+3m gain</span></span>
+        <span class="sr-elev-chev" aria-hidden="true">▸</span>
+      </button>
+      <div class="sr-elev-chart" id="sr-elev-chart-sr1789237794268">
+        <svg viewBox="0 0 300 90" style="width:100%;height:100%;overflow:visible;"><path d="M10,60 L150,30 L290,55" fill="none" stroke="var(--accent, #06b6d4)" stroke-width="2"/></svg>
+      </div>
+    </div>
+  </div>
+</div></div></div></body></html>

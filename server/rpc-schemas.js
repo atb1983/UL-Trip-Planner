@@ -102,6 +102,31 @@ const saveFavouritePlace = z.tuple([looseObj]);
 const deleteFavouritePlace = deleteFavoritePlace;
 const getFavouritePlaces = getFavoritePlaces;
 
+// ── Global POIs (map POI store) ─────────────────────────────────────
+// A POI has a KNOWN shape (unlike a favourite place), so these are precise
+// typed tuples rather than the favourites surface's deliberate passthrough:
+// coordinates are bounded, text is length-capped, and unknown keys are
+// stripped before the handler's own allowlist projection runs.
+const poiId = z.string().min(1).max(64);
+const poiFields = z.object({
+  id: poiId.optional(),
+  name: z.string().min(1).max(120),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  pointType: z.string().max(40).nullable().optional(),
+  customPointType: z.string().max(80).nullable().optional(),
+  note: z.string().max(500).nullable().optional(),
+  elev: z.number().min(-500).max(9000).nullable().optional(),
+});
+const listPois = z.tuple([]);
+const addPoi = z.tuple([poiFields]);
+// Patch form: at least one known field, every field optional.
+const updatePoi = z.tuple([poiId, poiFields.partial().refine(
+  (patch) => Object.keys(patch || {}).length > 0,
+  { message: 'updatePoi needs at least one field' },
+)]);
+const deletePoi = z.tuple([poiId]);
+
 // Gear library
 const invalidateGearCache = z.tuple([z.string().max(200).optional()]);
 const getAllGearHtml = z.tuple([z.string(), z.string()]);
@@ -358,6 +383,12 @@ const rpcSchemas = {
   addFavoritePlaceEnriched,
   saveMultipleFavoritePlaces,
   getEnrichedRecentLocations,
+
+  // ── global POIs (independent of any route) ──────────────────────────
+  listPois,
+  addPoi,
+  updatePoi,
+  deletePoi,
 
   // ── gear library ────────────────────────────────────────────────────
   invalidateGearCache,

@@ -1,0 +1,2880 @@
+{
+ "tokens": [
+  [
+   "sb-idle",
+   [
+    {
+     "file": "js\\safety-beacon.mjs",
+     "line": 390,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "sb-active",
+   [
+    {
+     "file": "js\\safety-beacon.mjs",
+     "line": 391,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-custom-activity-al",
+   [
+    {
+     "file": "js\\views\\trip-designer\\activity.mjs",
+     "line": 131,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\activity.mjs",
+     "line": 139,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-envelope",
+   [
+    {
+     "file": "js\\views\\trip-designer\\environment.mjs",
+     "line": 232,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\environment.mjs",
+     "line": 240,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\environment.mjs",
+     "line": 256,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-hero-start",
+   [
+    {
+     "file": "js\\views\\trip-designer\\flash.mjs",
+     "line": 454,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\flash.mjs",
+     "line": 492,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-hero-start-count",
+   [
+    {
+     "file": "js\\views\\trip-designer\\flash.mjs",
+     "line": 468,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-refresh-btn",
+   [
+    {
+     "file": "js\\views\\trip-designer\\flash.mjs",
+     "line": 682,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-empty",
+   [
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 581,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 596,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 618,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-weather-grid",
+   [
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 1105,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-waypoints",
+   [
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 1155,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 1157,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "trip-preview",
+   [
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 1241,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\inspector.mjs",
+     "line": 1258,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-picker-panel",
+   [
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 190,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 212,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-dist",
+   [
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 317,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 325,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 335,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 339,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-loc-chips",
+   [
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 667,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 706,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-loc-row-inner",
+   [
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 668,
+     "kind": "class"
+    },
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 705,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "td-route-picker-empty",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 179,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 182,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-cache-readiness",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 324,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 334,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 336,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 343,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 347,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 354,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 357,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 360,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 373,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 448,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 465,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\misc-utils.mjs",
+     "line": 38,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-cache-readiness-action",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 339,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 368,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 376,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-picker",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 533,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 564,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-chain",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 715,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 778,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-open",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 717,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 780,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-stops-hint",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 719,
+     "kind": "class"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 782,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "td-canvas-route-details",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 792,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 1326,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 890,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-canvas-map-route",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 794,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 510,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 525,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 546,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-detail-stops",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 858,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-detail-waypoints",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 891,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-detail-ascent",
+   [
+    {
+     "file": "js\\views\\trip-designer\\map.mjs",
+     "line": 909,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-custom-pack",
+   [
+    {
+     "file": "js\\views\\trip-designer\\misc-utils.mjs",
+     "line": 491,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 859,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-side-expand-tab",
+   [
+    {
+     "file": "js\\views\\trip-designer\\mount.mjs",
+     "line": 163,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-preset-picked",
+   [
+    {
+     "file": "js\\views\\trip-designer\\presets.mjs",
+     "line": 10,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\presets.mjs",
+     "line": 17,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-day-strip",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 371,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 374,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 376,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 377,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-day-row",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 371,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 374,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 376,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 378,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-demo-badge",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 435,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 452,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-range",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 465,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 520,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-loc-row",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 538,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 547,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-actions",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 748,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 749,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 837,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-risks",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1032,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1034,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-env-score-card",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1101,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1117,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1120,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-nowcast",
+   [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1314,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1338,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1400,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 1410,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-activity-opportunity",
+   [
+    {
+     "file": "js\\views\\trip-designer\\what.mjs",
+     "line": 17,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\what.mjs",
+     "line": 28,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\what.mjs",
+     "line": 41,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-calc",
+   [
+    {
+     "file": "js\\views\\trip-designer\\where-route-actions.mjs",
+     "line": 56,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-save",
+   [
+    {
+     "file": "js\\views\\trip-designer\\where-route-actions.mjs",
+     "line": 57,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-actions",
+   [
+    {
+     "file": "js\\views\\trip-designer\\where-route-actions.mjs",
+     "line": 60,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-route-applied",
+   [
+    {
+     "file": "js\\views\\trip-designer\\where-route-actions.mjs",
+     "line": 83,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-add-stop",
+   [
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 647,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-stop-cap-hint",
+   [
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 654,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 671,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 675,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 677,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-custom-pack-delete",
+   [
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 754,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 870,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-custom-pack-backdrop",
+   [
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 766,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 783,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-custom-pack-panel",
+   [
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 767,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\wiring.mjs",
+     "line": 781,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "crew-img-url-input",
+   [
+    {
+     "file": "src\\components\\CrewQuickEditor.html",
+     "line": 903,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\CrewQuickEditor.html",
+     "line": 908,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "adv-toggle-badges",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 1506,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 1767,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 1768,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3051,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3064,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "popover-img-preview-img",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3052,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3070,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3084,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "popover-img-preview-err",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3053,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3069,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3089,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "popover-img-preview-hint",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3054,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3068,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "popover-img-empty",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3060,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3065,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "url-visit-btn",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3109,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "categorySubRow",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3366,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "best-temp-group",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3380,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "backpack-specs-group",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3498,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gear-counts-as-group",
+   [
+    {
+     "file": "src\\components\\GearEditDialog.html",
+     "line": 3504,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "map-view-confirm",
+   [
+    {
+     "file": "src\\components\\MapView.html",
+     "line": 508,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "pref-recent-chip",
+   [
+    {
+     "file": "src\\components\\PreferencesPanel.html",
+     "line": 3795,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "td-canvas-map-empty",
+   [
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 564,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-canvas-map-actions",
+   [
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 577,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "td-canvas-leaflet-host",
+   [
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 923,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\TripMapPreviewCard.mjs",
+     "line": 944,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "wg-overflow-popover",
+   [
+    {
+     "file": "src\\components\\WidgetsPanel.html",
+     "line": 3097,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\WidgetsPanel.html",
+     "line": 3098,
+     "kind": "id"
+    },
+    {
+     "file": "src\\components\\WidgetsPanel.html",
+     "line": 3171,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "achievements-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\AchievementsPanel.mjs",
+     "line": 570,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\AchievementsPanel.mjs",
+     "line": 611,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\AchievementsPanel.mjs",
+     "line": 664,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "stats-ring-tip",
+   [
+    {
+     "file": "src\\panels\\AchievementsPanel.mjs",
+     "line": 597,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\AchievementsPanel.mjs",
+     "line": 598,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "actcfg-custom-pill-name",
+   [
+    {
+     "file": "src\\panels\\ActivitiesConfigPanel.mjs",
+     "line": 241,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\ActivitiesConfigPanel.mjs",
+     "line": 242,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "cel-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2302,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2326,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2347,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2364,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2379,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2605,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "cel-starlink-mount",
+   [
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2434,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "cel-deepsky-empty",
+   [
+    {
+     "file": "src\\panels\\CelestialOutlookPanel.mjs",
+     "line": 2499,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "actpack-remove-btn",
+   [
+    {
+     "file": "src\\panels\\CustomActivityPackPanel.mjs",
+     "line": 209,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\CustomActivityPackPanel.mjs",
+     "line": 210,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "disc-detail-menu",
+   [
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1019,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1030,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1042,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1238,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1290,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1305,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "disc-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1597,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\DiscoveryPanel.mjs",
+     "line": 1601,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "fav-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1345,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1353,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1361,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1368,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1377,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1384,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1389,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1390,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1391,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1398,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 1406,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "fav-detail-menu",
+   [
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2258,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2266,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2278,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2332,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2357,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2367,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2467,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\FavouritesPanel.mjs",
+     "line": 2530,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gc-ov-popover",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 1794,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2001,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2014,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2026,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2046,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gc-search-clear",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 1875,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2634,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 3638,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gc-view-visual",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2176,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gc-bulk-bar",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2402,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gc-visual-grid-sect",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2756,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gc-visual-carousel-sect",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 2757,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gc-progress-bar",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 3699,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 3701,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "sp-detail-more-menu",
+   [
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 3998,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearClosetPanel.mjs",
+     "line": 4006,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "btn-done-anatomy-modal",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 2092,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gp-swap-drawer",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3224,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gop-swap-drawer",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3307,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gop-filter-badge",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3579,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gop-sim-toggle",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3645,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gop-gaps-toggle",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3660,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gop-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3675,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3687,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "auto-opt-delta-val",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3904,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "anatomy-modal",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3928,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4136,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "pack-summary-modal",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3994,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3999,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4002,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4139,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "sim-popover-picker",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4141,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4170,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gop-filter-pill",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4145,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gop-filter-menu",
+   [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4160,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "hist-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\HistoryPanel.mjs",
+     "line": 915,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\HistoryPanel.mjs",
+     "line": 918,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\HistoryPanel.mjs",
+     "line": 925,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\HistoryPanel.mjs",
+     "line": 948,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\HistoryPanel.mjs",
+     "line": 989,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "mp-route-stops-hint",
+   [
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 1619,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "map-ctx-popover",
+   [
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 3197,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 3205,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 3216,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 3976,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "mp-route-details-link",
+   [
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 4950,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "mp-route-details-page",
+   [
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 4951,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "mp-sidebar-normal",
+   [
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 4952,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "mp-sidebar-footer",
+   [
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 4953,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "mp-calc-route-footer-btn",
+   [
+    {
+     "file": "src\\panels\\MapPanel.mjs",
+     "line": 5727,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "notif-cfg-perm",
+   [
+    {
+     "file": "src\\panels\\NotificationsConfigPanel.mjs",
+     "line": 584,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "sheet-title-sub",
+   [
+    {
+     "file": "src\\panels\\SavedRoutesPanel.mjs",
+     "line": 626,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "sr-title-rename",
+   [
+    {
+     "file": "src\\panels\\SavedRoutesPanel.mjs",
+     "line": 1743,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\SavedRoutesPanel.mjs",
+     "line": 1766,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "sky-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\SkytimePanel.mjs",
+     "line": 1016,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\SkytimePanel.mjs",
+     "line": 1021,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "stats-month-chip",
+   [
+    {
+     "file": "src\\panels\\StatsPanel.mjs",
+     "line": 174,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\StatsPanel.mjs",
+     "line": 219,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\StatsPanel.mjs",
+     "line": 221,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "stats-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\StatsPanel.mjs",
+     "line": 1053,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\StatsPanel.mjs",
+     "line": 1084,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "wp-overflow-popover",
+   [
+    {
+     "file": "src\\panels\\WidgetPanel.mjs",
+     "line": 349,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\WidgetPanel.mjs",
+     "line": 353,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\WidgetPanel.mjs",
+     "line": 361,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "topbar-weather",
+   [
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 478,
+     "kind": "id"
+    },
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 489,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "topbar-mock-select",
+   [
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 483,
+     "kind": "id"
+    },
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 500,
+     "kind": "id"
+    },
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 504,
+     "kind": "id"
+    },
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 2772,
+     "kind": "id"
+    },
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 2776,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "footer-net-popover",
+   [
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 2144,
+     "kind": "id"
+    },
+    {
+     "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+     "line": 2282,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-triggers-pop",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 3430,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 3493,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 3504,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-brief-notes-body",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 3746,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "at-side-expand-tab",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 4722,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "rm-weather-badge",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 6427,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 6437,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "at-hero-current-loc",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7108,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 9711,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 9731,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-footer-warn-btn",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7129,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gear-btn-label",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7144,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "at-footer-gear-btn",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7157,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-footer-gear-summary",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7168,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7174,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-wrap-hub",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7534,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-wrap-export-popover",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7890,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 7895,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-hero-banner",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 9339,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 9342,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-hero-desc",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 9387,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 9389,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "ha-ss",
+   [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 9681,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "dw-focus-empty",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 954,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "dw-secondary-empty",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 957,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 965,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 968,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "dashboard-btn-resume",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 1642,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 1699,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "dashboard-trip-chips",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2410,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2489,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "dw-chips-hint",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2434,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2621,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2651,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "dashboard-dist-chip",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2478,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2495,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "dashboard-completed-chip",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2479,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2528,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2556,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2593,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "dashboard-home-chip",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2482,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2504,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2510,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "dashboard-newuser-chip",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2526,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2557,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2592,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "dashboard-last-trip-chip",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2527,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2555,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2591,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "dashboard-stat-chips",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2609,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2618,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "plan-warn-ico",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2683,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "dashboard-btn-plan-new",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2700,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2708,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "dashboard-btn-resume-trip",
+   [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2701,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2709,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "fcf-stack",
+   [
+    {
+     "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+     "line": 1188,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+     "line": 1190,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "fc-hourly-scroll",
+   [
+    {
+     "file": "src\\views\\widgets\\ForecastWidget.mjs",
+     "line": 1029,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "fc-hourly-wrap",
+   [
+    {
+     "file": "src\\views\\widgets\\ForecastWidget.mjs",
+     "line": 1665,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\widgets\\ForecastWidget.mjs",
+     "line": 1680,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "gp-detail-pop",
+   [
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 2127,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3610,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gp-qa-results",
+   [
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3071,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3965,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3985,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gp-qa-clear",
+   [
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3073,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3966,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3984,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "gp-qa-pill",
+   [
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3950,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\GearPackWidget.mjs",
+     "line": 3952,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "at-insp-insights-range",
+   [
+    {
+     "file": "src\\views\\widgets\\InsightsFullWidget.mjs",
+     "line": 636,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "ov-insight-range",
+   [
+    {
+     "file": "src\\views\\widgets\\InsightsWidget.mjs",
+     "line": 817,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "ov-review-row",
+   [
+    {
+     "file": "src\\views\\widgets\\InsightsWidget.mjs",
+     "line": 917,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\widgets\\InsightsWidget.mjs",
+     "line": 931,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-insp-score-range",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreFullWidget.mjs",
+     "line": 353,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-insp-score-row-s2",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreFullWidget.mjs",
+     "line": 528,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-insp-score-deductions",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreFullWidget.mjs",
+     "line": 552,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-insp-score-pitch",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreFullWidget.mjs",
+     "line": 601,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "at-insp-score-s6",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreFullWidget.mjs",
+     "line": 610,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "ov-score-breakdown",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreWidget.mjs",
+     "line": 181,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "ov-score-range",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreWidget.mjs",
+     "line": 621,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "ov-score-demo",
+   [
+    {
+     "file": "src\\views\\widgets\\ScoreWidget.mjs",
+     "line": 680,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\widgets\\ScoreWidget.mjs",
+     "line": 702,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "trf-map-host",
+   [
+    {
+     "file": "src\\views\\widgets\\TripRouteFullWidget.mjs",
+     "line": 298,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "wr-add-source-form",
+   [
+    {
+     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
+     "line": 736,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
+     "line": 766,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "wr-add-source-toggle",
+   [
+    {
+     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
+     "line": 737,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
+     "line": 767,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "wtf-filters-pop",
+   [
+    {
+     "file": "src\\views\\widgets\\WeatherTimelineFullWidget.mjs",
+     "line": 1046,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\WeatherTimelineFullWidget.mjs",
+     "line": 1068,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "mn-stats",
+   [
+    {
+     "file": "src\\views\\widgets\\WeatherTimelineWidget.mjs",
+     "line": 1360,
+     "kind": "class"
+    }
+   ]
+  ],
+  [
+   "wt-mn-next",
+   [
+    {
+     "file": "src\\views\\widgets\\WeatherTimelineWidget.mjs",
+     "line": 1882,
+     "kind": "id"
+    }
+   ]
+  ],
+  [
+   "wt-mn-readout",
+   [
+    {
+     "file": "src\\views\\widgets\\WeatherTimelineWidget.mjs",
+     "line": 1948,
+     "kind": "id"
+    },
+    {
+     "file": "src\\views\\widgets\\WeatherTimelineWidget.mjs",
+     "line": 1956,
+     "kind": "id"
+    }
+   ]
+  ]
+ ],
+ "findings": [
+  {
+   "token": "td-picker-panel",
+   "uses": [
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 190,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\location.mjs",
+     "line": 212,
+     "kind": "id"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\views\\TripDesignerView.html",
+     "sel": ".td-picker-panel",
+     "display": "flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "td-env-demo-badge",
+   "uses": [
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 435,
+     "kind": "id"
+    },
+    {
+     "file": "js\\views\\trip-designer\\renderers.mjs",
+     "line": 452,
+     "kind": "id"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\views\\TripDesignerView.html",
+     "sel": ".td-env-demo-badge",
+     "display": "inline-flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "anatomy-modal",
+   "uses": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3928,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4136,
+     "kind": "id"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.css",
+     "sel": ".anatomy-modal, .pack-summary-modal",
+     "display": "flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "pack-summary-modal",
+   "uses": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3994,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 3999,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4002,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4139,
+     "kind": "id"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.css",
+     "sel": ".anatomy-modal, .pack-summary-modal",
+     "display": "flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "sim-popover-picker",
+   "uses": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4141,
+     "kind": "class"
+    },
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4170,
+     "kind": "class"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.css",
+     "sel": ".sim-popover-picker.open",
+     "display": "flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "gop-filter-pill",
+   "uses": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.mjs",
+     "line": 4145,
+     "kind": "id"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\panels\\GearOptimizerPanel.css",
+     "sel": ".gop-filter-pill",
+     "display": "inline-flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "sr-title-rename",
+   "uses": [
+    {
+     "file": "src\\panels\\SavedRoutesPanel.mjs",
+     "line": 1743,
+     "kind": "id"
+    },
+    {
+     "file": "src\\panels\\SavedRoutesPanel.mjs",
+     "line": 1766,
+     "kind": "id"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\panels\\SavedRoutesPanel.css",
+     "sel": ".sr-title-rename",
+     "display": "inline-flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "rm-weather-badge",
+   "uses": [
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 6427,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\ActiveTripView.mjs",
+     "line": 6437,
+     "kind": "class"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\views\\ActiveTripView.html",
+     "sel": ".ha-step:not(.done) .rm-weather-badge",
+     "display": "inline-flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "plan-warn-ico",
+   "uses": [
+    {
+     "file": "src\\views\\DashboardView.mjs",
+     "line": 2683,
+     "kind": "class"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\views\\DashboardView.html",
+     "sel": ".dashboard-plan-cta.warn .plan-warn-ico",
+     "display": "inline"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "fcf-stack",
+   "uses": [
+    {
+     "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+     "line": 1188,
+     "kind": "class"
+    },
+    {
+     "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+     "line": 1190,
+     "kind": "class"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+     "sel": ".fcf-stack",
+     "display": "flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  },
+  {
+   "token": "fc-hourly-scroll",
+   "uses": [
+    {
+     "file": "src\\views\\widgets\\ForecastWidget.mjs",
+     "line": 1029,
+     "kind": "id"
+    }
+   ],
+   "hits": [
+    {
+     "file": "src\\views\\widgets\\ForecastWidget.mjs",
+     "sel": ".fc-hourly-scroll",
+     "display": "flex"
+    }
+   ],
+   "computedDisplayWhileHidden": "none"
+  }
+ ],
+ "verified": []
+}

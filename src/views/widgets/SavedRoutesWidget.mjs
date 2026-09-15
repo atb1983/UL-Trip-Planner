@@ -54,13 +54,24 @@
     + '.sr-view-all:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // ── Mini preview ──
     + '.sr-mini-preview{display:none;gap:8px;align-items:center}'
+    // Collapsed-card fit (user request: "offset top and bottom, reduce a bit
+    // those elements"). The shared mini card is 84px tall with 14/12px vertical
+    // padding = a 56px content box, and the shared 30px header leaves 26px for
+    // the preview — less than the 34px icon, so the row was clipped and the
+    // `25,0 km · 1 activities` line sat past the card's bottom edge. Two scoped
+    // rules: reclaim 10px of the CARD's padding, and let the preview row carry
+    // no top gap of its own. Both are scoped with `:has(.sr-mini-preview)` /
+    // the longer selector chain so they never touch another widget's card
+    // (specificity 0,4,0 beats the shared 0,3,0 rule regardless of order).
+    + '.widget[data-widget-state="mini"]:has(.sr-mini-preview){padding:10px 12px 8px}'
+    + '.widget[data-widget-state="mini"]:has(.sr-mini-preview) .widget-mini-preview{padding:4px 0 0;margin-top:0;min-height:0}'
     + '[data-widget-state="mini"] .sr-card-strip{display:none!important}'
     + '[data-widget-state="mini"] .sr-summary-strip{display:none!important}'
     + '[data-widget-state="mini"] .sr-view-all{display:none!important}'
     + '[data-widget-state="mini"] .sr-mini-preview{display:flex!important}'
-    + '.sr-mp-ico{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.10));border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}'
-    + '.sr-mp-count{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc)}'
-    + '.sr-mp-sub{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:1px}'
+    + '.sr-mp-ico{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.10));border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}'
+    + '.sr-mp-count{font-family:Sora,sans-serif;font-weight:800;font-size:11px;line-height:1.2;color:var(--text-primary,#f8fafc)}'
+    + '.sr-mp-sub{font-size:8.5px;line-height:1.2;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:0}'
     // ── Empty state ──
     + '.sr-empty-body{padding:8px 0 4px;text-align:center}'
     + '.sr-empty-ico{font-size:30px;margin-bottom:6px;opacity:0.9}'

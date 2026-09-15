@@ -31,6 +31,7 @@ const expectedCollections = [
   'gear_logic_rules',
   'locationshares',
   'mission_states',
+  'poi_places',
   'sheets',
   'trip_drafts',
   'trip_logs',
@@ -56,6 +57,8 @@ assert.ok(uniqueByCollection.has('trip_drafts'), 'trip_drafts unique (userId, dr
 assert.deepEqual(uniqueByCollection.get('trip_drafts'), { userId: 1, draftKey: 1 });
 assert.ok(uniqueByCollection.has('mission_states'), 'mission_states unique (userId)');
 assert.deepEqual(uniqueByCollection.get('mission_states'), { userId: 1 });
+assert.ok(uniqueByCollection.has('poi_places'), 'poi_places unique (userId, id) — the offline POI outbox replays by id');
+assert.deepEqual(uniqueByCollection.get('poi_places'), { userId: 1, id: 1 });
 assert.ok(uniqueByCollection.has('sheets'), 'sheets unique (userId, category) — GearRepository upsert');
 assert.ok(uniqueByCollection.has('locationshares'), 'locationshares unique tokenHash — safety-beacon share lookup');
 assert.deepEqual(uniqueByCollection.get('locationshares'), { tokenHash: 1 });

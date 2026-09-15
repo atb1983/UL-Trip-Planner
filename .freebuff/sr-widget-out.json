@@ -1,0 +1,285 @@
+wrote .freebuff/sr-widget-mini.html (SR_CSS 5092 chars)
+[
+ {
+  "state": "mini",
+  "cardW": 300,
+  "cardH": 84,
+  "pad": "10px 12px 8px",
+  "height": "84px",
+  "just": "flex-start",
+  "overflow": "hidden",
+  "contentBoxH": 64,
+  "header": {
+   "top": 23,
+   "h": 30,
+   "w": 274
+  },
+  "headerMargins": "0px / 0px",
+  "mini": {
+   "top": 53,
+   "h": 32,
+   "w": 274
+  },
+  "miniPad": "4px 0px 0px",
+  "miniMinH": "0px",
+  "miniMarginTop": "0px",
+  "miniVisible": "flex",
+  "miniScrollH": 32,
+  "miniClientH": 32,
+  "miniClipped": false,
+  "ico": {
+   "top": 57,
+   "h": 28,
+   "w": 28
+  },
+  "count": {
+   "top": 59.3,
+   "h": 13.2,
+   "w": 81.5
+  },
+  "sub": {
+   "top": 72.5,
+   "h": 10.2,
+   "w": 81.5
+  },
+  "verboseH": 0,
+  "widgetScrollH": 82,
+  "widgetClipped": false,
+  "bottomGap": 3
+ },
+ {
+  "state": "mini",
+  "cardW": 360,
+  "cardH": 84,
+  "pad": "10px 12px 8px",
+  "height": "84px",
+  "just": "flex-start",
+  "overflow": "hidden",
+  "contentBoxH": 64,
+  "header": {
+   "top": 23,
+   "h": 30,
+   "w": 334
+  },
+  "headerMargins": "0px / 0px",
+  "mini": {
+   "top": 53,
+   "h": 32,
+   "w": 334
+  },
+  "miniPad": "4px 0px 0px",
+  "miniMinH": "0px",
+  "miniMarginTop": "0px",
+  "miniVisible": "flex",
+  "miniScrollH": 32,
+  "miniClientH": 32,
+  "miniClipped": false,
+  "ico": {
+   "top": 57,
+   "h": 28,
+   "w": 28
+  },
+  "count": {
+   "top": 59.3,
+   "h": 13.2,
+   "w": 81.5
+  },
+  "sub": {
+   "top": 72.5,
+   "h": 10.2,
+   "w": 81.5
+  },
+  "verboseH": 0,
+  "widgetScrollH": 82,
+  "widgetClipped": false,
+  "bottomGap": 3
+ },
+ {
+  "state": "mini",
+  "cardW": 430,
+  "cardH": 84,
+  "pad": "10px 12px 8px",
+  "height": "84px",
+  "just": "flex-start",
+  "overflow": "hidden",
+  "contentBoxH": 64,
+  "header": {
+   "top": 23,
+   "h": 30,
+   "w": 404
+  },
+  "headerMargins": "0px / 0px",
+  "mini": {
+   "top": 53,
+   "h": 32,
+   "w": 404
+  },
+  "miniPad": "4px 0px 0px",
+  "miniMinH": "0px",
+  "miniMarginTop": "0px",
+  "miniVisible": "flex",
+  "miniScrollH": 32,
+  "miniClientH": 32,
+  "miniClipped": false,
+  "ico": {
+   "top": 57,
+   "h": 28,
+   "w": 28
+  },
+  "count": {
+   "top": 59.3,
+   "h": 13.2,
+   "w": 81.5
+  },
+  "sub": {
+   "top": 72.5,
+   "h": 10.2,
+   "w": 81.5
+  },
+  "verboseH": 0,
+  "widgetScrollH": 82,
+  "widgetClipped": false,
+  "bottomGap": 3
+ },
+ {
+  "state": "expanded",
+  "cardW": 300,
+  "cardH": 163.3,
+  "pad": "16px 18px",
+  "height": "163.297px",
+  "just": "normal",
+  "overflow": "hidden",
+  "contentBoxH": 129,
+  "header": {
+   "top": 137,
+   "h": 37,
+   "w": 262
+  },
+  "headerMargins": "10px / 6px",
+  "mini": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "miniPad": "0px",
+  "miniMinH": "0px",
+  "miniMarginTop": "0px",
+  "miniVisible": "none",
+  "miniScrollH": 0,
+  "miniClientH": 0,
+  "miniClipped": false,
+  "ico": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "count": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "sub": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "verboseH": 82.3,
+  "widgetScrollH": 161,
+  "widgetClipped": false,
+  "bottomGap": 267.3
+ },
+ {
+  "state": "expanded",
+  "cardW": 360,
+  "cardH": 163.3,
+  "pad": "16px 18px",
+  "height": "163.297px",
+  "just": "normal",
+  "overflow": "hidden",
+  "contentBoxH": 129,
+  "header": {
+   "top": 137,
+   "h": 37,
+   "w": 322
+  },
+  "headerMargins": "10px / 6px",
+  "mini": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "miniPad": "0px",
+  "miniMinH": "0px",
+  "miniMarginTop": "0px",
+  "miniVisible": "none",
+  "miniScrollH": 0,
+  "miniClientH": 0,
+  "miniClipped": false,
+  "ico": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "count": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "sub": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "verboseH": 82.3,
+  "widgetScrollH": 161,
+  "widgetClipped": false,
+  "bottomGap": 267.3
+ },
+ {
+  "state": "expanded",
+  "cardW": 430,
+  "cardH": 163.3,
+  "pad": "16px 18px",
+  "height": "163.297px",
+  "just": "normal",
+  "overflow": "hidden",
+  "contentBoxH": 129,
+  "header": {
+   "top": 137,
+   "h": 37,
+   "w": 392
+  },
+  "headerMargins": "10px / 6px",
+  "mini": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "miniPad": "0px",
+  "miniMinH": "0px",
+  "miniMarginTop": "0px",
+  "miniVisible": "none",
+  "miniScrollH": 0,
+  "miniClientH": 0,
+  "miniClipped": false,
+  "ico": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "count": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "sub": {
+   "top": 0,
+   "h": 0,
+   "w": 0
+  },
+  "verboseH": 82.3,
+  "widgetScrollH": 161,
+  "widgetClipped": false,
+  "bottomGap": 267.3
+ }
+]

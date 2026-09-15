@@ -64,9 +64,18 @@ export var SHARED_MAP_LAYER_OWNERSHIP = [
   { key: '_mpStepTooltip', owner: 'MapPanel', kind: 'layer', reset: 'route' },
   { key: '_mpPendingMarker', owner: 'MapPanel', kind: 'layer', reset: 'route' },
   { key: '_mpElevHoverMarker', owner: 'MapPanel', kind: 'layer', reset: 'route' },
-  // One-time "dismiss wiring already bound" flag — must PERSIST, or every
+  // The user's GLOBAL POI pins (src/services/PoiStore.mjs). Route-reset like the
+  // waypoint group: the map opener clears this member on every open, and the map
+  // panel repaints the library from the store right after (_renderPoiMarkers),
+  // so the pins are refreshed rather than inherited. The reset is what keeps
+  // them from outliving the panel that drew them — never a reason to drop them
+  // when the route itself is discarded.
+  { key: '_mpPoiGroup', owner: 'MapPanel', kind: 'layer', reset: 'route' },
+  // One-time "dismiss wiring already bound" flags — must PERSIST, or every
   // refresh stacks another document listener.
   { key: '_mpStepTipDismissWired', owner: 'MapPanel', kind: 'flag', reset: 'n/a' },
+  { key: '_mpWpCardDismissWired', owner: 'MapPanel', kind: 'flag', reset: 'n/a' },
+  { key: '_mpPoiCardDismissWired', owner: 'MapPanel', kind: 'flag', reset: 'n/a' },
 
   // ── SavedRoutesPanel — route preview + draw mode ─────────────────────
   { key: '_srPreviewGroup', owner: 'SavedRoutesPanel', kind: 'layer', reset: 'route' },

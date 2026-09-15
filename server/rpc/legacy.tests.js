@@ -36,6 +36,7 @@ const { RENDER_METHODS } = require('./render');
 const { JOURNAL_METHODS } = require('./journal');
 const { USER_METHODS } = require('./user');
 const { MISC_METHODS } = require('./misc');
+const { POI_METHODS } = require('./pois');
 
 async function run() {
   // ── 1. Completeness gate ──────────────────────────────────────────
@@ -53,6 +54,7 @@ async function run() {
     ...JOURNAL_METHODS,
     ...USER_METHODS,
     ...MISC_METHODS,
+    ...POI_METHODS,
   ]);
 
   const allowlist = new Set(Object.keys(rpcSchemas));
@@ -63,7 +65,7 @@ async function run() {
     [...LOGIC_RULE_METHODS, ...GEAR_METHODS, ...CREW_METHODS, ...FAVOURITE_METHODS,
       ...TRIP_STATE_METHODS, ...GEAR_LOGIC_METHODS, ...ASTRO_METHODS, ...LOCATION_METHODS,
       ...WEATHER_METHODS, ...RENDER_METHODS, ...JOURNAL_METHODS, ...USER_METHODS,
-      ...MISC_METHODS].length,
+      ...MISC_METHODS, ...POI_METHODS].length,
     'no method may be claimed by more than one domain handler');
 
   // No gaps: every allowlisted method is claimed by exactly one handler.

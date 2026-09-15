@@ -44,6 +44,8 @@ const USER_OWNED_COLLECTIONS = [
   { name: 'crew_members', filter: (userId) => ({ userId }) },
   { name: 'trip_drafts', filter: (userId) => ({ userId }) },
   { name: 'mission_states', filter: (userId) => ({ userId }) },
+  // Global POIs (map markers) — user-owned places, independent of any route.
+  { name: 'poi_places', filter: (userId) => ({ userId }) },
   { name: 'sheets', filter: (userId) => ({ userId }) },
   // feedbacks stores userId as an ObjectId (req.user._id), not a string.
   {

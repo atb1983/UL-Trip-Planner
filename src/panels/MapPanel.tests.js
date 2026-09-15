@@ -32,6 +32,13 @@ class SimpleTester {
     if (actual === expected) { this.passed++; }
     else { this.failed++; this.failures.push(msg + ' — expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual)); console.log('  ✗ ' + msg + ' (expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual) + ')'); }
   }
+  /** Structural compare for the id/patch payloads the panel hands the store. */
+  deepEqual(actual, expected, msg) {
+    const a = JSON.stringify(actual);
+    const b = JSON.stringify(expected);
+    if (a === b) { this.passed++; }
+    else { this.failed++; this.failures.push(msg + ' — expected ' + b + ', got ' + a); console.log('  ✗ ' + msg + ' (expected ' + b + ', got ' + a + ')'); }
+  }
   report() {
     console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
     if (this.failed > 0) this.failures.forEach(f => console.log('  - ' + f));
@@ -51,22 +58,52 @@ function stripEsm(src) {
 
 function loadMapPanel(mockWindow) {
   const src = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  /** Every element mockDocument.createElement handed out (see below). */
+  const createdEls = [];
+  /** Set once `win` exists — createElement runs later, from inside the vm. */
+  let winRef = null;
   const mockDocument = {
-    createElement: () => ({
-      _innerHTML: '',
-      set innerHTML(v) { this._innerHTML = v; },
-      get innerHTML() { return this._innerHTML; },
-      querySelector: () => null,
-      querySelectorAll: () => ({ length: 0 }),
-      addEventListener: () => {},
-    }),
+    // createElement records every element it hands out, so a test can drive the
+    // inline-rename input the POI rows build (its Enter/blur commits a name
+    // through the store — a persisted write worth covering).
+    createElement: () => {
+      const listeners = {};
+      const el = {
+        _innerHTML: '',
+        value: '',
+        style: {},
+        className: '',
+        _listeners: listeners,
+        set innerHTML(v) { this._innerHTML = v; },
+        get innerHTML() { return this._innerHTML; },
+        querySelector: () => null,
+        // A built surface (the point-type picker) is wired from the elements it
+        // queries: a test can hand them over per selector through
+        // `win.__pickerEls` and drive the REAL picker path instead of poking
+        // panel state by hand.
+        querySelectorAll: (sel) => {
+          const provided = winRef && winRef.__pickerEls && winRef.__pickerEls[sel];
+          return provided || { length: 0 };
+        },
+        addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn); },
+        removeEventListener: () => {},
+        setAttribute: () => {},
+        focus: () => {},
+        select: () => {},
+        appendChild: () => {},
+        fire: (t, ev) => { (listeners[t] || []).forEach((fn) => fn(ev || { preventDefault() {} })); },
+      };
+      createdEls.push(el);
+      return el;
+    },
     getElementById: () => null,
     querySelectorAll: () => [],
     addEventListener: () => {},
-    body: { contains: () => false },
+    body: { contains: () => false, appendChild: () => {}, removeChild: () => {}, firstChild: null },
   };
   const mockLocalStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   const win = Object.assign(
+    { __createdEls: createdEls },
     {
       localStorage: mockLocalStorage,
       document: mockDocument,
@@ -87,10 +124,74 @@ function loadMapPanel(mockWindow) {
     },
     mockWindow || {}
   );
+  winRef = win;
   const sandbox = { console, setTimeout, clearTimeout, document: mockDocument, window: win };
   vm.createContext(sandbox);
-  vm.runInContext(stripEsm(src), sandbox);
+  // The panel's ONE import (the global POI store, an ESM module) is removed by
+  // stripEsm above, so the binding would be undefined here and the panel would
+  // run with an empty library. A test that needs global POIs supplies the
+  // factory through the window and we declare the binding the import provided
+  // in the real module — same call shape, no ESM required by this CJS harness.
+  const poiShim = win.__poiStoreFactory ? 'var getPoiStore = window.__poiStoreFactory;\n' : '';
+  // The route-role rule (what is a route stop, and which stop is the origin /
+  // destination) is imported from the shared ESM helper module. This harness
+  // strips imports, so it loads the REAL module — export-stripped, in the same
+  // script scope — and binds the names the import would have provided. A stub
+  // here would let a wrong role model pass its own tests.
+  const helpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+  const roleShim = stripEsm(helpersSrc)
+    + '\nvar _ruIsRoutingWaypoint = isRoutingWaypoint;'
+    + '\nvar _ruRouteEndpoints = routeEndpoints;'
+    + '\nvar _ruAssignRouteRoles = assignRouteRoles;\n';
+  vm.runInContext(roleShim + poiShim + stripEsm(src), sandbox);
   return sandbox.window;
+}
+
+/**
+ * Faithful in-memory stand-in for src/services/PoiStore.mjs, covering the
+ * interface the panel contracts on: snapshot() / subscribe() / refresh() plus
+ * the local-first add / update / remove. The store's OWN behaviour (outbox
+ * ordering, per-user cache, offline replay) is covered by
+ * src/services/PoiStore.tests.mjs; this exists so the panel↔store seam can be
+ * driven here without an async ESM import in a synchronous CJS test file.
+ */
+function makeFakePoiStore(seed) {
+  var pois = (seed || []).map(function (p) { return Object.assign({}, p); });
+  var subs = new Set();
+  var store = {
+    calls: { add: [], update: [], remove: [], refresh: 0 },
+    snapshot: function () {
+      return { pois: pois.map(function (p) { return Object.assign({}, p); }), pending: 0 };
+    },
+    subscribe: function (fn) { subs.add(fn); return function () { subs.delete(fn); }; },
+    refresh: function () { store.calls.refresh++; return Promise.resolve({ hydrated: true, pending: 0 }); },
+    add: function (fields) {
+      var poi = Object.assign({ id: 'poi-' + (pois.length + 1) }, fields);
+      store.calls.add.push(poi);
+      pois.push(poi);
+      notify('add');
+      return Promise.resolve({ ok: true });
+    },
+    update: function (id, patch) {
+      store.calls.update.push([id, patch]);
+      var hit = pois.filter(function (p) { return p.id === id; })[0];
+      if (!hit) return Promise.resolve({ ok: false });
+      Object.assign(hit, patch);
+      notify('update');
+      return Promise.resolve({ ok: true });
+    },
+    remove: function (id) {
+      store.calls.remove.push(id);
+      pois = pois.filter(function (p) { return p.id !== id; });
+      notify('remove');
+      return Promise.resolve({ ok: true });
+    },
+    resetForUser: function () {},
+    get pending() { return 0; },
+    get userId() { return 'u-test'; },
+  };
+  function notify(source) { subs.forEach(function (fn) { fn(store.snapshot(), source); }); }
+  return store;
 }
 
 // ─── Helpers ───
@@ -144,6 +245,36 @@ function createSlotEl() {
     querySelectorAll: function (sel) { return []; },
   };
   return el;
+}
+
+/**
+ * Open-div stack at the first occurrence of `needle` — the STRING-level
+ * equivalent of the browser's element tree, used to pin markup NESTING.
+ *
+ * Only <div> is tracked: every layout wrapper in the full view (.mp-body,
+ * .mp-map-col, .mp-sidebar, .mp-details) is a div, and a stray non-div tag
+ * cannot move a div out of its parent. The id-presence assertions the file
+ * already had cannot see an unclosed wrapper — that is exactly how the map
+ * column once swallowed the sidebar.
+ */
+function divOpenStackBefore(html, needle) {
+  var at = html.indexOf(needle);
+  if (at === -1) return null;
+  var re = /<(\/?)(div)\b/gi;
+  var stack = [];
+  var m;
+  while ((m = re.exec(html)) !== null) {
+    if (m.index >= at) break;
+    if (m[1] === '/') { stack.pop(); } else { stack.push(m.index); }
+  }
+  return stack;
+}
+
+/** `<div>` open/close totals for a rendered markup string. */
+function divOpenCount(html) {
+  var opens = (html.match(/<div\b/gi) || []).length;
+  var closes = (html.match(/<\/div\b/gi) || []).length;
+  return { opens: opens, closes: closes };
 }
 
 // ─── Test runner ────────────────────────────────────────────────────────────
@@ -482,6 +613,31 @@ async function runTests() {
     'edit drill-in renders the collapsible #mp-sidebar (not condensed)');
   t.assert(editSlot._innerHTML.indexOf('mp-condensed') === -1,
     'edit drill-in does NOT fall back to the condensed card');
+
+  // The sidebar is the RIGHT grid column of .mp-body, so it must be a DIRECT
+  // child of it — a sibling of .mp-map-col, not a descendant. When the full
+  // view shipped an unclosed `.mp-map-col` (its closing `</div>` was counted
+  // against .mp-details), the browser nested #mp-sidebar inside the map
+  // column: the sidebar stacked under the Details panel and .mp-body's second
+  // grid column stayed blank (user report). Pin the tree SHAPE here, not just
+  // the presence of the id — the string-level id assertions above passed the
+  // whole time the layout was broken.
+  var fullHtml = editSlot._innerHTML;
+  var sidebarStack = divOpenStackBefore(fullHtml, '<div class="mp-sidebar"');
+  t.assert(sidebarStack && sidebarStack.length === 2,
+    '#mp-sidebar is a direct .mp-body child (open div depth 2, got '
+      + (sidebarStack ? sidebarStack.length : 'null') + ')');
+  // The map column must be fully balanced across its own slice (open tag → the
+  // sidebar's open tag). A net +1 there IS the unclosed-wrapper bug; the
+  // sibling check above is only meaningful together with this one.
+  var mapColSlice = fullHtml.slice(fullHtml.indexOf('<div class="mp-map-col">'),
+    fullHtml.indexOf('<div class="mp-sidebar"'));
+  t.assert(divOpenCount(mapColSlice).opens === divOpenCount(mapColSlice).closes,
+    '.mp-map-col opens and closes inside its own slice before #mp-sidebar opens (got '
+      + divOpenCount(mapColSlice).opens + ' open vs ' + divOpenCount(mapColSlice).closes + ' close)');
+  t.assert(divOpenCount(fullHtml).opens === divOpenCount(fullHtml).closes,
+    'full view HTML has balanced <div>/</div> — no wrapper swallows its sibling (got '
+      + divOpenCount(fullHtml).opens + ' open vs ' + divOpenCount(fullHtml).closes + ' close)');
   editWin.MapPanel.unmount();
 
   // ── 3c. insertWaypoint (Active Trip MAP panel — name-only stop placement) ──
@@ -618,9 +774,21 @@ async function runTests() {
   t.assert(/case 'download-map':\r?\n\s*_toggleDownloadMap\(\);/.test(dlSrc)
     && /bind: false/.test(dlSrc),
     'clicking Download map delegates to the shared toggle (delegated handler owns activation)');
-  t.assert(/_t\('panel\.map\.needWaypoints', 'Add at least 2 waypoints to download a map area'\)/.test(dlSrc)
+  // AUDIT FIX: this assertion used to PIN THE BUG. It required the download
+  // path to carry `panel.map.needWaypoints`, whose dict value is "…to calculate
+  // a route" — so tapping Download map with one waypoint told the user to
+  // calculate a route. The download action has its own key now.
+  t.assert(/_t\('panel\.map\.needWaypointsArea', 'Add at least 2 waypoints to download a map area'\)/.test(dlSrc)
     && /onMissingTarget: function \(\) \{/.test(dlSrc),
     'activating it with <2 waypoints explains what is missing');
+  // One key per ACTION. `panel.map.needWaypoints` (route calculation) was also
+  // serving the download-area and save-a-trip warnings, so all three gave the
+  // same advice; three distinct keys can no longer collapse back into one.
+  t.assert(/panel\.map\.needWaypointsArea/.test(dlSrc)
+    && /panel\.map\.needWaypointsForTrip/.test(dlSrc)
+    && !/'panel\.map\.needWaypoints', 'Add at least 2 waypoints to download a map area'/.test(dlSrc)
+    && !/'panel\.map\.needWaypoints', 'Add at least 2 waypoints to create a trip'/.test(dlSrc),
+    'download-area / save-trip warnings no longer reuse the route-calculation key');
   // F10: a download from the Map panel must record WHICH basemap it warmed, so
   // the Saved Routes badge check (which reads mapCacheTileId) agrees instead of
   // checking the 'osm' default and reporting a non-OSM download missing. Only
@@ -1266,11 +1434,27 @@ async function runTests() {
   t.assert(/function _hasCalculatedRoute\(\)/.test(mpSrc)
     && /Array\.isArray\(coords\)/.test(mpSrc)
     && /coords\.length >= 2/.test(mpSrc)
-    && /calcBtn\.hidden = hasRoute/.test(mpSrc)
-    && /clearBtn\.hidden = !hasRoute/.test(mpSrc),
-    'Calculate is shown only without valid calculated geometry, while Clear is shown only with it');
-  t.assert(/mp-clear-route-footer-btn/.test(mpSrc),
-    'Clear route button lives in the sidebar footer (mp-clear-route-footer-btn)');
+    && /calcBtn\.hidden = hasRoute/.test(mpSrc),
+    'Calculate is shown only without valid calculated geometry');
+  // Clear route moved off the footer and onto the calculated-route page
+  // (user request): it now sits next to the step list it removes, and the
+  // footer keeps only the Calculate CTA + the save/create pin.
+  t.assert(!/mp-clear-route-footer-btn/.test(mpSrc),
+    'the footer no longer carries a Clear route button');
+  t.assert(/id="mp-clear-route-btn"[^>]*>🗑 Clear route/.test(mpSrc),
+    'Clear route lives on the route-details page as its destructive CTA');
+  // The two route actions are MUTUALLY EXCLUSIVE (user request: Calculate only
+  // without a calculated route, Clear only with one). The footer hides
+  // Calculate as soon as real geometry exists, and Clear is reachable ONLY
+  // through the details page, whose link + page are both gated on
+  // _routeDetailsAvailable — a flag only a route with turn-by-turn steps sets,
+  // and which `_setRouteDependentVisible(false)` clears on a Clear or a fresh
+  // Calculate. So no state offers both, and none offers a Clear with nothing to
+  // clear.
+  t.assert(/if \(!show\) \{\s*_routeDetailsAvailable = false;\s*_routeDetailsOpen = false;/.test(mpSrc)
+    && /link\.hidden = !_routeDetailsAvailable/.test(mpSrc)
+    && /page\.hidden = !\(_routeDetailsOpen && _routeDetailsAvailable\)/.test(mpSrc),
+    'Clear is reachable only through the availability-gated details page (Calculate and Clear never coexist)');
   t.assert(!/mp-edit-stops-footer-btn/.test(mpSrc),
     'the redundant Edit route stops footer button is removed');
   // Header subtitle leads with a translated "Home base" chip (user request),
@@ -1344,6 +1528,42 @@ async function runTests() {
     'the narrow blocks only narrow the sidebar grid column');
   t.assert(!/mp-sidebar-toggle/.test(mapPanelCss),
     'no leftover toggle rules');
+
+  // ── Calculated-route page: narrow columns never scroll sideways ───────
+  // The step list is the page's own scroll region. `overflow-y: auto` ALONE
+  // computes overflow-x to `auto` as well, so the region grew a horizontal
+  // scrollbar as soon as a row's fixed parts exceeded a ~150px phone column —
+  // and the instruction, the one thing the page exists to show, collapsed to
+  // 0px wide while the row still overflowed (measured in Chromium: body
+  // 133→137px, each row 131→135px at a 375px viewport).
+  t.assert(/\.mp-route-page-body\s*\{[^}]*overflow-y:\s*auto;\s*overflow-x:\s*hidden;/.test(mapPanelCss),
+    'the step list scroll region declares BOTH axes (vertical only)');
+  t.assert(/\.mp-route-step\s*\{[^}]*min-width:\s*0/.test(mapPanelCss),
+    'a step row may shrink with its column instead of forcing it wider');
+  // The narrow layout keys on the COLUMN, not the viewport: the same row has to
+  // fit a 306px desktop rail column and a ~150px phone one.
+  t.assert(/\.mp-route-page\s*\{[^}]*container-type:\s*inline-size;\s*container-name:\s*mp-route-page;/.test(mapPanelCss),
+    'the page is the query container for its own rows (column width, not viewport)');
+  t.assert(/@container mp-route-page \(max-width: 272px\) \{/.test(mapPanelCss)
+    && !/@media[^{]*\{[\s\S]{0,400}?\.mp-route-step-instr\s*\{[^}]*white-space:\s*normal/.test(mapPanelCss),
+    'the narrow step-row layout is a container query, not a viewport media query');
+  const narrowBlock = (/@container mp-route-page \(max-width: 272px\) \{([\s\S]*?)\n\}/.exec(mapPanelCss) || [])[1] || '';
+  t.assert(/grid-template-areas:[\s\S]{0,80}?"num icon \. dist"[\s\S]{0,80}?"instr instr instr forecast"/.test(narrowBlock),
+    'narrow rows are a two-row grid: identity line, then the instruction line');
+  for (const [area, owner] of [['num', 'mp-route-step-num'], ['icon', 'mp-route-step-icon'], ['dist', 'mp-route-step-dist'], ['instr', 'mp-route-step-instr'], ['forecast', 'mp-step-forecast']]) {
+    t.assert(new RegExp('\\.' + owner + '\\s*\\{[^}]*grid-area:\\s*' + area).test(narrowBlock),
+      'the ' + owner + ' sits in its own grid area (' + area + ')');
+  }
+  // The instruction WRAPS on a phone instead of ellipsizing: it is the content.
+  t.assert(/\.mp-route-step-instr\s*\{[^}]*white-space:\s*normal;[^}]*overflow-wrap:\s*anywhere/.test(narrowBlock),
+    'the narrow instruction wraps (readable) instead of collapsing/ellipsizing');
+  // The head's own overflow (161px of title in a 133px column) is what pushed
+  // the SIDEBAR's scroll region sideways too; it ellipsizes, then reflows.
+  t.assert(/\.mp-route-page-title > span\s*\{[^}]*min-width:\s*0;[^}]*text-overflow:\s*ellipsis/.test(mapPanelCss),
+    'the page title label/chip ellipsize instead of widening the head');
+  t.assert(/\.mp-route-page-head\s*\{[^}]*flex-wrap:\s*wrap/.test(narrowBlock)
+    && /\.mp-route-page-title\s*\{[^}]*flex:\s*1 1 100%/.test(narrowBlock),
+    'narrow heads give the title its own line so nothing is truncated');
 
   // ── 12b. Full-view header relocation into the rail-sheet-head ─────────
   // User request: when the full map renders inside an inspector rail sheet,
@@ -1513,12 +1733,29 @@ async function runTests() {
   t.assert(/id="mp-elevation-empty"/.test(mpTypeSrc)
     && /mp-elevation-empty"/.test(mpTypeSrc),
     'empty-state exists in the Details elevation-chart markup');
-  t.assert(/panel\.map\.details/.test(mpTypeSrc)
-    && /panel\.map\.details/.test(i18nDict),
-    'the Details heading uses the panel.map.details i18n key');
+  // The heading names BOTH things the strip discloses (user request: the
+  // chevron sat against the title on the left and the copy said just "Details").
+  t.assert(/<h4 data-i18n="panel\.map\.detailsAndElevation">Details and Elevation<\/h4>/.test(mpTypeSrc)
+    && /'panel\.map\.detailsAndElevation': 'Details and Elevation'/.test(i18nDict)
+    && /'panel\.map\.detailsAndElevation': 'Detalles y elevación'/.test(i18nDict),
+    'the heading reads "Details and Elevation" (i18n key in EN + ES)');
   t.assert(/panel\.map\.elevationEmpty/.test(mpTypeSrc)
     && /panel\.map\.elevationEmpty/.test(i18nDict),
     'empty-state copy uses a dedicated i18n key');
+  // One key per action (audit fix): the download-area and save-a-trip warnings
+  // had been borrowing the route-calculation key, so both gave route advice.
+  t.assert(/'panel\.map\.needWaypointsArea': 'Add at least 2 waypoints to download a map area'/.test(i18nDict)
+    && /'panel\.map\.needWaypointsArea': 'Añade al menos 2 waypoints para descargar una zona del mapa'/.test(i18nDict)
+    && /'panel\.map\.needWaypointsForTrip': 'Add at least 2 waypoints to create a trip'/.test(i18nDict)
+    && /'panel\.map\.needWaypointsForTrip': 'Añade al menos 2 waypoints para crear un viaje'/.test(i18nDict),
+    'the new per-action warnings are translated in EN + ES');
+  // Dict hygiene: the ES block had two entries packed onto ONE line (the only
+  // such line in the file), which a line-oriented key extractor silently
+  // under-counts — i.e. an es/en parity check could not see the second key.
+  // (`[ \t]` + `[^'\n]` rather than `\s`/`.` so the match cannot span lines and
+  // report a false positive on two ordinary neighbouring entries.)
+  t.assert(!/'[^'\n]+':[ \t]*'[^'\n]*',[ \t]+'[^'\n]+':/.test(i18nDict),
+    'no dict line carries two key/value entries (one entry per line)');
   t.assert(!/Q 40 30/.test(mpTypeSrc) && !/0km/.test(mpTypeSrc),
     'no fabricated placeholder profile line remains in the markup (real plot only)');
   // Auto-fetch per-waypoint elevation (user request): freshly dropped
@@ -1560,8 +1797,57 @@ async function runTests() {
     && !/color: transparent; font-size: 0/.test(elevCssSrc)
     && /\.mp-details:not\(\.collapsed\) \.mp-details-collapse-btn \{[^}]*rotate\(180deg\)/.test(elevCssSrc),
     'collapse chevron is visible (no transparent grip) and rotates to up when expanded');
-  t.assert(/wp\.pointType = key/.test(mpTypeSrc) && /wp\.customPointType = val/.test(mpTypeSrc),
-    'picker writes pointType / customPointType onto the waypoint (rides through saveRoute)');
+  // Chevron on the RIGHT (user request: the canonical label-left / control-right
+  // row). It is a SIBLING of the label wrapper — inside it, the leading edge of
+  // the header would win and the chevron would sit against the title again.
+  var detailsHeaderSlice = divSlice(
+    fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8'), 'mp-details-header') || '';
+  // The label wrapper carries no id (its class is the hook), so it is read by
+  // class here; the chevron must come AFTER its closing tag, as a sibling.
+  var labelInner = (detailsHeaderSlice.match(/class="mp-details-header-label">([\s\S]*?)<\/div>/) || [])[1] || '';
+  var labelEnd = detailsHeaderSlice.indexOf('</div>', detailsHeaderSlice.indexOf('mp-details-header-label'));
+  var chevronAt = detailsHeaderSlice.indexOf('mp-details-collapse-btn');
+  t.assert(labelInner.length > 0 && labelInner.indexOf('<button') === -1
+    && chevronAt > labelEnd && detailsHeaderSlice.indexOf('</button>') > chevronAt,
+    'the collapse chevron is a sibling AFTER the label (trailing edge, not squeezed against the title)');
+  t.assert(/\.mp-details-header-label \{[^}]*min-width: 0/.test(elevCssSrc)
+    && /@media \(max-width: 560px\) \{[\s\S]*?\.mp-details-header h4 \{ white-space: normal/.test(elevCssSrc),
+    'a narrow column wraps the longer heading instead of pushing the chevron out');
+  // …and that wrap rule must come AFTER the base nowrap rule. Same specificity,
+  // @media adds none — placed earlier it silently lost and the base won, which
+  // is exactly what shipped first: measured in Chromium at 320px with the rule
+  // misplaced, the heading stayed 151px inside a 90px label box and its text
+  // ran 27.9px UNDER the chevron instead of wrapping.
+  var h4BaseAt = elevCssSrc.search(/\.mp-details-header h4 \{[^}]*white-space: nowrap/);
+  var h4WrapAt = elevCssSrc.search(/\.mp-details-header h4 \{ white-space: normal/);
+  t.assert(h4BaseAt !== -1 && h4WrapAt > h4BaseAt,
+    'the narrow-column wrap rule is declared AFTER the base h4 rule (otherwise the base nowrap wins)');
+  // The heading is the flexible side of the bar: the disclosure control keeps
+  // its canonical 28px box at every width. Measured at 320px without this:
+  // both items shrank and the chevron landed at 24.5x28.
+  t.assert(/\.mp-details-collapse-btn \{[^}]*flex: 0 0 auto/.test(elevCssSrc),
+    'the collapse chevron never shrinks below its 28px box (heading absorbs the squeeze)');
+  // The sidebar CTA's shine sweep is `position: absolute; inset: 0` and starts
+  // at translateX(-100%). Without a containing block of its own it resolved
+  // against #mp-sidebar, so it painted AND hit-tested a sidebar-wide band
+  // immediately to the button's left — right where the Details chevron sits.
+  // Measured in Chromium at 1000px: elementFromPoint on the chevron returned
+  // #mp-create-trip-btn, so tapping the chevron saved the route instead of
+  // toggling the panel (and a real mouse click did nothing). position:relative
+  // sizes the pseudo to the button; overflow:hidden clips it to it.
+  var primaryRule = ((elevCssSrc.match(/^\.mp-btn-primary \{([^}]*)\}/m) || [])[1] || '')
+    .replace(/\/\*[\s\S]*?\*\//g, ''); // declarations only — the comment above names both
+  t.assert(/(^|\s)position: relative;/.test(primaryRule) && /(^|\s)overflow: hidden;/.test(primaryRule),
+    'the primary CTA confines its shine pseudo to its own box (no invisible hit-stealing overlay over the map column)');
+  // The picker itself no longer knows where the type is stored: it applies a
+  // PATCH through a target adapter (a route stop is addressed by list index, a
+  // global POI by store id). The waypoint adapter is what writes wp.* — and the
+  // waypoint object is what rides through saveRoute.
+  t.assert(/function _waypointTypeTarget\(idx\)[\s\S]{0,300}?wp\.pointType = patch\.pointType[\s\S]{0,200}?wp\.customPointType = patch\.customPointType/.test(mpTypeSrc),
+    'the waypoint target writes pointType / customPointType onto the waypoint (rides through saveRoute)');
+  t.assert(/apply\(\{ pointType: key, customPointType: null \}/.test(mpTypeSrc)
+    && /apply\(\{ customPointType: val, pointType: null \}/.test(mpTypeSrc),
+    'the icon grid and the custom input both patch through the one write path');
   t.assert(/'panel\.map\.pointTypeLandmark': 'Landmark'/.test(i18nDict)
     && /'panel\.map\.pointTypeLandmark': 'Monumento'/.test(i18nDict)
     && /'panel\.map\.setType': 'Set type'/.test(i18nDict)
@@ -1622,7 +1908,7 @@ async function runTests() {
     'marker render now draws EVERY waypoint (no hidden-type skip); type markers still use _pointTypeInfo');
   t.assert(/marker\._mpWpIdx = wpOrigIdx/.test(mpTypeSrc),
     'markers keep their ORIGINAL waypoints index so right-click delete/edit still hits the right waypoint');
-  t.assert(/wpOrigIdx = w;\s*var color/.test(mpTypeSrc)
+  t.assert(/wpOrigIdx = w;[\s\S]{0,400}?var color = COLORS\[wp\.type\]/.test(mpTypeSrc)
     && !/visibleIdx/.test(mpTypeSrc),
     'marker index derives directly from the loop position — no stale visibleIdx reference (a leftover that threw in _renderWaypointMarkers and broke the preview-stats refresh chain)');
   // 12b (above) keeps the waypoint TYPE TAGGING feature; only the filter UI
@@ -1639,11 +1925,16 @@ async function runTests() {
     'waypoint type tagging (icon picker + Edit type) is intact after removing the filter');
   // The two sections are decided by ONE rule (audit W1): a typed waypoint is a
   // POI and is excluded from the ORS coordinate list, an untyped mid-route
-  // waypoint still routes (backward compat), and origin/destination always do.
-  t.assert(/function _isRoutingWaypoint\(wp, idx, total\)/.test(mpTypeSrc)
+  // waypoint still routes (backward compat) — and POSITION decides nothing, so
+  // a POI at either end is a side note rather than an endpoint.
+  t.assert(/function _isRoutingWaypoint\(wp\) \{\s*return _ruIsRoutingWaypoint\(wp\);/.test(mpTypeSrc)
+    && !/idx === 0 \|\| idx === total - 1/.test(mpTypeSrc)
     && /var ROUTING_WAYPOINT_SOFT_CAP = 15/.test(mpTypeSrc)
     && /var ROUTING_WAYPOINT_HARD_CAP = 20/.test(mpTypeSrc),
     'the routing/POI discriminator + its soft/hard caps are the sidebar sections\' one rule');
+  // …and the rule is the shared one, not a panel-local copy.
+  t.assert(/import \{[\s\S]{0,200}?isRoutingWaypoint as _ruIsRoutingWaypoint,[\s\S]{0,200}?assignRouteRoles as _ruAssignRouteRoles,[\s\S]{0,120}?from '\/js\/route-ui-helpers\.mjs'/.test(mpTypeSrc),
+    'the panel imports the shared membership + role rule instead of re-deriving it');
   // Clicking an EXISTING marker selects it in the sidebar for editing instead
   // of dropping a new draft waypoint: the marker click must stopPropagation
   // (so the map's setPendingWaypoint handler doesn't fire), highlight the
@@ -1673,7 +1964,7 @@ async function runTests() {
   t.assert(/editTypeBtn\.style\.display = 'none';/.test(mapViewSrc)
     && /eTypeBtn\.style\.display = 'none';/.test(mapViewSrc),
     'bare-map right-click + Escape HIDE the Edit type item');
-  t.assert(/editWaypointType: function \(idx\)[\s\S]*?_wpShowTypeSubmenu\(popover, wp, idx\)/.test(mpTypeSrc),
+  t.assert(/editWaypointType: function \(idx\)[\s\S]*?_wpShowTypeSubmenu\(popover, _waypointTypeTarget\(idx\)\)/.test(mpTypeSrc),
     'MapPanel.editWaypointType opens the sidebar waypoint\u2019s point-type picker');
 
   // Unified route import (user request): one "Import route" entry replaces the
@@ -1725,6 +2016,9 @@ async function runTests() {
   // stale true guard → blank map.
   console.log('\n13. Mount resets the map-boot guard (no blank map on edit drill-in)');
   var mpBootSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  // The shared-map ownership registry — the POI marker group has to be declared
+  // here or scripts/audit-map-overlay-ownership.mjs (a blocking gate) fails.
+  var overlaySrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlay-ownership.mjs'), 'utf8');
   t.assert(/function mount\(slotEl, props\) \{[\s\S]*?_mapInitialized = false;[\s\S]*?clearTimeout\(_initTimer\);/.test(mpBootSrc),
     'mount() resets _mapInitialized + the init timer before rendering');
   // Blank-map prevention on the edit/create drill-in (user request: sometimes
@@ -2071,6 +2365,69 @@ async function runTests() {
     && /'panel\.map\.wpTooltipCoords': 'Coordenadas'/.test(i18nDict),
     'tooltip caption keys exist in EN + ES');
 
+  // ── Waypoint label card (user request: icons + separation + a menu button) ──
+  // The card itself is the shared builder's business (its own suite pins the
+  // markup); this panel supplies the icons, the width comes from the shared CSS,
+  // and the footer button must reach the SAME context menu the right-click does.
+  t.assert(/nameIcon: markerIcon,/.test(mpBootSrc)
+    && /typeIcon: ptInfo \? ptInfo\.icon : null,/.test(mpBootSrc),
+    'the card gets the marker glyph + the point type icon from this panel');
+  t.assert(/menu: !_readOnlyMode,/.test(mpBootSrc),
+    'only an editable mount asks for the context-menu button (a viewer has no menu)');
+  // ONE definition of the menu: the marker right-click and the card's button
+  // must never offer different actions.
+  t.assert(/function _openWaypointCtxPopover\(w, latlng\) \{/.test(mpBootSrc)
+    && /_openWaypointCtxPopover\(this\._mpWpIdx, e\.latlng\);/.test(mpBootSrc)
+    && /_openWaypointCtxPopover\(idx, null\);/.test(mpBootSrc),
+    'one opener is shared by the marker right-click and the card\'s menu button');
+  // The button is wired wherever the tooltip opens (Leaflet builds the DOM
+  // lazily) and must NOT capture the loop's waypoint index.
+  t.assert(/marker\.on\('tooltipopen', function \(\) \{ _wireWaypointTipMenu\(this, this\._mpWpIdx\); \}\);/.test(mpBootSrc),
+    'the card button is wired on tooltipopen and reads its index off the marker');
+  t.assert(/btn\.addEventListener\('click', function \(ev\) \{/.test(mpBootSrc)
+    && /ev\.stopPropagation\(\)/.test(mpBootSrc),
+    'the card click is stopped before it reaches the map (no draft waypoint under the menu)');
+  t.assert(!/if \(_readOnlyMode \|\| _panelState\.view === 'condensed'\) return;[\s\S]{0,400}popover\.classList\.remove\('hidden'\)/.test(
+    mpBootSrc.replace(/function _openWaypointCtxPopover[\s\S]*?\n  \}/, '')),
+    'the menu body lives in the shared opener, not duplicated in the marker handler');
+  // The card is interactive, so it must survive the pointer travelling onto the
+  // button. Measured in Chromium: with Leaflet's own mouseout→close the button
+  // was gone before the cursor arrived, so the hover rule is replaced and the
+  // card is PINNED by the marker tap/click (verified end to end in a browser:
+  // the card stayed 224px wide after the click and the button was hit-testable).
+  t.assert(/marker\.off\('mouseout'\);/.test(mpBootSrc)
+    && /marker\.on\('mouseout', function \(\) \{[\s\S]{0,120}if \(this\._mpTipPinned\) return;/.test(mpBootSrc),
+    'the hover close is replaced by a rule that respects the pinned card');
+  t.assert(/this\._mpTipPinned = true;[\s\S]{0,40}_openWaypointMarkerTooltip\(clickIdx\);/.test(mpBootSrc),
+    'a marker tap pins its card (and closes the others)');
+  t.assert(/marker\.on\('tooltipclose', function \(\) \{ this\._mpTipPinned = false; \}\);/.test(mpBootSrc),
+    'any close unpins the card (no sticky flag left behind)');
+  t.assert(/function _closeWaypointCards\(except\) \{/.test(mpBootSrc)
+    && /mi\._mpWpCardDismissWired !== true/.test(mpBootSrc)
+    && /mi\.on\('click', function \(\) \{ _closeWaypointCards\(null\); \}\);/.test(mpBootSrc),
+    'a click elsewhere dismisses a pinned card (touch fires no mouseout)');
+  t.assert(/else if \(typeof layer\.closeTooltip === 'function'\) \{[\s\S]{0,60}layer\._mpTipPinned = false;/.test(mpBootSrc),
+    'only the card just opened stays pinned (one card at a time)');
+  t.assert(/'panel\.map\.wpTooltipMenu': 'More options'/.test(i18nDict)
+    && /'panel\.map\.wpTooltipMenu': 'Más opciones'/.test(i18nDict),
+    'the card button label exists in EN + ES (accents included)');
+  // Shared card styling: a real reading width (the 9px nowrap line was the
+  // original complaint), icon + caption + value rows, and a 44px footer button.
+  t.assert(/\.mp-wp-map-label \{[\s\S]*?min-width: 224px !important; max-width: 320px !important;/.test(mpCss)
+    && /\.mp-wp-map-label \{[\s\S]*?font-family: 'Inter'/.test(mpCss),
+    'the label is widened to a card (and drops the map default font family)');
+  t.assert(/\.mp-wp-tip-row \{[\s\S]*?grid-template-columns: 16px 1fr auto;/.test(mpCss)
+    && /\.mp-wp-tip-row \{[\s\S]*?border-top: 1px solid rgba\(255,255,255,0\.07\);/.test(mpCss)
+    && /\.mp-wp-tip-delta\.is-up \{/.test(mpCss)
+    && /\.mp-wp-tip-delta\.is-down \{/.test(mpCss),
+    'each metric is its own hairline-separated row with a climb/descent delta');
+  t.assert(/\.mp-wp-tip-menu \{[\s\S]*?pointer-events: auto;/.test(mpCss)
+    && /\.mp-wp-tip-menu \{[\s\S]*?min-height: 44px;/.test(mpCss),
+    'the one interactive element opts back into pointer events at the 44px target');
+  var labelRuleBlock = (mpCss.match(/\.mp-wp-map-label \{[\s\S]*?\n\}/) || [''])[0];
+  t.assert(labelRuleBlock.length > 0 && labelRuleBlock.indexOf('pointer-events') === -1,
+    'the card itself stays pointer-events:none so it can never block a map drag');
+
   // ── Download-map progress (user report: it looked frozen) ──────────
   // The menu closes on click, so there is no inline progress chip — the long
   // cache-verification tail is announced once by the SHARED controller (its
@@ -2088,20 +2445,23 @@ async function runTests() {
   // come back with a real elevation, that only the missing ones are asked for,
   // and that a provider which cannot resolve a point settles instead of
   // looping (and is asked again after a remount).
-  console.log('\n16b. Incremental waypoint elevation auto-fetch');
-
-  function createElevSlotEl() {
+  console.log('\n16b. Incremental waypoint elevation auto-fetch');  function createElevSlotEl() {
     var els = {};
     function makeStub() {
       return {
         innerHTML: '', textContent: '', style: {}, hidden: false, scrollIntoView: function () {},
-        classList: { add: function () {}, remove: function () {}, contains: function () { return false; }, toggle: function () {} },
+        offsetHeight: 0, offsetWidth: 0, firstChild: null, parentNode: null,
+        // Enough of an element box for the waypoint popover's placement math.
+        getBoundingClientRect: function () { return { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 }; },
+        classList: { add: function () {}, remove: function () {}, contains: function () { return false; }, toggle: function () {}},
         setAttribute: function () {}, getAttribute: function () { return null; }, removeAttribute: function () {},
-        addEventListener: function () {}, removeEventListener: function () {}, appendChild: function () {},
+        addEventListener: function () {}, removeEventListener: function () {}, appendChild: function () {}, removeChild: function () {},
+        remove: function () {},
         querySelector: function () { return null; }, querySelectorAll: function () { return []; },
       };
     }
     var slot = makeStub();
+    slot._makeStub = makeStub;
     slot.isConnected = true;
     slot.closest = function (sel) {
       return sel === '.rail-sheet-wrapper'
@@ -2225,14 +2585,88 @@ async function runTests() {
   t.equal(String(v2Slot._els['#mp-route-stops-count'].textContent), '5',
     'the neutral 📍 Location type puts the stop back on the route (the toggle works both ways)');
   t.equal(String(v2Slot._els['#mp-pois-count'].textContent), '0', 'no POIs remain');
-  // A tagged endpoint still routes — origin/destination are structural.
-  v2Win.MapPanel.getWaypoints()[0].pointType = 'camp';
+  // ── Endpoints are EXPLICIT, never positional (user request) ────────────
+  // Tagging a stop at either END used to keep it on the route, because
+  // membership was `idx === 0 || idx === total - 1`: the array position of a POI
+  // decided the route's start/finish, and the POI was sent to the router as
+  // such. The tag now decides, and the roles are derived from what is left.
+  //
+  // Driven through the REAL picker (menu → option click → the one write path)
+  // rather than poking `wp.pointType`, so the role re-derivation it performs is
+  // actually the code under test.
+  function makeTypeOption(key) {
+    var listeners = {};
+    return {
+      getAttribute: function (k) { return k === 'data-point-type-key' ? key : null; },
+      addEventListener: function (t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+      fire: function (t) { (listeners[t] || []).forEach(function (fn) { fn({ preventDefault: function () {}, stopPropagation: function () {} }); }); },
+    };
+  }
+  /**
+   * Pick a point type for a route stop through the REAL menu → picker → write
+   * path: `editWaypointType` reads the row's wrap/popover/button, and the
+   * picker's option grid is handed to the panel. Everything the panel touches
+   * is a stub, but the decision path (and the role re-derivation inside the
+   * write path) is the shipping one.
+   */
+  function pickType(win, slot, idx, key) {
+    var wrap = slot.querySelector('.mp-wp-ctx-wrap[data-wp-idx="' + idx + '"]');
+    var pop = slot._makeStub ? slot._makeStub() : {};
+    var btn = slot._makeStub ? slot._makeStub() : {};
+    wrap.querySelector = function (sel) { return sel === '.mp-wp-ctx-popover' ? pop : btn; };
+    var opt = makeTypeOption(key);
+    win.__pickerEls = { '.mp-wp-type-opt': [opt] };
+    var opened = win.MapPanel.editWaypointType(idx);
+    opt.fire('click');
+    return opened;
+  }
+  t.equal(pickType(v2Win, v2Slot, 0, 'camp'), true,
+    'the map menu opens the point-type picker on the origin row');
+  var taggedWps = v2Win.MapPanel.getWaypoints();
+  t.equal(taggedWps[0].pointType, 'camp', 'the picker tagged the row');
+  t.equal(taggedWps[0].type, 'waypt', 'a tagged origin holds no endpoint role');
+  t.equal(taggedWps[1].type, 'origin', 'the next stop takes the origin role');
+  t.equal(taggedWps[taggedWps.length - 1].type, 'dest', 'and the destination is untouched by a leading POI');
+  t.equal(String(v2Slot._els['#mp-route-stops-count'].textContent), '4',
+    'the tagged origin is out of the route (4 of 5 points route)');
+  t.equal(String(v2Slot._els['#mp-pois-count'].textContent), '1',
+    'and it is listed under POIs, not silently dropped');
+
+  // The mirror case: a POI at the END is not the destination — the real
+  // destination moves back to the last stop that is still on the route.
   v2Win.MapPanel.addWaypoint(40.50, -3.50, 'F');
-  t.equal(String(v2Slot._els['#mp-route-stops-count'].textContent), '6',
-    'the origin keeps routing even when tagged (endpoints are structural)');
-  t.equal(String(v2Slot._els['#mp-pois-count'].textContent), '0', 'a tagged origin is not moved into the POIs section');
-  // The ORS request maps only the routing waypoints — the split IS the filter.
-  t.assert(/var coords = \[\];[\s\S]{0,400}?if \(_isRoutingWaypoint\(wps\[i\], i, wps\.length\)\) \{[\s\S]{0,200}?coords\.push\(\[wps\[i\]\.lon, wps\[i\]\.lat\]\)/.test(mpBootSrc),
+  var tail = v2Win.MapPanel.getWaypoints();
+  t.equal(tail[tail.length - 1].type, 'dest', 'the newest stop is the destination');
+  pickType(v2Win, v2Slot, tail.length - 1, 'water');
+  tail = v2Win.MapPanel.getWaypoints();
+  t.equal(tail[tail.length - 1].type, 'waypt', 'a tagged last stop is NOT the destination');
+  t.equal(tail[tail.length - 2].type, 'dest', 'the destination is the previous stop');
+  t.equal(String(v2Slot._els['#mp-route-stops-count'].textContent), '4',
+    'the trailing POI is out of the route too (4 of 6 points route)');
+
+  // Clearing the tag — the same picker's None option — puts it back on the
+  // route and hands it the role its position earns (the toggle works both ways).
+  pickType(v2Win, v2Slot, 0, '');
+  var restored = v2Win.MapPanel.getWaypoints();
+  t.equal(restored[0].type, 'origin', 'the un-tagged stop takes the origin role back');
+  t.equal(restored[0].pointType, undefined, 'and carries no point type');
+  t.equal(String(v2Slot._els['#mp-pois-count'].textContent), '1',
+    'only the still-tagged trailing stop is a POI');
+
+  // A POI inserted AT THE FRONT does not become the origin either, and the
+  // routing order is not disturbed by it.
+  var beforeInsert = v2Win.MapPanel.getWaypoints().map(function (w) { return w.name; });
+  v2Win.MapPanel.insertWaypoint(0, 39.90, -3.90, 'Base camp');
+  var inserted = v2Win.MapPanel.getWaypoints();
+  t.equal(inserted[0].type, 'origin', 'inserting before the origin keeps the origin where it was');
+  t.equal(inserted[1].type, 'waypt', 'the new middle stop is a plain stop');
+  t.equal(inserted.map(function (w) { return w.name; }).slice(1).join('|'), beforeInsert.join('|'),
+    'the route order is otherwise unchanged');
+
+  // The ORS request maps only the routing waypoints — the split IS the filter,
+  // and the membership test takes no position arguments any more.
+  t.assert(/var coords = \[\];[\s\S]{0,400}?if \(_isRoutingWaypoint\(wps\[i\]\)\) \{[\s\S]{0,200}?coords\.push\(\[wps\[i\]\.lon, wps\[i\]\.lat\]\)/.test(mpBootSrc)
+    && !/_isRoutingWaypoint\([^)]*,[^)]*\)/.test(mpBootSrc),
     'the route request skips POI waypoints (a marker never consumes a coordinate slot)');
   await new Promise(function (r) { setTimeout(r, 20); });
   v2Win.MapPanel.unmount();
@@ -2299,7 +2733,7 @@ async function runTests() {
     'every ORS step row carries a 🌤️ forecast button wired to OpenWeather');
   t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true"/.test(mpBootSrc)
     && /_poisVisible = isNowOn;/.test(mpBootSrc)
-    && /if \(!_poisVisible && !_isRoutingWaypoint\(wp, w, visible\.length\)\) continue;/.test(mpBootSrc),
+    && /if \(!_poisVisible && !_isRoutingWaypoint\(wp\)\) continue;/.test(mpBootSrc),
     'the POIs Show/Hide chip hides exactly the non-routing markers');
 
   // Action-button icons are inline SVG, never emoji (user report: the delete
@@ -2350,10 +2784,15 @@ async function runTests() {
     mpBootSrc.indexOf('var stopCls =') + 3200);
   t.assert(rowSrc.indexOf('class="mp-stop-actions"') > rowSrc.indexOf('class="mp-stop-body"'),
     'the stop row is ordered icon → body → actions (the chip used to sit between them)');
-  // Icons on the section headers, as the mockup draws them (📍 / 🏕️).
-  t.assert(/mp-section-title"><span aria-hidden="true">📍<\/span>/.test(mpBootSrc)
-    && /mp-section-title"><span aria-hidden="true">🏕️<\/span>/.test(mpBootSrc),
-    'both collapsible section headers carry their mockup icon');
+  // Icons on the sidebar tabs, as the mockup draws them (📍 / 🏕️). The tabs
+  // are generated from one helper, so the icon + label key are pinned at its
+  // call sites (a literal `id="mp-tab-stops"` is built from the key).
+  // SHORT labels ("Stops" / "POIs"): the full names truncate to nothing in a
+  // half-width tab, so the tab has its own keys — 'panel.map.pois' must keep
+  // saying "Points of interest", it is the GPX export's folder name.
+  t.assert(/\+ _sidebarTabHtml\('stops', '📍', 'panel\.map\.tabStops', 'Stops'/.test(mpBootSrc)
+    && /\+ _sidebarTabHtml\('pois', '🏕️', 'panel\.map\.tabPois', 'POIs'/.test(mpBootSrc),
+    'both sidebar tabs carry their mockup icon and their short i18n label key');
   // The action icons are sized by the stylesheet now that they are SVG — a
   // font-size (what sized the emoji) has no effect on them.
   t.assert(/\.mp-icon-btn svg \{[^}]*width: 14px/.test(stopCss)
@@ -2364,8 +2803,13 @@ async function runTests() {
   // Canonical buttons: the panel's own icon-button class is a hook now and must
   // not re-declare the primitive's box, or it drifts back off-canon (it shipped
   // a private 26x26 box, and the clear/chevron controls 18px and 8x10px).
-  t.assert((mpBootSrc.match(/class="panel-icon-btn-sm mp-(icon|clear-route|details-collapse)-btn/g) || []).length >= 7,
-    'row/POI actions and the ✕ / chevron controls ride the canonical panel-icon-btn-sm');
+  // The ✕ clear-route control retired with the footer button — Clear is now a
+  // .ul-cta (danger) on the route-details page, leaving ⬇ weather / ✎ edit /
+  // 🗑 delete on the rows and the chevron on the Details strip.
+  t.assert((mpBootSrc.match(/class="panel-icon-btn-sm mp-(icon|details-collapse)-btn/g) || []).length >= 6,
+    'row/POI actions and the Details chevron ride the canonical panel-icon-btn-sm');
+  t.assert(mpSrc.indexOf('mp-clear-route-btn" aria-label') === -1,
+    'no ✕ clear-route icon button remains (its action is the page CTA)');
   const iconBtnRule = (stopCss.match(/\.mp-icon-btn \{[^}]*\}/) || [''])[0];
   t.assert(iconBtnRule && !/width:|height:|border:|background:/.test(iconBtnRule),
     'the panel icon-button class declares no box of its own (the primitive owns it)');
@@ -2408,7 +2852,7 @@ async function runTests() {
     mpBootSrc.indexOf('mp-sidebar-footer') + 2200);
   t.assert((footerSrc.match(/ul-cta(?:--primary|--danger|--success|--sm)?\s+mp-/g) || []).length >= 2,
     'every remaining footer CTA rides the canonical .ul-cta system');
-  t.assert(/ul-cta ul-cta--danger mp-cta-primary"/.test(footerSrc)
+  t.assert(/ul-cta ul-cta--danger"/.test(mpBootSrc)
     && !/style="background: linear-gradient/.test(mpBootSrc),
     'the destructive CTA uses the canonical danger modifier, not an inline gradient');
   t.assert(/\.ul-cta--danger \{/.test(fs.readFileSync(
@@ -2429,6 +2873,768 @@ async function runTests() {
   // fixed `height`, so a taller canonical CTA is never clipped.
   t.assert(/\.mp-sidebar-footer \.mp-cta-primary,[\s\S]{0,80}?width: 100%; min-height: 44px/.test(stopCss),
     'the footer CTAs are full width at the 44px touch target');
+
+  // ── 19. Sidebar tabs (route stops ⇄ POIs) ────────────────────────────
+  // User request: the sidebar's two lists are tabs, with the POI list behind
+  // the second one instead of stacked under the stop list. Driven against the
+  // real panel with a listener-capturing slot stub, because the contract is
+  // interactive (click / arrow keys / a re-render keeping the tab).
+  console.log('\n19. Sidebar tabs — route stops ⇄ POIs');
+
+  function createTabSlotEl() {
+    var els = {};
+    function makeStub() {
+      var classes = {};
+      var attrs = {};
+      var listeners = {};
+      var el = {
+        innerHTML: '', textContent: '', style: {}, hidden: false, disabled: false,
+        _focused: false,
+        scrollIntoView: function () {},
+        focus: function () { el._focused = true; },
+        classList: {
+          add: function (c) { classes[c] = true; },
+          remove: function (c) { delete classes[c]; },
+          contains: function (c) { return !!classes[c]; },
+          toggle: function (c) {
+            if (classes[c]) { delete classes[c]; return false; }
+            classes[c] = true; return true;
+          },
+        },
+        _classes: classes,
+        _attrs: attrs,
+        setAttribute: function (k, v) { attrs[k] = String(v); },
+        getAttribute: function (k) { return attrs[k] === undefined ? null : attrs[k]; },
+        removeAttribute: function (k) { delete attrs[k]; },
+        addEventListener: function (t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+        removeEventListener: function () {},
+        fire: function (t, ev) {
+          var l = listeners[t] || [];
+          // `this` is the element, exactly as the DOM invokes a listener — the
+          // panel's row handlers read their target off `this` (data-poi-id).
+          for (var i = 0; i < l.length; i++) l[i].call(el, ev || { preventDefault: function () {} });
+        },
+        appendChild: function () {},
+        querySelector: function () { return null; },
+        querySelectorAll: function () { return []; },
+      };
+      return el;
+    }
+    var slot = makeStub();
+    slot.isConnected = true;
+    slot.closest = function (sel) {
+      return sel === '.rail-sheet-wrapper'
+        ? { classList: { contains: function (n) { return n === 'fullscreen'; } } }
+        : null;
+    };
+    /**
+     * One stub per RENDERED POI row matching `sel`, carrying the row's data-*
+     * attributes and classes so _renderWaypointList's row handlers can actually
+     * be driven (delete / rename are the destructive paths of the global POI
+     * library, so they need real coverage rather than a source regex). Only the
+     * POI selectors below are parsed; anything else keeps returning [] exactly
+     * as before, so no existing assertion changes meaning.
+     */
+    function poiRowsFromHtml(html, sel) {
+      if (!/mp-poi/.test(sel)) return [];
+      var out = [];
+      var tagRe = /<(?:div|button)\b[^>]*class="([^"]*)"[^>]*>/g;
+      var m;
+      while ((m = tagRe.exec(html))) {
+        var tag = m[0];
+        var el = makeStub();
+        m[1].split(/\s+/).forEach(function (c) { if (c) el.classList.add(c); });
+        var attrRe = /data-([\w-]+)="([^"]*)"/g;
+        var a;
+        while ((a = attrRe.exec(tag))) el.setAttribute('data-' + a[1], a[2]);
+        if (poiRowMatches(el, sel)) out.push(el);
+      }
+      return out;
+    }
+    function poiRowMatches(el, sel) {
+      var has = function (c) { return el.classList.contains(c); };
+      var attr = function (n) { return el.getAttribute(n) !== null; };
+      if (sel === '.mp-poi.is-global[data-poi-id]') return has('mp-poi') && has('is-global') && attr('data-poi-id');
+      if (sel === '.mp-poi-rename-btn') return has('mp-poi-rename-btn');
+      if (sel === '.mp-poi-delete-btn') return has('mp-poi-delete-btn');
+      if (sel === '.mp-poi-name[data-poi-id]') return has('mp-poi-name') && attr('data-poi-id');
+      if (sel === '.mp-poi:not(.is-global)') return has('mp-poi') && !has('is-global');
+      return false;
+    }
+    function withRows(stub) {
+      var rows = stub.querySelectorAll;
+      var one = stub.querySelector;
+      // Rows are MEMOIZED per rendered HTML: _renderWaypointList wires its
+      // listeners onto the elements it queries, so a later query that returned
+      // fresh stubs would hand the test an instance with no handlers (and the
+      // assertions would pass against a dead row). The cache is dropped the
+      // moment the markup changes, so a re-render re-parses.
+      // Invalidation is keyed on the innerHTML ASSIGNMENT, not on its value:
+      // two renders that produce identical markup are two renders, and the real
+      // DOM hands out fresh nodes for each — so the test must query the latest
+      // ones (and a listener registered twice on a surviving stub would fire
+      // twice, which is a harness artifact rather than product behaviour).
+      var cache = {};
+      var html = '';
+      Object.defineProperty(stub, 'innerHTML', {
+        configurable: true,
+        get: function () { return html; },
+        set: function (v) { html = String(v); cache = {}; },
+      });
+      function parsed(el, sel) {
+        if (!cache[sel]) cache[sel] = poiRowsFromHtml(html, sel);
+        return cache[sel];
+      }
+      stub.querySelectorAll = function (sel) {
+        var p = parsed(this, sel);
+        return p.length ? p : rows.call(this, sel);
+      };
+      // The rename action resolves its own row by id (single-element lookup).
+      stub.querySelector = function (sel) {
+        var m = /^\.mp-poi-name\[data-poi-id="(.+)"\]$/.exec(sel);
+        if (m) {
+          var hits = parsed(this, '.mp-poi-name[data-poi-id]')
+            .filter(function (el) { return el.getAttribute('data-poi-id') === m[1]; });
+          return hits.length ? hits[0] : null;
+        }
+        return one.call(this, sel);
+      };
+      return stub;
+    }
+    slot.querySelector = function (sel) {
+      if (!els[sel]) els[sel] = withRows(makeStub());
+      return els[sel];
+    };
+    slot._els = els;
+    return slot;
+  }
+
+  /** The markup slice owned by #<id> — a balanced <div> scan from its opening
+   *  tag, so a nested element can be attributed to the view that contains it
+   *  (the two sidebar views are siblings, and which one holds a control is a
+   *  real contract: opening the page hides its wrapper wholesale). */
+  function divSlice(html, id) {
+    var at = html.indexOf('id="' + id + '"');
+    if (at === -1) return null;
+    var start = html.lastIndexOf('<', at);
+    var re = /<div\b|<\/div>/g;
+    re.lastIndex = start;
+    var depth = 0;
+    var m;
+    while ((m = re.exec(html))) {
+      if (m[0] === '</div>') {
+        depth--;
+        if (depth === 0) return html.slice(start, m.index);
+      } else {
+        depth++;
+      }
+    }
+    return null;
+  }
+
+  /** Is #mp-tabpanel-<key> rendered with the hidden attribute? */
+  function tabPanelIsHidden(html, key) {
+    var at = html.indexOf('id="mp-tabpanel-' + key + '"');
+    if (at === -1) return null;
+    var open = html.lastIndexOf('<', at);
+    var tag = html.slice(open, html.indexOf('>', at));
+    return /\shidden(\s|>|$)/.test(tag);
+  }
+
+  var tabWin = loadMapPanel({ addEventListener: function () {}, removeEventListener: function () {} });
+  var tabSlot = createTabSlotEl();
+  tabWin.MapPanel.mount(tabSlot, { newRoute: true, waypoints: [] });
+  var tabStops = tabSlot._els['#mp-tab-stops'];
+  var tabPois = tabSlot._els['#mp-tab-pois'];
+  t.assert(!!tabStops && !!tabPois, 'the full view renders a tab button per sidebar list');
+  t.assert(tabSlot.innerHTML.indexOf('id="mp-poi-list"') !== -1,
+    'the POI list markup lives in the tab panels (its id is unchanged for the renderer)');
+  // Initial state is rendered, not wired: the panel that is not selected ships
+  // with [hidden] and its tab with tabindex="-1".
+  t.equal(tabPanelIsHidden(tabSlot.innerHTML, 'stops'), false, 'route stops is the default tab');
+  t.equal(tabPanelIsHidden(tabSlot.innerHTML, 'pois'), true, 'the POIs panel starts hidden');
+  t.assert(/class="mp-tab active" id="mp-tab-stops"[^>]*aria-selected="true"/.test(tabSlot.innerHTML),
+    '...and its tab is the selected one');
+  t.assert(/id="mp-tab-stops" role="tab"[^>]*aria-controls="mp-tabpanel-stops"/.test(tabSlot.innerHTML)
+    && /id="mp-tab-pois" role="tab"[^>]*aria-controls="mp-tabpanel-pois"/.test(tabSlot.innerHTML),
+    'every tab names the panel it controls (aria-controls)');
+  t.assert(/id="mp-tab-pois" role="tab"[^>]*tabindex="-1"/.test(tabSlot.innerHTML),
+    'roving tabindex: the unselected tab is not a tab stop (reached with ←/→)');
+
+  tabPois.fire('click');
+  var panelStops = tabSlot._els['#mp-tabpanel-stops'];
+  var panelPois = tabSlot._els['#mp-tabpanel-pois'];
+  t.equal(panelPois.hidden, false, 'clicking the POIs tab reveals the POIs panel');
+  t.equal(panelStops.hidden, true, '...and hides the route stops panel');
+  t.equal(tabPois.getAttribute('aria-selected'), 'true', '...selecting the POIs tab');
+  t.equal(tabStops.getAttribute('aria-selected'), 'false', '...and deselecting the other');
+  t.equal(tabPois.getAttribute('tabindex'), '0', '...which becomes the tab stop');
+  t.equal(tabStops.getAttribute('tabindex'), '-1', '...while the other leaves the tab order');
+
+  // Keyboard: ←/→ swap tabs (and move focus), Home/End name the ends.
+  tabPois.fire('keydown', { key: 'ArrowLeft', preventDefault: function () {} });
+  t.equal(panelStops.hidden, false, 'ArrowLeft walks back to the route stops tab');
+  t.assert(tabStops._focused === true, '...and focuses the tab it activated');
+  tabStops.fire('keydown', { key: 'End', preventDefault: function () {} });
+  t.equal(panelPois.hidden, false, 'End jumps to the last tab');
+  tabPois.fire('keydown', { key: 'Home', preventDefault: function () {} });
+  t.equal(panelStops.hidden, false, 'Home jumps to the first tab');
+
+  // A re-render must not bounce the user back to Route stops: the tab is
+  // module state, not DOM state (adding a waypoint re-renders the sidebar).
+  tabPois.fire('click');
+  tabWin.MapPanel.refresh(tabSlot, { newRoute: true, waypoints: [] });
+  t.assert(/class="mp-tab active" id="mp-tab-pois"/.test(tabSlot.innerHTML),
+    'a sidebar re-render keeps the POIs tab selected');
+  t.assert(/id="mp-tabpanel-pois" role="tabpanel" aria-labelledby="mp-tab-pois">/.test(tabSlot.innerHTML)
+    && !/id="mp-tabpanel-pois"[^>]*hidden/.test(tabSlot.innerHTML),
+    '...and renders its panel un-hidden');
+  t.assert(/id="mp-tabpanel-stops"[^>]*hidden/.test(tabSlot.innerHTML),
+    '...with the route stops panel hidden');
+  tabWin.MapPanel.unmount();
+
+  // The retired per-list collapse machinery must be gone from BOTH sides — the
+  // tabs replaced it, and a leftover rule/handler is dead chrome.
+  t.assert(mpBootSrc.indexOf('_toggleSection') === -1 && mpBootSrc.indexOf('mp-route-stops-head') === -1
+    && mpBootSrc.indexOf('mp-section-head') === -1,
+    'no collapse handler or section-head markup remains in the sidebar');
+  // Assert on the RULES, not the prose: the comments above deliberately name
+  // the retired classes, so the stylesheet is stripped of comments first.
+  const stopCssRules = stopCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  t.assert(!/\.mp-section\s*\{/.test(stopCssRules) && !/\.mp-section-head/.test(stopCssRules)
+    && !/\.mp-section-body/.test(stopCssRules) && !/\.mp-section-count/.test(stopCssRules)
+    && !/\.mp-chevron/.test(stopCssRules),
+    'no dead .mp-section / .mp-chevron rules remain once the tabs own the show/hide');
+  // The tab strip is a tablist, and the tab's count chip is what tells the user
+  // the other list has rows in it.
+  t.assert(/class="mp-tabs" role="tablist"/.test(mpBootSrc),
+    'the sidebar tab strip is a role="tablist"');
+  t.assert(mpBootSrc.indexOf('mp-section-count') === -1,
+    'no section-count chip is left in the sidebar markup (the tab badge replaced it)');
+  t.assert(/\.mp-tab-count \{/.test(stopCss) && /\.mp-tab-count\.is-poi \{/.test(stopCss),
+    'the count chip moved to .mp-tab-count, keeping its is-routing / is-poi colours');
+  t.assert(/\.mp-tabpanel\[hidden\] \{ display: none; \}/.test(stopCss),
+    'the hidden tab panel is explicitly display:none (a flex container would keep painting)');
+  // The ≤560px block is matched by CONTENT, not by offset: MapPanel.css has
+  // more than one `@media (max-width: 560px)` block (the rail-sheet header
+  // tweak is earlier in the file), so a positional regex lands on the wrong one.
+  const phoneBlocks = stopCss.split('@media').filter(function (b) {
+    return b.indexOf('(max-width: 560px)') !== -1;
+  });
+  t.assert(/\.mp-tab \{[^}]*min-height: 36px/.test(stopCss)
+    && phoneBlocks.some(function (b) { return /\.mp-tab \{ min-height: 44px/.test(b); }),
+    'the tab clears the 44px touch target (36px box + strip padding, a full 44px on phones)');
+  t.assert(/\.mp-tabs \{[^}]*flex-wrap: wrap/.test(stopCss)
+    && /\.mp-tab \{[^}]*flex: 1 1 120px/.test(stopCss),
+    'the tab strip wraps rather than squeezing a tab below its icon + count');
+  // An empty POI TAB must explain itself. The empty state used to require a
+  // completely empty route, so a route full of stops (the common case) opened
+  // onto a blank second tab.
+  t.assert(/if \(!globalPois\.length && !poiWps\.length\) \{[\s\S]{0,200}?panel\.map\.noPois/.test(mpBootSrc),
+    'the POIs tab renders its empty state only when BOTH kinds of row are absent');
+  t.assert(/'panel\.map\.sidebarTabs': 'Map lists',/.test(i18nDict)
+    && /'panel\.map\.sidebarTabs': 'Listas del mapa',/.test(i18nDict)
+    && /'panel\.map\.tabStops': 'Stops',/.test(i18nDict)
+    && /'panel\.map\.tabStops': 'Paradas',/.test(i18nDict)
+    && /'panel\.map\.tabPois': 'POIs',/.test(i18nDict)
+    && /'panel\.map\.tabPois': 'Puntos',/.test(i18nDict)
+    && /'panel\.map\.mapMarkers': 'Map markers',/.test(i18nDict)
+    && /'panel\.map\.mapMarkers': 'Marcadores en el mapa',/.test(i18nDict),
+    'the tablist label, both tab labels and the map-markers row label exist in EN + ES');
+
+  // ── 20. Calculated-route details PAGE ────────────────────────────────
+  // User request: the turn-by-turn list is a full-height page inside the
+  // sidebar, reached by a "See route details" link; a back arrow returns, and
+  // Clear route lives ON the page behind a confirmation.
+  console.log('\n20. Calculated-route details page (link → page → back)');
+
+  /** An ORS-shaped routeFeature with `n` steps + matching geometry. */
+  function routeWithSteps(n) {
+    var steps = [];
+    var coords = [];
+    for (var i = 0; i < n; i++) {
+      steps.push({ instruction: 'Step ' + (i + 1), distance: 100 * (i + 1), type: 6, way_points: [i, i + 1] });
+    }
+    for (var c = 0; c <= n; c++) coords.push([-3.0 - c * 0.001, 40.0 + c * 0.001]);
+    return { geometry: { coordinates: coords }, properties: { segments: [{ steps: steps }] } };
+  }
+
+  var pageDialogs = [];
+  var pageToasts = [];
+  var pageWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    globalShowConfirmDialogV2: function (opts) { pageDialogs.push(opts); },
+    globalShowToast: function (msg, type) { pageToasts.push(msg); }
+  });
+  var pageSlot = createTabSlotEl();
+  pageWin.MapPanel.mount(pageSlot, {
+    readOnly: true,
+    routeFeature: routeWithSteps(12),
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.012, lon: -3.012, name: 'End', type: 'dest' }
+    ]
+  });
+
+  var pageLink = pageSlot._els['#mp-route-details-link'];
+  var pageEl = pageSlot._els['#mp-route-details-page'];
+  var pageBack = pageSlot._els['#mp-route-details-back'];
+  var pageBody = pageSlot._els['#mp-route-details-body'];
+  var pageNormal = pageSlot._els['#mp-sidebar-normal'];
+  var pageFooter = pageSlot._els['#mp-sidebar-footer'];
+  t.assert(!!pageLink && !!pageEl && !!pageBack && !!pageBody,
+    'the sidebar renders the details link, the page, its back arrow and the step body');
+  t.equal(pageLink.hidden, false, 'a calculated route with steps shows the "See route details" link');
+  t.equal(pageEl.hidden, true, 'the page stays closed until the link is used');
+  var stepCount = (String(pageBody.innerHTML).match(/class="mp-route-step[ "]/g) || []).length;
+  t.equal(stepCount, 12, 'EVERY step is rendered on the page (no 8-step sidebar cap)');
+  t.assert(String(pageBody.innerHTML).indexOf('more steps') === -1,
+    'no "+N more steps" truncation row is left on the full-height page');
+
+  // Markup contract: the link belongs to the NORMAL view, so opening the page
+  // takes it off screen with its wrapper (it is not a second control on the
+  // page) — and it must not sit inside the page slice.
+  var normalSlice = divSlice(String(pageSlot.innerHTML), 'mp-sidebar-normal');
+  var pageSlice = divSlice(String(pageSlot.innerHTML), 'mp-route-details-page');
+  t.assert(typeof normalSlice === 'string' && typeof pageSlice === 'string',
+    'both sidebar views are balanced, addressable markup slices');
+  t.assert(normalSlice.indexOf('id="mp-route-details-link"') !== -1
+    && normalSlice.indexOf('id="mp-route-details-page"') === -1
+    && pageSlice.indexOf('id="mp-route-details-link"') === -1,
+    'the "See route details" link is part of the normal view the page replaced (not a control on the page)');
+
+  pageLink.fire('click');
+  t.equal(pageEl.hidden, false, 'the link opens the page');
+  t.equal(pageNormal.hidden, true, '...the normal sidebar view (search + tabs, link included) steps aside');
+  t.equal(pageFooter.hidden, true, '...and so does the sidebar footer, so the page owns the column');
+  t.assert(pageBack._focused === true, 'focus moves into the page (the back arrow)');
+
+  pageBack.fire('click');
+  t.equal(pageEl.hidden, true, 'the back arrow closes the page');
+  t.equal(pageNormal.hidden, false, '...restoring the normal view');
+  t.equal(pageFooter.hidden, false, '...and the sidebar footer');
+  t.assert(pageLink._focused === true, '...and focus returns to the link that opened it');
+
+  pageLink.fire('click');
+  pageEl.fire('keydown', { key: 'Escape', preventDefault: function () {} });
+  t.equal(pageEl.hidden, true, 'Escape is a second way back out of the page');
+
+  // The reader mount above is read-only, and Clear route is an EDITING action:
+  // its page deliberately ships no destructive CTA at all.
+  t.assert(String(pageSlot.innerHTML).indexOf('id="mp-clear-route-btn"') === -1,
+    'a read-only viewer\'s page carries no Clear route CTA');
+
+  // ── Clear route (editable mount — the CTA only exists there) ──
+  // Confirmation first, then removal + return to the sidebar.
+  var clearWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    globalShowConfirmDialogV2: function (opts) { pageDialogs.push(opts); },
+    globalShowToast: function (msg) { pageToasts.push(msg); }
+  });
+  var clearSlot = createTabSlotEl();
+  clearWin.MapPanel.mount(clearSlot, {
+    routeId: 'r-clear', routeName: 'Clear me', transportMode: 'walk',
+    routeFeature: routeWithSteps(4),
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.012, lon: -3.012, name: 'End', type: 'dest' }
+    ]
+  });
+  var clearLink = clearSlot._els['#mp-route-details-link'];
+  var clearPage = clearSlot._els['#mp-route-details-page'];
+  var clearNormal = clearSlot._els['#mp-sidebar-normal'];
+  var clearFooter = clearSlot._els['#mp-sidebar-footer'];
+  var clearBody = clearSlot._els['#mp-route-details-body'];
+  var clearBtn = clearSlot._els['#mp-clear-route-btn'];
+  t.assert(!!clearBtn, 'an editable route renders the Clear CTA on the page');
+  t.equal(clearLink.hidden, false, '...and the link that reaches the page');
+  clearLink.fire('click');
+  t.equal(clearPage.hidden, false, '...which opens the page');
+  t.equal(clearNormal.hidden, true, '...hiding the normal view and the footer');
+  t.equal(clearFooter.hidden, true, '...so the page owns the column');
+
+  clearBtn.fire('click');
+  t.equal(pageDialogs.length, 1, 'Clear route asks for confirmation before removing anything');
+  var clearDialog = pageDialogs[0] || {};
+  t.equal(clearDialog.type, 'danger', '...with a danger-typed dialog');
+  t.equal(typeof clearDialog.onConfirm, 'function', '...and a confirm handler');
+  t.equal(clearPage.hidden, false, 'the route is untouched until the user confirms');
+  clearDialog.onConfirm();
+  t.equal(clearPage.hidden, true, 'confirming removes the route and leaves the page');
+  t.equal(clearNormal.hidden, false, '...landing back on the normal sidebar view');
+  t.equal(clearFooter.hidden, false, '...with the sidebar footer back');
+  t.equal(clearLink.hidden, true, '...with the "See route details" link gone (no route)');
+  t.equal(String(clearBody.innerHTML), '', '...and the step list emptied');
+  t.assert(pageToasts.indexOf('Route cleared') !== -1,
+    '...announcing that the route was cleared');
+  clearWin.MapPanel.unmount();
+
+  // A route whose ORS response carried geometry but no steps has nothing to
+  // show: no link, so there is no way to reach an empty page.
+  var noStepWin = loadMapPanel({ addEventListener: function () {}, removeEventListener: function () {} });
+  var noStepSlot = createTabSlotEl();
+  noStepWin.MapPanel.mount(noStepSlot, {
+    readOnly: true,
+    routeFeature: { geometry: { coordinates: [[-3.0, 40.0], [-3.01, 40.01]] }, properties: { segments: [] } },
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.01, lon: -3.01, name: 'End', type: 'dest' }
+    ]
+  });
+  t.equal(noStepSlot._els['#mp-route-details-link'].hidden, true,
+    'a route with no steps shows no details link (never an empty page)');
+  t.equal(noStepSlot._els['#mp-route-details-page'].hidden, true, '...and no page');
+  noStepWin.MapPanel.unmount();
+  pageWin.MapPanel.unmount();
+
+  // The page and the link are the panel's own markup + stylesheet contract.
+  t.assert(/class="mp-route-page" id="mp-route-details-page"[^>]*role="region"/.test(mpBootSrc)
+    && /id="mp-route-details-back"/.test(mpBootSrc),
+    'the page is a labelled region with its own back-arrow control');
+  t.assert(/\.mp-route-page-body \{[^}]*overflow-y: auto/.test(stopCss)
+    && /\.mp-route-page \{[^}]*flex: 1; min-height: 0/.test(stopCss),
+    'the page fills the sidebar and only its step list scrolls');
+  // Every element the page-view swap sets `hidden` on needs an explicit
+  // display:none: .mp-sidebar-footer is `display: flex`, which beats the UA
+  // [hidden] rule — without it the footer kept painting under the page and
+  // squeezed it to the steps' content height instead of the full column.
+  t.assert(/\.mp-sidebar-normal\[hidden\] \{ display: none; \}/.test(stopCss)
+    && /\.mp-route-page\[hidden\] \{ display: none; \}/.test(stopCss)
+    && /\.mp-sidebar-footer\[hidden\] \{ display: none; \}/.test(stopCss),
+    'every view the page-view swap hides declares display:none (flex display beats [hidden])');
+  t.assert(/\.mp-route-page-foot \.ul-cta \{ width: 100%; min-height: 44px; \}/.test(stopCss),
+    'the page\'s Clear CTA is full width at the 44px touch target');
+  // Comments are stripped first: they deliberately NAME the retired classes.
+  // `.mp-route-details-mode` survives (the page head's mode chip), hence the
+  // lookahead — the retired rules are the bare class and its -header/-body/…
+  // descendants.
+  var stopCssLive = stopCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  t.assert(!/\.mp-route-details(?![\w-])/.test(stopCssLive)
+    && !/\.mp-route-details-(header|chevron|body)/.test(stopCssLive)
+    && !/\.mp-clear-route-btn/.test(stopCssLive)
+    && !/\.mp-section-title/.test(stopCssLive),
+    'the collapsed-block + ✕ + section-title rules retired with the page');
+  t.assert(/'panel\.map\.backToSidebar': 'Back to sidebar',/.test(i18nDict)
+    && /'panel\.map\.backToSidebar': 'Volver a la barra lateral',/.test(i18nDict)
+    && /'panel\.map\.clearRouteConfirmTitle': 'Remove calculated route\?',/.test(i18nDict)
+    && /'panel\.map\.clearRouteConfirmTitle': '¿Eliminar la ruta calculada\?',/.test(i18nDict)
+    && /'panel\.map\.clearRouteConfirmMsg': '[^']+',/.test(i18nDict)
+    && /'panel\.map\.clearRouteConfirm': 'Remove route',/.test(i18nDict),
+    'the page + confirmation strings exist in EN + ES');
+
+  console.log('\n21. Arm the Add POI button from the same map-tap draft as Add route stop');
+
+  // One pending draft drives BOTH list buttons, so a map tap taken while the
+  // POIs tab is showing lights up the button the user can actually see (the
+  // stop button is on the hidden Stops tab) with the selected coordinates.
+  var draftToasts = [];
+  var draftStore = makeFakePoiStore();
+  var draftWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    globalShowToast: function (msg, type) { draftToasts.push(msg + '|' + type); },
+    __poiStoreFactory: function () { return draftStore; }
+  });
+  var draftSlot = createTabSlotEl();
+  draftWin.MapPanel.mount(draftSlot, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.05, lon: -3.05, name: 'End', type: 'dest' }
+    ]
+  });
+  var stopAddBtn = draftSlot._els['#mp-add-route-stop-btn'];
+  var poiAddBtn = draftSlot._els['#mp-add-poi-btn'];
+  t.assert(!!stopAddBtn && !!poiAddBtn, 'both list buttons are wired on the sidebar');
+  t.assert(!stopAddBtn._classes.active && !poiAddBtn._classes.active,
+    'neither list button is armed before a map tap');
+  t.equal(poiAddBtn.textContent, '＋ Add POI', '...the Add POI button sits in its idle label');
+
+  draftWin.MapPanel.setPendingWaypoint(40.0234, -3.0456);
+  t.assert(stopAddBtn._classes.active && poiAddBtn._classes.active,
+    'ONE map tap arms BOTH list buttons (whichever tab is on screen shows the armed state)');
+  t.assert(/Add POI \(40\.023, -3\.046\)/.test(String(poiAddBtn.innerHTML))
+    && /Add Selected \(40\.023, -3\.046\)/.test(String(stopAddBtn.innerHTML)),
+    'both buttons show the SELECTED coordinates, not a generic label');
+  t.assert(draftToasts.some(function (s) { return /40\.0234/.test(s); }),
+    'and the tap still announces the picked coordinates');
+
+  // Committing from the POI button saves the place in the GLOBAL library. The
+  // ROUTE is deliberately untouched: a POI used to be a routing:false waypoint
+  // spliced in front of the destination, which meant discarding the route threw
+  // the user's camps and water sources away with it (user request).
+  poiAddBtn.fire('click');
+  var drafted = draftWin.MapPanel.getWaypoints();
+  t.equal(draftStore.calls.add.length, 1,
+    'clicking the armed Add POI button saves the drafted point to the POI library');
+  // Guarded reads: a regression must REPORT here, not crash the whole suite on
+  // the first undefined property (the assertions below are the point of it).
+  var addedPoi = draftStore.calls.add[0] || {};
+  t.equal(addedPoi.lat, 40.0234, '...at the latitude the map tap selected');
+  t.equal(addedPoi.lon, -3.0456, '...and the longitude');
+  t.equal(addedPoi.name, 'POI 1', '...under a readable default name');
+  t.assert(addedPoi.pointType === undefined,
+    '...with no invented point type (the button does not know what the marker IS)');
+  t.equal(drafted.length, 2, 'the route itself is untouched (a POI is not a waypoint)');
+  t.equal(String(drafted[0].name), 'Start', '...the origin keeps its slot');
+  t.equal(String(drafted[1].name), 'End', '...and the destination is still the last waypoint');
+  t.assert(draftSlot._els['#mp-poi-list'].innerHTML.indexOf('data-poi-lat="40.0234"') !== -1,
+    '...the saved POI is listed in the POIs tab');
+  t.assert(draftSlot._els['#mp-route-stops'].innerHTML.indexOf('POI 1') === -1,
+    '...and the Stops list does not carry it');
+  t.assert(!poiAddBtn._classes.active && !stopAddBtn._classes.active,
+    'the armed state clears from BOTH buttons once the draft is committed');
+  t.equal(poiAddBtn.textContent, '＋ Add POI', '...and the POI button returns to its idle label');
+  t.equal(draftSlot._els['#mp-tabpanel-pois'].hidden, false,
+    'the commit reveals the POIs tab the new marker landed on');
+  t.equal(draftSlot._els['#mp-tabpanel-stops'].hidden, true, '...and hides the stops tab');
+  t.equal(draftSlot._els['#mp-pois-count'].textContent, '1',
+    '...and the tab count includes it');
+
+  // A second tap re-arms from the new coordinates (the label is not sticky).
+  draftWin.MapPanel.setPendingWaypoint(41.5, -4.25);
+  t.assert(/Add POI \(41\.500, -4\.250\)/.test(String(poiAddBtn.innerHTML)),
+    'a later tap re-arms the button with the NEW coordinates');
+  draftWin.MapPanel.addWaypoint(42.0, -5.0, 'From menu');
+  t.assert(!poiAddBtn._classes.active,
+    'a waypoint added by path (map context menu / import) drops the draft and disarms the button');
+
+  // Read-only viewers never draft (their sidebar is a companion to the map),
+  // so neither button can arm there.
+  var roStore = makeFakePoiStore([{ id: 'ro-1', name: 'Saved camp', lat: 41.1, lon: -4.1 }]);
+  var roWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    __poiStoreFactory: function () { return roStore; }
+  });
+  var roSlot = createTabSlotEl();
+  roWin.MapPanel.mount(roSlot, {
+    readOnly: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.05, lon: -3.05, name: 'End', type: 'dest' }
+    ]
+  });
+  roWin.MapPanel.setPendingWaypoint(40.0234, -3.0456);
+  t.assert(!roSlot.querySelector('#mp-add-poi-btn')._classes.active
+    && !roSlot.querySelector('#mp-add-route-stop-btn')._classes.active,
+    'a read-only viewer arms neither button');
+  t.assert(/setPendingWaypoint: function \(lat, lon\) \{[\s\S]{0,400}?_readOnlyMode \|\| _panelState\.view === 'condensed'\) return;/.test(mpBootSrc),
+    '...because a read-only viewer never drafts at all (guarded in setPendingWaypoint)');
+  // A viewer renders the route it was handed and nothing else: it neither reads
+  // nor subscribes to the account's library (no `hydrate` call, no snapshot).
+  t.equal(roStore.calls.refresh, 0, 'a read-only viewer never attaches the POI library');
+  roWin.MapPanel.unmount();
+  draftWin.MapPanel.unmount();
+
+  console.log('\n22. Global POI library — durable, id-keyed, independent of the route');
+
+  // THE user scenario: a route with saved POIs, then discard it and start a new
+  // one — the POIs are still there, at their coordinates, because they belong
+  // to the account and live in the store, not in route.waypoints.
+  var libStore = makeFakePoiStore([
+    { id: 'p-1', name: 'Water cache', lat: 40.3, lon: -3.3, pointType: 'water' },
+    { id: 'p-2', name: 'Camp', lat: 40.4, lon: -3.4 }
+  ]);
+  var libFlies = [];
+  var libWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    globalShowToast: function () {},
+    __poiStoreFactory: function () { return libStore; }
+  });
+  // A minimal map instance: enough to observe where a row tap flies to (the
+  // marker groups need window.L, which is absent here, so they stay off).
+  libWin.mapLeaflet.mapInstance = { flyTo: function (ll, z) { libFlies.push([ll[0], ll[1], z]); } };
+  var libSlot = createTabSlotEl();
+  libWin.MapPanel.mount(libSlot, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.05, lon: -3.05, name: 'End', type: 'dest' }
+    ]
+  });
+  t.equal(libStore.calls.refresh, 1, 'an editable mount syncs the library with the server');
+  t.equal(libSlot._els['#mp-pois-count'].textContent, '2', '...and lists the saved POIs');
+  t.assert(libSlot._els['#mp-poi-list'].innerHTML.indexOf('Water cache') !== -1,
+    '...all of them');
+  t.assert(/data-poi-id="p-1"/.test(libSlot._els['#mp-poi-list'].innerHTML)
+    && !/data-wp-idx/.test(libSlot._els['#mp-poi-list'].innerHTML),
+    '...addressed by STORE ID, never by a route index');
+  t.equal(libSlot._els['#mp-route-stops-count'].textContent, '2',
+    'the route\u2019s own stops are counted separately from the library');
+
+  // A POI added on this route must not be a route stop either.
+  libWin.MapPanel.setPendingWaypoint(40.75, -3.75);
+  libSlot._els['#mp-add-poi-btn'].fire('click');
+  t.equal(libSlot._els['#mp-route-stops-count'].textContent, '2',
+    'a POI never joins the routing stops');
+  t.equal(libSlot._els['#mp-pois-count'].textContent, '3', '...it counts in the POIs tab');
+
+  // Discard the route and start a NEW one: the library survives untouched.
+  libWin.MapPanel.mount(libSlot, { newRoute: true, waypoints: [] });
+  t.equal(libWin.MapPanel.getWaypoints().length, 0, 'New Route clears the route\u2019s waypoints');
+  t.equal(libSlot._els['#mp-pois-count'].textContent, '3',
+    '...and the saved POIs are STILL there (the whole point)');
+  t.assert(libSlot._els['#mp-poi-list'].innerHTML.indexOf('Water cache') !== -1
+    && libSlot._els['#mp-poi-list'].innerHTML.indexOf('data-poi-lat="40.75"') !== -1,
+    '...every one of them, at its own coordinates');
+  t.equal(libStore.calls.remove.length, 0, '...and nothing was deleted along the way');
+
+  // The row actions are id-keyed: rename and delete go through the store, so
+  // they persist for every future route rather than editing this route's copy.
+  var libRows = libSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi.is-global[data-poi-id]');
+  t.equal(libRows.length, 3, 'every library row renders with its store id');
+  var renameBtns = libSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-rename-btn');
+  t.equal(renameBtns.length, 3, '...and a rename control');
+
+  var stubEvent = { stopPropagation: function () {}, preventDefault: function () {} };
+  // Tapping a library row flies to THAT poi — read off the row's own id and
+  // coordinates, which is what lets the rows work with no route index to point at.
+  if (libRows[0]) libRows[0].fire('click', stubEvent);
+  t.deepEqual(libFlies, [[40.3, -3.3, 15]], 'a row tap flies the map to that saved poi');
+
+  // Renaming a saved POI must PERSIST: the commit goes through the store, not
+  // into a route copy, or the new name would be lost with the next route.
+  if (renameBtns[0]) renameBtns[0].fire('click', stubEvent);
+  var created = libWin.__createdEls || [];
+  var renameInput = created[created.length - 1];
+  t.equal(renameInput && renameInput.className, 'mp-wp-name-input',
+    'the rename control opens an inline input on the row');
+  if (renameInput) {
+    renameInput.value = 'Spring — dry in August';
+    renameInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
+  }
+  t.deepEqual(libStore.calls.update, [['p-1', { name: 'Spring — dry in August' }]],
+    'committing the rename writes the new name through the store');
+
+  var deleteBtns = libSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-delete-btn');
+  if (deleteBtns[1]) deleteBtns[1].fire('click', stubEvent);
+  t.deepEqual(libStore.calls.remove, ['p-2'],
+    'the row\u2019s delete removes THAT poi from the library (by id)');
+  t.equal(libSlot._els['#mp-pois-count'].textContent, '2',
+    '...and the list follows the store snapshot');
+
+  // The map context menu addresses a POI with the sentinel, so MapView\u2019s
+  // existing dispatch (removeWaypoint / clearWaypointType) reaches the library
+  // without a second bridge or a parallel handler in MapView.
+  t.assert(/var POI_CTX_SENTINEL = -1;/.test(mpBootSrc)
+    && /removeWaypoint: function \(idx\) \{\s*\n\s*if \(idx === POI_CTX_SENTINEL && _ctxPoiId\) \{ _removeGlobalPoi\(_ctxPoiId\); return; \}/.test(mpBootSrc)
+    && /clearWaypointType: function \(idx\) \{[\s\S]{0,200}?if \(idx === POI_CTX_SENTINEL && _ctxPoiId\)/.test(mpBootSrc)
+    && /editWaypointType: function \(idx\) \{[\s\S]{0,200}?return _editPoiType\(_ctxPoiId\)/.test(mpBootSrc),
+    'the map menu\u2019s three actions route to the POI library when the target is a POI');
+  t.assert(/_ctxPoiId = id;\s*\n\s*window\._mpCtxWpIdx = POI_CTX_SENTINEL;/.test(mpBootSrc)
+    && /_ctxPoiId = null;\s*\n\s*window\._mpCtxWpIdx = w;/.test(mpBootSrc),
+    'opening either menu re-points the target (whichever was opened last wins)');
+
+  // A POI is drawn from its own marker group: the route\u2019s rebuilds on every
+  // route change, and the library must survive that (registered in
+  // js/components/map-leaflet/overlay-ownership.mjs, reset 'route').
+  t.assert(/function _renderPoiMarkers\(\)[\s\S]{0,400}?mi\._mpPoiGroup = null/.test(mpBootSrc)
+    && /marker\._mpPoiId = poi\.id;/.test(mpBootSrc)
+    && /group\.addTo\(mi\);[\s\S]{0,120}?mi\._mpPoiGroup = group;/.test(mpBootSrc),
+    'the library renders into its own marker group, keyed by POI id');
+  t.assert(/'_mpPoiGroup'/.test(overlaySrc) && /reset: 'route'/.test(overlaySrc),
+    'that group is declared in the shared-map ownership registry (blocking gate)');
+  t.assert(/_renderWaypointMarkers\(\);\s*\n\s*\/\/ …and the global POI pins/.test(mpBootSrc),
+    'the pins are re-drawn after the route teardown that clears them');
+
+  libWin.MapPanel.unmount();
+
+  // Markup + stylesheet + copy contract for the armed POI state.
+  t.assert(/typeof _pendingWaypoint\.lat === 'number'\) \{\r?\n\s+poiBtn\.classList\.add\('active'\)/.test(mpBootSrc),
+    'the armed POI state comes from the same pending-draft check as the stop button');
+  t.assert(/_t\('panel\.map\.addSelectedPoi'/.test(mpBootSrc),
+    'the armed label is resolved through the flat i18n dict, not hardcoded copy');
+  t.assert(/\.mp-add-btn\.poi-add\.active \{[^}]*color: var\(--violet/.test(stopCss),
+    'the armed POI button keeps its violet identity (it must read as the POI list, not the stops list)');
+  t.assert(/'panel\.map\.addSelectedPoi': 'Add POI',/.test(i18nDict)
+    && /'panel\.map\.addSelectedPoi': 'Añadir punto de interés',/.test(i18nDict),
+    'the armed POI label exists in EN + ES');
+  // The pending pin's hint must name the buttons that exist: it used to say
+  // '"＋ Add Waypoint"', a label no button has carried since the Stops/POIs
+  // split, which sent the user looking for a control that is not there.
+  t.assert(!/Add Waypoint" to commit/.test(mpBootSrc)
+    && /bindTooltip\(_t\('panel\.map\.pendingCommitHint'/.test(mpBootSrc)
+    && /'panel\.map\.pendingCommitHint': 'Tap Add Selected or Add POI in the sidebar',/.test(i18nDict)
+    && /'panel\.map\.pendingCommitHint': 'Toca Añadir seleccionado o Añadir punto de interés en la barra lateral',/.test(i18nDict),
+    'the pending-pin hint names the real buttons and is translated (EN + ES)');
+
+  console.log('\n23. The sidebar tab is remembered across sessions');
+
+  // The tab is a device-level preference, stored through TripDialedStorage
+  // (`tripdialed.storage.v1.td_map_sidebar_tab`) rather than a raw
+  // localStorage call — the helper owns namespacing + the legacy fallback.
+  function makeTabStorage(saved) {
+    return {
+      saved: saved,
+      calls: [],
+      get: function (k, fallback) { return this.saved === undefined ? fallback : this.saved; },
+      set: function (k, v) { this.calls.push([k, v]); this.saved = v; },
+    };
+  }
+  const tabProps = {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.05, lon: -3.05, name: 'End', type: 'dest' },
+    ],
+  };
+
+  // (a) A remembered 'pois' opens the POIs tab on mount.
+  const prefStore = makeTabStorage('pois');
+  const prefWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    TripDialedStorage: prefStore,
+  });
+  const prefSlot = createTabSlotEl();
+  prefWin.MapPanel.mount(prefSlot, tabProps);
+  t.assert(tabPanelIsHidden(prefSlot.innerHTML, 'pois') === false
+    && tabPanelIsHidden(prefSlot.innerHTML, 'stops') === true,
+    'the panel opens on the tab the user last used');
+  t.assert(/class="mp-tab active"[^>]*id="mp-tab-pois"/.test(prefSlot.innerHTML)
+    && /id="mp-tab-pois"[^>]*aria-selected="true"[^>]*tabindex="0"/.test(prefSlot.innerHTML),
+    '...rendering it as the active tab (roving tabindex + ARIA included)');
+
+  // (b) Pressing the other tab writes the choice through the helper.
+  prefSlot._els['#mp-tab-stops'].fire('click', stubEvent);
+  t.deepEqual(prefStore.calls, [['td_map_sidebar_tab', 'stops']],
+    'pressing a tab stores the choice under the versioned key');
+  t.equal(prefSlot._els['#mp-tabpanel-stops'].hidden, false, '...and switches the view');
+  t.equal(prefSlot._els['#mp-tab-stops'].getAttribute('aria-selected'), 'true',
+    '...with the ARIA state in step');
+  t.equal(prefStore.calls.length, 1, '...and only an actual CHANGE is written');
+  prefSlot._els['#mp-tab-stops'].fire('click', stubEvent);
+  t.equal(prefStore.calls.length, 1, 'pressing the already-active tab writes nothing');
+  prefWin.MapPanel.unmount();
+
+  // (c) A malformed stored value is ignored, never applied.
+  const badStore = makeTabStorage('POIS!');
+  const badWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    TripDialedStorage: badStore,
+  });
+  const badSlot = createTabSlotEl();
+  badWin.MapPanel.mount(badSlot, tabProps);
+  t.assert(tabPanelIsHidden(badSlot.innerHTML, 'stops') === false
+    && tabPanelIsHidden(badSlot.innerHTML, 'pois') === true,
+    'an unknown saved tab is ignored (the sidebar still opens on Stops)');
+  badWin.MapPanel.unmount();
+
+  // (d) No helper (classic harness / shell without it) → same behaviour as
+  // before, in memory only, and nothing crashes.
+  const noHelpWin = loadMapPanel({ addEventListener: function () {}, removeEventListener: function () {} });
+  const noHelpSlot = createTabSlotEl();
+  noHelpWin.MapPanel.mount(noHelpSlot, tabProps);
+  t.assert(tabPanelIsHidden(noHelpSlot.innerHTML, 'stops') === false,
+    'without the storage helper the panel still opens on Stops');
+  noHelpSlot._els['#mp-tab-pois'].fire('click', stubEvent);
+  t.equal(noHelpSlot._els['#mp-tabpanel-pois'].hidden, false,
+    '...and the tab still switches (session-only)');
+  noHelpWin.MapPanel.unmount();
+
+  // (e) Source contract: one write path, through the helper.
+  t.assert((mpBootSrc.match(/_persistSidebarTab\(/g) || []).length === 2
+    && /st\.set\(SIDEBAR_TAB_KEY, tab\)/.test(mpBootSrc)
+    && !/localStorage\.setItem\(SIDEBAR_TAB_KEY/.test(mpBootSrc),
+    'the tab is written in exactly one place, through TripDialedStorage');
 
   // ── Done ──
   const ok = t.report();

@@ -16,6 +16,17 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+/**
+ * Read a source file for structural assertions.
+ *
+ * The regexes below are written with `\n`, so on a CRLF working tree two
+ * assertions silently failed while the behavior they pin was correct
+ * (measured: normalizing the reads takes this suite from 373/2 to 375/0 with
+ * nothing else changed). Normalizing here — once, for every read — keeps the
+ * assertions readable and the gate honest. Same helper as panel-content.tests.js.
+ */
+const readSrc = (file, enc = 'utf8') => fs.readFileSync(file, enc).replace(/\r\n/g, '\n');
+
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
   group(name, fn) {
@@ -44,15 +55,15 @@ function stripEsm(src) {
 }
 
 const PANEL_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+const mjsSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
 // Route actions (context menu + action methods + PDF/map helpers) now live in a
 // real ESM module (js/route-actions.mjs). The panel only forwards to it, so the
 // menu-internal contract is asserted against the module source.
-const routeActionsSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
+const routeActionsSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
 // Shared elevation helpers (js/elevation-profile.mjs). `.mjs` is ESM in
 // plain Node, so load it via a vm sandbox (window attach) instead of require().
 function loadElevationProfile() {
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'elevation-profile.mjs'), 'utf8');
+  const src = readSrc(path.join(__dirname, '..', '..', 'js', 'elevation-profile.mjs'), 'utf8');
   const win = {};
   const sb = { console: console, window: win, module: { exports: {} } };
   vm.createContext(sb);
@@ -117,9 +128,9 @@ async function runTests() {
     t.assert(!/sr-new-course-btn/.test(mjsSrc), 'no sr-new-course-btn markup or wiring remains in the panel');
     t.assert(!/id="sr-new-btn"/.test(mjsSrc), 'sheet-head New Route pill removed');
     t.assert(!/id="sr-actions-overflow"/.test(mjsSrc), 'sheet-head ⋯ overflow trigger removed');
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(!/sr-new-course-btn/.test(cssSrc), 'no sr-new-course-btn CSS rules remain');
-    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert(!/savedRoutes\.createNew/.test(i18nSrc), 'unused panel.savedRoutes.createNew i18n key removed');
     // The canonical entry points that remain must still wire draw mode.
     t.assert(/id="sr-create-route"/.test(mjsSrc) && /sr-empty-create/.test(mjsSrc),
@@ -135,7 +146,7 @@ async function runTests() {
     t.assert(/querySelector\('#sr-create-route'\)/.test(mjsSrc) &&
       /_enterDrawMode\(\)/.test(mjsSrc),
       'sr-create-route button is wired to enter draw mode');
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-create-route-btn\s*\{/.test(cssSrc),
       'sr-create-route-btn has styling rules');
     // The button must be pinned to the sidebar bottom (sticky footer inside
@@ -184,13 +195,13 @@ async function runTests() {
     // normalized real points only.
     t.assert(!/sr-route-preview.*Math\.sin/.test(mjsSrc) && !/sr-route-preview.*seed/.test(mjsSrc),
       'no seeded/fabricated preview shapes');
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-route-preview \{/.test(cssSrc) && /\.sr-route-preview-svg \{/.test(cssSrc),
       'preview strip + svg styles present');
   });
 
   await tester.group('SavedRoutesPanel.css: sidebar component separation', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     const contentBlock = /\/\([\s\S]*?sidebar-content\{[\s\S]*?\}/.exec(cssSrc);
     // The main sidebar components (search → sort row → course list) sit
     // inside .sr-sidebar-content, which must carry its own vertical gap
@@ -205,7 +216,7 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel.css: sidebar grip toggle flush positioning', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     // Grip is flush top-to-bottom in both states (no 6px insets).
     t.assert(/\.sr-sidebar-toggle \{[\s\S]*?top: 0; bottom: 0;/.test(cssSrc),
       'grip toggle has no top/bottom gap');
@@ -222,8 +233,8 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel.css: sidebar + detail toggles share ONE style', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
-    const mjs = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const mjs = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
     // Both toggles appear in the same grouped base rule (one surface family)
     t.assert(/\.sr-sidebar-toggle, \.sr-detail-toggle \{/.test(cssSrc),
       'both toggles share a single grouped base rule');
@@ -241,7 +252,7 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel.css: full-panel reskin contract', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     const reskinIdx = cssSrc.indexOf('DEEPER RESKIN');
     t.assert(reskinIdx !== -1, 'css contains the DEEPER RESKIN block');
     const reskin = reskinIdx === -1 ? '' : cssSrc.slice(reskinIdx);
@@ -278,7 +289,7 @@ async function runTests() {
       'filter toggle + popover markup present');
     t.assert(/⋯/.test(mjsSrc) && !/sr-filter-toggle-label/.test(mjsSrc),
       'filter toggle is a compact ⋯ button (no text label)');
-    const toggleCss = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const toggleCss = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-filter-toggle\s*\{[^}]*height: 44px; width: 44px/.test(toggleCss),
       'filter toggle meets the 44×44 touch target (was too squeezed to click)');
     t.assert(/\.sr-root button:not\(\.sr-sidebar-toggle\):not\(\.sr-filter-toggle\)/.test(toggleCss),
@@ -290,7 +301,7 @@ async function runTests() {
     // never reaches them and the legacy global `button { margin-top:25px;
     // width:100% }` leak pushes the format chips down / stretches them.
     // They must self-neutralize (same pattern as .sr-search-wrap button).
-    const exportCss = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const exportCss = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-export-format \{[\s\S]{0,700}?margin: 0; width: auto; height: auto;/.test(exportCss),
       'export format chips neutralize the legacy button margin/width leak (body-mounted overlay)');
     // The share section (Email / WhatsApp / native) was removed from the
@@ -396,7 +407,7 @@ async function runTests() {
     t.assert(/style\.position = 'fixed'/.test(routeActionsSrc),
       'overflow menu pinned with position:fixed (never clipped by .sr-detail scroll)');
 
-    const cssSrc2 = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc2 = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-filter-popover \{/.test(cssSrc2) && /\.sr-popover-option\.active/.test(cssSrc2),
       'filter popover styles present');
     t.assert(/\.sr-actions-overflow-menu \{/.test(cssSrc2) && /\.sr-overflow-danger/.test(cssSrc2),
@@ -412,7 +423,7 @@ async function runTests() {
     t.assert(!/sr-difficulty/.test(cssSrc2),
       'difficulty-dot CSS removed');
 
-    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert(/'panel\.savedRoutes\.filter': 'Filters'/.test(i18nSrc) && /'panel\.savedRoutes\.filter': 'Filtros'/.test(i18nSrc),
       'filter i18n key in EN + ES');
     t.assert(/'panel\.savedRoutes\.intensity\.easy': 'Easy'/.test(i18nSrc) && /'panel\.savedRoutes\.intensity\.easy': 'Suave'/.test(i18nSrc),
@@ -457,8 +468,8 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel: Elevation Profile collapses by default (header toggle)', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
-    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     // Markup: chart hidden behind a real <button> header with a chevron,
     // collapsed class set at build time, aria-expanded + aria-controls.
     t.assert(/class="sr-elev-wrap collapsed"/.test(mjsSrc),
@@ -520,7 +531,7 @@ async function runTests() {
   });
 
   await tester.group('route preview map has locate-me + zoom-to-waypoints tools', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     // Markup: locate-me is a panel tool on the .sr-map (only in the real map
     // branch — the no-waypoints fallback stays plain). The fit control is NOT
     // a second panel chip: it is injected into the preview's Leaflet zoom bar
@@ -557,7 +568,7 @@ async function runTests() {
       'fit button reads mi._srPreviewGroup (no stale closure on route redraw)');
     // MapView publishes its shared fit action on the instance so the fallback
     // anchor and the canonical anchor run the SAME implementation.
-    const mapViewHtml = fs.readFileSync(path.join(PANEL_DIR, '..', 'components', 'MapView.html'), 'utf8');
+    const mapViewHtml = readSrc(path.join(PANEL_DIR, '..', 'components', 'MapView.html'), 'utf8');
     t.assert(/mapInstance\._fitAllWaypoints = _fitAllWaypoints;/.test(mapViewHtml),
       'MapView publishes its fit action on the instance hook');
     // Wiring: _wirePreviewMapTools binds both buttons against the inline map.
@@ -570,7 +581,7 @@ async function runTests() {
     t.assert(/\.sr-map-tool \{[^}]*?width: 30px;[^}]*?height: 30px/.test(cssSrc),
       'tool buttons are 30px touch-sized targets');
     // i18n: both aria-labels declared EN + ES.
-    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert(/'panel\.savedRoutes\.mapLocate': 'Center on my location'/.test(i18nSrc)
       && /'panel\.savedRoutes\.mapLocate': 'Centrar en mi ubicación'/.test(i18nSrc)
       && /'panel\.savedRoutes\.mapFit': 'Zoom to route waypoints'/.test(i18nSrc)
@@ -579,7 +590,7 @@ async function runTests() {
   });
 
   await tester.group('route detail: one-line stats row + action order (user request)', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     // ONE line: four equal columns that may shrink below their content width,
     // replacing the 3-up grid that wrapped Descent onto a second row.
     t.assert(/\.sr-stats \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/.test(cssSrc),
@@ -608,9 +619,9 @@ async function runTests() {
   });
 
   await tester.group('route detail: the stats row says when its numbers are estimates', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
-    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    const helpersSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const i18nSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const helpersSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
     // The decision is NOT re-derived here: the panel consumes the shared rule
     // (with the documented sandbox fallback) so the designer / AT cards can use
     // the same answer instead of a second opinion.
@@ -620,28 +631,47 @@ async function runTests() {
     t.assert(/export function routeStatsAreEstimated/.test(helpersSrc)
       && /export function hasRouteLineGeometry/.test(helpersSrc),
       'the rule lives in js/route-ui-helpers.mjs (one owner)');
-    // The note is rendered ONLY in that branch, and it names all three
-    // affected values rather than just saying "approximate".
-    t.assert(/\(statsEstimated\s*\n?\s*\? '<div class="sr-stats-note" role="note"/.test(mjsSrc),
-      'the estimates note is gated on statsEstimated');
-    t.assert(/panel\.savedRoutes\.statsEstimated', 'Estimates · distance · time · elevation'/.test(mjsSrc),
-      'the note names distance, time and elevation');
+    // The caveat is rendered ONLY in that branch (user request: a warning ICON
+    // in the stats row instead of a separate note line under it, which cost
+    // 24px of the rail for one sentence).
+    t.assert(/\(statsEstimated\s*\n?\s*\? '<span class="sr-stats-warn" role="img"/.test(mjsSrc),
+      'the estimates warning icon is gated on statsEstimated');
     t.assert(/panel\.savedRoutes\.statsEstimatedWhy/.test(mjsSrc),
-      'the full explanation rides the title + aria-label (a narrow rail can only ellipsize it)');
-    // A route WITH a line keeps a clean row — the note must not become noise.
+      'the full explanation rides the icon\'s title + aria-label');
+    // An icon-only cue must still have text behind it, or the caveat reaches
+    // neither hover nor assistive tech: the sentence is emitted TWICE — hover
+    // title + accessible name. One occurrence means one of them was dropped.
+    t.assert((mjsSrc.match(/panel\.savedRoutes\.statsEstimatedWhy/g) || []).length === 2,
+      'the icon carries both a hover title and an accessible name');
+    // It sits INSIDE the row (after the four cells, before the row closes), and
+    // the row only grows its fifth track when the route is estimated — an
+    // unestimated row keeps four equal columns and no empty track.
+    const statsBlock = mjsSrc.slice(mjsSrc.indexOf('<div class="sr-stats'), mjsSrc.indexOf('sr-detail-group'));
+    t.assert(statsBlock.indexOf('sr-stats-warn') > statsBlock.indexOf('stat-val pink')
+      && statsBlock.indexOf('sr-stats-warn') !== -1,
+      'the warning icon is the stats row\'s own last cell, not a sibling row');
+    t.assert(/'<div class="sr-stats' \+ \(statsEstimated \? ' is-estimated' : ''\) \+ '">'/.test(mjsSrc),
+      'the fifth grid track is opened only for an estimated route');
+    // A route WITH a line keeps a clean row — the caveat must not become noise.
     t.assert(/hasRouteLineGeometry/.test(helpersSrc)
       && /return routeStatsSource\(route\) === 'estimated'/.test(helpersSrc),
       'a calculated / measured route is never labelled');
-    // CSS: muted amber caveat, one ellipsizable line under the row.
-    t.assert(/\.sr-stats-note \{[^}]*?var\(--warning, #f59e0b\)/.test(cssSrc),
-      'the note uses the warning token (a caveat, not an error)');
-    t.assert(/\.sr-stats-note-text \{[^}]*?text-overflow: ellipsis/.test(cssSrc),
-      'the note text ellipsizes instead of wrapping the row');
-    // i18n EN + ES.
-    t.assert(/'panel\.savedRoutes\.statsEstimated': 'Estimates · distance · time · elevation'/.test(i18nSrc)
-      && /'panel\.savedRoutes\.statsEstimated': 'Estimaciones · distancia · tiempo · elevación'/.test(i18nSrc)
+    // CSS: the amber warning token on the icon, and the fifth track added only
+    // by the is-estimated modifier.
+    t.assert(/\.sr-stats-warn \{[^}]*?var\(--warning, #f59e0b\)/.test(cssSrc),
+      'the icon uses the warning token (a caveat, not an error)');
+    t.assert(/\.sr-stats\.is-estimated \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) auto/.test(cssSrc),
+      'the row opens a fifth (auto) track for the icon, keeping its four columns');
+    // The old note line and its copy are gone — no dead style or dead key.
+    t.assert(!/\.sr-stats-note/.test(cssSrc) && !/sr-stats-note/.test(mjsSrc),
+      'the separate estimates note row is fully retired');
+    t.assert(!/'panel\.savedRoutes\.statsEstimated'/.test(i18nSrc)
+      && !/'panel\.savedRoutes\.statsEstimated':/.test(mjsSrc),
+      'the note-only i18n key is gone from the dict and the panel');
+    // i18n EN + ES for the copy that remains.
+    t.assert(/'panel\.savedRoutes\.statsEstimatedWhy': 'This route has no calculated route/.test(i18nSrc)
       && /'panel\.savedRoutes\.statsEstimatedWhy': 'Esta ruta no tiene una ruta calculada/.test(i18nSrc),
-      'the estimates note is translated in both locales');
+      'the estimates caveat is translated in both locales');
   });
 
   await tester.group('stats provenance survives save + import', (t) => {
@@ -654,8 +684,8 @@ async function runTests() {
       'saveRoute persists the declared stats source');
     t.assert(/statsSource: 'measured'/.test(mjsSrc),
       'the GPX/KML import declares its numbers as measured');
-    const designerSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
-    const atSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'src', 'views', 'ActiveTripView.mjs'), 'utf8');
+    const designerSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+    const atSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'src', 'views', 'ActiveTripView.mjs'), 'utf8');
     t.assert(/statsSource: 'calculated'/.test(designerSrc) && /statsSource: 'calculated'/.test(atSrc),
       'both Calculate opt-ins (designer + AT) declare their route as calculated');
     // Behaviourally: an import round-trips as 'measured' through the panel.
@@ -710,7 +740,7 @@ async function runTests() {
     t.assert(/panel\.savedRoutes\.descent/.test(mjsSrc)
       && /sr-stat-val pink/.test(mjsSrc),
       'detail card ships a Descent stat row wired to panel.savedRoutes.descent');
-    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert(/'panel\.savedRoutes\.descent': 'Descent'/.test(i18nSrc)
       && /'panel\.savedRoutes\.descent': 'Descenso'/.test(i18nSrc),
       'descent i18n key present in EN + ES');
@@ -760,7 +790,7 @@ async function runTests() {
     // modifiers included. Without these rules the painted 💾/⚠️ rendered as a
     // bare inline glyph (the badge ships `hidden` and the controller only
     // clears it, so nothing else was ever going to style it).
-    const badgeCss = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const badgeCss = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-cache-badge \{/.test(badgeCss)
       && /\.sr-cache-badge\.cached \{/.test(badgeCss)
       && /\.sr-cache-badge\.partial \{/.test(badgeCss),
@@ -774,7 +804,7 @@ async function runTests() {
     // The warm's two-phase labelling (fetching, then the slow verification)
     // lives in the controller; the panel ships the spinner it animates and the
     // route's own tile window is passed through optsFor.
-    const controllerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'OfflineMapAction.mjs'), 'utf8');
+    const controllerSrc = readSrc(path.join(__dirname, '..', 'components', 'OfflineMapAction.mjs'), 'utf8');
     t.assert(/phase === 'verifying'/.test(controllerSrc)
       && /t\('panel\.savedRoutes\.verifying', 'Verifying…'\)/.test(controllerSrc)
       && /paint\('warming', done \+ '\/' \+ total\)/.test(controllerSrc),
@@ -789,7 +819,7 @@ async function runTests() {
       && /tileId: \(route && route\.mapCacheTileId\) \|\| 'osm'/.test(mjsSrc)
       && /maxTiles: 2000/.test(mjsSrc),
       'the controller warms/checks the tile window recorded on this route');
-    const i18n = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18n = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     // The cost copy is interpolated by the controller ({size} always, {pct} on
     // the capped branch) — hosts' t() takes no vars, so both spellings must
     // exist in both locales. Coverage is a percentage, never a tile count: the
@@ -817,7 +847,7 @@ async function runTests() {
     t.assert(/cacheUnavailable/.test(controllerSrc) && /hideWhenUnavailable: false/.test(mjsSrc),
       'unavailable-device fallback present (controller toast, CTA kept)');
     // i18n: every cache string has both locales.
-    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const keys = ['cacheAvailable', 'cachePartial', 'cacheUnavailable', 'caching',
       'cacheRetry', 'cacheFailed', 'cached', 'cacheDone', 'cacheTitle', 'downloadMap'];
     keys.forEach((k) => {
@@ -830,7 +860,7 @@ async function runTests() {
     // Every failure/partial/success branch now lives in the shared controller;
     // this panel's contract is that its button binds to that flow and that a
     // successful warm is the ONLY thing that persists the record marker.
-    const ctlSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'OfflineMapAction.mjs'), 'utf8');
+    const ctlSrc = readSrc(path.join(__dirname, '..', 'components', 'OfflineMapAction.mjs'), 'utf8');
     t.assert(/cacheUnavailable/.test(ctlSrc) && /attempted === 0/.test(ctlSrc),
       'the shared controller reports unavailable/empty warming instead of claiming success');
     t.assert(/maxTiles/.test(ctlSrc) && /var MAX_TILES = 2000;/.test(ctlSrc),
@@ -841,7 +871,7 @@ async function runTests() {
     // The spinner's own display rule beats the UA [hidden] rule — without this
     // override it spins at rest (it is toggled by the hidden attribute). Same
     // for the cost sub-line the controller hides once the area is stored.
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-cache-progress\[hidden\] \{ display: none; \}/.test(cssSrc)
       && /#sr-cache-btn \{ flex-wrap: wrap; \}/.test(cssSrc)
       && /#sr-cache-btn \[data-cache-hint\]\[hidden\] \{ display: none; \}/.test(cssSrc),
@@ -940,7 +970,7 @@ async function runTests() {
     t.assert(/host\.rerender/.test(routeActionsSrc) && /renamed/.test(routeActionsSrc),
       'rename re-renders host and toasts confirmation');
     // i18n parity for the three new strings.
-    const i18nSrcR = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrcR = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     ['rename', 'renamed', 'nameEmpty'].forEach((k) => {
       const re = new RegExp("'panel\\.savedRoutes\\." + k + "'");
       t.assert(re.test(i18nSrcR) && i18nSrcR.split(re).length - 1 >= 2,
@@ -981,7 +1011,7 @@ async function runTests() {
     t.assert(/custom === 'custom'/.test(routeActionsSrc) || /val === 'custom'/.test(routeActionsSrc),
       'custom activity is preserved with its stored name');
     // i18n parity for the activity strings.
-    const i18nSrcAct = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrcAct = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     ['activityChanged', 'changeActivity'].forEach((k) => {
       const re = new RegExp("'panel\\.savedRoutes\\." + k + "'");
       t.assert(re.test(i18nSrcAct) && i18nSrcAct.split(re).length - 1 >= 2,
@@ -1086,7 +1116,7 @@ async function runTests() {
   });
 
   await tester.group('Map edit preserves the saved route title on save', (t) => {
-    const mapSrc = fs.readFileSync(path.join(PANEL_DIR, 'MapPanel.mjs'), 'utf8');
+    const mapSrc = readSrc(path.join(PANEL_DIR, 'MapPanel.mjs'), 'utf8');
     // The editable sidebar title (_routeTitle) wins when set; otherwise the
     // preserved saved-route name (_editRouteName) is preferred over the
     // geocoded waypoint-derived title for edit drills.
@@ -1119,7 +1149,7 @@ async function runTests() {
     t.assert(routeActionsSrc.indexOf('noWaypoints') === -1 ||
       routeActionsSrc.indexOf('exportPdfBlocked') !== -1,
       'the export no longer claims no-waypoints on a suppressed popup');
-    const i18nMap = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nMap = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const reEn = new RegExp("'panel\\.savedRoutes\\.exportPdfBlocked':");
     const reEs = new RegExp("'panel\\.savedRoutes\\.exportPdfBlocked': 'La ventana para imprimir fue bloqueada");
     t.assert(reEn.test(i18nMap) && reEs.test(i18nMap),
@@ -1152,7 +1182,7 @@ async function runTests() {
       && /renderPromise\.catch\(function \(\) \{ return null; \}\)\.then/.test(routeActionsSrc),
       'export opens the print window and writes after the raster map resolves or falls back');
     // i18n: routeMapAlt has both locales.
-    const i18nMap = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nMap = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const reAlt = new RegExp("'panel\\.savedRoutes\\.routeMapAlt'");
     t.assert(reAlt.test(i18nMap) && i18nMap.split(reAlt).length - 1 >= 2,
       'i18n key panel.savedRoutes.routeMapAlt present in EN + ES');
@@ -1169,7 +1199,7 @@ async function runTests() {
   });
 
   await tester.group('Sidebar collapse stays CSS-only (no blank map) + detail toggle matches the grip (user request)', (t) => {
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     // 1. Collapsing the sidebar must NOT trigger a full rerender (which would
     //    rescue + re-boot the Leaflet map mid-transition and blank it). The
     //    toggle toggles a class on #sr-sidebar and invalidatesSize afterward.
@@ -1222,11 +1252,11 @@ async function runTests() {
   });
 
   await tester.group('GPX import flow creates a saved route via the shared parser (user request)', (t) => {
-    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     // The guided flow itself now lives in the SHARED js/route-importer.mjs
     // (single source of truth with MapPanel) — these groups check the panel's
     // delegation + the module's contract.
-    const importerSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'route-importer.mjs'), 'utf8');
+    const importerSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'route-importer.mjs'), 'utf8');
     // The standalone footer Import GPX CTA was removed (user request) — the
     // ⋯ popover's Import route action + drag-and-drop are the entry points.
     t.assert(!/id="sr-import-gpx"/.test(mjsSrc) && !/_buildImportGpxBtn/.test(mjsSrc),
@@ -1289,7 +1319,7 @@ async function runTests() {
     t.assert(/onView: function \(f\) [\s\S]{0,400}?_editRoute\(id\)/.test(mjsSrc),
       '"View Route" opens the imported route in edit mode via the map editor');
     // i18n parity for the import-file string (EN + ES).
-    const i18nSrcIF = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrcIF = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const reIF = /'panel\.savedRoutes\.importFile'/;
     t.assert(reIF.test(i18nSrcIF) && i18nSrcIF.split(reIF).length - 1 >= 2,
       'i18n key panel.savedRoutes.importFile present in EN + ES');
@@ -1365,7 +1395,7 @@ async function runTests() {
     // name (course item, detail, PDF) and the widget row shows it too.
     t.assert(/function _activityDisplay/.test(mjsSrc) && /act === 'custom'/.test(mjsSrc),
       'panel resolves custom activity to its saved name everywhere');
-    const widgetSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'src', 'views', 'widgets', 'SavedRoutesWidget.mjs'), 'utf8');
+    const widgetSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'src', 'views', 'widgets', 'SavedRoutesWidget.mjs'), 'utf8');
     // The widget normalizes a missing activity once (rAct) and feeds the same
     // value to the row icon and the badge — a route without activity reads as
     // Hiking in both, and _activityBadge can no longer throw on act.charAt
@@ -1374,7 +1404,7 @@ async function runTests() {
       && /var rAct = r\.activity \? String\(r\.activity\) : 'hiking';/.test(widgetSrc)
       && /if \(act === 'custom'\) return '✏️'/.test(widgetSrc),
       'dashboard widget shows the custom activity name + pencil icon (and defaults a missing activity)');
-    const routeActionsSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
+    const routeActionsSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
     t.assert(/act === 'custom' && route\.customActivityName/.test(routeActionsSrc),
       'route PDF meta shows the custom activity name');
   });
@@ -1387,7 +1417,7 @@ async function runTests() {
     // overlay (z 30), covering the done card so it couldn't be closed.
     // Fix: .sr-map contains the map's stacking context (z-index: 0) and the
     // overlay sits at 1200, above Leaflet's max, trapped inside .sr-root.
-    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-map \{[\s\S]{0,600}?z-index: 0;/.test(cssSrc),
       '.sr-map creates a stacking context (z-index: 0) so Leaflet panes cannot escape over the overlay');
     t.assert(/\.sr-import-overlay \{[\s\S]{0,300}?z-index: 1200;/.test(cssSrc),
@@ -1504,6 +1534,13 @@ async function runTests() {
       && /window\.mapLeaflet\.waypointTooltipHtml\(/.test(mjsSrc)
       && /_previewWpLabel\(wp, prev, w, wps\.length\)/.test(mjsSrc),
       'preview markers get a captioned label from the shared mapLeaflet builder');
+    // The Start/Destination wording follows the waypoint's OWN role, with the
+    // index kept only as the fallback for records saved before roles existed —
+    // a POI saved at either end is a side note, not the route's finish.
+    t.assert(/var rw = \(wp\.type === 'origin' \|\| wp\.type === 'dest'\) \? wp\.type : null;/.test(mjsSrc)
+      && /var isOrigin = rw \? rw === 'origin' : index === 0;/.test(mjsSrc)
+      && /var isDest = rw \? rw === 'dest' : \(index === total - 1 && total >= 2\);/.test(mjsSrc),
+      'preview role wording reads wp.type, with position as the legacy fallback');
     t.assert(/marker\.on\('click', function \(\) \{\s*var self = this;\s*group\.eachLayer\(function \(layer\) \{\s*if \(layer !== self/.test(mjsSrc),
       'tapping a preview marker closes the other labels (one visible at a time)');
   });

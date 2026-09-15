@@ -347,6 +347,12 @@
   display: flex; flex-direction: column; gap: 8px;
   flex-shrink: 0;
 }
+/* The page sets `hidden` on the footer to hand it the whole column, and a
+   `display: flex` declaration beats the UA [hidden] rule — so hiding here is
+   explicit. Without this the footer kept painting below the page and squeezed
+   it to the steps' content height (measured in Chromium: 614px of an 833px
+   column, with the Calculate CTA still on screen). */
+.mp-sidebar-footer[hidden] { display: none; }
 /* Full-width footer CTAs at the 44px touch target. This is the footer's own
    layout decision; the canonical .ul-cta system owns the look. */
 .mp-sidebar-footer .mp-cta-primary,
@@ -360,49 +366,94 @@
   margin-top: 0;
 }
 
-/* ── Collapsible sections ────────────────────────────────────────── */
-.mp-section {
-  display: flex; flex-direction: column; gap: 6px;
+/* ── Sidebar tabs (route stops ⇄ points of interest) ────────────── */
+/* The sidebar's two lists are PEERS, so they are tabs, not a stack: each tab
+   carries its list's icon, label and count badge, and the panel below swaps
+   which list is on screen. The per-list collapse headers (.mp-section /
+   .mp-section-head / .mp-chevron / .mp-section-body) were retired with them —
+   a tab already shows and hides its list, so a second collapsible header row
+   for the same list was duplicate chrome in the sidebar's ~299px content
+   width, and the count chip it held now sits in the tab where it also tells
+   the user the OTHER list has something in it. */
+.mp-tabs {
+  /* Two tabs share one row while there is room for both (~2×120px + gap);
+     below that each tab wraps to its own full-width row instead of being
+     squeezed until its label is unreadable. Measured in Chromium at
+     1400/1000/700/560/420/320px: the strip never overflows its column and a
+     tab is never narrower than its own icon + count. */
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px);
 }
-.mp-section-head {
-  display: flex; align-items: center; gap: 8px;
-  user-select: none; cursor: pointer;
-  padding: 5px 6px; border-radius: var(--radius-sm, 8px);
-  transition: background 0.12s;
+.mp-tab {
+  flex: 1 1 120px; min-width: 0;
+  /* 36px box + the strip's 4px padding = the 44px touch target (AGENTS §5.2);
+     the ≤560px block below raises it to a full-height 44px box. */
+  min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  margin: 0; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--text-secondary, #94a3b8);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.mp-section-head:hover { background: rgba(255,255,255,0.04); }
-.mp-section-title {
-  font-size: 9px; font-weight: 800; text-transform: uppercase;
-  letter-spacing: 0.8px; color: var(--text-tertiary, #64748b);
-  display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;
+.mp-tab:hover { background: rgba(255,255,255,0.05); color: var(--text-primary, #f8fafc); }
+.mp-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-tab.active {
+  background: rgba(6,182,212,0.10);
+  border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
 }
-.mp-section-count {
+/* The label is the last thing to give way — and only for an unexpectedly long
+   translation; the wrap above is what normally keeps it whole. */
+.mp-tab-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mp-tab-count {
+  flex-shrink: 0;
   font: 700 9px/1 var(--font-mono, 'JetBrains Mono', monospace);
   background: rgba(255,255,255,0.05);
   border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 999px; padding: 2px 7px;
+  border-radius: 999px; padding: 2px 6px;
   color: var(--text-secondary, #94a3b8);
 }
-.mp-section-count.is-routing { color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); background: rgba(6,182,212,0.10); }
-.mp-section-count.is-poi { color: var(--violet, #a78bfa); border-color: rgba(167,139,250,0.25); background: rgba(167,139,250,0.08); }
-.mp-section-hint {
-  font-size: 8px; color: var(--text-tertiary, #64748b);
-  font-weight: 600; opacity: 0.7; flex-shrink: 0;
+.mp-tab-count.is-routing { color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); background: rgba(6,182,212,0.10); }
+.mp-tab-count.is-poi { color: var(--violet, #a78bfa); border-color: rgba(167,139,250,0.25); background: rgba(167,139,250,0.08); }
+
+/* ── Tab panels (one list each) ─────────────────────────────────── */
+.mp-tabpanel {
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0; min-height: 0;
+  /* The sidebar column (.mp-sidebar-content) is the scroll container, so a
+     panel must keep its NATURAL height and let the COLUMN scroll. Without
+     this the panel is compressed to the leftover space and every child is
+     squeezed with it — measured in Chromium: the POI empty state collapsed to
+     7px and the stop rows were clipped instead of scrolling. */
+  flex-shrink: 0;
 }
-.mp-chevron {
-  font-size: 8px; color: var(--text-tertiary, #64748b);
-  opacity: 0.5; transition: transform 0.25s;
-  flex-shrink: 0; margin-left: auto;
+/* `[hidden]` needs the explicit rule: without it the flex display above wins
+   the cascade and the unselected list keeps painting (the same class of bug
+   the pick-confirm button hit). */
+.mp-tabpanel[hidden] { display: none; }
+/* "drag to reorder" — a hint row under the stops list, shown only when an
+   intermediate stop can actually move (a 2-stop route has nothing between its
+   terminals). */
+.mp-list-hint {
+  font-size: 8px; font-weight: 600; color: var(--text-tertiary, #64748b);
+  opacity: 0.7; text-align: center;
 }
-.mp-section.collapsed .mp-chevron { transform: rotate(0deg); }
-.mp-section:not(.collapsed) .mp-chevron { transform: rotate(180deg); }
-.mp-section-body {
-  display: flex; flex-direction: column; gap: 4px;
-  overflow: hidden;
-  transition: max-height 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.2s ease;
-  max-height: 600px; opacity: 1;
+.mp-list-hint[hidden] { display: none; }
+/* POIs tab: the map-markers toggle gets a labelled row — the chip is about the
+   MAP (it drops the pins, not just the rows), which the removed section header
+   used to say by sitting next to the list's title. */
+.mp-toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
-.mp-section.collapsed .mp-section-body { max-height: 0; opacity: 0; }
+.mp-toggle-row-label {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-tertiary, #64748b);
+}
 
 /* ── Route stops — roadmap visual ────────────────────────────────── */
 .mp-route-stops {
@@ -547,6 +598,10 @@
   display: flex; flex-direction: column; gap: 3px;
   max-height: 180px; overflow-y: auto;
 }
+/* An empty POI list carries the empty-state block (icon + title + hint), which
+   is taller than the 180px cap above — the cap is there to scroll a LONG list
+   inside the panel, so it is lifted while the list has no rows. */
+.mp-poi-list.mp-list-empty { max-height: none; overflow: visible; }
 .mp-poi {
   display: flex; align-items: center; gap: 8px;
   padding: 6px 10px;
@@ -612,6 +667,13 @@
 .mp-add-btn.active {
   border-color: rgba(6,182,212,0.45); border-style: solid;
   background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+}
+/* Armed POI variant keeps its violet identity: the two list buttons live on
+   different tabs of the same strip, so the armed state has to say WHICH list
+   the map tap will fill, not just THAT something is armed. */
+.mp-add-btn.poi-add.active {
+  border-color: rgba(167,139,250,0.5); border-style: solid;
+  background: rgba(167,139,250,0.14); color: var(--violet, #a78bfa);
 }
 
 /* ── POI visibility toggle ───────────────────────────────────────── */
@@ -802,18 +864,6 @@
   opacity: 0.8;
 }
 
-/* ── Section titles ─────────────────────────────────────────────── */
-.mp-section-title {
-  font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.8px;
-  margin-bottom: 6px; padding-bottom: 4px;
-  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  display: flex; align-items: center; justify-content: space-between;
-}
-.mp-section-title .hint { font-size: 8px; color: var(--text-tertiary, #64748b); opacity: 0.6; font-weight: 600; }
-/* Route-details header title — clickable collapse toggle (moved out of inline styles) */
-.mp-section-title--details-header { margin-top: 6px; cursor: pointer; }
-
 /* ── Waypoint map markers (numbered divIcon pins on Leaflet) ───── */
 .mp-wp-map-marker {
   background: var(--mp-wp-color, #3b82f6);
@@ -823,18 +873,82 @@
 }
 .mp-wp-map-marker-icon { border: 2px solid rgba(255,255,255,0.28); }
 .mp-wp-map-marker:hover { transform: scale(1.15); z-index: 999 !important; }
-/* Waypoint name label (permanent tooltip next to marker) */
+/* ── Waypoint label CARD (tap/hover tooltip next to a marker) ──── */
+/* The body comes from the SHARED builder (mapLeaflet.waypointTooltipHtml),
+   so these classes style both the Map panel's markers and the Saved Routes
+   preview's. The card is a real reading width (a 9px nowrap line made the
+   numbers hard to scan — user request: icons, separation, more width) while
+   `pointer-events: none` stays in force on the container so the label never
+   blocks a map drag; only the footer button opts back in. */
 .mp-wp-map-label {
-  background: rgba(15,20,35,0.85) !important;
-  border: 1px solid rgba(255,255,255,0.1) !important;
+  background: rgba(15,20,35,0.94) !important;
+  border: 1px solid rgba(6,182,212,0.28) !important;
   color: var(--text-primary, #f8fafc) !important;
-  font-size: 9px !important; font-weight: 700 !important;
-  padding: 3px 8px !important; border-radius: 4px !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
-  white-space: normal !important; line-height: 1.4 !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 10px !important; font-weight: 600 !important;
+  padding: 10px 12px !important; border-radius: 10px !important;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.45) !important;
+  white-space: normal !important; line-height: 1.35 !important;
   text-align: left !important;
+  width: max-content !important;
+  min-width: 224px !important; max-width: 320px !important;
 }
 .mp-wp-map-label::before { display: none !important; }
+.mp-wp-tip { display: flex; flex-direction: column; gap: 8px; }
+.mp-wp-tip-head { display: flex; flex-direction: column; gap: 4px; }
+.mp-wp-tip-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; color: var(--text-primary, #f8fafc);
+  line-height: 1.25; overflow-wrap: anywhere;
+}
+/* Type badge: the waypoint's own point type, so the card says WHAT this stop
+   is in the same glance as its name. */
+.mp-wp-tip-type {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
+  color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.28);
+}
+/* Metrics: one line each, hairline-separated, so a long waypoint name can
+   never crowd the numbers and the numbers stay in one column on the right. */
+.mp-wp-tip-rows { display: flex; flex-direction: column; }
+.mp-wp-tip-row {
+  display: grid; grid-template-columns: 16px 1fr auto;
+  align-items: center; gap: 8px; padding: 5px 0;
+  border-top: 1px solid rgba(255,255,255,0.07);
+}
+.mp-wp-tip-row:first-child { border-top: none; }
+.mp-wp-tip-ico { font-size: 11px; line-height: 1; text-align: center; }
+.mp-wp-tip-label {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+}
+.mp-wp-tip-val {
+  font-size: 11px; font-weight: 700; text-align: right; white-space: nowrap;
+  color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums;
+}
+.mp-wp-tip-delta {
+  margin-left: 6px; padding: 1px 5px; border-radius: 999px;
+  font-size: 9px; font-weight: 800;
+}
+.mp-wp-tip-delta.is-up { color: #86efac; background: rgba(34,197,94,0.16); }
+.mp-wp-tip-delta.is-down { color: #fcd34d; background: rgba(245,158,11,0.16); }
+.mp-wp-tip-foot { padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
+/* The one interactive element in the card: it must opt back into pointer
+   events (the label container is pointer-events:none so it can't block a map
+   drag), and it carries the 44px touch target the map's tap flow needs. */
+.mp-wp-tip-menu {
+  pointer-events: auto;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; min-height: 44px; border-radius: 8px;
+  border: 1px solid rgba(6,182,212,0.35); background: rgba(6,182,212,0.12);
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-size: 11px; font-weight: 800;
+  cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+}
+.mp-wp-tip-menu:hover { background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.5); }
+.mp-wp-tip-menu:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
 /* ── Canonical LOCATION pin (one place, no route) ──────────────── */
 /* The SINGLE-LOCATION previews (Set Location picker, place details, Set
@@ -1125,47 +1239,99 @@
    its private style block retired with the v2 sidebar — the menu item rides
    the shared .mp-popover-item look). */
 
-/* ── Clear Route button (✕ in Route Details header) ─────────────── */
-/* ✕ in the Route Details header. Layout only — the canonical
-   .panel-icon-btn-sm primitive owns the 28px box (it used to be an 18×18
-   private square with a 9px glyph). */
-.mp-clear-route-btn {
-  margin-left: auto; margin-right: 4px;
+/* ── Calculated-route page (turn-by-turn steps) ──────────────────── */
+/* The step list is a full-height PAGE inside the sidebar (user request), not a
+   collapsible block: the normal view (search + tabs) and the sidebar footer
+   step aside while it is open, and the ← arrow in the head returns. It is a
+   sibling of .mp-sidebar-normal so the swap is one `hidden` attribute per
+   element — no DOM move, and every id inside either view keeps resolving. */
+.mp-sidebar-normal {
+  display: flex; flex-direction: column; gap: 22px;
+  /* The column scrolls, the views do not get squeezed (see .mp-tabpanel). */
   flex-shrink: 0;
-  font-weight: 900; line-height: 1;
 }
-.mp-clear-route-btn:hover {
-  background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.3);
+.mp-sidebar-normal[hidden] { display: none; }
+.mp-route-page {
+  flex: 1; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 10px;
+  /* The page's own INLINE SIZE is the thing its rows have to fit into, and that
+     column is 306px in the desktop rail but ~150px in the phone split — so the
+     narrow-row rules below query THIS width (the ForecastFullWidget precedent),
+     not the viewport. Nothing inside the page is absolutely positioned, so the
+     layout containment the container type implies is inert here. */
+  container-type: inline-size;
+  container-name: mp-route-page;
 }
-.mp-clear-route-btn:active { transform: scale(0.85); transition: all 0.06s ease; }
+.mp-route-page[hidden] { display: none; }
+.mp-route-page-head {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  flex-shrink: 0;
+}
+/* The panel icon-button primitive owns the box; this is only the hook +
+   layout, the same contract the row icon buttons follow. */
+.mp-route-page-back { font-size: 12px; }
+.mp-route-page-title {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  flex: 1 1 auto; overflow: hidden;
+  font-size: 10px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-secondary, #94a3b8);
+}
+/* The title's own flex items default to min-width:auto, so neither the label
+   nor the transport chip could shrink below its longest word — together they
+   asked for 161px in a 133px column and pushed the head (and with it the
+   sidebar's scroll region) wider than the panel — so they ELLIPSIZE now. */
+.mp-route-page-title > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mp-route-details-mode { flex: 0 1 auto; min-width: 0; }
+/* The step list is the page's scroll region, so the head and the Clear CTA
+   stay put while the steps scroll (that is the point of the page).
 
-/* ── Route Details (turn-by-turn steps) ──────────────────────────── */
-.mp-route-details {
-  margin-top: 8px; border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
-  padding-top: 8px;
-}
-.mp-route-details-header {
-  display: flex; align-items: center; gap: 6px; user-select: none;
-  cursor: pointer; padding: 4px 6px; border-radius: 6px;
-  transition: background 0.15s ease;
-}
-.mp-route-details-header:hover { background: rgba(255,255,255,0.03); }
-.mp-route-details-chevron {
-  margin-left: auto; font-size: 8px; color: var(--text-tertiary, #64748b);
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), color 0.15s;
-  opacity: 0.5;
-}
-.mp-route-details-header:hover .mp-route-details-chevron { color: var(--accent, #06b6d4); opacity: 1; }
-.mp-route-details.collapsed .mp-route-details-chevron { transform: rotate(0deg); }
-.mp-route-details:not(.collapsed) .mp-route-details-chevron { transform: rotate(180deg); }
-.mp-route-details-body {
+   It scrolls VERTICALLY only — `overflow-x` is stated, not left to the
+   shorthand's default: `overflow-y: auto` alone computes `overflow-x` to `auto`
+   as well, which is how the region grew a horizontal scrollbar the moment a
+   step row's fixed parts exceeded a narrow column. */
+.mp-route-page-body {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
   display: flex; flex-direction: column; gap: 3px;
-  overflow: hidden; transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
-  max-height: 600px; opacity: 1;
+  padding-right: 2px;
 }
-.mp-route-details.collapsed .mp-route-details-body { max-height: 0; opacity: 0; }
+.mp-route-page-foot {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  flex-shrink: 0;
+}
+/* Full-width destructive CTA at the 44px touch target — the canonical .ul-cta
+   system owns the look, this is the page's layout decision (same rule as the
+   sidebar footer CTAs). */
+.mp-route-page-foot .ul-cta { width: 100%; min-height: 44px; }
+/* "See route details" link row — the calculated route's only sidebar entry
+   point. Styled as a link row rather than a button so it reads as navigation
+   to a page, matching the arrow suffix. */
+.mp-details-link {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 36px; margin: 0; padding: 8px 10px;
+  border: 1px solid rgba(6,182,212,0.28);
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(6,182,212,0.08);
+  color: var(--accent, #06b6d4);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.mp-details-link:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.45); }
+.mp-details-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-details-link-arrow { margin-left: auto; opacity: 0.8; }
+.mp-details-link[hidden] { display: none; }
+@media (max-width: 560px) {
+  .mp-details-link { min-height: 44px; }
+}
 .mp-route-step {
   display: flex; align-items: center; gap: 8px;
+  min-width: 0;
   padding: 6px 8px; border-radius: 6px;
   background: rgba(255,255,255,0.02);
   border: 1px solid rgba(255,255,255,0.04);
@@ -1213,6 +1379,46 @@
   flex-shrink: 0; font-size: 9px; font-weight: 800;
   color: var(--text-tertiary, #64748b);
   font-variant-numeric: tabular-nums;
+}
+/* ── Narrow columns: the row lays out in two lines ────────────────────
+   One line needs ~145px of fixed parts (number, icon, distance, forecast and
+   their gaps) before the instruction gets a single pixel, and the phone split
+   hands the sidebar ~150px — where the instruction collapsed to 0px wide and
+   the row still overflowed. Below a 272px column the row becomes a two-row
+   grid: the identity line (number, icon, distance) and the reading line
+   (instruction + forecast). The instruction WRAPS instead of ellipsizing,
+   because on a phone the instruction is the page. `dist` sits in an auto track
+   so a long "125.0 km" cannot push the row either. */
+@container mp-route-page (max-width: 272px) {
+  .mp-route-step {
+    display: grid;
+    grid-template-columns: 18px 18px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "num icon . dist"
+      "instr instr instr forecast";
+    align-items: center;
+    column-gap: 6px; row-gap: 4px;
+  }
+  .mp-route-step-num { grid-area: num; }
+  .mp-route-step-icon { grid-area: icon; }
+  .mp-route-step-dist { grid-area: dist; text-align: right; }
+  .mp-route-step-instr {
+    grid-area: instr;
+    white-space: normal; overflow: visible; text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  .mp-step-forecast { grid-area: forecast; justify-self: end; }
+  /* The head is a 44px back target (the phone tap-target floor) plus the
+     title, and one line of what is left truncated BOTH the label and the
+     transport chip. Give the title its own line and stop shouting it —
+     uppercase at 0.8px tracking is what made a 62px label ask for 85px — so
+     the whole head reads without an ellipsis. The ellipsis rules above stay as
+     the guard for a longer translation. */
+  .mp-route-page-head { flex-wrap: wrap; row-gap: 2px; }
+  .mp-route-page-title {
+    flex: 1 1 100%; font-size: 10px; font-weight: 700;
+    letter-spacing: 0; text-transform: none;
+  }
 }
 .mp-route-step.more {
   opacity: 0.5; font-style: italic;
@@ -1337,6 +1543,17 @@
 .mp-btn-primary {
   width: 100%;
   white-space: nowrap;
+  /* The shine sweep below is `position: absolute; inset: 0` and starts at
+     translateX(-100%), so without a containing block of its own it resolved
+     against the nearest positioned ancestor — #mp-sidebar — and painted (and
+     HIT-TESTED) a full sidebar-sized band immediately to the button’s left.
+     Measured in Chromium at 1000px: elementFromPoint on the Details
+     disclosure chevron returned #mp-create-trip-btn, so tapping the chevron
+     saved the route instead of toggling the panel. `position: relative` sizes
+     the pseudo to the button and `overflow: hidden` clips it, which is how a
+     shine sweep is meant to work. */
+  position: relative;
+  overflow: hidden;
 }
 
 /* Save/Update Route is the panel's PRIMARY action — deliberately taller than
@@ -1413,11 +1630,14 @@
 .mp-details-header:hover { background: rgba(255,255,255,0.03); }
 .mp-details-header-label {
   display: flex; align-items: center; gap: 6px;
+  /* The label is the flexible side of the bar: it may shrink (and wrap below)
+     instead of pushing the trailing chevron out of the column. */
+  min-width: 0;
 }
 .mp-details-header h4 {
   margin: 0; color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 800;
   text-transform: uppercase; letter-spacing: 0.5px;
-  white-space: nowrap; /* keep "Details" on one line */
+  white-space: nowrap; /* one line wherever the map column is wide enough */
 }
 /* Visible chevron (user request): centered bar with a down-chevron that
    flips to up when the section is expanded. The whole header bar toggles. */
@@ -1427,6 +1647,12 @@
 .mp-details-collapse-btn {
   font-size: 10px;
   margin: 0;
+  /* The heading is the flexible side of the bar; the control keeps its 28px
+     box at every width. Measured in Chromium at 320px without this: the row
+     ran out of room and the browser shrank the chevron to 24.5×28 as well as
+     the label (its min-content floor), so the disclosure control was the one
+     thing that changed size on a phone. */
+  flex: 0 0 auto;
   transition: color 0.2s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .mp-details-collapse-btn:hover { color: var(--accent, #06b6d4); }
@@ -1435,6 +1661,16 @@
 }
 /* Collapsed → chevron down; expanded → chevron up (rotate 180deg) */
 .mp-details:not(.collapsed) .mp-details-collapse-btn { transform: rotate(180deg); }
+/* Narrow columns: "Details and Elevation" is ~146px at 10px/800 and the
+   chevron's 28px box + gap no longer fit, so the heading wraps to a second
+   line instead of sliding under the control. This MUST stay after the base
+   `.mp-details-header h4` rule above — same specificity, so an earlier
+   placement silently loses and the nowrap base wins (measured in Chromium at
+   320px with the rule misplaced: heading 151px in a 90px label box, its text
+   running 27.9px UNDER the chevron). */
+@media (max-width: 560px) {
+  .mp-details-header h4 { white-space: normal; line-height: 1.35; }
+}
 /* Body: route head + preview stats + elevation chart. Hidden while collapsed. */
 .mp-details-body {
   display: flex; flex-direction: column; gap: 10px;
@@ -1627,13 +1863,16 @@
   .mp-sidebar { padding: 8px; }
   .mp-sidebar-content { gap: 14px; }
   .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-btn { min-height: 44px; }
+  /* Two tabs share a ~145px strip at this width — a full 44px box, not the
+     36px one that only clears the target together with the strip's padding. */
+  .mp-tab { min-height: 44px; padding: 0 6px; }
   /* The compact icon buttons are 18-22px wide — min-height alone leaves a
      narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
-  .mp-wp-ctx-btn, .mp-clear-route-btn, .mp-icon-btn { min-width: 44px; min-height: 44px; }
+  .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn { min-width: 44px; min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mp-sidebar, .mp-details, .mp-pill,
+  .mp-sidebar, .mp-details, .mp-pill, .mp-tab,
   .mp-open-full-btn, .mp-popover-item,
   .mp-add-btn, .mp-cta-primary,
   .mp-btn-primary, .mp-stop, .mp-poi,

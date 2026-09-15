@@ -13,3 +13,20 @@
    standard CSS reset pattern (Normalize / modern-css-reset).
    See AGENTS.md §Panel Development Best Practices > Form-element margin reset. */
 button, input, select, textarea, label, form { margin: 0; }
+
+/* The `hidden` attribute must win over any author display rule.
+
+   The UA stylesheet's `[hidden] { display: none }` loses to EVERY author
+   `display` declaration — that is why a "hidden" flex/grid element keeps
+   painting, and why this repo had grown a `[hidden]` band-aid per component
+   (.dashboard-dropdown-menu, .panel-overflow-popover, .trip-chip, …), each one
+   added after the bug. One owner makes the attribute mean what it says.
+
+   This is the BASELINE, not a blanket promise: an author rule that is both
+   `!important` and more specific than `[hidden]` still wins, so such a rule
+   needs its own `[hidden]` guard (or a drop of the unnecessary `!important`).
+   `npm run audit:hidden-display` (in `check:all`/`check:gates`) models that
+   cascade for every JS `hidden` toggle and fails on an unguarded winner; the
+   model's verdicts were verified in a real browser (163 targets × 4,449
+   display rules, reading getComputedStyle() with the attribute set). */
+[hidden] { display: none !important; }

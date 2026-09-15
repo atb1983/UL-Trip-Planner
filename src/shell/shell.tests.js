@@ -4535,8 +4535,25 @@ async function runTests() {
     t.assert(/wirePreferenceHandlers/.test(ppSrc), 'PreferencesPanel.mjs calls wirePreferenceHandlers()');
 
     // P5.2 — MapPanel.mjs
+    // MapPanel is the ONE panel loaded as a real ES module (index-shell.html:
+    // `<script type="module" src="/js/panels/MapPanel.mjs">`, the god-file
+    // decoupling from findings P3), so the GAS include-pipeline gotcha the other
+    // panels are still held to does not apply to it. What must stay true is the
+    // thing that rule existed to protect: the file is NOT reached through the
+    // scriptlet include pipeline, and every import it gains is a root-absolute
+    // /js service module — the sanctioned shared-service path (AGENTS.md §8),
+    // which is what keeps it from needing yet another window bridge.
     const mpSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'MapPanel.mjs'), 'utf8');
-    t.assert(!/^\s*import\s+/m.test(mpSrc), 'MapPanel.mjs has NO import statements (GAS include-pipeline gotcha)');
+    const shellForPanel = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    t.assert(/<script type="module" src="\/js\/panels\/MapPanel\.mjs"><\/script>/.test(shellForPanel),
+      'MapPanel.mjs is loaded as a real ES module (its imports resolve at runtime)');
+    // ...and its .mjs specifically: the panel's STYLESHEET is still a scriptlet
+    // include (a `<style>` block has no import mechanism), which is the one part
+    // of this file that keeps the pipeline contract.
+    t.assert(!/<\?!=?\s*include\(\s*'src\/panels\/MapPanel\.mjs/.test(shellForPanel),
+      'MapPanel.mjs is never inlined by the scriptlet include pipeline');
+    t.assert(!/^\s*import\s+[^'"]*from\s+'(?!\/js\/)/m.test(mpSrc),
+      'MapPanel.mjs imports only root-absolute /js service modules (no relative include deps)');
     t.assert(!/^\s*export\s+/m.test(mpSrc), 'MapPanel.mjs has NO export statements (window-attached)');
     t.assert(/MapPanel/.test(mpSrc), 'MapPanel.mjs defines MapPanel');
     t.assert(/window\.MapPanel/.test(mpSrc), 'MapPanel.mjs attaches to window');

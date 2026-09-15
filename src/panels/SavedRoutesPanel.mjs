@@ -1070,26 +1070,26 @@
       // shrink (minmax(0,1fr)) instead of a 3+1 grid that wrapped the descent
       // onto a second row. Each label text is its own span so a narrow rail
       // ellipsizes the WORD rather than wrapping the cell.
-      '<div class="sr-stats">' +
+      '<div class="sr-stats' + (statsEstimated ? ' is-estimated' : '') + '">' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.distance', 'Distance') + '</span></div><div class="sr-stat-val accent">' + dist + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.duration', 'Duration') + '</span><span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.ascent', 'Ascent') + '</span></div><div class="sr-stat-val green">' + ascent + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.descent', 'Descent') + '</span></div><div class="sr-stat-val pink">' + descent + '</div></div>' +
-      '</div>' +
-      // Estimates note (user request): a route with NO calculated line reports a
-      // straight-line distance and derived duration/elevation, and the four
+      // Estimates caveat (user request): a route with NO calculated line reports
+      // a straight-line distance and derived duration/elevation, and the four
       // cells above print those placeholders in the same confident style as a
-      // measured route. The row itself is one non-wrapping line, so the caveat
-      // lives here rather than inside a cell; the full sentence rides the title
-      // (hover) and the accessible name, since a narrow rail could only ever
-      // ellipsize it. Rule: routeStatsAreEstimated (js/route-ui-helpers.mjs).
+      // measured route. The caveat is a WARNING ICON in the row itself — the old
+      // separate note line cost 24px of the rail for one sentence. The icon is
+      // then the only cue, so the full sentence rides both title (hover) and
+      // aria-label (assistive tech) — never a colour-only or icon-only signal
+      // with no text behind it. Rule: routeStatsAreEstimated
+      // (js/route-ui-helpers.mjs).
       (statsEstimated
-        ? '<div class="sr-stats-note" role="note" title="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '" '
-          + 'aria-label="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '">'
-          + '<span class="sr-stats-note-ico" aria-hidden="true">≈</span> '
-          + '<span class="sr-stats-note-text">' + _t('panel.savedRoutes.statsEstimated', 'Estimates · distance · time · elevation') + '</span>'
-          + '</div>'
+        ? '<span class="sr-stats-warn" role="img"'
+          + ' title="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '"'
+          + ' aria-label="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '">⚠️</span>'
         : '') +
+      '</div>' +
       '<div class="sr-detail-group">' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> ' + _t('panel.savedRoutes.activity', 'Activity') + '</span><span class="sr-badge ' + act + '">' + _esc(actDisp.label) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
@@ -1940,9 +1940,17 @@
   function _previewWpLabel(wp, prev, index, total) {
     if (!wp || typeof window === 'undefined' || !window.mapLeaflet
       || typeof window.mapLeaflet.waypointTooltipHtml !== 'function') return undefined;
-    var roleLabel = index === 0
+    // ENDPOINTS come from the waypoint's own role, not from its index: the Map
+    // panel derives `type` from the routing subset, so a POI saved at either end
+    // is a side note there and must not be labelled the route's start or finish
+    // here either. Position remains the fallback for records saved before roles
+    // existed (`rw === null`), which is why `total` is still an argument.
+    var rw = (wp.type === 'origin' || wp.type === 'dest') ? wp.type : null;
+    var isOrigin = rw ? rw === 'origin' : index === 0;
+    var isDest = rw ? rw === 'dest' : (index === total - 1 && total >= 2);
+    var roleLabel = isOrigin
       ? _t('panel.map.startWaypoint', 'Start')
-      : ((index === total - 1 && total >= 2)
+      : (isDest
         ? _t('panel.map.destinationWaypoint', 'Destination')
         : (_t('panel.map.waypointLabel', 'Waypoint') + ' ' + (index + 1)));
     // Point types are stored as a key ('water_source') on this surface (the

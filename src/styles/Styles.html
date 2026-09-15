@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-09-14T16:53:11.410Z
+  Generated: 2026-09-15T09:49:45.619Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -29,6 +29,21 @@
    standard CSS reset pattern (Normalize / modern-css-reset).
    See AGENTS.md §Panel Development Best Practices > Form-element margin reset. */
 button, input, select, textarea, label, form { margin: 0; }
+
+/* The `hidden` attribute must win over any author display rule.
+
+   The UA stylesheet's `[hidden] { display: none }` loses to EVERY author
+   `display` declaration — that is why a "hidden" flex/grid element keeps
+   painting, and why this repo had grown a `[hidden]` band-aid per component
+   (.dashboard-dropdown-menu, .panel-overflow-popover, .trip-chip, …), each one
+   added after the bug. One owner makes the attribute mean what it says.
+
+   This is the BASELINE, not a blanket promise: an author rule that is both
+   `!important` and more specific than `[hidden]` still wins, so such a rule
+   needs its own `[hidden]` guard (or a drop of the unnecessary `!important`).
+   The invariant is enforced by `npm run audit:hidden-display`, which walks
+   every JS `hidden` toggle against the whole stylesheet in a real browser. */
+[hidden] { display: none !important; }
 </style>
 
 <!-- ── fonts ──────────────────────────────────── -->
@@ -2587,6 +2602,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   max-width: 380px;
   line-height: 1.4;
 }
+
 
 /* Achievements & Stats sheet (PR-P.1) */
 .ach-progress-row {

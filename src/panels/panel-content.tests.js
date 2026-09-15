@@ -32,11 +32,22 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const notificationsCss = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
-const inspirationCss = fs.readFileSync(path.join(__dirname, 'InspirationConfigPanel.css'), 'utf8');
-const activitiesCss = fs.readFileSync(path.join(__dirname, 'ActivitiesConfigPanel.css'), 'utf8');
-const rightConfigCss = fs.readFileSync(path.join(__dirname, 'RightConfigPanel.css'), 'utf8');
-const preferencesHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'PreferencesPanel.html'), 'utf8');
+
+/**
+ * Read a source file for structural assertions.
+ *
+ * Every regex below is written with `\n`, so a CRLF working tree silently
+ * made nine assertions in the map/preview + pick-flow block fail while the
+ * behavior they pin was correct (measured: normalizing the reads takes this
+ * suite from 3312/9 to 3321/0 with nothing else changed). Normalizing here —
+ * once, for every read — keeps the assertions readable and the gate honest.
+ */
+const readSrc = (file, enc = 'utf8') => fs.readFileSync(file, enc).replace(/\r\n/g, '\n');
+const notificationsCss = readSrc(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
+const inspirationCss = readSrc(path.join(__dirname, 'InspirationConfigPanel.css'), 'utf8');
+const activitiesCss = readSrc(path.join(__dirname, 'ActivitiesConfigPanel.css'), 'utf8');
+const rightConfigCss = readSrc(path.join(__dirname, 'RightConfigPanel.css'), 'utf8');
+const preferencesHtml = readSrc(path.join(__dirname, '..', 'components', 'PreferencesPanel.html'), 'utf8');
 
 // ─── SimpleTester (in-house, matches project's minimal-deps test style) ────
 
@@ -419,7 +430,7 @@ function buildPanelSandbox(mockWindow) {
  * @returns {object} the populated window
  */
 function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
-  const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
+  const src = readSrc(path.join(__dirname, file), 'utf8');
   const mock = buildPanelSandbox(mockWindow);
   const sandbox = {
     console,
@@ -450,7 +461,7 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
   // the loaded module consumes it — mirrors the production shell module-block
   // side-effect import, so `window.GearKit` resolves to the REAL vocabulary.
   if (src.indexOf('window.GearKit') !== -1) {
-    const gearKitSrc = fs.readFileSync(path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8');
+    const gearKitSrc = readSrc(path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8');
     vm.runInContext(stripEsm(gearKitSrc), sandbox, { filename: 'GearKit.mjs' });
   }
   // Inject the SHARED gear-item detail popover (GearItemDetail.mjs) whenever
@@ -458,7 +469,7 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
   // Gear Pack shows on row hover (user request), so tests exercise the real
   // shared renderer (mirrors the shell module-block include).
   if (src.indexOf('window.GearItemDetail') !== -1) {
-    const gidSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'GearItemDetail.mjs'), 'utf8');
+    const gidSrc = readSrc(path.join(__dirname, '..', 'components', 'GearItemDetail.mjs'), 'utf8');
     vm.runInContext(stripEsm(gidSrc), sandbox, { filename: 'GearItemDetail.mjs' });
   }
   // Inject the SHARED gear swap drawer (GearSwapDialog.mjs) whenever the
@@ -467,8 +478,21 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
   // modal), so tests exercise the real shared shell + css (mirrors the shell
   // module-block include).
   if (src.indexOf('window.GearSwapDialog') !== -1) {
-    const gsdSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
+    const gsdSrc = readSrc(path.join(__dirname, '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
     vm.runInContext(stripEsm(gsdSrc), sandbox, { filename: 'GearSwapDialog.mjs' });
+  }
+  // Inject the SHARED route-role rule (js/route-ui-helpers.mjs) whenever the
+  // loaded module consumes it — MapPanel imports the membership test and the
+  // endpoint-role derivation from there (one owner, shared with the Saved
+  // Routes preview), so the sandbox must run the real module rather than
+  // leaving the bindings undefined.
+  if (src.indexOf('_ruAssignRouteRoles') !== -1) {
+    const helpersSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+    vm.runInContext(stripEsm(helpersSrc)
+      + '\nvar _ruIsRoutingWaypoint = isRoutingWaypoint;'
+      + '\nvar _ruRouteEndpoints = routeEndpoints;'
+      + '\nvar _ruAssignRouteRoles = assignRouteRoles;'
+    , sandbox, { filename: 'route-ui-helpers.mjs' });
   }
   // Inject the REAL canonical map module whenever the loaded module consumes
   // its preview contract — the host id + `mp-cond-map map-readonly` markup ARE
@@ -481,7 +505,7 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
   }
   // Preload shared components the panel composes (same sandbox window).
   (preloadFiles || []).forEach((rel) => {
-    const compSrc = fs.readFileSync(path.join(__dirname, rel), 'utf8');
+    const compSrc = readSrc(path.join(__dirname, rel), 'utf8');
     vm.runInContext(stripEsm(compSrc), sandbox);
   });
   let script = stripEsm(src);
@@ -513,7 +537,7 @@ async function runTests() {
       'SavedRoutesPanel.mjs':  { event: "emit('saved-routes:changed'",    tab: "tabId: 'saved-routes'" },
     };
     for (const file of Object.keys(panelEvents)) {
-      const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
+      const src = readSrc(path.join(__dirname, file), 'utf8');
       const spec = panelEvents[file];
       t.assert(src.includes(spec.event) && src.includes(spec.tab),
         file + ' emits ' + spec.event + ' with ' + spec.tab);
@@ -522,7 +546,7 @@ async function runTests() {
     }
     // DiscoveryPanel toggles favourites too — both favourite sites must
     // announce favourites:changed with the fresh count.
-    const disc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    const disc = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert((disc.match(/emit\('favourites:changed'/g) || []).length >= 2,
       'DiscoveryPanel announces favourites:changed at both save + unsave sites');
   });
@@ -534,8 +558,8 @@ async function runTests() {
   // the selected location as the first editable waypoint (handled in MapPanel
   // mount, asserted in MapPanel.tests.js).
   await tester.group('Favourites + Discovery: Open on map closes the detail subpanel first', (t) => {
-    const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
-    const discSrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    const favSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    const discSrc = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     // Both map buttons must call closeSubPanel() before mounting the map.
     t.assert(/var mapBtn = content\.querySelector\('\.fav-map-btn'\);[\s\S]+?closeSubPanel\(\);[\s\S]+?_openCanonicalMap\(\{/.test(favSrc),
       'Favourites Open-on-map closes the detail subpanel before opening the map');
@@ -657,7 +681,7 @@ async function runTests() {
     // (max-width:100%) with horizontal scroll when the single row can't fit,
     // and the narrow-width media query wraps gracefully instead of scrolling.
     {
-      const crewCss = fs.readFileSync(path.join(__dirname, 'CrewPanel.css'), 'utf8');
+      const crewCss = readSrc(path.join(__dirname, 'CrewPanel.css'), 'utf8');
       const statsRule = crewCss.slice(crewCss.indexOf('.cv2-hero-stats{'), crewCss.indexOf('/* Higher specificity'));
       t.assert(statsRule.indexOf('max-width:100%') !== -1 && statsRule.indexOf('overflow-x:auto') !== -1
         && statsRule.indexOf('scrollbar-width:thin') !== -1,
@@ -732,7 +756,7 @@ async function runTests() {
           `GearOptimizerPanel.getContent() does NOT ship a broken CTA (A.6 closeout)`);
       }
       if (p.global === 'DiscoveryPanel') {
-        const discoverySrc = fs.readFileSync(path.join(__dirname, p.file), 'utf8');
+        const discoverySrc = readSrc(path.join(__dirname, p.file), 'utf8');
         const executableDiscoverySrc = discoverySrc
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .replace(/\/\/.*$/gm, '');
@@ -765,7 +789,7 @@ async function runTests() {
         // Map actions must use the canonical inspector MapPanel. The legacy
         // MapService.open() opens the full-screen MapView modal and must
         // not return to this panel after the Favourite → Map migration.
-        const favouritesSrc = fs.readFileSync(path.join(__dirname, p.file), 'utf8');
+        const favouritesSrc = readSrc(path.join(__dirname, p.file), 'utf8');
         const executableFavouritesSrc = favouritesSrc
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .replace(/\/\/.*$/gm, '');
@@ -889,7 +913,7 @@ async function runTests() {
         && html.indexOf('role="button"') !== -1
         && html.indexOf('tabindex="0"') !== -1,
         'companion card root is the delegated activation target (role=button + tabindex)');
-      const brSrc = fs.readFileSync(path.join(__dirname, 'BriefingPanel.mjs'), 'utf8');
+      const brSrc = readSrc(path.join(__dirname, 'BriefingPanel.mjs'), 'utf8');
       t.assert(brSrc.indexOf("globalOpenWidgetFullPanel('TripDialer')") !== -1,
         'companion card opens the TripDialer full panel on tap');
     }
@@ -1178,7 +1202,7 @@ async function runTests() {
       'event cards no longer double the emoji (tile ✨ + clean name; detail title keeps it)');
 
     // Detail action buttons match the lunar full-panel → details pattern.
-    const src = fs.readFileSync(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
     t.assert(src.indexOf("S.t('panel.sky.addCalendar', '📅 Calendar')") !== -1
       && src.indexOf('Add to Google Calendar') === -1,
       'detail calendar button label matches the lunar pattern (📅 Calendar)');
@@ -1252,8 +1276,8 @@ async function runTests() {
     // stats show real values even with no home location / no API payload.
     t.assert(html.indexOf('v v--sunrise">—') === -1 && html.indexOf('v v--sunset">—') === -1,
       'condensed sunrise/sunset are filled without home data (single source of truth)');
-    const src = fs.readFileSync(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'SkytimePanel.css'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'SkytimePanel.css'), 'utf8');
 
     // Stat pills: per-stat tint classes + icons + i18n labels.
     t.assert(html.indexOf('sky-stat--sunrise') !== -1
@@ -1325,7 +1349,7 @@ async function runTests() {
   // loc-preview anti-squeeze rule, the Stats highlights strip, and the
   // 12-month chart bucket fix (the old `% 7` merged Aug-Dec into Jan-May).
   await tester.group('Favourites + Stats reskin: surfaces, bulk bar, highlights, month fix', (t) => {
-    const favCss = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.css'), 'utf8');
+    const favCss = readSrc(path.join(__dirname, 'FavouritesPanel.css'), 'utf8');
     t.assert(/radial-gradient\(900px 520px at 88% -12%/.test(favCss),
       'Favourites root has an ambient color-glow background (not flat dark)');
     t.assert(/favHeroGlow/.test(favCss) && /prefers-reduced-motion: reduce/.test(favCss),
@@ -1371,7 +1395,7 @@ async function runTests() {
       && /fav-v2-detail-notes\{[^}]*background:rgba\(255,255,255,0.05/.test(favCss)
       && /fav-v2-detail-stat\{[^}]*background:linear-gradient\(160deg,rgba\(255,255,255,0.08/.test(favCss),
       'detail view is reskinned light: ambient bg, card header, brighter stat tiles + notes card');
-    const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    const favSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
     t.assert(/background:' \+ catGrad \+ ';height:160px/.test(favSrc),
       'detail no-image preview banner matches the image-variant height (160px)');
     // Detail view de-dup (2026-08): category lives in the preview badge +
@@ -1399,7 +1423,7 @@ async function runTests() {
       && favCss.indexOf('fav-v2-detail-stat-v--coords') !== -1,
       'CSS follows: coords-overlay rule replaced by hint, coords card modifier present');
 
-    const statsSrc = fs.readFileSync(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
+    const statsSrc = readSrc(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
     t.assert(statsSrc.indexOf('stats-summary-strip') !== -1
       && statsSrc.indexOf('avgKmPerTrip') !== -1
       && statsSrc.indexOf('avgElevPerTrip') !== -1
@@ -1412,7 +1436,7 @@ async function runTests() {
       && /var months = _monthLabels\(\);/.test(statsSrc),
       'chart labels come from the localized _monthLabels() source (single 12-bucket source)');
 
-    const statsCss = fs.readFileSync(path.join(__dirname, 'StatsPanel.css'), 'utf8');
+    const statsCss = readSrc(path.join(__dirname, 'StatsPanel.css'), 'utf8');
     t.assert(/radial-gradient\(900px 520px at 90% -12%/.test(statsCss),
       'Stats main has an ambient color-glow background');
     t.assert(/stats-summary-strip\{/.test(statsCss) && /stats-ss-lbl/.test(statsCss),
@@ -1525,7 +1549,7 @@ async function runTests() {
   // banner looked shortened + grid single-column). Fix: the panel watches
   // the wrapper class via MutationObserver and re-applies the layout class.
   await tester.group('Celestial Outlook config self-contained switches + Favourites fullscreen layout observer', (t) => {
-    const neCss = fs.readFileSync(path.join(__dirname, 'CelestialOutlookConfigPanel.css'), 'utf8');
+    const neCss = readSrc(path.join(__dirname, 'CelestialOutlookConfigPanel.css'), 'utf8');
     // The switches must be self-contained (rendered even when the
     // Preferences component's .pref-switch styles aren't loaded) and the
     // width/margin/padding resets neutralize the _forms.css button leak.
@@ -1540,7 +1564,7 @@ async function runTests() {
     t.assert(/necfg-row \.necfg-switch:focus-visible \{[\s\S]*?outline: 2px solid/.test(neCss),
       'celestial-outlook config switch has a visible keyboard focus outline');
 
-    const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    const favSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
     // The panel must observe the .rail-sheet-wrapper class (so the sheet
     // chrome ⛶ fullscreen button re-triggers the container-based layout) and
     // disconnect on unmount.
@@ -1562,7 +1586,7 @@ async function runTests() {
     // CSS timing-independent fallback: when the wrapper is fullscreen the
     // full layout is forced by CSS regardless of a stale -condensed/-inspector
     // class (MutationObserver can lag a frame on the rail-sheet-full path).
-    const favCss2 = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.css'), 'utf8');
+    const favCss2 = readSrc(path.join(__dirname, 'FavouritesPanel.css'), 'utf8');
     t.assert(favCss2.indexOf('.rail-sheet-wrapper.fullscreen .fav-v2-grid{grid-template-columns:repeat(3,1fr)}') !== -1
       && favCss2.indexOf('.rail-sheet-wrapper.fullscreen .fav-v2-hero{min-width:260px;width:auto}') !== -1,
       'CSS forces the full grid + hero layout whenever the wrapper is fullscreen (no JS-timing dependency)');
@@ -1574,7 +1598,7 @@ async function runTests() {
   // tiles, notes/description cards, glowing icon — while the map canvases
   // stay dark.
   await tester.group('DiscoveryPanel: location detail reskin surfaces', (t) => {
-    const discCss = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.css'), 'utf8');
+    const discCss = readSrc(path.join(__dirname, 'DiscoveryPanel.css'), 'utf8');
     const reskinIdx = discCss.indexOf('DEEPER RESKIN');
     t.assert(reskinIdx !== -1, 'DiscoveryPanel.css contains the DEEPER RESKIN block');
     const reskin = reskinIdx === -1 ? '' : discCss.slice(reskinIdx);
@@ -1600,7 +1624,7 @@ async function runTests() {
     t.assert(/disc-detail-description--thumb/.test(discCss) === false
       && /disc-detail-desc-thumb/.test(discCss) === false,
       'the separate description thumbnail CSS was removed');
-    const discSrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    const discSrc = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert(/disc-detail-img-cat/.test(discSrc)
       && /' \+ _esc\(_catLabel\(place\.category \|\| 'Other'\)\) \+ '<\/div>'/.test(discSrc),
       'detail builder overlays the localized category badge on the image');
@@ -1653,14 +1677,14 @@ async function runTests() {
   // user's canonical-component hierarchy: SetLocationPanel and the
   // Favourites add flow both consume it; neither reuses the other panel.
   await tester.group('SetLocationPicker: canonical shared picker surface component', (t) => {
-    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+    const pickerSrc = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
 
     // GPS/Map action buttons sit below the validation row (user request:
     // text labels + row placement). They must neutralize the legacy
     // unscoped `button { margin-top: 25px }` leak from _forms.css — the
     // buttons were pushed 25px low in their grid cells (same leak the
     // presets / env-action / pill-edit buttons already neutralize).
-    const pickerCssActionsRow = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
+    const pickerCssActionsRow = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
     t.assert(/sl-actions-row/.test(pickerCssActionsRow)
       && /sl-actions-row > \.sl-gps-btn,[\s\S]*?margin: 0;/.test(pickerCssActionsRow),
       'actions-row GPS/Map buttons neutralize the legacy button margin-top leak (vertically centered)');
@@ -1799,7 +1823,7 @@ async function runTests() {
     //       modal to <body> (mEl.parentNode !== document.body) and clears
     //       every inline override unconditionally — no container guard;
     //   (2) rescueMapModal also clears the inline overrides it leaves behind.
-    const mapViewSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+    const mapViewSrc = readSrc(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
     t.assert(/mEl\.parentNode !== document\.body/.test(mapViewSrc)
       && /window\.mapLeaflet\.resetModalToFullscreen\(mEl\)/.test(mapViewSrc)
       && mapViewSrc.indexOf('mEl.parentNode === inlineContainer') === -1,
@@ -2010,7 +2034,7 @@ async function runTests() {
       'All → shows at the chip cap and flips aria-expanded with the expand state');
 
     // The component CSS is the single source of the sl-* surface styles.
-    const pickerCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
+    const pickerCss = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
     t.assert(pickerCss.indexOf('.sl-extra-fields') !== -1
       && pickerCss.indexOf('.sl-extra-fields.revealed') !== -1,
       'extra-fields slot styles live in the component CSS (hidden until revealed)');
@@ -2077,7 +2101,7 @@ async function runTests() {
     // The expanded overlay leaves #map-inline-container, so the inline
     // read-only rules stop matching — the canonical flip's own class keeps
     // the editing chrome suppressed, in the shared map stylesheet.
-    const mapPanelCssForExpand = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+    const mapPanelCssForExpand = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
     t.assert(mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-actions-ctrl') !== -1
       && mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-ctx-popover') !== -1,
       'expanded overlay keeps the map read-only (editing chrome stays hidden outside the container)');
@@ -2108,8 +2132,8 @@ async function runTests() {
   // strategy, but guarded on the server status DTO so early boot never
   // nags.
   await tester.group('SetLocationPicker: reverse-lookup availability badge', (t) => {
-    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
-    const pickerCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
+    const pickerSrc = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+    const pickerCss = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
 
     // Markup: the badge lives inside the input card (below the action
     // buttons), is hidden by default, and carries a deep-link button.
@@ -2178,7 +2202,7 @@ async function runTests() {
     // Localization: both locales carry the badge strings (flat-key dict —
     // 4 keys × en + es = 8 occurrences; the dict parity test enforces the
     // identical key-set invariant).
-    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const revgeoKeys = (i18nSrc.match(/'setlocation\.reverseLookup\.(plugin|key|enable|addKey)'/g) || []).length;
     t.assert(revgeoKeys >= 8,
       'badge strings have flat i18n keys in both locales (found ' + revgeoKeys + ' of 8)');
@@ -2198,8 +2222,8 @@ async function runTests() {
   // already-mounted reactive surfaces (SetLocationPanel, topbar chips)
   // showing a stale "no home location" state after the user saves.
   await tester.group('home-location writers emit location:changed via the canonical store', (t) => {
-    const locInputSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'LocationInput.html'), 'utf8');
-    const modalsSrc = fs.readFileSync(path.join(__dirname, '..', 'controllers', 'ModalsController.html'), 'utf8');
+    const locInputSrc = readSrc(path.join(__dirname, '..', 'components', 'LocationInput.html'), 'utf8');
+    const modalsSrc = readSrc(path.join(__dirname, '..', 'controllers', 'ModalsController.html'), 'utf8');
     t.assert(/prefix === 'loc' && typeof window !== 'undefined' && window.globalLocationStore/.test(locInputSrc)
       && /window\.globalLocationStore\.setHomeLocation\(coords, name\)/.test(locInputSrc),
       'LocationInput v1 announces the home (loc) prefix through the canonical store (emits location:changed)');
@@ -2217,9 +2241,9 @@ async function runTests() {
   // home location now rides the same seam), and (2) the shell boot calls
   // globalSyncUserPreferences to pull them back + announce location:changed.
   await tester.group('account data persists server-side and restores at shell boot', (t) => {
-    const storeSrc = fs.readFileSync(path.join(__dirname, '..', 'utils', 'GlobalLocationStore.mjs'), 'utf8');
-    const pluginsSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'PluginsManager.html'), 'utf8');
-    const shellSrc = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    const storeSrc = readSrc(path.join(__dirname, '..', 'utils', 'GlobalLocationStore.mjs'), 'utf8');
+    const pluginsSrc = readSrc(path.join(__dirname, '..', 'components', 'PluginsManager.html'), 'utf8');
+    const shellSrc = readSrc(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
     t.assert(/function _persistHomeToServer/.test(storeSrc)
       && /_persistHomeToServer\(\);/.test(storeSrc)
       && /api\/auth\/preferences/.test(storeSrc)
@@ -2340,14 +2364,14 @@ async function runTests() {
     t.assert(html.indexOf('id="pd-map"') === -1,
       'the bespoke #pd-map wrapper id (which defeated every inline rule) is gone');
 
-    const mapViewSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
-    const mapPanelCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+    const mapViewSrc = readSrc(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+    const mapPanelCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
     t.assert(/#map-inline-container #map-view-modal \.map-view-head/.test(mapViewSrc),
       'MapView.html still hides the fullscreen title bar inside an inline host');
     t.assert(/#map-inline-container\.mp-cond-map #map-view-modal \.leaflet-control-zoom/.test(mapPanelCss),
       'MapPanel.css still hides the editing kit inside a compact read-only host');
 
-    const panelSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    const panelSrc = readSrc(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
     t.assert(/var container = slotEl\.querySelector\('#map-inline-container'\);/.test(panelSrc),
       'the shared modal boots into the slot-scoped host, never a hidden sibling');
 
@@ -2359,7 +2383,7 @@ async function runTests() {
       'the place map keeps an accessible name without an i18n bridge');
     t.assert(/placeDetails\.locationPreview/.test(panelSrc),
       'the place map names itself a location preview through its own i18n key');
-    const dict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const dict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert((dict.match(/'placeDetails\.locationPreview'/g) || []).length === 2,
       'placeDetails.locationPreview is translated in both locales');
     t.assert(!/'placeDetails\.mapPreview'/.test(dict),
@@ -2389,7 +2413,7 @@ async function runTests() {
     // every button, which pushes the status edit glyph off the flex center
     // line. The shared picker must reset it (AGENTS.md §5.2 flex-row
     // alignment).
-    const setLocCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
+    const setLocCss = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
     t.assert(/\.sl-status-edit \{[\s\S]*?margin: 0 0 0 auto;/.test(setLocCss)
       && /\.sl-status-edit \{[\s\S]*?display: inline-flex; align-items: center; justify-content: center;/.test(setLocCss),
       'status edit button is vertically centered (legacy margin-top leak reset + inline-flex)');
@@ -2492,7 +2516,7 @@ async function runTests() {
   // an accessible status region fed by the provider timestamp with an honest
   // unavailable fallback (see also WeatherFullWidget.tests.js).
   await tester.group('WeatherFullWidget: availability status uses provider freshness', (t) => {
-    const weatherSrc = fs.readFileSync(path.join(__dirname, '../views/widgets/WeatherFullWidget.mjs'), 'utf8');
+    const weatherSrc = readSrc(path.join(__dirname, '../views/widgets/WeatherFullWidget.mjs'), 'utf8');
     t.assert(/role="status" aria-live="polite"/.test(weatherSrc), 'weather widget renders an accessible status region');
     t.assert(/lastUpdated \|\| wx\.updatedAt \|\| wx\.timestamp \|\| wx\.fetchedAt/.test(weatherSrc),
       'weather status consumes an available provider timestamp');
@@ -2501,7 +2525,7 @@ async function runTests() {
 
   // ─── Notification quiet-hours contract ───────────────────────────
   await tester.group('Notifications config: quiet hours are opt-in', (t) => {
-    const notificationsSrc = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
+    const notificationsSrc = readSrc(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
     t.assert(/td_notifications_quiet_hours/.test(notificationsSrc), 'quiet-hours state has a dedicated persisted key');
     t.assert(/quiet\.enabled === true/.test(notificationsSrc), 'quiet hours are disabled unless explicitly enabled');
     t.assert(/type="time"/.test(notificationsSrc), 'quiet hours expose editable start/end times');
@@ -2516,7 +2540,7 @@ async function runTests() {
       'wiring: quiet-hours restore reads/writes aria-checked');
     t.assert(/!cb\.hasAttribute\('data-notif-key'\)/.test(notificationsSrc),
       'wiring: generic switch handler skips the quiet-hours toggle (no notif-pref key)');
-    const notificationsCssLocal = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
+    const notificationsCssLocal = readSrc(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
     t.assert(notificationsCssLocal.indexOf('.notif-quiet-switch::before') !== -1
       && notificationsCssLocal.indexOf('.notif-quiet-switch::after') !== -1,
       'css: quiet-hours switch has self-contained track + knob visuals');
@@ -2526,56 +2550,56 @@ async function runTests() {
 
   // ─── Location source/precision contract ─────────────────────────
   await tester.group('SetLocationPanel: source and offline manual-entry hint', (t) => {
-    const locationSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    const locationSrc = readSrc(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
     t.assert(/statusHint/.test(locationSrc), 'Set Location passes source/precision status metadata');
     t.assert(/Manual coordinates remain available offline/.test(locationSrc), 'Set Location documents offline manual entry');
   });
 
   // ─── Notifications category/offline status contract ─────────────
   await tester.group('Notifications config: category/offline guidance is visible', (t) => {
-    const notificationsSrc = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
+    const notificationsSrc = readSrc(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
     t.assert(/notif-category-status/.test(notificationsSrc), 'Notifications renders an accessible category status');
     t.assert(/Safety and planning alerts/.test(notificationsSrc), 'Notifications explains offline scheduled alerts');
   });
 
   // ─── Activities preview contract ─────────────────────────────────
   await tester.group('ActivitiesConfigPanel: custom activity preview explains impact', (t) => {
-    const activitiesSrc = fs.readFileSync(path.join(__dirname, 'ActivitiesConfigPanel.mjs'), 'utf8');
+    const activitiesSrc = readSrc(path.join(__dirname, 'ActivitiesConfigPanel.mjs'), 'utf8');
     t.assert(/act-cfg-preview/.test(activitiesSrc), 'Activities renders a live preview region');
     t.assert(/hydration, energy, and gear/.test(activitiesSrc), 'Activities preview explains calculation impact');
   });
 
   // ─── Favourites offline sync contract ─────────────────────────────
   await tester.group('FavouritesPanel: local locations expose sync status', (t) => {
-    const favouritesSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    const favouritesSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
     t.assert(/fav-data-status/.test(favouritesSrc), 'Favourites renders an accessible sync-status region');
     t.assert(/pending sync/.test(favouritesSrc) && /available offline/.test(favouritesSrc), 'Favourites labels pending and offline-ready states');
   });
 
   // ─── Achievements offline status contract ─────────────────────────
   await tester.group('AchievementsPanel: progress status is available offline', (t) => {
-    const achievementsSrc = fs.readFileSync(path.join(__dirname, 'AchievementsPanel.mjs'), 'utf8');
+    const achievementsSrc = readSrc(path.join(__dirname, 'AchievementsPanel.mjs'), 'utf8');
     t.assert(/achievements-data-status/.test(achievementsSrc), 'Achievements renders an accessible data-status region');
     t.assert(/available offline/.test(achievementsSrc), 'Achievements labels offline progress availability');
   });
 
   // ─── Lunar offline status contract ───────────────────────────────
   await tester.group('LunarForecastPanel: offline phase assumptions are visible', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/lunar-data-status/.test(lunarSrc), 'Lunar Forecast renders an accessible status region');
     t.assert(/device timezone/.test(lunarSrc), 'Lunar Forecast labels timezone assumptions');
   });
 
   // ─── Stats offline summary contract ──────────────────────────────
   await tester.group('StatsPanel: local summary explains pending sync', (t) => {
-    const statsSrc = fs.readFileSync(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
+    const statsSrc = readSrc(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
     t.assert(/stats-data-status/.test(statsSrc), 'Stats renders an accessible data-status region');
     t.assert(/Local summary/.test(statsSrc) && /pending sync/.test(statsSrc), 'Stats labels local totals and pending synchronization');
   });
 
   // ─── Discovery offline status contract ───────────────────────────
   await tester.group('DiscoveryPanel: cached suggestion status is visible', (t) => {
-    const discoverySrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    const discoverySrc = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert(/disc-data-status/.test(discoverySrc), 'Discovery renders an accessible data-status region');
     t.assert(/Cached suggestions available/.test(discoverySrc), 'Discovery labels cached suggestions');
     t.assert(/Suggestions unavailable offline/.test(discoverySrc), 'Discovery labels offline unavailability');
@@ -2583,7 +2607,7 @@ async function runTests() {
 
   // ─── Celestial freshness/status contract ─────────────────────────
   await tester.group('CelestialOutlookPanel: cached freshness status is visible', (t) => {
-    const celestialSrc = fs.readFileSync(path.join(__dirname, 'CelestialOutlookPanel.mjs'), 'utf8');
+    const celestialSrc = readSrc(path.join(__dirname, 'CelestialOutlookPanel.mjs'), 'utf8');
     t.assert(/td_astro_events_v3_ts/.test(celestialSrc), 'celestial panel reads its cached update timestamp');
     t.assert(/cel-data-status/.test(celestialSrc), 'celestial panel renders an accessible freshness status');
     t.assert(/Astronomy data unavailable/.test(celestialSrc), 'celestial panel has an honest unavailable fallback');
@@ -2597,7 +2621,7 @@ async function runTests() {
   // geocoded a new one. A fresh/readOnly mount must clear the edit id so
   // a later "draw + save" creates a NEW route, never overwrites stale.
   await tester.group('MapPanel: edit drill-in overrides by id (single source of truth)', (t) => {
-    const mapSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+    const mapSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
     const executableMapSrc = mapSrc
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
@@ -2630,7 +2654,7 @@ async function runTests() {
   // SetLocationPanel must never grow add-mode/return-only machinery or
   // favourite fields (user directive on the shared-components hierarchy).
   await tester.group('SetLocationPanel: pure show/set-home (no add-mode or favourite fields)', (t) => {
-    const setLocSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    const setLocSrc = readSrc(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
     t.assert(setLocSrc.indexOf('addMode') === -1
       && setLocSrc.indexOf('returnOnly') === -1
       && setLocSrc.indexOf('Save as favourite') === -1
@@ -2643,7 +2667,7 @@ async function runTests() {
       && /prefix: 'setloc'/.test(setLocSrc),
       'SetLocationPanel delegates getContent to the canonical SetLocationPicker component');
     // The component renders the canonical header for every context.
-    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+    const pickerSrc = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
     t.assert(/sl-title">' \+ _esc\(title\)/.test(pickerSrc)
       && /opts\.title \|\| _t\('setlocation\.title', 'Set Location'\)/.test(pickerSrc)
       && /opts\.prefix \|\| 'setloc'/.test(pickerSrc),
@@ -2652,7 +2676,7 @@ async function runTests() {
 
   // ─── Location picker chips preserve coordinates ────────────────────
   await tester.group('SetLocationPicker: recent/favourite/discovery chips carry coordinates', (t) => {
-    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+    const pickerSrc = readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
     t.assert(/data-lat=/.test(pickerSrc) && /data-lon=/.test(pickerSrc),
       'location chips expose latitude and longitude data attributes');
     t.assert(/setValid\(item\.name, item\.lat, item\.lon\)/.test(pickerSrc),
@@ -2668,7 +2692,7 @@ async function runTests() {
   // only standardizes the open + poll choreography; the panel itself is
   // never reused wholesale for context-specific add flows.
   await tester.group('SetLocationPanel: canonical globalOpenSetLocationSubpanel opener', (t) => {
-    const setLocSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    const setLocSrc = readSrc(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
     t.assert(/function globalOpenSetLocationSubpanel\(opts\)/.test(setLocSrc)
       && setLocSrc.indexOf('window.globalOpenSetLocationSubpanel = globalOpenSetLocationSubpanel') !== -1,
       'SetLocationPanel exposes the canonical opener on window');
@@ -2687,7 +2711,7 @@ async function runTests() {
     // variable and the old helper name so a rename can't sneak past.
     const leakPanels = ['DiscoveryPanel.mjs', 'SkytimePanel.mjs', 'LunarForecastPanel.mjs', 'FavouritesPanel.mjs'];
     const leaks = leakPanels.filter(function (f) {
-      const src = fs.readFileSync(path.join(__dirname, f), 'utf8');
+      const src = readSrc(path.join(__dirname, f), 'utf8');
       return src.indexOf('_homePollTimer = setInterval') !== -1 || src.indexOf('_clearHomePoll') !== -1;
     });
     t.assert(leaks.length === 0,
@@ -2701,11 +2725,11 @@ async function runTests() {
   // BOTH panes when the panel is expanded — Lunar previously did exactly
   // this. Layout must live in a class, never inline.
   await tester.group('LunarForecastPanel: condensed wrapper layout is class-based (fullscreen shows full only)', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/<div class="sheet-condensed lunar-sheet-condensed">/.test(lunarSrc)
       && !/sheet-condensed" style="[^"]*display:/.test(lunarSrc),
       'Lunar condensed wrapper uses the class, no inline display (shell fullscreen rule can hide it)');
-    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    const lunarCss = readSrc(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
     t.assert(/\.lunar-sheet-condensed\{[^}]*display:flex;flex-direction:column;gap:14px/.test(lunarCss),
       'condensed layout (flex column, gap) lives in .lunar-sheet-condensed');
     // Cross-panel guard: NO panel may build a sheet-condensed OR
@@ -2715,7 +2739,7 @@ async function runTests() {
     // collapsed).
     const sheetPanels = ['DiscoveryPanel.mjs', 'SkytimePanel.mjs', 'FavouritesPanel.mjs', 'GearClosetPanel.mjs', 'LunarForecastPanel.mjs'];
     const offenders = sheetPanels.filter(function (f) {
-      return /sheet-(?:condensed|full-only)" style="[^"]*display:/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+      return /sheet-(?:condensed|full-only)" style="[^"]*display:/.test(readSrc(path.join(__dirname, f), 'utf8'));
     });
     t.assert(offenders.length === 0,
       `no panel sets display inline on a sheet-condensed/sheet-full-only wrapper (offenders: ${offenders.join(', ') || 'none'})`);
@@ -2727,10 +2751,10 @@ async function runTests() {
   // and its sizing CSS must both be removed together. The detail dialog's
   // own ring (.lunar-detail-ring) is a separate element and stays.
   await tester.group('LunarForecastPanel: full hero has no illumination ring', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(lunarSrc.indexOf('lunar-illum-ring') === -1,
       'hero markup no longer emits the lunar-illum-ring wrapper');
-    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    const lunarCss = readSrc(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
     t.assert(lunarCss.indexOf('lunar-illum-ring') === -1,
       'dead .lunar-illum-ring sizing CSS removed');
   });
@@ -2741,7 +2765,7 @@ async function runTests() {
   // (mirrors .wg-hero-stats border-top) so the chips read as a detached
   // strip under the phase/rise-set text instead of a floating row.
   await tester.group('LunarForecastPanel: hero stats row has the gallery-style separator', (t) => {
-    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    const lunarCss = readSrc(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
     t.assert(/\.lunar-hero-stats\{[^}]*border-top:1px solid rgba\(255,255,255,0\.12\)/.test(lunarCss)
       && /\.lunar-hero-stats\{[^}]*padding-top:12px/.test(lunarCss),
       '.lunar-hero-stats carries the wg-hero-stats separator (border-top line + padding)');
@@ -2755,7 +2779,7 @@ async function runTests() {
   // (glyph + phase text + home CTA + ⋯) with the stats + actions rows
   // spanning the full hero width below.
   await tester.group('LunarForecastPanel: hero uses the gallery-style column layout', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/<div class="lunar-hero-top">/.test(lunarSrc)
       && /lunar-hero-stats">/.test(lunarSrc)
       && /lunar-hero-summary">/.test(lunarSrc)
@@ -2767,7 +2791,7 @@ async function runTests() {
     // text column).
     t.assert(/lunar-hero-top">[\s\S]*?lunar-hero-glyph[\s\S]*?pp-flex-1[\s\S]*?\bhomeCTA\b[\s\S]*?\boverflowBtn\b[\s\S]*?<\/div>[\s\S]*?lunar-hero-stats/.test(lunarSrc),
       'top row holds glyph + text column + home CTA + ⋯; stats row follows it');
-    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    const lunarCss = readSrc(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
     t.assert(/\.lunar-hero\{[^}]*flex-direction:column/.test(lunarCss)
       && !/\.lunar-hero\{[^}]*padding-right:56px/.test(lunarCss),
       '.lunar-hero is a column flex with the dead 56px right padding removed');
@@ -2788,7 +2812,7 @@ async function runTests() {
   // illumination DROPS (size + opacity + quality color all agree; the moon
   // glyph already shows illumination).
   await tester.group('LunarForecastPanel: stargazing bar grows with darkness', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/\(100 - il\) \/ 100\) \* 10/.test(lunarSrc)
       && /\(100 - il\) \/ 100\) \* 0\.6/.test(lunarSrc),
       'bar height + opacity are driven by (100 - il) — they grow as illumination drops');
@@ -2801,7 +2825,7 @@ async function runTests() {
   // phase name / stargazing text lives in aria-label + title, so phase-name
   // searches silently hid every grid cell. Search now reads those too.
   await tester.group('LunarForecastPanel: grid search matches aria-label/title', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/getAttribute\('aria-label'\)/.test(lunarSrc)
       && /getAttribute\('title'\)/.test(lunarSrc)
       && /gEl\.textContent/.test(lunarSrc),
@@ -2812,11 +2836,11 @@ async function runTests() {
   // Audit fix: the grid marks today (.lunar-cell-today) but the table had no
   // temporal anchor — switching views lost the today marker.
   await tester.group('LunarForecastPanel: table view highlights today', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(/lunar-table-row-today/.test(lunarSrc)
       && /\(k === 0\)/.test(lunarSrc),
       'today row class is applied when k === 0 (day indices are offsets from now)');
-    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    const lunarCss = readSrc(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
     t.assert(/\.lunar-table tr\.lunar-table-row-today\{[^}]*inset 2px 0 0 var\(--accent/.test(lunarCss),
       'today row has the accent inset bar + subtle background in CSS');
   });
@@ -2827,8 +2851,8 @@ async function runTests() {
   // HistoryPanel / widget gallery actions). The .lunar-cal-ev-btn class is
   // kept on the moved button because the mount wiring selects it.
   await tester.group('LunarForecastPanel: UX contract keeps selected-day context and accessible controls', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
-    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarCss = readSrc(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
     t.assert(/lunar-hero-day-label/.test(lunarSrc)
       && /lunar-nav-inline/.test(lunarSrc)
       && /lunar-day-prev/.test(lunarSrc)
@@ -2864,7 +2888,7 @@ async function runTests() {
   });
 
   await tester.group('LunarForecastPanel: calendar export moved into the overflow menu', (t) => {
-    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    const lunarSrc = readSrc(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
     t.assert(lunarSrc.indexOf('lunar-calendar-btn') === -1,
       'hero action row no longer renders the standalone calendar button');
     t.assert(/panel-overflow-action lunar-cal-ev-btn/.test(lunarSrc)
@@ -3104,7 +3128,7 @@ async function runTests() {
       'reskin: plugin headers include the per-group count chip');
     // User request: per-group Select all / Unselect all bulk toggles below
     // the plugin header, wired to the group's switches.
-    const reskinNotificationsSrc = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
+    const reskinNotificationsSrc = readSrc(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
     t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group-actions') !== -1,
       'bulk: renders the per-group actions row below the header');
     t.assert(typeof html === 'string' && html.indexOf('data-notif-group-value="all"') !== -1
@@ -3398,9 +3422,9 @@ async function runTests() {
   // customActivityName/customIntensity, and a Remove action that confirms via
   // the shared danger dialog then clears both keys.
   await tester.group('CustomActivityPackPanel: clear button + remove, save wiring', (t) => {
-    const pack = fs.readFileSync(path.join(__dirname, 'CustomActivityPackPanel.mjs'), 'utf8');
-    const packCss = fs.readFileSync(path.join(__dirname, 'CustomActivityPackPanel.css'), 'utf8');
-    const shell = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    const pack = readSrc(path.join(__dirname, 'CustomActivityPackPanel.mjs'), 'utf8');
+    const packCss = readSrc(path.join(__dirname, 'CustomActivityPackPanel.css'), 'utf8');
+    const shell = readSrc(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
 
     // Clear button (shown only when typing): the button must exist and its
     // visibility must be toggled from the input value on every input event.
@@ -3476,7 +3500,7 @@ async function runTests() {
   // "not set" state), the edit button opens a name/phone subpanel, and
   // _saveProfile MERGES so a profile edit can never wipe the contact.
   await tester.group('ProfilePanel: Emergency Contact section renders + merge-safe save', (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
     const store = {};
     const profileWin = loadPanel('ProfilePanel.mjs', {
       localStorage: {
@@ -3535,7 +3559,7 @@ async function runTests() {
   // across devices and logins. Best-effort — the local save still wins for
   // the current session if the network call fails.
   await tester.group('ProfilePanel: name save syncs identity + persists to the server', (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
     t.assert(src.indexOf("window.API.apiRequest('/auth/profile', 'POST', { name: String(data.name).trim() })") !== -1,
       '_saveProfile persists the name via POST /api/auth/profile');
     t.assert(/if \(data && data\.name/.test(src),
@@ -3555,7 +3579,7 @@ async function runTests() {
   // own Save commits). The value persists in td_user_profile.weight (kg)
   // and the full view shows it formatted in the Account section.
   await tester.group('ProfilePanel: weight field uses the canonical weight picker + persists', (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
 
     // The edit subpanel mounts the canonical picker and reads its value.
     t.assert(src.indexOf('globalGetTripWeightPickerHtml') !== -1
@@ -3616,7 +3640,7 @@ async function runTests() {
       __userIdentity: { displayName: 'Alex Hikes', email: 'alex@example.com', tier: 'pro' },
     });
     const html = profileWin.ProfilePanel.getContent({});
-    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
 
     // (1) No Set-Home CTA in the full panel.
     t.assert(html.indexOf('prof-location-cta') === -1,
@@ -3661,8 +3685,8 @@ async function runTests() {
   // These assertions pin the contract at its real home so the retirement
   // doesn't silently lose the fail-closed guarantee.
   await tester.group('Plugin dev-only filter: parked in PluginsManager catalog, retired from ProfilePanel', (t) => {
-    const pmSrc = fs.readFileSync(path.join(__dirname, '../components/PluginsManager.html'), 'utf8');
-    const profSrc = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    const pmSrc = readSrc(path.join(__dirname, '../components/PluginsManager.html'), 'utf8');
+    const profSrc = readSrc(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
     // 1. The fail-closed dev-only filter exists at its real home.
     t.assert(/if \(.*\.isDeveloper && !_isDevUser\(\)\) return false;/.test(pmSrc),
       'PluginsManager catalog drops isDeveloper extensions for non-developers (fail closed)');
@@ -3685,7 +3709,7 @@ async function runTests() {
     // 3. Consumers route to Preferences/Extensions via the shared seam.
     t.assert(pmSrc.indexOf('globalOpenPreferencesModal') !== -1
       || profSrc.indexOf('globalOpenPreferencesModal') === -1 && (
-        (/globalOpenPreferencesModal/.test(fs.readFileSync(path.join(__dirname, '../panels/PreferencesPanel.mjs'), 'utf8')))
+        (/globalOpenPreferencesModal/.test(readSrc(path.join(__dirname, '../panels/PreferencesPanel.mjs'), 'utf8')))
       ),
       'extension surface routes to Preferences (canonical globalOpenPreferencesModal seam exists there)');
   });
@@ -3729,7 +3753,7 @@ async function runTests() {
   // mount()'s scope). It must now live at module scope and be reachable
   // from both the in-panel bulk flow and the global detail seam.
   await tester.group('GearClosetPanel: _getItemName is defined at module scope so global single-delete resolves the item name', async (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     // Exactly one definition, outside mount() — before the mount function
     // (the global seam that references it is at module scope below mount).
     const defs = src.match(/function _getItemName\(/g) || [];
@@ -3756,7 +3780,7 @@ async function runTests() {
   // intent was only to dismiss the deleted item's detail subpanel. It must
   // call closeSubPanel() instead, never close().
   await tester.group('GearClosetPanel: single-delete closes the detail subpanel but keeps the full panel open', (t) => {
-    const gcSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const gcSrc = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(gcSrc.indexOf("[GearCloset] Bulk delete clicked") === -1 &&
       gcSrc.indexOf("[GearCloset] Resolved API object") === -1, 'no per-step debug-trace console.warn in the delete flows');
 
@@ -4077,7 +4101,7 @@ async function runTests() {
     t.assert(dhtml.indexOf('gc-kbd-footer') !== -1 && dhtml.indexOf('⌨️ Shortcuts') !== -1,
       'desktop render keeps the keyboard shortcuts footer');
 
-    const browserSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const browserSrc = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(browserSrc.indexOf('function _isDesktop()') !== -1
       && browserSrc.indexOf('window.tripdialedDesktop') !== -1,
       'desktop detection reads window.tripdialedDesktop');
@@ -4156,7 +4180,7 @@ async function runTests() {
     const hdrStyle = firstHdr && firstHdr.getAttribute('style') || '';
     t.assert(hdrStyle.indexOf('--gc-group-tint:') !== -1,
       'group headers carry the --gc-group-tint custom property');
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.gc-group-hdr {') !== -1 && cssSrc.indexOf('var(--gc-group-tint') !== -1
       && cssSrc.indexOf('.gc-group-hdr-cell') !== -1 && cssSrc.indexOf('var(--gc-group-tint') !== -1,
       'grid + table group-header CSS tints via --gc-group-tint');
@@ -4400,7 +4424,7 @@ async function runTests() {
     // Regression (user report): the ✓/✕ buttons live INSIDE the row, so
     // their clicks must never bubble into the row's detail-opener — the
     // handlers stop propagation AND the row guard excludes the editor.
-    const srcR = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const srcR = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(/ok\.addEventListener\('click', function \(e\) \{ if \(e\) e\.stopPropagation\(\); commit\(\); \}\)/.test(srcR)
       && /x\.addEventListener\('click', function \(e\) \{ if \(e\) e\.stopPropagation\(\); cancel\(\); \}\)/.test(srcR)
       && /closest\('\.gc-inline-editor, \.gc-inline-editor-act'\)/.test(srcR),
@@ -4422,7 +4446,7 @@ async function runTests() {
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
-    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
 
     // Each sortable column header carries data-sort={<field>}.
     const fields = ['name', 'brand', 'cat', 'weight', 'temp'];
@@ -4482,7 +4506,7 @@ async function runTests() {
 
     // The header is wired to sort, and the comparator ranks by temperature
     // (coldest → warmest) via _tempRank rather than string order.
-    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(src.indexOf('data-sort="temp"') !== -1 && src.indexOf('gc-td-temp') !== -1
       && src.indexOf('TEMP_LABELS[tk]') !== -1,
       'Temp header is sortable and the cell renders canonical labels');
@@ -4623,7 +4647,7 @@ async function runTests() {
       'Closet at a glance carries a findings pills row (coverage / gaps / duplicates / redundant)');
 
     // ⋯ overflow menu exposes the action that opens it.
-    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(/gc-ov-reco/.test(src) && /_openRecommendations\(slotEl, updateCount\)/.test(src),
       'the ⋯ menu has the Trip Dialer action wired to openRecommendations with the bulk updater');
 
@@ -4845,7 +4869,7 @@ async function runTests() {
 
     // CSS pins: the chip is tinted + sized, group headers exist, and the
     // hero stat pills center their children.
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.gc-td-name-ico') !== -1 && cssSrc.indexOf('width: 32px; height: 32px') !== -1
       && cssSrc.indexOf('background: linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(167, 139, 250, 0.13) 100%)') !== -1,
       'name-cell chip CSS is a 32px tinted tile');
@@ -5052,7 +5076,7 @@ async function runTests() {
     // `button { margin-top: 25px }` leak shoves it downward inside the hero
     // (user report: "this is pushed downwards"). The rule must neutralize it
     // like the other panel chips (AGENTS.md §5.2).
-    const gcCss = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const gcCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(/\.sp-detail-weight-type \{[^}]*margin:\s*0/.test(gcCss),
       'weight-type chip neutralizes the legacy button margin-top leak (margin: 0)');
     // ⋯ overflow trigger + menu live in the subpanel HEAD-ACTIONS slot
@@ -5372,7 +5396,7 @@ async function runTests() {
     //    innerHTML left a fresh button with NO listener and the detail panel
     //    could never be closed again. The source now transplants the new
     //    header actions in FRONT of the surviving close button.
-    const srcL = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const srcL = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(/insertBefore\(freshNode, keepBtn\)/.test(srcL)
       && /data-subpanel-close/.test(srcL)
       && /keepBtn/.test(srcL),
@@ -5428,7 +5452,7 @@ async function runTests() {
     //  - category mode: + carries the category alone, no data-add-sub
     //  - activity mode: no + at all (nothing to inherit)
     //  - 'Uncategorized' sub bucket: no + (falls back to the plain add)
-    const srcG = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const srcG = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     const groupAddFn = srcG.slice(srcG.indexOf('function _groupAddHtml'), srcG.indexOf('var _groupBy = '));
     t.assert(/if \(!group \|\| _groupBy === 'activity'\) return '';/.test(groupAddFn)
       && /var sub = '';/.test(groupAddFn)
@@ -5586,7 +5610,7 @@ async function runTests() {
   // can't run in the sandbox (no real addEventListener), so we assert the
   // wiring exists in source — the behavioral contract, not the DOM plumbing.
   await tester.group('GearClosetPanel: detail ⋯ overflow menu wiring', (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(src.indexOf("closest('[data-gc-detail-more]')") !== -1,
       'delegated listener handles the ⋯ trigger');
     t.assert(src.indexOf("querySelectorAll('.sp-detail-more-menu')") !== -1,
@@ -5607,7 +5631,7 @@ async function runTests() {
     // The ⋯ menu must stay CLOSED by default: the menu CSS sets display:flex,
     // which would beat the UA [hidden] rule — the panel CSS adds an explicit
     // [hidden] override (same pattern as gc-bulk-bar[hidden]).
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.sp-detail-more-menu[hidden] { display: none; }') !== -1,
       '⋯ menu has a [hidden] display:none override so it never shows by default');
     // Table view card treatment (user request): the container carries its
@@ -5638,7 +5662,7 @@ async function runTests() {
     // the detail body: _buildDetailHtml returns headerActions and the body
     // no longer carries sp-detail-header; the head wrapper renders the
     // actions before the ✕ close button.
-    const inspSrc = fs.readFileSync(path.join(__dirname, '..', 'shell', 'InspectorSlot.mjs'), 'utf8');
+    const inspSrc = readSrc(path.join(__dirname, '..', 'shell', 'InspectorSlot.mjs'), 'utf8');
     t.assert(src.indexOf('headerActions: headerActions') !== -1
       && src.indexOf("headerActions: built.headerActions") !== -1,
       'gear detail returns headerActions through the subpanel head-actions slot');
@@ -5712,7 +5736,7 @@ async function runTests() {
   // source instead: the exporter is declared at MODULE scope (before
   // _bindEvents) and the delegated branch references it.
   await tester.group('GearClosetPanel: _openGearExport lives at module scope so the detail Export action resolves', (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     const defIdx = src.indexOf('function _openGearExport(items)');
     const bindIdx = src.indexOf('function _bindEvents');
     t.assert(defIdx !== -1 && bindIdx !== -1 && defIdx < bindIdx,
@@ -5767,7 +5791,7 @@ async function runTests() {
     // detail-panel fallback branch included — so no path leaves the panel
     // stale after a save (source-wiring check, since _refreshAfterAdd is
     // module-internal).
-    const panelSource = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const panelSource = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(panelSource.indexOf('globalShowAddGearModal(_refreshAfterAdd)') !== -1,
       'toolbar/shortcut add path passes the refresh callback');
     t.assert(panelSource.indexOf('globalShowAddGearModalWithPrefilledCategory(\'\', _refreshAfterAdd)') !== -1,
@@ -5934,7 +5958,7 @@ async function runTests() {
       'condensed donut card carries the OVER verdict modifier');
     t.assert(over.fullHtml.indexOf('gc-analytics-donut-card gc-donut--over') !== -1,
       'full analytics donut card carries the OVER verdict modifier');
-    const donutCss = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const donutCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(donutCss.indexOf('.gc-donut-card.gc-donut--over') !== -1
       && donutCss.indexOf('.gc-donut-body') !== -1 && donutCss.indexOf('--gc-donut-tint') !== -1,
       'donut CSS tints the card border + ring|body divider via --gc-donut-tint');
@@ -6198,7 +6222,7 @@ async function runTests() {
     t.assert(fullHtml.indexOf('✨ Load Defaults') === -1, 'no old ✨ Load Defaults label remains');
 
     // The panel source no longer wires a one-shot .gc-ov-defaults handler.
-    const panelSource = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const panelSource = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     t.assert(panelSource.indexOf("_onAll('.gc-ov-defaults'") === -1,
       'the one-shot defaults handler is removed (defaults live inside the import dialog)');
   });
@@ -6387,7 +6411,7 @@ async function runTests() {
     // CSS source-wiring guard (same pattern as other source assertions):
     // the bigger-button rules must stay scoped to .gc-empty-actions so the
     // toolbar buttons keep the compact 36px btn-can.
-    const css = fs.readFileSync(path.join(__dirname, '..', 'panels', 'GearClosetPanel.css'), 'utf8');
+    const css = readSrc(path.join(__dirname, '..', 'panels', 'GearClosetPanel.css'), 'utf8');
     t.assert(css.indexOf('.gc-empty-actions .btn-can {') !== -1 && css.indexOf('min-height: 46px') !== -1,
       'css scopes the bigger empty-state buttons to .gc-empty-actions');
     // The base .btn-can contract pins width:auto/flex:0 0 auto with
@@ -6410,7 +6434,7 @@ async function runTests() {
   // duplicating an existing spot (approx lat/lon cell) are ignored —
   // never overriding the original.
   await tester.group('DiscoveryPanel: Search Near By merges into the existing feed and ignores duplicates', async (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert(src.indexOf('Replace all existing places with fresh results (auto-replace).') === -1,
       'search no longer auto-replaces the feed');
     t.assert(src.indexOf('var merged = _readPlaces();') !== -1,
@@ -6485,7 +6509,7 @@ async function runTests() {
   // ignored. Regression for the previous behavior where refresh wiped the
   // whole td_discovery_places store with fresh-only rows.
   await tester.group('DiscoveryPanel: overflow Refresh merges (never replaces) the feed', async (t) => {
-    const src = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
     t.assert(src.indexOf('_mergeLandmarks(landmarks)') !== -1 && src.indexOf('var mergedResult = _mergeLandmarks(landmarks);') !== -1,
       'refresh routes through the canonical _mergeLandmarks helper');
     t.assert(src.indexOf('_savePlaces(existing)') === -1,
@@ -6673,9 +6697,9 @@ async function runTests() {
   // values migrate to the default theme in both the panel's TINT_MIGRATIONS
   // and the index-shell boot migration, and no unsplash CSS/markup remains.
   await tester.group('ColorTintPanel: Unsplash Adventures theme + photos removed', (t) => {
-    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
-    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
-    const shellHtml = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = readSrc(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const shellHtml = readSrc(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
     t.assert(!tintMjs.includes("id: 'unsplash'") && !tintMjs.includes('unsplash-active'),
       'theme picker no longer offers an Unsplash Adventures option or photo section');
     t.assert(!tintMjs.includes('_unsplashApply') && !tintMjs.includes('_unsplashShuffle') && !tintMjs.includes('_unsplashPick'),
@@ -6692,7 +6716,7 @@ async function runTests() {
     // moved out of the index-shell early-boot block into the per-account
     // globalApplyAccountTheme() (called once identity resolves). Verify the
     // migration still exists, just in its new canonical home.
-    const modalsHtml = fs.readFileSync(path.join(__dirname, '..', 'controllers', 'ModalsController.html'), 'utf8');
+    const modalsHtml = readSrc(path.join(__dirname, '..', 'controllers', 'ModalsController.html'), 'utf8');
     t.assert(/unsplash:\s*'default'/.test(modalsHtml),
       'per-account theme application migrates saved unsplash to the default theme');
     t.assert(!shellHtml.includes("savedColorTint === 'unsplash'"),
@@ -6701,9 +6725,9 @@ async function runTests() {
 
   // ─── ColorTintPanel: Backdrop sections + custom background color selection ─
   await tester.group('ColorTintPanel: Backdrop sections + custom background color selection', (t) => {
-    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
-    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
-    const shellHtml = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = readSrc(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const shellHtml = readSrc(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
 
     t.assert(tintMjs.includes("id: 'invaders'") && tintMjs.includes('Space Invaders'),
       'Space Invaders animated 8-bit backdrop is defined in BACKDROP_SECTIONS and BACKDROP_MODES');
@@ -6729,7 +6753,7 @@ async function runTests() {
     // Full picker localization (user request): every pill label/desc,
     // preview copy, intro, and tone label is routed through _t AND has
     // EN + ES dict entries — spot-check the robot keys + one classic mode.
-    const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const dictSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert(dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Trip Dialer Robot'") !== -1
       && dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Robot de Trip Dialer'") !== -1,
       'robot backdrop label has EN + ES dict entries');
@@ -6751,10 +6775,10 @@ async function runTests() {
   // absent, translated via globalT when it loads), and the dict carries
   // EN + ES entries for each key.
   await tester.group('Preferences sub-view panels: Units / Font Size / Language are localized', (t) => {
-    const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const dictSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     const files = ['UnitsPanel.mjs', 'FontSizePanel.mjs', 'LanguagePanel.mjs'];
     const panels = {};
-    files.forEach((f) => { panels[f] = fs.readFileSync(path.join(__dirname, f), 'utf8'); });
+    files.forEach((f) => { panels[f] = readSrc(path.join(__dirname, f), 'utf8'); });
 
     // Each panel defines its own _t helper (same typeof-guarded contract).
     // Declared as `var _t = function _t(key, fallback) {...}` so the helper is
@@ -6818,7 +6842,7 @@ async function runTests() {
   // Canvas (none) pill's preview reflects the user's chosen background
   // color at mount AND when a new color is picked.
   await tester.group('ColorTintPanel: pills carry per-pill mini previews, no live-preview card', (t) => {
-    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
     t.assert(tintMjs.indexOf('_updateSinglePreview') === -1 && tintMjs.indexOf('tint-single-preview') === -1,
       'the single live-preview card helper and element are removed from the panel source');
 
@@ -6871,8 +6895,8 @@ async function runTests() {
   });
 
   await tester.group('ColorTintPanel: backdrop + render pills mark their defaults like the tint cards', (t) => {
-    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
-    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = readSrc(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
     const win = loadPanel('ColorTintPanel.mjs', {
       localStorage: {
         getItem: () => null,
@@ -6929,9 +6953,9 @@ async function runTests() {
   // chrome containers (the html/body/#shell canvas paint keeps the light
   // value), and the TOD renderer syncs the attribute at sunrise/sunset.
   await tester.group('ColorTintPanel: light canvas re-darkens surfaces over the bg', (t) => {
-    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
-    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
-    const todSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'TimeOfDayBackdrop.html'), 'utf8');
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = readSrc(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const todSrc = readSrc(path.join(__dirname, '..', 'components', 'TimeOfDayBackdrop.html'), 'utf8');
 
     // Tone detection: light hex → light, dark hex / no color → dark, TOD
     // reads the renderer's data-is-day stamp.
@@ -7004,7 +7028,7 @@ async function runTests() {
   // moved OUT of the permanent inline row into a popover toggled by the
   // 🎨 Custom button in the picker header.
   await tester.group('ColorTintPanel: dark+light preset rows, custom color popover', (t) => {
-    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const tintCss = readSrc(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
     t.assert(tintCss.includes('.tint-bg-popover') && tintCss.includes('.tint-bg-popover[hidden]'),
       'popover styles (incl. the [hidden] rule) are defined');
     t.assert(tintCss.includes('.tint-bg-tone-label') && tintCss.includes('.tint-bg-swatch-btn--light'),
@@ -7089,8 +7113,8 @@ async function runTests() {
   });
 
   await tester.group('ColorTintPanel: tint cards carry the tint + pattern backdrops show through the inspector', (t) => {
-    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
-    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = readSrc(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
     const win = loadPanel('ColorTintPanel.mjs', {
       localStorage: {
         getItem: () => null,
@@ -7129,8 +7153,8 @@ async function runTests() {
   });
 
   await tester.group('ColorTintPanel: combined top preview composites tint + backdrop + render', (t) => {
-    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
-    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const tintMjs = readSrc(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = readSrc(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
     // In-memory localStorage so _comboPreviewHtml's re-reads reflect clicks
     // (the no-op stub would make the preview re-render as defaults).
     const store = {};
@@ -7282,7 +7306,7 @@ async function runTests() {
     // Regression: wireCardClicks must exclude real controls only — the
     // cards carry role="button" and the default buttonSelector would
     // swallow them, killing trip-detail clicks.
-    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    const panelSrc = readSrc(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
     t.assert(/wireCardClicks\(slotEl, '\.trip-item-clickable', 'button, a, input, select, label'/.test(panelSrc),
       'wireCardClicks uses a buttonSelector that does not exclude role="button" cards');
   });
@@ -7503,7 +7527,7 @@ async function runTests() {
       && html.indexOf('panel-overflow-toggle-cb') === -1,
       'the Group toggle uses the canonical styled switch (no unstyled checkbox)');
 
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
     t.assert(!/\.hist-toolbar \{[^}]*overflow-x/.test(cssSrc),
       'toolbar is not an overflow scroll container (popover would be clipped)');
     t.assert(/\.hist-hero-right \.panel-overflow-popover \{[^}]*z-index: 40[^}]*max-height: ?min\(480px, 60vh\)[^}]*overflow-y: ?auto/.test(cssSrc),
@@ -7535,12 +7559,12 @@ async function runTests() {
     // must therefore declare NO margin of its own — a silent one here would be
     // the drift the old fix was guarding against (audit:uikit CHECK 5) — in the
     // canonical partial and in the regenerated Styles.html.
-    const primitivesCss = fs.readFileSync(
+    const primitivesCss = readSrc(
       path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
     const chipBlock = (primitivesCss.match(/\.panel-view-chip \{[^}]*\}/) || [''])[0];
     t.assert(chipBlock.length > 0 && !/margin/.test(chipBlock),
       'shared .panel-view-chip primitive declares no margin (leak is scoped to #setup-view)');
-    const stylesHtml = fs.readFileSync(path.join(__dirname, '..', 'styles', 'Styles.html'), 'utf8');
+    const stylesHtml = readSrc(path.join(__dirname, '..', 'styles', 'Styles.html'), 'utf8');
     const chipBlockComposed = (stylesHtml.match(/\.panel-view-chip \{[^}]*\}/) || [''])[0];
     t.assert(chipBlockComposed.length > 0 && !/margin/.test(chipBlockComposed),
       'Styles.html regenerated output matches (run: npm run sync:styles)');
@@ -7565,7 +7589,7 @@ async function runTests() {
     t.assert(htmlT.indexOf('id="hist-ov-table" role="menuitemradio" aria-checked="true"') !== -1,
       'the ⋯ View section marks Table as active when td_hist_view=table');
 
-    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    const panelSrc = readSrc(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
     t.assert(/hist-ov-/.test(panelSrc) && /td_hist_view/.test(panelSrc),
       'the ⋯ view options are wired and persist the selected view');
   });
@@ -7612,8 +7636,8 @@ async function runTests() {
     t.assert(segSep25.indexOf('data-year="2025"') !== -1,
       '2025-Sep card renders under the 2025-Sep header');
 
-    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    const panelSrc = readSrc(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
     t.assert(/function _histSyncGroupHeaders/.test(panelSrc)
       && /_histSyncGroupHeaders\(slotEl\)/.test(panelSrc),
       'search/chip filters re-sync headers so empty groups never dangle');
@@ -7716,8 +7740,8 @@ async function runTests() {
   // openSubPanel('journal', …), and the widget's own header is hidden so
   // the sub-panel chrome is the only header.
   await tester.group('HistoryPanel: trip details open as a sub-panel over the open history sheet', (t) => {
-    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    const panelSrc = readSrc(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
 
     t.assert(/openSubPanel\('journal', \{[^}]*title: S && S\.t \? S\.t\('widget\.trip\.detailsTitle', 'Trip Details'\)/.test(panelSrc),
       'trip details open via openSubPanel(journal) with the translated title so the history panel stays mounted');
@@ -7772,7 +7796,7 @@ async function runTests() {
       'the sub-panel receives the row\'s trip object (read-only journal summary)');
 
     // Hover affordance: rows are pointer-cursor + tinted with an accent bar.
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
     t.assert(/\.hist-table tbody tr:hover \{[^}]*background: ?rgba\(6,182,212,0\.07\)/.test(cssSrc),
       'row hover renders a visible accent-tinted highlight');
     t.assert(/\.hist-table tbody tr:hover td:first-child \{[^}]*box-shadow: ?inset 3px 0 0 var\(--accent/.test(cssSrc),
@@ -7788,7 +7812,7 @@ async function runTests() {
   // suspenders: HistoryPanel.css hides #hist-cat-chips at its own level and
   // only restores it (display:flex) under a genuinely fullscreen sheet.
   await tester.group('HistoryPanel: year-filter chips gated to the fullscreen full view only', (t) => {
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
     t.assert(/\.hist-root #hist-cat-chips \{[^}]*display: none !important;/.test(cssSrc),
       'chips row is hidden at its own level (never leaks into the condensed drawer)');
     t.assert(/\.rail-sheet-wrapper\.fullscreen \.hist-root #hist-cat-chips[\s\S]*?display: flex !important;/.test(cssSrc),
@@ -7855,7 +7879,7 @@ async function runTests() {
     // Wiring: the year chips are no longer wired through one shared
     // wireCatChips pass (which would let the year row clobber the activity
     // row's active state) — rows toggle independently and intersect.
-    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    const panelSrc = readSrc(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
     t.assert(/S\.wireCatChips\(slotEl, '\.hist-filter-btn'/.test(panelSrc) === false,
       'year + activity chip rows no longer share one wireCatChips pass');
     t.assert(/_histWireChipFilters\(slotEl\)/.test(panelSrc),
@@ -7882,7 +7906,7 @@ async function runTests() {
       'the year row keeps its own active pill (rows toggle independently)');
 
     // Fullscreen gating mirrors the year chips.
-    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    const cssSrc = readSrc(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
     t.assert(/\.hist-root #hist-act-chips \{[^}]*display: none !important;/.test(cssSrc),
       'activity chip row is hidden at its own level (never leaks into the condensed drawer)');
     t.assert(/\.rail-sheet-wrapper\.fullscreen \.hist-root #hist-act-chips[\s\S]*?display: flex !important;/.test(cssSrc),
@@ -7896,7 +7920,7 @@ async function runTests() {
   // strip by the corner radius so the line hugs the rounded corners; the
   // card's rounded 2px top border finishes the line through the arc.
   await tester.group('panel-hero-tinted: tint line follows the rounded corners (inset by the radius)', (t) => {
-    const prim = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
+    const prim = readSrc(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
     const block = prim.match(/\.panel-hero-tinted::before \{[^}]*\}/);
     t.assert(!!block, '.panel-hero-tinted::before rule exists in the shared primitives');
     // PR-FIX: the strip is inset by border-radius: inherit + a border-top
@@ -7906,7 +7930,7 @@ async function runTests() {
       && /border-top:\s*2px solid var\(--panel-hero-tint\)/.test(block[0]),
       'shared tint strip curves with the corner radius (border-radius inherit, no square ends over the corner cutout)');
 
-    const gop = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+    const gop = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
     const gopBlock = gop.match(/\.gop-hero::before \{[^}]*\}/);
     t.assert(!!gopBlock && /left:\s*var\(--radius-lg,\s*16px\)/.test(gopBlock[0])
       && /right:\s*var\(--radius-lg,\s*16px\)/.test(gopBlock[0]),
@@ -7921,7 +7945,7 @@ async function runTests() {
   // primitive was measured dead in Chromium and retired — the rule must keep
   // its full-width row layout and declare no margin of its own.
   await tester.group('panel-overflow-toggle keeps its full-width row (no margin override)', (t) => {
-    const prim = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
+    const prim = readSrc(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
     const block = prim.match(/\.panel-overflow-toggle \{[^}]*\}/);
     t.assert(!!block, '.panel-overflow-toggle rule exists in the shared primitives');
     t.assert(!!block && !/margin/.test(block[0]),
@@ -7945,7 +7969,7 @@ async function runTests() {
     // over every view (condensed included). The [hidden] re-assert is the
     // same convention every other gop-* overlay follows.
     {
-      const gopCss = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+      const gopCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
       t.assert(gopCss.indexOf('.gop-swap-overlay[hidden]') !== -1
         && /\s*display:\s*none/.test(gopCss.slice(gopCss.indexOf('.gop-swap-overlay[hidden]'))),
         'swap overlay re-asserts display:none for [hidden] (permanent-modal bug guard)');
@@ -8160,7 +8184,7 @@ async function runTests() {
       // 100% OPAQUE — the old rgba(15,23,42,0.96) + backdrop blur let card
       // content bleed through. Pin the solid background + no backdrop-filter.
       {
-        const gopCss = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+        const gopCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
         // Anchor on the exact `.gop-chip-pop {` rule (not `.gop-chip-pop-open`).
         const popStart = gopCss.indexOf('.gop-chip-pop {');
         const popCss = gopCss.slice(popStart, gopCss.indexOf('.gop-chip-pop.gop-open'));
@@ -8817,7 +8841,7 @@ async function runTests() {
       // Palette contract (user): the equipped ✓ is a POSITIVE done state →
       // green (matches reuse/covered); the missing ⚠ is a WARNING → red
       // (the REQUIRED badge color, not amber which belongs to RECOMMENDED).
-      const cssSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+      const cssSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
       const filledCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator.req-filled'), cssSrc.indexOf('.cell-req-indicator.req-missing'));
       t.assert(/185, 129/.test(filledCss) && filledCss.indexOf('--badge-must') === -1 && /239, 68, 68/.test(filledCss) === false,
         'req-filled is the green done palette (185,129 success) — not red');
@@ -8932,7 +8956,7 @@ async function runTests() {
 
     // Source contract: the optimizer reuses the shared share view — no
     // duplicated coverage/gaps/duplicates engine, no new modal markup.
-    const src = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+    const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
     t.assert(src.indexOf('gop-reco-action') !== -1
       && src.indexOf('window.GearClosetPanel.openRecommendations(null, null)') !== -1,
       'the optimizer routes Closet Recommendations to the shared GearClosetPanel modal');
@@ -10717,7 +10741,7 @@ async function runTests() {
     // splits the free space between two auto margins — so the badge only
     // got pushed halfway. The badge's own auto margin must absorb all the
     // free space; the actions then sit flush beside it with a fixed gap.
-    const widgetsCss = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_widgets.css'), 'utf8');
+    const widgetsCss = readSrc(path.join(__dirname, '..', 'styles', 'styles', '_widgets.css'), 'utf8');
     const block = widgetsCss.match(/\.widget \.w-meta \+ \.widget-actions\s*\{[^}]*\}/);
     t.assert(!!block, 'the .w-meta + .widget-actions rule exists in _widgets.css');
     t.assert(block && /margin-left:\s*0/.test(block[0]),
@@ -10729,8 +10753,8 @@ async function runTests() {
     // color (plugin-surfaces.json5 → _widgets.css [data-widget-tint] hexes),
     // not one-off gallery hexes. The catalogue is the single accent source
     // for the gallery cards + previews.
-    const catalogue = fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
-    const json5 = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+    const catalogue = readSrc(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
+    const json5 = readSrc(path.join(__dirname, '..', '..', 'fixtures', 'plugin-surfaces.json5'), 'utf8');
     const tints = {
       'slate': '#64748b', 'slate-light': '#94a3b8', 'slate-dark': '#475569',
       'sky': '#38bdf8', 'sky-light': '#7dd3fc', 'sky-dark': '#0284c7',
@@ -10763,9 +10787,9 @@ async function runTests() {
     // catalogue strings now route through S.t/_s with the English value as
     // fallback; the dict must carry EN+ES for the catalogue ids, categories,
     // plugins, and preview copy.
-    const renderer = fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-renderer.mjs'), 'utf8');
-    const panelHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'WidgetsPanel.html'), 'utf8');
-    const dict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const renderer = readSrc(path.join(__dirname, '..', 'widgets', 'widget-renderer.mjs'), 'utf8');
+    const panelHtml = readSrc(path.join(__dirname, '..', 'components', 'WidgetsPanel.html'), 'utf8');
+    const dict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
     t.assert(/S\.t\('widget\.gallery\.w\.' \+ w\.id \+ '\.label'/.test(renderer),
       'renderer routes widget labels through S.t (widget.gallery.w.<id>.label)');
     t.assert(/S\.t\('widget\.gallery\.cat\.' \+ cat/.test(renderer), 'renderer routes category labels through S.t');
@@ -10773,7 +10797,7 @@ async function runTests() {
     t.assert(/groupBy === 'plugin' \? _pluginLabel\(cat\.id\) : _catLabel\(cat\.id\)/.test(renderer),
       'category chip labels are localized (were raw catalogue English)');
     // Widget catalogue ids must have both label + desc keys in EN and ES.
-    const ids = [...fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8').matchAll(/id: '([^']+)'/g)].map(m => m[1]);
+    const ids = [...readSrc(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8').matchAll(/id: '([^']+)'/g)].map(m => m[1]);
     const missing = ids.filter((id) =>
       !dict.includes("'widget.gallery.w." + id + ".label'") ||
       !dict.includes("'widget.gallery.w." + id + ".desc'"));
@@ -10810,7 +10834,7 @@ async function runTests() {
     // its content and stays vertically centered in the chip row — same
     // neutralization as .wg-surface-chip directly below it and
     // .hist-filter-btn in HistoryPanel.css.
-    const panelHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'WidgetsPanel.html'), 'utf8');
+    const panelHtml = readSrc(path.join(__dirname, '..', 'components', 'WidgetsPanel.html'), 'utf8');
     const block = panelHtml.match(/\.wg-cat-chip \{[^}]*\}/);
     t.assert(!!block, '.wg-cat-chip rule exists in WidgetsPanel.html');
     t.assert(block && /margin:\s*0/.test(block[0]),
