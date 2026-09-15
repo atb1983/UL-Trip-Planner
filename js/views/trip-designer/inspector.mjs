@@ -313,7 +313,19 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
     var stickyHint = canvasEl.querySelector('#td-sticky-hint');
     if (stickyHint) {
       var hint;
-      if (!tdStartingPointChosen) {
+      // "Has a starting point" is the SAME question the Trip Summary's
+      // 📍 row answers, so it resolves through the same owner: a start can
+      // arrive as a raw value, a place name, stored lat/lon, or the home
+      // label (auto-detect). Testing `state.origin` alone missed every
+      // coord/name-shaped start, so the bar kept demanding a start point
+      // the user could already see on the row above it.
+      var _originSet = false;
+      try {
+        _originSet = !!(state && typeof tdOriginLabel === 'function' && tdOriginLabel(state));
+      } catch (_) {
+        _originSet = !!(state && state.origin && String(state.origin).trim());
+      }
+      if (!tdStartingPointChosen && !_originSet) {
         // Preset-first: no starting point yet — guide the first decision.
         hint = tdResolveBadgeText('designer.sticky.gate', 'Pick a starting point to begin');
       } else {
@@ -326,7 +338,7 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       // Idempotent write — avoids pointless live-region churn + DOM
       // mutations when the refresh runs on every form change.
       if (stickyHint.textContent !== hint) stickyHint.textContent = hint;
-      stickyHint.classList.toggle('ready', allDone && tdStartingPointChosen);
+      stickyHint.classList.toggle('ready', allDone && (tdStartingPointChosen || _originSet));
     }
   }
   // Auto-generate trip name when empty (activity, duration, location)

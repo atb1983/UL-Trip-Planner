@@ -65,7 +65,11 @@
     + '.ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
     + '.ep-empty{text-align:center;padding:6px 0 2px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
-    + '.ep-spark-peak-label{font-family:Sora,sans-serif;font-size:8px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
+    // The fill is load-bearing: an SVG <text> with no fill inherits the SVG
+    // default (black), so the peak/trough readouts were near-invisible on the
+    // dark card — the dark `stroke` is the readability halo, the fill is the
+    // ink. White (text-primary), matching the scrub cursor.
+    + '.ep-spark-peak-label{fill:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-size:8px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
     + '.ep-spark-area{opacity:0;animation:epSparkFade 0.5s ease 0.25s forwards}'
     + '.ep-spark-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:epSparkDraw 0.9s cubic-bezier(0.16,1,0.3,1) 0.1s forwards}'
     + '@keyframes epSparkDraw{to{stroke-dashoffset:0}}'

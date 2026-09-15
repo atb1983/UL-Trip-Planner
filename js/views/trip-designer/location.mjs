@@ -284,6 +284,16 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
   if (typeof tdRefreshRouteDistance === 'function') {
     try { tdRefreshRouteDistance(canvasEl, state); } catch (_) { /* best-effort */ }
   }
+  // The WHERE section's mode + route actions follow the same chain, so they
+  // refresh from the same place: the trigger demotes to a quiet link once a
+  // starting point exists (two-way exclusion with a loaded route), and the
+  // Calculate / Save pair mirrors the map card on the new chain.
+  if (typeof tdRefreshRouteBarMode === 'function') {
+    try { tdRefreshRouteBarMode(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
+  if (typeof tdRefreshRouteActions === 'function') {
+    try { tdRefreshRouteActions(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
 };
 
 // Compact km formatting: one decimal below 10 km, whole km from there on.
@@ -402,6 +412,11 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
         st.destinationLat = null;
         st.destinationLon = null;
       }
+      // The destination anchors the whole chain: with no end point the
+      // intermediate stops describe a route that no longer exists, so they
+      // go with it (user request) — otherwise orphaned waypoints kept
+      // counting toward the route and the stop cap.
+      if (typeof tdClearExtraStops === 'function') tdClearExtraStops(canvasEl);
       if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, st);
       if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
       if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);

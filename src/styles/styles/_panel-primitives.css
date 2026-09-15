@@ -439,6 +439,9 @@
 }
 .panel-icon-btn-sm:hover { background: rgba(255,255,255,0.10); color: var(--text-primary, #f8fafc); }
 .panel-icon-btn-sm.saved { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.30); color: var(--warning, #f59e0b); }
+/* Destructive variant of the small icon button, matching .panel-icon-btn.danger
+   on the 36px size (the Map panel's stop/POI delete buttons ride this). */
+.panel-icon-btn-sm.danger:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
 
 /* ── Form fields ─────────────────────────────────────────────────── */
 .panel-field { margin-bottom: 14px; }

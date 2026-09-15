@@ -448,8 +448,12 @@
   function _placeMapPreviewHostHtml() {
     var ml = (typeof window !== 'undefined') && window.mapLeaflet;
     if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
+    // One PLACE, not a route: the host is named as a location preview (the
+    // shared boot draws the canonical location pin there) so the thumbnail can
+    // never read as a route view. This panel keeps its own `placeDetails.*`
+    // namespace for its copy.
     return ml.mapPreviewHtml({
-      ariaLabel: _t('placeDetails.mapPreview', 'Read-only map preview'),
+      ariaLabel: _t('placeDetails.locationPreview', 'Location preview'),
       style: 'margin-bottom:10px;'
     });
   }

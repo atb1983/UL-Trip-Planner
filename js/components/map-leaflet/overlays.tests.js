@@ -16,6 +16,9 @@
 const path = require('path');
 const { loadSeam, coreWindow, source } = require(
   path.join(__dirname, '..', '..', '..', 'scripts', 'map-leaflet-test-stack.cjs'));
+// The ownership registry the teardown is derived from — both the seam and the
+// audit read it, so the tests assert against the SAME table (not a copy).
+const registryModule = require('./overlay-ownership.mjs');
 
 let pass = 0;
 const failures = [];
@@ -41,7 +44,15 @@ function checkSurface(win, expected, seam) {
 // something real fails loudly here instead of silently passing.
 const L = {
   polyline: (latlngs, style) => ({ latlngs, style }),
-  layerGroup: () => ({ _layers: [], addTo() { return this; }, addLayer(l) { this._layers.push(l); }, clearLayers() { this._layers = []; } }),
+  // addTo() registers with the map, like the real Leaflet does — otherwise a
+  // "was it removed?" assertion would pass without anything ever having been
+  // attached.
+  layerGroup: () => ({
+    _layers: [],
+    addTo(map) { if (map && typeof map.addLayer === 'function') map.addLayer(this); return this; },
+    addLayer(l) { this._layers.push(l); return this; },
+    clearLayers() { this._layers = []; return this; },
+  }),
   circleMarker: (latlng, opts) => ({ latlng, opts, bindTooltip() { return this; } }),
 };
 
@@ -60,6 +71,7 @@ checkSurface(win, {
   toggleOmRainLayer: 'function', omRainLayerState: 'function', toggleRainViewerLayer: 'function',
   rainViewerLayerState: 'function', renderGpsTrail: 'function', clearGpsTrail: 'function',
   renderSightLines: 'function', clearSightLines: 'function', clearRouteOverlays: 'function',
+  clearConsumerOverlays: 'function',
 }, 'overlays.mjs');
 check(typeof surface.omRainUrl === 'string'
   && surface.omRainUrl.indexOf('om://https://openmeteo.s3.amazonaws.com/') === 0,
@@ -90,6 +102,53 @@ const removed = surface.clearRouteOverlays(stale);
 check(removed === 3, 'clearRouteOverlays drops every known route overlay (waypoints · route · preview)');
 check(stale._mpWpGroup === null && stale._srPreviewGroup === null && stale._mpRoute === null,
   'clearRouteOverlays nulls the references so nothing can re-add a stale layer');
+
+// ─── Ownership registry: the OPEN-time reset ─────────────────────────────
+// Every member the registry declares as surface content or tool output must be
+// reachable from the open-time reset, or a surface silently inherits the
+// previous one (the reported route-in-the-location-preview bug).
+const ownership = registryModule.SHARED_MAP_LAYER_OWNERSHIP;
+const routeKeys = ownership.filter((e) => e.reset === 'route' && e.kind === 'layer').map((e) => e.key);
+const openKeys = ownership.filter((e) => e.reset === 'open' && e.kind === 'layer').map((e) => e.key);
+const handlerKeys = ownership.filter((e) => e.kind === 'handler').map((e) => e.key);
+
+// A map instance carrying EVERY registered member at once — the worst case a
+// surface can inherit.
+const dirty = Object.assign(fakeMap, {});
+for (const k of routeKeys.concat(openKeys)) dirty[k] = L.layerGroup();
+const offCalls = [];
+dirty.off = (ev, fn) => { offCalls.push(ev + ':' + (fn === dirty[handlerKeys[0]] ? 'drawHandler' : 'other')); };
+let hookRan = 0;
+dirty._tdResetOwnLayers = () => { hookRan++; };
+for (const k of handlerKeys) dirty[k] = () => {};
+
+// The module-owned groups (GPS trail · sight lines) attach themselves to the
+// map, so track what is on it and prove the reset removes it.
+surface.renderGpsTrail({ trail: [[1, 2], [3, 4]] });
+surface.renderSightLines([{ from: { lat: 1, lon: 2 }, to: { lat: 3, lon: 4 } }]);
+const moduleGroups = Object.values(fakeMap._layers);
+const openRemoved = surface.clearConsumerOverlays(dirty);
+check(openRemoved === routeKeys.length,
+  'clearConsumerOverlays drops every registered route layer (' + routeKeys.length + ' keys, got ' + openRemoved + ')');
+check(routeKeys.every((k) => dirty[k] === null),
+  'every route-policy member is nulled');
+check(hookRan === 1,
+  'the registered reset hook runs exactly once (the opener clears its own tool layers)');
+check(offCalls.some((c) => c.indexOf('click:') === 0),
+  'registered map handlers are UNBOUND, not just forgotten (draw mode stops dropping pins)');
+check(moduleGroups.length === 2 && moduleGroups.every((g) => Object.values(fakeMap._layers).indexOf(g) === -1),
+  'the module-owned GPS-trail and sight-line groups are removed from the map by the open-time reset');
+// 'preference' members are the user's global map choices: they must survive.
+const prefs = ownership.filter((e) => e.reset === 'preference' && e.kind === 'layer').map((e) => e.key);
+const prefMap = Object.assign(fakeMap, {});
+for (const k of prefs) prefMap[k] = L.layerGroup();
+prefMap._tdResetOwnLayers = () => {};
+surface.clearConsumerOverlays(prefMap);
+check(prefs.every((k) => prefMap[k] !== null),
+  "'preference' members (basemap · precipitation · radar) survive the open-time reset");
+// Only layer keys are removed by the reset — flags/hooks are state, not layers.
+check(surface.clearRouteOverlays(Object.assign({ removeLayer() {} }, {})) === 0,
+  'clearRouteOverlays is a no-op on a clean map (idempotent redraws)');
 
 // The one async check LAST, so report() sees every synchronous result.
 Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer()]).then(function (res) {

@@ -3879,6 +3879,17 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  /* Entry paint guard: the canvas carries [data-td-booting] from the moment
+     its HTML is injected until the mount's deferred init has finished. The
+     roadmap must PAINT collapsed, never transition into it — a max-height
+     transition starting from the expanded CSS default is exactly what made
+     the When/What/Where sections flash open for a frame and then snap shut.
+     Cleared one macrotask later (mount.mjs), so every later expand/collapse
+     still animates normally. */
+  [data-td-booting] .td-form-section > .td-section-body,
+  [data-td-booting] .td-form-section.collapsed > .td-section-body {
+    transition: none !important;
+  }
 
   /* Collapsible body transition — smooth open/close.
      NOTE: the earlier .td-form-section>.td-section-body rule (Vertical
@@ -7971,6 +7982,30 @@
     outline-offset: 2px;
   }
 
+  /* Stop-cap hint (v13): names the rule beside the Add-stop button, at the
+     soft cap and above. Amber, not red — the stop is still addable until the
+     ceiling, and only the ceiling disables the button. */
+  .td-stop-cap-hint {
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: var(--warning, #f59e0b);
+  }
+
+  .td-add-stop-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    border-color: color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent);
+    color: var(--text-3, #64748b);
+  }
+
+  .td-add-stop-btn:disabled:hover {
+    border-color: color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent);
+    background: none;
+    color: var(--text-3, #64748b);
+  }
+
   /* Remove button on extra destination pills */
   .td-pill-remove {
     display: inline-flex;
@@ -8067,6 +8102,92 @@
   }
   .td-route-trigger:hover .td-pill-chevron {
     transform: translateX(2px);
+  }
+
+  /* Two-way mode exclusion (see tdRefreshRouteBarMode): once a starting point
+     is committed the manual chain IS the section, so the library entry point
+     stops competing with it — full call-to-action → quiet secondary link.
+     The trigger carries BOTH labels and exactly one is displayable per mode,
+     so the i18n bridge translates the hidden one on a language switch too.
+     The 44px minimum target is kept in the quiet state (only the chrome goes),
+     because a smaller tap target is not a "quieter" affordance. */
+  .td-route-lbl--quiet { display: none; }
+  .td-route-bar--manual .td-route-lbl--full,
+  .td-route-bar--manual .td-route-hint { display: none; }
+  .td-route-bar--manual .td-route-lbl--quiet { display: inline; }
+  .td-route-bar--manual .td-route-trigger {
+    align-self: flex-start;
+    width: auto;
+    min-height: 44px;
+    padding: 4px 0;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #64748b);
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 3px;
+  }
+  .td-route-bar--manual .td-route-trigger:hover {
+    color: var(--td-accent, #06b6d4);
+    background: none;
+    border: 0;
+  }
+
+  /* Route lifecycle actions — Calculate + Save to Routes, now in the section
+     that takes the input (right under the straight-line strip) instead of a
+     scroll away in the map card. Same visual family as the card's buttons so
+     the action reads as the same action wherever the host puts it. */
+  .td-route-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .td-route-actions[hidden] { display: none; }
+  .td-route-action {
+    /* Neutralize the legacy unscoped `button { margin-top:25px; width:100% }`
+       leak from _forms.css — same reset the sibling designer buttons carry. */
+    margin: 0;
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    white-space: nowrap;
+    color: #a5f3fc;
+    /* Token color-mix washes (never hardcoded brand rgba) so the button
+       re-tints with the selected theme, like the rest of the designer. */
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    transition: filter 0.15s ease, transform 0.15s ease;
+  }
+  /* An explicit display would otherwise beat the UA [hidden] rule. */
+  .td-route-action[hidden] { display: none; }
+  .td-route-action:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .td-route-action:focus-visible { outline: 2px solid var(--td-accent, #06b6d4); outline-offset: 2px; }
+  /* Mid-flight: routing is a network round-trip, so the pressed button says so
+     rather than looking inert while a second tap would race the first. */
+  .td-route-action[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+  .td-route-action--save {
+    color: #6ee7b7;
+    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) { .td-route-action { transition: none; } }
+  @media (max-width: 720px), (pointer: coarse) {
+    .td-route-action { min-height: 44px; padding: 10px 14px; font-size: 11px; }
   }
 
   /* Applied chip — shows the loaded route's name + info. The info row is
@@ -8199,6 +8320,17 @@
     content: '·';
     margin-right: 6px;
     color: color-mix(in srgb, var(--td-success, #10b981) 70%, transparent);
+  }
+  /* Estimates marker (user request): the '≈' chip that flags a route with no
+     calculated line. Amber (--td-warning) rather than the stats' tertiary
+     grey — it is a caveat about the numbers beside it, and it must not read
+     as just another value. It keeps the shared sibling separator, so it
+     reads as one more item in the row while `[hidden]` still drops it
+     entirely when the route IS calculated. */
+  .td-route-applied-detail .td-route-stat.td-route-est {
+    color: var(--td-warning, #f59e0b);
+    font-weight: 800;
+    font-size: 11px;
   }
 
   /* Stops micro-hint under the chain — hidden while a route is applied
@@ -9019,6 +9151,8 @@
     'designer.route.untitled': { en: 'Untitled Route', es: 'Ruta sin título' },
     'designer.route.stopsOne': { en: '{n} stop', es: '{n} parada' },
     'designer.route.stopsMany': { en: '{n} stops', es: '{n} paradas' },
+    // Estimates marker on the applied-route chip (no calculated line yet).
+    'designer.route.estimated': { en: 'Estimated — no calculated route yet', es: 'Estimado — aún sin ruta calculada' },
     // ── Collapsed-section quick peek ─────────────────────────────
     // Shown in each section header while collapsed so the user can see
     // the selected values without expanding (empty = muted "Not set").
@@ -9071,6 +9205,11 @@
     'designer.where.dest.aria': { en: 'Set end point', es: 'Fijar punto final' },
     // Extra stop pills ('Stop 1', 'Stop 2', …). {n} is substituted in JS.
     'designer.where.addStop': { en: 'Add stop', es: 'Añadir parada' },
+    // Intermediate-stop caps (v13). Soft = nudge, hard = button disabled.
+    'designer.where.stopCapSoft': { en: 'Many stops — consider splitting this into two days.', es: 'Muchas paradas: considera dividir la ruta en dos días.' },
+    'designer.where.stopCapHard': { en: 'Maximum {n} route stops.', es: 'Máximo {n} paradas de ruta.' },
+    'designer.where.stopCapHardAria': { en: 'Maximum stops reached', es: 'Máximo de paradas alcanzado' },
+    'designer.where.stopCapHardToast': { en: 'Maximum 15 route stops. Remove one or split the route.', es: 'Máximo 15 paradas de ruta. Elimina una o divide la ruta.' },
     // WAYPOINT #N kicker at the left of each extra-stop pill.
     'designer.where.waypoint': { en: 'Waypoint {n}', es: 'Punto de ruta {n}' },
     'designer.where.stop.empty': { en: 'Stop {n}', es: 'Parada {n}' },

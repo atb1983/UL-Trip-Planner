@@ -60,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -206,9 +206,60 @@ async function runTests() {
       'transport emoji/label maps present');
   });
 
+  // The stats row prints four confident numbers. For a route with no calculated
+  // line they are placeholders, so every surface needs ONE rule for saying so —
+  // and it has to be right about the two cases that are NOT placeholders: a
+  // routed line (routeFeature) and an imported file (declared 'measured').
+  await tester.group('stats provenance — measured line vs estimated placeholder', (t) => {
+    const { exports: h } = loadHelpers();
+
+    // No geometry at all → the manual start/destination chain: estimates.
+    t.assert(h.routeStatsSource({ waypoints: [{ lat: 1, lon: 1 }, { lat: 2, lon: 2 }] }) === 'estimated',
+      'a waypoint chain with no line geometry resolves as estimated');
+    t.assert(h.routeStatsAreEstimated({ distance: 22, duration: 17640, waypoints: [] }) === true,
+      'a route carrying only numbers (no line) is an estimate');
+
+    // Real router output → measured.
+    const routed = { routeFeature: { geometry: { coordinates: [[-3, 40, 100], [-3.1, 40.1, 120]] } } };
+    t.assert(h.hasRouteLineGeometry(routed) === true, 'routeFeature coordinates are a real line');
+    t.assert(h.routeStatsSource(routed) === 'calculated', 'routed geometry resolves as calculated');
+    t.assert(h.routeStatsAreEstimated(routed) === false, 'a calculated route is not an estimate');
+
+    // A designer calculation stores literal GPX — also a real line.
+    const withGpx = { gpx: '<?xml version="1.0"?><gpx><trk><trkseg/></trk></gpx>' };
+    t.assert(h.hasRouteLineGeometry(withGpx) === true, 'literal GPX counts as a real line');
+    t.assert(h.routeStatsAreEstimated(withGpx) === false, 'a GPX-carrying route is not an estimate');
+
+    // An IMPORTED file has real distance + elevation but no geometry to infer
+    // from, so it must declare its provenance — otherwise it would be labelled
+    // as an estimate (the reason the field exists).
+    const imported = { distance: 12.4, ascent: 300, descent: 280, waypoints: [{ lat: 1, lon: 1 }], statsSource: 'measured' };
+    t.assert(h.routeStatsSource(imported) === 'measured', 'a declared import resolves as measured');
+    t.assert(h.routeStatsAreEstimated(imported) === false, 'an imported route is never labelled an estimate');
+    // A declared source always wins over the geometry inference, both ways.
+    t.assert(h.routeStatsSource({ statsSource: 'estimated', routeFeature: routed.routeFeature }) === 'estimated',
+      'a declared estimate wins over present geometry');
+    t.assert(h.routeStatsSource({ statsSource: 'nonsense' }) === 'estimated',
+      'an unrecognised statsSource falls back to the geometry rule');
+
+    // Degenerate/partial shapes must not throw or fabricate.
+    t.assert(h.hasRouteLineGeometry(null) === false && h.hasRouteLineGeometry({}) === false,
+      'null / empty route carries no line');
+    t.assert(h.hasRouteLineGeometry({ routeFeature: { geometry: { coordinates: [[-3, 40]] } } }) === false,
+      'a single coordinate is not a line');
+    t.assert(h.routeStatsSource() === 'estimated' && h.routeStatsAreEstimated() === true,
+      'no argument resolves as an estimate (never throws)');
+    t.assert(h.ROUTE_STATS_SOURCES.join(',') === 'calculated,measured,estimated',
+      'the three sources are enumerated in one place');
+  });
+
   await tester.group('window.RouteUiHelpers bridge exposes the same set', (t) => {
     const { win } = loadHelpers();
     const b = win.RouteUiHelpers;
+    t.assert(typeof b.routeStatsSource === 'function' && typeof b.routeStatsAreEstimated === 'function'
+      && b.routeStatsAreEstimated({ waypoints: [] }) === true
+      && b.routeStatsAreEstimated({ gpx: '<gpx/>' }) === false,
+      'bridge exposes routeStatsSource/routeStatsAreEstimated (classic consumers)');
     t.assert(b && typeof b.esc === 'function' && typeof b.fmtDate === 'function'
       && typeof b.fmtRouteDist === 'function' && typeof b.relativeTime === 'function',
       'bridge exposes esc/fmtDate/fmtRouteDist/relativeTime');

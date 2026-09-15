@@ -11112,6 +11112,9 @@ function atSaveCalculatedRoute(canvas, route) {
   var saved = null;
   try {
     saved = window.SavedRoutesPanel.saveRoute({
+      // AT's Calculate path — same declaration as the designer's, so a routed
+      // trip is never labelled with the library's "estimates" note.
+      statsSource: 'calculated',
       name: route.name, activity: route.activity,
       customActivityName: route.customActivityName || null,
       distance: route.distance, duration: route.duration,

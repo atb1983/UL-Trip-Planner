@@ -160,7 +160,8 @@
  *   progress   (optional) child node (or selector) shown only while warming
  *              (the Saved Routes spinner) — hidden otherwise.
  *   hint       (optional) child node (or selector) that carries the area's
- *              estimated cost ("~412 tiles · ~7.4 MB") while the control
+ *              estimated cost ("~7.4 MB", or "~40% · ~35 MB" when the warm's
+ *              maxTiles bound stores only part of the area) while the control
  *              would download; empty + hidden once the area is stored. The
  *              same string is always set as data-cache-estimate on the
  *              control, and the full sentence rides title/aria-label.
@@ -275,24 +276,33 @@
       var tiles = Math.min(total, copts.maxTiles);
       var capped = total > copts.maxTiles;
       var size = fmtSize(tiles * avgTileBytes);
-      var vars = { count: tiles, total: total, size: size };
+      // Coverage as a PERCENTAGE, not a tile count (user request): the inline
+      // hint sits inside the CTA and a "~2000/3408 tiles (capped)" ran the
+      // button out to a width it didn't need. A share of the area says the same
+      // thing in a fraction of the space. Rounding can only land in 1–99% here
+      // (capped means tiles < total), so "100%" never appears on the capped
+      // branch. Tile counts stay available on the estimate object for callers
+      // that need the raw numbers — they are just not what the button says.
+      var pct = Math.round((tiles / total) * 100);
+      var vars = { count: tiles, total: total, size: size, pct: pct };
       return {
         tiles: tiles,
         total: total,
         capped: capped,
+        pct: pct,
         bytes: tiles * avgTileBytes,
         // Both the key AND the English fallback differ per branch — a shared
         // fallback would silently drop the cap from the copy wherever the
         // dictionary isn't loaded yet (fallback copy is what ships). The capped
-        // form states BOTH numbers: how much of the area is stored (the warm's
-        // maxTiles bound) and how much it covers in total, so "capped" is never
-        // a mystery. The tooltip counts the whole area.
+        // form keeps the percentage because that IS the cap's meaning (the warm
+        // stores a bounded share of the area); an uncapped download stores the
+        // whole area, so it needs only the size.
         short: fill(t(capped
           ? 'panel.savedRoutes.estimateCapped'
           : 'panel.savedRoutes.estimate',
-        capped ? '~{count}/{total} tiles (capped) · ~{size}' : '~{count} tiles · ~{size}'), vars),
+        capped ? '~{pct}% · ~{size}' : '~{size}'), vars),
         title: fill(t('panel.savedRoutes.estimateTitle',
-          'Offline map area: {total} tiles; offline copy about {size}'), vars)
+          'Offline map area: about {size} — {pct}% of it will be cached'), vars)
       };
     }
 

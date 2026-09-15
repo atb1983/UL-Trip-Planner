@@ -28,6 +28,13 @@
  *      reset. Measured in Chromium against real markup, that reset alone makes
  *      the retired per-surface neutralizers no-ops — so it is now the single
  *      owner of those zero margins and must not be dropped.
+ *   7. No partial passes a fallback-less font token to the `font` SHORTHAND.
+ *      `--font-body` / `--font-mono` are not defined by any stylesheet in the
+ *      app, and an undefined var() in a shorthand is invalid at
+ *      computed-value time — the WHOLE shorthand is dropped, silently, with no
+ *      console error. A panel shipping `font: 700 10px/1 var(--font-body)`
+ *      lost its size, weight, line-height and family at once and rendered its
+ *      micro-labels at the inherited 13px.
  *
  * Run: node src/styles/styles.tests.js
  */
@@ -159,6 +166,33 @@ if (preamble) {
   assert(!!reset && /(?:^|;)\s*margin\s*:\s*0\s*($|;)/.test(reset.body),
     'the global form-control reset sets `margin: 0` — the retired per-surface neutralizers depend on it');
 }
+
+// ── 7. No fallback-less font token in a `font` shorthand ──
+// A var() with no fallback that resolves to nothing makes the declaration
+// invalid at computed-value time: every longhand the shorthand would set
+// reverts to inherited, so the surface silently renders at the wrong size —
+// the failure is invisible (no console warning, no parse error).
+// The boundary matters: a rule's FIRST declaration is preceded by `{`, not `;`,
+// and that is exactly where the Map panel's `font: 800 8px/1 var(--font-body)`
+// sat — a `(?:^|;)`-only lookbehind would have missed the bug it exists for.
+const BARE_FONT_TOKEN = /(?:^|[;{])\s*font\s*:[^;{}]*var\(\s*--font-[a-z-]+\s*\)/;
+const shorthandOffenders = partials
+  .filter((p) => BARE_FONT_TOKEN.test(p.css))
+  .map((p) => p.name);
+assert(shorthandOffenders.length === 0,
+  'no font shorthand uses a fallback-less font token (the whole shorthand is dropped): '
+  + shorthandOffenders.join(', '));
+
+// Longhand `font-family` is more forgiving (it degrades to the inherited
+// family) but the same trap silently discards the intended stack, so it needs
+// the fallback too — the app's own convention uses one everywhere else
+// (e.g. BriefingPanel's `var(--font-mono, 'JetBrains Mono', monospace)`).
+const BARE_FONT_FAMILY = /(?:^|[;{])\s*font-family\s*:\s*var\(\s*--font-[a-z-]+\s*\)\s*(?:;|})?/;
+const familyOffenders = partials
+  .filter((p) => BARE_FONT_FAMILY.test(p.css))
+  .map((p) => p.name);
+assert(familyOffenders.length === 0,
+  'no font-family uses a fallback-less font token: ' + familyOffenders.join(', '));
 
 console.log(`\nstyles (cascade guards): ${pass} passed, ${fail} failed`);
 for (const f of failures) console.log('  ✗ ' + f);

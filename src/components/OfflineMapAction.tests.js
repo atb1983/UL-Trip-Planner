@@ -563,18 +563,21 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     const h = load({ opts: { hint: hint }, mapLeaflet: seam });
     h.controller.refresh();
     await tick();
-    t.assert(hint.hidden === false && hint.textContent === '~412 tiles · ~7.2 MB',
-      'the action shows the tile count + approximate size before anything is fetched');
-    t.assert(h.button.getAttribute('data-cache-estimate') === '~412 tiles · ~7.2 MB',
+    t.assert(hint.hidden === false && hint.textContent === '~7.2 MB',
+      'the action shows the approximate size before anything is fetched');
+    t.assert(h.button.getAttribute('data-cache-estimate') === '~7.2 MB',
       'the cost is readable off the control (hosts/tests), not just painted');
-    t.assert(String(h.button.getAttribute('title')).indexOf('412 tiles; offline copy about 7.2 MB') !== -1,
+    t.assert(String(h.button.getAttribute('title')).indexOf('about 7.2 MB — 100% of it will be cached') !== -1,
       'the tooltip explains the area cost');
-    t.assert(String(h.button.getAttribute('aria-label')).indexOf('Download map · ~412 tiles') === 0,
+    t.assert(String(h.button.getAttribute('aria-label')).indexOf('Download map · ~7.2 MB') === 0,
       'the accessible name carries the cost with the action');
+    // The full area needs no coverage figure — only the size.
+    t.assert(hint.textContent.indexOf('tiles') === -1,
+      'no tile count in the inline hint (user request: it ran the CTA too wide)');
 
     // A warm announces the same number it advertised.
     h.controller.download();
-    t.assert(h.toasts.some((x) => x.m === 'Caching… · ~412 tiles · ~7.2 MB'),
+    t.assert(h.toasts.some((x) => x.m === 'Caching… · ~7.2 MB'),
       'the download toast repeats the advertised cost');
 
     // Once the area is stored the question changes (click deletes) — the cost
@@ -596,10 +599,15 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     });
     capped.controller.refresh();
     await tick();
-    t.assert(capped.button.getAttribute('data-cache-estimate') === '~2000/50000 tiles (capped) · ~35 MB',
-      'a bbox past maxTiles names both numbers and prices only the capped set');
-    t.assert(String(capped.button.getAttribute('title')).indexOf('50000 tiles') !== -1,
-      'the tooltip counts the whole area, not just the stored subset');
+    // Coverage reads as a SHARE of the area (user request): the tile counts made
+    // the button wide, and a percentage says the same thing in less space.
+    t.assert(capped.button.getAttribute('data-cache-estimate') === '~4% · ~35 MB',
+      'a bbox past maxTiles reports the covered share + the capped set size');
+    t.assert(String(capped.button.getAttribute('title')).indexOf('~4%') !== -1
+      || String(capped.button.getAttribute('title')).indexOf('4%') !== -1,
+      'the tooltip states the covered share');
+    t.assert(String(capped.button.getAttribute('title')).indexOf('tiles') === -1,
+      'no tile counts anywhere in the painted copy');
 
     // Small areas read in KB rather than a misleading "0.5 MB".
     const small = load({
@@ -608,7 +616,7 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     });
     small.controller.refresh();
     await tick();
-    t.assert(small.button.getAttribute('data-cache-estimate') === '~30 tiles · ~540 KB',
+    t.assert(small.button.getAttribute('data-cache-estimate') === '~540 KB',
       'a small area is priced in KB');
 
     // Hosts may tune the average tile size; the ~ prefix stays.
@@ -618,7 +626,7 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     });
     heavy.controller.refresh();
     await tick();
-    t.assert(heavy.button.getAttribute('data-cache-estimate') === '~412 tiles · ~26 MB',
+    t.assert(heavy.button.getAttribute('data-cache-estimate') === '~26 MB',
       'avgTileBytes overrides the average tile size');
 
     // A seam without the tile math: no price, and the action still works.

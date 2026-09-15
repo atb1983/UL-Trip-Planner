@@ -252,8 +252,13 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
     'the card never claims the shared singleton host id (private preview map)');
   t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(T),
     'SVG route layer (line + start/end dots)');
-  t.assert(/id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(T),
-    'saved-route details strip (dist·duration·ascent·stops)');
+  // Elevation-only strip (user request): distance/duration/stops are the
+  // trip's own fields and already have readouts, so the grid carries the one
+  // pair nothing else prints.
+  t.assert(/id="td-canvas-route-details"[\s\S]*?data-bind="rd-ascent"[\s\S]*?data-bind="rd-descent"/.test(T),
+    'saved-route details strip (ascent + descent)');
+  t.assert(!/rd-dist|rd-dur|rd-stops/.test(T),
+    'the strip no longer duplicates distance/duration/stops');
   // Manual trip → real route (user request): the overlay carries the two
   // actions, each with an i18n hook and hidden until refresh decides.
   t.assert(/class="mo-actions"/.test(T), 'actions cluster present in the map overlay');
@@ -568,20 +573,23 @@ tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   t.assert(bySel['#td-route-details-name'].textContent === 'Sierra Loop', 'name');
   t.assert(bySel['#td-route-details-act'].textContent === '🚴 Cycle', 'activity meta');
   t.assert(bySel['#td-route-details-path'].textContent === 'Start → End', 'start → end path');
-  t.assert(bySel['[data-bind="rd-dist"]'].textContent === '12.5 km', 'distance');
-  // F2 regression: route.duration is SECONDS — a 5400s route is 1h 30m, not
-  // "5400d" (the days formatter must never be applied to a route duration).
-  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '1h 30m',
-    'duration formats seconds (5400 → 1h 30m), not days');
-  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent');
-  t.assert(bySel['[data-bind="rd-stops"]'].textContent === '1', 'stops = waypoints - 2');
+  // Signed elevation (user request): '800 m' alone gave no clue whether the
+  // number was climbed or dropped, and this strip is the only place that
+  // prints both side by side.
+  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '+ 800 m',
+    'ascent is signed (+ 800 m)');
+  t.assert(bySel['[data-bind="rd-descent"]'].textContent === '—',
+    'a route with no descent shows the em dash, never "- 0 m"');
 
+  // Descent present → signed the other way, so the pair reads as a profile.
   win.TripMapPreviewCard.refreshRouteDetails(canvas, {
-    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 12600, ascent: 800,
+    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 12600,
+    ascent: 800, descent: 750,
     waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
   });
-  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '3h 30m',
-    'duration in seconds (12600 → 3h 30m, never "12600d")');
+  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '+ 800 m'
+    && bySel['[data-bind="rd-descent"]'].textContent === '- 750 m',
+    'ascent and descent carry opposite signs');
 });
 
 tester.group('refreshRouteDetails — shared stats drive descent + transport mode', (t) => {
@@ -605,11 +613,11 @@ tester.group('refreshRouteDetails — shared stats drive descent + transport mod
     waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
   };
   win.TripMapPreviewCard.refreshRouteDetails(canvas, route);
-  t.assert(bySel['[data-bind="rd-descent"]'].textContent === '420 m',
-    'descent shown from the shared stats (420 m)');
+  t.assert(bySel['[data-bind="rd-descent"]'].textContent === '- 420 m',
+    'descent shown from the shared stats, signed (- 420 m)');
   t.assert(bySel['#td-route-details-act'].textContent.indexOf('🚴 Bike') !== -1,
     'transport mode rides along in the activity line (Bike)');
-  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent still shown');
+  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '+ 800 m', 'ascent still shown');
 
   // Unknown mode / absent bridge → no mode suffix; descent falls back to —.
   const { win: win2 } = runModule(null, { skipRouteHelpers: true });
@@ -854,12 +862,10 @@ tester.group('F16: details strip honours the unit preference + descent fallback'
     distance: 10, duration: 3600, ascent: 500, descent: 300,
     waypoints: [{ name: 'Start' }, { name: 'End' }],
   });
-  t.assert(bySel['[data-bind="rd-dist"]'].textContent === '6.2 mi',
-    'distance rendered in the user\'s unit (miles)');
-  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '1,640 ft',
-    'ascent rendered in the user\'s unit (feet)');
+  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '+ 1,640 ft',
+    'ascent rendered in the user\'s unit (feet), signed');
   // F16: descent now falls back to route.descent (it had none before).
-  t.assert(bySel['[data-bind="rd-descent"]'].textContent === '984 ft',
+  t.assert(bySel['[data-bind="rd-descent"]'].textContent === '- 984 ft',
     'descent falls back to route.descent and uses the unit preference');
 });
 
@@ -1111,12 +1117,16 @@ tester.group('action bar — download action honours the shared cache seam', (t)
 
     const text = hint().textContent;
     t.assert(btn().hidden === false, 'the download action is offered');
-    t.assert(hint().hidden === false && /^~[\d/]+ tiles( \(capped\))? · ~[\d.]+ (KB|MB)$/.test(text),
+    // Coverage is a share of the area, never a tile count (user request — the
+    // counts ran the button out to a width it didn't need).
+    t.assert(hint().hidden === false && /^(~\d+% · )?~[\d.]+ (KB|MB)$/.test(text),
       'the bar prices the area before the click (' + text + ')');
+    t.assert(text.indexOf('tiles') === -1 && text.indexOf('mosaicos') === -1,
+      'no tile counts in the painted copy');
     t.assert(btn().getAttribute('data-cache-estimate') === text,
       'the painted cost matches the control attribute');
 
-    // The count is the shared tile math for the card's OWN target — the same
+    // The price is the shared tile math for the card's OWN target — the same
     // URL list the warm would request, not an independent guess.
     const pts = card._tdCachePts || [];
     t.assert(pts.length >= 2, 'the card resolved its cache target points');
@@ -1126,13 +1136,17 @@ tester.group('action bar — download action honours the shared cache seam', (t)
     t.assert(win.mapLeaflet.countTilesForBbox(bbox, opts) === expected,
       'the counter agrees with the URL list the warm uses');
     // A route bbox this size already exceeds the warm's 2000-tile bound, so the
-    // cost must name BOTH: what gets stored and what the area needs.
+    // copy must state the covered SHARE — the same numbers the tile math gave,
+    // expressed as a percentage.
     const stored = Math.min(expected, 2000);
-    const want = expected > stored
-      ? '~' + stored + '/' + expected + ' tiles (capped)'
-      : '~' + expected + ' tiles';
-    t.assert(text.indexOf(want) === 0,
-      'the shown tile count is what a download would fetch (' + text + ' vs ' + want + ')');
+    if (expected > stored) {
+      const pct = Math.round((stored / expected) * 100);
+      t.assert(text.indexOf('~' + pct + '%') === 0,
+        'the shown share is what a download would fetch (' + text + ' vs ~' + pct + '%)');
+    } else {
+      t.assert(/^~[\d.]+ (KB|MB)$/.test(text),
+        'an uncapped area is priced by size alone (' + text + ')');
+    }
   });
 
   tester.report();

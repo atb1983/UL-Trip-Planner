@@ -542,10 +542,173 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
   }
 };;
 
+// ── Intermediate-stop cap (v13) ─────────────────────────────────────────
+// Stops go BETWEEN a start and an end point, so the stop builder is only
+// meaningful once a destination exists — and the ceiling is deliberately
+// low: fifteen intermediate stops is already a multi-day route, and the
+// router's own 50-coordinate ceiling is far too generous to protect the
+// user from an accidental 40-stop chain. The counted unit is an
+// intermediate slot carrying COORDINATES: a named stop with no location
+// cannot participate in routing, so it does not count, and
+// origin/destination are structural — they never count at all.
+var TD_STOP_SOFT_CAP = 12;
+var TD_STOP_HARD_CAP = 15;
+// Per-draft latch: the nudge fires once, not on every later stop.
+var _tdStopSoftCapNoticed = false;
+
+// Is there a destination to hang stops off? A stop is only part of a route
+// when something ends it, so the Add-stop trigger stays hidden until the
+// end point is real (a typed/picked value OR stored coordinates — the two
+// shapes tdSetField writes depending on which picker path ran).
+function _tdDestinationSet(st) {
+  if (!st) return false;
+  if (st.destination && String(st.destination).trim() !== '') return true;
+  return typeof st.destinationLat === 'number' && typeof st.destinationLon === 'number';
+}
+
+function _tdStopHasCoords(st, key, entry) {
+  function num(v) {
+    if (typeof v === 'number') return isFinite(v);
+    if (typeof v === 'string' && v.trim() !== '') return isFinite(Number(v));
+    return false;
+  }
+  if (num(st[key + 'Lat']) && num(st[key + 'Lon'])) return true;
+  return !!(entry && typeof entry === 'object' && num(entry.lat) && num(entry.lon));
+}
+
+// { count, soft, hard, atSoft, canAdd } for the current draft. Reads the
+// same flat destination-<n>Lat/Lon keys (with the object entry as a fallback)
+// that RouteUiHelpers.orderedTripPoints builds the chain from, so the count
+// and the plotted route can never disagree about what a "stop" is.
+globalThis.tdStopCapState = function tdStopCapState(state) {
+  var st = (state && typeof state === 'object')
+    ? state
+    : ((typeof tdGetState === 'function') ? tdGetState() : null);
+  var count = 0;
+  if (st) {
+    var stops = Array.isArray(st.destinations) ? st.destinations : [];
+    for (var i = 0; i < stops.length; i++) {
+      if (_tdStopHasCoords(st, 'destination-' + (i + 1), stops[i])) count++;
+    }
+  }
+  return {
+    count: count,
+    soft: TD_STOP_SOFT_CAP,
+    hard: TD_STOP_HARD_CAP,
+    atSoft: count >= TD_STOP_SOFT_CAP,
+    canAdd: count < TD_STOP_HARD_CAP,
+    // The destination gate travels with the cap state so every caller
+    // (button refresh, click guard, tests) reads ONE condition.
+    state: st
+  };
+};
+
+// Drop every intermediate stop + its coordinates. The destination is the
+// stop chain's anchor: with no end point the stops describe a route that no
+// longer exists, so clearing the destination clears them too (user request)
+// rather than leaving orphaned waypoints counted in the route.
+globalThis.tdClearExtraStops = function tdClearExtraStops(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (state && state.destinations && state.destinations.length) {
+    for (var i = 0; i < state.destinations.length; i++) {
+      delete state['destination-' + (i + 1) + 'Lat'];
+      delete state['destination-' + (i + 1) + 'Lon'];
+    }
+    state.destinations = [];
+  }
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (container) {
+    if (typeof container.replaceChildren === 'function') {
+      container.replaceChildren();
+    } else {
+      try { while (container.firstChild) container.removeChild(container.firstChild); } catch (_) {}
+      if (container._children) container._children.length = 0; // test sandbox
+    }
+  }
+  _tdStopSoftCapNoticed = false;
+  if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
+};
+
+// Reflect the cap on the Add-stop button + its hint. Runs on wire, after
+// every state change (removing a stop must re-enable the button), and when a
+// stop is refused — the rule is the button's disabled state, and the click
+// guard is the backstop.
+globalThis.tdRefreshAddStopCap = function tdRefreshAddStopCap(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var cap = globalThis.tdStopCapState();
+  var btn = canvasEl.querySelector('#td-add-stop');
+  var hint = canvasEl.querySelector('#td-stop-cap-hint');
+  // Gate on the destination: without an end point a stop has nowhere to
+  // belong, so the trigger is hidden outright rather than disabled (a
+  // disabled button would imply "you could add one, but not yet").
+  var destSet = _tdDestinationSet(cap.state);
+  if (btn) {
+    btn.hidden = !destSet;
+    if (!destSet) {
+      btn.disabled = true;
+      btn.setAttribute('aria-disabled', 'true');
+    }
+  }
+  if (hint && !destSet) {
+    hint.hidden = true;
+    hint.textContent = '';
+  }
+  if (!destSet) return;
+  if (btn) {
+    btn.disabled = !cap.canAdd;
+    btn.setAttribute('aria-disabled', cap.canAdd ? 'false' : 'true');
+    var label = cap.canAdd
+      ? tdResolveBadgeText('designer.where.addStop', 'Add stop')
+      : tdResolveBadgeText('designer.where.stopCapHardAria', 'Maximum stops reached');
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+  }
+  if (hint) {
+    if (!cap.canAdd) {
+      hint.textContent = tdResolveBadgeText('designer.where.stopCapHard', 'Maximum {n} route stops.')
+        .replace('{n}', String(cap.hard));
+      hint.hidden = false;
+    } else if (cap.atSoft) {
+      hint.textContent = tdResolveBadgeText('designer.where.stopCapSoft',
+        'Many stops — consider splitting this into two days.');
+      hint.hidden = false;
+    } else {
+      hint.hidden = true;
+      hint.textContent = '';
+    }
+  }
+};;
+
+function _tdStopCapToast(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    window.globalShowToast(tdResolveBadgeText(key, fallback), 'warn');
+  }
+}
+
 globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
   var addStopBtn = canvasEl.querySelector('#td-add-stop');
   if (addStopBtn) {
     addStopBtn.addEventListener('click', function () {
+      // Gate first: no destination, no stop slot (the button is hidden in
+      // that state — this is the backstop for a stale render).
+      var cap = globalThis.tdStopCapState();
+      if (!_tdDestinationSet(cap.state)) {
+        globalThis.tdRefreshAddStopCap(canvasEl);
+        return;
+      }
+      // Cap second: the picker must not open for a stop that cannot be added.
+      if (!cap.canAdd) {
+        _tdStopCapToast('designer.where.stopCapHardToast',
+          'Maximum 15 route stops. Remove one or split the route.');
+        globalThis.tdRefreshAddStopCap(canvasEl);
+        return;
+      }
+      if (cap.atSoft && !_tdStopSoftCapNoticed) {
+        _tdStopSoftCapNoticed = true;
+        _tdStopCapToast('designer.where.stopCapSoft',
+          'Many stops — consider splitting this into two days.');
+      }
       // Add-stop flow (user request): the trigger opens the Set-stop
       // location picker for the NEXT stop slot instead of appending an
       // empty pill. The pill only materializes once a valid location is
@@ -562,6 +725,9 @@ globalThis.tdWireWhere = function tdWireWhere(canvasEl) {
   if (!canvasEl) return;
   tdWireLocationPills(canvasEl);
   tdWireAddStop(canvasEl);
+  // Initial cap state for a restored draft (a draft saved at the ceiling
+  // must come back with the button disabled).
+  if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
   tdWireRouteBar(canvasEl);
   tdAutoDetectOrigin(canvasEl);
   // Offline-map cache readiness (offline-map §12.5): wire the banner's

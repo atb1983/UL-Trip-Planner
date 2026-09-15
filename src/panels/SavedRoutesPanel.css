@@ -353,6 +353,24 @@
 }
 .sr-course-meta .meta-sep { color: var(--text-tertiary, #64748b); opacity: 0.25; font-weight: 800; }
 
+/* Offline-map badge on a route row and on the condensed detail card
+   (offline-map §10.1). The shared OfflineMapAction controller owns the STATE
+   — it clears `hidden` and swaps the class to `.cached` / `.partial` — but the
+   look belongs to the host. This class had no rule at all, so the painted
+   💾 / ⚠️ landed as a bare inline glyph wedged against the relTime with no
+   size or spacing of its own; the trip designer's twin
+   (.td-route-row-cache-badge) was styled from the start. `display` is
+   deliberately left to the UA so `[hidden]` keeps working on first paint. */
+.sr-cache-badge {
+  margin-left: auto;
+  font-size: 10px;
+  line-height: 1;
+  cursor: default;
+  flex-shrink: 0;
+}
+.sr-cache-badge.cached { color: var(--success, #10b981); }
+.sr-cache-badge.partial { color: var(--warning, #f59e0b); filter: saturate(0.7); }
+
 /* Left-accent colors per activity */
 .sr-course-item.hiking { border-left-color: rgba(16,185,129,0.25); }
 .sr-course-item.hiking.selected { border-left-color: var(--success, #10b981); }
@@ -596,16 +614,21 @@
   background: rgba(239,68,68,0.10) !important;
 }
 
-/* Stats grid */
+/* Stats row — ONE line (user request). Four equal columns instead of a 3-up
+   grid that pushed Descent onto a second row. minmax(0, 1fr) lets each cell
+   shrink below its content width so the row never wraps, and the label text is
+   its own ellipsizable span (a bare text node inside a flex row is never
+   ellipsized). */
 .sr-stats {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
 }
 .sr-stat {
   background: rgba(255,255,255,0.03);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  border-radius: var(--radius-sm, 8px); padding: 10px 12px; text-align: center;
+  border-radius: var(--radius-sm, 8px); padding: 8px 6px; text-align: center;
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: default; position: relative; overflow: hidden;
+  min-width: 0;
 }
 .sr-stat::before {
   content: ''; position: absolute; inset: 0;
@@ -618,20 +641,52 @@
 }
 .sr-stat:hover::before { opacity: 1; }
 .sr-stat-label {
-  font-size: 8px; color: var(--text-tertiary, #64748b); font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;
+  font-size: 7.5px; color: var(--text-tertiary, #64748b); font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px;
   position: relative; z-index: 1;
-  display: flex; align-items: center; justify-content: center; gap: 4px;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  white-space: nowrap; min-width: 0;
 }
+.sr-stat-label-ico { flex: 0 0 auto; }
+.sr-stat-label-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-stat-est { flex: 0 0 auto; opacity: 0.7; margin-left: 1px; }
 .sr-stat-val {
-  font-size: 15px; font-weight: 800; color: var(--text-primary, #f8fafc);
+  font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc);
   font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums;
   transition: color 0.18s ease; position: relative; z-index: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sr-stat:hover .sr-stat-val { color: var(--accent, #06b6d4); }
 .sr-stat-val.accent { color: var(--accent, #06b6d4); }
 .sr-stat-val.green { color: var(--success, #10b981); }
 .sr-stat-val.purple { color: var(--accent-purple, #a78bfa); }
+/* Descent — the markup shipped a `pink` modifier with no rule, so the value
+   rendered in the default white beside its coloured siblings. Rose reads as
+   "downhill" against the green Ascent without inventing a new token. */
+.sr-stat-val.pink { color: var(--rose, #f472b6); }
+
+/* Estimates note — sits under the one-line stats row when the route has no
+   calculated line, so the four values above are not read as measurements.
+   Muted + amber (a caveat, not an error), one ellipsizable line: the full
+   sentence is in the title/aria-label, because a narrow rail can only ever
+   truncate it here. */
+.sr-stats-note {
+  display: flex; align-items: center; gap: 4px;
+  margin-top: 6px; padding: 4px 7px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(245,158,11,0.10);
+  border: 1px solid rgba(245,158,11,0.28);
+  color: var(--warning, #f59e0b);
+  font-size: 8.5px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.3px;
+  min-width: 0;
+}
+.sr-stats-note-ico { flex: 0 0 auto; font-size: 10px; }
+.sr-stats-note-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 /* Detail info group */
 .sr-detail-group {
@@ -739,8 +794,15 @@
 .sr-stat-est { color: var(--text-tertiary, #64748b); font-weight: 600; font-size: 10px; }
 
 /* ── Elevation chart — collapsed by default (header toggle) ────────── */
+/* Padding lives on the HEADER, not the wrapper (user request: the whole header
+   must be tappable). The old split — wrapper padded 16px, header a bare
+   text-height button — left every padded strip of the "header" as dead space,
+   so only the label hit and the card read as broken. One padded, full-bleed
+   header row means the whole strip toggles, and it also gives the control a
+   44px touch target instead of ~11px of text. */
 .sr-elev-wrap {
-  margin-top: 2px; padding: 16px; border-radius: var(--radius-sm, 8px);
+  margin-top: 2px; padding: 0; overflow: hidden;
+  border-radius: var(--radius-sm, 8px);
   background: rgba(0,0,0,0.35);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   transition: border-color 0.18s ease;
@@ -748,30 +810,44 @@
 .sr-elev-wrap:hover { border-color: rgba(255,255,255,0.14); }
 .sr-elev-wrap-header {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; margin: 0; padding: 0;
+  width: 100%; min-height: 44px; margin: 0; padding: 10px 14px;
+  box-sizing: border-box;
   background: none; border: none; font-family: inherit;
   font-size: 9px; color: var(--text-tertiary, #64748b);
   font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
   cursor: pointer;
   text-align: left;
+  /* Rounds with the card so the hover/active tint fills the strip. */
+  border-radius: calc(var(--radius-sm, 8px) - 1px);
 }
-.sr-elev-wrap-header:hover { color: var(--text-secondary, #94a3b8); }
+.sr-elev-wrap-header:hover {
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.03);
+}
+.sr-elev-wrap-header:active { background: rgba(255,255,255,0.06); }
 .sr-elev-wrap-header:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-  border-radius: 4px;
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+  border-radius: 6px;
 }
+/* Label · readout · chevron: the chevron ends the row (canonical disclosure),
+   so nothing sits between the readout and the affordance that opens it. */
 .sr-elev-title { display: inline-flex; align-items: center; gap: 6px; }
 .sr-elev-chev {
-  display: inline-block; font-size: 8px; line-height: 1;
+  display: inline-block; flex: 0 0 auto;
+  font-size: 8px; line-height: 1;
   transition: transform 0.2s ease; color: var(--text-secondary, #94a3b8);
 }
 .sr-elev-wrap:not(.collapsed) .sr-elev-chev { transform: rotate(90deg); }
-.sr-elev-minmax { display: inline-flex; gap: 14px; }
+.sr-elev-minmax { display: inline-flex; gap: 14px; margin-left: auto; min-width: 0; }
 .sr-elev-wrap-header .gain { color: var(--success, #10b981); }
 /* Hidden by default; opens on header click. No display:none swap animation
    so the collapse is instant and the detail panel never jumps. */
 .sr-elev-wrap.collapsed .sr-elev-chart { display: none; }
-.sr-elev-chart { height: 90px; position: relative; margin-top: 10px; }
+/* Inset by margin (not padding) so the chart keeps its exact 90px box for the
+   SVG's height:100%; the header's own bottom padding supplies the gap. */
+.sr-elev-chart {
+  height: 90px; position: relative; margin: 0 16px 16px;
+}
 .sr-elev-chart svg { animation: srChartIn 0.5s ease-out; }
 @keyframes srChartIn { from { opacity: 0; transform: scaleY(0.85); } to { opacity: 1; transform: scaleY(1); } }
 

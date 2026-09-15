@@ -185,6 +185,93 @@ export function bootMapPreview(opts) {
   return true;
 }
 
+// ─── Canonical LOCATION pin (one place, no route) ──────────────────
+//
+// The map draws several very different markers, and a location preview must
+// not read as a route view (user request). What is already spoken for:
+//   • route waypoints  → numbered / point-type emoji CHIPS (mp-wp-map-marker)
+//   • route destination→ an 18px ORANGE dot (mapview-dest-marker)
+//   • route start      → the 📍 emoji glyph (td-leaflet-start-icon)
+//   • a pending pick   → a cyan dot
+// So the location pin is none of those: a teardrop silhouette (CSS only, no
+// glyph and NO text, so nothing inside it can read as a waypoint number) with
+// a soft halo. The classes below are the styling contract (the rules live in
+// MapPanel.css, next to the waypoint chip it must stay distinct from).
+//
+// Every single-location open uses this — the Set Location picker preview, the
+// place-details preview, the Set Location panel and the standalone
+// saved-location view — through MapView's renderSingleMarker.
+export var LOCATION_PIN_CLASS = 'mapview-loc-pin';
+
+/**
+ * The location pin's divIcon.
+ * opts: { pulse?: boolean (default true) }
+ */
+export function locationPinIcon(L, opts) {
+  opts = opts || {};
+  if (!L || typeof L.divIcon !== 'function') return null;
+  return L.divIcon({
+    className: LOCATION_PIN_CLASS + (opts.pulse === false ? '' : ' mapview-loc-pin--pulse'),
+    html: '<span class="mapview-loc-pin-body" aria-hidden="true"></span>'
+      + '<span class="mapview-loc-pin-halo" aria-hidden="true"></span>',
+    iconSize: [22, 27],
+    // Anchor the TIP of the tail on the coordinate, like a real map pin.
+    iconAnchor: [11, 26]
+  });
+}
+
+/**
+ * Build (not add) the canonical location marker.
+ *
+ * opts: {
+ *   label?: string      accessible name + hover tooltip ("Your location",
+ *                       or the place name when the caller knows one)
+ *   permanent?: boolean keep the label always visible (default false — the
+ *                       host cards already print the name under the map, so
+ *                       a permanent on-map label would duplicate it)
+ *   tooltip?: boolean   false to skip the tooltip entirely
+ *   interactive?: boolean (default true — hover shows the label)
+ *   pulse?: boolean
+ * }
+ * Returns the marker, or null without Leaflet. `label` is applied as
+ * role=img + aria-label on the icon element once it is in the DOM: the pin
+ * carries no text, so without this a screen reader gets a nameless glyph.
+ */
+export function makeLocationMarker(L, lat, lon, opts) {
+  opts = opts || {};
+  if (!L || typeof L.marker !== 'function') return null;
+  var icon = locationPinIcon(L, opts);
+  if (!icon) return null;
+  var label = opts.label ? String(opts.label) : '';
+  var marker = L.marker([lat, lon], {
+    icon: icon,
+    interactive: opts.interactive !== false
+  });
+  if (label) {
+    marker.on('add', function () {
+      try {
+        var el = marker.getElement && marker.getElement();
+        if (!el || typeof el.setAttribute !== 'function') return;
+        el.setAttribute('role', 'img');
+        el.setAttribute('aria-label', label);
+        el.setAttribute('title', label);
+      } catch (_) { /* the label is best-effort — the pin still renders */ }
+    });
+    if (opts.tooltip !== false) {
+      // The tooltip content is HTML (Leaflet renders it as such), the element
+      // attributes are plain text — escape only the former, so a place name
+      // with an ampersand is not announced as "&amp;".
+      marker.bindTooltip(escHtml(label), {
+        permanent: opts.permanent === true,
+        direction: 'top',
+        offset: [0, -22],
+        className: 'mapview-loc-tip'
+      });
+    }
+  }
+  return marker;
+}
+
 // ── Expand / collapse (preview ⇄ fullscreen) ────────────────────────
 // The preview IS the shared #map-view-modal singleton mounted inline.
 // Expanding moves that SAME modal to <body> and restores its base
@@ -389,6 +476,9 @@ export function renderMiniRouteMap(opts) {
 provide({
   mapPreviewHtml: mapPreviewHtml,
   bootMapPreview: bootMapPreview,
+  locationPinIcon: locationPinIcon,
+  makeLocationMarker: makeLocationMarker,
+  LOCATION_PIN_CLASS: LOCATION_PIN_CLASS,
   expandMapPreview: expandMapPreview,
   collapseMapPreview: collapseMapPreview,
   renderMiniRouteMap: renderMiniRouteMap,

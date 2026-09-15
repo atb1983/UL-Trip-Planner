@@ -53,7 +53,10 @@
   function _snapshotWaypoints(wps) {
     if (!Array.isArray(wps)) return null;
     return wps.map(function (wp) {
-      return { lat: wp.lat, lon: wp.lon, name: wp.name || '', type: wp.type || 'waypt' };
+      return {
+        lat: wp.lat, lon: wp.lon, name: wp.name || '', type: wp.type || 'waypt',
+        pointType: wp.pointType || null, customPointType: wp.customPointType || null
+      };
     });
   }
 
@@ -62,6 +65,8 @@
     if (a.length !== b.length) return false;
     for (var i = 0; i < a.length; i++) {
       if (a[i].lat !== b[i].lat || a[i].lon !== b[i].lon || a[i].name !== b[i].name) return false;
+      if ((a[i].pointType || null) !== (b[i].pointType || null)) return false;
+      if ((a[i].customPointType || null) !== (b[i].customPointType || null)) return false;
     }
     return true;
   }
@@ -124,7 +129,7 @@
   var _panelState = {
     view: 'condensed',         // 'condensed' | 'full'
     activeTileId: 'osm',
-    waypoints: []              // { lat, lon, name, type: 'origin'|'waypt'|'dest' }
+    waypoints: []              // { lat, lon, name, type, pointType?, customPointType?, routing? }
   };
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
@@ -196,6 +201,17 @@
   // geometry change schedules a quiet route calculation 900ms later; the
   // manual Calculate button stays for forcing a re-calc with another profile.
   var _autoRouteTimer = null;
+
+  // ── Stop reordering (drag the colour bar / ↑↓ on it) ────────────────
+  // The routing stops are reorderable, which is what the section's hint has
+  // promised since v2. The ORIGIN and DESTINATION are defined BY POSITION
+  // (first / last waypoint), so they are pinned: a drag clamps to the range
+  // between them and the keyboard path refuses to move a terminal. Reordering
+  // goes through ONE commit path (`reorderStop` → `_applyStopOrder`), fed by
+  // both the pointer drag and the keyboard.
+  var _stopDragEl = null;      // the row being dragged
+  var _stopDragMoved = false;  // did the pointer actually move it?
+  var _stopDragDoc = null;     // document listeners added for the drag, so unmount can drop them
 
   var TILE_ICONS = { osm: '🌍', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
   var TILE_LABELS = { osm: 'Street', topo: 'Topo', satellite: 'Satellite', terrain: 'Terrain' };
@@ -288,6 +304,77 @@
   }
   function _transportSpeedKph(mode) {
     return TRANSPORT_SPEED_KPH[mode] || WALK_SPEED_KPH;
+  }
+
+  // Open OpenWeather forecast for a coordinate in a new tab.
+  function _openWeather(lat, lon) {
+    if (typeof lat === 'number' && typeof lon === 'number') {
+      var url = 'https://openweathermap.org/find?lat=' + lat.toFixed(5) + '&lon=' + lon.toFixed(5);
+      if (typeof window !== 'undefined' && window.open) window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  // Waypoint routing cap (user request): routing waypoints are the ones sent
+  // to ORS for route calculation. POI waypoints (water, camp, food, …) are
+  // excluded from the coordinate list. Origin/destination always route.
+  var ROUTING_WAYPOINT_SOFT_CAP = 15;
+  var ROUTING_WAYPOINT_HARD_CAP = 20;
+  // Per-session latch for the soft-cap nudge toast.
+  var _routingSoftCapNoticed = false;
+  // POI visibility (Map sidebar v2 mockup): the POIs section's Show/Hide chip
+  // hides the NON-routing markers on the map. Session-scoped on purpose — the
+  // old hidden-TYPE filter persisted a list per route (`mp_hiddenPointTypes`)
+  // and was removed, so this is a transient view toggle, not a saved setting.
+  var _poisVisible = true;
+
+  function _routingWaypointCount() {
+    var wps = _panelState.waypoints;
+    var count = 0;
+    for (var i = 0; i < wps.length; i++) {
+      if (_isRoutingWaypoint(wps[i], i, wps.length)) count++;
+    }
+    return count;
+  }
+
+  // Cap feedback for the "＋ Add route stop" button (Map sidebar v2 mockup):
+  // a one-time nudge when the route gets long, a hard stop at the ceiling.
+  // The server's own cap is 50; 15/20 keeps a day trip honest long before
+  // that, and POIs never count. Returns false when a new stop must be refused.
+  function _canAddRoutingStop() {
+    var count = _routingWaypointCount();
+    if (count >= ROUTING_WAYPOINT_HARD_CAP) {
+      _toast(_t('panel.map.routingHardCap', 'Maximum {n} route stops — remove a stop or split the route.')
+        .replace('{n}', String(ROUTING_WAYPOINT_HARD_CAP)), 'warn');
+      return false;
+    }
+    if (count >= ROUTING_WAYPOINT_SOFT_CAP && !_routingSoftCapNoticed) {
+      _routingSoftCapNoticed = true;
+      _toast(_t('panel.map.routingSoftCap', 'Many stops — consider splitting this route into two days.'), 'info');
+    }
+    return true;
+  }
+
+  // A waypoint participates in ORS routing when:
+  // - it is the first (origin) or last (destination) waypoint, OR
+  // - it carries an explicit routing flag (the "＋ Add POI" button writes
+  //   false; a tagged POI can be promoted back by clearing the tag), OR
+  // - its point type is the NEUTRAL 'location' — what addWaypoint /
+  //   insertWaypoint stamp on a plain stop — or it has no type at all.
+  //
+  // POI-category types (water, camp, food, shelter, summit, hazard, …) and a
+  // custom label mark a SIDE-NOTE, not a via-point, so they stay out of the
+  // coordinate list: the server's 50-point cap is real and a water marker
+  // should not consume one. That makes the type picker the routing toggle —
+  // tag a stop with a POI category to sideline it, or set it back to
+  // 📍 Location to put it back on the route.
+  function _isRoutingWaypoint(wp, idx, total) {
+    if (!wp) return false;
+    if (idx === 0 || idx === total - 1) return true;
+    if (wp.routing === true) return true;
+    if (wp.routing === false) return false;
+    if (wp.pointType && wp.pointType !== 'location') return false;
+    if (wp.customPointType && String(wp.customPointType).trim()) return false;
+    return true;
   }
 
   // Waypoint point-type catalog (user request): the ⋮ context menu can tag a
@@ -561,6 +648,30 @@
     return _lastTransportMode || _persistedTransport() || actDefault || 'walk';
   }
   /* ═══════════════════════════════════════════════════════════════
+     ACTION-BUTTON ICONS (inline SVG — never emoji)
+     ═══════════════════════════════════════════════════════════════ */
+  // The stop / POI row buttons drew emoji (🌤️ ✏️ 🗑️). An emoji glyph comes
+  // from the PLATFORM's emoji font, so where a codepoint is missing the browser
+  // substitutes a placeholder box: the delete button rendered as a boxed glyph
+  // while its neighbours looked fine (user report). These buttons are panel
+  // chrome, not content, so they are drawn as inline SVG — the same convention
+  // the map's own fit-all / expand controls already use. `stroke: currentColor`
+  // lets the icon-button primitive's colour drive them, which also means the
+  // destructive button tints on hover like the rest of the row.
+  function _icoSvg(inner, size) {
+    var px = size || 14;
+    return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '"'
+      + ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'
+      + ' stroke-linejoin="round" aria-hidden="true" focusable="false">' + inner + '</svg>';
+  }
+  // Cloud + sun (forecast).
+  var ICO_WEATHER = _icoSvg('<circle cx="8" cy="8" r="3"/><path d="M13 19h5a3 3 0 0 0 0-6 5 5 0 0 0-9.6 1.2A2.5 2.5 0 0 0 8 19h5z"/>');
+  // Pencil (edit).
+  var ICO_EDIT = _icoSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>');
+  // Wastebasket (delete).
+  var ICO_TRASH = _icoSvg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/>');
+
+  /* ═══════════════════════════════════════════════════════════════
      HTML BUILDERS
      ═══════════════════════════════════════════════════════════════ */
 
@@ -569,8 +680,11 @@
    *  it never gets a bespoke host that defeats every inline-chrome rule. */
   function _mapPreviewHostHtml() {
     var ml = (typeof window !== 'undefined') && window.mapLeaflet;
+    // The CONDENSED card shows ONE place (the home base), so it names itself a
+    // location preview — the pin drawn there is a location pin, not a route
+    // marker. The read-only ROUTE preview keeps panel.map.readOnlyPreview.
     return (ml && typeof ml.mapPreviewHtml === 'function')
-      ? ml.mapPreviewHtml({ ariaLabel: _t('panel.map.readOnlyPreview', 'Read-only map preview') })
+      ? ml.mapPreviewHtml({ ariaLabel: _t('panel.map.locationPreview', 'Location preview') })
       : '';
   }
 
@@ -607,7 +721,11 @@
     // GPS trail is DEV-only (user request): the breadcrumb recorder toggle + its
     // clear action render ONLY for developer users, flagged with a DEV badge.
     var isDevUser = _isDevUser();
-    var h = '<div class="mp-full' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '">';
+    var hasReadOnlyRoute = _readOnlyMode && ((_panelState.waypoints && _panelState.waypoints.length >= 2)
+      || (_routeFeature && _routeFeature.geometry && Array.isArray(_routeFeature.geometry.coordinates)
+        && _routeFeature.geometry.coordinates.length >= 2));
+    var h = '<div class="mp-full' + (_readOnlyMode ? ' mp-readonly-mode' : '')
+      + (hasReadOnlyRoute ? ' mp-readonly-route-mode' : '') + '">';
 
     // Header
     h += '<div class="mp-header">'
@@ -669,6 +787,11 @@
       + '</div>'
       + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
       + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
+      // Divider between the route-owning actions and the "open elsewhere"
+      // links (map sidebar v2 mockup). The rule went away when the standalone
+      // Export button moved into this menu, which left the items reading as
+      // one flat list.
+      + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
       + '</div></div>'
@@ -698,7 +821,7 @@
       + '<div class="mp-details collapsed" id="mp-details">'
       + '<div class="mp-details-header" id="mp-details-header">'
       + '<div class="mp-details-header-label">'
-      + '<button type="button" class="mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="' + _escM(_t('panel.savedRoutes.toggleDetails', 'Toggle route details')) + '" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
+      + '<button type="button" class="panel-icon-btn-sm mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="' + _escM(_t('panel.savedRoutes.toggleDetails', 'Toggle route details')) + '" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
       + '<h4 data-i18n="panel.map.details">Details</h4>'
       + '</div>'
       + '</div>'
@@ -729,51 +852,66 @@
       + '<button type="button" class="mp-search-go" id="mp-search-go" title="' + _escM(_t('panel.map.searchGoTitle', 'Search (Enter)')) + '" aria-label="' + _escM(_t('panel.map.searchAria', 'Search')) + '">GO</button>'
       + '</div>'
 
-      // Waypoints
-      + '<div>'
-      + '<div class="mp-section-title"><span data-i18n="panel.map.waypoints">Waypoints</span></div>'
-      + '<div class="mp-wp-list" id="mp-wp-list"></div>'
-      + '<button type="button" class="mp-add-wp-btn" id="mp-add-wp-btn" data-i18n="panel.map.addWaypoint">+ Add Waypoint</button>'
+      // Route stops (collapsible)
+      + '<div class="mp-section" id="mp-route-stops-sec">'
+      + '<div class="mp-section-head" id="mp-route-stops-head" role="button" tabindex="0" aria-expanded="true">'
+      + '<span class="mp-section-title"><span aria-hidden="true">📍</span> <span data-i18n="panel.map.routeStops">Route stops</span>'
+      + '<span class="mp-section-count is-routing" id="mp-route-stops-count">0</span></span>'
+      // Reorder hint — shown only when there is an INTERMEDIATE stop to move
+      // (a 2-stop route has nothing between its terminals). refresh toggles it.
+      + '<span class="mp-section-hint" id="mp-route-stops-hint" data-i18n="panel.map.tapToReorder" hidden>drag to reorder</span>'
+      + '<span class="mp-chevron" aria-hidden="true">▼</span>'
+      + '</div>'
+      + '<div class="mp-section-body">'
+      + '<div class="mp-route-stops" id="mp-route-stops"></div>'
+      // Reorder feedback for assistive tech: the drag is invisible to a screen
+      // reader, so every committed move is announced here (the focused handle
+      // also moves to the stop's new row, so the next ↑/↓ continues from there).
+      + '<span class="sr-only" id="mp-stops-status" role="status" aria-live="polite"></span>'
+      + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" data-i18n="panel.map.addRouteStop">＋ Add route stop</button>'
+      + '</div>'
       + '</div>'
 
-      // Actions
-      + '<div>'
-      + '<div class="mp-section-title mp-section-title--actions" data-i18n="panel.map.actions">Actions</div>'
-       + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
-      + '<button type="button" class="ul-cta ul-cta--primary" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
-       // Unified demo badge (2026-08): canonical widget-style markup —
-       // .plugin-demo-badge + ⚠️ "Demo data" + role=button + keyboard +
-       // data-gp-action (replaces the old 🎭 "Demo" mp-demo-badge chip).
-       // Click opens the shared DemoDataDialog focused on the ORS key.
-       + '<span class="plugin-demo-badge" id="mp-demo-badge" data-gp-action="demo-api-keys" data-demo-provider="openrouteservice" role="button" tabindex="0" aria-label="Demo data — add API key" title="' + _t('panel.map.demoBadgeTitle', 'OpenRouteService API key required for real routes — showing demo route. Click to manage API keys.') + '" style="display:none"><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>'
+      // POIs (collapsible)
+      + '<div class="mp-section" id="mp-pois-sec">'
+      + '<div class="mp-section-head" id="mp-pois-head" role="button" tabindex="0" aria-expanded="true">'
+      + '<span class="mp-section-title"><span aria-hidden="true">🏕️</span> <span data-i18n="panel.map.pois">Points of interest</span>'
+      + '<span class="mp-section-count is-poi" id="mp-pois-count">0</span></span>'
+      + '<button type="button" class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.show">Show</button>'
+      + '<span class="mp-chevron" aria-hidden="true">▼</span>'
+      + '</div>'
+      + '<div class="mp-section-body">'
+      + '<div class="mp-poi-list" id="mp-poi-list"></div>'
+      + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" data-i18n="panel.map.addPoi">＋ Add POI</button>'
       + '</div>'
       + '</div>'
-
-      // Route-dependent section (shown only after a route is calculated)
-      + '<div id="mp-route-dependent" style="display:none;">'
 
       // Route Details — turn-by-turn steps from ORS, hidden until route is calculated
       + '<div class="mp-route-details collapsed" id="mp-route-details" style="display:none;">'
       + '<div class="mp-section-title mp-section-title--details-header" id="mp-route-details-header">'
       + '📋 <span data-i18n="panel.map.routeDetails">Route Details</span>'
-      + '<button type="button" class="mp-clear-route-btn" id="mp-clear-route-btn" aria-label="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '" title="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '">✕</button>'
+      + '<button type="button" class="panel-icon-btn-sm mp-clear-route-btn" id="mp-clear-route-btn" aria-label="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '" title="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '">✕</button>'
       + '<span class="mp-route-details-chevron" aria-hidden="true">▼</span>'
       + '</div>'
       + '<div class="mp-route-details-body" id="mp-route-details-body"></div>'
       + '</div>'
 
-      + '</div>' // #mp-route-dependent
-
       + '</div>' // .mp-sidebar-content
 
-      // Create Trip — pinned to sidebar bottom (sibling of sidebar-content, NOT child)
-      // Edit mode renames the CTA to "Update Route" (the route is being
-      // edited, not created) and adds a secondary "Save & plan trip" action
-      // below (user request). Save mode gets the tall variant — the primary
-      // action of the panel, it deserves a doubled-height CTA.
-      + '<div class="mp-actions-pin">'
-      + '<button type="button" class="mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
+      // Sidebar footer — conditional actions
+      + '<div class="mp-sidebar-footer" id="mp-sidebar-footer">'
+      // Footer CTAs ride the canonical .ul-cta system (AGENTS §5.1; the note in
+      // _buttons.css lists .mp-calc-route-btn as one of the classes it replaced).
+      // The mp-* classes are now only hooks + layout: they must not re-declare
+      // the canonical font, colour, border or radius. Clear route uses the
+      // canonical destructive modifier instead of the inline red gradient it
+      // used to carry.
+      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>🧭 Calculate Route</button>'
+      + '<button type="button" class="ul-cta ul-cta--danger mp-cta-primary" id="mp-clear-route-footer-btn" data-i18n="panel.map.clearRoute" hidden>🗑 Clear route</button>'
+      + '<div class="mp-actions-pin" id="mp-actions-pin">'
+      + '<button type="button" class="ul-cta ul-cta--primary mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
       + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn" data-i18n="panel.map.updatePlanTrip">💾 Update & plan trip</button>' : '')
+      + '</div>'
       + '</div>'
 
       + '</div>' // .mp-sidebar
@@ -784,84 +922,340 @@
     return h;
   }
 
-  // ── Render waypoint list ──
+  // ── Render sidebar waypoint lists ──
+  // Splits waypoints into route stops (routing) and POIs (non-routing) and
+  // renders each into its own collapsible section.
+  // ── Stop reordering ────────────────────────────────────────────────
+
+  /** Array indices of the ROUTING waypoints, in current order. */
+  function _routingSlots(wps) {
+    var out = [];
+    for (var i = 0; i < wps.length; i++) {
+      if (_isRoutingWaypoint(wps[i], i, wps.length)) out.push(i);
+    }
+    return out;
+  }
+
+  /** Announce a committed move in the sidebar's live region (screen readers
+   *  cannot see a drag, and the row's own position text is visual only). */
+  function _announceStopMove(name, pos, total) {
+    var el = _slotEl ? _slotEl.querySelector('#mp-stops-status') : null;
+    if (!el) return;
+    el.textContent = _t('panel.map.stopMoved', '{name} moved to position {n} of {total}')
+      .replace('{name}', String(name == null ? '' : name))
+      .replace('{n}', String(pos))
+      .replace('{total}', String(total));
+  }
+
+  /**
+   * Commit a new ROUTING order. `idxOrder` carries the OLD array indices in the
+   * new order (one entry per routing slot), so POIs keep their array positions —
+   * the stops list never showed them, and moving a POI would be a silent edit
+   * the user never asked for. `focusIdx` is the moved stop's NEW array index:
+   * its handle takes focus back after the re-render, so a keyboard reorder can
+   * continue with another ↑ / ↓ instead of dropping focus to the document.
+   */
+  function _applyStopOrder(idxOrder, focusIdx) {
+    var wps = _panelState.waypoints;
+    var slots = _routingSlots(wps);
+    if (!idxOrder || idxOrder.length !== slots.length) return false;
+    var seen = {};
+    for (var k = 0; k < idxOrder.length; k++) {
+      var old = idxOrder[k];
+      if (typeof old !== 'number' || !wps[old] || seen[old]) return false;
+      seen[old] = true;
+    }
+    var next = wps.slice();
+    for (var s = 0; s < slots.length; s++) next[slots[s]] = wps[idxOrder[s]];
+    _panelState.waypoints = next;
+    if (_slotEl) {
+      _renderWaypointList();
+      _updateStats();
+    }
+    // The route's geometry follows the waypoint order, so the drawn route is
+    // stale now — recalculate quietly, exactly like every other waypoint edit.
+    _scheduleAutoRoute();
+    if (_slotEl && typeof focusIdx === 'number' && focusIdx >= 0) {
+      var row = _slotEl.querySelector('#mp-route-stops .mp-stop[data-wp-idx="' + focusIdx + '"]');
+      var handle = row ? row.querySelector('.mp-stop-bar--handle') : null;
+      if (handle && typeof handle.focus === 'function') handle.focus();
+    }
+    return true;
+  }
+
+  /**
+   * Move a routing stop. Both arguments are ARRAY indices: the waypoint at
+   * `fromIdx` lands in the slot `toIdx` names, and everything between shifts.
+   * The terminals (origin / destination) are defined by position, so a move is
+   * refused when either end is one. ONE commit path for every caller — the drag
+   * and the keyboard both land here.
+   */
+  function _reorderStop(fromIdx, toIdx) {
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    var wps = _panelState.waypoints;
+    if (!Array.isArray(wps) || wps.length < 3) return false;
+    var slots = _routingSlots(wps);
+    var order = slots.slice();
+    var from = order.indexOf(fromIdx);
+    var to = order.indexOf(toIdx);
+    // index 0 is the origin, the last slot the destination.
+    if (from <= 0 || to <= 0) return false;
+    if (from >= order.length - 1 || to >= order.length - 1) return false;
+    if (from === to) return false;
+    var moved = order.splice(from, 1)[0];
+    order.splice(to, 0, moved);
+    var pos = order.indexOf(fromIdx);
+    var movedWp = wps[fromIdx];
+    var ok = _applyStopOrder(order, slots[pos]);
+    if (ok) {
+      _announceStopMove((movedWp && movedWp.name) || ('Waypoint ' + (slots[pos] + 1)), pos + 1, order.length);
+    }
+    return ok;
+  }
+
+  /** Document listeners for an in-flight drag (removed on drop AND on unmount,
+   *  so a drag that outlives the panel cannot leave handlers behind). */
+  function _stopDragHandlers() {
+    return {
+      move: function (e) {
+        if (!_stopDragEl) return;
+        var list = _stopDragEl.parentNode;
+        if (!list) return;
+        var rows = list.querySelectorAll('.mp-stop');
+        var target = null;
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i] === _stopDragEl) continue;
+          var b = rows[i].getBoundingClientRect ? rows[i].getBoundingClientRect() : null;
+          if (!b) continue;
+          if (e.clientY < b.top + b.height / 2) { target = rows[i]; break; }
+        }
+        if (target) {
+          // Above the origin: the best reachable slot is right AFTER it — the
+          // origin is the route's first stop and never moves.
+          if (target.classList && target.classList.contains('is-origin')) {
+            if (_stopDragEl.previousSibling !== target) {
+              list.insertBefore(_stopDragEl, target.nextSibling);
+              _stopDragMoved = true;
+            }
+          } else if (_stopDragEl.nextSibling !== target) {
+            list.insertBefore(_stopDragEl, target);
+            _stopDragMoved = true;
+          }
+          return;
+        }
+        // Past the last row's midpoint: the row belongs immediately before the
+        // destination (which is always the last routing row).
+        var last = rows.length ? rows[rows.length - 1] : null;
+        if (last && last !== _stopDragEl && last.classList && last.classList.contains('is-dest')
+          && _stopDragEl.nextSibling !== last) {
+          list.insertBefore(_stopDragEl, last);
+          _stopDragMoved = true;
+        }
+      },
+      up: function () {
+        var el = _stopDragEl;
+        var moved = _stopDragMoved;
+        _stopStopDrag();
+        if (!el || !moved) return;
+        var list = el.parentNode;
+        if (!list) return;
+        var rows = list.querySelectorAll('.mp-stop');
+        var order = [];
+        for (var i = 0; i < rows.length; i++) order.push(parseInt(rows[i].getAttribute('data-wp-idx'), 10));
+        var movedOldIdx = parseInt(el.getAttribute('data-wp-idx'), 10);
+        var slots = _routingSlots(_panelState.waypoints);
+        var pos = order.indexOf(movedOldIdx);
+        if (pos < 0) return;
+        var wp = _panelState.waypoints[movedOldIdx];
+        if (_applyStopOrder(order, slots[pos])) {
+          _announceStopMove((wp && wp.name) || ('Waypoint ' + (slots[pos] + 1)), pos + 1, order.length);
+        }
+      }
+    };
+  }
+
+  function _startStopDrag(e, row) {
+    if (!row || _stopDragEl) return;
+    if (e.button != null && e.button !== 0) return;   // primary button / single touch
+    _stopDragEl = row;
+    _stopDragMoved = false;
+    if (row.classList) row.classList.add('mp-stop--dragging');
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    _stopDragDoc = _stopDragHandlers();
+    document.addEventListener('pointermove', _stopDragDoc.move);
+    document.addEventListener('pointerup', _stopDragDoc.up);
+    document.addEventListener('pointercancel', _stopDragDoc.up);
+    if (e.preventDefault) e.preventDefault();   // no text selection / native drag
+  }
+
+  function _stopStopDrag() {
+    if (_stopDragEl && _stopDragEl.classList) _stopDragEl.classList.remove('mp-stop--dragging');
+    _stopDragEl = null;
+    _stopDragMoved = false;
+    if (_stopDragDoc && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('pointermove', _stopDragDoc.move);
+      document.removeEventListener('pointerup', _stopDragDoc.up);
+      document.removeEventListener('pointercancel', _stopDragDoc.up);
+    }
+    _stopDragDoc = null;
+  }
+
+  /** ↑ / ↓ on a focused handle moves that stop one position (the accessible
+   *  path for the same reorder a drag performs). */
+  function _onStopHandleKeydown(e, row) {
+    var delta = e.key === 'ArrowUp' ? -1 : (e.key === 'ArrowDown' ? 1 : 0);
+    if (!delta) return;
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
+    var idx = parseInt(row.getAttribute('data-wp-idx'), 10);
+    var slots = _routingSlots(_panelState.waypoints);
+    var pos = slots.indexOf(idx);
+    if (pos <= 0 || pos >= slots.length - 1) return;
+    var target = slots[pos + delta];
+    if (typeof target !== 'number') return;
+    _reorderStop(idx, target);
+  }
+
   function _renderWaypointList() {
-    // Read-only maps intentionally have no waypoint editor. Avoid creating
-    // hidden rename/context/delete handlers; markers are rendered separately
-    // once Leaflet is ready.
     if (_readOnlyMode) return;
     // Clean up any orphaned popovers lingering in document.body from previous renders
     var orphans = document.querySelectorAll('.mp-wp-ctx-popover');
     for (var o = 0; o < orphans.length; o++) {
       if (orphans[o].parentNode === document.body) orphans[o].remove();
     }
-    var listEl = _slotEl ? _slotEl.querySelector('#mp-wp-list') : null;
-    if (!listEl) return;
+    var routeStopsEl = _slotEl ? _slotEl.querySelector('#mp-route-stops') : null;
+    var poiListEl = _slotEl ? _slotEl.querySelector('#mp-poi-list') : null;
+    if (!routeStopsEl && !poiListEl) return;
     var wps = _panelState.waypoints;
-    if (!wps.length) {
-      listEl.innerHTML = '<div class="mp-empty"><div class="mp-empty-ico">📍</div>'
+    // Split into routing waypoints and POIs
+    var routingWps = [];
+    var poiWps = [];
+    for (var i = 0; i < wps.length; i++) {
+      if (_isRoutingWaypoint(wps[i], i, wps.length)) {
+        routingWps.push({ wp: wps[i], idx: i });
+      } else {
+        poiWps.push({ wp: wps[i], idx: i });
+      }
+    }
+    // Update section counts
+    var routeCountEl = _slotEl ? _slotEl.querySelector('#mp-route-stops-count') : null;
+    var poiCountEl = _slotEl ? _slotEl.querySelector('#mp-pois-count') : null;
+    if (routeCountEl) routeCountEl.textContent = String(routingWps.length);
+    if (poiCountEl) poiCountEl.textContent = String(poiWps.length);
+    // The reorder hint follows the handles: at least one INTERMEDIATE stop.
+    var reorderHintEl = _slotEl ? _slotEl.querySelector('#mp-route-stops-hint') : null;
+    if (reorderHintEl) reorderHintEl.hidden = routingWps.length < 3;
+    // Render route stops
+    var routeH = '';
+    if (!routingWps.length && !wps.length) {
+      routeH = '<div class="mp-empty"><div class="mp-empty-ico">📍</div>'
         + '<div class="mp-empty-title" data-i18n="panel.map.noWaypoints">No waypoints yet</div>'
         + '<div class="mp-empty-desc" data-i18n="panel.map.noWaypointsDesc">Click the map or use search to add waypoints to your route.</div>'
         + '</div>';
-      _applyI18n(listEl);
-      _renderWaypointMarkers();  // clear markers when all waypoints are gone
-      return;
-    }
-    var h = '';
-    var _wpCount = wps.length;
-    for (var i = 0; i < _wpCount; i++) {
-      var wp = wps[i];
-      // First / last waypoints are always tagged Start / Destination by
-      // POSITION (not the persisted type, which drawn routes don't set) —
-      // distinct icon bubble + label chip matching the map marker colors
-      // (green start, amber dest). Middle points keep their number/type.
-      var isFirst = i === 0;
-      var isLast = i === _wpCount - 1;
-      var numCls = isFirst ? 'origin' : (isLast ? 'dest' : (wp.type === 'origin' || wp.type === 'dest' ? 'waypt' : 'waypt'));
-      var numLabel = isFirst ? '⛳' : (isLast ? '🏁' : (i + 1));
-      var roleTag = isFirst ? '<span class="mp-wp-role-tag start" data-i18n="panel.map.startWaypoint">Start</span>'
-        : (isLast ? '<span class="mp-wp-role-tag dest" data-i18n="panel.map.destinationWaypoint">Destination</span>' : '');
-      // Segment distance shown on the DESTINATION waypoint (user request):
-      // "I'm at the previous point, I want to go to THIS one — this waypoint
-      // tells me how far it is." So it shows the distance from the PREVIOUS
-      // waypoint to the current one (i.e. the last leg traveled to get here),
-      // and the first/start waypoint shows none (nothing traveled yet).
-      var segmentDist = '';
-      if (i > 0) {
-        var d = _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wp.lat, wp.lon);
-        segmentDist = '<div class="mp-wp-seg">→ ' + _fmtUnitDist(d) + '</div>';
+    } else {
+      for (var r = 0; r < routingWps.length; r++) {
+        var rItem = routingWps[r];
+        var rWp = rItem.wp;
+        var rIdx = rItem.idx;
+        var isFirst = rIdx === 0;
+        var isLast = rIdx === wps.length - 1 && wps.length >= 2;
+        var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
+        var stopIcon = isFirst ? '⛳' : (isLast ? '🏁' : '📍');
+        // NO terminal role chip (user request — it was removed from the row).
+        // The bubble already says which end is which, by position: green ⛳ for
+        // the origin, amber 🏁 for the destination, 📍 for the middle stops —
+        // the same colours the map markers use. The chip duplicated that, and it
+        // cost the name column 32-87px of the sidebar's ~299px content width
+        // (the destination's own name clipped at full chip width). The MAP
+        // MARKERS keep their long role labels.
+        var segDist = '';
+        if (rIdx > 0) {
+          var prevWp = wps[rIdx - 1];
+          var d = _haversineKm(prevWp.lat, prevWp.lon, rWp.lat, rWp.lon);
+          var totalD = 0;
+          for (var td = 1; td <= rIdx; td++) {
+            if (td < wps.length) totalD += _haversineKm(wps[td - 1].lat, wps[td - 1].lon, wps[td].lat, wps[td].lon);
+          }
+          segDist = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
+            + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' : '')
+            + '</div>';
+        }
+        // The colour bar is the DRAG HANDLE for intermediate stops — the bar a
+        // user already reads as the row's grip. The terminals keep a plain bar:
+        // origin / destination are position-defined, so they cannot move.
+        var barHtml = (isFirst || isLast)
+          ? '<div class="mp-stop-bar"></div>'
+          : '<button type="button" class="mp-stop-bar mp-stop-bar--handle" data-stop-handle="' + rIdx + '"'
+            + ' aria-label="' + _escM(_t('panel.map.reorderStop', 'Reorder {name} — drag, or press ↑ / ↓').replace('{name}', rWp.name || ('Waypoint ' + (rIdx + 1)))) + '"'
+            + ' title="' + _escM(_t('panel.map.reorderStopHint', 'Drag to reorder, or press ↑ / ↓')) + '"></button>';
+        routeH += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" data-wp-lat="' + rWp.lat + '" data-wp-lon="' + rWp.lon + '" role="button" tabindex="0" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + ' — Click to center · Double-click name to edit">'
+          + barHtml
+          + '<div class="mp-stop-icon">' + stopIcon + '</div>'
+          + '<div class="mp-stop-body">'
+          + '<div class="mp-stop-name" data-wp-idx="' + rIdx + '" title="Double-click to rename">' + _escM(rWp.name || 'Waypoint') + '</div>'
+          + segDist
+          + '</div>'
+          + '<div class="mp-stop-actions">'
+          + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-weather-btn" title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" data-weather-lat="' + rWp.lat + '" data-weather-lon="' + rWp.lon + '">' + ICO_WEATHER + '</button>'
+          + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-edit-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-wp-idx="' + rIdx + '">' + ICO_EDIT + '</button>'
+          + (isFirst ? '' : '<button type="button" class="panel-icon-btn-sm mp-icon-btn danger mp-delete-btn" title="' + _escM(_t('common.delete', 'Delete')) + '" aria-label="' + _escM(_t('common.delete', 'Delete')) + '" data-wp-idx="' + rIdx + '">' + ICO_TRASH + '</button>')
+          + '</div>'
+          + '</div>';
       }
-      // Per-waypoint arrival estimates were removed (user request): the rows
-      // keep the traveled-segment distance above and no ETA chip.
-      var coordTip = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
-      var ptInfo = _pointTypeInfo(wp);
-      h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
-        + '<div class="mp-wp-num ' + numCls + '" title="' + (isFirst ? _escM(_t('panel.map.startWaypoint', 'Start')) : (isLast ? _escM(_t('panel.map.destinationWaypoint', 'Destination')) : 'Waypoint ' + (i + 1))) + '">' + numLabel + '</div>'
-        + '<div class="mp-wp-name" data-wp-idx="' + i + '" title="Double-click to rename">' + _escM(wp.name || 'Waypoint') + '</div>'
-        + roleTag
-        + (ptInfo ? '<span class="mp-wp-type-badge" title="' + _escM(ptInfo.label) + '">' + ptInfo.icon + '</span>' : '')
-        + segmentDist
-        + '<div class="mp-wp-ctx-wrap" data-wp-idx="' + i + '">'
-        + '<button type="button" class="mp-wp-ctx-btn" aria-label="' + _escM(_t('panel.map.wpActions', 'Waypoint actions')) + '" aria-expanded="false" title="' + _escM(_t('panel.map.actions', 'Actions')) + '">⋮</button>'
-        + '<div class="mp-wp-ctx-popover hidden" role="menu">'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="set-type" role="menuitem"><span aria-hidden="true">🏷️</span> ' + _escM(_t('panel.map.setType', 'Set type')) + '</button>'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="copy-coords" role="menuitem"><span aria-hidden="true">📋</span> Copy Coordinates</button>'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="google-maps" role="menuitem"><span aria-hidden="true">🌍</span> Google Maps</button>'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🌍</span> OpenStreetMap</button>'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
-        + '</div></div>'
-        + '</div>';
     }
-    listEl.innerHTML = h;
-    _applyI18n(listEl);
-    // Click on waypoint item → center map on that waypoint
-    var wpItems = listEl.querySelectorAll('.mp-wp-item');
-    for (var wi = 0; wi < wpItems.length; wi++) {
-      wpItems[wi].addEventListener('click', function (e) {
-        // The row is tappable end-to-end (user request) — only the ⋮ actions
-        // button/menu keep their own behaviour; everything else (badge, name,
-        // role tag, distance) centers the map and shows the map label.
-        if (e.target && e.target.closest && e.target.closest('.mp-wp-ctx-wrap')) return;
+    if (routeStopsEl) {
+      routeStopsEl.innerHTML = routeH;
+      _applyI18n(routeStopsEl);
+    }
+    // Render POIs
+    var poiH = '';
+    if (!poiWps.length && !wps.length) {
+      poiH = '<div class="mp-empty"><div class="mp-empty-ico">🏕️</div>'
+        + '<div class="mp-empty-title" data-i18n="panel.map.noPois">No points of interest yet</div>'
+        + '<div class="mp-empty-desc" data-i18n="panel.map.noPoisDesc">Tag waypoints as POIs using the ⋮ menu.</div>'
+        + '</div>';
+    } else {
+      for (var p = 0; p < poiWps.length; p++) {
+        var pItem = poiWps[p];
+        var pWp = pItem.wp;
+        var pIdx = pItem.idx;
+        var ptInfo = _pointTypeInfo(pWp);
+        poiH += '<div class="mp-poi" data-wp-idx="' + pIdx + '" data-wp-lat="' + pWp.lat + '" data-wp-lon="' + pWp.lon + '" role="button" tabindex="0" title="' + pWp.lat.toFixed(5) + ', ' + pWp.lon.toFixed(5) + '">'
+          + '<div class="mp-poi-icon">' + (ptInfo ? ptInfo.icon : '📍') + '</div>'
+          + '<div class="mp-poi-name" data-wp-idx="' + pIdx + '">' + _escM(pWp.name || 'Waypoint') + '</div>'
+          + '<span class="mp-poi-label">' + _escM(ptInfo ? ptInfo.label : 'poi') + '</span>'
+          + '<button type="button" class="mp-poi-forecast" title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" data-weather-lat="' + pWp.lat + '" data-weather-lon="' + pWp.lon + '">' + ICO_WEATHER + '</button>'
+          + '<div class="mp-poi-actions">'
+          + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-edit-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-wp-idx="' + pIdx + '">' + ICO_EDIT + '</button>'
+          + '<button type="button" class="panel-icon-btn-sm mp-icon-btn danger mp-delete-btn" title="' + _escM(_t('common.delete', 'Delete')) + '" aria-label="' + _escM(_t('common.delete', 'Delete')) + '" data-wp-idx="' + pIdx + '">' + ICO_TRASH + '</button>'
+          + '</div>'
+          + '</div>';
+      }
+    }
+    if (poiListEl) {
+      poiListEl.innerHTML = poiH;
+      _applyI18n(poiListEl);
+    }
+    // Reorder handles — the row's colour bar, present on INTERMEDIATE stops
+    // only (origin / destination are position-defined). Pointer drag for mouse
+    // and touch, ↑ / ↓ for the keyboard; both funnel into _reorderStop.
+    var stopHandles = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-stop-bar--handle') : [];
+    for (var sh = 0; sh < stopHandles.length; sh++) {
+      (function (handle) {
+        var row = handle.closest ? handle.closest('.mp-stop') : null;
+        if (!row) return;
+        handle.addEventListener('pointerdown', function (e) { _startStopDrag(e, row); });
+        handle.addEventListener('keydown', function (e) { _onStopHandleKeydown(e, row); });
+        // The bar sits INSIDE the row, whose click centers the map: a grab (or a
+        // Space/Enter press on the handle) must not also fly the map there.
+        handle.addEventListener('click', function (e) { if (e.stopPropagation) e.stopPropagation(); });
+      })(stopHandles[sh]);
+    }
+    // Click on route stop → center map
+    var stopItems = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-stop') : [];
+    for (var si = 0; si < stopItems.length; si++) {
+      stopItems[si].addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.mp-stop-actions')) return;
         var lat = parseFloat(this.getAttribute('data-wp-lat'));
         var lon = parseFloat(this.getAttribute('data-wp-lon'));
         if (isNaN(lat) || isNaN(lon)) return;
@@ -869,22 +1263,35 @@
           && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
           window.mapLeaflet.mapInstance.flyTo([lat, lon], 15, { duration: 0.6 });
         }
-        // Centering alone left the user without the waypoint's details — open
-        // its map label too (user request).
         _openWaypointMarkerTooltip(this.getAttribute('data-wp-idx'));
       });
     }
-    // Double-click on waypoint name → inline rename
-    var wpNames = listEl.querySelectorAll('.mp-wp-name');
-    for (var wn = 0; wn < wpNames.length; wn++) {
-      wpNames[wn].addEventListener('dblclick', function (e) {
+    // Click on POI → center map
+    var poiItems = poiListEl ? poiListEl.querySelectorAll('.mp-poi') : [];
+    for (var pi = 0; pi < poiItems.length; pi++) {
+      poiItems[pi].addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.mp-poi-actions')) return;
+        if (e.target && e.target.closest && e.target.closest('.mp-poi-forecast')) return;
+        var lat = parseFloat(this.getAttribute('data-wp-lat'));
+        var lon = parseFloat(this.getAttribute('data-wp-lon'));
+        if (isNaN(lat) || isNaN(lon)) return;
+        if (window.mapLeaflet && window.mapLeaflet.mapInstance
+          && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
+          window.mapLeaflet.mapInstance.flyTo([lat, lon], 15, { duration: 0.6 });
+        }
+        _openWaypointMarkerTooltip(this.getAttribute('data-wp-idx'));
+      });
+    }
+    // Double-click on stop/POI name → inline rename
+    var stopNames = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-stop-name') : [];
+    for (var sn = 0; sn < stopNames.length; sn++) {
+      stopNames[sn].addEventListener('dblclick', function (e) {
         e.stopPropagation();
         var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
         if (isNaN(idx) || idx < 0 || idx >= _panelState.waypoints.length) return;
         var wp = _panelState.waypoints[idx];
         var originalName = wp.name || '';
         var nameEl = this;
-        // Replace text with input
         var input = document.createElement('input');
         input.type = 'text';
         input.className = 'mp-wp-name-input';
@@ -893,22 +1300,21 @@
         nameEl.appendChild(input);
         input.focus();
         input.select();
-        // Save on Enter or blur
         function _save() {
           var newName = input.value.trim();
           if (newName && newName !== originalName) {
             _panelState.waypoints[idx].name = newName;
-            // Re-render the list to update marker labels
             _renderWaypointList();
           } else {
-            // Restore original display
             nameEl.innerHTML = '';
-            nameEl.textContent = _escM(originalName || ('Waypoint ' + (idx + 1)));
+            // textContent, NOT _escM — the name is being written as TEXT, so
+            // pre-escaping it would render "&amp;" literally on cancel.
+            nameEl.textContent = (originalName || ('Waypoint ' + (idx + 1)));
           }
         }
         function _cancel() {
           nameEl.innerHTML = '';
-          nameEl.textContent = _escM(originalName || ('Waypoint ' + (idx + 1)));
+          nameEl.textContent = (originalName || ('Waypoint ' + (idx + 1)));
         }
         input.addEventListener('keydown', function (ev) {
           if (ev.key === 'Enter') { ev.preventDefault(); _save(); }
@@ -917,81 +1323,111 @@
         input.addEventListener('blur', function () { _save(); });
       });
     }
-    // Waypoint context menu (⋮ button) — use a single persistent closer
-    if (!_wpCtxCloser) {
-      _wpCtxCloser = function (e) {
-        // Check popovers in document.body (they get moved there to escape stacking contexts)
-        var allPops = document.querySelectorAll('.mp-wp-ctx-popover:not(.hidden)');
-        for (var ap = 0; ap < allPops.length; ap++) {
-          var pop = allPops[ap];
-          if (pop.contains(e.target)) continue;  // click inside popover — don't close
-          _wpHidePopover(pop);
+    var poiNames = poiListEl ? poiListEl.querySelectorAll('.mp-poi-name') : [];
+    for (var pn = 0; pn < poiNames.length; pn++) {
+      poiNames[pn].addEventListener('dblclick', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
+        if (isNaN(idx) || idx < 0 || idx >= _panelState.waypoints.length) return;
+        var wp = _panelState.waypoints[idx];
+        var originalName = wp.name || '';
+        var nameEl = this;
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'mp-wp-name-input';
+        input.value = originalName || ('Waypoint ' + (idx + 1));
+        nameEl.textContent = '';
+        nameEl.appendChild(input);
+        input.focus();
+        input.select();
+        function _save() {
+          var newName = input.value.trim();
+          if (newName && newName !== originalName) {
+            _panelState.waypoints[idx].name = newName;
+            _renderWaypointList();
+          } else {
+            nameEl.innerHTML = '';
+            // textContent, NOT _escM — the name is being written as TEXT, so
+            // pre-escaping it would render "&amp;" literally on cancel.
+            nameEl.textContent = (originalName || ('Waypoint ' + (idx + 1)));
+          }
         }
-      };
-      document.addEventListener('click', _wpCtxCloser);
-      _docListeners.push(_wpCtxCloser);
-    }
-    var ctxWraps = listEl.querySelectorAll('.mp-wp-ctx-wrap');
-    for (var cw = 0; cw < ctxWraps.length; cw++) {
-      (function (wrap) {
-        var btn = wrap.querySelector('.mp-wp-ctx-btn');
-        var popover = wrap.querySelector('.mp-wp-ctx-popover');
-        var idx = parseInt(wrap.getAttribute('data-wp-idx'), 10);
-        if (!btn || !popover || isNaN(idx)) return;
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          _wpTogglePopover(wrap, popover, btn);
+        function _cancel() {
+          nameEl.innerHTML = '';
+          nameEl.textContent = (originalName || ('Waypoint ' + (idx + 1)));
+        }
+        input.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); _save(); }
+          if (ev.key === 'Escape') { ev.preventDefault(); _cancel(); }
         });
-        // Action items
-        var items = popover.querySelectorAll('.mp-wp-ctx-item');
-        for (var ci = 0; ci < items.length; ci++) {
-          items[ci].addEventListener('click', function (e) {
-            e.stopPropagation();
-            var action = this.getAttribute('data-action');
-            if (action === 'set-type') {
-              // Point-type picker opens as a sublevel of this popover: keep
-              // the popover open and swap its content to the icon grid.
-              var wpT = _panelState.waypoints[idx];
-              if (wpT) _wpShowTypeSubmenu(popover, wpT, idx);
-              return;
-            }
-            _wpHidePopover(popover);
-            var wp = _panelState.waypoints[idx];
-            if (!wp) return;
-            var lat = wp.lat, lon = wp.lon;
-            switch (action) {
-              case 'copy-coords':
-                var text = lat.toFixed(5) + ', ' + lon.toFixed(5);
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                  navigator.clipboard.writeText(text).then(function () {
-                    _toast('📋 ' + text, 'success');
-                  });
-                } else {
-                  var ta = document.createElement('textarea');
-                  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-                  document.body.appendChild(ta); ta.select();
-                  document.execCommand('copy'); document.body.removeChild(ta);
-                  _toast('📋 ' + text, 'success');
-                }
-                break;
-              case 'google-maps':
-                window.open('https://www.google.com/maps?q=' + lat + ',' + lon, '_blank');
-                break;
-              case 'openstreetmap':
-                window.open('https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '&zoom=14', '_blank');
-                break;
-              case 'remove':
-                _panelState.waypoints.splice(idx, 1);
-                _renderWaypointList();
-                _updateStats();
-                _toast(_t('panel.map.waypointRemoved', 'Waypoint removed'), 'info');
-                break;
-            }
-          });
-        }
-      })(ctxWraps[cw]);
+        input.addEventListener('blur', function () { _save(); });
+      });
     }
-
+    // Weather buttons
+    var weatherBtns = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-weather-btn') : [];
+    for (var wb = 0; wb < weatherBtns.length; wb++) {
+      weatherBtns[wb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var lat = parseFloat(this.getAttribute('data-weather-lat'));
+        var lon = parseFloat(this.getAttribute('data-weather-lon'));
+        _openWeather(lat, lon);
+      });
+    }
+    var poiWeatherBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-forecast') : [];
+    for (var pwb = 0; pwb < poiWeatherBtns.length; pwb++) {
+      poiWeatherBtns[pwb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var lat = parseFloat(this.getAttribute('data-weather-lat'));
+        var lon = parseFloat(this.getAttribute('data-weather-lon'));
+        _openWeather(lat, lon);
+      });
+    }
+    // Edit buttons
+    var editBtns = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-edit-btn') : [];
+    for (var eb = 0; eb < editBtns.length; eb++) {
+      editBtns[eb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
+        if (isNaN(idx) || idx < 0 || idx >= _panelState.waypoints.length) return;
+        _selectWaypointInSidebar(idx);
+        var wrap = (_slotEl || document).querySelector('.mp-stop[data-wp-idx="' + idx + '"] .mp-wp-ctx-wrap');
+        // For route stops, we don't have a context menu in the same way; just select
+      });
+    }
+    var poiEditBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-actions .mp-edit-btn') : [];
+    for (var peb = 0; peb < poiEditBtns.length; peb++) {
+      poiEditBtns[peb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
+        if (isNaN(idx) || idx < 0 || idx >= _panelState.waypoints.length) return;
+        _selectWaypointInSidebar(idx);
+      });
+    }
+    // Delete buttons
+    var deleteBtns = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-delete-btn') : [];
+    for (var db = 0; db < deleteBtns.length; db++) {
+      deleteBtns[db].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
+        if (isNaN(idx) || idx < 0 || idx >= _panelState.waypoints.length) return;
+        _panelState.waypoints.splice(idx, 1);
+        _renderWaypointList();
+        _updateStats();
+        _toast(_t('panel.map.waypointRemoved', 'Waypoint removed'), 'info');
+      });
+    }
+    var poiDeleteBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-actions .mp-delete-btn') : [];
+    for (var pdb = 0; pdb < poiDeleteBtns.length; pdb++) {
+      poiDeleteBtns[pdb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
+        if (isNaN(idx) || idx < 0 || idx >= _panelState.waypoints.length) return;
+        _panelState.waypoints.splice(idx, 1);
+        _renderWaypointList();
+        _updateStats();
+        _toast(_t('panel.map.waypointRemoved', 'Waypoint removed'), 'info');
+      });
+    }
     // Sync waypoint markers on the Leaflet map
     _renderWaypointMarkers();
   }
@@ -1016,6 +1452,10 @@
     var visible = wps;
     for (var w = 0; w < visible.length; w++) {
       var wp = visible[w];
+      // POI visibility: the loop still walks the WHOLE list, so a skipped POI
+      // costs its marker and nothing else — the position stays the original
+      // one the right-click delete/edit bridge depends on (never re-indexed).
+      if (!_poisVisible && !_isRoutingWaypoint(wp, w, visible.length)) continue;
       // visible == all waypoints (Types filter removed), so index == position
       var wpOrigIdx = w;
       var color = COLORS[wp.type] || COLORS.waypt;
@@ -1156,9 +1596,11 @@
   // (rename / set type), and scroll it into view if the list is long.
   function _selectWaypointInSidebar(idx) {
     if (typeof idx !== 'number' || idx < 0) return;
-    var listEl = _slotEl ? _slotEl.querySelector('#mp-wp-list') : null;
-    if (!listEl) return;
-    var items = listEl.querySelectorAll('.mp-wp-item');
+    var routeStopsEl = _slotEl ? _slotEl.querySelector('#mp-route-stops') : null;
+    var poiListEl = _slotEl ? _slotEl.querySelector('#mp-poi-list') : null;
+    var items = [];
+    if (routeStopsEl) items = items.concat(Array.prototype.slice.call(routeStopsEl.querySelectorAll('.mp-stop')));
+    if (poiListEl) items = items.concat(Array.prototype.slice.call(poiListEl.querySelectorAll('.mp-poi')));
     for (var s = 0; s < items.length; s++) {
       var rowIdx = parseInt(items[s].getAttribute('data-wp-idx'), 10);
       var isSel = !isNaN(rowIdx) && rowIdx === idx;
@@ -1167,11 +1609,10 @@
         try { items[s].scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
       }
     }
-    // Focus the context (⋮) button so keyboard editing (enter → menu) is a
-    // keystroke away; also makes the selection visible to assistive tech.
-    var ctxBtn = (_slotEl || document).querySelector('.mp-wp-item.selected .mp-wp-ctx-btn');
-    if (ctxBtn && typeof ctxBtn.focus === 'function') {
-      try { ctxBtn.focus({ preventScroll: true }); } catch (_) {}
+    // Focus the route stop or POI so keyboard editing is a keystroke away
+    var selected = (_slotEl || document).querySelector('.mp-stop.selected, .mp-poi.selected');
+    if (selected && typeof selected.focus === 'function') {
+      try { selected.focus({ preventScroll: true }); } catch (_) {}
     }
   }
 
@@ -1522,7 +1963,13 @@
     // in the condensed card — which shows the map but NO #mp-sidebar.
     var _isEditDrillIn = !!props && !_readOnlyMode
       && (_newRouteMode || (Array.isArray(props.waypoints) && props.waypoints.length >= 2));
-    if (_isEditDrillIn || (_wrInit && _wrInit.classList && _wrInit.classList.contains('fullscreen'))) {
+    var _isReadOnlyRouteDrillIn = !!props && _readOnlyMode
+      && ((Array.isArray(props.waypoints) && props.waypoints.length >= 2)
+        || (props.routeFeature && props.routeFeature.geometry
+          && Array.isArray(props.routeFeature.geometry.coordinates)
+          && props.routeFeature.geometry.coordinates.length >= 2));
+    if (_isEditDrillIn || _isReadOnlyRouteDrillIn
+        || (_wrInit && _wrInit.classList && _wrInit.classList.contains('fullscreen'))) {
       _panelState.view = 'full';
     }
     _render(_mapPanelReadHome(props));
@@ -1693,6 +2140,7 @@
       }
       // Re-render route details after view switch (DOM was rebuilt from scratch)
       if (_routeFeature) _renderRouteDetails();
+      _updateFooterState();
       // Re-render waypoint markers on the map after view switch
       _renderWaypointMarkers();
     }
@@ -1769,6 +2217,9 @@
     _mounted = false;
     _mapInitialized = false;
     _geocodedName = '';
+    // Drop an in-flight stop drag: its pointer listeners live on the document,
+    // so a drag that outlives the panel would keep reordering a dead list.
+    _stopStopDrag();
     // Drop the shared cache action bound to the torn-down More-popover item;
     // a reopened panel rebinds to its own element.
     _dlMapAction = null;
@@ -1947,7 +2398,9 @@
             _drawRoutePolyline(_routeFeature);
             _updateStatsFromRoute(_routeFeature);
             _pushElevationData(_routeFeature);
-            _renderRouteDetails();
+        _renderRouteDetails();
+        _updateFooterState();
+            _updateFooterState();
           } else if (_panelState.waypoints.length) {
             // No routed geometry (waypoint-only route, or a read-only viewer
             // with no routeFeature): draw a straight line through the
@@ -2276,9 +2729,12 @@
         };
       }
       if (!slotEl) return { distance: 0, ascent: 0, descent: 0, duration: 0 };
-      var distEl = slotEl.querySelector('#mp-stat-dist');
-      var elevEl = slotEl.querySelector('#mp-stat-elev');
-      var durEl = slotEl.querySelector('#mp-stat-dur');
+      // The sidebar stats row is the only visible stats surface (the v2 sidebar
+      // replaced the old #mp-stat-* details row) — read the ids that exist, or
+      // this fallback silently returns zeroes for a route it could measure.
+      var distEl = slotEl.querySelector('#mp-preview-dist');
+      var elevEl = slotEl.querySelector('#mp-preview-elev');
+      var durEl = slotEl.querySelector('#mp-preview-dur');
       var distance = parseFloat(distEl ? distEl.textContent.trim() : '') || 0;
       var ascent = parseFloat(elevEl ? elevEl.textContent.trim() : '') || 0;
       var durText = durEl ? durEl.textContent.trim() : '';
@@ -2605,6 +3061,48 @@
       });
     }
 
+    // Collapsible sections: route stops + POIs
+    function _toggleSection(secEl) {
+      if (!secEl) return;
+      var isNowCollapsed = secEl.classList.toggle('collapsed');
+      var head = secEl.querySelector('.mp-section-head');
+      if (head) head.setAttribute('aria-expanded', String(!isNowCollapsed));
+    }
+    var routeStopsSec = slotEl.querySelector('#mp-route-stops-sec');
+    var routeStopsHead = slotEl.querySelector('#mp-route-stops-head');
+    if (routeStopsSec && routeStopsHead) {
+      routeStopsHead.addEventListener('click', function () { _toggleSection(routeStopsSec); });
+      routeStopsHead.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _toggleSection(routeStopsSec); }
+      });
+    }
+    var poisSec = slotEl.querySelector('#mp-pois-sec');
+    var poisHead = slotEl.querySelector('#mp-pois-head');
+    if (poisSec && poisHead) {
+      poisHead.addEventListener('click', function () { _toggleSection(poisSec); });
+      poisHead.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _toggleSection(poisSec); }
+      });
+    }
+
+    // POI visibility toggle
+    var togglePoisBtn = slotEl.querySelector('#mp-toggle-pois');
+    if (togglePoisBtn) {
+      togglePoisBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var isNowOn = togglePoisBtn.classList.toggle('on');
+        togglePoisBtn.setAttribute('aria-pressed', String(isNowOn));
+        togglePoisBtn.textContent = isNowOn ? _t('panel.map.show', 'Show') : _t('panel.map.hide', 'Hide');
+        var poiList = slotEl.querySelector('#mp-poi-list');
+        if (poiList) poiList.style.display = isNowOn ? '' : 'none';
+        // The chip is about the MAP, not just the list: hiding the POIs section
+        // must drop the POI markers too, else the rows disappear while their
+        // pins keep cluttering the route (the mockup's stated purpose).
+        _poisVisible = isNowOn;
+        _renderWaypointMarkers();
+      });
+    }
+
 
 
 
@@ -2632,20 +3130,19 @@
     }
 
     // Add waypoint — commits the pending draft if one exists, otherwise hints
-    var addWpBtn = slotEl.querySelector('#mp-add-wp-btn');
-    if (addWpBtn) {
-      // Restore active state if a pending waypoint already exists (e.g. after re-render)
+    var addRouteBtn = slotEl.querySelector('#mp-add-route-stop-btn');
+    var addPoiBtn = slotEl.querySelector('#mp-add-poi-btn');
+    if (addRouteBtn) {
       _updateAddWpBtn();
-      addWpBtn.addEventListener('click', function () {
+      addRouteBtn.addEventListener('click', function () {
         if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
-          // Commit the pending draft waypoint
+          if (!_canAddRoutingStop()) return;
           var n = _panelState.waypoints.length;
           var type = n === 0 ? 'origin' : 'waypt';
           _panelState.waypoints.push({
             lat: _pendingWaypoint.lat, lon: _pendingWaypoint.lon,
             name: _geocodedName || ('Waypoint ' + (n + 1)),
-            type: type,
-            pointType: 'location'
+            type: type
           });
           _clearPendingWaypoint();
           _renderWaypointList();
@@ -2653,9 +3150,36 @@
           _highlightWaypointSection();
           _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
         } else {
+          _toast(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint'), 'info');
+        }
+      });
+    }
+    if (addPoiBtn) {
+      addPoiBtn.addEventListener('click', function () {
+        if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
+          var n = _panelState.waypoints.length;
+          // routing:false, and NO pointType: the button adds a marker, it does
+          // not know what the marker IS. Defaulting to a type (it used to force
+          // `water`) put a false 💧 icon on every camp/summit/food pin, and
+          // `routing:false` is what keeps it out of the ORS coordinate list
+          // without pretending to know the category. The user sets the type
+          // from the map's waypoint menu (Edit type), which is the one type
+          // picker the search/tag flow shares.
+          _panelState.waypoints.push({
+            lat: _pendingWaypoint.lat, lon: _pendingWaypoint.lon,
+            name: _geocodedName || ('POI ' + (n + 1)),
+            type: 'waypt',
+            routing: false
+          });
+          _clearPendingWaypoint();
+          _renderWaypointList();
+          _updateStats();
+          _toast(_t('panel.map.poiAdded', 'POI added'), 'success');
+        } else {
           // No pending waypoint — the button is in its inactive state. Don't
-          // silently drop a waypoint at the map center; prompt the user to
-          // click on the map first (which sets the pending draft).
+          // silently drop a waypoint at the map center (the old behaviour):
+          // a marker with no context lands somewhere the user never chose.
+          // Hint instead, and let the map click set the pending draft.
           _toast(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint'), 'info');
         }
       });
@@ -2665,23 +3189,29 @@
     // The transport profile no longer lives in the header — it's chosen at
     // Calculate time (or derived from the header Activity). Clicking Calculate
     // runs with the current profile (activity default / last explicit choice).
-    var calcBtn = slotEl.querySelector('#mp-calc-route-btn');
-    var demoBadge = slotEl.querySelector('#mp-demo-badge');
-    if (demoBadge) {
-      demoBadge.style.display = _hasOrsKey() ? 'none' : 'inline-flex';
-      if (!_hasOrsKey()) {
-        demoBadge.addEventListener('click', _openOrsDemoDialog);
-        demoBadge.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') _openOrsDemoDialog(e);
-        });
-      }
-    }
+    var calcBtn = _slotEl ? _slotEl.querySelector('#mp-calc-route-footer-btn') : null;
     if (calcBtn) {
       calcBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        _showTransportDialog(slotEl);
+        _showTransportDialog(_slotEl);
       });
     }
+    // Clear route footer button
+    var clearFooterBtn = _slotEl ? _slotEl.querySelector('#mp-clear-route-footer-btn') : null;
+    if (clearFooterBtn) {
+      clearFooterBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (_hasUnsavedChanges()) {
+          _confirmLeaveEdit(function () { _clearRoute(); });
+        } else {
+          _clearRoute();
+        }
+      });
+    }
+    // Footer actions intentionally have no separate "Edit route stops" CTA:
+    // route stops are edited directly in the sidebar list. The footer only
+    // exposes Calculate when no calculated geometry exists and Clear when it
+    // does, so the two route-state actions never compete with the stop list.
 
     // Route-profile chooser — removed (transport dialog shown from calc button).
 
@@ -2716,22 +3246,16 @@
           _routeActivity = val;
           var lbl = headRoot.querySelector('#mp-activity-pill-label');
           if (lbl) lbl.textContent = _activityPillLabel();
-          // The route-profile default follows the chosen activity (walking →
-          // on foot, cycling → cycle) — refresh the calc-time "Route by" pill.
-          _updateCalcProfilePill(slotEl);
+          // The route profile follows the chosen activity when Calculate runs
+          // (_currentTransport derives it), so nothing else is refreshed here.
         });
         el.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
         });
       })(actItems[ai]);
     }
-    // Export route — opens the shared guided export dialog
-    var exportBtn = slotEl.querySelector('#mp-export-route-btn');
-    if (exportBtn) {
-      exportBtn.addEventListener('click', function () {
-        _exportRoute();
-      });
-    }
+    // Route export lives in the header More menu (`export-route`) — there is no
+    // separate sidebar export button in the v2 sidebar.
 
     // Clear route — removes route polyline + hides route-dependent UI
     var clearBtn = slotEl.querySelector('#mp-clear-route-btn');
@@ -3032,6 +3556,10 @@
         btn.addEventListener('click', function () {
           var mode = btn.getAttribute('data-transport') || 'walk';
           _close();
+          // Remember the choice (the retired header "Route by" pill was the
+          // only other writer of the persisted mode).
+          _lastTransportMode = mode;
+          _persistTransport(mode);
           _calculateRoute(mode);
         });
       })(optBtns[j]);
@@ -3084,10 +3612,21 @@
       return;
     }
 
-    // Build coordinates in GeoJSON order [lon, lat]
+    // Build coordinates in GeoJSON order [lon, lat] — only routing waypoints
+    // participate in the ORS request. POI waypoints (water, camp, food, …)
+    // are displayed on the map but excluded from route calculation.
     var coords = [];
+    var routingIndices = [];
     for (var i = 0; i < wps.length; i++) {
-      coords.push([wps[i].lon, wps[i].lat]);
+      if (_isRoutingWaypoint(wps[i], i, wps.length)) {
+        coords.push([wps[i].lon, wps[i].lat]);
+        routingIndices.push(i);
+      }
+    }
+    if (coords.length < 2) {
+      if (!opts.quiet) _toast(_t('panel.map.needWaypoints', 'Add at least 2 route stops to calculate a route'), 'warn');
+      _updateStats();
+      return;
     }
     // The server adapter accepts at most _routeCoordinateCap() points, while
     // imports can hold far more. Name the limit rather than letting the
@@ -3123,11 +3662,15 @@
         var collection = response && response.route;
         var feat = collection && collection.features && collection.features[0];
         if (!feat) throw new Error('No route returned.');
+        // Commit the calculated feature BEFORE rendering stats. The footer state
+        // is derived from this marker, so Calculate must disappear as soon as
+        // the routing response is accepted (not one render later).
+        _routeFeature = feat;
         _drawRoutePolyline(feat);
         _updateStatsFromRoute(feat);
         _pushElevationData(feat);
-        _routeFeature = feat;
         _renderRouteDetails();
+        _updateFooterState();
         // Expand the Details panel so the user sees route metadata + elevation
         // immediately after calculation.
         if (_slotEl) {
@@ -3675,7 +4218,7 @@
     var section = _slotEl.querySelector('#mp-route-details');
     var body = _slotEl.querySelector('#mp-route-details-body');
     if (!section || !body) return;
-    if (!_routeFeature) { section.style.display = 'none'; _hideTransportBadge(); _setRouteDependentVisible(false); return; }
+    if (!_routeFeature) { section.style.display = 'none'; _setRouteDependentVisible(false); return; }
     var modeLabel = _lastTransportMode ? ((TRANSPORT_ICONS[_lastTransportMode] || '🚶') + ' ' + (TRANSPORT_LABELS[_lastTransportMode] || 'Walk')) : '';
     // Update header to show transport mode
     var header = _slotEl.querySelector('#mp-route-details-header');
@@ -3725,6 +4268,18 @@
           stepLat = routeCoords[midIdx][1];
         }
       }
+      // Per-step forecast (Map sidebar v2 mockup): a 🌤️ button opens
+      // OpenWeather for the step's own midpoint. The app fetches nothing —
+      // the forecast is the provider's own page (same contract as the route
+      // stop / POI rows), and stopPropagation keeps a forecast tap from also
+      // flying the map to the step.
+      var stepForecast = (stepLat || stepLon)
+        ? '<button type="button" class="mp-step-forecast" tabindex="0"'
+          + ' title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '"'
+          + ' aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '"'
+          + ' data-step-forecast-lat="' + stepLat.toFixed(6) + '"'
+          + ' data-step-forecast-lon="' + stepLon.toFixed(6) + '">' + ICO_WEATHER + '</button>'
+        : '';
       h += '<div class="mp-route-step" role="button" tabindex="0"'
         + ' data-step-lat="' + stepLat.toFixed(6) + '" data-step-lon="' + stepLon.toFixed(6) + '"'
         + ' data-step-idx="' + i + '" title="' + _escM(_t('panel.map.viewOnMap', 'Click to view on map')) + '">'
@@ -3732,6 +4287,7 @@
         + '<span class="mp-route-step-icon" aria-hidden="true">' + icon + '</span>'
         + '<span class="mp-route-step-instr">' + _escM(instr) + '</span>'
         + '<span class="mp-route-step-dist">' + distStr + '</span>'
+        + stepForecast
         + '</div>';
     }
     if (allSteps.length > maxSteps) {
@@ -3760,6 +4316,15 @@
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
         });
       })(stepEls[se]);
+    }
+    // Per-step forecast buttons → OpenWeather for the step's midpoint.
+    var fcEls = body.querySelectorAll('.mp-step-forecast');
+    for (var fc = 0; fc < fcEls.length; fc++) {
+      fcEls[fc].addEventListener('click', function (e) {
+        e.stopPropagation();
+        _openWeather(parseFloat(this.getAttribute('data-step-forecast-lat')),
+          parseFloat(this.getAttribute('data-step-forecast-lon')));
+      });
     }
   }
 
@@ -3880,24 +4445,18 @@
     var elevLoss = _computeDescentFromCoords(feature);
     // F3: record the canonical numbers (km / m / sec) — what a save/export uses.
     _lastNumericStats = { distance: kmNum, ascent: elevGain, descent: elevLoss, duration: durSec };
-    var distEl = _slotEl.querySelector('#mp-stat-dist');
-    var elevEl = _slotEl.querySelector('#mp-stat-elev');
-    var durEl = _slotEl.querySelector('#mp-stat-dur');
-    // Sidebar preview stats (live estimate above the search box)
-    var prevDist = _slotEl.querySelector('#mp-preview-dist');
-    var prevElev = _slotEl.querySelector('#mp-preview-elev');
-    var prevDur = _slotEl.querySelector('#mp-preview-dur');
+    // The sidebar stats row is the only stats surface since the v2 sidebar
+    // replaced the old #mp-stat-* details row.
+    var distEl = _slotEl.querySelector('#mp-preview-dist');
+    var elevEl = _slotEl.querySelector('#mp-preview-elev');
+    var durEl = _slotEl.querySelector('#mp-preview-dur');
     // PR-TF.23: display distance + elevation per the user's unit preference.
     if (distEl) distEl.textContent = _fmtUnitDist(parseFloat(km));
     if (elevEl) elevEl.textContent = '+' + _fmtUnitElev(elevGain);
     if (durEl) durEl.textContent = '~' + durStr;
-    if (prevDist) prevDist.textContent = _fmtUnitDist(parseFloat(km));
-    if (prevElev) prevElev.textContent = '+' + _fmtUnitElev(elevGain);
-    if (prevDur) prevDur.textContent = '~' + durStr;
-    var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
-    if (calcBtn) calcBtn.classList.add('has-route');
-    // Show transport mode badge next to Route Statistics title
-    _showTransportBadge();
+    // The footer CTA flips to Clear/Edit once a route exists, and the
+    // transport mode is rendered in the Route Details header.
+    _updateFooterState();
     // Warn if no elevation data came back from the server (neither ORS nor coords)
     if (!elevGain) {
       _toast(_t('panel.map.noElevation', 'No elevation data from server — ascent shown as estimate.'), 'info');
@@ -3911,92 +4470,31 @@
     _evaluateElevationVisibility();
   }
 
-  /** Show the transport mode badge next to "Route Statistics" title. */
-  function _showTransportBadge() {
-    if (!_slotEl || !_lastTransportMode) return;
-    var badge = _slotEl.querySelector('#mp-transport-badge');
-    if (!badge) return;
-    badge.textContent = (TRANSPORT_ICONS[_lastTransportMode] || '🚶') + ' ' + (TRANSPORT_LABELS[_lastTransportMode] || 'Walk');
-    badge.style.display = '';
-  }
-
-  /** Hide the transport badge (called when stats reset). */
-  function _hideTransportBadge() {
-    if (!_slotEl) return;
-    var badge = _slotEl.querySelector('#mp-transport-badge');
-    if (badge) badge.style.display = 'none';
-  }
-
-  /** Select + persist the route profile (transport), then compute with it. */
-  function _selectCalcProfile(slotEl, mode) {
-    if (!TRANSPORT_LABELS[mode]) return;
-    _lastTransportMode = mode;
-    _persistTransport(mode);
-    _updateCalcProfilePill(slotEl);
-    var headRoot = _headerRoot() || slotEl;
-    var popover = headRoot.querySelector('#mp-calc-profile-popover');
-    if (popover) popover.hidden = true;
-    var pill = headRoot.querySelector('#mp-calc-profile-btn');
-    if (pill) pill.setAttribute('aria-expanded', 'false');
-    // Picking a profile at Create/Calculate time runs the route right away.
-    _attemptCalculate(null, mode);
-  }
-
-  /** Reflect the current route profile in the calc-time "Route by" pill. */
-  function _updateCalcProfilePill(slotEl) {
-    if (!slotEl) return;
-    var mode = _currentTransport();
-    var headRoot = _headerRoot() || slotEl;
-    var label = headRoot.querySelector('#mp-calc-profile-label');
-    if (label) label.textContent = TRANSPORT_LABELS[mode] || TRANSPORT_LABELS.walk;
-    var pill = headRoot.querySelector('#mp-calc-profile-btn');
-    if (pill) {
-      var ico = pill.querySelector('span[aria-hidden="true"]');
-      if (ico) ico.textContent = TRANSPORT_ICONS[mode] || '🚶';
-      var aria = _t('panel.map.routeByLabel', 'Route by') + ' ' + (TRANSPORT_LABELS[mode] || TRANSPORT_LABELS.walk);
-      pill.setAttribute('aria-label', aria);
-      pill.setAttribute('title', aria);
-    }
-    var items = headRoot.querySelectorAll('#mp-calc-profile-popover .mp-transport-item');
-    for (var i = 0; i < items.length; i++) {
-      var isSel = items[i].getAttribute('data-transport') === mode;
-      items[i].setAttribute('aria-checked', String(isSel));
-      items[i].classList.toggle('active', isSel);
-    }
-  }
-
   // ── Update stats from waypoints ──
   function _updateStats() {
     if (!_slotEl) return;
     var wps = _panelState.waypoints;
-    var distEl = _slotEl.querySelector('#mp-stat-dist');
-    var elevEl = _slotEl.querySelector('#mp-stat-elev');
-    var durEl = _slotEl.querySelector('#mp-stat-dur');
-    // Sidebar preview stats (live estimate above the search box)
-    var prevDist = _slotEl.querySelector('#mp-preview-dist');
-    var prevElev = _slotEl.querySelector('#mp-preview-elev');
-    var prevDur = _slotEl.querySelector('#mp-preview-dur');
-    var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
+    // The sidebar stats row is the ONLY stats surface since the v2 sidebar
+    // replaced the old #mp-stat-* details row. These ids must stay in lockstep
+    // with the markup — for a while they silently wrote nowhere.
+    var distEl = _slotEl.querySelector('#mp-preview-dist');
+    var elevEl = _slotEl.querySelector('#mp-preview-elev');
+    var durEl = _slotEl.querySelector('#mp-preview-dur');
     if (wps.length < 2) {
       if (distEl) distEl.textContent = '--';
       if (elevEl) elevEl.textContent = '+-- m';
       if (durEl) durEl.textContent = '-- hrs';
-      if (prevDist) prevDist.textContent = '--';
-      if (prevElev) prevElev.textContent = '+-- m';
-      if (prevDur) prevDur.textContent = '-- hrs';
-      if (calcBtn) {
-        calcBtn.classList.remove('has-route');
-        calcBtn.disabled = true;
-      }
       // Hide route details when stats reset
       _routeFeature = null;
       _routeElevCoords = null;
       _lastNumericStats = null;
       _renderRouteDetails();
-      _hideTransportBadge();
+      _updateFooterState();
       return;
     }
-    if (calcBtn) calcBtn.disabled = false;
+    // Fewer than two waypoints disables the footer's Calculate CTA (the old
+    // in-sidebar CTA owned that rule).
+    _updateFooterState();
     // Prefer cached ORS route data when available
     if (_routeFeature) {
       _updateStatsFromRoute(_routeFeature);
@@ -4008,7 +4506,6 @@
     // agree. Only falls through to the estimate for a brand-new draw.
     var savedStats = _savedRouteStats();
     if (savedStats) {
-      if (calcBtn) calcBtn.classList.add('has-route');
       var sDistNum = parseFloat(savedStats.distance) || 0;
       var sAscentNum = Math.round(parseFloat(savedStats.ascent) || 0);
       var sDurNum = Math.round(parseFloat(savedStats.duration) || 0);
@@ -4025,9 +4522,6 @@
       if (distEl) distEl.textContent = sDist;
       if (elevEl) elevEl.textContent = sAscent;
       if (durEl) durEl.textContent = '~' + sDur;
-      if (prevDist) prevDist.textContent = sDist;
-      if (prevElev) prevElev.textContent = sAscent;
-      if (prevDur) prevDur.textContent = '~' + sDur;
       _evaluateElevationVisibility();
       return;
     }
@@ -4085,13 +4579,9 @@
     };
     var distStr = totalDist < 1 ? (Math.round(totalDist * 1000) + ' m') : (totalDist.toFixed(0) + ' km');
     var ascentStr = (hasRealElev ? '+' : '+~') + estAscent.toLocaleString() + ' m';
-    if (calcBtn) calcBtn.classList.add('has-route');
     if (distEl) distEl.textContent = distStr;
     if (elevEl) elevEl.textContent = ascentStr;
     if (durEl) durEl.textContent = '~' + estDur;
-    if (prevDist) prevDist.textContent = distStr;
-    if (prevElev) prevElev.textContent = ascentStr;
-    if (prevDur) prevDur.textContent = '~' + estDur;
     // Re-evaluate elevation visibility — hide section if elevation data disappeared
     _evaluateElevationVisibility();
   }
@@ -4280,6 +4770,7 @@
       // the new row 'Waypoint 1'. Re-derive the number from the list.
       var autoName = /^Waypoint \d+$/i.test(String(name || ''));
       var wpName = autoName ? ('Waypoint ' + (n + 1)) : (name || _geocodedName || ('Waypoint ' + (n + 1)));
+      if (!_canAddRoutingStop()) return;
       _panelState.waypoints.push({
         lat: lat, lon: lon,
         name: wpName,
@@ -4294,6 +4785,14 @@
       _scheduleAutoRoute();
       _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
     },
+    /**
+     * Move a routing stop to another position in the routing sequence (array
+     * indices; the waypoint at `fromIdx` lands in the slot `toIdx` names).
+     * Terminal stops — origin / destination, which are defined by position —
+     * cannot be moved or displaced, so such a move returns false. Public
+     * action: the sidebar's drag and its ↑/↓ keyboard reorder both call it.
+     */
+    reorderStop: function (fromIdx, toIdx) { return _reorderStop(fromIdx, toIdx); },
     /** Called by MapView's right-click context menu — removes a waypoint by index. */
     removeWaypoint: function (idx) {
       if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return;
@@ -4424,12 +4923,50 @@
 
   /** Show or hide the route-dependent UI (stats, export btn, route details). */
   function _setRouteDependentVisible(show) {
-    var wrap = _slotEl ? _slotEl.querySelector('#mp-route-dependent') : null;
-    if (wrap) wrap.style.display = show ? '' : 'none';
+    if (!_slotEl) return;
+    var rdSection = _slotEl.querySelector('#mp-route-details');
+    if (rdSection) {
+      rdSection.style.display = show ? '' : 'none';
+      if (!show) {
+        rdSection.classList.add('collapsed');
+        var rdBody = rdSection.querySelector('#mp-route-details-body');
+        if (rdBody) rdBody.innerHTML = '';
+      }
+    }
+  }
+
+  /** A calculated route is the accepted route feature with usable geometry.
+   *  Draft waypoints, estimates, fallback lines, and stale objects do not
+   *  count: Calculate must remain available until the routing response has
+   *  actually produced a route. */
+  function _hasCalculatedRoute() {
+    var feature = _routeFeature;
+    var coords = feature && feature.geometry && feature.geometry.coordinates;
+    return !!(feature && feature.geometry && Array.isArray(coords) && coords.length >= 2);
+  }
+
+  /** Update sidebar footer buttons based on route state. */
+  function _updateFooterState() {
+    if (!_slotEl) return;
+    var hasRoute = _hasCalculatedRoute();
+    var calcBtn = _slotEl.querySelector('#mp-calc-route-footer-btn');
+    var clearBtn = _slotEl.querySelector('#mp-clear-route-footer-btn');
+    if (calcBtn) {
+      calcBtn.hidden = hasRoute;
+      calcBtn.setAttribute('aria-hidden', String(hasRoute));
+      // One owner for "can this route be calculated at all?" — the retired
+      // in-sidebar CTA carried the same rule.
+      calcBtn.disabled = _panelState.waypoints.length < 2;
+    }
+    if (clearBtn) {
+      clearBtn.hidden = !hasRoute;
+      clearBtn.setAttribute('aria-hidden', String(!hasRoute));
+    }
   }
 
   /** Clear the calculated route — removes polyline, step markers, dist markers,
-   *  hides route-dependent UI, resets calc button to no-route state. */
+   *  hides route-dependent UI, resets calc button to no-route state, collapses
+   *  and empties Route Details, and shows the Calculate Route CTA in the footer. */
   function _clearRoute() {
     _routeFeature = null;
     _lastTransportMode = '';
@@ -4443,13 +4980,17 @@
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
       if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
     }
-    // Hide route-dependent UI
+    // Hide route-dependent UI, collapse and empty Route Details
     _renderRouteDetails();
-    _hideTransportBadge();
-    // Reset calc button to no-route appearance
     if (_slotEl) {
-      var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
-      if (calcBtn) calcBtn.classList.remove('has-route');
+      var rdSection = _slotEl.querySelector('#mp-route-details');
+      if (rdSection) {
+        rdSection.classList.add('collapsed');
+        var rdBody = rdSection.querySelector('#mp-route-details-body');
+        if (rdBody) rdBody.innerHTML = '';
+      }
+      // Update footer to show the Calculate Route CTA
+      _updateFooterState();
     }
     _toast(_t('panel.map.routeCleared', 'Route cleared'), 'info');
   }
@@ -4470,11 +5011,11 @@
   /** Briefly highlight the waypoints section + scroll it into view. */
   function _highlightWaypointSection() {
     if (!_slotEl) return;
-    var list = _slotEl.querySelector('#mp-wp-list');
+    var list = _slotEl.querySelector('#mp-route-stops') || _slotEl.querySelector('#mp-poi-list');
     if (!list) return;
     // Flash blue accent border on the waypoint list
-    list.classList.add('mp-wp-list-active');
-    setTimeout(function () { if (list) list.classList.remove('mp-wp-list-active'); }, 1200);
+    list.classList.add('mp-stop-list-active');
+    setTimeout(function () { if (list) list.classList.remove('mp-stop-list-active'); }, 1200);
     // Scroll the waypoint list into view inside the sidebar
     if (list.scrollIntoView) { list.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
@@ -4482,19 +5023,26 @@
   /** Update the "+ Add Waypoint" button text + active class. */
   function _updateAddWpBtn() {
     if (!_slotEl) return;
-    var btn = _slotEl.querySelector('#mp-add-wp-btn');
-    if (!btn) return;
-    if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
-      btn.classList.add('active');
-      var shortCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
-      btn.innerHTML = '<span aria-hidden="true">📍</span> ' + _t('panel.map.addSelected', 'Add Selected') + ' (' + shortCoords + ')';
-    } else {
-      btn.classList.remove('active');
-      btn.textContent = '+ Add Waypoint';
-      // Reapply i18n since we set textContent directly
-      if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
-        try { window.globalReapplyI18n(btn); } catch (_) {}
+    var routeBtn = _slotEl.querySelector('#mp-add-route-stop-btn');
+    var poiBtn = _slotEl.querySelector('#mp-add-poi-btn');
+    if (routeBtn) {
+      // Ceiling reached → the button says so and stops accepting stops (the
+      // click guard still runs, so a stale render can never slip one through).
+      var atCap = _routingWaypointCount() >= ROUTING_WAYPOINT_HARD_CAP;
+      routeBtn.disabled = atCap;
+      routeBtn.setAttribute('aria-disabled', atCap ? 'true' : 'false');
+      if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
+        routeBtn.classList.add('active');
+        var shortCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
+        routeBtn.innerHTML = '<span aria-hidden="true">📍</span> ' + _t('panel.map.addSelected', 'Add Selected') + ' (' + shortCoords + ')';
+      } else {
+        routeBtn.classList.remove('active');
+        routeBtn.textContent = _t('panel.map.addRouteStop', '＋ Add route stop');
       }
+    }
+    if (poiBtn) {
+      poiBtn.classList.remove('active');
+      poiBtn.textContent = _t('panel.map.addPoi', '＋ Add POI');
     }
   }
 

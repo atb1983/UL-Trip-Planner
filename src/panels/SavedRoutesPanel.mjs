@@ -63,6 +63,27 @@
       * Math.sin(dLon / 2) * Math.sin(dLon / 2);
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
+  // Whether the stats row's numbers are measurements or placeholders — the ONE
+  // rule lives in js/route-ui-helpers.mjs (routeStatsAreEstimated) so the
+  // designer / AT cards can say the same thing instead of re-deriving it. The
+  // inline fallback mirrors the shared rule for the test sandbox, which has no
+  // bridge: an explicit statsSource wins, otherwise real line geometry means the
+  // numbers were measured. (AGENTS §8 bridge pattern — same shape as the
+  // helpers around it.)
+  var _routeStatsAreEstimated = (typeof window !== 'undefined' && window.RouteUiHelpers
+    && typeof window.RouteUiHelpers.routeStatsAreEstimated === 'function'
+    && window.RouteUiHelpers.routeStatsAreEstimated) || function (route) {
+    route = route || {};
+    if (route.statsSource === 'calculated' || route.statsSource === 'measured'
+      || route.statsSource === 'estimated') {
+      return route.statsSource === 'estimated';
+    }
+    var coords = route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (Array.isArray(coords) && coords.length >= 2) return false;
+    if (typeof route.gpx === 'string' && route.gpx.length > 0) return false;
+    return true;
+  };
   var _fmtRouteDist = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtRouteDist) || function (km) {
     km = Number(km);
     if (!isFinite(km)) return '--';
@@ -237,6 +258,14 @@
     _activityPickerTrigger = null;
   }
   function _openActivityPicker(triggerEl, routeId) {
+    // Toggle: the badge handler stops propagation, so the document's
+    // outside-click closer never sees this press — without this guard a second
+    // press on the same badge only rebuilt the picker in place.
+    if (_activityPickerEl && _activityPickerTrigger === triggerEl
+      && _activityPickerEl.style.display !== 'none') {
+      _closeActivityPicker();
+      return;
+    }
     var a = _getRouteActions();
     var route = a ? a.find(routeId) : null;
     _ensureActivityPicker();
@@ -838,11 +867,14 @@
     // interactive so the user can place waypoints by clicking.)
     return '<div class="sr-map">' +
       _srPreviewHostHtml() +
-      // Map tools: locate-me (center on the user's device location) +
-      // zoom-to-waypoints (re-fit the route bounds after panning/zooming).
+      // Map tools: locate-me (center on the user's device location) and
+      // nothing else. The zoom-to-waypoints control is NOT a panel chip — the
+      // preview rides the map's own zoom bar, whose canonical
+      // `leaflet-control-zoom-out map-fit-zoom-btn` anchor the shared map
+      // already carries (user request). _ensurePreviewFitControl only makes
+      // sure it is there; it never binds a second handler over it.
       '<div class="sr-map-tools">' +
         '<button type="button" class="sr-map-tool" id="sr-map-locate" aria-label="' + _t('panel.savedRoutes.mapLocate', 'Center on my location') + '">📍</button>' +
-        '<button type="button" class="sr-map-tool" id="sr-map-fit" aria-label="' + _t('panel.savedRoutes.mapFit', 'Zoom to route waypoints') + '">⛶</button>' +
       '</div>' +
       '<div class="sr-map-overlay-info">' +
       '<span class="dot origin"></span> Start' +
@@ -907,19 +939,27 @@
     var lineId = 'srElevLine' + uid;
     var areaId = 'srElevArea' + uid;
 
-    // Collapsed by default (user request): the chart hides behind the
-    // header toggle (chevron) — the min/max/gain readout stays visible so
-    // the card still earns its space when closed. Toggle wiring in
-    // _bindEvents (header is a real <button>, so keyboard works natively).
+    // Collapsed by default (user request): the chart hides behind the header
+    // toggle — the min/max/gain readout stays visible so the card still earns
+    // its space when closed. Toggle wiring in _bindEvents (header is a real
+    // <button>, so keyboard works natively).
+    //
+    // Chevron on the RIGHT (user request): label · readout · chevron is the
+    // canonical collapse row, matching .sr-detail-toggle and every other
+    // disclosure in the app. The header is the ONLY padded row in the card (the
+    // wrapper itself has no padding) so the whole header strip — not just the
+    // text — is the hit area; see the CSS note on .sr-elev-wrap-header.
     var chartId = 'sr-elev-chart-' + (uid || 'x');
     var svg = '<div class="sr-elev-wrap collapsed">' +
       '<button type="button" class="sr-elev-wrap-header" aria-expanded="false" aria-controls="' + chartId + '" aria-label="' + _t('panel.savedRoutes.elevationToggle', 'Toggle elevation profile') + '">' +
-      '<span class="sr-elev-title"><span class="sr-elev-chev" aria-hidden="true">▸</span> 📈 ' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</span>' +
+      '<span class="sr-elev-title">📈 ' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</span>' +
       '<span class="sr-elev-minmax">' +
       '<span>Min ' + Math.round(minE).toLocaleString() + 'm</span>' +
       '<span>Max ' + Math.round(maxE).toLocaleString() + 'm</span>' +
       '<span class="gain">+' + Math.round(route.ascent || 0) + 'm gain</span>' +
-      '</span></button>' +
+      '</span>' +
+      '<span class="sr-elev-chev" aria-hidden="true">▸</span>' +
+      '</button>' +
       '<div class="sr-elev-chart" id="' + chartId + '">' +
       '<svg viewBox="0 0 ' + VB.W + ' ' + VB.H + '" style="width:100%;height:100%;overflow:visible;" aria-label="' + _esc(_t('panel.savedRoutes.elevation', 'Elevation Profile')) + '">' +
       '<defs><linearGradient id="' + lineId + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>' +
@@ -983,6 +1023,9 @@
     var createdAt = _fmtDate(route.createdAt);
     var transport = route.transportMode || 'walk';
     var diff = route.difficulty != null ? route.difficulty : 1;
+    // No calculated route → distance / duration / elevation above are
+    // placeholders, and the row must say so (see the note in the markup).
+    var statsEstimated = _routeStatsAreEstimated(route);
 
     var detailCls = _detailCollapsed ? ' collapsed' : '';
     var detailExpanded = !_detailCollapsed;
@@ -1005,11 +1048,12 @@
       '<span class="route-id">#' + _esc((route.id || '000').substring(0, 7)) + '</span>' +
       '</div>' +
       '<div class="sr-detail-actions">' +
-      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
-      // Offline-map CTA. The label + warming spinner are the SHARED
-      // OfflineMapAction controller's paint targets (see _cacheActionForDetail):
-      // it owns the wording, so the button only ships the hooks.
+      // Offline-map CTA sits FIRST (user request) — the route's map area is
+      // the most-used action on a saved route, and it keeps the two
+      // destructive/secondary buttons together on the right. The label +
+      // warming spinner are the SHARED OfflineMapAction controller's paint
+      // targets (see _cacheActionForDetail): it owns the wording, so the
+      // button only ships the hooks.
       '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" aria-label="' + _t('panel.savedRoutes.downloadMap', 'Download map') + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">'
       + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span class="sr-cache-progress" data-cache-progress aria-hidden="true" hidden></span>'
@@ -1017,15 +1061,35 @@
       // sub-line, so the CTA doesn't widen the actions row (see the panel CSS).
       + '<span data-cache-hint hidden></span>'
       + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
       '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
       '</div>' +
+      // Stats row — ONE line (user request): four equal columns that can each
+      // shrink (minmax(0,1fr)) instead of a 3+1 grid that wrapped the descent
+      // onto a second row. Each label text is its own span so a narrow rail
+      // ellipsizes the WORD rather than wrapping the cell.
       '<div class="sr-stats">' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> ' + _t('panel.savedRoutes.distance', 'Distance') + '</div><div class="sr-stat-val accent">' + dist + '</div></div>' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> ' + _t('panel.savedRoutes.duration', 'Duration') + ' <span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> ' + _t('panel.savedRoutes.ascent', 'Ascent') + '</div><div class="sr-stat-val green">' + ascent + '</div></div>' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> ' + _t('panel.savedRoutes.descent', 'Descent') + '</div><div class="sr-stat-val pink">' + descent + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.distance', 'Distance') + '</span></div><div class="sr-stat-val accent">' + dist + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.duration', 'Duration') + '</span><span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.ascent', 'Ascent') + '</span></div><div class="sr-stat-val green">' + ascent + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.descent', 'Descent') + '</span></div><div class="sr-stat-val pink">' + descent + '</div></div>' +
       '</div>' +
+      // Estimates note (user request): a route with NO calculated line reports a
+      // straight-line distance and derived duration/elevation, and the four
+      // cells above print those placeholders in the same confident style as a
+      // measured route. The row itself is one non-wrapping line, so the caveat
+      // lives here rather than inside a cell; the full sentence rides the title
+      // (hover) and the accessible name, since a narrow rail could only ever
+      // ellipsize it. Rule: routeStatsAreEstimated (js/route-ui-helpers.mjs).
+      (statsEstimated
+        ? '<div class="sr-stats-note" role="note" title="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '" '
+          + 'aria-label="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '">'
+          + '<span class="sr-stats-note-ico" aria-hidden="true">≈</span> '
+          + '<span class="sr-stats-note-text">' + _t('panel.savedRoutes.statsEstimated', 'Estimates · distance · time · elevation') + '</span>'
+          + '</div>'
+        : '') +
       '<div class="sr-detail-group">' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> ' + _t('panel.savedRoutes.activity', 'Activity') + '</span><span class="sr-badge ' + act + '">' + _esc(actDisp.label) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
@@ -2047,18 +2111,65 @@
         }, { timeout: 8000, maximumAge: 30000 });
       });
     }
-    var fitBtn = tools.querySelector('#sr-map-fit');
-    if (fitBtn) {
-      fitBtn.addEventListener('click', function () {
-        // Read the CURRENT preview group off the map instance instead of
-        // the captured `group` param: _drawPreviewRoute stores it as
-        // mi._srPreviewGroup, so a route redraw in place never leaves a
-        // stale bounds closure.
-        var cur = mi._srPreviewGroup;
-        if (!cur) return;
-        try { mi.fitBounds(cur.getBounds(), { padding: [24, 24] }); } catch (_) {}
-      });
+    _ensurePreviewFitControl(mi);
+  }
+
+  // The preview's fit control is NOT a panel widget — it is the canonical
+  // `leaflet-control-zoom-out map-fit-zoom-btn` anchor in the map's own zoom
+  // bar (user request), the same one the full map appends in MapView's
+  // addFitToZoomControl. Selecting a route here only makes sure it is present:
+  // the shared map usually already carries it (MapView injects it at map
+  // creation, and its action walks `_srPreviewGroup` among the groups it fits),
+  // so this returns that anchor and NEVER binds a handler over it — a
+  // panel-owned handler would shadow the shared one for every later Map
+  // panel open. Only when no zoom bar exists (host without Leaflet chrome)
+  // does it act as a fallback: the anchor goes into the panel tool row and
+  // delegates to the SAME shared fit action via the instance hook
+  // (`mi._fitAllWaypoints`), so there is one waypoint collector in the app.
+  function _ensurePreviewFitControl(mi) {
+    if (!mi || !_slotEl) return null;
+    var host = (typeof mi.getContainer === 'function') ? mi.getContainer() : null;
+    var zoomBar = (host && typeof host.querySelector === 'function')
+      ? host.querySelector('.leaflet-bar.leaflet-control-zoom') : null;
+    var parent = zoomBar || _slotEl.querySelector('.sr-map-tools');
+    if (!parent || typeof parent.appendChild !== 'function') return null;
+    var existing = (typeof parent.querySelector === 'function') ? parent.querySelector('.map-fit-zoom-btn') : null;
+    if (existing) return existing;
+    var L = (typeof window !== 'undefined') ? window.L : null;
+    var anchor = null;
+    if (L && L.DomUtil && typeof L.DomUtil.create === 'function') {
+      anchor = L.DomUtil.create('a', 'leaflet-control-zoom-out map-fit-zoom-btn', parent);
+    } else if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      anchor = document.createElement('a');
+      anchor.className = 'leaflet-control-zoom-out map-fit-zoom-btn';
+      parent.appendChild(anchor);
     }
+    if (!anchor) return null;
+    anchor.id = 'sr-map-fit';
+    anchor.href = '#';
+    var label = _t('panel.savedRoutes.mapFit', 'Zoom to route waypoints');
+    anchor.title = label;
+    anchor.setAttribute('aria-label', label);
+    // Icon from the shared map module (same shape the full map's fit control
+    // draws) — never a second copy of the path.
+    var iconHtml = (window.mapLeaflet && typeof window.mapLeaflet.expandIconSvg === 'function')
+      ? window.mapLeaflet.expandIconSvg() : '⛶';
+    anchor.innerHTML = '<span aria-hidden="true">' + iconHtml + '</span>';
+    anchor.addEventListener('click', function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      // Shared collector first — it reads the CURRENT route groups off the
+      // instance (never a captured closure), so a redraw in place cannot leave
+      // stale bounds. The preview-group fit below only runs when this map has
+      // no shared fit action at all.
+      if (typeof mi._fitAllWaypoints === 'function') {
+        try { mi._fitAllWaypoints(); return; } catch (_) {}
+      }
+      var cur = mi._srPreviewGroup;
+      if (!cur || typeof cur.getBounds !== 'function') return;
+      try { mi.fitBounds(cur.getBounds(), { padding: [24, 24] }); } catch (_) {}
+    });
+    return anchor;
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -2102,6 +2213,13 @@
       showActivity: true,
       onConfirm: function (f) {
         var route = saveRoute({
+          // Declared provenance: the imported file carried a real line and its
+          // own elevation, so distance/ascent/descent are MEASURED — only the
+          // duration is derived. Without this the record would look like a
+          // manual chain to routeStatsSource() and get wrongly labelled with
+          // the estimates note (an imported route has no routeFeature to infer
+          // from).
+          statsSource: 'measured',
           name: f.name,
           activity: f.activity || 'hiking',
           customActivityName: (f.activity === 'custom' && f.customName) ? f.customName : null,
@@ -2176,10 +2294,30 @@
   }
 
 
+  /**
+   * Drop this panel's OWN draw-mode layers + click handler from the shared
+   * singleton map. Both members are registered in the map's ownership table
+   * (js/components/map-leaflet/overlay-ownership.mjs), so every map open also
+   * clears them — but leaving draw mode is THIS panel's own teardown, and
+   * without it the bound handler kept dropping draw pins into whatever surface
+   * opened the shared map next.
+   */
+  function _teardownDrawMapLayers() {
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    if (!mi) return;
+    if (typeof mi._srDrawHandler === 'function' && typeof mi.off === 'function') {
+      try { mi.off('click', mi._srDrawHandler); } catch (_) {}
+    }
+    mi._srDrawHandler = null;
+    if (mi._srDrawGroup) { try { mi.removeLayer(mi._srDrawGroup); } catch (_) {} }
+    mi._srDrawGroup = null;
+  }
+
   function _exitDrawMode() {
     _drawMode = false;
     _drawWaypoints = [];
     _drawMapInit = false;
+    _teardownDrawMapLayers();
     clearTimeout(_drawInitTimer);
     _drawInitTimer = null;
     if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
@@ -2232,6 +2370,7 @@
     _drawMode = false;
     _drawWaypoints = [];
     _drawMapInit = false;
+    _teardownDrawMapLayers();
     clearTimeout(_drawInitTimer);
     _drawInitTimer = null;
     if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
@@ -2523,6 +2662,12 @@
       waypoints: routeData.waypoints || [],
       transportMode: routeData.transportMode || 'walk',
       createdAt: routeData.createdAt || Date.now(),
+      // Stats provenance (js/route-ui-helpers.mjs routeStatsSource). Producers
+      // that know how the numbers were made declare it ('calculated' from the
+      // routing seam, 'measured' from an imported file); when nothing is
+      // declared the line geometry decides, which is right for every record
+      // saved before this field existed.
+      statsSource: routeData.statsSource || null,
       routeFeature: routeData.routeFeature || null,
       // Literal GPX for a designer-calculated route (user request): keeping
       // the text on the route means a manual trip and an imported GPX are the

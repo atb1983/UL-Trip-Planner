@@ -266,6 +266,23 @@ async function runTests() {
     t.assert(/aria-hidden="true"/.test(mjsSrc), 'decorative <text> labels carry aria-hidden="true"');
   });
 
+  await tester.group('peak/trough labels declare a fill (SVG default black was invisible)', (t) => {
+    // User report: the ▲ 636m / ▼ readouts were unreadable on the dark card.
+    // An SVG <text> with no `fill` inherits the SVG default (black) while the
+    // rule's `stroke` is the dark readability halo, so the glyph vanished into
+    // the card background. The rule must state its ink explicitly.
+    const labelRule = (mjsSrc.match(/\.ep-spark-peak-label\{[^}]*\}/) || [''])[0];
+    t.assert(labelRule.length > 0, 'precondition: the .ep-spark-peak-label rule exists');
+    t.assert(/fill:\s*(var\(--text-primary[^)]*\)|#f8fafc)/.test(labelRule),
+      'the label rule declares a light fill (text-primary) instead of falling back to SVG black');
+    t.assert(/stroke:/.test(labelRule),
+      'the dark stroke halo is kept — the fill is ink, the stroke is contrast');
+    // The label markup stays class-driven: an inline fill attribute would
+    // work in one surface and miss the shared scrubber chart.
+    t.assert(!/class="ep-spark-peak-label"[^>]*fill=/.test(mjsSrc),
+      'the label carries no inline fill attribute (the class rule is the single owner)');
+  });
+
   await tester.group('PR-TF.1 scrubber: route with distance renders the interactive chart', (t) => {
     // 4 points over 2 km → 3 segments of 0.667 km; +160 m on the first
     // segment = 24% grade → steep → spike bands must render.

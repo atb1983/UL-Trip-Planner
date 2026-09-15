@@ -417,6 +417,61 @@ function run() {
     t.assert(/if \(!opts\.skipSingleMarker\) renderSingleMarker/.test(mapViewFile),
       'MapView skips the single-mode home pin when skipSingleMarker is set');
 
+    // A single-LOCATION open draws the canonical LOCATION pin, never a route
+    // marker, so "my location" / place-details previews can not be mistaken for
+    // a route view (user request). The pin is text-free and the seam-less
+    // fallback must stay off the route palette too — a preview that degrades
+    // badly is still a preview.
+    {
+      const start = mapViewFile.indexOf('function renderSingleMarker');
+      const singleSrc = mapViewFile.slice(start, mapViewFile.indexOf('\n  function renderMultiMarkers', start));
+      t.assert(start !== -1 && /ml\.makeLocationMarker\(L, lat, lon, \{ label: label \}\)/.test(singleSrc),
+        'renderSingleMarker draws the canonical location pin through the seam');
+      t.assert(!/mapview-dest-marker|#e67e22/.test(singleSrc),
+        'the single-location marker never uses a route marker (destination class / orange)');
+      t.assert(/#06b6d4/.test(singleSrc),
+        'the seam-less fallback pin keeps the location accent, not a route colour');
+      t.assert(/label: label/.test(singleSrc) && /panel\.map\.locationPin/.test(singleSrc),
+        'the text-free pin is given an accessible name (i18n panel.map.locationPin)');
+    }
+
+    // The host naming carries the same distinction one level up: a preview of
+    // ONE PLACE names itself a location preview, while a preview of a ROUTE
+    // keeps its own route name. Swapping them is exactly how a location card
+    // starts reading as a route view.
+    {
+      const pinCss = fs.readFileSync(path.join(__dirname, '..', 'panels', 'MapPanel.css'), 'utf8');
+      t.assert(/\.mapview-loc-pin \{/.test(pinCss) && /\.mapview-loc-pin-body \{/.test(pinCss),
+        'MapPanel.css styles the canonical location pin');
+      t.assert(!/\.mapview-loc-pin-body \{[^}]*content:/.test(pinCss)
+        && !/\.mapview-loc-pin-body \{[^}]*content\s*:/.test(pinCss),
+        'the location pin body paints no text content (no number inside the pin)');
+
+      const singlePlaceHosts = [
+        path.join(__dirname, 'SetLocationPicker.mjs'),
+        path.join(__dirname, '..', 'panels', 'MapPanel.mjs'),
+        path.join(__dirname, '..', 'panels', 'SetLocationPanel.mjs')
+      ];
+      singlePlaceHosts.forEach((file) => {
+        const src = fs.readFileSync(file, 'utf8');
+        const name = path.basename(file);
+        t.assert(/(panel\.map|placeDetails)\.locationPreview/.test(src),
+          name + ' names its single-place preview a location preview');
+        t.assert(!/mapPreviewHtml\(\{[^)]*readOnlyPreview/.test(src),
+          name + ' no longer names a single-place host a read-only MAP preview');
+      });
+
+      const routeHosts = [
+        path.join(__dirname, '..', 'panels', 'SavedRoutesPanel.mjs'),
+        path.join(__dirname, 'TripMapPreviewCard.mjs')
+      ];
+      routeHosts.forEach((file) => {
+        const src = fs.readFileSync(file, 'utf8');
+        t.assert(!/panel\.map\.locationPreview/.test(src),
+          path.basename(file) + ' keeps its route-preview name (not a location preview)');
+      });
+    }
+
     // The Overpass POI-overlay engine is REMOVED (user decision): the map's
     // POI overlays were replaced by the waypoint-type filter (Types pill) so
     // no browser-side Overpass fetch remains to 504 against overloaded public

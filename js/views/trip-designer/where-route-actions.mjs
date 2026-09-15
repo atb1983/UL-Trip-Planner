@@ -1,0 +1,126 @@
+/* where-route-actions.mjs — the WHERE section's route lifecycle.
+ *
+ * Extracted from map.mjs (AGENTS §4.2: do not expand a god file). This module
+ * owns exactly three things, all of them about the "Where" form section rather
+ * than the map:
+ *
+ *   1. tdRefreshRouteBarMode — the two-way mode exclusion between a loaded
+ *      library route and the manual chain.
+ *   2. tdRefreshRouteActions — mirrors the map card's Calculate / Save to
+ *      Routes visibility (the rule itself is owned by the card module's
+ *      actionState()).
+ *   3. tdCalculateRoute — the Calculate action.
+ *
+ * Shared state lives in ./state.mjs (globalThis); these are attached to
+ * globalThis so bare calls resolve in real ES modules, the same convention as
+ * the rest of js/views/trip-designer/.
+ */
+// The trip's point chain in route order — the ONE owner (js/route-ui-helpers.mjs)
+// shared with the distance strip and the Trip Map Preview card. Imported
+// explicitly (same as location.mjs): the trip-designer test stack flattens
+// module scopes, so a bare cross-module call would resolve there and still
+// throw in a real browser ESM module.
+import { orderedTripPoints } from '../../route-ui-helpers.mjs';
+
+// Mirror the map card's Calculate / Save actions into the WHERE chain.
+//
+// WHY MIRROR RATHER THAN RE-DERIVE: the two buttons below the map and the two
+// in the Where section are the SAME actions, so a second copy of the visibility
+// conditions would be a second thing to keep in sync. The rule lives in
+// TripMapPreviewCard.actionState() (module-exported) and this function only
+// feeds it the same inputs the card does — the host's readiness for each action
+// plus the chain and the applied route — then applies the answer.
+//
+// This is also why the designer no longer hands the card either action handler:
+// the actions moved to the surface that takes the input, so the card stops
+// rendering its own pair and exactly one Calculate and one Save are on screen.
+globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var box = canvasEl.querySelector('#td-route-actions');
+  var calcBtn = canvasEl.querySelector('#td-route-calc');
+  var saveBtn = canvasEl.querySelector('#td-route-save');
+  if (!box && !calcBtn && !saveBtn) return;
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  var api = (typeof window !== 'undefined') ? window.TripMapPreviewCard : null;
+  var savedRoutes = (typeof window !== 'undefined') ? window.SavedRoutesPanel : null;
+  var decision = (api && typeof api.actionState === 'function')
+    ? api.actionState({
+        // What THIS host can do — the designer's equivalents of the card's
+        // host handlers (routing seam + library writer).
+        calcReady: typeof api.calculateRoute === 'function' && typeof tdGetState === 'function',
+        saveReady: !!(savedRoutes && typeof savedRoutes.saveRoute === 'function'),
+        points: orderedTripPoints(st),
+        route: canvasEl._tdRoute || null
+      })
+    : { canCalculate: false, canSave: false };
+  if (calcBtn) calcBtn.hidden = !decision.canCalculate;
+  if (saveBtn) saveBtn.hidden = !decision.canSave;
+  // The strip exists only when it holds a button — an empty action row under
+  // the distance readout would read as a broken control.
+  if (box) box.hidden = !(decision.canCalculate || decision.canSave);
+};
+
+// Two-way exclusion for the WHERE section's two ways of describing a trip.
+//
+// Today a loaded route hides the manual chain (tdApplyRoute), but a filled
+// chain left the "Load a route…" trigger in place — two competing "how do I
+// define this trip" affordances on screen at once. Once the user has committed
+// a starting point they are building a manual route, so the library entry point
+// demotes to a quiet secondary link instead of a full call-to-action; clearing
+// the chain restores it. The apply/clear hard cases stay owned by tdApplyRoute
+// (trigger hidden) and tdClearRoute (trigger restored); this only styles the
+// in-between state, so it can never fight them for the `hidden` flag.
+globalThis.tdRefreshRouteBarMode = function tdRefreshRouteBarMode(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var bar = canvasEl.querySelector('#td-route-bar');
+  if (!bar) return;
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  // A starting point is the gate every other manual field depends on: with it
+  // set the chain is the section's primary form, without it the section is
+  // still a choice between the two ways in.
+  var manual = !!(st && (st.origin || (typeof st.originLat === 'number')));
+  var applied = bar.querySelector('#td-route-applied');
+  var quiet = manual && !(applied && applied.hidden === false);
+  if (bar.classList && typeof bar.classList.toggle === 'function') {
+    bar.classList.toggle('td-route-bar--manual', quiet);
+  }
+  // Chevron direction belongs to the mode: a full call-to-action opens a
+  // drawer (▸), the quiet link points onward (→). Decorative + aria-hidden, so
+  // it is text for the eye only.
+  var chev = bar.querySelector('#td-route-open .td-pill-chevron');
+  if (chev) {
+    var want = quiet ? '→' : '▸';
+    if (chev.textContent !== want) chev.textContent = want;
+  }
+};
+
+// The WHERE section's Calculate button. Delegates the routing itself to the
+// shared card module (MapRouter seam, the same call MapView/MapPanel make) and
+// keeps only the designer's side of the contract: the busy state on the button
+// that was pressed, and the inline apply. The visibility rule for this button
+// lives in tdRefreshRouteActions — this is the action only.
+globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn) {
+  if (!canvasEl) return;
+  var api = (typeof window !== 'undefined') ? window.TripMapPreviewCard : null;
+  if (!api || typeof api.calculateRoute !== 'function') return;
+  // One in-flight calculation per button: a second tap while routing would
+  // race two applies and land the slower response last.
+  if (btn && btn._tdBusy) return;
+  if (btn) {
+    btn._tdBusy = true;
+    if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-busy', 'true');
+  }
+  var done = function () {
+    if (!btn) return;
+    btn._tdBusy = false;
+    if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-busy');
+  };
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  Promise.resolve(api.calculateRoute(state, {})).then(function (route) {
+    done();
+    // calculateRoute never fabricates geometry — no chain, no router or a
+    // failed request all resolve null (and it has already toasted), so an
+    // absent route is not an apply.
+    if (route) tdApplyCalculatedRoute(canvasEl, route);
+  }, function () { done(); });
+};

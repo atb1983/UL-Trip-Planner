@@ -111,6 +111,9 @@ const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8')
 // Trip Designer route helpers — the calculate-route host wiring (user request:
 // a manual trip becomes a real inline route with a literal GPX).
 const tdMapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
+// The WHERE section's route lifecycle (mirrored Calculate/Save visibility, the
+// two-way mode exclusion, the Calculate action) — extracted from map.mjs.
+const tdRouteActionsSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'where-route-actions.mjs'), 'utf8');
 const tdWiringSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
 const tdFlashSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
 const tdDraftSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'draft.mjs'), 'utf8');
@@ -1360,6 +1363,28 @@ async function runTests() {
     const hint3 = sb3.canvas.querySelector('#td-sticky-hint');
     t.assert(hint3.classList.contains('ready') && hint3.textContent.length > 0,
       'all required set: hint flips to ready state (got: ' + hint3.textContent + ')');
+
+    // (g) "Has a starting point" resolves through the SAME owner as the Trip
+    // Summary's 📍 row (tdOriginLabel), not a raw state.origin check (user
+    // report: the bar demanded a start point while the summary above it
+    // already read "My Location"). A start stored as a NAME (the home / chip
+    // paths write originName + coords and leave `origin` empty) is a start.
+    const sb4 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb4);
+    sb4.sandbox.window.globalMountTripDesignerView(sb4.canvas);
+    const st4 = sb4.sandbox.window.__tripDesignerState;
+    const hint4 = sb4.canvas.querySelector('#td-sticky-hint');
+    t.assert(hint4.textContent.indexOf('starting point') !== -1,
+      'with no origin at all the bar still asks for a starting point');
+    // The name-only "My Location" shape: the summary row resolves it to a
+    // label, so the bar must agree (it used to read state.origin alone and
+    // kept asking).
+    st4.originName = 'My Location';
+    st4.originLat = 36.60;
+    st4.originLon = -118.06;
+    sb4.sandbox.tdRefreshCompletion(sb4.canvas, st4);
+    t.assert(hint4.textContent.indexOf('starting point') === -1,
+      'a name-resolved start satisfies the gate (got: ' + hint4.textContent + ')');
   });
 
   // Group 6 — Activity / crew / forecast click wiring.
@@ -9005,6 +9030,15 @@ async function runTests() {
       'Add stop trigger rendered with an i18n accessible label');
     t.assert(container && container._children.length === 0,
       'extra-stops container starts empty');
+    // Destination gate (user request): stops live BETWEEN a start and an end
+    // point, so with no end point the trigger is hidden rather than shown
+    // and inert.
+    t.assert(addBtn.hidden === true,
+      'Add stop is hidden while the trip has no end point');
+    sb.sandbox.tdSetField(sb.canvas, 'destination', 'Ciudad Real');
+    sb.sandbox.tdRefreshAddStopCap(sb.canvas);
+    t.assert(addBtn.hidden === false,
+      'setting an end point reveals the Add stop trigger');
     // Stop pills are visually distinct: ⚑ flag icon (not the 📍 origin pin)
     // + a dedicated padding rule so the row reads as its own card.
     t.assert(/td-pill-ico\" aria-hidden=\"true\">⚑<\/span>/.test(mjsSrc),
@@ -9036,6 +9070,120 @@ async function runTests() {
     (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(opened.length === 3 && opened[2] === 'destination-2',
       'after one confirmed stop, the next click targets destination-2');
+
+    // (d) Clearing the end point takes the intermediate stops with it (user
+    //     request): with no destination the stops describe a route that no
+    //     longer exists, so they must not linger — counting toward the route
+    //     (or the stop cap) with nothing to end it.
+    const destClear = sb.canvas.querySelector('#td-pill-dest-clear');
+    t.assert(destClear !== null, 'the end-point clear control is rendered');
+    (destClear._clickHandlers.click || []).forEach(function (fn) {
+      fn({ stopPropagation: function () {} });
+    });
+    t.assert(container._children.length === 0,
+      'clearing the end point removes the stop pills');
+    t.assert(!st.destinations || st.destinations.length === 0,
+      'the cleared stops leave state.destinations too (nothing orphaned)');
+    t.assert(addBtn.hidden === true,
+      'and the Add stop trigger hides again with no end point');
+  });
+
+  await tester.group('Where section caps intermediate stops (12 soft / 15 hard, gated on the destination)', async (t) => {
+    const sb = buildSandbox();
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const addBtn = sb.canvas.querySelector('#td-add-stop');
+    const hint = sb.canvas.querySelector('#td-stop-cap-hint');
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = function (msg, kind) { toasts.push({ msg: String(msg), kind: kind }); };
+    const opened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { opened.push(field); };
+    function setStops(n) {
+      st.destinations = [];
+      for (let i = 1; i <= n; i++) {
+        st.destinations.push('Stop ' + i);
+        st['destination-' + i + 'Lat'] = 40 + i * 0.01;
+        st['destination-' + i + 'Lon'] = -3;
+      }
+    }
+
+    // (a) A stop counts only when it carries COORDINATES — a named-only stop
+    //     cannot participate in routing, so it never consumes a stop slot.
+    t.assert(addBtn !== null && hint !== null,
+      'the Add-stop trigger + its cap hint are rendered');
+    // The whole stop builder is gated on an end point: with none, the
+    // trigger + its hint are hidden no matter how many stops are in state.
+    t.assert(addBtn.hidden === true && hint.hidden === true,
+      'no end point: the Add-stop trigger + cap hint stay hidden');
+    st.destination = 'Ciudad Real';
+    sb.sandbox.tdRefreshAddStopCap(sb.canvas);
+    t.assert(addBtn.hidden === false,
+      'an end point reveals the trigger (the cap then owns its disabled state)');
+    st.destinations = ['Named only'];
+    t.assert(sb.sandbox.tdStopCapState().count === 0,
+      'a named-only stop does not count toward the cap');
+    st['destination-1Lat'] = '40.1';
+    st['destination-1Lon'] = '-3.1';
+    t.assert(sb.sandbox.tdStopCapState().count === 1,
+      'a located stop counts (numeric strings included — drafts persist them as strings)');
+    st['destination-1Lon'] = '';
+    t.assert(sb.sandbox.tdStopCapState().count === 0,
+      'an empty coordinate is unknown, never 0');
+    t.assert(sb.sandbox.tdStopCapState().soft === 12, 'the soft cap is 12');
+    t.assert(sb.sandbox.tdStopCapState().hard === 15, 'the hard cap is 15');
+
+    // (b) Soft cap: the hint names the rule and the stop is still addable —
+    //     the nudge fires once, not on every later stop.
+    setStops(12);
+    let cap = sb.sandbox.tdStopCapState();
+    t.assert(cap.atSoft === true && cap.canAdd === true,
+      'at 12 stops the route is over the soft cap but still addable');
+    sb.sandbox.tdRefreshAddStopCap(sb.canvas);
+    t.assert(addBtn.disabled !== true, 'the button stays usable at the soft cap');
+    t.assert(hint.hidden === false && /two days/.test(String(hint.textContent)),
+      'the hint explains the rule beside the button');
+    (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(opened.length === 1, 'the picker still opens at the soft cap');
+    t.assert(toasts.length === 1, 'the soft-cap nudge fires exactly once');
+    t.assert(toasts[0].kind === 'warn', 'the nudge is a warning toast');
+    (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(toasts.length === 1, 'the nudge does not repeat on the next stop');
+
+    // (c) Hard cap: the button disables AND the click guard refuses, so a
+    //     stale render cannot slip a 16th stop through.
+    setStops(15);
+    cap = sb.sandbox.tdStopCapState();
+    t.assert(cap.canAdd === false, 'at 15 stops the state refuses more stops');
+    sb.sandbox.tdRefreshAddStopCap(sb.canvas);
+    t.assert(addBtn.disabled === true, 'the Add-stop button is disabled at the ceiling');
+    t.assert(hint.hidden === false && /Maximum 15/.test(String(hint.textContent)),
+      'the hint names the ceiling (with the interpolated number)');
+    toasts.length = 0;
+    const openedBefore = opened.length;
+    (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(opened.length === openedBefore, 'the picker never opens past the ceiling');
+    t.assert(toasts.length === 1 && /Maximum 15 route stops/.test(toasts[0].msg),
+      'the refusal explains itself instead of failing silently');
+
+    // (d) Removing a stop puts the button back in service.
+    st.destinations.pop();
+    delete st['destination-15Lat'];
+    delete st['destination-15Lon'];
+    sb.sandbox.tdRefreshAddStopCap(sb.canvas);
+    t.assert(addBtn.disabled === false, 'dropping below the ceiling re-enables the button');
+    t.assert(hint.hidden === false && /two days/.test(String(hint.textContent)),
+      'the hint falls back to the soft-cap nudge (14 stops)');
+    st.destinations = [];
+    sb.sandbox.tdRefreshAddStopCap(sb.canvas);
+    t.assert(hint.hidden === true && hint.textContent === '',
+      'the hint clears once the route is short again');
+
+    // (e) Clearing the destination retires the whole builder.
+    st.destination = '';
+    sb.sandbox.tdRefreshAddStopCap(sb.canvas);
+    t.assert(addBtn.hidden === true,
+      'losing the end point hides the Add-stop trigger again');
   });
 
   await tester.group('Preset selection: Custom clears suggested picks + collapsed banner blocks preset clicks', async (t) => {
@@ -9820,6 +9968,75 @@ async function runTests() {
       'Reset re-activates the gate (hint + glow return)');
   });
 
+  // Group — applied-route chip: the offline-map control is PAINTED for the
+  // route being applied (it shipped [hidden] and the controller's refresh()
+  // was only ever reachable from a click, so the control never appeared —
+  // user report), and a route with no calculated line carries a '≈'
+  // estimates marker instead of letting straight-line numbers read as
+  // measurements.
+  await tester.group('applied chip: painted offline-map control + estimates marker', async (t) => {
+    // Static: the marker node exists and is styled as a caveat (amber), not
+    // as one more stat value.
+    t.assert(/data-bind="td-route-detail-est"/.test(mjsSrc),
+      'the applied chip declares the estimates marker');
+    t.assert(/\.td-route-stat\.td-route-est \{[\s\S]*?var\(--td-warning/.test(htmlSrc),
+      'the marker is amber (a caveat beside the stats, not a stat)');
+    // Static: the refresh runs from the details refresh, i.e. on every
+    // route (re)apply — not only from the click handler.
+    t.assert(/function tdRefreshRouteDetailsCard[\s\S]*?_tdRouteCacheAction\(canvasEl\)[\s\S]*?refresh\(true\)/.test(mjsSrc),
+      'applying a route refreshes the shared offline-map control');
+
+    const sb = buildSandbox();
+    runDesigner(sb);
+    loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // Stub the shared controller (the real one needs the mapLeaflet cache
+    // seam): assert it is CREATED and REFRESHED, which is the wiring the
+    // control's visibility depends on.
+    const refreshes = [];
+    sb.sandbox.window.OfflineMapAction = {
+      create: function () {
+        return {
+          refresh: function (force) { refreshes.push(!!force); },
+          toggle: function () { refreshToggles++; },
+          state: function () { return 'missing'; },
+          deleteCached: function () {},
+          download: function () {},
+        };
+      },
+    };
+    let refreshToggles = 0;
+    const manual = {
+      id: 'sr-manual',
+      name: 'Hand-drawn',
+      activity: 'hiking',
+      waypoints: [
+        { lat: 40.10, lon: -3.10, name: 'Start' },
+        { lat: 40.40, lon: -3.40, name: 'End' },
+      ],
+      transportMode: 'walk',
+    };
+    sb.sandbox.tdApplyRoute(sb.canvas, manual);
+    t.assert(refreshes.length >= 1,
+      'applying a route paints the control (controller created + refresh called)');
+    const est = sb.canvas.querySelector('[data-bind="td-route-detail-est"]');
+    t.assert(est && est.hidden === false && est.textContent === '\u2248',
+      'a route with no calculated line shows the \u2248 estimates marker');
+    t.assert(est && /Estimated/.test(String(est.getAttribute('title'))),
+      'the marker carries an explanatory title');
+
+    // A route that WAS calculated (routed geometry) drops the marker — its
+    // numbers are measurements.
+    sb.sandbox.tdApplyRoute(sb.canvas, Object.assign({}, manual, {
+      routeFeature: {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: [[-3.10, 40.10], [-3.40, 40.40]] },
+      },
+    }));
+    t.assert(est.hidden === true && est.textContent === '',
+      'a calculated route hides the marker (its stats are measured)');
+  });
+
   // Group — Gate-hint auto-dismiss: the '👇 Start here' overlay above the
   // Quick Presets banner dismisses itself after a few seconds on a fresh
   // plan (so it never lingers over the form), and re-arming (the Reset
@@ -9856,6 +10073,37 @@ async function runTests() {
       'resetDraft re-arms the hint right after the banner flash');
   });
 
+  // Group — the '👇 Start here' badge is ONBOARDING chrome: it introduces the
+  // starting-point gate to a new user a couple of times and then retires for
+  // good (user request). Reset re-arms it, but re-arming cannot outlive the
+  // cap — otherwise the badge is permanent furniture on every fresh plan.
+  await tester.group('gate hint: the Start-here badge retires after a couple of shows', async (t) => {
+    const sbR = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
+    sbR.sandbox.TD_GATE_HINT_MAX_SHOWS = 2;
+    // Long enough that the arm's own auto-dismiss timer cannot fire inside
+    // this test — the assertions must read the ARM decision, not the timer.
+    sbR.sandbox.TD_GATE_HINT_DISMISS_MS = 5000;
+    sbR.sandbox.window.globalMountTripDesignerView(sbR.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const hint = sbR.canvas.querySelector('#td-gate-hint');
+    // Show 1 (mount) and show 2 (Reset) are inside the cap…
+    t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
+      'first arm (mount): the badge shows');
+    sbR.sandbox.tdArmGateHintDismiss(sbR.canvas);
+    t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
+      'second arm (Reset) still shows it — the cap is a couple of times');
+    // …the third arm is past it, and must stay retired (no dismiss timer is
+    // armed, so nothing can re-show it a frame later either).
+    sbR.sandbox.tdArmGateHintDismiss(sbR.canvas);
+    sbR.sandbox.tdArmGateHintDismiss(sbR.canvas);
+    await new Promise(function (r) { setTimeout(r, 30); });
+    t.assert(hint && hint.classList.contains('td-gate-hint-out'),
+      'past the cap the badge stays faded out for good');
+    t.assert(sbR.sandbox.window.localStorage.getItem('td_designer_gate_hint_shown') === '2',
+      'and the show counter stops at the cap (never charging for a retired badge)');
+  });
+
   // ── Saved-route loading in the WHERE section (user request): the Route
   // bar above the pills loads a saved route into the trip — origin = first
   // waypoint, stops = middle, end point = last; while loaded the pills
@@ -9884,9 +10132,16 @@ async function runTests() {
     // The card markup + refresh logic moved to the shared TripMapPreviewCard
     // module (extracted for reuse in ActiveTripView); the designer keeps
     // thin wrappers (MAP_PREVIEW_CANVAS_PLACEHOLDER alias + delegation).
+    // Details strip = ELEVATION ONLY (user request): distance, duration and
+    // stops are the trip's own fields and already have readouts (the route
+    // meta line + the waypoint counter), so the grid no longer repeats them.
     t.assert(/id="td-canvas-map-card"[\s\S]*?id="td-canvas-route-details"/.test(mapCardSrc)
-      && /id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(mapCardSrc),
-      'map card carries the saved-route details (name/activity/path + distance·duration·ascent·stops) — one card');
+      && /id="td-canvas-route-details"[\s\S]*?data-bind="rd-ascent"[\s\S]*?data-bind="rd-descent"/.test(mapCardSrc),
+      'map card carries the saved-route details (name/activity/path + ascent/descent) — one card');
+    t.assert(!/data-bind="rd-dist"/.test(mapCardSrc)
+      && !/data-bind="rd-dur"/.test(mapCardSrc)
+      && !/data-bind="rd-stops"/.test(mapCardSrc),
+      'the details grid no longer duplicates distance/duration/stops');
     t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(mapCardSrc),
       'canvas map preview has the SVG route layer (line + start/end dots)');
     // The Trip Map Preview card opens the applied route FULLSCREEN in
@@ -10325,7 +10580,7 @@ async function runTests() {
       // Ascent goes through the SHARED RouteUiHelpers.fmtRouteElev (the module
       // the page loads at boot), which groups thousands — so assert the VALUE,
       // not the ICU grouping style ('1,240 m' vs '1240 m' is the locale's call).
-      && /^1,?240 m$/.test(applied.querySelector('#td-route-detail-ascent').textContent),
+      && /^\+ 1,?240 m$/.test(applied.querySelector('#td-route-detail-ascent').textContent),
       'apply: applied chip is filled — name · meta (dist · dur) · activity · stops · ascent (no repeated path)');
     t.assert(details && details.hidden === false
       && details.querySelector('#td-route-details-name') && details.querySelector('#td-route-details-name').textContent === 'Sierra Grand Loop',
@@ -11016,9 +11271,14 @@ async function runTests() {
   await tester.group('manual trip → calculated inline route (designer host wiring)', (t) => {
     t.assert(/tdApplyCalculatedRoute\s*=/.test(tdMapSrc) && /tdSaveCalculatedRoute\s*=/.test(tdMapSrc),
       'the designer exposes the apply + save handlers');
+    // The calculate + save actions MOVED to the WHERE section (user request):
+    // the card is refreshed WITHOUT those two host handlers, which is what
+    // hides its own pair (a card renders only an action it has a host for), so
+    // exactly one Calculate and one Save are on screen.
     t.assert(/TripMapPreviewCard\.refresh\(canvasEl, state, canvasEl\._tdRoute \|\| null, \{/.test(tdMapSrc)
-      && /onCalculated:/.test(tdMapSrc) && /onSave:/.test(tdMapSrc),
-      'the canvas map card is refreshed WITH the calculate + save handlers');
+      && /onExpand: function \(\) \{ tdOpenCanvasMapReadOnly\(canvasEl\); \}/.test(tdMapSrc)
+      && !/onCalculated:/.test(tdMapSrc) && !/onSave:/.test(tdMapSrc),
+      'the canvas map card is refreshed WITHOUT the calculate + save handlers (they live in WHERE now)');
     t.assert(/state\.routeId = '';[\s\S]{0,80}state\.route = route;/.test(tdMapSrc),
       'a calculated route is applied INLINE (routeId pinned empty, geometry on state.route)');
     // Route-slot-only (user requirement): a calculation is an OVERLAY on the
@@ -11060,6 +11320,166 @@ async function runTests() {
       'the edit hydrate restores the trip route record');
     t.assert(/draft\[_tdSk \+ 'Lat'\]/.test(tdWiringSrc) && /draft\[sk \+ 'Lat'\]/.test(tdDraftSrc),
       'intermediate stops keep their coordinates across the save/restore round-trip');
+  });
+
+  // ── WHERE section: two-way mode exclusion + the route lifecycle in the
+  // section that takes the input (user request).
+  //
+  // Two complaints drove this: a loaded route hid the manual chain, but a
+  // filled chain left the "Load a route…" call-to-action competing with the
+  // form (exclusion only worked ONE way), and Calculate / Save to Routes lived
+  // in the map card a scroll away from the chain that feeds them. Both are
+  // fixed here — and the visibility RULE stays single-owner
+  // (TripMapPreviewCard.actionState), so the card and the section cannot
+  // disagree about when an action is available.
+  await tester.group('WHERE: route actions + two-way mode exclusion', async (t) => {
+    const locationSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'location.mjs'), 'utf8');
+
+    // ── Static: markup + wiring ──────────────────────────────────────
+    t.assert(/id="td-route-chain"[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-save"/.test(mjsSrc),
+      'the route-action strip sits INSIDE the chain, with Calculate then Save to Routes');
+    t.assert(/data-i18n="designer\.where\.loadRoute"/.test(mjsSrc)
+      && /data-i18n="designer\.where\.loadRouteQuiet"/.test(mjsSrc),
+      'the load trigger carries both labels (full call-to-action + quiet link), each i18n-keyed');
+    t.assert(/tdRefreshRouteBarMode = function/.test(tdRouteActionsSrc)
+      && /classList\.toggle\('td-route-bar--manual', quiet\)/.test(tdRouteActionsSrc),
+      'the mode refresh toggles the demotion CLASS only (never the hidden flag apply/clear own)');
+    t.assert(/var quiet = manual && !\(applied && applied\.hidden === false\)/.test(tdRouteActionsSrc),
+      'an applied library route is not treated as a manual chain');
+    t.assert(/tdRefreshRouteActions = function/.test(tdRouteActionsSrc)
+      && /api\.actionState\(\{/.test(tdRouteActionsSrc),
+      'the action strip MIRRORS the card\'s actionState() instead of re-deriving the rule');
+    t.assert(/tdCalculateRoute = function/.test(tdRouteActionsSrc)
+      && /api\.calculateRoute\(state, \{\}\)/.test(tdRouteActionsSrc)
+      && /if \(btn && btn\._tdBusy\) return;/.test(tdRouteActionsSrc),
+      'Calculate delegates the routing to the shared card module, guarded against a double tap');
+    t.assert(/import \{ orderedTripPoints \} from '\.\.\/\.\.\/route-ui-helpers\.mjs';/.test(tdRouteActionsSrc)
+      && /import '\.\/where-route-actions\.mjs';/.test(mountSrc),
+      'the extracted module declares its own chain import and is registered by the mount entry');
+    t.assert(/if \(canvasEl\._tdRoute\) tdSaveCalculatedRoute\(canvasEl, canvasEl\._tdRoute\);/.test(tdMapSrc),
+      'Save promotes the route this section is showing (a library route has nothing to promote)');
+    t.assert(/tdRefreshRouteBarMode\(canvasEl, state\);/.test(tdMapSrc)
+      && /tdRefreshRouteDistance\(canvasEl, state\);/.test(locationSrc)
+      && /tdRefreshRouteActions\(canvasEl, state\);/.test(locationSrc),
+      'both refreshes ride the same chain-change path as the distance strip');
+
+    // ── Runtime: mode exclusion ──────────────────────────────────────
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const bar = sb.canvas.querySelector('#td-route-bar');
+    const box = sb.canvas.querySelector('#td-route-actions');
+    const calcBtn = sb.canvas.querySelector('#td-route-calc');
+    const saveBtn = sb.canvas.querySelector('#td-route-save');
+    t.assert(bar && box && calcBtn && saveBtn,
+      'precondition: the WHERE route bar + action strip mounted');
+
+    sandbox.tdRefreshRouteBarMode(sb.canvas, {});
+    t.assert(bar.classList.contains('td-route-bar--manual') === false,
+      'empty chain: the load trigger stays a full call-to-action');
+    sandbox.tdRefreshRouteBarMode(sb.canvas, { origin: 'Yosemite Valley', originLat: 37.75, originLon: -119.53 });
+    t.assert(bar.classList.contains('td-route-bar--manual') === true,
+      'a committed starting point demotes it to the quiet secondary link (no competing CTA)');
+    sandbox.tdRefreshRouteBarMode(sb.canvas, {});
+    t.assert(bar.classList.contains('td-route-bar--manual') === false,
+      'clearing the chain restores the full call-to-action (the exclusion is two-way)');
+
+    // ── Runtime: mirrored actions + exactly one of each on screen ────
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Yosemite Valley'; st.originLat = 37.7456; st.originLon = -119.5337;
+    st.destination = 'Glacier Point'; st.destinationLat = 37.72; st.destinationLon = -119.46;
+    sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(calcBtn.hidden === false && saveBtn.hidden === true && box.hidden === false,
+      'two located points with no route → Calculate only');
+    t.assert(sb.canvas.querySelector('[data-bind="canvas-map-calc"]').hidden === true
+      && sb.canvas.querySelector('[data-bind="canvas-map-save"]').hidden === true,
+      'the map card renders NEITHER action in this host — exactly one Calculate and one Save on screen');
+
+    // One point is not a route: the button is offered only when there is
+    // something to route (the same two-LOCATED-points rule the card applies).
+    st.destination = ''; st.destinationLat = null; st.destinationLon = null;
+    sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(calcBtn.hidden === true && box.hidden === true,
+      'a single point offers no Calculate (no fabricated route)');
+    st.destination = 'Glacier Point'; st.destinationLat = 37.72; st.destinationLon = -119.46;
+    sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+
+    // ── Runtime: Calculate → inline apply ────────────────────────────
+    // The routing itself is the card module's contract (covered by its own
+    // suite); stubbed here so this group asserts the DESIGNER's half — the
+    // delegation, the inline apply (never a library association) and the
+    // busy guard.
+    const calcCalls = [];
+    sb.sandbox.window.TripMapPreviewCard.calculateRoute = function (state) {
+      calcCalls.push(state);
+      return Promise.resolve({
+        id: '', name: 'Inline Yosemite', inline: true,
+        waypoints: [
+          { lat: 37.7456, lon: -119.5337 }, { lat: 37.72, lon: -119.46 }
+        ]
+      });
+    };
+    sandbox.tdWireRouteBar(sb.canvas);
+    const fireCalc = function () {
+      (calcBtn._clickHandlers.click || []).forEach(function (fn) {
+        fn({ preventDefault: function () {}, stopPropagation: function () {} });
+      });
+    };
+    fireCalc();
+    // A second press while routing must not race a second apply.
+    fireCalc();
+    await new Promise(function (r) { setTimeout(r, 0); });
+    t.assert(calcCalls.length === 1,
+      'Calculate is single-flight per press (a double tap cannot race two applies), got ' + calcCalls.length);
+    t.assert(sb.canvas._tdRoute && sb.canvas._tdRoute.inline === true,
+      'the calculated route is applied to the canvas (the card/preview handoff artefact)');
+    t.assert(st.routeId === '' && st.route === sb.canvas._tdRoute,
+      'a calculation is INLINE: the trip is not associated with the library yet');
+    t.assert(calcBtn.getAttribute('aria-busy') === null,
+      'the busy state clears when the calculation settles');
+
+    // ── Runtime: Save to Routes → library association ────────────────
+    const toasts = [];
+    const savedPayloads = [];
+    sb.sandbox.window.globalShowToast = function (msg, level) { toasts.push({ msg: msg, level: level }); };
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () { return []; },
+      saveRoute: function (payload) {
+        savedPayloads.push(payload);
+        return Object.assign({ id: 'sr-promoted' }, payload);
+      }
+    };
+    sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(saveBtn.hidden === false && calcBtn.hidden === true,
+      'an inline route swaps Calculate for Save to Routes');
+    (saveBtn._clickHandlers.click || []).forEach(function (fn) {
+      fn({ preventDefault: function () {}, stopPropagation: function () {} });
+    });
+    t.assert(savedPayloads.length === 1
+      && savedPayloads[0].name === 'Inline Yosemite'
+      && Array.isArray(savedPayloads[0].waypoints) && savedPayloads[0].waypoints.length === 2,
+      'Save writes the section\'s route through the Saved Routes library');
+    t.assert(st.routeId === 'sr-promoted' && st.route === null && st.routeName === 'Inline Yosemite',
+      'the trip switches to the routeId association (the library entry is the single source of truth)');
+    t.assert(toasts.length === 1 && toasts[0].level === 'success'
+      && toasts[0].msg.indexOf('Inline Yosemite') !== -1,
+      'the promotion is confirmed (and names the entry), got: ' + JSON.stringify(toasts));
+    sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(saveBtn.hidden === true && calcBtn.hidden === true && box.hidden === true,
+      'a library-associated route offers neither action (nothing left to calculate or promote)');
+
+    // The two surfaces agree because they read ONE rule: the card's own
+    // decision for the same inputs matches the section's.
+    const api = sb.sandbox.window.TripMapPreviewCard;
+    t.assert(typeof api.actionState === 'function'
+      && api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }] }).canCalculate === false
+      && api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] }).canCalculate === true
+      && api.actionState({ saveReady: true, points: [], route: { id: 'sr-1' } }).canSave === false
+      && api.actionState({ saveReady: true, points: [], route: { id: '' } }).canSave === true,
+      'actionState is the single owner of the rule (two located points to calculate, an unsaved route to save)');
+    t.assert(api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }, { name: 'unlocated stop' }] }).canCalculate === false,
+      'an unlocated stop does not count as a drawable point');
   });
 
   return tester.report();

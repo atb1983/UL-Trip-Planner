@@ -219,6 +219,8 @@
   // Stamp stop labels onto the track vertex nearest each waypoint (in route
   // order) so the exported track keeps the user's stop names WITHOUT emitting
   // a second set of points that would double the route on re-import.
+  // The POI type rides along as a resolved `desc` (GPX) so a water source
+  // exported to a GPS device reads as "Water source", not as a bare dot.
   function _trackWithNames(track, waypoints) {
     var pts = track.slice();
     var wps = waypoints || [];
@@ -236,10 +238,42 @@
       if (best >= 0) {
         pts[best].name = String(wp.name || ('WP' + (i + 1)));
         if (wp.type) pts[best].type = wp.type;
+        var desc = _pointTypeLabel(wp);
+        if (desc) pts[best].desc = desc;
         cursor = best;
       }
     }
     return pts;
+  }
+
+  // POI type label for a document ('' when the waypoint has no POI type). One
+  // owner: RouteUiHelpers.pointTypeLabel, so the GPX <desc>, the KML placemark
+  // name and the PDF row all say the same thing.
+  function _pointTypeLabel(wp) {
+    return (typeof UH.pointTypeLabel === 'function') ? (UH.pointTypeLabel(wp) || '') : '';
+  }
+
+  // Normalized ORS turn-by-turn steps for the document formats. '' when the
+  // route was never routed (hand-drawn chain) — never a fabricated step.
+  function _routeSteps(route) {
+    var segs = (route && route.routeFeature && route.routeFeature.properties
+      && route.routeFeature.properties.segments) || [];
+    var out = [];
+    for (var s = 0; s < segs.length; s++) {
+      var steps = segs[s] && segs[s].steps;
+      if (!Array.isArray(steps)) continue;
+      for (var i = 0; i < steps.length; i++) {
+        var st = steps[i] || {};
+        var instr = String(st.instruction || '').replace(/<[^>]*>/g, '').trim();
+        if (!instr) continue;
+        out.push({
+          instruction: instr,
+          distance: (typeof st.distance === 'number' && isFinite(st.distance)) ? st.distance : null,
+          type: (st.type == null ? null : st.type)
+        });
+      }
+    }
+    return out;
   }
 
   function _buildGpx(f) {
@@ -248,7 +282,8 @@
       var gpx = m.buildGpx({
         name: (f.route && f.route.name) || 'Route',
         waypoints: (f.route && f.route.waypoints) || [],
-        track: _trackWithNames(_routeTrack(f.route), f.route && f.route.waypoints)
+        track: _trackWithNames(_routeTrack(f.route), f.route && f.route.waypoints),
+        steps: _routeSteps(f.route)
       });
       if (gpx) { m.downloadTextFile({ filename: _filename(f, 'gpx'), text: gpx }); return true; }
     }
@@ -276,7 +311,45 @@
       out += '          ' + p.lon.toFixed(6) + ',' + p.lat.toFixed(6)
         + (hasElev ? ',' + (typeof p.elev === 'number' && isFinite(p.elev) ? p.elev.toFixed(1) : '0') : '') + '\n';
     }
-    out += '        </coordinates>\n      </LineString>\n    </Placemark>\n  </Document>\n</kml>';
+    out += '        </coordinates>\n      </LineString>\n    </Placemark>\n';
+    // Points of interest — only the waypoints the user actually TYPED as a POI
+    // (water, camp, food, …). Plain route stops stay inside the LineString, so
+    // a re-import cannot grow a second copy of the route from this folder.
+    var pois = [];
+    var wps = (f.route && f.route.waypoints) || [];
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      var label = _pointTypeLabel(wp);
+      if (!label) continue;
+      pois.push({ wp: wp, label: label });
+    }
+    if (pois.length) {
+      out += '    <Folder>\n      <name>' + _xmlEsc(_t('panel.map.pois', 'Points of interest')) + '</name>\n';
+      for (var p = 0; p < pois.length; p++) {
+        var pw = pois[p];
+        out += '      <Placemark>\n        <name>'
+          + _xmlEsc((pw.wp.name ? String(pw.wp.name) + ' — ' : '') + pw.label) + '</name>\n'
+          + '        <description>' + _xmlEsc(pw.label) + '</description>\n'
+          + '        <Point>\n          <coordinates>'
+          + pw.wp.lon.toFixed(6) + ',' + pw.wp.lat.toFixed(6) + '</coordinates>\n'
+          + '        </Point>\n      </Placemark>\n';
+      }
+      out += '    </Folder>\n';
+    }
+    // Route directions: a human-readable report under the Document, so the
+    // LineString stays the only GEOMETRY an importer can mistake for the route.
+    var steps = _routeSteps(f.route);
+    if (steps.length) {
+      var report = '';
+      for (var st = 0; st < steps.length; st++) {
+        report += (st + 1) + '. ' + steps[st].instruction
+          + (steps[st].distance != null ? ' (' + _fmtDist(steps[st].distance / 1000) + ')' : '') + '\n';
+      }
+      out = out.replace('  <Document>\n', '  <Document>\n    <description>'
+        + _xmlEsc(_t('panel.map.routeDetails', 'Route details') + '\n' + report) + '</description>\n');
+    }
+    out += '  </Document>\n</kml>';
     return out;
   }
 

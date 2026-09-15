@@ -52,6 +52,7 @@ const surface = win.mapLeaflet;
 checkSurface(win, {
   mapPreviewHtml: 'function', bootMapPreview: 'function', expandMapPreview: 'function',
   collapseMapPreview: 'function', renderMiniRouteMap: 'function', destroyMiniRouteMap: 'function',
+  locationPinIcon: 'function', makeLocationMarker: 'function',
 }, 'preview.mjs');
 check(surface.MAP_PREVIEW_HOST_ID === 'map-inline-container'
   && surface.MAP_PREVIEW_HOST_CLASS === 'mp-cond-map map-readonly',
@@ -88,5 +89,64 @@ check(surface.renderMiniRouteMap({ host: null }) === false,
   'renderMiniRouteMap declines without a host element');
 check(surface.destroyMiniRouteMap(null) === undefined,
   'destroyMiniRouteMap tolerates a missing host');
+
+// ── Canonical LOCATION pin (one place, no route) ─────────────────────
+//
+// The single-location previews (picker · place details · Set Location · the
+// condensed Map card) must never read as a route view. The pin is what carries
+// that: a waypoint CHIP paints a NUMBER (or a point-type emoji), so the
+// location pin must hold no text at all — a digit anywhere inside this html
+// would make a location preview look like waypoint "3" (the dashboard report).
+// Style lives in MapPanel.css; the class name is the contract.
+check(surface.LOCATION_PIN_CLASS === 'mapview-loc-pin',
+  'LOCATION_PIN_CLASS is the styling contract MapPanel.css keys on');
+check(['mp-wp-map-marker', 'mapview-dest-marker', 'mapview-multi-pin', 'td-leaflet-start-icon']
+  .indexOf(surface.LOCATION_PIN_CLASS) === -1,
+  'the location pin class is distinct from every route marker class');
+
+// Minimal Leaflet mocks: only what the pin builders reach for, so a builder
+// that starts depending on something real fails here instead of passing.
+const Lm = {
+  divIcon: (opts) => ({ kind: 'divIcon', opts }),
+  marker: (latlng, opts) => ({
+    kind: 'marker', latlng, opts, handlers: {},
+    on(ev, fn) { this.handlers[ev] = fn; return this; },
+    bindTooltip(html, o) { this.tooltip = { html, opts: o }; return this; },
+    getElement() { return this.el || (this.el = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }); }
+  })
+};
+
+const icon = surface.locationPinIcon(Lm);
+check(icon && icon.opts.className.indexOf('mapview-loc-pin') === 0,
+  'locationPinIcon builds the canonical pin divIcon');
+{
+  const text = icon.opts.html.replace(/<[^>]*>/g, '').trim();
+  check(text === '',
+    'the pin html carries NO text — nothing inside it can read as a waypoint number (got ' + JSON.stringify(text) + ')');
+}
+check(icon.opts.iconAnchor[1] === icon.opts.iconSize[1] - 1,
+  'the pin anchors its TAIL TIP on the coordinate rather than its centre');
+
+const marker = surface.makeLocationMarker(Lm, 40.4, -3.7, { label: 'Madrid' });
+check(!!marker, 'makeLocationMarker builds the marker');
+check(marker.opts.icon.opts.className.indexOf('mapview-loc-pin--pulse') !== -1,
+  'the location pin pulses by default');
+check(surface.makeLocationMarker(Lm, 40.4, -3.7, { pulse: false }).opts.icon.opts.className.indexOf('--pulse') === -1,
+  'pulse:false drops the animation class (static hosts / reduced motion)');
+
+// The pin holds no text, so its accessible name has to live on the element —
+// without this a screen reader gets a nameless glyph.
+check(typeof marker.handlers.add === 'function', 'the labelled pin wires its element labelling on add');
+marker.handlers.add();
+const el = marker.getElement();
+check(el.attrs.role === 'img' && el.attrs['aria-label'] === 'Madrid',
+  'the text-free pin gets role=img + aria-label (a screen reader gets a name)');
+check(el.attrs.title === 'Madrid', 'the pin element also carries the hover title');
+check(!!marker.tooltip, 'a labelled marker binds a tooltip');
+check(surface.makeLocationMarker(Lm, 40.4, -3.7, {}).tooltip === undefined,
+  'an unlabelled marker binds no tooltip (nothing to show)');
+check(surface.locationPinIcon(null) === null
+  && surface.makeLocationMarker(null, 1, 2, { label: 'x' }) === null,
+  'both pin builders decline without Leaflet (degraded env, no crash)');
 
 report('map-leaflet/preview');

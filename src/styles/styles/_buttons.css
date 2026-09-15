@@ -165,6 +165,20 @@
     box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
   }
 
+  /* Destructive intent (delete / clear). The Map panel's footer had no
+     canonical option for this and hand-rolled a red gradient in an inline
+     style attribute — never do that; use this instead. */
+  .ul-cta--danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+  }
+  .ul-cta--danger:hover {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: rgba(239, 68, 68, 0.5);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.22);
+  }
+
   /* True ghost — text-only until hover. For a subtle-fill pill use a future .ul-cta--soft modifier. */
   .ul-cta--ghost {
     background: transparent;

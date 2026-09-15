@@ -1825,6 +1825,22 @@ async function runTests() {
       && /!document\.body\.contains\(mapInstance\.getContainer\(\)\)/.test(mapViewSrc)
       && /mapInstance = null;/.test(mapViewSrc),
       'ensureMap drops a stale mapInstance whose container is no longer in the document (blank-map prevention)');
+    // Stale-route guard (user report: "after loading a route in the map view,
+    // the my-location preview kept showing that route"). The inline map is a
+    // SINGLETON the shell never rebuilds and the route overlays belong to the
+    // map seams (_mpWpGroup / _mpRoute / _srPreviewGroup — clearRouteOverlays),
+    // not to the opener's own marker/route members, so clearMarkersAndRoute()
+    // alone leaves them painted. A single-pin open (the location / place-details
+    // previews, which never draw a route) would then inherit the last route.
+    // Every open must start from a clean map; consumers that DO draw re-draw in
+    // onReady, which runs after this teardown.
+    t.assert(/clearMarkersAndRoute\(\);\n[\s\S]{0,2400}?clearConsumerOverlays\(mapInstance\)/.test(mapViewSrc),
+      'the opener runs the shared open-time reset on EVERY open, not just its own markers (location previews never inherit a previous route, measurement, locate or draw-mode state)');
+    t.assert(/clearConsumerOverlays: clearConsumerOverlays/.test(leafletSrc)
+      && /clearRouteOverlays: clearRouteOverlays/.test(leafletSrc),
+      'both teardown entry points stay on the seam surface (open-time reset + redraw-time route reset)');
+    t.assert(/var ROUTE_OVERLAY_KEYS = layerKeysFor\('route'\)/.test(leafletSrc),
+      "the teardown keys are DERIVED from the ownership registry (overlay-ownership.mjs), never a second hand-written list");
     // The modal ✕ close button is a <button> — it must neutralize the
     // legacy unscoped `button { margin-top: 25px }` leak from _forms.css
     // (same fix as every other button in the app) or it drops 25px low
@@ -2335,11 +2351,19 @@ async function runTests() {
     t.assert(/var container = slotEl\.querySelector\('#map-inline-container'\);/.test(panelSrc),
       'the shared modal boots into the slot-scoped host, never a hidden sibling');
 
-    t.assert(html.indexOf('aria-label="Read-only map preview"') !== -1,
-      'the map preview keeps an accessible name without an i18n bridge');
+    // A preview of ONE PLACE names itself a LOCATION preview (user request):
+    // the pin drawn there is a location pin, never a route marker, so the
+    // read-only-map name made the card read as a route view. Both the i18n key
+    // and the no-bridge fallback must say so.
+    t.assert(html.indexOf('aria-label="Location preview"') !== -1,
+      'the place map keeps an accessible name without an i18n bridge');
+    t.assert(/placeDetails\.locationPreview/.test(panelSrc),
+      'the place map names itself a location preview through its own i18n key');
     const dict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    t.assert((dict.match(/'placeDetails\.mapPreview'/g) || []).length === 2,
-      'placeDetails.mapPreview is translated in both locales');
+    t.assert((dict.match(/'placeDetails\.locationPreview'/g) || []).length === 2,
+      'placeDetails.locationPreview is translated in both locales');
+    t.assert(!/'placeDetails\.mapPreview'/.test(dict),
+      'the retired placeDetails.mapPreview key is gone (nothing names a place a read-only MAP)');
   });
 
   // ─── Set Location map-plugin gate regression ────────────────────────

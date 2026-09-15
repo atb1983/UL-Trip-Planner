@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapPanel Sidebar v2.0 — Mockup</title>
+<style>
+  /* ── Design tokens ─────────────────────────────────────────── */
+  :root {
+    --bg-base:       #090a0f;
+    --bg-surface:    rgba(255,255,255,0.03);
+    --bg-raised:     rgba(255,255,255,0.05);
+    --bg-hover:      rgba(255,255,255,0.07);
+    --border:        rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.14);
+    --accent:        #06b6d4;
+    --accent-dim:    rgba(6,182,212,0.12);
+    --success:       #10b981;
+    --success-dim:   rgba(16,185,129,0.14);
+    --warning:       #f59e0b;
+    --warning-dim:   rgba(245,158,11,0.12);
+    --critical:      #ef4444;
+    --violet:        #a78bfa;
+    --text-1:        #f8fafc;
+    --text-2:        #94a3b8;
+    --text-3:        #64748b;
+    --radius:        8px;
+    --radius-sm:     6px;
+    --font-body:     system-ui, -apple-system, 'Inter', sans-serif;
+    --font-mono:     'SF Mono', 'Fira Code', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg-base);
+    color: var(--text-1);
+    font-family: var(--font-body);
+    font-size: 12px;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+
+  /* ── Layout shell ──────────────────────────────────────────── */
+  .mockup-frame {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    max-width: 1100px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+  }
+  .mockup-map {
+    flex: 1;
+    min-width: 0;
+    background:
+      radial-gradient(circle at 30% 40%, rgba(6,182,212,0.06) 0%, transparent 60%),
+      linear-gradient(135deg, #0b0c14 0%, #111524 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    min-height: 640px;
+  }
+  .mockup-map::after {
+    content: '🗺️  Map canvas (Leaflet / tiles)';
+    color: var(--text-3);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+  }
+
+  /* ── Sidebar shell ─────────────────────────────────────────── */
+  .mp-sidebar {
+    width: 340px;
+    min-width: 340px;
+    max-width: 340px;
+    flex: 0 0 340px;
+    background:
+      radial-gradient(520px 380px at -14% -10%, rgba(167,139,250,0.08) 0%, transparent 60%),
+      linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01)),
+      rgba(9,10,15,0.92);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    backdrop-filter: blur(16px);
+  }
+  .mp-sidebar-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mp-sidebar-footer {
+    flex-shrink: 0;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ── Search ────────────────────────────────────────────────── */
+  .mp-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 10px;
+    border-radius: var(--radius);
+    background: rgba(0,0,0,0.35);
+    border: 1px solid var(--border);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .mp-search-wrap:focus-within {
+    border-color: rgba(6,182,212,0.45);
+    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+  }
+  .mp-search-wrap input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-1);
+  }
+  .mp-search-wrap input::placeholder { color: var(--text-3); font-weight: 500; }
+  .mp-search-go {
+    width: 32px; height: 32px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--accent-dim);
+    color: var(--accent);
+    font: 800 11px/1 'Sora', sans-serif;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+  }
+  .mp-search-go:hover { background: rgba(6,182,212,0.22); }
+
+  /* ── Collapsible section chrome ────────────────────────────── */
+  .mp-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mp-section-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    user-select: none;
+    cursor: pointer;
+    padding: 5px 6px;
+    border-radius: var(--radius-sm);
+    transition: background 0.12s;
+  }
+  .mp-section-head:hover { background: var(--bg-hover); }
+  .mp-section-title {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-3);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+  .mp-section-count {
+    font: 700 9px/1 var(--font-mono);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 7px;
+    color: var(--text-2);
+  }
+  .mp-section-count.is-routing { color: var(--accent); border-color: rgba(6,182,212,0.25); background: var(--accent-dim); }
+  .mp-section-count.is-poi     { color: var(--violet); border-color: rgba(167,139,250,0.25); background: rgba(167,139,250,0.10); }
+  .mp-section-hint {
+    font-size: 8px;
+    color: var(--text-3);
+    font-weight: 600;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+  .mp-chevron {
+    font-size: 8px;
+    color: var(--text-3);
+    opacity: 0.5;
+    transition: transform 0.25s;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  .mp-section.collapsed .mp-chevron { transform: rotate(0deg); }
+  .mp-section:not(.collapsed) .mp-chevron { transform: rotate(180deg); }
+  .mp-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+    transition: max-height 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.2s ease;
+    max-height: 600px;
+    opacity: 1;
+  }
+  .mp-section.collapsed .mp-section-body { max-height: 0; opacity: 0; }
+
+  /* ── Route stops — roadmap visual ─────────────────────────── */
+  .mp-route-stops {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    padding-left: 22px;
+  }
+  /* Vertical spine — the "road" */
+  .mp-route-stops::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: linear-gradient(180deg, var(--success) 0%, var(--accent) 50%, #e67e22 100%);
+    border-radius: 2px;
+    opacity: 0.5;
+  }
+  .mp-stop {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .mp-stop:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    transform: translateX(1px);
+  }
+  /* Colour bar — acts as the road-edge + role indicator */
+  .mp-stop-bar {
+    width: 4px;
+    flex-shrink: 0;
+  }
+  .mp-stop.is-origin .mp-stop-bar { background: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
+  .mp-stop.is-dest   .mp-stop-bar { background: #e67e22; box-shadow: 0 0 8px rgba(230,126,34,0.35); }
+  .mp-stop.is-mid    .mp-stop-bar { background: var(--accent); }
+  .mp-stop-body {
+    flex: 1; min-width: 0;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mp-stop-name {
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mp-stop-meta {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-3);
+    font-family: var(--font-mono);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .mp-stop-leg   { color: var(--text-3); opacity: 0.8; }
+  .mp-stop-total { color: var(--accent); opacity: 0.9; }
+  /* Start / Destination badge — more prominent */
+  .mp-stop-role-badge {
+    font: 800 8px/1 var(--font-body);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    align-self: center;
+  }
+  .mp-stop.is-origin .mp-stop-role-badge {
+    color: var(--success);
+    background: var(--success-dim);
+    border: 1px solid rgba(16,185,129,0.30);
+  }
+  .mp-stop.is-dest .mp-stop-role-badge {
+    color: #e67e22;
+    background: rgba(230,126,34,0.12);
+    border: 1px solid rgba(230,126,34,0.30);
+  }
+  /* Icon bubble — start/dest get larger, glowing bubbles */
+  .mp-stop-icon {
+    width: 28px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    align-self: center;
+  }
+  .mp-stop.is-origin .mp-stop-icon { font-size: 20px; filter: drop-shadow(0 0 4px rgba(16,185,129,0.5)); }
+  .mp-stop.is-dest   .mp-stop-icon { font-size: 20px; filter: drop-shadow(0 0 4px rgba(230,126,34,0.5)); }
+  .mp-stop-actions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+    align-self: center;
+    padding-right: 6px;
+  }
+  .mp-icon-btn {
+    width: 26px; height: 26px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    transition: all 0.12s;
+  }
+  .mp-icon-btn:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border); }
+  .mp-icon-btn.danger:hover { color: var(--critical); border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08); }
+
+  /* ── POI section ───────────────────────────────────────────── */
+  .mp-poi-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .mp-poi {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .mp-poi:hover {
+    background: var(--bg-hover);
+    border-color: var(--border);
+  }
+  .mp-poi-icon {
+    width: 26px; height: 26px;
+    border-radius: var(--radius-sm);
+    background: rgba(167,139,250,0.10);
+    border: 1px solid rgba(167,139,250,0.20);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .mp-poi-name {
+    flex: 1; min-width: 0;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mp-poi-label {
+    font-size: 8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-3);
+    opacity: 0.7;
+  }
+  .mp-poi-forecast {
+    font: 700 9px/1 var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(6,182,212,0.08);
+    border: 1px solid rgba(6,182,212,0.18);
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .mp-poi-forecast:hover { background: rgba(6,182,212,0.18); }
+
+  /* ── Route details (turn-by-turn) ─────────────────────────── */
+  .mp-route-details-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+    transition: max-height 0.3s, opacity 0.2s;
+    max-height: 400px;
+    opacity: 1;
+  }
+  .mp-section.collapsed .mp-route-details-body { max-height: 0; opacity: 0; }
+  .mp-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-left: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .mp-step:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--accent);
+  }
+  .mp-step-num {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font: 900 10px/1 'Sora', sans-serif;
+    flex-shrink: 0;
+  }
+  .mp-step-icon {
+    width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .mp-step-instr {
+    flex: 1; min-width: 0;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mp-step-dist {
+    font: 800 9px/1 var(--font-mono);
+    color: var(--text-3);
+    flex-shrink: 0;
+  }
+  .mp-step-forecast {
+    font: 700 8px/1 var(--font-body);
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: rgba(6,182,212,0.06);
+    border: 1px solid rgba(6,182,212,0.15);
+    color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    transition: all 0.12s;
+  }
+  .mp-step-forecast:hover { background: rgba(6,182,212,0.18); }
+
+  /* ── Footer CTA ────────────────────────────────────────────── */
+  .mp-cta-primary {
+    width: 100%;
+    height: 44px;
+    border-radius: var(--radius);
+    border: none;
+    background: linear-gradient(135deg, var(--accent), #0891b2);
+    color: #031019;
+    font: 800 12px/1 'Sora', sans-serif;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all 0.18s;
+    text-transform: uppercase;
+  }
+  .mp-cta-primary:hover {
+    box-shadow: 0 6px 22px rgba(6,182,212,0.35);
+    transform: translateY(-1px);
+  }
+  .mp-cta-primary:active { transform: translateY(0) scale(0.98); }
+
+  /* ── Divider helper ────────────────────────────────────────── */
+  .mp-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 2px 0;
+  }
+
+  /* ── Scrollbar ─────────────────────────────────────────────── */
+  .mp-sidebar-content::-webkit-scrollbar { width: 4px; }
+  .mp-sidebar-content::-webkit-scrollbar-track { background: transparent; }
+  .mp-sidebar-content::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+  .mp-poi-list::-webkit-scrollbar { width: 3px; }
+  .mp-poi-list::-webkit-scrollbar-track { background: transparent; }
+  .mp-poi-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Demo badge ────────────────────────────────────────────── */
+  .mp-demo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--warning-dim);
+    border: 1px solid rgba(245,158,11,0.25);
+    color: var(--warning);
+    font: 700 9px/1 var(--font-body);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  /* ── Tooltip / annotation ──────────────────────────────────── */
+  .mp-annotation {
+    font-size: 9px;
+    color: var(--text-3);
+    font-style: italic;
+    padding: 4px 8px;
+    border-left: 2px solid var(--border);
+    margin: 4px 0;
+    line-height: 1.4;
+  }
+
+  /* ── Add-stop / Add-POI buttons ───────────────────────────── */
+  .mp-add-btn {
+    width: 100%;
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--border-strong);
+    background: transparent;
+    color: var(--text-3);
+    font: 700 10px/1 var(--font-body);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    padding: 7px 0;
+  }
+  .mp-add-btn:hover { border-color: rgba(6,182,212,0.4); color: var(--accent); }
+  .mp-add-btn.poi-add:hover { border-color: rgba(167,139,250,0.4); color: var(--violet); }
+
+  /* ── Calculate Route dialog ────────────────────────────────── */
+  .mp-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 6000;
+    background: rgba(4,5,8,0.85);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .mp-dialog-backdrop[hidden] { display: none !important; }
+  .mp-dialog {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(15,18,28,0.98);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .mp-dialog-title {
+    font: 800 14px/1.2 'Sora', sans-serif;
+    color: var(--text-1);
+    letter-spacing: 0.3px;
+  }
+  .mp-dialog-sub {
+    font-size: 11px;
+    color: var(--text-2);
+    line-height: 1.5;
+  }
+  .mp-calc-modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .mp-calc-mode {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+    font-family: inherit;
+  }
+  .mp-calc-mode:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
+  .mp-calc-mode[aria-checked="true"] {
+    background: var(--accent-dim);
+    border-color: rgba(6,182,212,0.45);
+    color: var(--text-1);
+    box-shadow: 0 0 0 2px rgba(6,182,212,0.12);
+  }
+  .mp-calc-mode-ico {
+    font-size: 18px;
+    flex-shrink: 0;
+    width: 24px;
+    text-align: center;
+  }
+  .mp-calc-mode-label {
+    font: 700 12px/1 var(--font-body);
+    display: block;
+  }
+  .mp-calc-mode-hint {
+    font: 600 9px/1 var(--font-body);
+    color: var(--text-3);
+    display: block;
+    margin-top: 2px;
+  }
+  .mp-dialog-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+  .mp-dialog-cancel {
+    height: 38px;
+    padding: 0 18px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text-2);
+    font: 700 11px/1 var(--font-body);
+    cursor: pointer;
+    transition: all 0.12s;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .mp-dialog-cancel:hover { background: var(--bg-hover); color: var(--text-1); }
+  .mp-dialog-confirm {
+    height: 38px;
+    padding: 0 22px;
+    border-radius: var(--radius);
+    border: none;
+    background: linear-gradient(135deg, var(--accent), #0891b2);
+    color: #031019;
+    font: 800 11px/1 'Sora', sans-serif;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .mp-dialog-confirm:hover {
+    box-shadow: 0 4px 18px rgba(6,182,212,0.3);
+    transform: translateY(-1px);
+  }
+
+  /* ── Add-stop / Add-POI buttons ───────────────────────────── */
+  .mp-add-btn {
+    width: 100%;
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--border-strong);
+    background: transparent;
+    color: var(--text-3);
+    font: 700 10px/1 var(--font-body);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    padding: 7px 0;
+  }
+  .mp-add-btn:hover { border-color: rgba(6,182,212,0.4); color: var(--accent); }
+  .mp-add-btn.poi-add:hover { border-color: rgba(167,139,250,0.4); color: var(--violet); }
+</style>
+</head>
+<body>
+
+<div class="mockup-frame">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       MAP CANVAS (placeholder)
+       ═══════════════════════════════════════════════════════════ -->
+  <div class="mockup-map"></div>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       SIDEBAR v2.0
+       ═══════════════════════════════════════════════════════════ -->
+  <aside class="mp-sidebar" role="complementary" aria-label="Map sidebar">
+
+    <div class="mp-sidebar-content">
+
+      <!-- Search -->
+      <div class="mp-search-wrap">
+        <span style="font-size:14px;opacity:0.4;">🔍</span>
+        <input type="text" placeholder="Search location or coordinates…" aria-label="Search">
+        <button class="mp-search-go" aria-label="Search">GO</button>
+      </div>
+
+      <!-- ═══ Route stops (collapsible) ══════════════════════════ -->
+      <div class="mp-section" id="sec-route-stops">
+        <div class="mp-section-head" onclick="toggleSection('sec-route-stops')" role="button" tabindex="0" aria-expanded="true">
+          <span class="mp-section-title">
+            <span>📍 Route</span>
+            <span class="mp-section-count is-routing">4 stops</span>
+          </span>
+          <span class="mp-section-hint">tap to reorder</span>
+          <span class="mp-chevron" aria-hidden="true">▼</span>
+        </div>
+        <div class="mp-section-body">
+          <div class="mp-route-stops">
+
+            <!-- Origin — larger icon, glowing, prominent label -->
+            <div class="mp-stop is-origin" role="button" tabindex="0" title="Click to center · Double-click to rename">
+              <div class="mp-stop-bar"></div>
+              <div class="mp-stop-icon">⛳</div>
+              <div class="mp-stop-body">
+                <div class="mp-stop-name">Trailhead Parking</div>
+                <div class="mp-stop-meta">
+                  <span class="mp-stop-total">Start · 0.0 km</span>
+                </div>
+              </div>
+              <span class="mp-stop-role-badge">Start</span>
+              <div class="mp-stop-actions">
+                <button class="mp-icon-btn" title="OpenWeather forecast for 40.12345, -3.12345" aria-label="Weather forecast" onclick="openWeather(40.12345, -3.12345)">🌤️</button>
+                <button class="mp-icon-btn" title="Edit">✏️</button>
+              </div>
+            </div>
+
+            <!-- Mid stop 1 -->
+            <div class="mp-stop is-mid" role="button" tabindex="0">
+              <div class="mp-stop-bar"></div>
+              <div class="mp-stop-icon">📍</div>
+              <div class="mp-stop-body">
+                <div class="mp-stop-name">Saddle Junction</div>
+                <div class="mp-stop-meta">
+                  <span class="mp-stop-leg">→ 4.2 km</span>
+                  <span class="mp-stop-total">4.2 km total</span>
+                </div>
+              </div>
+              <div class="mp-stop-actions">
+                <button class="mp-icon-btn" title="OpenWeather forecast for 40.14567, -3.11234" aria-label="Weather forecast" onclick="openWeather(40.14567, -3.11234)">🌤️</button>
+                <button class="mp-icon-btn" title="Edit">✏️</button>
+                <button class="mp-icon-btn danger" title="Delete">🗑</button>
+              </div>
+            </div>
+
+            <!-- Mid stop 2 -->
+            <div class="mp-stop is-mid" role="button" tabindex="0">
+              <div class="mp-stop-bar"></div>
+              <div class="mp-stop-icon">📍</div>
+              <div class="mp-stop-body">
+                <div class="mp-stop-name">Ridge Camp</div>
+                <div class="mp-stop-meta">
+                  <span class="mp-stop-leg">→ 6.8 km</span>
+                  <span class="mp-stop-total">11.0 km total</span>
+                </div>
+              </div>
+              <div class="mp-stop-actions">
+                <button class="mp-icon-btn" title="OpenWeather forecast for 40.17890, -3.09876" aria-label="Weather forecast" onclick="openWeather(40.17890, -3.09876)">🌤️</button>
+                <button class="mp-icon-btn" title="Edit">✏️</button>
+                <button class="mp-icon-btn danger" title="Delete">🗑</button>
+              </div>
+            </div>
+
+            <!-- Destination — larger icon, glowing, prominent label -->
+            <div class="mp-stop is-dest" role="button" tabindex="0">
+              <div class="mp-stop-bar"></div>
+              <div class="mp-stop-icon">🏁</div>
+              <div class="mp-stop-body">
+                <div class="mp-stop-name">Summit Shelter</div>
+                <div class="mp-stop-meta">
+                  <span class="mp-stop-leg">→ 3.1 km</span>
+                  <span class="mp-stop-total">14.1 km total</span>
+                </div>
+              </div>
+              <span class="mp-stop-role-badge">Destination</span>
+              <div class="mp-stop-actions">
+                <button class="mp-icon-btn" title="OpenWeather forecast for 40.21098, -3.07654" aria-label="Weather forecast" onclick="openWeather(40.21098, -3.07654)">🌤️</button>
+                <button class="mp-icon-btn" title="Edit">✏️</button>
+                <button class="mp-icon-btn danger" title="Delete">🗑</button>
+              </div>
+            </div>
+
+          </div>
+
+          <button class="mp-add-btn" onclick="this.textContent='＋ Add route stop'" onmouseover="this.style.borderColor='rgba(6,182,212,0.4)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border-strong)';this.style.color='var(--text-3)'">
+            ＋ Add route stop
+          </button>
+        </div>
+      </div>
+
+      <div class="mp-divider"></div>
+
+      <!-- ═══ POIs (collapsible) ═════════════════════════════════ -->
+      <div class="mp-section" id="sec-pois">
+        <div class="mp-section-head" onclick="toggleSection('sec-pois')" role="button" tabindex="0" aria-expanded="true">
+          <span class="mp-section-title">
+            <span>🏕️ Points of interest</span>
+            <span class="mp-section-count is-poi">5</span>
+          </span>
+          <button class="mp-toggle-pois on" aria-pressed="true" onclick="event.stopPropagation(); togglePois(this)">Show</button>
+          <span class="mp-chevron" aria-hidden="true">▼</span>
+        </div>
+        <div class="mp-section-body">
+          <div class="mp-poi-list">
+
+            <div class="mp-poi" role="button" tabindex="0">
+              <div class="mp-poi-icon">💧</div>
+              <div class="mp-poi-name">Spring at Saddle</div>
+              <span class="mp-poi-label">water</span>
+              <button class="mp-poi-forecast" title="OpenWeather for 40.14500, -3.11500" onclick="openWeather(40.14500, -3.11500)">🌤️</button>
+            </div>
+
+            <div class="mp-poi" role="button" tabindex="0">
+              <div class="mp-poi-icon">⛺</div>
+              <div class="mp-poi-name">Ridge Camp Site</div>
+              <span class="mp-poi-label">camp</span>
+              <button class="mp-poi-forecast" title="OpenWeather for 40.17500, -3.09500" onclick="openWeather(40.17500, -3.09500)">🌤️</button>
+            </div>
+
+            <div class="mp-poi" role="button" tabindex="0">
+              <div class="mp-poi-icon">🍽️</div>
+              <div class="mp-poi-name">Snack Point</div>
+              <span class="mp-poi-label">food</span>
+              <button class="mp-poi-forecast" title="OpenWeather for 40.19000, -3.08500" onclick="openWeather(40.19000, -3.08500)">🌤️</button>
+            </div>
+
+            <div class="mp-poi" role="button" tabindex="0">
+              <div class="mp-poi-icon">🏔️</div>
+              <div class="mp-poi-name">North Viewpoint</div>
+              <span class="mp-poi-label">viewpoint</span>
+              <button class="mp-poi-forecast" title="OpenWeather for 40.20500, -3.08000" onclick="openWeather(40.20500, -3.08000)">🌤️</button>
+            </div>
+
+            <div class="mp-poi" role="button" tabindex="0">
+              <div class="mp-poi-icon">⚠️</div>
+              <div class="mp-poi-name">Rockfall Zone</div>
+              <span class="mp-poi-label">hazard</span>
+              <button class="mp-poi-forecast" title="OpenWeather for 40.20000, -3.09000" onclick="openWeather(40.20000, -3.09000)">🌤️</button>
+            </div>
+
+          </div>
+
+          <button class="mp-add-btn poi-add" onmouseover="this.style.borderColor='rgba(167,139,250,0.4)';this.style.color='var(--violet)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-3)'">
+            ＋ Add POI
+          </button>
+        </div>
+      </div>
+
+      <div class="mp-divider"></div>
+
+      <!-- ═══ Route details (collapsible) ═════════════════════════ -->
+      <div class="mp-section" id="sec-route-details">
+        <div class="mp-section-head" onclick="toggleSection('sec-route-details')" role="button" tabindex="0" aria-expanded="true">
+          <span class="mp-section-title">
+            <span>📋 Route details</span>
+          </span>
+          <span style="font-size:9px;color:var(--text-3);">🚶 Walk · 14.1 km</span>
+          <span class="mp-chevron" aria-hidden="true">▼</span>
+        </div>
+        <div class="mp-section-body">
+          <div class="mp-route-details-body">
+
+            <div class="mp-step" role="button" tabindex="0">
+              <span class="mp-step-num">①</span>
+              <span class="mp-step-icon">↰</span>
+              <span class="mp-step-instr">Turn left onto Trail 123</span>
+              <span class="mp-step-dist">200 m</span>
+              <button class="mp-step-forecast" title="OpenWeather for 40.13000, -3.12000" onclick="openWeather(40.13000, -3.12000)">🌤️</button>
+            </div>
+
+            <div class="mp-step" role="button" tabindex="0">
+              <span class="mp-step-num">②</span>
+              <span class="mp-step-icon">↑</span>
+              <span class="mp-step-instr">Continue straight on Trail 123</span>
+              <span class="mp-step-dist">1.4 km</span>
+              <button class="mp-step-forecast" title="OpenWeather for 40.14000, -3.11500" onclick="openWeather(40.14000, -3.11500)">🌤️</button>
+            </div>
+
+            <div class="mp-step" role="button" tabindex="0">
+              <span class="mp-step-num">③</span>
+              <span class="mp-step-icon">↱</span>
+              <span class="mp-step-instr">Turn right at the junction</span>
+              <span class="mp-step-dist">800 m</span>
+              <button class="mp-step-forecast" title="OpenWeather for 40.15500, -3.10500" onclick="openWeather(40.15500, -3.10500)">🌤️</button>
+            </div>
+
+            <div class="mp-step" role="button" tabindex="0">
+              <span class="mp-step-num">④</span>
+              <span class="mp-step-icon">↱</span>
+              <span class="mp-step-instr">Bear right onto Ridge Path</span>
+              <span class="mp-step-dist">2.1 km</span>
+              <button class="mp-step-forecast" title="OpenWeather for 40.17000, -3.09500" onclick="openWeather(40.17000, -3.09500)">🌤️</button>
+            </div>
+
+            <div class="mp-step" role="button" tabindex="0">
+              <span class="mp-step-num">⑤</span>
+              <span class="mp-step-icon">↑</span>
+              <span class="mp-step-instr">Continue to summit</span>
+              <span class="mp-step-dist">1.5 km</span>
+              <button class="mp-step-forecast" title="OpenWeather for 40.19500, -3.08000" onclick="openWeather(40.19500, -3.08000)">🌤️</button>
+            </div>
+
+            <div class="mp-step" role="button" tabindex="0">
+              <span class="mp-step-num">⑥</span>
+              <span class="mp-step-icon">🏁</span>
+              <span class="mp-step-instr">Arrive at Summit Shelter</span>
+              <span class="mp-step-dist">—</span>
+            </div>
+
+            <div style="padding:4px 8px;font-size:9px;color:var(--text-3);font-style:italic;">
+              + 18 more steps
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /.mp-sidebar-content -->
+
+    <!-- Footer actions -->
+    <div class="mp-sidebar-footer">
+
+      <!-- State A: route IS calculated → show clear + edit -->
+      <button class="mp-cta-primary" style="background: linear-gradient(135deg, var(--critical), #b91c1c);" onclick="clearRoute()">
+        🗑 Clear route
+      </button>
+      <button class="mp-btn-primary" style="background: var(--bg-surface); border-color: var(--border); color: var(--text-2);">
+        ✏️ Edit route stops
+      </button>
+
+      <!-- State B: no route yet → show Calculate Route as primary CTA -->
+      <!-- Hidden when route exists; shown by clearRoute() -->
+      <button class="mp-cta-primary" id="mp-calc-route-trigger" onclick="openCalcDialog()" hidden>
+        🧭 Calculate Route
+      </button>
+
+    </div>
+
+  </aside><!-- /.mp-sidebar -->
+
+</div><!-- /.mockup-frame -->
+
+<!-- ═══════════════════════════════════════════════════════════
+     CALCULATE ROUTE DIALOG
+     ═══════════════════════════════════════════════════════════ -->
+<div id="mp-calc-dialog" class="mp-dialog-backdrop" hidden>
+  <div class="mp-dialog" role="dialog" aria-modal="true" aria-labelledby="mp-calc-dialog-title">
+    <div class="mp-dialog-title" id="mp-calc-dialog-title">🧭 Calculate Route</div>
+    <div class="mp-dialog-sub">Choose how you want to travel. The route will be drawn on the map and turn-by-turn directions will appear below.</div>
+    <div class="mp-calc-modes" role="radiogroup" aria-label="Transport mode">
+      <button class="mp-calc-mode" role="radio" aria-checked="true" data-mode="walk">
+        <span class="mp-calc-mode-ico" aria-hidden="true">🚶</span>
+        <span class="mp-calc-mode-label">Walk</span>
+        <span class="mp-calc-mode-hint">Foot-hiking</span>
+      </button>
+      <button class="mp-calc-mode" role="radio" aria-checked="false" data-mode="cycle">
+        <span class="mp-calc-mode-ico" aria-hidden="true">🚴</span>
+        <span class="mp-calc-mode-label">Cycle</span>
+        <span class="mp-calc-mode-hint">Cycling-regular</span>
+      </button>
+      <button class="mp-calc-mode" role="radio" aria-checked="false" data-mode="car">
+        <span class="mp-calc-mode-ico" aria-hidden="true">🚗</span>
+        <span class="mp-calc-mode-label">Car</span>
+        <span class="mp-calc-mode-hint">Driving</span>
+      </button>
+      <button class="mp-calc-mode" role="radio" aria-checked="false" data-mode="bus">
+        <span class="mp-calc-mode-ico" aria-hidden="true">🚌</span>
+        <span class="mp-calc-mode-label">Bus</span>
+        <span class="mp-calc-mode-hint">Public transport</span>
+      </button>
+    </div>
+    <div class="mp-dialog-actions">
+      <button class="mp-dialog-cancel" onclick="closeCalcDialog()">Cancel</button>
+      <button class="mp-dialog-confirm" onclick="confirmCalc()">Calculate</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     ANNOTATIONS (rendered below the mockup for review)
+     ═══════════════════════════════════════════════════════════ -->
+<div style="max-width:1100px;margin:24px auto 0;padding:0 16px;color:var(--text-3);font-size:11px;line-height:1.7;">
+  <p style="color:var(--text-2);font-weight:700;font-size:12px;margin-bottom:8px;">📐 Design notes — MapPanel Sidebar v2.0 (updated)</p>
+  <ul style="padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+    <li><strong style="color:var(--accent);">Collapsible sections</strong> — Route stops, POIs, and Route Details each have a clickable header with a chevron on the right. Collapsed sections hide their body with a smooth max-height transition.</li>
+    <li><strong style="color:var(--accent);">Route stops as roadmap</strong> — the stops sit inside a left-padded container with a vertical gradient spine (green → cyan → amber) acting as the "road". Each stop has a thin colour bar on its left edge matching its role.</li>
+    <li><strong style="color:var(--success);">Start / Destination prominence</strong> — origin and destination rows have larger glowing icons (⛳ / 🏁), a role badge pill ("Start" / "Destination"), and a brighter left bar. They are visually unmistakable.</li>
+    <li><strong style="color:var(--text-2);">Conditional Calculate Route</strong> — when a route exists, the footer shows "Clear route" (red) + "Edit route stops". Clicking <strong>Clear route</strong> hides the route details section, resets the footer to a single "Calculate Route" button, and removes the transport-mode pill row. The Calculate Route button opens a transport-mode dialog (Walk / Cycle / Car / Bus) before routing.</li>
+    <li><strong style="color:var(--violet);">POI visibility toggle</strong> — the "Show" pill in the POI section header toggles POI markers on/off on the map. POIs are unlimited and excluded from routing.</li>
+    <li><strong style="color:var(--text-2);">Per-item forecast → OpenWeather</strong> — each route stop, POI, and turn step has a small 🌤️ button that opens <code>openweathermap.org/find?lat={lat}&lon={lon}</code> in a new tab. No weather data is fetched by the app.</li>
+    <li><strong style="color:var(--text-2);">Soft cap at 15 stops</strong> — the "Add route stop" button shows a nudge toast at 15 routing waypoints and disables at 20. POIs are uncapped.</li>
+  </ul>
+</div>
+
+<script>
+  function toggleSection(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var collapsed = el.classList.toggle('collapsed');
+    var head = el.querySelector('.mp-section-head');
+    if (head) head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+  function togglePois(btn) {
+    var on = btn.classList.toggle('on');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? 'Show' : 'Hide';
+  }
+  function openCalcDialog() {
+    var dlg = document.getElementById('mp-calc-dialog');
+    if (dlg) dlg.hidden = false;
+  }
+  function closeCalcDialog() {
+    var dlg = document.getElementById('mp-calc-dialog');
+    if (dlg) dlg.hidden = true;
+  }
+  function confirmCalc() {
+    var active = document.querySelector('.mp-calc-mode[aria-checked="true"]');
+    var mode = active ? active.getAttribute('data-mode') : 'walk';
+    var label = active ? active.querySelector('.mp-calc-mode-label') : null;
+    closeCalcDialog();
+    alert('Route calculation triggered for: ' + (label ? label.textContent : mode));
+  }
+  function clearRoute() {
+    var footer = document.querySelector('.mp-sidebar-footer');
+    if (!footer) return;
+    footer.innerHTML = '' +
+      '<button class="mp-cta-primary" id="mp-calc-route-trigger" onclick="openCalcDialog()">' +
+        '🧭 Calculate Route' +
+      '</button>';
+    var details = document.getElementById('sec-route-details');
+    if (details) details.classList.add('collapsed');
+    var stepsBody = details ? details.querySelector('.mp-route-details-body') : null;
+    if (stepsBody) stepsBody.innerHTML = '';
+  }
+  function openWeather(lat, lon) {
+    if (typeof lat === 'number' && typeof lon === 'number') {
+      window.open('https://openweathermap.org/find?lat=' + lat + '&lon=' + lon, '_blank');
+    }
+  }
+  (function initCalcModes() {
+    var modes = document.querySelectorAll('.mp-calc-mode');
+    for (var i = 0; i < modes.length; i++) {
+      modes[i].addEventListener('click', function () {
+        for (var j = 0; j < modes.length; j++) modes[j].setAttribute('aria-checked', 'false');
+        this.setAttribute('aria-checked', 'true');
+      });
+    }
+  })();
+</script>
+
+</body>
+</html>

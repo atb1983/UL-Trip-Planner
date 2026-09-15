@@ -782,6 +782,12 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
   if (stopsHint) stopsHint.hidden = false;
   var applied = canvasEl.querySelector('#td-route-applied');
   if (applied) applied.hidden = true;
+  // The chip's offline-map controller was built for the route being dropped:
+  // reset it so the next route starts from a fresh coverage read instead of
+  // inheriting a stale "Cached" badge.
+  if (typeof globalThis._tdResetRouteCacheAction === 'function') {
+    try { globalThis._tdResetRouteCacheAction(); } catch (_) { /* best-effort */ }
+  }
   var details = canvasEl.querySelector('#td-canvas-route-details');
   if (details) details.hidden = true;
   var routeSvg = canvasEl.querySelector('#td-canvas-map-route');
@@ -895,13 +901,46 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     // elevation at all, instead of a fabricated '0 m'.
     var hasAscent = (typeof route.ascent === 'number' && isFinite(route.ascent));
     var ascentTxt = hasAscent
-      ? ((typeof tdFormatRouteElev === 'function') ? tdFormatRouteElev(route.ascent) : (route.ascent + ' m'))
+      ? '+ ' + ((typeof tdFormatRouteElev === 'function') ? tdFormatRouteElev(route.ascent) : (route.ascent + ' m'))
       : '';
     var ascentEl = chip.querySelector('#td-route-detail-ascent');
     if (ascentEl) {
       ascentEl.textContent = ascentTxt;
       ascentEl.hidden = !hasAscent || route.ascent <= 0;
     }
+    // No calculated line yet (user request): a hand-drawn start → end chain
+    // has no routed geometry, so its distance / time / elevation are
+    // straight-line ESTIMATES. The chip says so with a '≈' marker instead of
+    // letting those numbers read as measured. The rule is the shared
+    // RouteUiHelpers one (declared provenance beats geometry inference), so
+    // the Saved Routes panel and this chip can never disagree.
+    var estEl = chip.querySelector('[data-bind="td-route-detail-est"]');
+    if (estEl) {
+      var _estRU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+      var isEstimated = false;
+      try {
+        isEstimated = !!(_estRU && typeof _estRU.routeStatsAreEstimated === 'function'
+          && _estRU.routeStatsAreEstimated(route));
+      } catch (_) { isEstimated = false; }
+      estEl.textContent = isEstimated ? '\u2248' : '';
+      estEl.hidden = !isEstimated;
+      if (isEstimated) {
+        estEl.setAttribute('title', tdResolveBadgeText('designer.route.estimated',
+          'Estimated \u2014 no calculated route yet'));
+      } else {
+        estEl.removeAttribute('title');
+      }
+    }
+  }
+  // Offline-map control for THIS route (user request): the shared
+  // OfflineMapAction controller paints the button + its cost line and flips
+  // it to "\ud83d\udcbe Cached (partial)" from the REAL tile cache. refresh() is
+  // the only entry point that can unhide it — the markup ships [hidden] —
+  // so it must run on every route (re)apply, not just on click, or the
+  // control never appears.
+  var _cacheAction = _tdRouteCacheAction(canvasEl);
+  if (_cacheAction && typeof _cacheAction.refresh === 'function') {
+    try { _cacheAction.refresh(true); } catch (_) { /* best-effort */ }
   }
   // (2) Map card saved-route mode — delegated to the shared module so
   // the route-details strip is the same surface in both hosts.
@@ -996,12 +1035,85 @@ function tdOpenCanvasMapReadOnly(canvasEl) {
   } catch (_) { return false; }
 }
 
+/** Offline-map cache action for the route-applied chip in the Where section.
+ *  Mirrors the TripMapPreviewCard pattern: creates an OfflineMapAction
+ *  controller over the shared mapLeaflet tile-cache seam. */
+var _tdRouteCacheActionState = null;
+function _tdRouteCacheAction(canvasEl) {
+  if (_tdRouteCacheActionState) return _tdRouteCacheActionState;
+  var btn = canvasEl.querySelector('[data-bind="td-route-cache"]');
+  if (!btn) return null;
+  var OMA = (typeof window !== 'undefined' && window.OfflineMapAction) || null;
+  if (!OMA || typeof OMA.create !== 'function') { btn.hidden = true; return null; }
+  _tdRouteCacheActionState = OMA.create({
+    button: btn,
+    label: canvasEl.querySelector('[data-bind="td-route-cache-label"]'),
+    hint: canvasEl.querySelector('[data-bind="td-route-cache-hint"]'),
+    getTarget: function () {
+      var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+      var route = (state && state.routeFeature) ? state : null;
+      if (!route) return null;
+      var wps = [];
+      if (route.waypoints && route.waypoints.length) {
+        for (var i = 0; i < route.waypoints.length; i++) {
+          var wp = route.waypoints[i];
+          if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+            wps.push({ lat: wp.lat, lon: wp.lon });
+          }
+        }
+      }
+      if (wps.length < 2) return null;
+      return {
+        waypoints: wps,
+        routeFeature: route.routeFeature || null,
+        feature: route.feature || null
+      };
+    },
+    t: (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText : function (k, def) { return def; },
+    toast: function (msg, level) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(msg, level || 'info');
+        }
+      } catch (_) { /* toast is best-effort */ }
+    }
+  });
+  return _tdRouteCacheActionState;
+}
+
+/** Reset the route-cache action so a new route gets a fresh controller. */
+globalThis._tdResetRouteCacheAction = function _tdResetRouteCacheAction() {
+  _tdRouteCacheActionState = null;
+};
+
 globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
   if (!canvasEl) return;
   var openBtn = canvasEl.querySelector('#td-route-open');
   if (openBtn) {
     openBtn.addEventListener('click', function () {
       tdOpenRoutePicker(canvasEl);
+    });
+  }
+  // WHERE route actions (Calculate / Save to Routes). Wired once per node:
+  // the buttons live in the section template, so they outlive every refresh
+  // that only toggles `hidden`.
+  var calcActionBtn = canvasEl.querySelector('#td-route-calc');
+  if (calcActionBtn && !calcActionBtn._tdWired) {
+    calcActionBtn._tdWired = true;
+    calcActionBtn.addEventListener('click', function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      tdCalculateRoute(canvasEl, calcActionBtn);
+    });
+  }
+  var saveActionBtn = canvasEl.querySelector('#td-route-save');
+  if (saveActionBtn && !saveActionBtn._tdWired) {
+    saveActionBtn._tdWired = true;
+    saveActionBtn.addEventListener('click', function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      // The route to keep is the one this section is showing (the inline
+      // calculation). A library route has nothing to promote — that is what
+      // makes this button hide once the route has an id.
+      if (canvasEl._tdRoute) tdSaveCalculatedRoute(canvasEl, canvasEl._tdRoute);
     });
   }
   // Trip Map Preview open-in-full-map: the whole preview map is tappable AND
@@ -1055,6 +1167,19 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
     clearBtn.addEventListener('click', function (e) {
       e.stopPropagation();
       tdClearRoute(canvasEl);
+    });
+  }
+  // Offline-map cache button in the route-applied chip — mirrors the
+  // TripMapPreviewCard pattern: creates an OfflineMapAction controller
+  // over the shared mapLeaflet tile-cache seam.
+  var tdRouteCacheBtn = canvasEl.querySelector('[data-bind="td-route-cache"]');
+  if (tdRouteCacheBtn && !tdRouteCacheBtn._tdWired) {
+    tdRouteCacheBtn._tdWired = true;
+    tdRouteCacheBtn.addEventListener('click', function (e) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      var action = _tdRouteCacheAction(canvasEl);
+      if (action) action.toggle();
     });
   }
   var backBtn = canvasEl.querySelector('#td-route-picker-back');
@@ -1120,18 +1245,29 @@ globalThis.tdRefreshCanvasMapPreview = function tdRefreshCanvasMapPreview(canvas
   if (typeof window === 'undefined' || !window.TripMapPreviewCard) return;
   try {
     window.TripMapPreviewCard.refresh(canvasEl, state, canvasEl._tdRoute || null, {
-      // Manual trip → real route (user request): the card owns the routing
-      // (shared MapRouter seam), these handlers own the designer-side apply.
-      getState: function () { return (typeof tdGetState === 'function') ? tdGetState() : state; },
-      getRoute: function () { return canvasEl._tdRoute || null; },
-      onCalculated: function (route) { tdApplyCalculatedRoute(canvasEl, route); },
-      onSave: function (route) { tdSaveCalculatedRoute(canvasEl, route); },
+      // Calculate + Save are NOT handed to the card here (user request): they
+      // moved into the WHERE section, next to the chain that feeds them. The
+      // card only renders an action it has a host for, so omitting these two
+      // is what removes its duplicates — leaving exactly one Calculate and one
+      // Save on screen, with the visibility rule still owned by the card's
+      // actionState().
       // The card's visible ⛶ button: the same drill-in as the surface tap, so
       // the affordance and the implicit gesture can never diverge.
       onExpand: function () { tdOpenCanvasMapReadOnly(canvasEl); }
     });
   } catch (_) { /* best-effort — never break the form refresh */ }
+  // The WHERE section's own route actions mirror this card's, so they refresh
+  // from the same call — after the card has re-read the applied route, which is
+  // the input both surfaces decide from. The section's mode rides along: apply
+  // and clear are the two transitions the pills-only path cannot see.
+  if (typeof tdRefreshRouteActions === 'function') tdRefreshRouteActions(canvasEl, state);
+  if (typeof tdRefreshRouteBarMode === 'function') tdRefreshRouteBarMode(canvasEl, state);
 };
+
+// The WHERE section's route lifecycle — tdRefreshRouteActions (the mirrored
+// Calculate / Save visibility), tdRefreshRouteBarMode (the two-way mode
+// exclusion) and tdCalculateRoute (the action) — lives in ./route-actions.mjs,
+// not here: this file was already the designer's longest module.
 
 // Manual trip → a real route (user request). The shared card routes the trip's
 // own chain through MapRouter (the same seam MapView/MapPanel use) and hands
@@ -1199,6 +1335,10 @@ globalThis.tdSaveCalculatedRoute = function tdSaveCalculatedRoute(canvasEl, rout
   var saved = null;
   try {
     saved = window.SavedRoutesPanel.saveRoute({
+      // The Calculate path produced this line, so its distance/elevation are
+      // real — declared so the library never shows the "estimates" note on a
+      // route the user actually routed (js/route-ui-helpers.mjs).
+      statsSource: 'calculated',
       name: route.name,
       activity: route.activity,
       customActivityName: route.customActivityName || null,
@@ -1221,6 +1361,15 @@ globalThis.tdSaveCalculatedRoute = function tdSaveCalculatedRoute(canvasEl, rout
     state.routeId = saved.id;
     state.route = null;
     state.routeName = saved.name;
+  }
+  // The promotion is silent state-wise (the trip's route slot just changed
+  // owner), so confirm it — and name the entry, since the trip may have been
+  // named after the route it was built from.
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    var savedMsg = (typeof window.globalT === 'function')
+      ? (window.globalT('designer.canvas.map.routeSaved') || 'Saved to Routes')
+      : 'Saved to Routes';
+    window.globalShowToast(saved.name ? savedMsg + ' · ' + saved.name : savedMsg, 'success');
   }
   if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);

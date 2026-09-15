@@ -55,6 +55,38 @@ var STATIC_PATH_PREFIXES = [
 
 var STATIC_EXT_RE = /\.(?:css|mjs|js|svg|png|woff2?|ttf|otf|json)$/i;
 
+/**
+ * Dev-server paths that must NEVER be classified as cacheable static assets.
+ *
+ * `STATIC_EXT_RE` matches `.mjs`, so a Vite dev-server module
+ * (`/src/utils/Config.mjs`) used to classify as 'static' — the worker then
+ * intercepts the dev module graph and `cache.put`s it, which yields a stale
+ * module graph + broken HMR, and surfaces in the browser as "A ServiceWorker
+ * intercepted the request and encountered an unexpected error" for whichever
+ * /src/ module the worker's respondWith failed on. The dev server owns those
+ * responses (they are transformed per-request, may carry HMR query params, and
+ * change on every edit), so the worker stays out of them entirely. Production
+ * never serves these prefixes, so the bypass costs nothing there.
+ */
+var DEV_SERVER_PATH_PREFIXES = [
+  '/src/', '/@vite/', '/@id/', '/@fs/', '/node_modules/.vite/', '/node_modules/'
+];
+
+/** True when the URL is a Vite/bundler dev-server path (never cacheable). */
+function isDevServerUrl(urlStr) {
+  if (!urlStr) return false;
+  var u;
+  try {
+    u = new URL(urlStr);
+  } catch (_) {
+    return false;
+  }
+  for (var i = 0; i < DEV_SERVER_PATH_PREFIXES.length; i++) {
+    if (u.pathname.indexOf(DEV_SERVER_PATH_PREFIXES[i]) === 0) return true;
+  }
+  return false;
+}
+
 function _originOf(urlStr) {
   try {
     return new URL(urlStr).origin;
@@ -143,6 +175,9 @@ function strategyFor(mode, urlStr, destination, baseOrigin) {
   // Tiles are cache-first regardless of origin (public content-addressable).
   if (isTileUrl(urlStr)) return 'tiles';
   if (!isSameOrigin(urlStr, baseOrigin)) return 'network-only';
+  // Dev-server traffic is never intercepted (see DEV_SERVER_PATH_PREFIXES):
+  // caching a transformed dev module strands the module graph and breaks HMR.
+  if (isDevServerUrl(urlStr)) return 'network-only';
   if (mode === 'navigate' || destination === 'document') return 'shell';
   if (isStaticAssetUrl(urlStr)) return 'static';
   return 'network-only';
@@ -157,6 +192,7 @@ var OfflineCache = {
   isStaticAssetUrl: isStaticAssetUrl,
   isSameOrigin: isSameOrigin,
   isImageContentType: isImageContentType,
+  isDevServerUrl: isDevServerUrl,
   strategyFor: strategyFor
 };
 
@@ -173,5 +209,6 @@ export {
   isStaticAssetUrl,
   isSameOrigin,
   isImageContentType,
+  isDevServerUrl,
   strategyFor
 };
