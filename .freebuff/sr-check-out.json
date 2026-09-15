@@ -1,0 +1,225 @@
+wrote .freebuff/sr-detail-check.html
+[
+ {
+  "width": 300,
+  "m": {
+   "wrap": {
+    "x": 16,
+    "w": 300,
+    "h": 1100
+   },
+   "body": {
+    "x": 16,
+    "w": 300,
+    "h": 477
+   },
+   "bodyPad": "16px 20px",
+   "stats": {
+    "x": 36,
+    "w": 260,
+    "h": 53
+   },
+   "statCells": [
+    {
+     "w": 54.9,
+     "val": "25,0 km"
+    },
+    {
+     "w": 54.9,
+     "val": "7h 22m"
+    },
+    {
+     "w": 54.9,
+     "val": "+656m"
+    },
+    {
+     "w": 54.9,
+     "val": "597m"
+    }
+   ],
+   "statCellsOverflow": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": {
+    "x": 279.5,
+    "w": 16.5,
+    "h": 12
+   },
+   "elevWrap": {
+    "x": 36,
+    "w": 260,
+    "h": 46
+   },
+   "elevBtn": {
+    "x": 37,
+    "w": 258,
+    "h": 44
+   },
+   "chart": {
+    "x": 0,
+    "w": 0,
+    "h": 0
+   },
+   "elevBtnWidth": "258px",
+   "elevBtnJustify": "space-between",
+   "elevBtnPad": "10px 14px",
+   "elevBtnOverflow": 0,
+   "elevContentSum": 210.1,
+   "chevRight": 14,
+   "minmaxRight": 31.5,
+   "docOverflowX": 0,
+   "panelScrollH": null
+  }
+ },
+ {
+  "width": 380,
+  "m": {
+   "wrap": {
+    "x": 16,
+    "w": 380,
+    "h": 1100
+   },
+   "body": {
+    "x": 16,
+    "w": 380,
+    "h": 441
+   },
+   "bodyPad": "16px 20px",
+   "stats": {
+    "x": 36,
+    "w": 340,
+    "h": 53
+   },
+   "statCells": [
+    {
+     "w": 74.9,
+     "val": "25,0 km"
+    },
+    {
+     "w": 74.9,
+     "val": "7h 22m"
+    },
+    {
+     "w": 74.9,
+     "val": "+656m"
+    },
+    {
+     "w": 74.9,
+     "val": "597m"
+    }
+   ],
+   "statCellsOverflow": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": {
+    "x": 359.5,
+    "w": 16.5,
+    "h": 12
+   },
+   "elevWrap": {
+    "x": 36,
+    "w": 340,
+    "h": 46
+   },
+   "elevBtn": {
+    "x": 37,
+    "w": 338,
+    "h": 44
+   },
+   "chart": {
+    "x": 0,
+    "w": 0,
+    "h": 0
+   },
+   "elevBtnWidth": "338px",
+   "elevBtnJustify": "space-between",
+   "elevBtnPad": "10px 14px",
+   "elevBtnOverflow": 0,
+   "elevContentSum": 290.1,
+   "chevRight": 14,
+   "minmaxRight": 31.5,
+   "docOverflowX": 0,
+   "panelScrollH": null
+  }
+ },
+ {
+  "width": 700,
+  "m": {
+   "wrap": {
+    "x": 16,
+    "w": 700,
+    "h": 1100
+   },
+   "body": {
+    "x": 16,
+    "w": 700,
+    "h": 405
+   },
+   "bodyPad": "16px 20px",
+   "stats": {
+    "x": 36,
+    "w": 660,
+    "h": 53
+   },
+   "statCells": [
+    {
+     "w": 154.9,
+     "val": "25,0 km"
+    },
+    {
+     "w": 154.9,
+     "val": "7h 22m"
+    },
+    {
+     "w": 154.9,
+     "val": "+656m"
+    },
+    {
+     "w": 154.9,
+     "val": "597m"
+    }
+   ],
+   "statCellsOverflow": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": {
+    "x": 679.5,
+    "w": 16.5,
+    "h": 12
+   },
+   "elevWrap": {
+    "x": 36,
+    "w": 660,
+    "h": 46
+   },
+   "elevBtn": {
+    "x": 37,
+    "w": 658,
+    "h": 44
+   },
+   "chart": {
+    "x": 0,
+    "w": 0,
+    "h": 0
+   },
+   "elevBtnWidth": "658px",
+   "elevBtnJustify": "space-between",
+   "elevBtnPad": "10px 14px",
+   "elevBtnOverflow": 0,
+   "elevContentSum": 309.8,
+   "chevRight": 14,
+   "minmaxRight": 31.5,
+   "docOverflowX": 0,
+   "panelScrollH": null
+  }
+ }
+]

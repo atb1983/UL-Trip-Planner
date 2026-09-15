@@ -1,0 +1,1594 @@
+<!doctype html><html><head><meta charset="utf-8"><style>/* The app reset (_preamble.css) — without it every border-box element
+   measures 2-4px larger than in the app. */
+*{box-sizing:border-box}
+:root{--widget-font-xs:9px;--widget-font-sm:10px;--widget-font-xl:22px;--text-primary:#f8fafc;--text-secondary:#94a3b8;--text-tertiary:#64748b;--accent:#06b6d4;--success:#10b981;--radius-lg:16px}
+html,body{margin:0;background:#0b0f19;color:#f8fafc;font-family:Inter,system-ui,sans-serif}
+.cell{margin:12px;display:inline-block;vertical-align:top}
+.widget-actions{margin-left:auto;display:inline-flex;gap:4px}
+.widget-action-btn{background:none;border:none;color:#94a3b8;cursor:pointer;font-size:12px;min-width:24px;min-height:24px}
+</style><style>/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* ═══════════════════════════════════════════════════════════════════════
+   _widgets.css — Shared widget card chrome (Dashboard, Active Trip, etc.)
+   ═══════════════════════════════════════════════════════════════════════
+   Mirrors .ov-card pattern from ActiveTripView: compact title, pill badge,
+   accent bar, separator line, collapse preview support. Used by all
+   dashboard widgets and reusable in any view that renders .widget cards.
+
+   Accent bar colors are data-driven via [data-widget-tint] attribute
+   (set from plugin-surfaces.json5 widget entries). No hardcoded per-widget
+   selectors needed — tint values map to accent bar colors automatically.
+
+   Conventions:
+   - All selectors scoped under .widget / [data-widget] to avoid leaking.
+   - CSS custom properties for accent color: --widget-accent.
+   - Edit this file, then run: npm run sync:styles
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Widget card chrome ─────────────────────────────────────────
+   Background is driven by --widget-card-bg so the parent slot's
+   [data-widget-tint] can inject a tint color into the card bg.
+   When no tint attr is present, the fallback gradient is used. */
+.widget {
+    display: flex;
+    flex-direction: column;
+    background: var(--widget-card-bg, linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: var(--radius-lg, 16px);
+    padding: 16px 18px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Top accent gradient line — mirrors .ov-card::before.
+   Color is driven by --widget-accent, set via [data-widget-tint] rules. */
+.widget::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    background: linear-gradient(90deg, var(--widget-accent, rgba(6,182,212,0.6)) 0%, transparent 70%);
+    border-radius: 16px 16px 0 0;
+}
+
+.widget:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* ── Accent tint classes — data-driven via [data-widget-tint] attribute
+     (set from plugin-surfaces.json5 widget entries). Also includes the
+     original border-left accent + background wash for backward compat. ──── */
+/* Each tint sets --widget-accent (for the ::before line + meta badge) AND
+   --widget-card-bg (two-layer: base gradient + tint wash) so the .widget
+   card inherits the tint via the CSS custom property cascade. */
+[data-widget-tint="blue"]       { --widget-accent: rgba(59,130,246,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(59,130,246,0.12); }
+[data-widget-tint="green"]      { --widget-accent: rgba(16,185,129,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(16,185,129,0.12); }
+[data-widget-tint="purple"]     { --widget-accent: rgba(167,139,250,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(167,139,250,0.12); }
+[data-widget-tint="amber"]      { --widget-accent: rgba(245,158,11,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(245,158,11,0.12); }
+[data-widget-tint="teal"]       { --widget-accent: rgba(20,184,166,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(20,184,166,0.12); }
+[data-widget-tint="slate"]      { --widget-accent: rgba(100,116,139,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(100,116,139,0.12); }
+[data-widget-tint="indigo"]     { --widget-accent: rgba(99,102,241,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(99,102,241,0.12); }
+[data-widget-tint="emerald"]    { --widget-accent: rgba(5,150,105,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(5,150,105,0.12); }
+[data-widget-tint="cyan"]       { --widget-accent: rgba(6,182,212,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(6,182,212,0.12); }
+[data-widget-tint="rose"]       { --widget-accent: rgba(244,63,94,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(244,63,94,0.12); }
+[data-widget-tint="red"]        { --widget-accent: rgba(239,68,68,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(239,68,68,0.12); }
+[data-widget-tint="red-light"]  { --widget-accent: rgba(248,113,113,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(248,113,113,0.12); }
+[data-widget-tint="red-dark"]   { --widget-accent: rgba(220,38,38,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(220,38,38,0.12); }
+[data-widget-tint="sky"]        { --widget-accent: rgba(56,189,248,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(56,189,248,0.12); }
+[data-widget-tint="sky-light"]  { --widget-accent: rgba(125,211,252,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(125,211,252,0.12); }
+[data-widget-tint="sky-dark"]   { --widget-accent: rgba(2,132,199,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(2,132,199,0.12); }
+[data-widget-tint="forest"]     { --widget-accent: rgba(34,197,94,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(34,197,94,0.12); }
+[data-widget-tint="violet"]     { --widget-accent: rgba(139,92,246,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(139,92,246,0.12); }
+[data-widget-tint="orange"]     { --widget-accent: rgba(249,115,22,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(249,115,22,0.12); }
+[data-widget-tint="emerald-light"] { --widget-accent: rgba(52,211,153,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(52,211,153,0.12); }
+[data-widget-tint="emerald-dark"]  { --widget-accent: rgba(4,120,87,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(4,120,87,0.12); }
+[data-widget-tint="teal-light"] { --widget-accent: rgba(45,212,191,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(45,212,191,0.12); }
+[data-widget-tint="gold"]       { --widget-accent: rgba(234,179,8,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(234,179,8,0.12); }
+[data-widget-tint="gold-light"] { --widget-accent: rgba(250,204,21,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(250,204,21,0.12); }
+[data-widget-tint="purple-light"] { --widget-accent: rgba(192,132,252,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(192,132,252,0.12); }
+[data-widget-tint="yellow"]     { --widget-accent: rgba(250,204,21,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(250,204,21,0.12); }
+[data-widget-tint="gray"]       { --widget-accent: rgba(156,163,175,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(156,163,175,0.12); }
+[data-widget-tint="brown"]      { --widget-accent: rgba(180,130,80,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(180,130,80,0.12); }
+[data-widget-tint="slate-light"] { --widget-accent: rgba(148,163,184,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(148,163,184,0.12); }
+[data-widget-tint="slate-dark"]  { --widget-accent: rgba(71,85,105,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(71,85,105,0.12); }
+
+/* ── Header row (emoji + title + meta badge + separator) ────── */
+.widget .w-h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    margin-bottom: 10px;
+    /* Whole-header collapse/expand (user request, wired once in BaseWidget):
+       the header row is the canonical collapse toggle for every widget, so
+       it reads clickable. Interactive controls inside keep their cursor. */
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    /* Position context so absolutely-positioned .wam-menu children anchor here. */
+    position: relative;
+}
+
+/* Header press feedback. Excluded while the ⋯ action menu (a child of this
+   header) is open: `opacity` < 1 creates a stacking context, which would trap
+   the open dropdown's z-index inside the header and let the widget body paint
+   OVER it. The browser then hit-tests the body at mouseup, so the menu item
+   never received its click and the card-tap handler opened the widget's full
+   panel instead (user report: "I cannot click the Collapse action"). */
+.widget .w-h:active:not(:has(.wam-menu:not([hidden]))) {
+    opacity: 0.8;
+}
+
+.widget .w-h .w-emoji {
+    font-size: var(--widget-font-md);
+    line-height: 1;
+}
+
+/* Title — mirrors .ov-card-title: compact uppercase */
+.widget .w-h .w-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: var(--widget-font-xs);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+}
+
+/* Badge — mirrors .ov-badge: pill with background */
+.widget .w-h .w-meta {
+    margin-left: auto;
+    font-size: var(--widget-font-xs);
+    font-weight: 800;
+    color: var(--accent, #06b6d4);
+    background: rgba(6, 182, 212, 0.14);
+    padding: 3px 8px;
+    border-radius: 6px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Badge modifier states */
+.widget .w-h .w-meta.success {
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--text-success, #34d399);
+}
+.widget .w-h .w-meta.warning {
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--text-warning, #fbbf24);
+}
+/* Cyan pill: paired soft-glow text (#22d3ee via --text-accent) is the badge counterpart to .ul-cta--primary's strong tint. Don't migrate .ul-cta--primary to --text-accent — the strong-vs-soft split is intentional. */
+.widget .w-h .w-meta.accent {
+    background: rgba(6, 182, 212, 0.14);
+    color: var(--text-accent, #22d3ee);
+}
+
+/* ── Widget action buttons (refresh / settings) ─────────────── */
+.widget .widget-actions {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* When a meta badge precedes the actions, the badge's own margin-left:
+   auto absorbs ALL the free space and pushes it to the right edge; the
+   actions must then sit FLUSH beside it. A second margin-left: auto here
+   would split the free space between the two auto margins, leaving the
+   badge floating mid-header with a wide gap before the action buttons
+   (e.g. Forecast's "Demo data" badge + trend toggle). Zero margin lets
+   the .w-h flex gap (8px) space the group, same rhythm as the rest of
+   the header. */
+.widget .w-meta + .widget-actions {
+    margin-left: 0;
+}
+
+.widget .widget-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: var(--widget-font-md);
+    line-height: 1;
+    cursor: pointer;
+    color: var(--shell-chroma, #06b6d4);
+    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 35%, transparent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    /* WCAG 2.5.5 / AGENTS.md §5.2: 44×44px minimum touch target. The
+       visual circle stays 30px (mini-state card height is fixed at 84px),
+       but the ::before layer expands the hit area to 44×44 without
+       changing the layout. */
+    position: relative;
+}
+.widget .widget-action-btn::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+}
+
+.widget .widget-action-btn:hover {
+    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 20%, transparent);
+    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 55%, transparent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-chroma, #06b6d4) 25%, transparent);
+}
+
+.widget .widget-action-btn:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 2px;
+}
+
+.widget .widget-action-btn[aria-busy="true"] {
+    opacity: 0.6;
+    cursor: progress;
+    transform: none;
+}
+
+/* Collapsible widget toggle — injected by BaseWidget.header({collapsible:true}).
+   Lives inside .widget-actions which is inside .w-h, so it survives the
+   [data-widget-state="mini"] hide rules that only preserve .w-h and
+   .widget-mini-preview. */
+.widget .widget-collapse-toggle {
+    transition: transform 0.2s ease;
+}
+
+.widget[data-widget-state="mini"] .widget-collapse-toggle {
+    transform: rotate(-90deg);
+}
+
+.widget[data-widget-state="mini"] .widget-collapse-toggle:hover {
+    transform: translateY(-1px) rotate(-90deg);
+}
+
+/* Standalone action bar — direct child of .widget (column flex layout).
+   Used when action buttons live BELOW the header row (not inside .w-h)
+   so the header stays compact. */
+.widget > .widget-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 8px;
+    padding: 0;
+    align-self: stretch;
+}
+
+/* ── Canonical day-tab pills (wt-mn-tabs / wt-mn-tab) ───────────
+   Shared day-selector tab row used by WeatherTimeline's mini day tabs
+   and the TripDesigner conditions-preview day row (id=td-env-day-row).
+   One definition — surfaces must reuse these classes instead of
+   hand-rolling pill tab chrome. */
+.wt-mn-tabs {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 2px;
+}
+.wt-mn-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 700;
+    font-family: var(--font-mono, monospace);
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.13));
+    color: var(--text-secondary, #94a3b8);
+    width: auto;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+.wt-mn-tab:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+}
+.wt-mn-tab.active {
+    background: rgba(6, 182, 212, 0.18);
+    border-color: var(--accent, #06b6d4);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.18);
+}
+.wt-mn-tab .day-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+}
+.wt-mn-tab:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Collapse preview — survives mini state ──────────────────── */
+/* Hidden by default; shown ONLY in [data-widget-state="mini"] via the rule below. */
+.widget-mini-preview {
+    display: none !important;
+}
+
+/* AT widget headers adopt .w-h for the mini-state contract (registry
+   preserves .w-h when collapsing). The global .w-h border-bottom
+   divider is unwanted on the legacy ov-card/at-card headers — their
+   own .ov-card-head / .gp-main-header rules already handle spacing. */
+.widget .w-h.ov-card-head,
+.widget .w-h.gp-main-header {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 12px;
+}
+
+/* Generic compact stat row used by the AT widgets' mini versions
+   (Celestial, Today, Timer, Hydration, Debrief, GearPack). Each
+   widget ships a .widget-mini-preview block with these mp-* spans;
+   the registry preserves the block while hiding the verbose body. */
+.widget-mini-preview .mp-ico {
+    font-size: 15px;
+    line-height: 1;
+    display: inline-block;
+}
+
+.widget-mini-preview .mp-k {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    opacity: 0.9;
+}
+
+.widget-mini-preview .mp-v {
+    font-size: 13px;
+    font-weight: 800;
+    font-family: 'Sora', sans-serif;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+}
+
+.widget-mini-preview .mp-v.mp-timer {
+    font-size: 16px;
+    color: var(--accent, #06b6d4);
+}
+
+.widget-mini-preview .mp-sep {
+    opacity: 0.4;
+    color: var(--text-tertiary, #64748b);
+    font-size: 11px;
+}
+
+.widget-mini-preview .mp-badge {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 99px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    line-height: 1.4;
+}
+
+.widget-mini-preview .mp-badge.must {
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.widget-mini-preview .mp-badge.auto {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+[data-widget-state-hidden] {
+    display: none !important;
+}
+
+.widget[data-widget-state="mini"] .widget-mini-preview {
+    display: flex !important;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 0 4px;
+    margin-top: -4px;
+    min-height: 30px;
+    font-size: var(--widget-font-sm);
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+}
+
+/* Temperature value inside mini-preview — large and prominent */
+.widget-mini-preview .cond-mp-temp {
+    font-size: var(--widget-font-xl);
+    font-weight: 800;
+    font-family: 'Sora', sans-serif;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+}
+
+.widget[data-widget-state="mini"] {
+    padding: 14px;
+    padding-bottom: 12px;
+    /* Uniform collapsed card height: header + one consistent mini row.
+       Fixed (not min-) height so every mini widget in a grid row is the
+       SAME size — taller mini content is clipped (the widget's accent bar
+       + one-line preview stay intact) instead of stretching the card
+       out of alignment (user request: same height for all mini widgets). */
+    height: 84px;
+    box-sizing: border-box;
+    justify-content: flex-start;
+    overflow: hidden;
+}
+
+.widget[data-widget-state="mini"] > *:not(.w-h):not(.wam-trigger) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.widget[data-widget-state="mini"] .widget-mini-preview {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-height: 0;
+}
+
+.widget[data-widget-state="mini"] .w-h {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.widget[data-widget-state="mini"] .w-h .w-title {
+    font-size: var(--widget-font-xs);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.widget[data-widget-state="mini"] .w-h .w-emoji {
+    font-size: var(--widget-font-sm);
+}
+
+.widget[data-widget-state="mini"] .w-h .w-meta {
+    font-size: var(--widget-font-xs);
+    padding: 2px 6px;
+}
+
+[data-widget-state="mini"] .wam-trigger {
+    opacity: 1;
+}
+
+[data-widget-state="mini"].grid-span-2,
+[data-widget-state="mini"].grid-span-3 {
+    grid-column: span 1;
+}
+
+/* ── Conditions Widget mini-state ─────────────────────────────────
+   When the widget is in [data-widget-state="mini"]:
+   - Hide the verbose body content (hero, detail, grid, footer).
+   - Show the .widget-mini-preview slot that the widget template includes.
+   This is widget-scoped to .widget[role="region"] so it doesn't bleed into
+   other surfaces (e.g. the widgetPanel inspector sheet). */
+.widget[role="region"][data-widget-state="mini"] .cond-hero,
+.widget[role="region"][data-widget-state="mini"] .cond-detail-row,
+.widget[role="region"][data-widget-state="mini"] .cond-icon-grid,
+.widget[role="region"][data-widget-state="mini"] .cond-footer {
+    display: none !important;
+}
+
+.widget[role="region"] .cond-mini-preview {
+    display: none !important;
+}
+
+.widget[role="region"][data-widget-state="mini"] .cond-mini-preview {
+    display: flex !important;
+}
+
+.cond-mini-preview .cond-mp-emoji {
+    font-size: var(--widget-font-lg);
+    line-height: 1;
+    display: inline-block;
+}
+
+.cond-mini-preview .cond-mp-cond {
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-xs);
+    font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.cond-mini-preview .cond-mp-temp {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: var(--widget-font-lg);
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+}
+
+/* Collapse button chevron rotation — mirrors WidgetActionMenu so the
+   in-widget collapse button visually matches the slot-level one. */
+.widget[role="region"] .cond-collapse-btn { font-size: var(--widget-font-sm); }
+.widget[role="region"][data-widget-state="mini"] .cond-collapse-btn {
+    transform: rotate(-90deg);
+    transition: transform 0.18s ease;
+}
+.widget[role="region"] .cond-collapse-btn {
+    transition: transform 0.18s ease;
+}
+
+/* ── Gear Closet Widget reskin ──────────────────────────────────── */
+.gc-stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.gc-stat-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 6px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.gc-stat-tile:hover {
+    background: rgba(167, 139, 250, 0.05);
+    border-color: rgba(167, 139, 250, 0.15);
+}
+
+.gc-stat-val {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: var(--widget-font-lg);
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+}
+
+.gc-stat-val.gc-accent {
+    color: var(--accent, #06b6d4);
+}
+
+.gc-stat-lbl {
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-top: 4px;
+}
+
+.gc-cat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 10px;
+}
+
+.gc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1;
+}
+
+.gc-chip .gc-chip-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 99px;
+    padding: 0 4px;
+    font-size: var(--widget-font-xs);
+    min-width: 12px;
+    height: 14px;
+    color: var(--text-primary, #f8fafc);
+    font-weight: 800;
+}
+
+.gc-chip-more {
+    opacity: 0.6;
+    font-style: italic;
+}
+
+.gc-weight-bar-wrap {
+    margin-bottom: 12px;
+}
+
+.gc-weight-bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--widget-font-xs);
+    color: var(--text-tertiary, #64748b);
+    margin-bottom: 3px;
+    font-weight: 700;
+}
+
+.gc-weight-bar {
+    display: flex;
+    height: 6px;
+    border-radius: 99px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.gc-weight-bar > div {
+    transition: width 0.3s ease;
+    min-width: 0;
+}
+
+.gc-weight-legend {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+    font-size: var(--widget-font-xs);
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+}
+
+.gc-heaviest {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: var(--widget-font-xs);
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.gc-heaviest:hover {
+    background: rgba(245, 158, 11, 0.06);
+    border-color: rgba(245, 158, 11, 0.18);
+}
+
+.gc-empty {
+    text-align: center;
+    padding: 8px 0 4px;
+}
+
+.gc-empty-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(6, 182, 212, 0.1);
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--widget-font-xl);
+    margin: 0 auto 10px;
+}
+
+/* CTA buttons */
+/* ── Sponsor Carousel Widget (Sponsored Gear) ───────────────── */
+.sp-carousel-widget .widget {
+    padding-bottom: 8px;
+}
+
+.sp-carousel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* ── Hero picture card ── */
+.sp-hero-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    overflow: hidden;
+    min-height: 200px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.sp-hero-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.sp-hero-visual {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 110px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+    transition: opacity 0.18s ease;
+}
+
+.sp-hero-visual::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 40px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.4), transparent);
+    pointer-events: none;
+}
+
+.sp-hero-emoji {
+    font-size: 52px;
+    line-height: 1;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+    transition: transform 0.3s ease, opacity 0.18s ease;
+}
+
+.sp-hero-card:hover .sp-hero-emoji {
+    transform: scale(1.08);
+}
+
+.sp-sponsored-pill {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: var(--widget-font-xs);
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #fff;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.85), rgba(8, 145, 178, 0.85));
+    padding: 4px 9px;
+    border-radius: 6px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.sp-hero-info {
+    padding: 14px 16px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.sp-hero-brand {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent, #06b6d4);
+    opacity: 0.85;
+    transition: opacity 0.18s ease;
+}
+
+.sp-hero-name {
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-lg);
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.2;
+}
+
+.sp-hero-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+}
+
+.sp-hero-cat {
+    font-size: var(--widget-font-xs);
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    padding: 2px 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sp-hero-weight {
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-sm);
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+}
+
+.sp-hero-why {
+    font-size: var(--widget-font-xs);
+    line-height: 1.5;
+    color: var(--text-tertiary, #64748b);
+    margin-top: 6px;
+}
+
+.sp-hero-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 16px 14px;
+    padding: 9px 16px;
+    border-radius: var(--radius-sm, 8px);
+    background: linear-gradient(135deg, #06b6d4, #0891b2);
+    border: none;
+    color: #fff;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: var(--widget-font-xs);
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease, opacity 0.18s ease;
+    box-shadow: 0 2px 8px rgba(6, 182, 212, 0.25);
+}
+
+.sp-hero-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+    background: linear-gradient(135deg, #22d3ee, #06b6d4);
+}
+
+.sp-hero-cta:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Navigation bar ── */
+.sp-nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 2px;
+}
+
+.sp-nav-arrow {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #94a3b8);
+    font-size: var(--widget-font-lg);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.sp-nav-arrow:hover {
+    background: rgba(6, 182, 212, 0.15);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: var(--accent, #06b6d4);
+    transform: scale(1.08);
+}
+
+.sp-nav-arrow:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+.sp-nav-arrow:active {
+    transform: scale(0.95);
+}
+
+/* ── Dot indicators ── */
+.sp-carousel-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+}
+
+.sp-carousel-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    border-radius: 50%;
+}
+
+.sp-carousel-dot span {
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    transition: all 0.2s ease;
+}
+
+.sp-carousel-dot:hover span {
+    background: rgba(6, 182, 212, 0.5);
+    transform: scale(1.5);
+}
+
+.sp-carousel-dot--active span {
+    width: 8px;
+    height: 8px;
+    background: var(--accent, #06b6d4);
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.5);
+}
+
+.sp-carousel-dot:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Slide/Fade transition state ── */
+.sp-hero-card.sp-hero-transitioning .sp-hero-visual {
+    opacity: 0.35;
+    transition: opacity 0.18s ease;
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-emoji {
+    opacity: 0.25;
+    transform: scale(0.88);
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-info {
+    opacity: 0.35;
+    transform: translateX(-10px);
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-brand {
+    opacity: 0;
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-cta {
+    opacity: 0.35;
+}
+
+/* Reduced-motion: kill all sponsor carousel animations */
+@media (prefers-reduced-motion: reduce) {
+    .sp-hero-emoji,
+    .sp-hero-brand,
+    .sp-hero-name,
+    .sp-hero-meta,
+    .sp-hero-why,
+    .sp-hero-info,
+    .sp-hero-visual,
+    .sp-hero-cta {
+        transition: none !important;
+    }
+    .sp-hero-card.sp-hero-transitioning .sp-hero-emoji,
+    .sp-hero-card.sp-hero-transitioning .sp-hero-info,
+    .sp-hero-card.sp-hero-transitioning .sp-hero-visual,
+    .sp-hero-card.sp-hero-transitioning .sp-hero-cta {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}
+/* ── Conditions Widget footer — "Updated X ago" + refresh button ── */
+.cond-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+}
+
+.cond-updated {
+    font-size: var(--widget-font-xs);
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+}
+
+/* Refresh button in the widget header meta area */
+.cond-refresh-btn {
+    font-size: var(--widget-font-xs) !important;
+    width: 24px !important;
+    height: 24px !important;
+    margin-left: 4px;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s !important;
+}
+
+.cond-refresh-btn:hover {
+    transform: rotate(180deg) scale(1.1);
+}
+
+.cond-refresh-btn.spinning {
+    animation: spin-refresh 1s linear infinite;
+    pointer-events: none;
+    opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gc-stat-tile,
+    .gc-cta-open,
+    .gc-weight-bar > div,
+    .gc-heaviest {
+        transition: none !important;
+    }
+    .cond-refresh-btn {
+        transition: none !important;
+    }
+    .cond-refresh-btn:hover {
+        transform: none !important;
+    }
+    .cond-refresh-btn.spinning {
+        animation: none !important;
+    }
+}
+
+/* Widget Panel inspector adapter — uses panel-condensed-* from _panel-primitives.css and 
+   shared panel-overflow-* from _panel-primitives.css. */
+
+/* ── Search bar below canonical header ──────────────────────────── */
+.wg-search-bar {
+    padding: 0 20px 10px;
+}
+
+/* Full-panel body — ensures the widget gallery fills available height */
+.wp-full-body { min-height: 100%; }
+
+.wp-list-title {
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+}
+
+.wp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wp-list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.wp-list-item:hover {
+    border-color: rgba(6, 182, 212, 0.3);
+    background: rgba(6, 182, 212, 0.06);
+}
+
+.wp-list-item:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+.wp-item-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--widget-font-lg);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+.wp-item-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wp-item-name {
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-sm);
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wp-item-desc {
+    font-size: var(--widget-font-xs);
+    color: var(--text-secondary, #94a3b8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wp-item-status {
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.wp-item-status--active {
+    color: var(--success, #10b981);
+}
+
+.wp-item-status--hidden {
+    color: var(--text-tertiary, #64748b);
+}
+
+.wp-cta-open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: calc(100% - 40px);
+    margin: 14px 20px;
+    padding: 12px;
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(6, 182, 212, 0.08);
+    color: var(--accent, #06b6d4);
+    font-size: var(--widget-font-sm);
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.wp-cta-open:hover {
+    background: rgba(6, 182, 212, 0.18);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.18);
+}
+
+.wp-cta-open:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Widget detail subpanel modal ─────────────────────────────── */
+.wg-inspect-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.wg-inspect-modal-inner {
+    max-width: 440px;
+    width: 100%;
+    position: relative;
+    background: var(--glass, rgba(15, 23, 42, 0.85));
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    padding: 22px;
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Inter', sans-serif;
+}
+
+.wg-inspect-modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    font-size: var(--widget-font-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wg-inspect-modal-close:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.wg-inspect-modal-close:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Widget detail subpanel content ──────────────────────────── */
+.wg-detail-root {
+    padding: 22px;
+    font-family: 'Inter', sans-serif;
+    color: var(--text-primary, #f8fafc);
+    background: var(--glass, rgba(15, 23, 42, 0.85));
+    border-radius: 14px;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.12));
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.wg-detail-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+}
+
+.wg-detail-header-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}
+
+.wg-detail-footer-row {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: center;
+}
+
+.wp-item-icon--lg {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+}
+
+.wg-detail-title {
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-lg);
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+}
+
+.wg-detail-meta {
+    font-size: var(--widget-font-sm);
+    color: var(--accent, #06b6d4);
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.wg-detail-body {
+    line-height: 1.6;
+    font-size: var(--widget-font-sm);
+    color: var(--text-secondary, #94a3b8);
+    margin-bottom: 20px;
+}
+
+.wg-detail-body p {
+    margin: 0;
+}
+
+.wg-detail-footer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.06));
+    flex-wrap: wrap;
+}
+
+.wg-detail-badge {
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: var(--widget-font-xs);
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.wg-detail-badge--active {
+    color: var(--success, #10b981);
+}
+
+.wg-detail-badge--type {
+    background: rgba(6, 182, 212, 0.1);
+    border-color: rgba(6, 182, 212, 0.25);
+    color: var(--accent, #06b6d4);
+}
+
+/* ── Inspiration widget ────────────────────────────────────────── */
+.insp-widget .insp-w-h {
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    margin-bottom: 0;
+}
+
+.insp-widget .insp-w-actions {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px;
+}
+
+.insp-widget .insp-hero {
+    margin: 0;
+    border-radius: 0;
+}
+
+.insp-widget .insp-content {
+    position: relative;
+    z-index: 1;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.insp-widget .insp-tag {
+    display: inline-block;
+    font-size: var(--widget-font-xs);
+    font-weight: 800;
+    color: var(--accent, #06b6d4);
+    background: rgba(6, 182, 212, 0.12);
+    border: 1px solid rgba(6, 182, 212, 0.25);
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    align-self: flex-start;
+}
+
+.insp-widget .insp-title {
+    font-family: 'Sora', sans-serif;
+    font-size: var(--widget-font-lg);
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.2;
+    margin: 0;
+}
+
+.insp-widget .insp-sub {
+    font-size: var(--widget-font-xs);
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.5;
+    margin: 0;
+}
+
+/* Scoped plan-button margin — replaces the prior .insp-widget .insp-cta { margin-top: 4px }
+   dropped during the .ul-cta migration, so the plan button keeps its 4px gap below .insp-sub. */
+.insp-widget .ul-cta--solid {
+    margin-top: 4px;
+}
+
+/* ── Widget Action Menu (WAM) — shared chrome ────────────────
+   ⋯ button + collapse chevron + dropdown menu.
+   Originally lived in DashboardView.html; moved here so all views
+   (Dashboard, Active Trip, etc.) share the same WAM styling.
+   Requires [data-widget] slots to have position:relative. */
+
+/* All widget slots need position:relative so the absolutely-positioned
+   ⋯ trigger button anchors to the widget card, not the viewport. */
+[data-widget] {
+    position: relative;
+}
+
+/* Stacking fix: .widget cards use backdrop-filter, which creates a stacking
+   context — the open ⋯ menu's own z-index cannot escape the card, so a later
+   sibling card would paint over the dropdown. WidgetActionMenu toggles this
+   class on the SLOT (the grid item) while the menu is open, lifting the whole
+   card above its siblings. Restored on close. */
+[data-widget].wam-open {
+    z-index: 1000;
+}
+
+/* While the ⋯ menu is open, the header row is the dropdown's containing block
+   and must outrank the widget body too. .widget creates a stacking context
+   (backdrop-filter), so any state that makes the body a positioned/painted
+   sibling (e.g. the header's own :active opacity) would otherwise cover the
+   open dropdown and swallow the click. */
+[data-widget].wam-open .w-h {
+    z-index: 1000;
+}
+
+.wam-trigger {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    font-size: var(--widget-font-lg);
+    line-height: 1;
+    cursor: pointer;
+    color: var(--text-secondary, #94a3b8);
+    background: rgba(15, 23, 42, 0.6); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    opacity: 1;
+    transition: background 0.18s ease, color 0.18s ease;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+[data-widget]:hover .wam-trigger,
+[data-widget]:focus-within .wam-trigger,
+.wam-trigger:focus-visible {
+    opacity: 1;
+}
+
+.wam-trigger:hover,
+.wam-open .wam-trigger {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.wam-trigger:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    opacity: 1;
+}
+
+/* Trigger embedded in the header row: static flex item, vertically
+   centered against the title. Kills the absolute corner anchor (top/right)
+   inherited from the base rule so it can't float above the header text
+   with a stray top gap. */
+.widget .w-h .wam-trigger {
+    position: static;
+    top: auto;
+    right: auto;
+    margin-left: auto;
+    align-self: center;
+}
+
+/* The ⋯ glyph: pin it dead-center inside the button regardless of the
+   font's baseline, so it never looks pushed down by the line box. */
+.wam-dots {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+}
+
+/* ── Collapse/expand button REMOVED (Phase 131 PR-N). ── */
+
+/* Dropdown menu — SOLID raised surface positioned below the trigger.
+   User request 2026-09: the previous alpha-glass surface
+   (var(--glass-strong) = rgba(7,10,19,0.75) + backdrop blur) read as
+   transparent over busy widget bodies — clicks looked like they landed on
+   the widget body, not the popover. The open menu now paints an opaque
+   surface (--surface-2 base + faint top highlight) so it always reads as
+   a distinct raised layer, and z-index is high enough to beat any in-card
+   content (the slot-lift rule above gets it above sibling cards). */
+.wam-menu {
+    position: absolute;
+    top: 36px;
+    right: 6px;
+    z-index: 1000;
+    min-width: 160px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 30%), var(--surface-2, #0f1624);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-sm, 8px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.05);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    pointer-events: auto;
+}
+
+.wam-menu[hidden] {
+    display: none;
+}
+
+.wam-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: var(--widget-font-sm);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--text-secondary, #94a3b8);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    width: 100%;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.wam-item:hover:not([disabled]) {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary, #f8fafc);
+}
+
+.wam-item:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: -2px;
+}
+
+.wam-item[disabled],
+.wam-item[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.wam-item-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--widget-font-md);
+    line-height: 1;
+    width: 18px;
+    height: 18px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wam-trigger {
+        opacity: 1;
+        transition: none !important;
+    }
+    .wam-item {
+        transition: none !important;
+    }
+}
+
+@media (hover: none) {
+    .wam-trigger {
+        opacity: 1;
+    }
+}
+
+
+</style><style>.sr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}.sr-widget-root .sr-w-body{padding:4px 2px 6px}.sr-summary-strip{display:flex;gap:6px;margin-bottom:8px}.sr-sum-chip{flex:1;min-width:0;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center;transition:border-color 0.15s ease}.sr-sum-chip:hover{border-color:rgba(6,182,212,0.25)}.sr-sum-val{font-family:Sora,sans-serif;font-weight:850;font-size:13px;color:var(--text-primary,#f8fafc);line-height:1.1;font-variant-numeric:tabular-nums}.sr-sum-val.accent{color:var(--accent,#06b6d4)}.sr-sum-val.green{color:var(--success,#10b981)}.sr-sum-lbl{font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sr-route-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease}.sr-route-row:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25);transform:translateX(2px)}.sr-route-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.sr-route-ico{font-size:15px;flex-shrink:0;width:26px;height:26px;border-radius:7px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.18);display:flex;align-items:center;justify-content:center}.sr-route-name{font-family:Sora,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sr-route-meta{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.sr-route-badge{font-size:7px;font-weight:800;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:0.3px;flex-shrink:0}.sr-route-badge.hiking{background:rgba(16,185,129,0.12);color:var(--success,#10b981);border:1px solid rgba(16,185,129,0.25)}.sr-route-badge.cycling{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.25)}.sr-route-badge.running{background:rgba(245,158,11,0.12);color:var(--warning,#f59e0b);border:1px solid rgba(245,158,11,0.25)}.sr-route-badge.walking{background:rgba(148,163,184,0.12);color:var(--text-secondary,#94a3b8);border:1px solid rgba(148,163,184,0.25)}.sr-route-list{display:flex;flex-direction:column;gap:5px}.sr-view-all{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:8px;padding:6px 8px;border-radius:8px;border:1px dashed rgba(6,182,212,0.3);background:rgba(6,182,212,0.05);color:var(--accent,#06b6d4);font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;transition:all 0.15s ease;font-family:inherit}.sr-view-all:hover{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.5)}.sr-view-all:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.sr-mini-preview{display:none;gap:8px;align-items:center}.widget[data-widget-state="mini"]:has(.sr-mini-preview){padding:10px 12px 8px}.widget[data-widget-state="mini"]:has(.sr-mini-preview) .widget-mini-preview{padding:4px 0 0;margin-top:0;min-height:0}[data-widget-state="mini"] .sr-card-strip{display:none!important}[data-widget-state="mini"] .sr-summary-strip{display:none!important}[data-widget-state="mini"] .sr-view-all{display:none!important}[data-widget-state="mini"] .sr-mini-preview{display:flex!important}.sr-mp-ico{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.10));border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}.sr-mp-count{font-family:Sora,sans-serif;font-weight:800;font-size:11px;line-height:1.2;color:var(--text-primary,#f8fafc)}.sr-mp-sub{font-size:8.5px;line-height:1.2;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:0}.sr-empty-body{padding:8px 0 4px;text-align:center}.sr-empty-ico{font-size:30px;margin-bottom:6px;opacity:0.9}.sr-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin:0 0 10px}.sr-cta{height:34px;padding:0 14px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(6,182,212,0.08));color:var(--accent,#06b6d4);font-weight:800;font-size:10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s;font-family:inherit;text-transform:uppercase;letter-spacing:0.3px}.sr-cta:hover{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.5);transform:translateY(-1px);box-shadow:0 4px 14px rgba(6,182,212,0.25)}.sr-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}@media (prefers-reduced-motion:reduce){.sr-route-row,.sr-sum-chip,.sr-view-all,.sr-cta{transition:none!important}.sr-route-row:hover{transform:none}.sr-cta:hover{transform:none}}</style></head><body><div><div class="cell" style="width:300px"><div class="widget grid-span-1" data-widget-state="mini" role="region" aria-labelledby="saved-routes-widget-title"><div class="w-h"><span class="w-emoji" aria-hidden="true">🗺️</span><span class="w-title" id="saved-routes-widget-title">Routes</span><span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" aria-label="Expand widget" title="Expand widget">▾</button></span></div><div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview"><div class="sr-mp-ico" aria-hidden="true">🗺️</div><div><div class="sr-mp-count" data-bind="sr-mp-count">2 routes</div><div class="sr-mp-sub" data-bind="sr-mp-sub">25,0 km · 1 activities</div></div></div><div class="sr-widget-root"><div class="sr-summary-strip"><div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl">routes</div></div><div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl">total km</div></div><div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl">activities</div></div></div><div class="sr-route-list sr-card-strip" id="sr-cards"></div><button type="button" class="sr-view-all" id="sr-view-all">View all routes →</button></div></div></div><div class="cell" style="width:360px"><div class="widget grid-span-1" data-widget-state="mini" role="region" aria-labelledby="saved-routes-widget-title"><div class="w-h"><span class="w-emoji" aria-hidden="true">🗺️</span><span class="w-title" id="saved-routes-widget-title">Routes</span><span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" aria-label="Expand widget" title="Expand widget">▾</button></span></div><div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview"><div class="sr-mp-ico" aria-hidden="true">🗺️</div><div><div class="sr-mp-count" data-bind="sr-mp-count">2 routes</div><div class="sr-mp-sub" data-bind="sr-mp-sub">25,0 km · 1 activities</div></div></div><div class="sr-widget-root"><div class="sr-summary-strip"><div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl">routes</div></div><div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl">total km</div></div><div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl">activities</div></div></div><div class="sr-route-list sr-card-strip" id="sr-cards"></div><button type="button" class="sr-view-all" id="sr-view-all">View all routes →</button></div></div></div><div class="cell" style="width:430px"><div class="widget grid-span-1" data-widget-state="mini" role="region" aria-labelledby="saved-routes-widget-title"><div class="w-h"><span class="w-emoji" aria-hidden="true">🗺️</span><span class="w-title" id="saved-routes-widget-title">Routes</span><span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" aria-label="Expand widget" title="Expand widget">▾</button></span></div><div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview"><div class="sr-mp-ico" aria-hidden="true">🗺️</div><div><div class="sr-mp-count" data-bind="sr-mp-count">2 routes</div><div class="sr-mp-sub" data-bind="sr-mp-sub">25,0 km · 1 activities</div></div></div><div class="sr-widget-root"><div class="sr-summary-strip"><div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl">routes</div></div><div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl">total km</div></div><div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl">activities</div></div></div><div class="sr-route-list sr-card-strip" id="sr-cards"></div><button type="button" class="sr-view-all" id="sr-view-all">View all routes →</button></div></div></div></div><div><div class="cell" style="width:300px"><div class="widget grid-span-1" data-widget-state="expanded" role="region" aria-labelledby="saved-routes-widget-title"><div class="w-h"><span class="w-emoji" aria-hidden="true">🗺️</span><span class="w-title" id="saved-routes-widget-title">Routes</span><span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" aria-label="Expand widget" title="Expand widget">▾</button></span></div><div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview"><div class="sr-mp-ico" aria-hidden="true">🗺️</div><div><div class="sr-mp-count" data-bind="sr-mp-count">2 routes</div><div class="sr-mp-sub" data-bind="sr-mp-sub">25,0 km · 1 activities</div></div></div><div class="sr-widget-root"><div class="sr-summary-strip"><div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl">routes</div></div><div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl">total km</div></div><div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl">activities</div></div></div><div class="sr-route-list sr-card-strip" id="sr-cards"></div><button type="button" class="sr-view-all" id="sr-view-all">View all routes →</button></div></div></div><div class="cell" style="width:360px"><div class="widget grid-span-1" data-widget-state="expanded" role="region" aria-labelledby="saved-routes-widget-title"><div class="w-h"><span class="w-emoji" aria-hidden="true">🗺️</span><span class="w-title" id="saved-routes-widget-title">Routes</span><span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" aria-label="Expand widget" title="Expand widget">▾</button></span></div><div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview"><div class="sr-mp-ico" aria-hidden="true">🗺️</div><div><div class="sr-mp-count" data-bind="sr-mp-count">2 routes</div><div class="sr-mp-sub" data-bind="sr-mp-sub">25,0 km · 1 activities</div></div></div><div class="sr-widget-root"><div class="sr-summary-strip"><div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl">routes</div></div><div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl">total km</div></div><div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl">activities</div></div></div><div class="sr-route-list sr-card-strip" id="sr-cards"></div><button type="button" class="sr-view-all" id="sr-view-all">View all routes →</button></div></div></div><div class="cell" style="width:430px"><div class="widget grid-span-1" data-widget-state="expanded" role="region" aria-labelledby="saved-routes-widget-title"><div class="w-h"><span class="w-emoji" aria-hidden="true">🗺️</span><span class="w-title" id="saved-routes-widget-title">Routes</span><span class="widget-actions"><button type="button" class="widget-action-btn widget-collapse-toggle" role="switch" aria-checked="false" aria-label="Expand widget" title="Expand widget">▾</button></span></div><div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview"><div class="sr-mp-ico" aria-hidden="true">🗺️</div><div><div class="sr-mp-count" data-bind="sr-mp-count">2 routes</div><div class="sr-mp-sub" data-bind="sr-mp-sub">25,0 km · 1 activities</div></div></div><div class="sr-widget-root"><div class="sr-summary-strip"><div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl">routes</div></div><div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl">total km</div></div><div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl">activities</div></div></div><div class="sr-route-list sr-card-strip" id="sr-cards"></div><button type="button" class="sr-view-all" id="sr-view-all">View all routes →</button></div></div></div></div></body></html>

@@ -60,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -269,6 +269,88 @@ async function runTests() {
       'bridge exposes ascentFromCoords');
     t.assert(typeof b.readActiveRouteWaypoints === 'function' && typeof b.activeRouteKey === 'function',
       'bridge exposes the active-route resolver + route key (classic consumers: ActiveTripView)');
+    t.assert(typeof b.isRoutingWaypoint === 'function' && typeof b.routeEndpoints === 'function'
+      && typeof b.assignRouteRoles === 'function' && typeof b.routingStopIndices === 'function'
+      && b.ROUTE_ROLE && b.ROUTE_ROLE.ORIGIN === 'origin' && b.ROUTE_ROLE.DEST === 'dest',
+      'bridge exposes the route-role rule (classic consumers: Saved Routes preview)');
+  });
+
+  // ── Route roles: endpoints are explicit, never positional ──────────────
+  // The whole point of the rule: a POI parked FIRST or LAST in the list is a
+  // side note, not the route's origin or destination. Before this, membership
+  // was `idx === 0 || idx === total - 1`, so the array position of a POI decided
+  // the route's ends and it was sent to the router as such.
+  await tester.group('route roles — a POI first or last is not an endpoint', (t) => {
+    const { exports: h } = loadHelpers();
+    const stop = (name, extra) => Object.assign({ lat: 1, lon: 2, name }, extra || {});
+
+    // Membership is a property of the waypoint.
+    t.assert(h.isRoutingWaypoint(stop('A')) === true, 'a plain stop routes');
+    t.assert(h.isRoutingWaypoint(stop('A', { pointType: 'location' })) === true,
+      'the neutral 📍 location type still routes');
+    t.assert(h.isRoutingWaypoint(stop('A', { pointType: 'camp' })) === false,
+      'a POI-category tag sidelines the stop');
+    t.assert(h.isRoutingWaypoint(stop('A', { customPointType: 'Old well' })) === false,
+      'a custom label sidelines the stop');
+    t.assert(h.isRoutingWaypoint(stop('A', { customPointType: '   ' })) === true,
+      'a blank custom label is not a tag');
+    t.assert(h.isRoutingWaypoint(stop('A', { routing: false })) === false &&
+      h.isRoutingWaypoint(stop('A', { routing: true, pointType: 'camp' })) === true,
+      'the legacy routing flag still wins over a point type (explicit beats derived)');
+    t.assert(h.isRoutingWaypoint(null) === false, 'a missing waypoint never routes');
+
+    // A POI at the front: the origin is the first STOP, and the POI keeps its
+    // own type instead of borrowing the origin role.
+    const poiFirst = [
+      stop('Water cache', { pointType: 'water' }),
+      stop('Trailhead'),
+      stop('Summit'),
+    ];
+    t.assert(JSON.stringify(h.routingStopIndices(poiFirst)) === '[1,2]',
+      'index 0 (a POI) is not a routing stop (' + JSON.stringify(h.routingStopIndices(poiFirst)) + ')');
+    const endsA = h.routeEndpoints(poiFirst);
+    t.assert(endsA.originIdx === 1 && endsA.destination === poiFirst[2],
+      'the route starts at the first STOP, not at the POI parked first');
+    h.assignRouteRoles(poiFirst);
+    t.assert(poiFirst[0].type === 'waypt', 'the leading POI keeps the waypt role');
+    t.assert(poiFirst[1].type === 'origin' && poiFirst[2].type === 'dest',
+      'the stops around it take origin/destination');
+
+    // A POI at the back: the destination is the last STOP.
+    const poiLast = [stop('Trailhead'), stop('Saddle'), stop('Camp', { pointType: 'camp' })];
+    const endsB = h.routeEndpoints(poiLast);
+    t.assert(endsB.originIdx === 0 && endsB.destIdx === 1,
+      'the last POI is not the destination (' + endsB.destIdx + ')');
+    h.assignRouteRoles(poiLast);
+    t.assert(poiLast[0].type === 'origin' && poiLast[1].type === 'dest' && poiLast[2].type === 'waypt',
+      'the destination moves back to the last real stop');
+
+    // A route made only of POIs has no endpoints at all (nothing to route).
+    const allPois = [stop('A', { pointType: 'camp' }), stop('B', { pointType: 'water' })];
+    const endsC = h.routeEndpoints(allPois);
+    t.assert(endsC.origin === null && endsC.destination === null && endsC.originIdx === -1,
+      'no stops means no endpoints — never "whatever is first"');
+    t.assert(h.routeEndpoints([]).origin === null && h.routeEndpoints(null).origin === null,
+      'empty / missing lists are handled');
+
+    // One stop is an origin, not a route: it has no destination.
+    const single = [stop('Only stop')];
+    h.assignRouteRoles(single);
+    t.assert(h.routeEndpoints(single).destination === null && single[0].type === 'origin',
+      'a single stop is an origin with no destination');
+
+    // Idempotent, and it reports whether it changed anything (so a caller can
+    // skip a re-render).
+    t.assert(h.assignRouteRoles(single) === false, 'a second sync is a no-op');
+    t.assert(h.assignRouteRoles([stop('A'), stop('B')]) === true, 'a first sync reports the change');
+
+    // Re-tagging puts a stop back on the route — the picker is a toggle.
+    const back = [stop('A'), stop('B', { pointType: 'camp' })];
+    h.assignRouteRoles(back);
+    t.assert(back[1].type === 'waypt', 'a tagged stop holds no endpoint role');
+    back[1].pointType = 'location';
+    h.assignRouteRoles(back);
+    t.assert(back[1].type === 'dest', 'clearing the tag restores the destination');
   });
 
   await tester.group('readActiveRouteWaypoints — one owner for the trip route rule', (t) => {

@@ -1,0 +1,1198 @@
+[
+ {
+  "tok": "td-hero-start",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\flash.mjs",
+    "line": 454
+   },
+   {
+    "file": "js\\views\\trip-designer\\flash.mjs",
+    "line": 492
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-hero-start",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-empty",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\inspector.mjs",
+    "line": 581
+   },
+   {
+    "file": "js\\views\\trip-designer\\inspector.mjs",
+    "line": 596
+   },
+   {
+    "file": "js\\views\\trip-designer\\inspector.mjs",
+    "line": 618
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-empty",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-weather-grid",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\inspector.mjs",
+    "line": 1105
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-weather-grid",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-waypoints",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\inspector.mjs",
+    "line": 1155
+   },
+   {
+    "file": "js\\views\\trip-designer\\inspector.mjs",
+    "line": 1157
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-waypoints",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-picker-panel",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 190
+   },
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 212
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-picker-panel",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-route-dist",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 317
+   },
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 325
+   },
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 335
+   },
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 339
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-route-dist",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-loc-chips",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 667
+   },
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 706
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-loc-chips",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-loc-row-inner",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 668
+   },
+   {
+    "file": "js\\views\\trip-designer\\location.mjs",
+    "line": 705
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-loc-row-inner",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-route-picker-empty",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\map.mjs",
+    "line": 179
+   },
+   {
+    "file": "js\\views\\trip-designer\\map.mjs",
+    "line": 182
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-route-picker-empty",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-canvas-route-details",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\map.mjs",
+    "line": 792
+   },
+   {
+    "file": "js\\views\\trip-designer\\map.mjs",
+    "line": 1326
+   },
+   {
+    "file": "src\\components\\TripMapPreviewCard.mjs",
+    "line": 890
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-canvas-route-details",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-side-expand-tab",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\mount.mjs",
+    "line": 163
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-side-expand-tab",
+   "display": "inline-flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-preset-picked",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\presets.mjs",
+    "line": 10
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-preset-picked",
+   "display": "inline-flex"
+  },
+  "before": "inline-flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-day-strip",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 371
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 374
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 376
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 377
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-day-strip",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-day-row",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 371
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 374
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 376
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 378
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-day-row",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-demo-badge",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 435
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 452
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-demo-badge",
+   "display": "inline-flex"
+  },
+  "before": "inline-flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-range",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 465
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 520
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-range",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-loc-row",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 538
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 547
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-loc-row",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-env-actions",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 748
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 749
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 837
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-env-actions",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-nowcast",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 1314
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 1338
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 1400
+   },
+   {
+    "file": "js\\views\\trip-designer\\renderers.mjs",
+    "line": 1410
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-nowcast",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-route-actions",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\where-route-actions.mjs",
+    "line": 60
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-route-actions",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-route-applied",
+  "uses": [
+   {
+    "file": "js\\views\\trip-designer\\where-route-actions.mjs",
+    "line": 83
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-route-applied",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "adv-toggle-badges",
+  "uses": [
+   {
+    "file": "src\\components\\GearEditDialog.html",
+    "line": 1506
+   },
+   {
+    "file": "src\\components\\GearEditDialog.html",
+    "line": 1767
+   },
+   {
+    "file": "src\\components\\GearEditDialog.html",
+    "line": 1768
+   },
+   {
+    "file": "src\\components\\GearEditDialog.html",
+    "line": 3051
+   },
+   {
+    "file": "src\\components\\GearEditDialog.html",
+    "line": 3064
+   }
+  ],
+  "hit": {
+   "file": "src\\components\\GearEditDialog.html",
+   "sel": ".edit-modal-card .adv-toggle-badges",
+   "display": "inline-flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "td-canvas-map-actions",
+  "uses": [
+   {
+    "file": "src\\components\\TripMapPreviewCard.mjs",
+    "line": 577
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\TripDesignerView.html",
+   "sel": ".td-canvas-map-actions",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "disc-detail-menu",
+  "uses": [
+   {
+    "file": "src\\panels\\DiscoveryPanel.mjs",
+    "line": 1019
+   },
+   {
+    "file": "src\\panels\\DiscoveryPanel.mjs",
+    "line": 1030
+   },
+   {
+    "file": "src\\panels\\DiscoveryPanel.mjs",
+    "line": 1042
+   },
+   {
+    "file": "src\\panels\\DiscoveryPanel.mjs",
+    "line": 1238
+   },
+   {
+    "file": "src\\panels\\DiscoveryPanel.mjs",
+    "line": 1290
+   },
+   {
+    "file": "src\\panels\\DiscoveryPanel.mjs",
+    "line": 1305
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\DiscoveryPanel.css",
+   "sel": ".disc-detail-menu",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "fav-detail-menu",
+  "uses": [
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2258
+   },
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2266
+   },
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2278
+   },
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2332
+   },
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2357
+   },
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2367
+   },
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2467
+   },
+   {
+    "file": "src\\panels\\FavouritesPanel.mjs",
+    "line": 2530
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\FavouritesPanel.css",
+   "sel": ".fav-detail-menu",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "gc-search-clear",
+  "uses": [
+   {
+    "file": "src\\panels\\GearClosetPanel.mjs",
+    "line": 1875
+   },
+   {
+    "file": "src\\panels\\GearClosetPanel.mjs",
+    "line": 2634
+   },
+   {
+    "file": "src\\panels\\GearClosetPanel.mjs",
+    "line": 3638
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearClosetPanel.css",
+   "sel": ".gc-search-clear",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "gc-bulk-bar",
+  "uses": [
+   {
+    "file": "src\\panels\\GearClosetPanel.mjs",
+    "line": 2402
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearClosetPanel.css",
+   "sel": ".gc-bulk-bar",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "sp-detail-more-menu",
+  "uses": [
+   {
+    "file": "src\\panels\\GearClosetPanel.mjs",
+    "line": 3998
+   },
+   {
+    "file": "src\\panels\\GearClosetPanel.mjs",
+    "line": 4006
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearClosetPanel.css",
+   "sel": ".sp-detail-more-menu",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "pack-summary-modal",
+  "uses": [
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 3999
+   },
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 4002
+   },
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 4139
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearOptimizerPanel.css",
+   "sel": ".anatomy-modal, .pack-summary-modal",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "anatomy-modal",
+  "uses": [
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 4136
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearOptimizerPanel.css",
+   "sel": ".anatomy-modal, .pack-summary-modal",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "sim-popover-picker",
+  "uses": [
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 4141
+   },
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 4170
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearOptimizerPanel.css",
+   "sel": ".sim-popover-picker.open",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "gop-filter-pill",
+  "uses": [
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 4145
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearOptimizerPanel.css",
+   "sel": ".gop-filter-pill",
+   "display": "inline-flex"
+  },
+  "before": "inline-flex",
+  "after": "none"
+ },
+ {
+  "tok": "gop-filter-menu",
+  "uses": [
+   {
+    "file": "src\\panels\\GearOptimizerPanel.mjs",
+    "line": 4160
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\GearOptimizerPanel.css",
+   "sel": ".gop-filter-menu",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "mp-sidebar-normal",
+  "uses": [
+   {
+    "file": "src\\panels\\MapPanel.mjs",
+    "line": 4952
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\MapPanel.css",
+   "sel": ".mp-sidebar-normal",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "mp-sidebar-footer",
+  "uses": [
+   {
+    "file": "src\\panels\\MapPanel.mjs",
+    "line": 4953
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\MapPanel.css",
+   "sel": ".mp-sidebar-footer",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "sr-title-rename",
+  "uses": [
+   {
+    "file": "src\\panels\\SavedRoutesPanel.mjs",
+    "line": 1743
+   },
+   {
+    "file": "src\\panels\\SavedRoutesPanel.mjs",
+    "line": 1766
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\SavedRoutesPanel.css",
+   "sel": ".sr-title-rename",
+   "display": "inline-flex"
+  },
+  "before": "inline-flex",
+  "after": "none"
+ },
+ {
+  "tok": "stats-month-chip",
+  "uses": [
+   {
+    "file": "src\\panels\\StatsPanel.mjs",
+    "line": 174
+   },
+   {
+    "file": "src\\panels\\StatsPanel.mjs",
+    "line": 219
+   },
+   {
+    "file": "src\\panels\\StatsPanel.mjs",
+    "line": 221
+   }
+  ],
+  "hit": {
+   "file": "src\\panels\\StatsPanel.css",
+   "sel": ".stats-month-chip",
+   "display": "inline-flex"
+  },
+  "before": "inline-flex",
+  "after": "none"
+ },
+ {
+  "tok": "topbar-mock-select",
+  "uses": [
+   {
+    "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+    "line": 483
+   },
+   {
+    "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+    "line": 500
+   },
+   {
+    "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+    "line": 504
+   },
+   {
+    "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+    "line": 2772
+   },
+   {
+    "file": "src\\shell\\chrome\\ChromeMounts.mjs",
+    "line": 2776
+   }
+  ],
+  "hit": {
+   "file": "src\\shell\\chrome\\Topbar.html",
+   "sel": "#shell-topbar .topbar-mock-select",
+   "display": "inline-flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "at-triggers-pop",
+  "uses": [
+   {
+    "file": "src\\views\\ActiveTripView.mjs",
+    "line": 3430
+   },
+   {
+    "file": "src\\views\\ActiveTripView.mjs",
+    "line": 3493
+   },
+   {
+    "file": "src\\views\\ActiveTripView.mjs",
+    "line": 3504
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\ActiveTripView.html",
+   "sel": ".at-triggers-pop",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "at-side-expand-tab",
+  "uses": [
+   {
+    "file": "src\\views\\ActiveTripView.mjs",
+    "line": 4722
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\ActiveTripView.html",
+   "sel": ".at-side-expand-tab",
+   "display": "inline-flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "rm-weather-badge",
+  "uses": [
+   {
+    "file": "src\\views\\ActiveTripView.mjs",
+    "line": 6427
+   },
+   {
+    "file": "src\\views\\ActiveTripView.mjs",
+    "line": 6437
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\ActiveTripView.html",
+   "sel": ".ha-step:not(.done) .rm-weather-badge",
+   "display": "inline-flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "at-wrap-hub",
+  "uses": [
+   {
+    "file": "src\\views\\ActiveTripView.mjs",
+    "line": 7534
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\ActiveTripView.html",
+   "sel": ".at-wrap-hub",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "dashboard-trip-chips",
+  "uses": [
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2410
+   },
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2489
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\DashboardView.html",
+   "sel": ".dashboard-trip-chips",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "dw-chips-hint",
+  "uses": [
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2434
+   },
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2621
+   },
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2651
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\DashboardView.html",
+   "sel": ".dashboard-hero-card:not(:hover):not(:focus-within) .dw-chips-hint",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "dashboard-stat-chips",
+  "uses": [
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2609
+   },
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2618
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\DashboardView.html",
+   "sel": ".dashboard-stat-chips",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "plan-warn-ico",
+  "uses": [
+   {
+    "file": "src\\views\\DashboardView.mjs",
+    "line": 2683
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\DashboardView.html",
+   "sel": ".dashboard-plan-cta.warn .plan-warn-ico",
+   "display": "inline"
+  },
+  "before": "inline",
+  "after": "none"
+ },
+ {
+  "tok": "fcf-stack",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+    "line": 1188
+   },
+   {
+    "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+    "line": 1190
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\ForecastFullWidget.mjs",
+   "sel": ".fcf-stack",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "fc-hourly-scroll",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\ForecastWidget.mjs",
+    "line": 1029
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\ForecastWidget.mjs",
+   "sel": ".fc-hourly-scroll",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "fc-hourly-wrap",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\ForecastWidget.mjs",
+    "line": 1665
+   },
+   {
+    "file": "src\\views\\widgets\\ForecastWidget.mjs",
+    "line": 1680
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\ForecastWidget.mjs",
+   "sel": ".fc-hourly-wrap",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "gp-detail-pop",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\GearPackWidget.mjs",
+    "line": 2127
+   },
+   {
+    "file": "src\\views\\widgets\\GearPackWidget.mjs",
+    "line": 3610
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\GearPackWidget.mjs",
+   "sel": ".gp-item.popover-open .gp-detail-pop, .gp-item.popover-open .detail-hover, .gp-item.popover-open .gid-pop",
+   "display": "block"
+  },
+  "before": "block",
+  "after": "none"
+ },
+ {
+  "tok": "gp-qa-results",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\GearPackWidget.mjs",
+    "line": 3071
+   },
+   {
+    "file": "src\\views\\widgets\\GearPackWidget.mjs",
+    "line": 3965
+   },
+   {
+    "file": "src\\views\\widgets\\GearPackWidget.mjs",
+    "line": 3985
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\GearPackWidget.mjs",
+   "sel": ".gp-qa-results",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "gp-qa-pill",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\GearPackWidget.mjs",
+    "line": 3950
+   },
+   {
+    "file": "src\\views\\widgets\\GearPackWidget.mjs",
+    "line": 3952
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\GearPackWidget.mjs",
+   "sel": ".gp-qa-pill",
+   "display": "inline-flex"
+  },
+  "before": "inline-flex",
+  "after": "none"
+ },
+ {
+  "tok": "ov-review-row",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\InsightsWidget.mjs",
+    "line": 917
+   },
+   {
+    "file": "src\\views\\widgets\\InsightsWidget.mjs",
+    "line": 931
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\ActiveTripView.html",
+   "sel": ".ov-review-row",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "at-insp-score-deductions",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\ScoreFullWidget.mjs",
+    "line": 552
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\ActiveTripView.html",
+   "sel": ".at-insp-score-deductions",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "ov-score-breakdown",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\ScoreWidget.mjs",
+    "line": 181
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\ActiveTripView.html",
+   "sel": ".ov-score-breakdown",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "wtf-filters-pop",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\WeatherTimelineFullWidget.mjs",
+    "line": 1046
+   },
+   {
+    "file": "src\\views\\widgets\\WeatherTimelineFullWidget.mjs",
+    "line": 1068
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\WeatherTimelineFullWidget.mjs",
+   "sel": ".wtf-filters-pop",
+   "display": "flex"
+  },
+  "before": "flex",
+  "after": "none"
+ },
+ {
+  "tok": "mn-stats",
+  "uses": [
+   {
+    "file": "src\\views\\widgets\\WeatherTimelineWidget.mjs",
+    "line": 1360
+   }
+  ],
+  "hit": {
+   "file": "src\\views\\widgets\\WeatherTimelineWidget.mjs",
+   "sel": ".mn-stats",
+   "display": "grid"
+  },
+  "before": "grid",
+  "after": "none"
+ }
+]

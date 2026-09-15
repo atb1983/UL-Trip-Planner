@@ -45,6 +45,7 @@ const { createLogicRulesHandler } = require('./rpc/logic-rules');
 const { createGearItemsHandler } = require('./rpc/gear-items');
 const { createCrewHandler } = require('./rpc/crew');
 const { createFavouritesHandler } = require('./rpc/favourites');
+const { createPoisHandler } = require('./rpc/pois');
 const { createTripStateHandler } = require('./rpc/trip-state');
 const { createGearLogicHandler } = require('./rpc/gear-logic');
 // PR-A8 — astro domain handler: getLunarForecastData migrated out of the
@@ -217,6 +218,9 @@ const favouritesHandler = createFavouritesHandler({
   // getGearRepository above).
   getFavouritePlacesRepo: () => context.FavoritePlacesRepositoryInstance,
 });
+// Global POIs are user-owned and route-independent (discarding a route must
+// not delete them), so they own their Mongo boundary like favourites do.
+const poisHandler = createPoisHandler({ getDb: () => db });
 const tripStateHandler = createTripStateHandler({ getDb: () => db });
 const gearLogicHandler = createGearLogicHandler({
   getDb: () => db,
@@ -3054,6 +3058,18 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
         return res.json({ result });
       } catch (e) {
         const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
+    }
+
+    // Global POIs — user-owned places that outlive every route.
+    if (poisHandler.canHandle(method)) {
+      try {
+        const result = await poisHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR'
+          : (e.code === 'POI_LIMIT_REACHED' ? 'POI_LIMIT_REACHED' : 'RPC_EXECUTION_ERROR');
         return res.json({ error: e.message, code });
       }
     }

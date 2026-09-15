@@ -650,15 +650,28 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
-     * Captioned waypoint label body — ONE definition for every surface that
-     * shows a waypoint label (Map panel markers, Saved Routes preview).
-     * Values are captioned (Name / Type / Coordinates / Distance / Elevation)
-     * so the numbers are readable, and user input (waypoint names, custom
-     * point types) is escaped because this string becomes tooltip markup.
+     * Waypoint label card — ONE definition for every surface that shows a
+     * waypoint label (Map panel markers, Saved Routes preview). The numbers are
+     * captioned (Distance / Elevation / Coordinates) and grouped in a row grid
+     * under the waypoint's own name, so the label reads as a small card rather
+     * than one run-on line of "Label: value" pairs (user request: icons +
+     * separation + a wider body).
      *
-     * values: { name, type, lat, lon, distanceKm?, elev?, prevElev? }
+     * The optional footer button opens the surface's own waypoint context menu
+     * (the right-click popover). Only surfaces that HAVE one ask for it: the Map
+     * panel passes `menu: true`, the read-only Saved Routes preview does not, so
+     * its card never offers an action it cannot honour.
+     *
+     * User input (waypoint names, custom point types) is escaped — this string
+     * becomes tooltip markup (AGENTS §3.6).
+     *
+     * values: { name, type, lat, lon, distanceKm?, elev?, prevElev?,
+     *           nameIcon?, typeIcon?, menu? }
      *   distanceKm — leg distance from the PREVIOUS waypoint (omit for start)
      *   prevElev   — previous waypoint's elevation (omit to hide the delta)
+     *   nameIcon   — emoji shown before the name (role icon / point type)
+     *   typeIcon   — emoji shown in the type badge
+     *   menu       — render the "more options" button (opens the ctx menu)
      */
     function waypointTooltipHtml(values) {
       values = values || {};
@@ -683,23 +696,55 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         var n = Number(v);
         return isFinite(n) ? n.toFixed(5) : '--';
       }
-      var lines = [
-        t('panel.map.wpTooltipName', 'Name') + ': ' + esc(values.name),
-        t('panel.map.wpTooltipType', 'Type') + ': ' + esc(values.type),
-        t('panel.map.wpTooltipCoords', 'Coordinates') + ': ' + coord(values.lat) + ', ' + coord(values.lon)
-      ];
+      // One metric line: icon + caption + value. The caption is the SAME
+      // translated string the flat label used, so existing locales keep working.
+      function row(icon, label, value, valueClass) {
+        return '<div class="mp-wp-tip-row">'
+          + '<span class="mp-wp-tip-ico" aria-hidden="true">' + icon + '</span>'
+          + '<span class="mp-wp-tip-label">' + esc(label) + '</span>'
+          + '<span class="mp-wp-tip-val' + (valueClass ? ' ' + valueClass : '') + '">' + value + '</span>'
+          + '</div>';
+      }
+      var html = '<div class="mp-wp-tip">';
+      // Head — the waypoint itself (name + its type badge).
+      html += '<div class="mp-wp-tip-head">'
+        + '<span class="mp-wp-tip-name">'
+        + (values.nameIcon ? '<span class="mp-wp-tip-ico" aria-hidden="true">' + esc(values.nameIcon) + '</span>' : '')
+        + esc(values.name)
+        + '</span>';
+      if (values.type) {
+        html += '<span class="mp-wp-tip-type">'
+          + (values.typeIcon ? '<span aria-hidden="true">' + esc(values.typeIcon) + '</span> ' : '')
+          + esc(values.type) + '</span>';
+      }
+      html += '</div>';
+      // Metrics — each on its own line, so a long name never crowds the numbers.
+      var rows = '';
       if (typeof values.distanceKm === 'number' && isFinite(values.distanceKm)) {
-        lines.push(t('panel.map.distance', 'Distance') + ': → ' + dist(values.distanceKm));
+        rows += row('🛣️', t('panel.map.distance', 'Distance'), '→ ' + esc(dist(values.distanceKm)));
       }
       if (typeof values.elev === 'number' && isFinite(values.elev)) {
-        var elevLine = t('panel.map.wpTooltipElevation', 'Elevation') + ': ' + Math.round(values.elev) + ' m';
+        var deltaHtml = '';
         if (typeof values.prevElev === 'number' && isFinite(values.prevElev)) {
           var delta = values.elev - values.prevElev;
-          elevLine += ' (' + (delta >= 0 ? '+' : '') + Math.round(delta) + ' m)';
+          deltaHtml = '<span class="mp-wp-tip-delta ' + (delta >= 0 ? 'is-up' : 'is-down') + '">'
+            + (delta >= 0 ? '+' : '') + Math.round(delta) + ' m</span>';
         }
-        lines.push(elevLine);
+        rows += row('⛰️', t('panel.map.wpTooltipElevation', 'Elevation'), Math.round(values.elev) + ' m' + deltaHtml);
       }
-      return lines.join('<br>');
+      rows += row('🧭', t('panel.map.wpTooltipCoords', 'Coordinates'), esc(coord(values.lat) + ', ' + coord(values.lon)));
+      html += '<div class="mp-wp-tip-rows">' + rows + '</div>';
+      // Footer — the surface's own context menu (right-click menu), one tap away.
+      if (values.menu) {
+        html += '<div class="mp-wp-tip-foot">'
+          + '<button type="button" class="mp-wp-tip-menu" data-mp-wp-tip-action="menu">'
+          + '<span aria-hidden="true">⋯</span> '
+          + esc(t('panel.map.wpTooltipMenu', 'More options'))
+          + '</button>'
+          + '</div>';
+      }
+      html += '</div>';
+      return html;
     }
 
     /**

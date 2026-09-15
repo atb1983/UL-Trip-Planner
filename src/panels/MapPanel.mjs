@@ -6,12 +6,26 @@
  * interface; bootInlineMap → #map-inline-container inline-mode detection).
  *
  * Panel contract: mount(slotEl, props) · refresh(slotEl, props) · unmount()
- * NO import statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
  *
  * Phase 173: i18n wired via [data-i18n] attributes + globalReapplyI18n() call
  * after render. All visible UI strings translatable (en + es).
+ *
+ * The ONE import below is the sanctioned service path (this file is loaded as
+ * a real ES module — index-shell.html: `<script type="module" src="/js/panels/
+ * MapPanel.mjs">`): the browser half of the user's GLOBAL POI store. POIs live
+ * outside the route (src/services/PoiStore.mjs + server/rpc/pois.js), so the
+ * panel reads them from there instead of keeping them in route.waypoints.
+ * The classic vm harness in MapPanel.tests.js strips import lines; every use
+ * goes through _resolvePoiStore(), which tolerates an unresolved binding, so
+ * the panel degrades to "no global POIs" there instead of throwing.
  */
+import { getPoiStore } from '/js/services/PoiStore.mjs';
+import {
+  isRoutingWaypoint as _ruIsRoutingWaypoint,
+  routeEndpoints as _ruRouteEndpoints,
+  assignRouteRoles as _ruAssignRouteRoles,
+} from '/js/route-ui-helpers.mjs';
 
 (function () {
   'use strict';
@@ -129,8 +143,23 @@
   var _panelState = {
     view: 'condensed',         // 'condensed' | 'full'
     activeTileId: 'osm',
-    waypoints: []              // { lat, lon, name, type, pointType?, customPointType?, routing? }
+    waypoints: [],             // { lat, lon, name, type, pointType?, customPointType?, routing? }
+    // The user's GLOBAL POIs — a read-only mirror of the store snapshot
+    // ({ id, name, lat, lon, pointType?, customPointType?, note?, elev? }).
+    // Deliberately NOT part of `waypoints`: a POI belongs to the account, so
+    // discarding the route (or starting a new one) must leave it standing.
+    pois: []
   };
+  // Global POI library (src/services/PoiStore.mjs). `_poiStore` stays null when
+  // the app seams are missing (classic test harness, signed-out/desktop shell),
+  // in which case the panel simply has no global POIs.
+  var _poiStore = null;
+  var _poiStoreUnsub = null;
+  // Which GLOBAL POI the open map context menu targets. The shared popover
+  // bridges only a numeric target (window._mpCtxWpIdx), so a POI is addressed
+  // with POI_CTX_SENTINEL and this id says which one — see _openWaypointCtxPopover.
+  var _ctxPoiId = null;
+  var POI_CTX_SENTINEL = -1;
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
@@ -252,11 +281,14 @@
   }
 
   // Default editable-title value when nothing else names the route yet:
-  // "Origin → Destination" from the first/last waypoints.
+  // "Origin → Destination" from the route's ENDPOINTS (the roles
+  // _syncRouteRoles derives), not from the first and last array entries — a POI
+  // parked at either end is not what the route is called.
   function _routeDefaultTitle() {
-    var wps = _panelState.waypoints;
-    if (!wps || !wps.length) return '';
-    return (wps[0].name || 'Waypoint 1') + ' → ' + (wps[wps.length - 1].name || 'Destination');
+    var ends = _routeEnds();
+    if (!ends.origin) return '';
+    var dest = ends.destination || ends.origin;
+    return (ends.origin.name || 'Waypoint 1') + ' → ' + (dest.name || 'Destination');
   }
 
   // The activity pill shows the current activity (icon + label).
@@ -326,12 +358,49 @@
   // old hidden-TYPE filter persisted a list per route (`mp_hiddenPointTypes`)
   // and was removed, so this is a transient view toggle, not a saved setting.
   var _poisVisible = true;
+  // Which sidebar tab is showing (user request): 'stops' (route stops) or
+  // 'pois'. Module state, not DOM state, because a full re-render wipes the
+  // sidebar (`_render`) — the active tab has to survive adding a waypoint or
+  // switching the panel view, or the user gets bounced back to Route stops.
+  //
+  // It is ALSO the user's last choice ACROSS sessions (user request), so it is a
+  // device-level UI preference — the same class as the tile choice — and it is
+  // stored through the versioned helper (js/trip-dialed-storage.mjs,
+  // `tripdialed.storage.v1.td_map_sidebar_tab`) rather than a raw localStorage
+  // call. Without the helper (the classic vm harness, a shell that has not
+  // loaded it) the tab still works for the session; it just is not remembered.
+  var SIDEBAR_TAB_KEY = 'td_map_sidebar_tab';
+  /** The remembered tab, or null when nothing usable is stored. An unknown or
+   *  malformed value is IGNORED rather than applied: the sidebar must never
+   *  open with neither list showing because storage held something unexpected. */
+  function _readSidebarTab() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return null;
+      var saved = st.get(SIDEBAR_TAB_KEY, null);
+      return (saved === 'stops' || saved === 'pois') ? saved : null;
+    } catch (_) { return null; }
+  }
+  function _persistSidebarTab(tab) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(SIDEBAR_TAB_KEY, tab);
+    } catch (_) { /* quota / private mode — the switch itself still worked */ }
+  }
+  var _sidebarTab = _readSidebarTab() || 'stops';
+  // Calculated-route PAGE state (user request). `_routeDetailsOpen` is the
+  // user's navigation (link → page → back arrow); `_routeDetailsAvailable` is
+  // whether there is a step list to show at all — a route with geometry but
+  // no ORS steps has neither page nor link, so the link can never open an
+  // empty page. Both are module state so a re-render keeps the page open.
+  var _routeDetailsOpen = false;
+  var _routeDetailsAvailable = false;
 
   function _routingWaypointCount() {
     var wps = _panelState.waypoints;
     var count = 0;
     for (var i = 0; i < wps.length; i++) {
-      if (_isRoutingWaypoint(wps[i], i, wps.length)) count++;
+      if (_isRoutingWaypoint(wps[i])) count++;
     }
     return count;
   }
@@ -354,27 +423,76 @@
     return true;
   }
 
-  // A waypoint participates in ORS routing when:
-  // - it is the first (origin) or last (destination) waypoint, OR
-  // - it carries an explicit routing flag (the "＋ Add POI" button writes
-  //   false; a tagged POI can be promoted back by clearing the tag), OR
-  // - its point type is the NEUTRAL 'location' — what addWaypoint /
-  //   insertWaypoint stamp on a plain stop — or it has no type at all.
+  // Does a waypoint take part in the routed line?
   //
-  // POI-category types (water, camp, food, shelter, summit, hazard, …) and a
-  // custom label mark a SIDE-NOTE, not a via-point, so they stay out of the
-  // coordinate list: the server's 50-point cap is real and a water marker
-  // should not consume one. That makes the type picker the routing toggle —
-  // tag a stop with a POI category to sideline it, or set it back to
-  // 📍 Location to put it back on the route.
-  function _isRoutingWaypoint(wp, idx, total) {
-    if (!wp) return false;
-    if (idx === 0 || idx === total - 1) return true;
-    if (wp.routing === true) return true;
-    if (wp.routing === false) return false;
-    if (wp.pointType && wp.pointType !== 'location') return false;
-    if (wp.customPointType && String(wp.customPointType).trim()) return false;
-    return true;
+  // The rule is a property of the WAYPOINT, never of its position in the list —
+  // it lives in js/route-ui-helpers.mjs (`isRoutingWaypoint`) so the Map panel
+  // and every read-only surface share ONE definition:
+  // - a legacy `routing` flag is the user's own earlier statement (LEGACY-READ
+  //   ONLY: no current code path writes it, but saved routes persist their
+  //   waypoints verbatim, so a route saved by the old build still carries
+  //   `routing:false` on its POIs and must not suddenly route through them),
+  // - a POI point type (water, camp, food, shelter, summit, hazard, …) or a
+  //   custom label marks a SIDE-NOTE rather than a via-point, so it stays out
+  //   of the coordinate list: the server's 50-point cap is real and a water
+  //   marker should not consume one,
+  // - anything else — the neutral 📍 location that addWaypoint / insertWaypoint
+  //   stamp, or no type at all — is a stop.
+  //
+  // That makes the type picker the routing toggle: tag a stop with a POI
+  // category to sideline it, or set it back to 📍 Location to put it back on
+  // the route. Position decides nothing, which is the point: a POI parked first
+  // or last is a side note, not the route's start or finish.
+  function _isRoutingWaypoint(wp) {
+    return _ruIsRoutingWaypoint(wp);
+  }
+
+  /**
+   * Write the route roles ('origin' | 'dest' | 'waypt') onto the waypoints.
+   *
+   * `wp.type` is DERIVED — the first routing stop is the origin, the last is the
+   * destination — and stored explicitly so markers, sidebar rows, saved routes
+   * and exports agree on which stop is which end. Called after every structural
+   * change (add / insert / remove / reorder / import / re-tag / seed); a POI
+   * sitting at either end stays 'waypt', so it can never be the start or the
+   * finish. Returns true when a role actually changed.
+   */
+  function _syncRouteRoles(wps) {
+    return _ruAssignRouteRoles(wps || _panelState.waypoints);
+  }
+
+  /** The route's two ends by ROLE (js/route-ui-helpers.mjs owns the rule). */
+  function _routeEnds() {
+    return _ruRouteEndpoints(_panelState.waypoints);
+  }
+
+  /**
+   * One seeded waypoint from a caller-supplied record (a saved route opened for
+   * editing, a Favourites/Discovery "create route" seed, the read-only location
+   * viewer).
+   *
+   * The POI identity has to ride along: `pointType` / `customPointType` (and the
+   * legacy `routing` flag) are what make a waypoint a SIDE NOTE rather than a
+   * route stop, so dropping them on load silently promoted every tagged POI to
+   * a stop — and, while the endpoints were positional, to the route's origin or
+   * destination. The role (`type`) is NOT taken from here; `_syncRouteRoles`
+   * derives it from the routing subset once the list is complete.
+   */
+  function _seedWaypoint(src, idx) {
+    var wp = {
+      lat: src.lat, lon: src.lon,
+      name: src.name || ('Waypoint ' + (idx + 1)),
+      type: 'waypt',
+      notes: (typeof src.notes === 'string' && src.notes.trim()) ? src.notes : undefined,
+      // Preserve real per-waypoint elevation (imported GPX/KML routes carry
+      // it) — without this the edit drill-in drops .elev and the elevation
+      // profile shows the empty state despite real data.
+      elev: (typeof src.elev === 'number' ? src.elev : (typeof src.z === 'number' ? src.z : undefined)),
+    };
+    if (src.pointType) wp.pointType = src.pointType;
+    if (src.customPointType && String(src.customPointType).trim()) wp.customPointType = String(src.customPointType);
+    if (src.routing === true || src.routing === false) wp.routing = src.routing;
+    return wp;
   }
 
   // Waypoint point-type catalog (user request): the ⋮ context menu can tag a
@@ -527,14 +645,59 @@
   // point-type picker (icon grid + custom input + back item) instead of
   // collapsing into an inline row. The menu's DOM nodes are detached — their
   // listeners survive — so "back" re-appends them without re-wiring.
-  function _wpShowTypeSubmenu(popover, wp, idx) {
+  // A point-type TARGET: the picker only needs to READ the current type and
+  // WRITE a new one, so it takes this adapter rather than a waypoint index. A
+  // route stop is addressed by list index, a global POI by store id — the
+  // picker no longer knows (or cares) which kind it is editing, which is what
+  // lets the same icon grid + custom input serve both.
+  function _waypointTypeTarget(idx) {
+    return {
+      get: function () { return _panelState.waypoints[idx] || null; },
+      set: function (patch) {
+        var wp = _panelState.waypoints[idx];
+        if (!wp) return false;
+        if (patch.pointType !== undefined) {
+          if (patch.pointType) wp.pointType = patch.pointType; else delete wp.pointType;
+        }
+        if (patch.customPointType !== undefined) {
+          if (patch.customPointType) wp.customPointType = patch.customPointType; else delete wp.customPointType;
+        }
+        // Tagging a stop with a POI category sidelines it, and clearing the tag
+        // puts it back — so the roles are re-derived HERE, before the caller's
+        // re-render: a stop that left the route must stop being (or claiming to
+        // be) the origin/destination, and one that rejoined must take the role
+        // its new position in the routing subset gives it.
+        _syncRouteRoles();
+        return true;
+      }
+    };
+  }
+  function _poiTypeTarget(id) {
+    return {
+      get: function () { return _findPoi(id); },
+      set: function (patch) {
+        if (!_poiStore) return false;
+        var clean = {};
+        // null (not 'absent') is what CLEARS a field for the store/server pair.
+        if (patch.pointType !== undefined) clean.pointType = patch.pointType || null;
+        if (patch.customPointType !== undefined) clean.customPointType = patch.customPointType || null;
+        try {
+          var pending = _poiStore.update(id, clean);
+          if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+        } catch (_) { return false; }
+        return true;
+      }
+    };
+  }
+  function _wpShowTypeSubmenu(popover, target) {
+    var current = (target && typeof target.get === 'function') ? target.get() : null;
     var menuKids = [];
     while (popover.firstChild) menuKids.push(popover.removeChild(popover.firstChild));
     var sub = document.createElement('div');
     sub.className = 'mp-wp-type-submenu';
     sub.innerHTML = '<button type="button" class="mp-wp-ctx-item mp-wp-type-back" data-action="type-back" role="menuitem">'
       + '<span aria-hidden="true">←</span> ' + _escM(_t('panel.map.backToMenu', 'Back to menu')) + '</button>'
-      + _buildPointTypePicker(wp);
+      + _buildPointTypePicker(current);
     popover.appendChild(sub);
     popover._mpMenuKids = menuKids;
     // The picker is wider than the menu — re-anchor to the button.
@@ -548,66 +711,59 @@
       popover._mpMenuKids = null;
       _wpRepositionPopover(popover);
     });
-    _wireTypePickerControls(sub, idx, function () {
+    _wireTypePickerControls(sub, target, function () {
       _wpHidePopover(popover);
     });
   }
   // Wire a point-type picker's icon grid + custom input + clear action.
   // onDone closes the picker surface after a choice is made or cancelled.
-  function _wireTypePickerControls(rootEl, wpIdx, onDone) {
+  function _wireTypePickerControls(rootEl, target, onDone) {
+    // ONE write path for both target kinds: apply the patch, close the surface,
+    // redraw the list (the row/icon follows the store snapshot) and say so.
+    function apply(patch, toastKey, toastFallback, toastType) {
+      if (!target || typeof target.set !== 'function') return;
+      if (!target.set(patch)) return;
+      if (onDone) onDone();
+      _renderWaypointList();
+      _toast('🏷️ ' + _t(toastKey, toastFallback), toastType);
+    }
+    var hasTarget = !!(target && typeof target.get === 'function' && target.get());
     var opts = rootEl.querySelectorAll('.mp-wp-type-opt');
     for (var oi = 0; oi < opts.length; oi++) {
       (function (optEl) {
         optEl.addEventListener('click', function () {
-          var wp = _panelState.waypoints[wpIdx];
-          if (!wp) return;
+          if (!hasTarget) return;
           var key = optEl.getAttribute('data-point-type-key');
           if (key === null) return;
           if (!key) {
             // Default "None" option — clear any assigned built-in/custom type.
-            delete wp.pointType;
-            delete wp.customPointType;
-            if (onDone) onDone();
-            _renderWaypointList();
-            _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+            apply({ pointType: null, customPointType: null },
+              'panel.map.typeCleared', 'Waypoint type cleared', 'info');
             return;
           }
-          wp.pointType = key;
-          delete wp.customPointType;
-          if (onDone) onDone();
-          _renderWaypointList();
-          _toast('🏷️ ' + _t('panel.map.typeSet', 'Waypoint type set'), 'success');
+          apply({ pointType: key, customPointType: null },
+            'panel.map.typeSet', 'Waypoint type set', 'success');
         });
       })(opts[oi]);
     }
     var clearBtn = rootEl.querySelector('[data-point-type-clear]');
     if (clearBtn) clearBtn.addEventListener('click', function () {
-      var wp = _panelState.waypoints[wpIdx];
-      if (!wp) return;
-      delete wp.pointType;
-      delete wp.customPointType;
-      if (onDone) onDone();
-      _renderWaypointList();
-      _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+      apply({ pointType: null, customPointType: null },
+        'panel.map.typeCleared', 'Waypoint type cleared', 'info');
     });
     var customInput = rootEl.querySelector('[data-point-type-custom-input]');
     if (customInput) customInput.addEventListener('keydown', function (ev) {
       if (ev && ev.key === 'Enter') {
         ev.preventDefault();
-        var wp = _panelState.waypoints[wpIdx];
-        if (!wp) return;
+        if (!hasTarget) return;
         var val = customInput.value.trim();
         if (val) {
-          wp.customPointType = val;
-          delete wp.pointType;
-          _toast('🏷️ ' + _t('panel.map.typeSet', 'Waypoint type set'), 'success');
+          apply({ customPointType: val, pointType: null },
+            'panel.map.typeSet', 'Waypoint type set', 'success');
         } else {
-          delete wp.customPointType;
-          delete wp.pointType;
-          _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+          apply({ pointType: null, customPointType: null },
+            'panel.map.typeCleared', 'Waypoint type cleared', 'info');
         }
-        if (onDone) onDone();
-        _renderWaypointList();
       }
       if (ev && ev.key === 'Escape') {
         ev.preventDefault();
@@ -716,6 +872,50 @@
     return h;
   }
 
+  // ── Sidebar tabs (route stops ⇄ POIs) ──
+  /** One sidebar tab button. Both tabs are the same markup with different
+   *  ids/icon/label, so it is generated rather than written out twice (the two
+   *  copies is how the pair could drift). */
+  function _sidebarTabHtml(key, icon, i18nKey, label, countClass, countId) {
+    var on = _sidebarTab === key;
+    return '<button type="button" class="mp-tab' + (on ? ' active' : '') + '"'
+      + ' id="mp-tab-' + key + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '"'
+      + ' aria-controls="mp-tabpanel-' + key + '" tabindex="' + (on ? '0' : '-1') + '">'
+      + '<span aria-hidden="true">' + icon + '</span> '
+      + '<span class="mp-tab-label" data-i18n="' + i18nKey + '">' + label + '</span>'
+      + '<span class="' + countClass + '" id="' + countId + '">0</span>'
+      + '</button>';
+  }
+
+  /** Show a sidebar tab: swaps which list is on screen, keeps the roving
+   *  tabindex + aria-selected in sync, and (optionally) moves focus to the tab
+   *  it just activated (keyboard path). No-op when the full view is not
+   *  mounted (condensed card renders no tabs). */
+  function _activateSidebarTab(which, focusTab) {
+    var next = which === 'pois' ? 'pois' : 'stops';
+    // Remember the choice (user request). This is the ONLY write path, and it
+    // is deliberately not a render-time default: it covers both the user's tab
+    // press and the programmatic reveals the user CAUSED (Add POI → the POIs
+    // tab, tapping a POI row), and writes only when the tab actually changes.
+    if (next !== _sidebarTab) _persistSidebarTab(next);
+    _sidebarTab = next;
+    if (!_slotEl) return;
+    var keys = ['stops', 'pois'];
+    for (var i = 0; i < keys.length; i++) {
+      var on = keys[i] === _sidebarTab;
+      var tab = _slotEl.querySelector('#mp-tab-' + keys[i]);
+      var panel = _slotEl.querySelector('#mp-tabpanel-' + keys[i]);
+      if (panel) panel.hidden = !on;
+      if (!tab) continue;
+      if (on) tab.classList.add('active'); else tab.classList.remove('active');
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      // Roving tabindex (WAI-ARIA tabs): only the selected tab is a tab stop,
+      // the pair is reached with ←/→ from it.
+      tab.setAttribute('tabindex', on ? '0' : '-1');
+      if (on && focusTab && typeof tab.focus === 'function') tab.focus();
+    }
+  }
+
   // ── Full view (expanded workspace) ──
   function _buildFullHtml(home) {
     // GPS trail is DEV-only (user request): the breadcrumb recorder toggle + its
@@ -821,9 +1021,13 @@
       + '<div class="mp-details collapsed" id="mp-details">'
       + '<div class="mp-details-header" id="mp-details-header">'
       + '<div class="mp-details-header-label">'
-      + '<button type="button" class="panel-icon-btn-sm mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="' + _escM(_t('panel.savedRoutes.toggleDetails', 'Toggle route details')) + '" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
-      + '<h4 data-i18n="panel.map.details">Details</h4>'
+      + '<h4 data-i18n="panel.map.detailsAndElevation">Details and Elevation</h4>'
       + '</div>'
+      // Disclosure chevron on the RIGHT: the header is space-between, so the
+      // label takes the leading edge and the control the trailing one — the
+      // same label-left/control-right shape every other row in this panel uses
+      // (.mp-toggle-row), instead of a chevron squeezed against the title.
+      + '<button type="button" class="panel-icon-btn-sm mp-details-collapse-btn" id="mp-details-collapse-btn" aria-label="' + _escM(_t('panel.savedRoutes.toggleDetails', 'Toggle route details')) + '" aria-expanded="false" aria-controls="mp-details-body">▼</button>'
       + '</div>'
       + '<div class="mp-details-body" id="mp-details-body">'
       + '<div class="mp-route-head" id="mp-route-head">'
@@ -837,13 +1041,24 @@
       + '</div>'
       + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
       + '<div class="mp-elevation-empty" id="mp-elevation-empty"><span class="mp-elevation-empty-ico" aria-hidden="true">⛰️</span><span data-i18n="panel.map.elevationEmpty">Add waypoints with elevation to see the profile</span></div>'
-      + '</div>'
-      + '</div>'
+      + '</div>' // .mp-elevation-chart
+      + '</div>' // .mp-details-body
+      + '</div>' // .mp-details
+      // Close the LEFT grid column. Without this the map column swallows the
+      // sidebar, which then stacks under the Details panel and leaves the grid's
+      // second column empty (the sidebar IS a direct .mp-body child in the
+      // design; .mp-body's grid only keeps it right-hand if the map column is
+      // actually closed).
       + '</div>' // .mp-map-col
 
       // Sidebar
       + '<div class="mp-sidebar" id="mp-sidebar">'
       + '<div class="mp-sidebar-content" id="mp-sidebar-content">'
+
+      // ── Normal view (search + the two list tabs) ──
+      // Wrapped so the calculated-route PAGE can replace it wholesale: the page
+      // is a sibling of this wrapper, not a section inside it.
+      + '<div class="mp-sidebar-normal" id="mp-sidebar-normal">'
 
       // Search
       + '<div class="mp-search-wrap">'
@@ -852,49 +1067,86 @@
       + '<button type="button" class="mp-search-go" id="mp-search-go" title="' + _escM(_t('panel.map.searchGoTitle', 'Search (Enter)')) + '" aria-label="' + _escM(_t('panel.map.searchAria', 'Search')) + '">GO</button>'
       + '</div>'
 
-      // Route stops (collapsible)
-      + '<div class="mp-section" id="mp-route-stops-sec">'
-      + '<div class="mp-section-head" id="mp-route-stops-head" role="button" tabindex="0" aria-expanded="true">'
-      + '<span class="mp-section-title"><span aria-hidden="true">📍</span> <span data-i18n="panel.map.routeStops">Route stops</span>'
-      + '<span class="mp-section-count is-routing" id="mp-route-stops-count">0</span></span>'
-      // Reorder hint — shown only when there is an INTERMEDIATE stop to move
-      // (a 2-stop route has nothing between its terminals). refresh toggles it.
-      + '<span class="mp-section-hint" id="mp-route-stops-hint" data-i18n="panel.map.tapToReorder" hidden>drag to reorder</span>'
-      + '<span class="mp-chevron" aria-hidden="true">▼</span>'
+      // Sidebar lists — TWO TABS (user request): route stops and points of
+      // interest are peers, not a stack. Each tab owns its list, its count
+      // badge and its add button, and the POI list no longer pushes the stop
+      // list down the column (or the reverse) in a ~299px rail.
+      //
+      // The per-list collapse headers retired with the tabs: a tab already
+      // shows and hides its list, so keeping a second, independently
+      // collapsible header row for the same list was duplicate chrome — the
+      // count chip it held now lives in the tab, where it doubles as the
+      // "there is something in the other tab" affordance.
+      + '<div class="mp-tabs" role="tablist" aria-label="' + _escM(_t('panel.map.sidebarTabs', 'Map lists')) + '">'
+      // SHORT tab labels on purpose: half a ~299px strip is ~143px, and the
+      // full names ("Points of interest") truncated to nothing there. The tab's
+      // accessible name is the icon (aria-hidden) + this label + the count, so
+      // a screen reader still hears "Stops 3" / "POIs 0".
+      + _sidebarTabHtml('stops', '📍', 'panel.map.tabStops', 'Stops', 'mp-tab-count is-routing', 'mp-route-stops-count')
+      + _sidebarTabHtml('pois', '🏕️', 'panel.map.tabPois', 'POIs', 'mp-tab-count is-poi', 'mp-pois-count')
       + '</div>'
-      + '<div class="mp-section-body">'
+
+      // Panel 1 — route stops
+      + '<div class="mp-tabpanel" id="mp-tabpanel-stops" role="tabpanel" aria-labelledby="mp-tab-stops"'
+      + (_sidebarTab === 'stops' ? '' : ' hidden') + '>'
       + '<div class="mp-route-stops" id="mp-route-stops"></div>'
       // Reorder feedback for assistive tech: the drag is invisible to a screen
       // reader, so every committed move is announced here (the focused handle
       // also moves to the stop's new row, so the next ↑/↓ continues from there).
       + '<span class="sr-only" id="mp-stops-status" role="status" aria-live="polite"></span>'
+      // Reorder hint — shown only when there is an INTERMEDIATE stop to move
+      // (a 2-stop route has nothing between its terminals).
+      // _renderWaypointList toggles it.
+      + '<div class="mp-list-hint" id="mp-route-stops-hint" data-i18n="panel.map.tapToReorder" hidden>drag to reorder</div>'
       + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" data-i18n="panel.map.addRouteStop">＋ Add route stop</button>'
       + '</div>'
-      + '</div>'
 
-      // POIs (collapsible)
-      + '<div class="mp-section" id="mp-pois-sec">'
-      + '<div class="mp-section-head" id="mp-pois-head" role="button" tabindex="0" aria-expanded="true">'
-      + '<span class="mp-section-title"><span aria-hidden="true">🏕️</span> <span data-i18n="panel.map.pois">Points of interest</span>'
-      + '<span class="mp-section-count is-poi" id="mp-pois-count">0</span></span>'
+      // Panel 2 — points of interest
+      + '<div class="mp-tabpanel" id="mp-tabpanel-pois" role="tabpanel" aria-labelledby="mp-tab-pois"'
+      + (_sidebarTab === 'pois' ? '' : ' hidden') + '>'
+      // Map-markers toggle: it is about the MAP, not just this list — hiding
+      // the POIs drops their pins too (see the toggle's handler), which is why
+      // it keeps its own labelled row instead of riding the removed header.
+      + '<div class="mp-toggle-row">'
+      + '<span class="mp-toggle-row-label" data-i18n="panel.map.mapMarkers">Map markers</span>'
       + '<button type="button" class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.show">Show</button>'
-      + '<span class="mp-chevron" aria-hidden="true">▼</span>'
       + '</div>'
-      + '<div class="mp-section-body">'
       + '<div class="mp-poi-list" id="mp-poi-list"></div>'
       + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" data-i18n="panel.map.addPoi">＋ Add POI</button>'
       + '</div>'
-      + '</div>'
 
-      // Route Details — turn-by-turn steps from ORS, hidden until route is calculated
-      + '<div class="mp-route-details collapsed" id="mp-route-details" style="display:none;">'
-      + '<div class="mp-section-title mp-section-title--details-header" id="mp-route-details-header">'
-      + '📋 <span data-i18n="panel.map.routeDetails">Route Details</span>'
-      + '<button type="button" class="panel-icon-btn-sm mp-clear-route-btn" id="mp-clear-route-btn" aria-label="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '" title="' + _escM(_t('panel.map.clearRoute', 'Clear route')) + '">✕</button>'
-      + '<span class="mp-route-details-chevron" aria-hidden="true">▼</span>'
+      // "See route details" — the calculated route's ONLY sidebar entry point
+      // (user request): the turn-by-turn list lives on its own full-height page
+      // below, so the column is not spent on a collapsed block. Hidden until a
+      // route with steps actually exists (_renderRouteDetails owns the flag).
+      + '<button type="button" class="mp-details-link" id="mp-route-details-link" hidden>'
+      + '<span aria-hidden="true">📋</span> <span data-i18n="panel.map.routeDetails">Route Details</span>'
+      + '<span class="mp-details-link-arrow" aria-hidden="true">→</span>'
+      + '</button>'
+
+      + '</div>' // .mp-sidebar-normal
+
+      // ── Calculated-route page — full height, replaces the normal view ──
+      // Back arrow returns to the sidebar; the destructive Clear route lives
+      // HERE (user request) so removing the route is a deliberate act from the
+      // page that shows what is being removed, rather than a stray icon next to
+      // the list. Both the sidebar footer and the normal view step aside while
+      // this page is open — it owns the whole column.
+      + '<div class="mp-route-page" id="mp-route-details-page" role="region" aria-labelledby="mp-route-page-title" hidden>'
+      + '<div class="mp-route-page-head">'
+      + '<button type="button" class="panel-icon-btn-sm mp-route-page-back" id="mp-route-details-back" aria-label="' + _escM(_t('panel.map.backToSidebar', 'Back to sidebar')) + '" title="' + _escM(_t('panel.map.backToSidebar', 'Back to sidebar')) + '">←</button>'
+      + '<span class="mp-route-page-title" id="mp-route-page-title">'
+      + '<span aria-hidden="true">📋</span> <span data-i18n="panel.map.routeDetails">Route Details</span>'
+      + '<span class="mp-route-details-mode" id="mp-route-details-mode"></span>'
+      + '</span>'
       + '</div>'
-      + '<div class="mp-route-details-body" id="mp-route-details-body"></div>'
-      + '</div>'
+      + '<div class="mp-route-page-body" id="mp-route-details-body"></div>'
+      // Clear is an EDITING action: a read-only route preview renders the page
+      // as a reader (no destructive CTA at all).
+      + (_readOnlyMode ? '' : '<div class="mp-route-page-foot">'
+        + '<button type="button" class="ul-cta ul-cta--danger" id="mp-clear-route-btn" data-i18n="panel.map.clearRoute">🗑 Clear route</button>'
+        + '</div>')
+      + '</div>' // .mp-route-page
 
       + '</div>' // .mp-sidebar-content
 
@@ -907,7 +1159,7 @@
       // canonical destructive modifier instead of the inline red gradient it
       // used to carry.
       + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>🧭 Calculate Route</button>'
-      + '<button type="button" class="ul-cta ul-cta--danger mp-cta-primary" id="mp-clear-route-footer-btn" data-i18n="panel.map.clearRoute" hidden>🗑 Clear route</button>'
+      // Clear route moved onto the details page (see .mp-route-page above).
       + '<div class="mp-actions-pin" id="mp-actions-pin">'
       + '<button type="button" class="ul-cta ul-cta--primary mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
       + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn" data-i18n="panel.map.updatePlanTrip">💾 Update & plan trip</button>' : '')
@@ -931,7 +1183,7 @@
   function _routingSlots(wps) {
     var out = [];
     for (var i = 0; i < wps.length; i++) {
-      if (_isRoutingWaypoint(wps[i], i, wps.length)) out.push(i);
+      if (_isRoutingWaypoint(wps[i])) out.push(i);
     }
     return out;
   }
@@ -968,6 +1220,8 @@
     var next = wps.slice();
     for (var s = 0; s < slots.length; s++) next[slots[s]] = wps[idxOrder[s]];
     _panelState.waypoints = next;
+    // A move can change which stop is first or last in the routing subset.
+    _syncRouteRoles();
     if (_slotEl) {
       _renderWaypointList();
       _updateStats();
@@ -1116,6 +1370,274 @@
     _reorderStop(idx, target);
   }
 
+  /* ── Global POI library (the user's own places, independent of the route) ──
+     A POI is a place the user curated on the map (camp, water, summit…). It
+     belongs to the ACCOUNT: it is drawn on every route — including a brand-new
+     one — and discarding the route must never take it with it, which is why it
+     lives in the store and not in `_panelState.waypoints`.
+
+     The POIs tab therefore lists TWO things: the global library (durable) and
+     route stops the user tagged with a POI category (route-scoped — unchanged
+     behaviour, they are still saved with and discarded with the route). */
+
+  /** Resolve the shared POI store, or null when the app seams are absent. */
+  function _resolvePoiStore() {
+    try {
+      // The import above is stripped by the classic vm harness, so the binding
+      // can genuinely be missing at runtime — `typeof` is the safe probe.
+      if (typeof getPoiStore === 'function') return getPoiStore();
+    } catch (_) { /* no store seam — global POIs are unavailable, not fatal */ }
+    return null;
+  }
+
+  function _findPoi(id) {
+    var pois = _panelState.pois;
+    for (var i = 0; i < pois.length; i++) { if (pois[i].id === id) return pois[i]; }
+    return null;
+  }
+
+  /** Attach to the user's global POI library. The CACHED list is applied first
+   *  so its pins are on the map immediately; then the server list replaces it
+   *  and anything queued offline is replayed. Every path here is best-effort:
+   *  offline or signed-out leaves the cached list and the outbox intact, which
+   *  is exactly what the store exists for. */
+  function _attachPoiStore() {
+    var store = _resolvePoiStore();
+    _poiStore = store;
+    if (!store) { _panelState.pois = []; return; }
+    _panelState.pois = store.snapshot().pois;
+    if (!_poiStoreUnsub) {
+      _poiStoreUnsub = store.subscribe(function (snap) {
+        _panelState.pois = snap.pois;
+        if (_slotEl && _slotEl.isConnected !== false) _renderWaypointList();
+      });
+    }
+    try {
+      var synced = store.refresh();
+      if (synced && typeof synced.then === 'function') synced.then(function () {}, function () {});
+    } catch (_) { /* refresh is best-effort */ }
+  }
+
+  /** Drop the subscription — the store itself is app-wide and stays alive. */
+  function _detachPoiStore() {
+    if (_poiStoreUnsub) { try { _poiStoreUnsub(); } catch (_) { /* already gone */ } }
+    _poiStoreUnsub = null;
+    _poiStore = null;
+  }
+
+  /** Open the point-type picker for a GLOBAL POI as a sublevel of the map
+   *  context popover that is already open on it (the map menu is the POI's only
+   *  host — a POI row has no ⋮ of its own). */
+  function _editPoiType(id) {
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    if (!_findPoi(id)) return false;
+    var popover = document.getElementById('map-ctx-popover');
+    if (!popover) return false;
+    _wpRestoreMenuIfNeeded(popover);
+    _wpShowTypeSubmenu(popover, _poiTypeTarget(id));
+    return true;
+  }
+
+  /** Add the draft pin to the global library. Throws only on invalid input;
+   *  an unreachable server queues the write instead (the store's contract). */
+  function _addGlobalPoi(fields) {
+    if (!_poiStore) {
+      _toast(_t('panel.map.poiSaveUnavailable', 'Points of interest need a signed-in account to be saved'), 'warn');
+      return null;
+    }
+    try {
+      var pending = _poiStore.add(fields);
+      if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+      return fields;
+    } catch (err) {
+      _toast(_t('panel.map.poiAddFailed', 'Could not add the point of interest'), 'warn');
+      return null;
+    }
+  }
+
+  function _removeGlobalPoi(id) {
+    if (!_poiStore || !id) return false;
+    var poi = _findPoi(id);
+    try {
+      var pending = _poiStore.remove(id);
+      if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+    } catch (_) { return false; }
+    _toast('🗑️ ' + _t('panel.map.itemRemoved', '{name} removed').replace('{name}', _escM((poi && poi.name) || _t('panel.map.poiLabel', 'POI'))), 'info');
+    return true;
+  }
+
+  /** Inline rename for a global POI's row. The commit goes through the store,
+   *  which applies it locally first — so the new name is durable the moment it
+   *  is typed, online or not, instead of only after a successful round-trip. */
+  function _startPoiRename(nameEl, poi) {
+    if (!nameEl || !poi || !_poiStore) return;
+    var originalName = poi.name || '';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'mp-wp-name-input';
+    input.value = originalName || _t('panel.map.poiLabel', 'POI');
+    input.setAttribute('aria-label', _t('panel.map.renameHint', 'Double-click to rename'));
+    nameEl.textContent = '';
+    nameEl.appendChild(input);
+    input.focus();
+    input.select();
+    var done = false;
+    function commit() {
+      if (done) return;
+      done = true;
+      var next = input.value.trim();
+      if (next && next !== originalName) {
+        try {
+          var pending = _poiStore.update(poi.id, { name: next });
+          if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+          _toast('✏️ ' + _t('panel.map.poiRenamed', 'Point of interest renamed'), 'success');
+        } catch (_) { /* store refused — the row redraws with the stored name */ }
+      }
+      _renderWaypointList();
+    }
+    function cancel() {
+      if (done) return;
+      done = true;
+      _renderWaypointList();
+    }
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+      if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+    });
+    // Typing must not reach the row (whose click flies the map).
+    input.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); });
+    input.addEventListener('blur', function () { commit(); });
+  }
+
+  /** Select (and reveal) a global POI's sidebar row. */
+  function _selectPoiInSidebar(id) {
+    if (!_slotEl || typeof id !== 'string' || !id) return;
+    var rows = _slotEl.querySelectorAll('.mp-poi[data-poi-id]');
+    for (var i = 0; i < rows.length; i++) {
+      var isSel = rows[i].getAttribute('data-poi-id') === id;
+      rows[i].classList.toggle('selected', isSel);
+      if (isSel && rows[i].scrollIntoView) {
+        rows[i].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  }
+
+  /** Open a global POI's map label card by id (the marker group is rebuilt on
+   *  every render, so the group is scanned rather than caching per id). One card
+   *  at a time, exactly like the waypoint cards. */
+  function _openPoiMarkerTooltip(id) {
+    if (!id) return;
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!mi || !mi._mpPoiGroup || typeof mi._mpPoiGroup.eachLayer !== 'function') return;
+    mi._mpPoiGroup.eachLayer(function (layer) {
+      if (!layer || layer._mpPoiId == null) return;
+      if (String(layer._mpPoiId) === String(id)) {
+        if (typeof layer.openTooltip === 'function') { try { layer.openTooltip(); } catch (_) {} }
+      } else if (typeof layer.closeTooltip === 'function') {
+        layer._mpTipPinned = false;
+        try { layer.closeTooltip(); } catch (_) {}
+      }
+    });
+  }
+
+  /** Close every global-POI label card, optionally sparing one marker. */
+  function _closePoiCards(except) {
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!mi || !mi._mpPoiGroup || typeof mi._mpPoiGroup.eachLayer !== 'function') return;
+    mi._mpPoiGroup.eachLayer(function (layer) {
+      if (!layer || layer === except) return;
+      layer._mpTipPinned = false;
+      if (typeof layer.closeTooltip === 'function') { try { layer.closeTooltip(); } catch (_) {} }
+    });
+  }
+
+  /** Draw the global library as its own marker group. Separate from
+   *  `_mpWpGroup` on purpose: the route's markers are rebuilt whenever the route
+   *  changes, and these pins must survive that (the route does not own them). */
+  function _renderPoiMarkers() {
+    if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
+    var L = window.L;
+    var mi = window.mapLeaflet.mapInstance;
+    if (mi._mpPoiGroup) { try { mi.removeLayer(mi._mpPoiGroup); } catch (_) {} mi._mpPoiGroup = null; }
+    var pois = _panelState.pois;
+    if (!pois.length || !_poisVisible) return;
+    var group = L.layerGroup();
+    for (var i = 0; i < pois.length; i++) {
+      var poi = pois[i];
+      if (!poi || typeof poi.lat !== 'number' || typeof poi.lon !== 'number') continue;
+      var info = _pointTypeInfo(poi);
+      var tip = window.mapLeaflet.waypointTooltipHtml({
+        name: poi.name || _t('panel.map.poiLabel', 'POI'),
+        type: info ? info.label : _t('panel.map.poiLabel', 'POI'),
+        nameIcon: info ? info.icon : '📍',
+        typeIcon: info ? info.icon : null,
+        // The card's footer button opens the popover that is keyed on a WAYPOINT
+        // index; a POI is keyed by id, so the button is wired through the POI
+        // branch of _wirePoiTipMenu instead — see below.
+        menu: !_readOnlyMode,
+        lat: poi.lat,
+        lon: poi.lon,
+        elev: typeof poi.elev === 'number' ? poi.elev : null
+      });
+      var marker = window.mapLeaflet.makeWaypointMarker(L, poi.lat, poi.lon, i + 1,
+        'var(--mp-poi, #a78bfa)', info ? info.icon : '📍', tip,
+        { permanent: false, direction: 'top', offset: [0, -10] });
+      marker._mpPoiId = poi.id;
+      marker.on('click', function (e) {
+        L.DomEvent.preventDefault(e);
+        L.DomEvent.stopPropagation(e);
+        if (_readOnlyMode || _panelState.view === 'condensed') return;
+        var clickId = this._mpPoiId;
+        this._mpTipPinned = true;   // let the pointer travel onto the card
+        _selectPoiInSidebar(clickId);
+        _openPoiMarkerTooltip(clickId);
+      });
+      marker.on('tooltipclose', function () { this._mpTipPinned = false; });
+      marker.on('contextmenu', function (e) {
+        L.DomEvent.preventDefault(e);
+        L.DomEvent.stopPropagation(e);
+        _openPoiCtxPopover(this._mpPoiId, e.latlng);
+      });
+      if (!_readOnlyMode) {
+        marker.on('tooltipopen', function () { _wirePoiTipMenu(this, this._mpPoiId); });
+      }
+      group.addLayer(marker);
+    }
+    if (typeof group.getLayers === 'function' && !group.getLayers().length) return;
+    group.addTo(mi);
+    mi._mpPoiGroup = group;
+    // A pinned card is dismissed by a click anywhere else (touch fires no
+    // mouseout), same rule as the waypoint cards.
+    if (mi._mpPoiCardDismissWired !== true) {
+      mi._mpPoiCardDismissWired = true;
+      mi.on('click', function () { _closePoiCards(null); });
+    }
+    window.mapLeaflet.applyMarkerColors(group);
+  }
+
+  /** Wire a global POI's label-card action button to that POI's context menu.
+   *  Mirrors _wireWaypointTipMenu, but keyed by id — and it must also replace
+   *  Leaflet's mouseout-close so a PINNED card survives the reach to the button. */
+  function _wirePoiTipMenu(marker, id) {
+    marker.off('mouseout');
+    marker.on('mouseout', function () {
+      if (this._mpTipPinned) return;
+      if (typeof this.closeTooltip === 'function') this.closeTooltip();
+    });
+    var tip = marker && typeof marker.getTooltip === 'function' ? marker.getTooltip() : null;
+    var el = tip && typeof tip.getElement === 'function' ? tip.getElement() : null;
+    if (!el || typeof el.querySelector !== 'function') return;
+    var btn = el.querySelector('[data-mp-wp-tip-action="menu"]');
+    if (!btn || btn._mpPoiMenuWired) return;
+    btn._mpPoiMenuWired = true;
+    btn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+      _openPoiCtxPopover(id, null);
+    });
+  }
+
   function _renderWaypointList() {
     if (_readOnlyMode) return;
     // Clean up any orphaned popovers lingering in document.body from previous renders
@@ -1131,7 +1653,7 @@
     var routingWps = [];
     var poiWps = [];
     for (var i = 0; i < wps.length; i++) {
-      if (_isRoutingWaypoint(wps[i], i, wps.length)) {
+      if (_isRoutingWaypoint(wps[i])) {
         routingWps.push({ wp: wps[i], idx: i });
       } else {
         poiWps.push({ wp: wps[i], idx: i });
@@ -1141,7 +1663,10 @@
     var routeCountEl = _slotEl ? _slotEl.querySelector('#mp-route-stops-count') : null;
     var poiCountEl = _slotEl ? _slotEl.querySelector('#mp-pois-count') : null;
     if (routeCountEl) routeCountEl.textContent = String(routingWps.length);
-    if (poiCountEl) poiCountEl.textContent = String(poiWps.length);
+    // The POIs tab shows BOTH lifetimes: the global library (this account's
+    // places, which survive discarding the route) and route stops tagged with a
+    // POI category (route-scoped, exactly as before).
+    if (poiCountEl) poiCountEl.textContent = String(_panelState.pois.length + poiWps.length);
     // The reorder hint follows the handles: at least one INTERMEDIATE stop.
     var reorderHintEl = _slotEl ? _slotEl.querySelector('#mp-route-stops-hint') : null;
     if (reorderHintEl) reorderHintEl.hidden = routingWps.length < 3;
@@ -1157,8 +1682,12 @@
         var rItem = routingWps[r];
         var rWp = rItem.wp;
         var rIdx = rItem.idx;
-        var isFirst = rIdx === 0;
-        var isLast = rIdx === wps.length - 1 && wps.length >= 2;
+        // The ROW's role comes from the stop's own role (derived from the
+        // routing subset by _syncRouteRoles), not from its array index: a POI
+        // parked at either end is on the other tab entirely and must never
+        // take the ⛳/🏁 badge away from a real stop.
+        var isFirst = rWp.type === 'origin';
+        var isLast = rWp.type === 'dest';
         var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
         var stopIcon = isFirst ? '⛳' : (isLast ? '🏁' : '📍');
         // NO terminal role chip (user request — it was removed from the row).
@@ -1207,14 +1736,35 @@
       routeStopsEl.innerHTML = routeH;
       _applyI18n(routeStopsEl);
     }
-    // Render POIs
+    // Render POIs — the GLOBAL library first, then route-scoped tagged stops.
+    var globalPois = _panelState.pois;
     var poiH = '';
-    if (!poiWps.length && !wps.length) {
+    // The POI list has its OWN tab now, so an empty one has to explain itself:
+    // the old `&& !wps.length` guard only covered a completely empty route, and
+    // a saved route full of stops (the common case) opened onto a blank POI tab
+    // with just an Add button. Copy is the existing EN + ES pair.
+    if (!globalPois.length && !poiWps.length) {
       poiH = '<div class="mp-empty"><div class="mp-empty-ico">🏕️</div>'
         + '<div class="mp-empty-title" data-i18n="panel.map.noPois">No points of interest yet</div>'
         + '<div class="mp-empty-desc" data-i18n="panel.map.noPoisDesc">Tag waypoints as POIs using the ⋮ menu.</div>'
         + '</div>';
     } else {
+      // ── The user's saved POIs (id-keyed rows) ──
+      for (var gp = 0; gp < globalPois.length; gp++) {
+        var gPoi = globalPois[gp];
+        var gId = _escM(gPoi.id);
+        var gInfo = _pointTypeInfo(gPoi);
+        poiH += '<div class="mp-poi is-global" data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
+          + '<div class="mp-poi-icon">' + (gInfo ? gInfo.icon : '📍') + '</div>'
+          + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
+          + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          + '<button type="button" class="mp-poi-forecast" title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" data-weather-lat="' + gPoi.lat + '" data-weather-lon="' + gPoi.lon + '">' + ICO_WEATHER + '</button>'
+          + '<div class="mp-poi-actions">'
+          + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-poi-rename-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-poi-id="' + gId + '">' + ICO_EDIT + '</button>'
+          + '<button type="button" class="panel-icon-btn-sm mp-icon-btn danger mp-poi-delete-btn" title="' + _escM(_t('common.delete', 'Delete')) + '" aria-label="' + _escM(_t('common.delete', 'Delete')) + '" data-poi-id="' + gId + '">' + ICO_TRASH + '</button>'
+          + '</div>'
+          + '</div>';
+      }
       for (var p = 0; p < poiWps.length; p++) {
         var pItem = poiWps[p];
         var pWp = pItem.wp;
@@ -1233,6 +1783,12 @@
       }
     }
     if (poiListEl) {
+      // The POI list caps its height (180px) so a long list scrolls INSIDE the
+      // panel; the empty-state block is taller than that cap, so it is clipped
+      // to a sliver with its own scrollbar unless the cap is lifted for it.
+      // Expressed as a state class — the stylesheet cannot know a list is empty.
+      if (globalPois.length || poiWps.length) poiListEl.classList.remove('mp-list-empty');
+      else poiListEl.classList.add('mp-list-empty');
       poiListEl.innerHTML = poiH;
       _applyI18n(poiListEl);
     }
@@ -1267,7 +1823,7 @@
       });
     }
     // Click on POI → center map
-    var poiItems = poiListEl ? poiListEl.querySelectorAll('.mp-poi') : [];
+    var poiItems = poiListEl ? poiListEl.querySelectorAll('.mp-poi:not(.is-global)') : [];
     for (var pi = 0; pi < poiItems.length; pi++) {
       poiItems[pi].addEventListener('click', function (e) {
         if (e.target && e.target.closest && e.target.closest('.mp-poi-actions')) return;
@@ -1323,7 +1879,7 @@
         input.addEventListener('blur', function () { _save(); });
       });
     }
-    var poiNames = poiListEl ? poiListEl.querySelectorAll('.mp-poi-name') : [];
+    var poiNames = poiListEl ? poiListEl.querySelectorAll('.mp-poi-name:not([data-poi-id])') : [];
     for (var pn = 0; pn < poiNames.length; pn++) {
       poiNames[pn].addEventListener('dblclick', function (e) {
         e.stopPropagation();
@@ -1394,7 +1950,7 @@
         // For route stops, we don't have a context menu in the same way; just select
       });
     }
-    var poiEditBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-actions .mp-edit-btn') : [];
+    var poiEditBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi:not(.is-global) .mp-poi-actions .mp-edit-btn') : [];
     for (var peb = 0; peb < poiEditBtns.length; peb++) {
       poiEditBtns[peb].addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1416,7 +1972,7 @@
         _toast(_t('panel.map.waypointRemoved', 'Waypoint removed'), 'info');
       });
     }
-    var poiDeleteBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-actions .mp-delete-btn') : [];
+    var poiDeleteBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi:not(.is-global) .mp-poi-actions .mp-delete-btn') : [];
     for (var pdb = 0; pdb < poiDeleteBtns.length; pdb++) {
       poiDeleteBtns[pdb].addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1428,8 +1984,51 @@
         _toast(_t('panel.map.waypointRemoved', 'Waypoint removed'), 'info');
       });
     }
+    // ── Global POIs (the account's saved places) — id-keyed rows ──
+    var globalPoiRows = poiListEl ? poiListEl.querySelectorAll('.mp-poi.is-global[data-poi-id]') : [];
+    for (var gpr = 0; gpr < globalPoiRows.length; gpr++) {
+      globalPoiRows[gpr].addEventListener('click', function (e) {
+        if (e.target && e.target.closest && (e.target.closest('.mp-poi-actions') || e.target.closest('.mp-poi-forecast'))) return;
+        var id = this.getAttribute('data-poi-id');
+        var lat = parseFloat(this.getAttribute('data-poi-lat'));
+        var lon = parseFloat(this.getAttribute('data-poi-lon'));
+        if (isNaN(lat) || isNaN(lon)) return;
+        if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
+          window.mapLeaflet.mapInstance.flyTo([lat, lon], 15, { duration: 0.6 });
+        }
+        _selectPoiInSidebar(id);
+        _openPoiMarkerTooltip(id);
+      });
+    }
+    var poiRenameBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-rename-btn') : [];
+    for (var prb = 0; prb < poiRenameBtns.length; prb++) {
+      poiRenameBtns[prb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = this.getAttribute('data-poi-id');
+        var poi = _findPoi(id);
+        var nameEl = poiListEl ? poiListEl.querySelector('.mp-poi-name[data-poi-id="' + id + '"]') : null;
+        if (poi && nameEl) _startPoiRename(nameEl, poi);
+      });
+    }
+    var globalPoiNames = poiListEl ? poiListEl.querySelectorAll('.mp-poi-name[data-poi-id]') : [];
+    for (var gpn = 0; gpn < globalPoiNames.length; gpn++) {
+      globalPoiNames[gpn].addEventListener('dblclick', function (e) {
+        e.stopPropagation();
+        var poi = _findPoi(this.getAttribute('data-poi-id'));
+        if (poi) _startPoiRename(this, poi);
+      });
+    }
+    var globalPoiDeleteBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-delete-btn') : [];
+    for (var gpdb = 0; gpdb < globalPoiDeleteBtns.length; gpdb++) {
+      globalPoiDeleteBtns[gpdb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        _removeGlobalPoi(this.getAttribute('data-poi-id'));
+      });
+    }
     // Sync waypoint markers on the Leaflet map
     _renderWaypointMarkers();
+    // …and the global POI pins, which the route does not own.
+    _renderPoiMarkers();
   }
 
   // ── PR-TF.27: in-app waypoint point forecast (Open-Meteo) ─────────
@@ -1455,15 +2054,14 @@
       // POI visibility: the loop still walks the WHOLE list, so a skipped POI
       // costs its marker and nothing else — the position stays the original
       // one the right-click delete/edit bridge depends on (never re-indexed).
-      if (!_poisVisible && !_isRoutingWaypoint(wp, w, visible.length)) continue;
+      if (!_poisVisible && !_isRoutingWaypoint(wp)) continue;
       // visible == all waypoints (Types filter removed), so index == position
       var wpOrigIdx = w;
+      // The marker's colour is the stop's ROLE — the role is explicit state
+      // (see _syncRouteRoles), so a POI parked last keeps the POI colour it is
+      // drawn with instead of being painted as the destination.
       var color = COLORS[wp.type] || COLORS.waypt;
       var markerNum = w + 1;
-      // Last waypoint is the destination if there are ≥2
-      if (w === visible.length - 1 && visible.length >= 2 && wp.type !== 'origin' && wp.type !== 'dest') {
-        color = COLORS.dest;
-      }
       // Point-type icon marker (landmark, water, camp…) when the waypoint has
       // a type set; otherwise fall back to the numbered badge. Tooltip shows
       // the order number + the type label when set.
@@ -1475,8 +2073,8 @@
       // Resolved BEFORE the label: the old order read isFirstWp/isLastWp
       // before their own `var` assignments, so the no-name fallback always
       // said "Waypoint N".
-      var isFirstWp = w === 0;
-      var isLastWp = w === visible.length - 1 && visible.length >= 2;
+      var isFirstWp = wp.type === 'origin';
+      var isLastWp = wp.type === 'dest';
       var roleLabel = isFirstWp
         ? _t('panel.map.startWaypoint', 'Start')
         : (isLastWp ? _t('panel.map.destinationWaypoint', 'Destination')
@@ -1490,6 +2088,15 @@
       var markerTip = window.mapLeaflet.waypointTooltipHtml({
         name: wpLabel,
         type: ptInfo ? ptInfo.label : roleLabel,
+        // Icons for the card: the marker's own glyph next to the name (role
+        // emoji when the waypoint is an end, otherwise its point type) and the
+        // point type's glyph inside the type badge.
+        nameIcon: markerIcon,
+        typeIcon: ptInfo ? ptInfo.icon : null,
+        // The card's footer button opens the map's waypoint context menu — the
+        // Map panel's own right-click menu. A read-only viewer has no menu (its
+        // contextmenu handler is a no-op), so it never renders the button.
+        menu: !_readOnlyMode,
         lat: wp.lat,
         lon: wp.lon,
         // Leg distance from the PREVIOUS waypoint — the same number the sidebar
@@ -1513,6 +2120,13 @@
         if (_readOnlyMode || _panelState.view === 'condensed') return;
         var clickIdx = this._mpWpIdx;
         _selectWaypointInSidebar(clickIdx);
+        // A tap/click PINS the label card: the pointer has to be able to travel
+        // from the marker onto the card's action button, and only the pin buys
+        // that time (the hover rule closes an unpinned card on mouseout). One
+        // card at a time — _openWaypointMarkerTooltip closes (and unpins) the
+        // others, which is also what a sidebar row tap does.
+        this._mpTipPinned = true;
+        _openWaypointMarkerTooltip(clickIdx);
         // Also open the waypoint's context menu (Set type is the FIRST item)
         // so editing the waypoint type is one click away from the map
         // (user request: clicking an existing waypoint offers type editing).
@@ -1523,50 +2137,168 @@
           if (_pop && _btn) _wpTogglePopover(_wrap, _pop, _btn, true);
         }
       });
+      // Unpin whenever the card goes away for any reason (another marker, a map
+      // click, a map rebuild) so a stale flag can never keep one sticky.
+      marker.on('tooltipclose', function () { this._mpTipPinned = false; });
       // Right-click on waypoint marker → show context popover with delete option
       marker.on('contextmenu', function (e) {
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
-        if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview — no delete menu
-        var w = this._mpWpIdx;  // use marker-stored index, not loop var (closure bug)
-        var wp = _panelState.waypoints[w];
-        if (!wp) return;
-        var popover = document.getElementById('map-ctx-popover');
-        if (!popover || !mi) return;
-        // Right-clicking an EXISTING waypoint is editing it — the "Add as
-        // Waypoint" item makes no sense here (you're already on one), so hide
-        // it for this popover. The bare-map right-click handler re-shows it.
-        var addBtn = popover.querySelector('[data-ctx-action="add-waypoint"]');
-        if (addBtn) addBtn.style.display = 'none';
-        // Show the "Edit type" item (first in the menu, above Copy
-        // Coordinates) — right-clicking an EXISTING waypoint is editing it.
-        // Hidden by the bare-map right-click handler; user request.
-        var editTypeBtn = popover.querySelector('[data-ctx-action="edit-waypoint-type"]');
-        if (editTypeBtn) editTypeBtn.style.display = '';
-        // Show delete button
-        var delBtn = popover.querySelector('[data-ctx-action="delete-waypoint"]');
-        if (delBtn) delBtn.style.display = '';
-        // Show "Clear waypoint type" only when the waypoint actually has one;
-        // otherwise keep it hidden (it shares the _mpCtxWpIdx delete bridge).
-        var clearTypeBtn = popover.querySelector('[data-ctx-action="clear-waypoint-type"]');
-        if (clearTypeBtn) clearTypeBtn.style.display = (wp.pointType || wp.customPointType) ? '' : 'none';
-        // Set bridge so the click handler knows which waypoint to delete
-        window._mpCtxWpIdx = w;
-        // Update coords display with waypoint name
-        var coordEl = document.getElementById('map-ctx-coords');
-        if (coordEl) coordEl.textContent = wp.name || ('Waypoint ' + (w + 1));
-        // Position + show popover
-        var pt = mi.latLngToContainerPoint(e.latlng);
-        popover.style.left = pt.x + 'px';
-        popover.style.top = pt.y + 'px';
-        popover.classList.remove('hidden');
+        // The marker-stored index (not the loop var — closure bug) is the same
+        // one the label card's "more options" button passes.
+        _openWaypointCtxPopover(this._mpWpIdx, e.latlng);
       });
+      // The label card's footer button opens that SAME menu (user request), so a
+      // touch user does not have to know the right-click gesture exists. Wired
+      // on every open because Leaflet builds the tooltip DOM lazily.
+      if (!_readOnlyMode) {
+        // `this` is the marker, so the index comes from the marker itself (a
+        // loop var would be shared by every marker once the loop ends).
+        marker.on('tooltipopen', function () { _wireWaypointTipMenu(this, this._mpWpIdx); });
+      }
       group.addLayer(marker);
     }
     group.addTo(mi);
     mi._mpWpGroup = group;
+    // A pinned card is dismissed by a click anywhere else (touch fires no
+    // mouseout at all, so this is the only reliable way out there). Wired once
+    // per map instance, like the route step label's dismissal.
+    if (mi._mpWpCardDismissWired !== true) {
+      mi._mpWpCardDismissWired = true;
+      mi.on('click', function () { _closeWaypointCards(null); });
+    }
     // Apply marker colors via CSS custom properties (after they're in DOM)
     window.mapLeaflet.applyMarkerColors(group);
+  }
+
+  /** Open the shared waypoint context menu (the map's right-click popover) for
+   *  waypoint `w`, positioned at `latlng` (defaults to the waypoint's own
+   *  coordinates). ONE definition: the marker's `contextmenu` event and the
+   *  label card's "More options" button both come through here, so the menu
+   *  cannot offer a different set of actions depending on how it was opened. */
+  function _openWaypointCtxPopover(w, latlng) {
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    var wp = _panelState.waypoints[w];
+    if (!mi || !wp) return false;
+    var popover = document.getElementById('map-ctx-popover');
+    if (!popover) return false;
+    // Opening on an EXISTING waypoint is editing it — the "Add as Waypoint"
+    // item makes no sense here (you're already on one), so hide it. The
+    // bare-map right-click handler re-shows it.
+    var addBtn = popover.querySelector('[data-ctx-action="add-waypoint"]');
+    if (addBtn) addBtn.style.display = 'none';
+    // Show the "Edit type" item (first in the menu, above Copy Coordinates).
+    // Hidden by the bare-map right-click handler; user request.
+    var editTypeBtn = popover.querySelector('[data-ctx-action="edit-waypoint-type"]');
+    if (editTypeBtn) editTypeBtn.style.display = '';
+    var delBtn = popover.querySelector('[data-ctx-action="delete-waypoint"]');
+    if (delBtn) delBtn.style.display = '';
+    // Show "Clear waypoint type" only when the waypoint actually has one;
+    // otherwise keep it hidden (it shares the _mpCtxWpIdx delete bridge).
+    var clearTypeBtn = popover.querySelector('[data-ctx-action="clear-waypoint-type"]');
+    if (clearTypeBtn) clearTypeBtn.style.display = (wp.pointType || wp.customPointType) ? '' : 'none';
+    // Set bridge so the click handler knows which waypoint to delete. Clearing
+    // the POI target here is what keeps the two kinds from ever overlapping:
+    // whichever menu was opened LAST is the one the actions apply to.
+    _ctxPoiId = null;
+    window._mpCtxWpIdx = w;
+    var coordEl = document.getElementById('map-ctx-coords');
+    if (coordEl) coordEl.textContent = wp.name || ('Waypoint ' + (w + 1));
+    // Position + show popover
+    var target = latlng || [wp.lat, wp.lon];
+    var pt = mi.latLngToContainerPoint(target);
+    popover.style.left = pt.x + 'px';
+    popover.style.top = pt.y + 'px';
+    popover.classList.remove('hidden');
+    return true;
+  }
+
+  /** Open the shared map context menu on a GLOBAL POI (a saved place, not a
+   *  route waypoint). Same popover, same actions — only the target differs, so
+   *  the two entry points (the marker's right-click and the label card's
+   *  "More options" button) cannot offer different action sets.
+   *
+   *  The popover bridges a NUMERIC target only (window._mpCtxWpIdx, read back by
+   *  MapView), so a POI is addressed with POI_CTX_SENTINEL and `_ctxPoiId` says
+   *  which one. That keeps the public MapPanel methods MapView already calls
+   *  (removeWaypoint / editWaypointType / clearWaypointType) as the single
+   *  action path — no second bridge, no parallel handler in MapView. */
+  function _openPoiCtxPopover(id, latlng) {
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    var poi = _findPoi(id);
+    if (!mi || !poi) return false;
+    var popover = document.getElementById('map-ctx-popover');
+    if (!popover) return false;
+    // A POI is already a place: "Add as Waypoint" and "Edit waypoint type"
+    // (which edits the ROUTE stop at an index) make no sense here. Delete +
+    // clear-type stay, and the header names the target so it is unambiguous
+    // which menu is open.
+    var addBtn = popover.querySelector('[data-ctx-action="add-waypoint"]');
+    if (addBtn) addBtn.style.display = 'none';
+    var editTypeBtn = popover.querySelector('[data-ctx-action="edit-waypoint-type"]');
+    if (editTypeBtn) editTypeBtn.style.display = '';
+    var delBtn = popover.querySelector('[data-ctx-action="delete-waypoint"]');
+    if (delBtn) delBtn.style.display = '';
+    var clearTypeBtn = popover.querySelector('[data-ctx-action="clear-waypoint-type"]');
+    if (clearTypeBtn) clearTypeBtn.style.display = (poi.pointType || poi.customPointType) ? '' : 'none';
+    _ctxPoiId = id;
+    window._mpCtxWpIdx = POI_CTX_SENTINEL;
+    var coordEl = document.getElementById('map-ctx-coords');
+    if (coordEl) coordEl.textContent = poi.name || _t('panel.map.poiLabel', 'POI');
+    var target = latlng || [poi.lat, poi.lon];
+    var pt = mi.latLngToContainerPoint(target);
+    popover.style.left = pt.x + 'px';
+    popover.style.top = pt.y + 'px';
+    popover.classList.remove('hidden');
+    return true;
+  }
+
+  /** Close every waypoint label card in the group (clearing its pinned flag),
+   *  optionally sparing one marker. ONE card at a time is this panel's rule:
+   *  a marker tap, a sidebar row tap, and a click elsewhere all converge here. */
+  function _closeWaypointCards(except) {
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!mi || !mi._mpWpGroup || typeof mi._mpWpGroup.eachLayer !== 'function') return;
+    mi._mpWpGroup.eachLayer(function (layer) {
+      if (!layer || layer === except) return;
+      layer._mpTipPinned = false;
+      if (typeof layer.closeTooltip === 'function') { try { layer.closeTooltip(); } catch (_) {} }
+    });
+  }
+
+  /** Wire the waypoint label card's footer button to that context menu. Runs
+   *  on every `tooltipopen` (Leaflet builds the tooltip DOM lazily and drops it
+   *  on close) with a per-button guard so a re-opened card never stacks a
+   *  second listener. The click is stopped here on purpose: the map's own click
+   *  handler would otherwise drop a DRAFT waypoint under the menu. */
+  function _wireWaypointTipMenu(marker, idx) {
+    // Hover-close override: the card is interactive now (it carries an action
+    // button), so while it is PINNED the pointer must be allowed to travel onto
+    // it. Leaflet's default mouseout→close shut the card mid-reach (measured
+    // in Chromium: the button was gone before the cursor arrived), and its own
+    // listener is (re)installed whenever a tooltip is bound — hence replacing it
+    // here, right after the card opened.
+    marker.off('mouseout');
+    marker.on('mouseout', function () {
+      if (this._mpTipPinned) return;
+      if (typeof this.closeTooltip === 'function') this.closeTooltip();
+    });
+    var tip = marker && typeof marker.getTooltip === 'function' ? marker.getTooltip() : null;
+    var el = tip && typeof tip.getElement === 'function' ? tip.getElement() : null;
+    if (!el || typeof el.querySelector !== 'function') return;
+    var btn = el.querySelector('[data-mp-wp-tip-action="menu"]');
+    if (!btn || btn._mpMenuWired) return;
+    btn._mpMenuWired = true;
+    btn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      // The menu repeats the waypoint name in its own header, so the card steps
+      // aside instead of sitting under the menu.
+      if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+      _openWaypointCtxPopover(idx, null);
+    });
   }
 
   // Open a waypoint's map tooltip by sidebar list index (user request: tapping
@@ -1586,6 +2318,7 @@
           try { layer.openTooltip(); } catch (_) { /* label is best-effort */ }
         }
       } else if (typeof layer.closeTooltip === 'function') {
+        layer._mpTipPinned = false;  // only the card just opened stays pinned
         try { layer.closeTooltip(); } catch (_) { /* nothing to close */ }
       }
     });
@@ -1884,15 +2617,11 @@
         for (var nrwi = 0; nrwi < props.waypoints.length; nrwi++) {
           var nrwp = props.waypoints[nrwi];
           if (!nrwp || typeof nrwp.lat !== 'number' || typeof nrwp.lon !== 'number') continue;
-          _panelState.waypoints.push({
-            lat: nrwp.lat, lon: nrwp.lon,
-            name: nrwp.name || ('Waypoint ' + (nrwi + 1)),
-            type: nrwi === 0 ? 'origin' : (nrwi === props.waypoints.length - 1 ? 'dest' : 'waypt'),
-            notes: (typeof nrwp.notes === 'string' && nrwp.notes.trim()) ? nrwp.notes : undefined,
-            // Preserve real elevation for the profile on seeded routes.
-            elev: (typeof nrwp.elev === 'number' ? nrwp.elev : (typeof nrwp.z === 'number' ? nrwp.z : undefined))
-          });
+          _panelState.waypoints.push(_seedWaypoint(nrwp, nrwi));
         }
+        // The ROLE is derived AFTER the seed, never from this array's index: a
+        // seeded POI at either end stays a POI.
+        _syncRouteRoles();
       }
       // Snapshot the seeded/blank start so back/exit warns about unsaved
       // waypoint additions on a FRESH route too (user request: creating a
@@ -1911,19 +2640,12 @@
       for (var wi = 0; wi < props.waypoints.length; wi++) {
         var _wp = props.waypoints[wi];
         if (!_wp || typeof _wp.lat !== 'number' || typeof _wp.lon !== 'number') continue;
-        var _type = wi === 0 ? 'origin' : (wi === props.waypoints.length - 1 ? 'dest' : 'waypt');
-        _wps.push({
-          lat: _wp.lat, lon: _wp.lon,
-          name: _wp.name || ('Waypoint ' + (wi + 1)),
-          type: _type,
-          notes: (typeof _wp.notes === 'string' && _wp.notes.trim()) ? _wp.notes : undefined,
-          // Preserve real per-waypoint elevation (imported GPX/KML routes
-          // carry it) — without this the edit drill-in drops .elev and the
-          // elevation profile shows the empty state despite real data.
-          elev: (typeof _wp.elev === 'number' ? _wp.elev : (typeof _wp.z === 'number' ? _wp.z : undefined))
-        });
+        _wps.push(_seedWaypoint(_wp, wi));
       }
       _panelState.waypoints = _wps;
+      // Roles are derived from the routing subset, not from position (see
+      // _seedWaypoint for why the tags ride along).
+      _syncRouteRoles();
       if (props.transportMode) _lastTransportMode = props.transportMode;
       // Restore the saved route geometry (polyline + details) when present
       if (props.routeFeature && props.routeFeature.geometry) {
@@ -1936,6 +2658,13 @@
     } else {
       _originalWaypoints = null;
     }
+    // The user's GLOBAL POI library — attached on every EDITABLE mount and
+    // BEFORE the first render, so its pins and rows are there from the start
+    // instead of popping in after a server round-trip. A read-only viewer
+    // renders the route it was handed and nothing else, so it holds an empty
+    // list (never the previous mount's).
+    if (_readOnlyMode) _panelState.pois = [];
+    else _attachPoiStore();
     // Subscribe to location changes (re-render non-map parts when home location updates)
     _locationUnsub();
     if (typeof window !== 'undefined' && window.globalLocationStore) {
@@ -2239,6 +2968,11 @@
     }
     _clearPendingWaypoint();
     _clearWaypointMarkers();
+    // The POI store is app-wide and outlives this panel; only the subscription
+    // is ours, and it must go before the slot is torn down (a later store change
+    // — an outbox replay, a background refresh — must not render into it).
+    _detachPoiStore();
+    _ctxPoiId = null;
     // Elevation backoff is per-route state: a coordinate the provider could
     // not resolve for THIS route must not keep the next mount's waypoints
     // from being looked up.
@@ -2393,13 +3127,16 @@
           // map exists) for both condensed + full views. Called even with
           // zero waypoints so the group reference is reset.
           _renderWaypointMarkers();
+          // …and the global POI pins, which the route teardown above just
+          // cleared with everything else. They are the user's, not the route's,
+          // so they are re-drawn here rather than left off the map.
+          _renderPoiMarkers();
           // Restore the saved route polyline + stats + elevation when present.
           if (_routeFeature && _routeFeature.geometry) {
             _drawRoutePolyline(_routeFeature);
             _updateStatsFromRoute(_routeFeature);
             _pushElevationData(_routeFeature);
-        _renderRouteDetails();
-        _updateFooterState();
+            _renderRouteDetails();
             _updateFooterState();
           } else if (_panelState.waypoints.length) {
             // No routed geometry (waypoint-only route, or a read-only viewer
@@ -2544,6 +3281,25 @@
       return;
     }
 
+    // The calculated-route page is a READER, not an editor, so it is wired for
+    // viewers too: a read-only route preview keeps its sidebar (see
+    // .mp-readonly-route-mode) and reaching the turn-by-turn steps is exactly
+    // what that sidebar is for. Its destructive Clear CTA is not rendered in
+    // read-only mode at all (markup), and its handler lives below the viewer
+    // return with the other editing-only wiring.
+    var rdLink = slotEl.querySelector('#mp-route-details-link');
+    if (rdLink) rdLink.addEventListener('click', function () { _openRouteDetails(); });
+    var rdBack = slotEl.querySelector('#mp-route-details-back');
+    if (rdBack) rdBack.addEventListener('click', function () { _closeRouteDetails(); });
+    var rdPage = slotEl.querySelector('#mp-route-details-page');
+    if (rdPage) {
+      // Step rows are focusable, so Escape reaches this listener by bubbling
+      // from whichever control inside the page has focus.
+      rdPage.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); _closeRouteDetails(); }
+      });
+    }
+
     // Simple viewer mounts deliberately expose no search, waypoint, route,
     // import/export, or trip-creation interactions. Leaflet still provides
     // its normal pan/zoom gestures and the supplied markers remain visible.
@@ -2615,12 +3371,13 @@
       if (wps.length > MAX_WP) {
         _toast(_t('panel.map.gpxTruncated', 'Too many waypoints') + ' (' + wps.length + '). ' + _t('panel.map.truncatedTo', 'Truncated to') + ' ' + MAX_WP + '.', 'warn');
         wps = wps.slice(0, MAX_WP);
-        wps[wps.length - 1].type = 'dest';
       }
-      // First waypoint is the route origin (match GPX + map semantics).
-      if (wps.length && wps[0].type === 'waypt') wps[0].type = 'origin';
-      if (wps.length) wps[wps.length - 1].type = 'dest';
       _panelState.waypoints = wps;
+      // GPX/KML semantics (first point is the origin, last the destination) are
+      // satisfied by deriving the roles over the ROUTING subset: an imported
+      // waypoint that carries a POI type or the legacy routing:false flag keeps
+      // its own type instead of taking an end away from a real stop.
+      _syncRouteRoles();
       _clearPendingWaypoint();  // clear any pending draft
       _renderWaypointList();
       _updateStats();
@@ -2857,7 +3614,7 @@
         hideWhenUnavailable: false,
         bind: false,
         onMissingTarget: function () {
-          _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to download a map area'), 'warn');
+          _toast(_t('panel.map.needWaypointsArea', 'Add at least 2 waypoints to download a map area'), 'warn');
         },
         // Record which basemap/zoom landed in the SW cache (F10) — only for a
         // download that REALLY stored tiles, so a failed warm never leaves a
@@ -3050,40 +3807,62 @@
       }
     }
 
-    // Route details collapse/expand — click header to toggle
-    var rdSection = slotEl.querySelector('#mp-route-details');
-    var rdHeader = slotEl.querySelector('#mp-route-details-header');
-    if (rdSection && rdHeader) {
-      rdHeader.addEventListener('click', function () {
-        var isNowCollapsed = rdSection.classList.toggle('collapsed');
-        var chevron = rdHeader.querySelector('.mp-route-details-chevron');
-        if (chevron) chevron.textContent = isNowCollapsed ? '▶' : '▼';
+    // Clear route — the destructive action now lives ON the page (user
+    // request). It always confirms first, and on confirm removes the route,
+    // returns to the sidebar and hands focus back to the Calculate CTA that
+    // just reappeared (the button the user was on is gone with the page).
+    var clearRouteBtn = slotEl.querySelector('#mp-clear-route-btn');
+    if (clearRouteBtn) {
+      clearRouteBtn.addEventListener('click', function () {
+        var removeRoute = function () {
+          _clearRoute(); // closes the page, hides the link, empties the steps
+          var calcBtn = _slotEl && _slotEl.querySelector('#mp-calc-route-footer-btn');
+          if (calcBtn && !calcBtn.hidden && typeof calcBtn.focus === 'function') calcBtn.focus();
+        };
+        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: _t('panel.map.clearRouteConfirmTitle', 'Remove calculated route?'),
+            message: _t('panel.map.clearRouteConfirmMsg', 'The route line and its turn-by-turn steps are removed. Your waypoints stay on the map.'),
+            confirmLabel: _t('panel.map.clearRouteConfirm', 'Remove route'),
+            cancelLabel: _t('panel.map.cancel', 'Cancel'),
+            iconHtml: '🗑',
+            type: 'danger',
+            onConfirm: removeRoute
+          });
+          return;
+        }
+        // Shared dialog unavailable (isolated test/boot contexts): proceed, as
+        // _confirmLeaveEdit does. No native confirmation dialog here on
+        // purpose — AGENTS §5.3 bans new alert/confirm/prompt dialogs.
+        removeRoute();
       });
     }
 
-    // Collapsible sections: route stops + POIs
-    function _toggleSection(secEl) {
-      if (!secEl) return;
-      var isNowCollapsed = secEl.classList.toggle('collapsed');
-      var head = secEl.querySelector('.mp-section-head');
-      if (head) head.setAttribute('aria-expanded', String(!isNowCollapsed));
+    // Sidebar tabs — route stops ⇄ POIs (user request). Clicking a tab shows
+    // its list; ←/→ (and Home/End) move between them from the focused tab, per
+    // the WAI-ARIA tabs pattern. The lists themselves are always present in the
+    // DOM (one is [hidden]), so every querySelector the panel already does for
+    // a row / count / add button keeps working on whichever tab is showing.
+    var tabStops = slotEl.querySelector('#mp-tab-stops');
+    var tabPois = slotEl.querySelector('#mp-tab-pois');
+    if (tabStops) tabStops.addEventListener('click', function () { _activateSidebarTab('stops', false); });
+    if (tabPois) tabPois.addEventListener('click', function () { _activateSidebarTab('pois', false); });
+    function _tabKeydown(e, other) {
+      // Enter/Space are the browser's own button activation — leave them alone.
+      // Two tabs, so ←/→ both mean "the other one"; Home/End name the ends.
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        _activateSidebarTab(other, true);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        _activateSidebarTab('stops', true);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        _activateSidebarTab('pois', true);
+      }
     }
-    var routeStopsSec = slotEl.querySelector('#mp-route-stops-sec');
-    var routeStopsHead = slotEl.querySelector('#mp-route-stops-head');
-    if (routeStopsSec && routeStopsHead) {
-      routeStopsHead.addEventListener('click', function () { _toggleSection(routeStopsSec); });
-      routeStopsHead.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _toggleSection(routeStopsSec); }
-      });
-    }
-    var poisSec = slotEl.querySelector('#mp-pois-sec');
-    var poisHead = slotEl.querySelector('#mp-pois-head');
-    if (poisSec && poisHead) {
-      poisHead.addEventListener('click', function () { _toggleSection(poisSec); });
-      poisHead.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _toggleSection(poisSec); }
-      });
-    }
+    if (tabStops) tabStops.addEventListener('keydown', function (e) { _tabKeydown(e, 'pois'); });
+    if (tabPois) tabPois.addEventListener('keydown', function (e) { _tabKeydown(e, 'stops'); });
 
     // POI visibility toggle
     var togglePoisBtn = slotEl.querySelector('#mp-toggle-pois');
@@ -3097,9 +3876,11 @@
         if (poiList) poiList.style.display = isNowOn ? '' : 'none';
         // The chip is about the MAP, not just the list: hiding the POIs section
         // must drop the POI markers too, else the rows disappear while their
-        // pins keep cluttering the route (the mockup's stated purpose).
+        // pins keep cluttering the route (the mockup's stated purpose). Both
+        // groups are affected — the route's tagged POIs and the global ones.
         _poisVisible = isNowOn;
         _renderWaypointMarkers();
+        _renderPoiMarkers();
       });
     }
 
@@ -3138,12 +3919,15 @@
         if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
           if (!_canAddRoutingStop()) return;
           var n = _panelState.waypoints.length;
-          var type = n === 0 ? 'origin' : 'waypt';
           _panelState.waypoints.push({
             lat: _pendingWaypoint.lat, lon: _pendingWaypoint.lon,
             name: _geocodedName || ('Waypoint ' + (n + 1)),
-            type: type
+            // A plain stop. Its ROLE comes from the routing subset, so adding
+            // the second stop is what makes the first the origin and this one
+            // the destination — never the array index alone.
+            type: 'waypt'
           });
+          _syncRouteRoles();
           _clearPendingWaypoint();
           _renderWaypointList();
           _updateStats();
@@ -3157,23 +3941,32 @@
     if (addPoiBtn) {
       addPoiBtn.addEventListener('click', function () {
         if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
-          var n = _panelState.waypoints.length;
-          // routing:false, and NO pointType: the button adds a marker, it does
-          // not know what the marker IS. Defaulting to a type (it used to force
-          // `water`) put a false 💧 icon on every camp/summit/food pin, and
-          // `routing:false` is what keeps it out of the ORS coordinate list
-          // without pretending to know the category. The user sets the type
-          // from the map's waypoint menu (Edit type), which is the one type
-          // picker the search/tag flow shares.
-          _panelState.waypoints.push({
-            lat: _pendingWaypoint.lat, lon: _pendingWaypoint.lon,
-            name: _geocodedName || ('POI ' + (n + 1)),
-            type: 'waypt',
-            routing: false
-          });
+          // POIs belong to the ACCOUNT, not to the route (user request): the
+          // pin goes straight into the global library, so it is drawn on every
+          // route — including a brand-new one — and discarding the route leaves
+          // it standing. This is also why NOTHING here touches
+          // _panelState.waypoints: a waypoint-shaped POI had to be inserted in
+          // front of the destination to avoid stealing the route's endpoint,
+          // and it still vanished with the route it was hiding inside.
+          //
+          // NO pointType: the button adds a marker, it does not know what the
+          // marker IS. Defaulting to a type (it used to force `water`) put a
+          // false 💧 icon on every camp/summit/food pin. The user sets the type
+          // from the pin's own menu (Edit type) — the same picker a route stop
+          // gets.
+          var poiName = _geocodedName || (_t('panel.map.poiLabel', 'POI') + ' ' + (_panelState.pois.length + 1));
+          if (!_addGlobalPoi({
+            name: poiName,
+            lat: _pendingWaypoint.lat,
+            lon: _pendingWaypoint.lon
+          })) return;   // no store seam / refused — the store toasted why
           _clearPendingWaypoint();
           _renderWaypointList();
           _updateStats();
+          // Same as the add-stop path: reveal + flash the row just added. For a
+          // POI that is always the POIs tab, which the user may not be
+          // looking at.
+          _highlightWaypointSection(null, 'pois');
           _toast(_t('panel.map.poiAdded', 'POI added'), 'success');
         } else {
           // No pending waypoint — the button is in its inactive state. Don't
@@ -3196,22 +3989,11 @@
         _showTransportDialog(_slotEl);
       });
     }
-    // Clear route footer button
-    var clearFooterBtn = _slotEl ? _slotEl.querySelector('#mp-clear-route-footer-btn') : null;
-    if (clearFooterBtn) {
-      clearFooterBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        if (_hasUnsavedChanges()) {
-          _confirmLeaveEdit(function () { _clearRoute(); });
-        } else {
-          _clearRoute();
-        }
-      });
-    }
     // Footer actions intentionally have no separate "Edit route stops" CTA:
-    // route stops are edited directly in the sidebar list. The footer only
-    // exposes Calculate when no calculated geometry exists and Clear when it
-    // does, so the two route-state actions never compete with the stop list.
+    // route stops are edited directly in the sidebar list. The footer exposes
+    // Calculate when no calculated geometry exists; Clear route moved onto the
+    // calculated-route page (it is a destructive action and now sits next to
+    // the steps it removes).
 
     // Route-profile chooser — removed (transport dialog shown from calc button).
 
@@ -3257,25 +4039,13 @@
     // Route export lives in the header More menu (`export-route`) — there is no
     // separate sidebar export button in the v2 sidebar.
 
-    // Clear route — removes route polyline + hides route-dependent UI
-    var clearBtn = slotEl.querySelector('#mp-clear-route-btn');
-    if (clearBtn) {
-      clearBtn.addEventListener('click', function (e) {
-        e.stopPropagation();  // don't toggle route-details collapse
-        if (_hasUnsavedChanges()) {
-          _confirmLeaveEdit(function () { _clearRoute(); });
-        } else {
-          _clearRoute();
-        }
-      });
-    }
 
     // ── Persist the current waypoints to SavedRoutesPanel ──
     // Returns the saved route id (or null). Extracted so the primary CTA
     // (Save/Update) and the secondary "Save & plan trip" share one path.
     function _persistRoute() {
       if (_panelState.waypoints.length < 2) {
-        _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to create a trip'), 'warn');
+        _toast(_t('panel.map.needWaypointsForTrip', 'Add at least 2 waypoints to create a trip'), 'warn');
         return null;
       }
       if (!window.SavedRoutesPanel || typeof window.SavedRoutesPanel.saveRoute !== 'function') {
@@ -3317,8 +4087,8 @@
         name: (_routeTitle && _routeTitle.trim())
           ? _routeTitle.trim()
           : (_editRouteId
-            ? (_editRouteName || _geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'))
-            : (_geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'))),
+            ? (_editRouteName || _geocodedName || _routeDefaultTitle())
+            : (_geocodedName || _routeDefaultTitle())),
         waypoints: _panelState.waypoints,
         distance: distance,
         duration: duration,
@@ -3506,11 +4276,14 @@
       return;
     }
     var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    // The dashed preview connects the route's ENDPOINTS — the role-derived
+    // origin/destination, so a POI sitting first or last is not an end of it.
+    var ends = _routeEnds();
     var res = r.applyMissingKeyPolicy({
       map: mi,
-      origin: wps[0],
-      destination: wps[wps.length - 1],
-      draw: !_readOnlyMode && !!mi && wps.length >= 2,
+      origin: ends.origin,
+      destination: ends.destination,
+      draw: !_readOnlyMode && !!mi && !!ends.origin && !!ends.destination,
       quiet: !!o.quiet,
       notify: function (level, key, fallback) { _toast(_t(key, fallback), level); }
     });
@@ -3618,7 +4391,7 @@
     var coords = [];
     var routingIndices = [];
     for (var i = 0; i < wps.length; i++) {
-      if (_isRoutingWaypoint(wps[i], i, wps.length)) {
+      if (_isRoutingWaypoint(wps[i])) {
         coords.push([wps[i].lon, wps[i].lat]);
         routingIndices.push(i);
       }
@@ -4213,21 +4986,47 @@
   }
 
   // ── Render route details panel (turn-by-turn steps from ORS) ──
+  /** Show the calculated-route PAGE (and its "See route details" link), or the
+   *  sidebar's normal view. The page replaces the search + tabs + sidebar
+   *  footer so the step list owns the whole column; the back arrow returns. */
+  function _applyRouteDetailsView() {
+    if (!_slotEl) return;
+    // The page cannot outlive its route: a Clear, a fresh Calculate or a
+    // waypoint edit that invalidates the route must never leave the user on an
+    // empty page with no way back to the lists.
+    if (!_routeDetailsAvailable) _routeDetailsOpen = false;
+    var link = _slotEl.querySelector('#mp-route-details-link');
+    var page = _slotEl.querySelector('#mp-route-details-page');
+    var normal = _slotEl.querySelector('#mp-sidebar-normal');
+    var footer = _slotEl.querySelector('#mp-sidebar-footer');
+    if (link) link.hidden = !_routeDetailsAvailable;
+    if (page) page.hidden = !(_routeDetailsOpen && _routeDetailsAvailable);
+    if (normal) normal.hidden = _routeDetailsOpen;
+    if (footer) footer.hidden = _routeDetailsOpen;
+  }
+
+  function _openRouteDetails() {
+    if (!_routeDetailsAvailable) return;
+    _routeDetailsOpen = true;
+    _applyRouteDetailsView();
+    // Focus follows the view: the page is a new context, and the back arrow is
+    // its way out (Escape also works, handled on the page).
+    var back = _slotEl && _slotEl.querySelector('#mp-route-details-back');
+    if (back && typeof back.focus === 'function') back.focus();
+  }
+
+  function _closeRouteDetails() {
+    _routeDetailsOpen = false;
+    _applyRouteDetailsView();
+    var link = _slotEl && _slotEl.querySelector('#mp-route-details-link');
+    if (link && !link.hidden && typeof link.focus === 'function') link.focus();
+  }
+
   function _renderRouteDetails() {
     if (!_slotEl) return;
-    var section = _slotEl.querySelector('#mp-route-details');
     var body = _slotEl.querySelector('#mp-route-details-body');
-    if (!section || !body) return;
-    if (!_routeFeature) { section.style.display = 'none'; _setRouteDependentVisible(false); return; }
-    var modeLabel = _lastTransportMode ? ((TRANSPORT_ICONS[_lastTransportMode] || '🚶') + ' ' + (TRANSPORT_LABELS[_lastTransportMode] || 'Walk')) : '';
-    // Update header to show transport mode
-    var header = _slotEl.querySelector('#mp-route-details-header');
-    if (header) {
-      header.innerHTML = '📋 <span data-i18n="panel.map.routeDetails">Route Details</span>'
-        + (modeLabel ? ' <span class="mp-route-details-mode">· ' + modeLabel + '</span>' : '')
-        + '<span class="mp-route-details-chevron" aria-hidden="true">▼</span>';
-      _applyI18n(header);
-    }
+    if (!body) return;
+    if (!_routeFeature) { _setRouteDependentVisible(false); return; }
     // Check if we have segments with steps
     var segments = (_routeFeature.properties && _routeFeature.properties.segments) || [];
     var allSteps = [];
@@ -4239,13 +5038,18 @@
         }
       }
     }
-    if (!allSteps.length) { section.style.display = 'none'; return; }
-    section.style.display = '';
-    _setRouteDependentVisible(true);
+    if (!allSteps.length) { _setRouteDependentVisible(false); return; }
+    var modeLabel = _lastTransportMode ? ((TRANSPORT_ICONS[_lastTransportMode] || '🚶') + ' ' + (TRANSPORT_LABELS[_lastTransportMode] || 'Walk')) : '';
+    var modeEl = _slotEl.querySelector('#mp-route-details-mode');
+    if (modeEl) modeEl.textContent = modeLabel ? ('· ' + modeLabel) : '';
+    _routeDetailsAvailable = true;
+    _applyRouteDetailsView();
     // Get geometry coordinates for step position lookups
     var routeCoords = (_routeFeature.geometry && _routeFeature.geometry.coordinates) || [];
-    // Build steps HTML — show first 8 steps max for brevity in sidebar
-    var maxSteps = Math.min(allSteps.length, 8);
+    // Build steps HTML. The list used to stop at 8 steps ("for brevity in
+    // sidebar"); on the full-height page there is nothing to be brief for, so
+    // every step of the route is listed (user request: see ALL the details).
+    var maxSteps = allSteps.length;
     var h = '';
     var totalDist = 0;
     // Numbered circle glyphs for steps 1–8
@@ -4762,7 +5566,6 @@
       if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview
       _clearPendingWaypoint();  // clear any pending draft
       var n = _panelState.waypoints.length;
-      var type = n === 0 ? 'origin' : 'waypt';
       // Waypoint numbering must match the mp-wp-num badge (1-based list
       // position). Callers that pass an auto-generated 'Waypoint N' name
       // (e.g. the map right-click menu, which counts its OWN map markers —
@@ -4774,9 +5577,14 @@
       _panelState.waypoints.push({
         lat: lat, lon: lon,
         name: wpName,
-        type: type,
+        // A plain stop — 📍 location — so it joins the route; the endpoint roles
+        // are derived from the routing subset below.
+        type: 'waypt',
         pointType: 'location'
       });
+      // A new stop can become the destination — or, as the first stop, the
+      // origin — so re-derive the roles before anything renders them.
+      _syncRouteRoles();
       if (_slotEl) {
         _renderWaypointList();
         _updateStats();
@@ -4793,13 +5601,17 @@
      * action: the sidebar's drag and its ↑/↓ keyboard reorder both call it.
      */
     reorderStop: function (fromIdx, toIdx) { return _reorderStop(fromIdx, toIdx); },
-    /** Called by MapView's right-click context menu — removes a waypoint by index. */
+    /** Called by MapView's right-click context menu — removes a waypoint by index,
+     *  or the global POI the menu was opened on (see _openPoiCtxPopover). */
     removeWaypoint: function (idx) {
+      if (idx === POI_CTX_SENTINEL && _ctxPoiId) { _removeGlobalPoi(_ctxPoiId); return; }
       if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return;
       if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview
       var wp = _panelState.waypoints[idx];
       var name = wp.name || ('Waypoint ' + (idx + 1));
       _panelState.waypoints.splice(idx, 1);
+      // Removing a stop can promote the next one into an endpoint role.
+      _syncRouteRoles();
       if (_slotEl) {
         _renderWaypointList();
         _updateStats();
@@ -4812,6 +5624,9 @@
      *  the sidebar ⋮ "Set type" action (user request: "Edit type" in the
      *  map marker context menu, above Copy Coordinates). */
     editWaypointType: function (idx) {
+      // A GLOBAL POI opened from the map's context menu: the same picker, keyed
+      // by store id instead of a list index.
+      if (idx === POI_CTX_SENTINEL && _ctxPoiId) return _editPoiType(_ctxPoiId);
       if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return false;
       if (_readOnlyMode || _panelState.view === 'condensed') return false;  // read-only preview
       var wp = _panelState.waypoints[idx];
@@ -4825,18 +5640,31 @@
       _selectWaypointInSidebar(idx);
       _wpTogglePopover(wrap, popover, btn, true);
       _wpRestoreMenuIfNeeded(popover);
-      _wpShowTypeSubmenu(popover, wp, idx);
+      _wpShowTypeSubmenu(popover, _waypointTypeTarget(idx));
       return true;
     },
     /** Called by MapView's right-click context menu — clears the point type
      *  (and custom type) from the waypoint at the given index, dropping the
      *  icon marker back to the numbered badge. */
     clearWaypointType: function (idx) {
+      // A GLOBAL POI: clearing its type goes through the store so it persists.
+      if (idx === POI_CTX_SENTINEL && _ctxPoiId) {
+        if (_readOnlyMode || _panelState.view === 'condensed' || !_poiStore) return false;
+        try {
+          var pending = _poiStore.update(_ctxPoiId, { pointType: null, customPointType: null });
+          if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+        } catch (_) { return false; }
+        _toast('🏷️ ' + _t('panel.map.typeCleared', 'Waypoint type cleared'), 'info');
+        return true;
+      }
       if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return false;
       if (_readOnlyMode || _panelState.view === 'condensed') return false;  // read-only preview
       var wp = _panelState.waypoints[idx];
       delete wp.pointType;
       delete wp.customPointType;
+      // Clearing the tag puts the stop back on the route, so its role is
+      // re-derived here exactly as the picker's own write path does.
+      _syncRouteRoles();
       if (_slotEl) {
         _renderWaypointList();
         _renderWaypointMarkers();
@@ -4854,10 +5682,13 @@
       if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview — no edits
       var n = _panelState.waypoints.length;
       var at = (typeof index === 'number' && !isNaN(index)) ? Math.max(0, Math.min(index, n)) : n;
-      var type = n === 0 ? 'origin' : 'waypt';  // never steals origin/dest from existing elements
       var autoName = /^Waypoint \d+$/i.test(String(name || ''));
       var wpName = autoName ? ('Waypoint ' + (n + 1)) : (name || _geocodedName || ('Waypoint ' + (n + 1)));
-      _panelState.waypoints.splice(at, 0, { lat: lat, lon: lon, name: wpName, type: type, pointType: 'location' });
+      _panelState.waypoints.splice(at, 0, { lat: lat, lon: lon, name: wpName, type: 'waypt', pointType: 'location' });
+      // Never steals origin/dest from existing elements: the roles are derived
+      // from the routing subset AFTER the splice, so inserting a stop before the
+      // origin leaves the origin where it was.
+      _syncRouteRoles();
       if (_slotEl) {
         _renderWaypointList();
         _updateStats();
@@ -4900,7 +5731,12 @@
         iconSize: [32, 42],
         iconAnchor: [16, 42]
       })
-    }).addTo(mi).bindTooltip('Tap "+ Add Waypoint" to commit', {
+    // The hint names the buttons that actually commit the draft. It used to
+    // say 'Tap "+ Add Waypoint"' — a label no button has carried since the
+    // sidebar split into Stops/POIs, and both lists' buttons are armed by this
+    // one draft (user request), so it must not send the user looking for a
+    // POI-less "Add Waypoint".
+    }).addTo(mi).bindTooltip(_t('panel.map.pendingCommitHint', 'Tap Add Selected or Add POI in the sidebar'), {
       direction: 'top', offset: [0, -22],
       className: 'mp-pending-tooltip'
     }).openTooltip();
@@ -4921,18 +5757,18 @@
     _updateAddWpBtn();
   }
 
-  /** Show or hide the route-dependent UI (stats, export btn, route details). */
+  /** Show or hide the route-dependent UI (the details page + its link).
+   *  Hiding also drops any open page and empties the step list — a stale step
+   *  list must never be readable after the route it describes is gone. */
   function _setRouteDependentVisible(show) {
     if (!_slotEl) return;
-    var rdSection = _slotEl.querySelector('#mp-route-details');
-    if (rdSection) {
-      rdSection.style.display = show ? '' : 'none';
-      if (!show) {
-        rdSection.classList.add('collapsed');
-        var rdBody = rdSection.querySelector('#mp-route-details-body');
-        if (rdBody) rdBody.innerHTML = '';
-      }
+    if (!show) {
+      _routeDetailsAvailable = false;
+      _routeDetailsOpen = false;
+      var rdBody = _slotEl.querySelector('#mp-route-details-body');
+      if (rdBody) rdBody.innerHTML = '';
     }
+    _applyRouteDetailsView();
   }
 
   /** A calculated route is the accepted route feature with usable geometry.
@@ -4945,12 +5781,12 @@
     return !!(feature && feature.geometry && Array.isArray(coords) && coords.length >= 2);
   }
 
-  /** Update sidebar footer buttons based on route state. */
+  /** Update sidebar footer buttons based on route state. The footer no longer
+   *  carries Clear route (it moved to the calculated-route page). */
   function _updateFooterState() {
     if (!_slotEl) return;
     var hasRoute = _hasCalculatedRoute();
     var calcBtn = _slotEl.querySelector('#mp-calc-route-footer-btn');
-    var clearBtn = _slotEl.querySelector('#mp-clear-route-footer-btn');
     if (calcBtn) {
       calcBtn.hidden = hasRoute;
       calcBtn.setAttribute('aria-hidden', String(hasRoute));
@@ -4958,15 +5794,12 @@
       // in-sidebar CTA carried the same rule.
       calcBtn.disabled = _panelState.waypoints.length < 2;
     }
-    if (clearBtn) {
-      clearBtn.hidden = !hasRoute;
-      clearBtn.setAttribute('aria-hidden', String(!hasRoute));
-    }
   }
 
   /** Clear the calculated route — removes polyline, step markers, dist markers,
-   *  hides route-dependent UI, resets calc button to no-route state, collapses
-   *  and empties Route Details, and shows the Calculate Route CTA in the footer. */
+   *  hides route-dependent UI, resets calc button to no-route state, closes and
+   *  empties the route-details page, and shows the Calculate Route CTA in the
+   *  footer (the button the user lands on after confirming the removal). */
   function _clearRoute() {
     _routeFeature = null;
     _lastTransportMode = '';
@@ -4980,15 +5813,11 @@
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
       if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
     }
-    // Hide route-dependent UI, collapse and empty Route Details
+    // Hide route-dependent UI: the details page closes (the user was ON it
+    // when they confirmed the removal — Clear lives there), its link goes
+    // away and the step list is emptied.
     _renderRouteDetails();
     if (_slotEl) {
-      var rdSection = _slotEl.querySelector('#mp-route-details');
-      if (rdSection) {
-        rdSection.classList.add('collapsed');
-        var rdBody = rdSection.querySelector('#mp-route-details-body');
-        if (rdBody) rdBody.innerHTML = '';
-      }
       // Update footer to show the Calculate Route CTA
       _updateFooterState();
     }
@@ -5001,6 +5830,9 @@
     if (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) {
       var mi = window.mapLeaflet.mapInstance;
       if (mi._mpWpGroup) { try { mi.removeLayer(mi._mpWpGroup); } catch (_) {} mi._mpWpGroup = null; }
+      // The global POI pins go with the panel (this is a TEARDOWN, not a route
+      // clear — clearing the route deliberately leaves them attached).
+      if (mi._mpPoiGroup) { try { mi.removeLayer(mi._mpPoiGroup); } catch (_) {} mi._mpPoiGroup = null; }
       if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
       if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
@@ -5008,10 +5840,27 @@
     }
   }
 
-  /** Briefly highlight the waypoints section + scroll it into view. */
-  function _highlightWaypointSection() {
+  /** Briefly highlight the list the last waypoint landed in + scroll it into
+   *  view. The two lists live on separate TABS now, so the tab has to follow
+   *  the new row first — otherwise a POI flashes on a hidden panel (and the
+   *  old `#mp-route-stops || #mp-poi-list` chain always flashed the STOPS list,
+   *  even for a POI). */
+  function _highlightWaypointSection(atIdx, tabOverride) {
     if (!_slotEl) return;
-    var list = _slotEl.querySelector('#mp-route-stops') || _slotEl.querySelector('#mp-poi-list');
+    var wps = _panelState.waypoints;
+    // WHICH list to reveal is the question the waypoint that was just added
+    // answers — not the array's tail. They stopped being the same thing once
+    // Add POI started inserting before the destination: the tail is then the
+    // destination (a routing waypoint), so asking the tail would drop the user
+    // on the Stops tab while their new POI sat on the other one.
+    //
+    // tabOverride is for callers whose addition is NOT a route waypoint at all:
+    // a global POI is never in `waypoints`, so there is no index to interrogate.
+    var idx = (typeof atIdx === 'number' && atIdx >= 0 && atIdx < wps.length) ? atIdx : wps.length - 1;
+    var added = wps[idx] || null;
+    var onPoisTab = (tabOverride === 'pois') || (tabOverride !== 'stops' && !!(added && !_isRoutingWaypoint(added)));
+    _activateSidebarTab(onPoisTab ? 'pois' : 'stops', false);
+    var list = _slotEl.querySelector(onPoisTab ? '#mp-poi-list' : '#mp-route-stops');
     if (!list) return;
     // Flash blue accent border on the waypoint list
     list.classList.add('mp-stop-list-active');
@@ -5041,8 +5890,20 @@
       }
     }
     if (poiBtn) {
-      poiBtn.classList.remove('active');
-      poiBtn.textContent = _t('panel.map.addPoi', '＋ Add POI');
+      // POIs are armed by the SAME pending draft (user request): a map tap
+      // while the POIs tab is showing must light up THIS button with the
+      // selected coordinates, not just the stop button on the hidden Stops
+      // tab. Both buttons mirror one draft — whichever tab is on screen shows
+      // the armed state, so switching tabs needs no re-render and can never
+      // show a stale label.
+      if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
+        poiBtn.classList.add('active');
+        var poiCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
+        poiBtn.innerHTML = '<span aria-hidden="true">📍</span> ' + _t('panel.map.addSelectedPoi', 'Add POI') + ' (' + poiCoords + ')';
+      } else {
+        poiBtn.classList.remove('active');
+        poiBtn.textContent = _t('panel.map.addPoi', '＋ Add POI');
+      }
     }
   }
 

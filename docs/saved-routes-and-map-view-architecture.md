@@ -1111,3 +1111,110 @@ Two changes to the Map panel's stop rows, both user requests:
 - **The Start / End role chip is removed.** The row's bubble already identifies each end by position (green ⛳ origin, amber 🏁 destination, 📍 between), which is what the map markers use too, and the chip cost the name column 32–87px of the sidebar's ~299px content width. Gone from the markup, the stylesheet and the dictionary (`panel.map.endWaypoint`, whose only consumer it was; `panel.map.startWaypoint` remains — the map markers and Saved Routes use it). The MAP MARKERS keep their long role labels.
 
 Verification: `node src/panels/MapPanel.tests.js` — the icons are asserted by shape (the row buttons interpolate an `ICO_*` constant, the SVG strokes `currentColor`, and no icon-only button falls back to an emoji glyph), the chip by absence (markup, stylesheet and key), and the row's column order (icon → body → actions) plus the name column's width floor.
+
+## 36. The global POI library — POIs belong to the ACCOUNT, not the route (2026-09-15)
+
+A POI is a place the user curated on the map (camp, water, summit, food). It used to
+be a `routing:false` waypoint inside `route.waypoints`, which meant discarding the route
+deleted the user's camps and water sources with it. POIs are now their own store.
+
+**Server — `poi_places` (new collection).** Four RPC methods, registered through the
+domain-handler dispatcher like every other domain (`server/rpc/pois.js`):
+`listPois` · `addPoi` · `updatePoi` · `deletePoi`. Every read and write is scoped to the
+authenticated `userId` (never a client-supplied id), writes pass through an allowlist
+projection with coordinate range checks behind the Zod schemas, the per-user ceiling is
+500, and `addPoi` is an idempotent upsert on `{ userId, id }` so a replayed offline write
+cannot duplicate a POI. Index: `{ userId, id }` (`server/mongo-indexes.js`); the collection
+is in the account-deletion sweep (`server/account-deletion.js`).
+
+**Browser — `src/services/PoiStore.mjs`** (mirrored to `/js/services/PoiStore.mjs`, the
+sanctioned ESM service path — MapPanel imports it, no new window bridge). Cached reads +
+queued writes:
+
+- reads come from a local cache instantly, online or not, and `refresh()` replaces the
+  list with the server's, then replays the outbox;
+- writes apply locally first and go into an ORDERED outbox that drains on connectivity;
+  a failed replay stops at the first failure so a later write can never overtake an
+  earlier one;
+- the cache is stamped with the owning `userId` and a cache written by another account
+  is dropped rather than shown (shared browser);
+- cache key: `td_poi_places`, via `TripDialedStorage` (versioned record
+  `{ v, userId, pois, outbox }`), owned by this service only.
+
+**Panel (MapPanel).** `_panelState.pois` mirrors the store snapshot; the POIs tab lists
+the library (id-keyed rows, rename + delete) and the pins are drawn into their own marker
+group `_mpPoiGroup` — separate from `_mpWpGroup` because the route's group is rebuilt on
+every route change and the library must survive that. `_mpPoiGroup` is declared in
+`js/components/map-leaflet/overlay-ownership.mjs` with reset policy `route` (the opener
+clears it, the panel repaints the library right after). Add POI writes to the store rather
+than to `waypoints`, so a new POI never touches the route, and the route's endpoint
+contract is not reshuffled to make room for it.
+
+**The sidebar tab is remembered across sessions.** `_sidebarTab` is restored at module
+load from `td_map_sidebar_tab` (through `TripDialedStorage`, so the physical key is
+`tripdialed.storage.v1.td_map_sidebar_tab`) and written in exactly ONE place —
+`_activateSidebarTab` — and only when the tab actually changes. That covers both the
+user's tab press and the programmatic reveals the user caused (Add POI → the POIs tab,
+tapping a POI row), so the panel opens where they left off on the next mount and the next
+page load. A value that is not one of the two tab ids is IGNORED: the sidebar must never
+open with neither list showing. Without the storage helper the tab is session-scoped.
+
+**Two lifetimes share the tab, deliberately.** The POIs tab also lists route stops tagged
+with a POI category, which keep their existing (route-scoped) behaviour: they stay
+`routing:false` route annotations, they are saved with and discarded with the route, and
+their routing exclusion is unchanged. Only "Add POI" creates library POIs. Promoting
+tagged stops into the library was considered and declined.
+
+**The map context menu reaches a POI too.** `_openPoiCtxPopover` shows the same shared
+popover on a POI marker; because that popover bridges a numeric target only
+(`window._mpCtxWpIdx`, read back by MapView), a POI is addressed with the sentinel `-1`
+plus a panel-local `_ctxPoiId`, so MapView's existing `removeWaypoint` /
+`editWaypointType` / `clearWaypointType` dispatch reaches the library without a second
+bridge. The point-type picker therefore takes a TARGET ADAPTER (`{ get, set }`) instead of
+a waypoint index — a route stop by list index, a POI by store id.
+
+**Known limits.** A read-only viewer (`props.readOnly`) does not load the library, so a
+route preview shows exactly the route it was handed; a POI row's delete is immediate
+(parity with the tagged rows, no confirmation); and a global POI's point type is set from
+the map menu, not from the sidebar row.
+
+Verification: `node --test src/services/PoiStore.tests.mjs` (13 — outbox order, offline
+queueing, per-user cache, malformed state, cap), `node server/rpc/pois.tests.js` (ownership
+scoping, allowlist projection, projection of stored docs, idempotent upsert),
+`node src/panels/MapPanel.tests.js` (block 22 drives the panel↔store seam) and
+`node scripts/audit-map-overlay-ownership.mjs`.
+
+## 37. The calculated-route page scrolls one way, at every column width (2026-09-15)
+
+The steps page (`.mp-route-page`) is a full-height view inside the sidebar, so it owns the
+scroll region: `.mp-route-page-body` is the only thing that scrolls, and it scrolls
+**vertically only**. `overflow-y: auto` alone is not enough — CSS computes the missing axis
+to `auto` as well, so the region grew a horizontal scrollbar the moment a row's fixed parts
+exceeded a narrow column. Both axes are therefore stated:
+`overflow-y: auto; overflow-x: hidden`.
+
+A step row's fixed parts (number, icon, distance, forecast ≈ 127px with gaps) leave nothing
+for the instruction below ~272px of column. The desktop rail gives the page ~286px, the
+phone split ~150px, so below that threshold the row becomes a **two-row grid** — identity
+line (number, icon, distance) then reading line (instruction + forecast) — and the
+instruction WRAPS instead of ellipsizing, because on a phone the instruction is the page.
+The query is a **container** query (`container-type: inline-size` on `.mp-route-page`),
+keyed to the page's own width, not the viewport: the same page is 286px in the rail and
+150px in the phone sheet at the SAME viewport width.
+
+Measured in Chromium at 1280/960/760/700/560/414/375/360/320px (`getComputedStyle` +
+scrollWidth/clientWidth): pre-change the region scrolled sideways by 4px at 375/360/320
+and six descendants exceeded it; post-change zero. The one remaining finding is
+pre-existing and identical on both sides — at 1280px the widest rail still ellipsizes the
+longest instructions in one line, which is a readability debt, not an overflow.
+
+`.mp-sidebar-footer[hidden]`, `.mp-tabpanel[hidden]` and `.mp-sidebar-normal[hidden]` are
+explicit because those elements declare `display: flex`, and an author `display` rule beats
+the UA's `[hidden] { display: none }`. That is now a single global contract: the baseline
+`[hidden] { display: none !important }` lives once in `src/styles/styles/_preamble.css`,
+and `npm run audit:hidden-display` fails the build when a JS-hidden element is still won by
+a more specific/`!important` rule.
+
+Verification: `node src/panels/MapPanel.tests.js` (the narrow-column block, pinned by the
+CSS text), `.freebuff/route-details-overflow.cjs` (real Chromium measurement at nine
+widths) and `.freebuff/ab-route-details-css.cjs` (six mutations, each must fail the suite).

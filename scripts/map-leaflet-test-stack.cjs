@@ -37,10 +37,14 @@ let cached = null;
 /** Classic host source + the bundled ESM seam stack, in page load order. */
 function source() {
   if (cached === null) {
-    cached = fs.readFileSync(HOST_PATH, 'utf8')
+    cached = (fs.readFileSync(HOST_PATH, 'utf8')
       + '\n;\n/* ── ESM seam stack (js/components/map-leaflet/index.mjs) ── */\n'
       + bundler.build(ENTRY_PATH, ROOT)
-      + '\n';
+      + '\n'
+    // Consumers assert against this text with `\n` regexes; normalizing the
+    // checkout's EOL here keeps them honest on a CRLF working tree without
+    // every caller remembering to normalize.
+    ).replace(/\r\n/g, '\n');
   }
   return cached;
 }

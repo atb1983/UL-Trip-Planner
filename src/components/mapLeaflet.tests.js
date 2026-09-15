@@ -1350,21 +1350,53 @@ function run() {
         name: 'Summit', type: 'Landmark', lat: 38.99575, lon: -3.92328,
         distanceKm: 1.4, elev: 780, prevElev: 600
       });
-      t.assert(/Name: Summit<br>Type: Landmark<br>Coordinates: 38\.99575, -3\.92328<br>Distance: → 1\.4 km<br>Elevation: 780 m \(\+180 m\)/.test(wpLabel),
-        'waypointTooltipHtml captions Name / Type / Coordinates / Distance / Elevation+delta (got ' + wpLabel + ')');
+      // The card leads with the waypoint itself (name + type badge) and puts
+      // each number on its own captioned, ICONED row — user request: icons,
+      // separation and something you can read at a glance instead of one
+      // run-on "Label: value" line.
+      t.assert(wpLabel.indexOf('class="mp-wp-tip"') !== -1
+          && /<span class="mp-wp-tip-name">Summit<\/span>/.test(wpLabel)
+          && /<span class="mp-wp-tip-type">Landmark<\/span>/.test(wpLabel),
+        'waypointTooltipHtml is a card whose head carries the name + type badge (got ' + wpLabel + ')');
+      const rowText = wpLabel.match(/class="mp-wp-tip-row"/g) || [];
+      t.assert(rowText.length === 3, 'one row per available metric (distance + elevation + coordinates)');
+      t.assert(/<span class="mp-wp-tip-ico" aria-hidden="true">🛣️<\/span><span class="mp-wp-tip-label">Distance<\/span><span class="mp-wp-tip-val">→ 1\.4 km<\/span>/.test(wpLabel),
+        'the distance row is icon + caption + value');
+      t.assert(/mp-wp-tip-label">Elevation<\/span><span class="mp-wp-tip-val">780 m<span class="mp-wp-tip-delta is-up">\+180 m<\/span><\/span>/.test(wpLabel),
+        'the elevation row carries its delta, flagged as a climb');
+      t.assert(/mp-wp-tip-label">Coordinates<\/span><span class="mp-wp-tip-val">38\.99575, -3\.92328<\/span>/.test(wpLabel),
+        'the coordinates row keeps both values on one line');
+      // The footer button is OPT-IN: only a surface that owns a context menu
+      // (the Map panel) asks for it, so the read-only preview never offers an
+      // action it cannot honour.
+      t.assert(wpLabel.indexOf('mp-wp-tip-menu') === -1,
+        'no menu button unless the caller asks for it (read-only preview)');
+      const menuLabel = ml2.waypointTooltipHtml({ name: 'Summit', type: 'Camp', lat: 1, lon: 2, menu: true });
+      t.assert(menuLabel.indexOf('<div class="mp-wp-tip-foot">') !== -1
+          && menuLabel.indexOf('<button type="button" class="mp-wp-tip-menu" data-mp-wp-tip-action="menu">') !== -1
+          && menuLabel.indexOf('More options') !== -1,
+        'menu:true renders the footer button that opens the context menu');
+      const iconLabel = ml2.waypointTooltipHtml({ name: 'Summit', type: 'Water', lat: 1, lon: 2, nameIcon: '⛳', typeIcon: '💧' });
+      t.assert(iconLabel.indexOf('<span class="mp-wp-tip-ico" aria-hidden="true">⛳</span>Summit') !== -1
+          && /<span class="mp-wp-tip-type"><span aria-hidden="true">💧<\/span> Water<\/span>/.test(iconLabel),
+        'caller-supplied role/type icons land on the name and the badge');
       const startLabel = ml2.waypointTooltipHtml({ name: 'Start', type: 'Start', lat: 1, lon: 2, elev: 600 });
-      t.assert(startLabel.indexOf('Distance:') === -1,
+      t.assert(startLabel.indexOf('Distance') === -1,
         'the start waypoint label omits the leg distance (nothing travelled yet)');
-      t.assert(startLabel.indexOf('Elevation: 600 m') !== -1 && startLabel.indexOf('(+-') === -1,
+      t.assert(startLabel.indexOf('>600 m<') !== -1 && startLabel.indexOf('mp-wp-tip-delta') === -1,
         'a waypoint without a previous elevation shows no delta');
       const downLabel = ml2.waypointTooltipHtml({ name: 'End', type: 'Destination', lat: 1, lon: 2, elev: 600, prevElev: 700 });
-      t.assert(downLabel.indexOf('(-100 m)') !== -1, 'a descent shows a negative delta');
-      const nastyLabel = ml2.waypointTooltipHtml({ name: '<img src=x onerror=alert(1)>', type: '<b>x</b>', lat: 1, lon: 2 });
+      t.assert(/mp-wp-tip-delta is-down">-100 m</.test(downLabel), 'a descent shows a negative delta');
+      const nastyLabel = ml2.waypointTooltipHtml({ name: '<img src=x onerror=alert(1)>', type: '<b>x</b>', lat: 1, lon: 2, menu: true });
       t.assert(nastyLabel.indexOf('<img') === -1 && nastyLabel.indexOf('&lt;img') !== -1
           && nastyLabel.indexOf('<b>') === -1 && nastyLabel.indexOf('&lt;b&gt;') !== -1,
         'user-supplied names + custom types are escaped (tooltip markup boundary)');
+      const nastyIcon = ml2.waypointTooltipHtml({ name: 'X', type: 'Y', lat: 1, lon: 2, nameIcon: '<svg onload=x>', typeIcon: '"><script>' });
+      t.assert(nastyIcon.indexOf('<svg') === -1 && nastyIcon.indexOf('<script>') === -1
+          && nastyIcon.indexOf('&lt;svg') !== -1,
+        'icon strings are escaped too (they are caller-supplied markup slots)');
       t.assert(ml2.waypointTooltipHtml({ name: 'X', type: 'Waypoint', lat: 'nope', lon: null })
-          .indexOf('Coordinates: --, --') !== -1,
+          .indexOf('>--, --<') !== -1,
         'missing coordinates degrade to --/-- instead of NaN');
       t.assert(typeof iconCalls[0] === 'string' && iconCalls[0].indexOf('💧') !== -1
           && iconCalls[0].indexOf('mp-wp-map-marker-icon') !== -1,

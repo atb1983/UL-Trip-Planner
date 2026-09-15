@@ -101,7 +101,11 @@ function relPath(absolute) {
 }
 
 /**
- * Run all 8 checks. Returns an array of `{ kind, message }` findings.
+ * Run all 10 checks. Returns an array of `{ kind, message }` findings.
+ *
+ * Checks 1-8 are the Phase 146 failure modes listed in the file header;
+ * 9 (geolocation-diagnostics keys) and 10 (one entry per line) are later
+ * additions — see each check's own comment.
  *
  * Exported so `scripts/audit-i18n-dict-parse.tests.js` can import this
  * directly with fixture files (parallels audit-html-orphans's
@@ -241,6 +245,29 @@ export async function auditI18nDict() {
       findings.push({
         kind: 'geo-diagnostics-keys',
         message: `key '${key}' appears ${count} time(s) (expected 2 — one per en/es locale block). Geolocation diagnostics copy would silently fall back to a single locale.`,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Check 10: one entry per line. A line carrying TWO `'key': 'value'`
+  // entries is valid JavaScript and renders correctly, so every check
+  // above (parse, parity, braces, charcount) passes on it — but every
+  // line-oriented consumer silently under-counts: the key extractor in
+  // an en/es parity comparison misses the second key. The ES block had
+  // exactly one such line (`panel.map.radarOff` + `panel.map.radar-
+  // Unavailable`), which made a key-set comparison read 4619 EN vs 4618
+  // ES instead of equal. One entry per line keeps key-level tooling
+  // honest. `[ \t]` + `[^'\n]` (not `\s`/`.`) so the match cannot span
+  // two ordinary neighbouring entries and report a false positive.
+  // ------------------------------------------------------------------
+  const MULTI_ENTRY_RE = /'[^'\n]+':[ \t]*'[^'\n]*',[ \t]+'[^'\n]+':/;
+  const dictLines = srcText.split(/\r?\n/);
+  for (let i = 0; i < dictLines.length; i++) {
+    if (MULTI_ENTRY_RE.test(dictLines[i])) {
+      findings.push({
+        kind: 'multi-entry-line',
+        message: `js/i18n-dict.mjs:${i + 1} carries more than one key/value entry — ${dictLines[i].trim().slice(0, 120)}. Split them onto separate lines; a line-oriented key extractor only sees the first.`,
       });
     }
   }

@@ -53,6 +53,18 @@ const INDEX_DEFINITIONS = [
     purpose: 'one draft per (user, draftKey)',
   },
   {
+    collection: 'poi_places',
+    spec: { userId: 1, id: 1 },
+    options: { unique: true },
+    purpose: 'global POI upsert key (userId, id) — the offline outbox replays by id',
+  },
+  {
+    collection: 'poi_places',
+    spec: { userId: 1, createdAt: 1 },
+    options: {},
+    purpose: 'POI listing order + account-deletion filter',
+  },
+  {
     collection: 'mission_states',
     spec: { userId: 1 },
     options: { unique: true },

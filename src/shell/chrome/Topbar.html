@@ -337,6 +337,16 @@
     pointer-events: none !important;
   }
 
+  /* The base rule above is `!important` AND more specific than the global
+     `[hidden] { display: none !important }` baseline, so the `hidden`
+     attribute alone does not hide this control (ChromeMounts.mjs says as much
+     and pairs every hide with .weather-plugin-disabled). Keying the guard to
+     `[hidden]` as well makes the attribute authoritative on its own — the
+     class stays as the plugin-state semantic, not as the only way to hide. */
+  #shell-topbar .topbar-mock-select[hidden] {
+    display: none !important;
+  }
+
   /* Truncate a long home-base name so the badge never blows out the
       topbar-right row width. The 📍 pin stays visible; the label ellipsizes. */
   #shell-topbar .topbar-loc-badge>span:first-child {

@@ -759,6 +759,90 @@ export function pointTypeLabel(wp) {
   try { return window.globalT(built.labelKey) || ''; } catch (_) { return ''; }
 }
 
+// ── Route roles: the endpoints are EXPLICIT, never positional ────────────
+//
+// A route's origin and destination used to be "whatever sits at index 0 and
+// index last" — the membership test forced both ends onto the routed line
+// whatever they were. That made the POSITION of a POI decide the route's ends:
+// a side note parked first or last silently became the start or the finish, and
+// was sent to the router as such.
+//
+// ONE owner for the rule, shared by the Map panel (which writes `wp.type`) and
+// every read-only surface that has to say which marker is the start and which
+// is the finish (the Saved Routes preview, exports, the Trip Designer).
+//
+// Membership is a property of the waypoint, not of the list:
+//   • legacy `routing:false` — the old “Add POI” mark — never routes;
+//   • a POI point type (water, camp, summit, …) or a custom label is a
+//     SIDE NOTE, so the type picker is the live routing toggle;
+//   • everything else (the neutral 📍 location, or no type at all) is a stop.
+// `wp.type` is then DERIVED from that subset — first stop origin, last stop
+// destination — so a POI at either end keeps its own type instead of
+// hijacking the route's start or finish.
+export const ROUTE_ROLE = { ORIGIN: 'origin', DEST: 'dest', WAYPOINT: 'waypt' };
+
+/** Does this waypoint participate in the routed line? */
+export function isRoutingWaypoint(wp) {
+  if (!wp) return false;
+  if (wp.routing === false) return false;
+  if (wp.routing === true) return true;
+  if (wp.pointType && wp.pointType !== 'location') return false;
+  if (wp.customPointType && String(wp.customPointType).trim()) return false;
+  return true;
+}
+
+/** Array indices of the routed stops, in route order (ascending). */
+export function routingStopIndices(wps) {
+  var out = [];
+  if (!Array.isArray(wps)) return out;
+  for (var i = 0; i < wps.length; i++) {
+    if (isRoutingWaypoint(wps[i])) out.push(i);
+  }
+  return out;
+}
+
+/**
+ * The route's two ends, resolved by ROLE. `destIdx`/`destination` are null when
+ * fewer than two stops are routed (a single stop is an origin, not a route).
+ */
+export function routeEndpoints(wps) {
+  var list = Array.isArray(wps) ? wps : [];
+  var idxs = routingStopIndices(list);
+  if (!idxs.length) return { originIdx: -1, destIdx: -1, origin: null, destination: null };
+  var first = idxs[0];
+  var last = idxs[idxs.length - 1];
+  var hasDest = idxs.length >= 2;
+  return {
+    originIdx: first,
+    destIdx: hasDest ? last : -1,
+    origin: list[first] || null,
+    destination: hasDest ? (list[last] || null) : null,
+  };
+}
+
+/**
+ * Write the derived roles onto the waypoints in place. Returns true when a role
+ * changed, so a caller can decide whether a re-render is needed. Idempotent:
+ * call it after every structural change (add / insert / remove / reorder /
+ * import / re-tag / seed) and the roles cannot drift from the route.
+ */
+export function assignRouteRoles(wps) {
+  if (!Array.isArray(wps)) return false;
+  var idxs = routingStopIndices(wps);
+  var hasDest = idxs.length >= 2;
+  var originIdx = idxs.length ? idxs[0] : -1;
+  var destIdx = hasDest ? idxs[idxs.length - 1] : -1;
+  var changed = false;
+  for (var i = 0; i < wps.length; i++) {
+    var wp = wps[i];
+    if (!wp || typeof wp !== 'object') continue;
+    var role = i === originIdx ? ROUTE_ROLE.ORIGIN
+      : (i === destIdx ? ROUTE_ROLE.DEST : ROUTE_ROLE.WAYPOINT);
+    if (wp.type !== role) { wp.type = role; changed = true; }
+  }
+  return changed;
+}
+
 // ── The trip's own point chain ──────────────────────────────────────────
 //
 // The trip's points in ROUTE ORDER — origin → intermediate stops →
@@ -896,5 +980,10 @@ if (typeof window !== 'undefined') {
     pointType: pointType,
     pointTypeIcon: pointTypeIcon,
     pointTypeLabel: pointTypeLabel,
+    ROUTE_ROLE: ROUTE_ROLE,
+    isRoutingWaypoint: isRoutingWaypoint,
+    routingStopIndices: routingStopIndices,
+    routeEndpoints: routeEndpoints,
+    assignRouteRoles: assignRouteRoles,
   };
 }

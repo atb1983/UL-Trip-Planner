@@ -4596,6 +4596,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // + full opacity + NO backdrop-filter on the popover itself.
       '.gp-detail-pop, .detail-hover, .gid-pop { display:none; position:absolute; right:4px; top:calc(100% - 6px); width:260px; max-width:min(260px,calc(100vw - 24px)); background:#131d2f !important; opacity:1 !important; border:1px solid #2a3a5c; border-radius:var(--radius,12px); padding:12px; box-shadow:0 20px 48px rgba(0,0,0,0.9); z-index:1000; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
       '.gp-item.popover-open .gp-detail-pop, .gp-item.popover-open .detail-hover, .gp-item.popover-open .gid-pop { display:block !important; background:#131d2f !important; opacity:1 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
+      // `hidden` must win over the open state (user request: acting on a row
+      // makes its details disappear). Every hide site also drops
+      // .popover-open, but the attribute is the contract the JS actually
+      // writes — so it is authoritative on its own: the open rule is
+      // `!important` and out-specifies the global [hidden] baseline.
+      '.gp-item.popover-open .gp-detail-pop[hidden], .gp-item.popover-open .detail-hover[hidden], .gp-item.popover-open .gid-pop[hidden] { display:none !important; } ' +
       '.gp-qa-actions-multi { display:flex; gap:4px; align-items:center; } ' +
       '.gp-qa-btn-swap { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.35); color:var(--warning,#fbbf24); } ' +
       '.gp-qa-btn-swap:hover { background:rgba(245,158,11,0.28); color:#fff; } ' +
