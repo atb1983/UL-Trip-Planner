@@ -1288,7 +1288,7 @@
       // src/presenters/PluginsPresenter.js:116 pattern (close; setTimeout(open, 60)) \u2014
       // a synchronous close+open would land the map on top of a
       // dialog overlay that's still mid-fade for one frame.
-      return `<div class="btn-icon" data-bk-action="open-map-view" data-bk-lat="${lat}" data-bk-lon="${lon}" data-bk-name="${_attrHtml(name)}" title="View in app map (Pro)">\ud83d\uddfa\ud83d\uddfa</div>`;
+      return `<div class="btn-icon" data-bk-action="open-map-view" data-bk-lat="${lat}" data-bk-lon="${lon}" data-bk-name="${_attrHtml(name)}" title="View in app map (Pro)">\ud83d\uddfa\uFE0F\ud83d\uddfa\uFE0F</div>`;
     }
 
     /**
@@ -2432,7 +2432,7 @@
                 <div class="btn-icon" data-bk-action="open-map" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" data-bk-name="${_attrHtml(p.name)}" title="View on Map">📍</div>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
-                <div class="btn-icon danger" data-bk-action="remove" data-bk-name="${_attrHtml(p.name)}" title="Delete Spot">🗑️</div>
+                <div class="btn-icon danger" data-bk-action="remove" data-bk-name="${_attrHtml(p.name)}" title="Delete Spot">${(window.UL_ICONS || {}).svgTrash || ''}</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">

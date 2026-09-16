@@ -605,9 +605,9 @@ function _historyPanelBuildBodyHtml(props, trips) {
        : '';
      var tiles = '';
       if (rf.km !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">📏</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.km)) + ' ' + S.t('panel.history.unitKm', 'km') + '</span></div>';
-      if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⛰️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' ' + S.t('panel.history.unitM', 'm') + '</span></div>';
+      if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' ' + S.t('panel.history.unitM', 'm') + '</span></div>';
       if (rf.hrs !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⏱️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.hrs)) + ' ' + S.t('panel.history.unitHrs', 'hrs') + '</span></div>';
-     if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">🏔️</span><span class="hct-val">' + _escH(rf.name) + '</span></div>';
+     if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="hct-val">' + _escH(rf.name) + '</span></div>';
      
      var stageContent = '';
      if (hasPhoto) {

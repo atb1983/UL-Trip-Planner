@@ -82,7 +82,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const pillLabel = (s.status.isLive || s.isLockedState || s.isFinished) ? `<span class="mission-status-pill ${(s.status.isLive && !s.isFinished) ? 'pulse-live' : ''}" style="background: ${pillColor}; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0.5px; box-shadow: ${pillGlow};">${pillIcon} ${pillText}</span>` : '';
 
-  const deleteBtn = (isDashboard && !isSetupStep1 && !s.isFinished) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
+  const deleteBtn = (isDashboard && !isSetupStep1 && !s.isFinished) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">${(window.UL_ICONS || {}).svgTrash || ''}<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
 
   const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";

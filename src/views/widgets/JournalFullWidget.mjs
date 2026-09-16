@@ -1522,7 +1522,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // Uses the SAME per-day numbers the Movement card shows below.
       '<div class="jfs-stats-strip">' +
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">📏</span><span class="jfs-stat-val">' + (distNum != null ? distNum + ' km' : '--') + '</span><span class="jfs-stat-lbl">Distance</span></div>' +
-        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⛰️</span><span class="jfs-stat-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span><span class="jfs-stat-lbl">Ascent</span></div>' +
+        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="jfs-stat-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span><span class="jfs-stat-lbl">Ascent</span></div>' +
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⏱️</span><span class="jfs-stat-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span><span class="jfs-stat-lbl">Pace</span></div>' +
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">🗓️</span><span class="jfs-stat-val">' + _jfDayCount + '</span><span class="jfs-stat-lbl">Days</span></div>' +
       '</div>' +
@@ -1590,7 +1590,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' · ' + electroNum + ' tabs' : '') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🍽 Nutrition</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🍽️ Nutrition</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</span></div>' +
         (dayData.gearNotes ? '<div class="dsc-note">' + _esc(dayData.gearNotes) + '</div>' : '') +
         '</div>' +
       '</div>') : '') +

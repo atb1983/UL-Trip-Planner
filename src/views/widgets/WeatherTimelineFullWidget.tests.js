@@ -242,7 +242,9 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('Recommended depart'), 'List has the departure event');
     t.assert(slot.innerHTML.includes('Heaviest rain'), 'List has the heaviest-rain event');
     t.assert(slot.innerHTML.includes('Recommended camp'), 'List has the camp event');
-    t.assert(slot.innerHTML.includes('▶ Start') && slot.innerHTML.includes('🏕 Camp'), 'Start + Camp pills render');
+    // 🏕 carries its U+FE0F selector (text-default codepoint; see
+    // `npm run audit:emoji-presentation`).
+    t.assert(slot.innerHTML.includes('▶ Start') && slot.innerHTML.includes('🏕️ Camp'), 'Start + Camp pills render');
     // Hazard banner: day 1 has 3 hazards (match the RENDERED markup, not
     // the .wtf-hazard-note class inside the <style> block).
     t.assert(slot.innerHTML.includes('<div class="wtf-hazard-note'), 'Hazard banner rendered');

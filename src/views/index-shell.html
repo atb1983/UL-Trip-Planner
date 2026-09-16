@@ -1484,6 +1484,12 @@
 
 
   <script type="module" src="/js/route-ui-helpers.mjs"></script>
+  <!-- The shared "Details and Elevation" route strip (js/route-details.mjs).
+       Panels import it, so any surface mounts the SAME strip instead of growing
+       a copy — no window bridge (AGENTS §4.6). Listed here after
+       route-ui-helpers (whose formatters it imports) as the module-block entry
+       for this seam. -->
+  <script type="module" src="/js/route-details.mjs"></script>
   <script type="module" src="/js/route-actions.mjs"></script>
   <!-- SavedRoutesPanel as a real ESM module (findings P3). Loaded before
        the inline block so its window.SavedRoutesPanel shim is present when

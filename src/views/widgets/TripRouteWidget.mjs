@@ -694,7 +694,7 @@
       i18nKey: 'widget.title.tripRoute'
     });
     var mini = '<div class="widget-mini-preview tr-mini-preview">'
-      + '<div class="tr-mp-ico" aria-hidden="true">🗺️</div>'
+      + '<div class="tr-mp-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>'
       + '<div class="tr-mp-txt">'
       + '<div class="tr-mp-name">' + _esc(name || (opts.startOnly
         ? _t('widget.tripRoute.startOnlyMiniName', 'Start set — no route yet')
@@ -727,7 +727,7 @@
       i18nKey: 'widget.title.tripRoute'
     });
     var mini = '<div class="widget-mini-preview tr-mini-preview">'
-      + '<div class="tr-mp-ico" aria-hidden="true">🗺️</div>'
+      + '<div class="tr-mp-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>'
       + '<div class="tr-mp-txt">'
       + '<div class="tr-mp-name">' + _esc(_t('widget.tripRoute.miniNoRoute', 'No route yet')) + '</div>'
       + '<div class="tr-mp-sub">' + _esc(_t('widget.tripRoute.emptyDesc', 'Pick a start & destination in the Trip Designer.')) + '</div>'
@@ -735,7 +735,7 @@
       + '</div>';
     slotEl.innerHTML = '<style>' + TR_CSS + '</style>' + window.BaseWidget.container(
       h + mini + '<div class="tr-widget-root"><div class="tr-empty">'
-        + '<span class="tr-empty-ic" aria-hidden="true">🗺️</span>'
+        + '<span class="tr-empty-ic" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span>'
         + '<div class="tr-empty-title">' + _esc(_t('widget.tripRoute.emptyTitle', 'No route loaded for this trip')) + '</div>'
         + '<div class="tr-empty-desc">' + _esc(_t('widget.tripRoute.emptyDesc', 'Add a saved route or pick start & destination in the Trip Designer to see the map here.')) + '</div>'
         + '<button type="button" class="tr-empty-cta" id="tr-empty-cta">✏️ ' + _esc(_t('widget.tripRoute.openDesigner', 'Open Trip Designer')) + '</button>'

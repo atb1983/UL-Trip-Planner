@@ -218,7 +218,7 @@
         + window.BaseWidget.container(
           h +
           '<div class="widget-mini-preview ep-mini-preview">' +
-            '<div class="ep-mini-ico" aria-hidden="true">⛰️</div>' +
+            '<div class="ep-mini-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</div>' +
             '<div class="ep-mini-body">' +
               '<div class="ep-mini-name">No saved routes</div>' +
               '<div class="ep-mini-gain">Save a route to see elevation</div>' +
@@ -250,7 +250,7 @@
     }
 
     var miniPreview = '<div class="widget-mini-preview ep-mini-preview">'
-      + '<div class="ep-mini-ico" aria-hidden="true">⛰️</div>'
+      + '<div class="ep-mini-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</div>'
       + '<div class="ep-mini-body">'
         + '<div class="ep-mini-name">' + _esc(route.name || 'Latest Route') + '</div>'
         + '<div class="ep-mini-gain">' + _uElev(ascent) + ' gain</div>'

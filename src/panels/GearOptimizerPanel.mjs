@@ -1827,7 +1827,7 @@
       '</div>' +
       '<div class="sim-pills-row">' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-temp"><span class="pill-ico">🌡️</span><span class="pill-lbl">' + _t('panel.gearOptimizer.temp', 'Temp:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-temp"><span class="pill-ico">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.temp', 'Temp:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-temp">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setForecastTemp', 'Set Forecast Temperature') + '</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
             '<div class="sim-slider-wrap"><input type="range" class="sim-slider" id="sim-temp-slider" min="-10" max="30" value="' + _simTemp + '" step="1"/></div>' +
@@ -2358,7 +2358,7 @@
         '<div class="gop-ov-section">' +
           '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.matrixGuides', 'Matrix Guides') + '</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">👁️ ' + _t('panel.gearOptimizer.showGaps', 'Show Gaps') + ' (' + (_showGaps ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
+            '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">' + ((window.UL_ICONS || {}).svgEye || '') + ' ' + _t('panel.gearOptimizer.showGaps', 'Show Gaps') + ' (' + (_showGaps ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
           '</div>' +
         '</div>' +
         // Closet Insights — opens the SHARED Trip Dialer Recommendations modal
@@ -2442,7 +2442,7 @@
         '</div>';
       } else {
         simNoticeHtml = '<div class="gop-sim-filter-notice" style="background:rgba(34,211,238,0.06); border-color:rgba(34,211,238,0.25);">' +
-          '<span>👁️ ' + _t('panel.gearOptimizer.showingAllBands', 'Showing all 8 temperature bands · Live Forecast:') + ' <strong>' + _simTemp + '°C</strong></span>' +
+          '<span>' + ((window.UL_ICONS || {}).svgEye || '') + ' ' + _t('panel.gearOptimizer.showingAllBands', 'Showing all 8 temperature bands · Live Forecast:') + ' <strong>' + _simTemp + '°C</strong></span>' +
           '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-filter-sim-temp" style="border-color:#38bdf8; color:#38bdf8;">' + _t('panel.gearOptimizer.filterTo', 'Filter to') + ' ' + _simTemp + '°C</button>' +
         '</div>';
       }
@@ -2618,7 +2618,7 @@
         removeLocal();
         _clearGearLibraryCache();
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast(_t('panel.gearOptimizer.toastRemoved', '🗑 "{a}" removed from your Gear Closet.').replace('{a}', name));
+          window.globalShowToast(_t('panel.gearOptimizer.toastRemoved', '🗑️ "{a}" removed from your Gear Closet.').replace('{a}', name));
         }
         _softRefreshAll();
       }).catch(function (err) {
@@ -2636,7 +2636,7 @@
         messageHtml: _t('panel.gearOptimizer.confirmRemoveMsgHtml', 'This deletes the item from your <strong>Gear Closet</strong> — it will no longer appear in the pack list or the optimizer either.'),
         confirmLabel: _t('panel.gearOptimizer.remove', 'Remove'),
         cancelLabel: _t('panel.gearOptimizer.cancel', 'Cancel'),
-        iconHtml: '🗑',
+        iconHtml: '🗑️',
         type: 'warning',
         onConfirm: doDelete
       });

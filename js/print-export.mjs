@@ -602,7 +602,7 @@
     var heroPitch = _pitchBlockHtml(m.pitch);
 
     var mapHtml = (mapDataUrl && /^data:image\/png;base64,/.test(mapDataUrl))
-      ? '<div class="section"><div class="section-head"><span class="sec-ico">🗺️</span><h2>' + _gt('print.map.title', 'Route Area Map') + '</h2></div>' +
+      ? '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgMap || '') + '</span><h2>' + _gt('print.map.title', 'Route Area Map') + '</h2></div>' +
         '<img src="' + mapDataUrl + '" alt="' + _gt('print.map.alt', 'Route area map') + '" style="width:100%;height:auto;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.1);"/></div>'
       : '';
 
@@ -616,7 +616,7 @@
     if (timelineHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🕒</span><h2>Timeline</h2></div>' + timelineHtml + '</div>';
     if (advisoryHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🚩</span><h2>Advisories</h2></div>' + advisoryHtml + '</div>';
     if (waypointsHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📍</span><h2>Route</h2></div>' + waypointsHtml + '</div>';
-    if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🌤️</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
+    if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';
     if (Array.isArray(pluginSections)) {

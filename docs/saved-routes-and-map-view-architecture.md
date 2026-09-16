@@ -433,7 +433,7 @@ The inline map is a singleton (`#map-view-modal`) whose container the shell neve
 #### F29 (High) — Saving a route still prompted "Discard changes?"
 `src/panels/MapPanel.mjs:2835` (`_persistRoute`).
 
-The save path wrote the route to `SavedRoutesPanel.saveRoute` but never adopted it: `_originalWaypoints` kept the entry snapshot, so `_hasUnsavedChanges()` (`:69`) stayed true for the rest of the session. The `_inspClose` / `beforeunload` guards (`:1569`, `:1573`) therefore fired over a clean save — and a second save would have created a duplicate, because `_editRouteId` was still null.
+The save path wrote the route to `SavedRoutesPanel.saveRoute` but never adopted it: `_originalWaypoints` kept the entry snapshot, so `_hasUnsavedChanges()` (`:69`) stayed true for the rest of the session. The close guard / `beforeunload` (`:1573`) therefore fired over a clean save — and a second save would have created a duplicate, because `_editRouteId` was still null. (The close guard was a monkey-patch of `globalRightInspector.close` at the time; since v16 it is the shell-consulted `beforeShellNav` hook — same contract, see Addendum v16.)
 
 **Fix:** a successful save re-snapshots `_originalWaypoints`, sets `_editRouteId` to the persisted id and leaves new-route mode, so the guard clears and the next save updates.
 
@@ -877,6 +877,8 @@ The comment at `:1034` ("Every route waypoint renders a marker (the Types map fi
 
 **Fix shape:** if navigation-waypoint interaction is desired, render steps as a separate "Directions" section with tappable rows that open the weather forecast for the step's midpoint coordinate. This is additive — the current step list stays as the brief view.
 
+**Superseded (2026-09):** the step rows shipped and their coordinate no longer comes from the range midpoint. A row stands for the step's OWN point — the maneuver at its start, or its END for the ORS arrival step (type 10) — and when that point is a route stop, the STOP's own coordinates win over the vertex ORS snapped it to, matched through the response's own `properties.way_points` (one geometry index per waypoint sent; the map is only built when it lines up with the routed stops). The map's numbered markers keep their per-step midpoint on purpose: they spread along the route as an index, where turn-anchored markers would bunch together.
+
 ## 22. Routing-waypoint limit recommendation
 
 | Category | Suggested limit | Rationale |
@@ -1013,11 +1015,29 @@ The PDF export should be a **composite document**, not just a map image. The min
 
 For the print-window PDF flow (`_buildPdf` → `onPdf` callback), the host page already has access to the full route object (`f.route`) including `routeFeature`, `waypoints`, and `descent`. The callback can compose the print window's `document.write` with the same sections.
 
-For the JPG flow (`_buildJpg`), a single image cannot hold a table — this should either be deprecated in favour of PDF, or the JPG export should continue to export the map image only (documented as "map preview, not a full report").
+For the JPG flow (`_buildJpg`), a single image cannot hold a table — **resolved in §27.5 (2026-09-15)**: the image format now renders the composite sheet (map, headline numbers, elevation profile, numbered directions) rather than the bare map, so it is no longer a "map preview only" export. A full waypoint *table* still belongs to the PDF, which already prints one.
 
 ### 27.3 KML export — same gaps as GPX
 
 KML (`_buildKmlString`) writes a single `<LineString>` with geometry coordinates and optional altitude. It has the same structural gaps as GPX: no POI placemarks, no route steps, no waypoint names. The recommended GPX enrichment (extensions block, POI `<wpt>` elements) should be mirrored in the KML builder.
+
+### 27.4 Route details — the shared route sheet (SHIPPED, 2026-09)
+
+The route-details list is exportable now, and the format lives in the shared exporter rather than in the panel that first needed it. `window.RouteExporter.buildRouteSheet(route, opts)` returns `{ filename, mime, text }` — header (name · activity · transport · ISO day), summary (distance, duration with `(est.)` when `routeStatsAreEstimated`, ascent, descent, stop count), the stops with their coordinates and POI type labels, every ORS turn-by-turn step numbered with its own distance, and the `UL Trip Planner` creator line (the same string the GPX carries) — and `null` when the route has neither stops nor steps. `window.RouteExporter.exportRouteSheet(route, opts)` builds it and hands it to the shared map downloader (`mapLeaflet.downloadTextFile`, falling back to the local Blob path), toasting the outcome once.
+
+Two contracts are deliberate. **ONE definition of the document:** the numbers come from `RouteUiHelpers.computeRouteStats`, the steps from the same normalizer the GPX export uses (`_routeSteps`), and the copy from the dictionary (`routeSheet.*` section headers + the reused `panel.savedRoutes.*` field labels), so a sheet and the screen it came from cannot disagree — and any surface holding a route object (Saved Routes, Active Trip, a widget) writes the identical document without copying the format. **Export is a READER action:** the Map panel's Route Details foot renders the CTA for read-only previews too (its `#mp-export-details-btn` is wired with the page navigation, before the viewer return), stacked above the destructive Clear route CTA which stays editable-only.
+
+The sheet closes the *text* half of §27.1–27.3 (steps and stop metadata in an export); the GPX/KML/PDF enrichments remain open on their own formats. A native share sheet is deliberately NOT part of it — the share flow was removed from this exporter by request, so the sheet's shareability is the file itself, plus the pure builder any surface can call to produce its text.
+
+### 27.5 The export dialog names the route details, and the image format prints them (SHIPPED, 2026-09-15)
+
+**One profile series.** `RouteUiHelpers.routeElevationProfile(route)` (js/route-ui-helpers.mjs, exposed on the `window.RouteUiHelpers` bridge) is now the single definition of a route's elevation series: the ORS polyline (`routeFeature.geometry.coordinates`, per-vertex `elev`, cumulative haversine distance as x) when it has one, else the stop elevations **only when every stop carries one** — a partly-populated set is refused rather than drawn through invented zeroes. It returns `{ source: 'geometry'|'waypoints', points, distance, min, max, ascent, descent }` or `null`. Consumers: the PDF report (`js/route-actions.mjs::_buildRoutePdfElevSvg`, an ESM import) and the image sheet (`js/route-exporter.mjs`, which reads the bridge). **The reason it exists:** the PDF profile used to be plotted from stop elevations and required every stop to have one, so a *calculated* route — whose stops normally carry none — printed "no elevation data" while the app drew a full chart. The profile is x-ed by distance, never by point index, so the climbs sit where they happened; a stop-only series is labelled `stops only` so the report never over-claims precision.
+
+**The dialog says what the file will hold.** Above the format chips, `_buildIncludesHtml(f)` renders an "In this export" block with two rows — *Turn-by-turn directions* (`N steps`, or *Not on this route* for a hand-drawn chain) and *Elevation profile* (`300–520 m`, or *No elevation data*) — plus a note naming where each format puts them (*PDF and JPG print them; GPX, KML and KMZ embed them in the file.*). Both rows are **textual in both states** (`is-on`/`is-off` is styling, never the message), and both read the same `_routeDetails()` descriptor the image sheet consumes, so the dialog cannot promise a section the file will not have.
+
+**The image format is the sheet.** `RouteExporter.buildImageSheet(route, opts)` is the pure content plan (title, meta, five headline stats, the normalized profile series, the numbered directions capped at `maxDirections` with a `+N more steps` note, creator line; `null` when the route has neither stops nor steps) and `_paintImageSheet(plan, mapImage, canvas)` paints it — map band, stats row, elevation chart (area + polyline, min/max/distance labels), directions with right-aligned distances, footer — sizing the canvas from the measured content so no section is cut off. `_buildJpg` composes it through `_composeImageSheet` (3.5 s guard, `null` on any failure) and writes the JPEG; with no sheet content it degrades to the bare map as a **PNG**. Both the plan and the painter are on the public surface (underscored, like `mapLeaflet`'s internals) because the picture's content is only assertable by driving them.
+
+The JPG format keeps its label: the file really is a `.jpg`. A PNG chip was deliberately not added — the same composed sheet in two near-identical chips is worse than one.
 
 ## 28. Summary of new rules
 
@@ -1026,7 +1046,8 @@ KML (`_buildKmlString`) writes a single `<LineString>` with geometry coordinates
 | MapPanel waypoints | 50 total (server cap), no POI separation | 15 soft / 50 hard for routing waypoints; POIs unlimited and excluded from route requests |
 | Trip Designer stops | Unlimited | 15 soft / 20 hard intermediate stops; nudge + disable at thresholds |
 | GPX export | Track geometry + waypoint names | + POI `<desc>` per waypoint, + route steps in `<extensions>` |
-| PDF export | Map image only | Map image + waypoint table + POI list + route details + stats |
+| PDF export | Map image only | Map image + waypoint table + POI list + route details + stats (shipped: map + table + stats + **elevation profile** + ORS directions — §27.5) |
+| JPG export | Map image only | The route sheet as one image: map + headline numbers + elevation profile + numbered directions (§27.5) |
 | KML export | Geometry LineString only | + POI placemarks, + route steps (mirror GPX enrichment) |
 | Unsaved-changes guard | Snapshot/equal ignore `pointType` | Include `pointType` + `customPointType` (W2 from v12) |
 
@@ -1159,6 +1180,20 @@ tapping a POI row), so the panel opens where they left off on the next mount and
 page load. A value that is not one of the two tab ids is IGNORED: the sidebar must never
 open with neither list showing. Without the storage helper the tab is session-scoped.
 
+**The sidebar itself collapses to a rail, and that is remembered too.** `_sidebarCollapsed`
+restores from `td_map_sidebar_collapsed` (`tripdialed.storage.v1.td_map_sidebar_collapsed`,
+boolean, default EXPANDED) and is written by `_setSidebarCollapsed` — the ONE applier. It is
+expressed as a single class on `.mp-body` (`mp-body--collapsed`), which is what lets the grid
+track own the rail width (45px: the 44px control plus the sidebar's own 1px separator, so the
+collapsed rail is identical on a phone and a desktop) while the read-only rules that hide the
+sidebar wholesale keep working. The toggle lives in the sidebar's `.mp-sidebar-head`, so it
+stays reachable inside the rail it creates. Two contracts here are deliberate: the flip is
+DOM-ONLY (a `_render` would tear down Leaflet and drop the user's pan/zoom), and only a stored
+`true` collapses anything — a malformed or foreign value leaves the sidebar expanded rather
+than opening the map with its contents hidden for no visible reason.
+
+**The numbered step markers have their own toggle on the Route Details page, and that is remembered too.** `_stepMarkersVisible` restores from `td_map_step_markers` (`tripdialed.storage.v1.td_map_step_markers`, boolean, default VISIBLE) and is written by `_setStepMarkersVisible` — the ONE applier, driven by the `#mp-step-toggle` chip in the page head. The read is fail-safe in the other direction from the sidebar: only an exact stored `false` takes the steps off the map, so a malformed or foreign value can never remove the route's own turn-by-turn markers with no visible cause. Two contracts are deliberate. First, `_drawRoutePolyline` still BUILDS the marker group through the shared `buildStepMarkers` seam and gates only the `addTo`, so the toggle is a layer add/remove (`_applyStepMarkersVisibility`) that never rebuilds or refetches anything — and the flip is DOM-only, never a `_render`, which would tear Leaflet down and drop the user's pan/zoom. Second, the chip is `flex: 0 0 auto` in a head that wraps: measured in Chromium at the panel's real 210-300px sidebar track, the labelled chip never fits beside the title's full width, so it takes its own row (full width at the 44px touch target in the ≤272px container), and the page title is never ellipsized to make room for it. The chip's `on` state is the cyan `buildStepMarkers` uses, and its state is carried by `aria-pressed` — never by colour alone.
+
 **Two lifetimes share the tab, deliberately.** The POIs tab also lists route stops tagged
 with a POI category, which keep their existing (route-scoped) behaviour: they stay
 `routing:false` route annotations, they are saved with and discarded with the route, and
@@ -1218,3 +1253,313 @@ a more specific/`!important` rule.
 Verification: `node src/panels/MapPanel.tests.js` (the narrow-column block, pinned by the
 CSS text), `.freebuff/route-details-overflow.cjs` (real Chromium measurement at nine
 widths) and `.freebuff/ab-route-details-css.cjs` (six mutations, each must fail the suite).
+
+# Addendum v16 — the unsaved-route guard, and who owns the navigation order (2026-09-15)
+
+**Report:** pressing `← Routes` (`.rail-sheet-back`) in the Map panel "has a return
+navigation effect and then shows the confirmation dialog".
+
+**Cause — order, not copy.** `MapPanel` armed its unsaved-work guard by replacing
+`window.globalRightInspector.goBack` / `.close` with wrappers. The sheet's back button does not
+call `goBack()` directly: it calls `InspectorSlot.backWithAnimation()`, which adds
+`sheet-back-nav` (the 0.3s slide-out), and only calls `goBack()` from inside that timeout — so
+the wrapper ran *after* the sheet had already slid away. On the `goBack()` return the class was
+removed again, sliding the same panel back in, and the discard dialog sat on top of a
+navigation the app had visibly taken and undone. Cancelling animated the sheet out and back for
+nothing, and a non-listening caller could not tell "deferred" from "nothing to go back to".
+
+**Contract now (one leave guard, shell-owned ordering).** Panels may implement an optional
+`beforeShellNav(intent, proceed)` — `intent` is `'back'` (Back / ESC in the Map⇄Routes
+drill-in) or `'close'` (✕ / ESC / backdrop):
+
+- `InspectorSlot._withLeaveGuard(intent, action)` consults the **active** panel's hook and does
+  nothing until it calls `proceed()`; a hook that throws proceeds rather than trapping the user
+  in the sheet, and `proceed` is one-shot.
+- `goBack()` = guard → `_goBackNow()` (the stack pop), so it keeps its synchronous boolean for
+  hook-less panels but returns `false` while a guard is still asking.
+- `backWithAnimation()` = guard → *then* slide out → `_goBackNow()` — the animation can no longer
+  run ahead of the question.
+- `close()` = guard → `_closeNow()` (the teardown), so nothing is unmounted before the answer.
+
+`MapPanel.beforeShellNav` is `_confirmLeaveEdit` (the discard dialog), and it is also where the
+Favourites/Discovery return-to-caller now lives: `props.onMapClosed` fires on `intent === 'close'`
+only (Back restores the pushed panel instead), after `proceed()` — it is captured *before*
+`proceed()` because that unmounts the panel and clears the callback. Read-only viewers proceed
+without asking. The inspector monkey-patching is gone; the `beforeunload` guard is unchanged.
+
+**Tests.** `shell.tests.js` group 26c runs the real `InspectorSlot` against a fake guarded panel:
+the back button asks first, `sheet-back-nav` is absent for the whole wait, confirming starts the
+animation and restores the previous panel, `close()` leaves `isOpen`/the panel untouched until
+the answer, a hook-less panel keeps the synchronous `goBack() === true`, a throwing guard still
+closes, and a double `proceed()` closes once. `MapPanel.tests.js` §3b/§3c (+ the v12 W2 guard
+case) drive the same hook and additionally pin that mounting no longer replaces
+`globalRightInspector.close`.
+
+---
+
+# Addendum v17 — the Details strip is a shared seam (2026-09-15)
+
+**Request:** "make the `mp-details` (route detail and elevation profile) shareable, we will use it
+somewhere else."
+
+**What moved.** The strip — the title row, the four stat cells (distance · duration · ascent ·
+descent) and the interactive elevation profile — is now ONE module, `js/route-details.mjs`,
+extracted from `src/panels/MapPanel.mjs` (god-file decomposition, AGENTS §4.2). `MapPanel` renders
+it through the shared builder (`_rdBuildHtml(...)`, `collapsed: true`) and wires it through the
+shared `attachRouteDetails` handle; it no longer owns the chart painter, and `_renderElevationChart`
+is a thin adapter that feeds the component the route data.
+
+**The seam (named ESM exports, no global).**
+
+| Export | Purpose |
+|---|---|
+| `DETAILS_IDS` | the default ids (`mp-details`, `mp-details-header`, …) — a consumer overrides any of them through `opts.ids` |
+| `ELEVATION_VIEWBOX` | the profile's SVG coordinate space |
+| `statValues(stats, opts)` | the four display strings from canonical metric numbers (units, the `+` on ascent, `~` on a modelled duration) |
+| `statsFromRoute(route)` | canonical numbers + provenance for a route record |
+| `buildRouteDetailsHtml(opts)` | the strip markup, embeddable in any markup pipeline |
+| `paintRouteStats(root, stats, opts)` | write the four cells (`null` restores the resting placeholders) |
+| `paintElevationProfile(chartEl, opts)` | draw the profile; returns the painted series, or leaves the honest empty state when there is no real elevation |
+| `elevationSeries(opts)` | the pure series (geometry first, waypoint fallback, never fabricated) |
+| `showElevationCursor(chartEl, km)` / `hideElevationCursor(chartEl)` | drive the cursor from the outside |
+| `attachRouteDetails(root, opts)` / `mountRouteDetails(host, opts)` | wire an existing strip / build + wire one → `{ root, ids, paintStats, paintElevation, showCursor, hideCursor, setCollapsed, isCollapsed, destroy }` |
+
+`opts` carries `ids`, `stats`, `coords` (the ORS `[lon, lat, elev]` profile), `waypoints`, `units`,
+`titleField` (`false` omits the title row), `collapsed`, `t`/`esc` (default: the shared
+`js/route-ui-helpers.mjs` seams) and the chart hooks — `onHoverPoint`/`onHoverEnd`/`onClickPoint`/
+`onProfile`. The panel supplies only the map-specific half of that (the pulsing dot on the route
+under the cursor, `flyTo` on a tapped point); a second surface supplies its own or none.
+
+**No bridge.** The module deliberately has no `window.RouteDetails`. AGENTS §4.6/§8 keeps the
+sanctioned-bridge list closed and `npm run audit:window-namespace:gate-repo` fails on a new
+`window.X =`, so the seam is import-only — every consumer of the strip is already ESM.
+
+**Styling.** The strip reuses the `.mp-details*` / `.mp-preview-stats` / `.mp-elevation-chart`
+classes that already ship with the shell (`src/panels/MapPanel.css`, included once as `#map-css`),
+so a host needs the module plus a container element — no new stylesheet. A host outside the shell
+(a standalone/desktop surface) must load that stylesheet itself.
+
+**Tests.** `js/route-details.tests.js` covers the seam directly (113 assertions: the markup
+contract — ids, labels, tone, order, escaping — the formatting/unit preference, the profile painter
+with geometry and the waypoint fallback, its refusals, the cursor API, and the mount/attach
+lifecycle incl. `destroy`). `MapPanel.tests.js` §36 pins the *consumer* half: the panel imports the
+shared builder + attach, carries no profile SVG of its own, adds no window global, renders the
+component's own ids, paints the cells through the shared formatter, expands through the component's
+own disclosure, and releases the strip's listeners on unmount.
+
+**One bug the extraction surfaced (fixed here).** Mounting the strip outside the panel in a real
+browser showed that the *routed* stats path handed the component `ascentM: 0` when ORS returned no
+elevation at all (2D geometry, no `summary.ascent`) — and a 0 is a measurement, so the strip painted
+`+0 m` / `0 m` over a 25 km route nobody had measured. `_updateStatsFromRoute` now derives
+`hasElev = summaryAscent != null || hasProfile` (a third coordinate is the evidence a profile
+exists) and passes `null` for the gap, so the component shows its resting placeholder; a real 0 that
+*does* come with a profile still prints as a real 0. `_lastNumericStats` stays numeric for the
+save/export record — only the cells distinguish "unknown" from "zero". `MapPanel.tests.js` pins both
+halves (the routed gap case, and the call shape with its `hasElev ? … : null` rule), and
+`.freebuff/route-details-overflow.cjs` asserts it in Chromium as the `GAP CASE`.
+
+---
+
+# Addendum v18 — the Saved Routes preview uses the shared strip (2026-09-15)
+
+**Request:** "the shareable `mp-details` — we need to use it here: the route preview."
+
+**Where it mounts.** `SavedRoutesPanel` now renders a host (`<div class="sr-map-details" id="sr-map-details">`,
+from `_routeDetailsHostHtml()`) as a sibling of `.sr-map`, *between* the preview map and `.sr-detail`.
+That is the canonical place for the component: `.mp-details` is built as the bottom bar of a map column
+(full width, top border, dark blurred card), so the preview reads exactly like the Map panel's map
+column. `_wireRouteDetails(route)` mounts it from the same post-render pass that boots the preview map
+(so it also renders for a route with stats but no drawable geometry), with:
+
+| opt | value | why |
+|---|---|---|
+| `titleField` | `false` | the detail header already names the route; an editable input here would read as a rename |
+| `stats` | `statsFromRoute(route)` | the same canonical model the detail row uses — the two cannot disagree |
+| `coords` | the route's `routeFeature` geometry | the profile when the record has a 3D line |
+| `waypoints` | `route.waypoints` | the per-waypoint fallback (`<ele>`/altitude from GPX/KML) |
+| `t` / `esc` | the panel's own seams | same dictionary + escaping as the rest of the panel |
+| `onToggle` | `_saveDetailsState` | the disclosure is remembered |
+
+**One import, no bridge.** This panel is a real ESM module, so it takes the strip by name
+(`import { mountRouteDetails, statsFromRoute } from '/js/route-details.mjs'`) — the first and only
+import in the file, and the static test now pins exactly that (any other import is still a regression).
+No `window.*` bridge was added for it.
+
+**Two rules the second consumer needed.**
+
+1. `js/route-details.mjs` gained `onToggle(collapsed)` — fired only for a **user** toggle, never by a
+   programmatic `setCollapsed`, so a consumer that persists the state is not told about its own restore.
+   The Map panel passes nothing and is unaffected.
+2. An **honesty guard** in the panel: `_routeHasElevationData(route)` is false when the record has no 3D
+   profile, no per-waypoint elevation and no positive ascent/descent — in that case the cells are handed
+   `null` and show the component's resting placeholders instead of a modelled `0 m` (`saveRoute` stores 0
+   for an unknown ascent, and a descent cannot be modelled from distance at all). The detail row beside it
+   renders `--` for the same reason.
+
+**Persistence.** `td_sr_details_collapsed` (panel-local `td_sr_*` convention, same as
+`td_sr_sidebar_collapsed` / `td_sr_detail_collapsed`). **Unset means collapsed** (raw `null` → `true`),
+matching the Map panel's shipping default, so a preview stays a preview until asked.
+
+**Layout, measured in Chromium** (`.freebuff/sr-strip-check.cjs`). Collapsed (37px) costs nothing: the map
+keeps its 220px floor and the column does not scroll. Expanded, map floor + strip + detail body can exceed
+a short panel (measured at 1100×800 and 375×800) — so `.sr-main` is now `min-height: 0; overflow-y: auto`
+(the column scrolls; `.sr-root`'s `overflow: hidden` would otherwise clip the detail's actions out of
+reach) and the strip host is capped at `min(360px, 60vh)` with its own overflow. No horizontal overflow at
+320/375/900. At a 320px viewport the sidebar (min-width 280) leaves the main column ~0 wide — pre-existing
+panel behaviour, not this change (the mobile sheet's rail is the answer there).
+
+**Still duplicated (deliberate follow-up).** The detail body keeps its own `.sr-stats` row and
+`.sr-elev-wrap` chart, so the same four numbers now render twice on one screen (the strip collapsed by
+default hides that). Retiring those for the shared component is a separate change: the row carries the
+estimates caveat icon and its own collapse memory, and several suites pin both.
+
+---
+
+# Addendum v19 — one removal entry point for the Map panel (2026-09-15)
+
+**Request:** "Collapse the Map panel's stop deletion into one function shared by the sidebar row
+button and the map's right-click menu, so both entry points keep identical role handling,
+recalculation and copy."
+
+**What diverged.** The callers had already converged on `_deleteWaypointAt` — but only for the
+*mechanical* removal. Above it sat three per-surface wrappers, and the two surfaces picked different
+ones: the sidebar's 🗑️ called `_confirmDeleteStop` / `_confirmDeleteTaggedPoi` (shared confirmation,
+stop-vs-POI copy, recalculation warning), while the map's right-click `removeWaypoint` called
+`_deleteWaypointAt` **directly** — no warning at all, so deleting a stop from the map silently threw
+the calculated route away, and the same menu item removed a *saved* POI without a word while the
+library row asked first.
+
+**Contract now (two entry points, one per key type).**
+
+- `_requestDeleteWaypoint(idx)` — every row **of the route**, addressed by index: the sidebar's stop
+  rows, the sidebar's route-tagged POI rows, and the map menu's Delete Waypoint. It *classifies the
+  target itself* (`_isRoutingWaypoint`): a routing stop gets the stop title and `_deleteStopMessage`
+  (which states whether the calculated route is rebuilt from what remains or discarded), a route-tagged
+  POI gets the POI title and `_deleteRoutePoiMessage` (the route is not affected). Confirming calls
+  `_deleteWaypointAt`, which re-derives the endpoint roles, re-reads the stats and either schedules the
+  recalculation or clears the route — so no caller can pick the wrong copy or skip the re-derivation.
+- `_requestDeletePoi(id)` — the id-addressed twin, for a **saved** POI (the account's library, which
+  belongs to every route): the library row's 🗑️ and the map menu's sentinel target.
+- `removeWaypoint(idx)` (MapView's bridge) now **routes into those two** instead of removing: the menu
+  asks the same question with the same copy. It returns `true` when a confirmation was requested and
+  `false` when there was nothing to ask about (read-only preview, a bad index, or the POI sentinel with
+  no open menu — that last one used to delete the library entry directly).
+- The three per-surface wrappers (`_confirmDeleteStop`, `_confirmDeleteTaggedPoi`, `_confirmDeletePoi`)
+  are retired. `_deleteWaypointAt` has exactly one call site (the confirmed one) — pinned by the suite,
+  so a surface that starts removing on its own fails the build.
+
+**Tests.** `MapPanel.tests.js` §26 gains the equivalence block: the sidebar row and
+`removeWaypoint(1)` on the same mounted state produce an identical dialog (`title`, `message`,
+`confirmLabel`) — the copy compared character for character, recalc warning included — the menu
+removes nothing before confirming, confirming removes the same stop, and deleting the origin **from the
+map** promotes the next stop to `origin` (the role path is shared, not duplicated). It also pins the
+classification (a route-tagged POI index through `removeWaypoint` gets the POI copy), the sentinel
+guard, the one-call-site rule and the three-retired-wrappers rule. Probes: reverting the bridge to a
+direct `_deleteWaypointAt` fails 6 assertions (and the harness now reports those failures instead of
+crashing on the missing dialog), and the source-level callsite pins fail on their own.
+
+**Known gap (not in this change).** The map popover's item labels are hardcoded English in
+`src/components/MapView.html` ("Delete Waypoint", "Edit type", …), and the dictionary already carries
+an unused `panel.map.removeWaypoint` (`Remove waypoint` / `Eliminar waypoint`) that looks intended for
+exactly that item. Translating the popover is a separate change in the legacy-boundary component.
+
+### Addendum v17 — no delete entry point is unguarded (fail closed + one label per target)
+
+**The hole was the fallback, not the routing.** v16 collapsed the removal into one entry point, but
+`_confirmDanger` still ran the action when the app's dialog layer was absent (`if (typeof onConfirm ===
+'function') onConfirm()`), so every entry point quietly depended on the modal having loaded: with no
+host, the sidebar row and the map menu both removed a stop (and a saved POI) without asking. A
+confirmation that only happens when a global is present is not a guard.
+
+- `_confirmDanger(opts)` now **returns whether it asked** (`true` when the dialog took the action,
+  `false` when it could not be shown) and honors `requireConfirmation`.
+- `_requestDeleteWaypoint`, `_requestDeletePoi` and Clear route pass `requireConfirmation: true` and
+  return that answer, so a removal can only happen from the dialog's own callback. `removeWaypoint`
+  therefore reports `false` for "could not ask" as well as "nothing to ask about".
+- The leave guard deliberately keeps the other fallback: with no dialog to show, `beforeShellNav`
+  proceeds instead of refusing, because refusing would trap the user inside the sheet.
+- **One label per target.** The menu's delete item is MapView's markup (hardcoded English, one word for
+  both targets), so the panel now writes it on every open — `panel.map.removeWaypoint` for a route stop,
+  the new `panel.map.removePoi` for a saved place — through one helper that replaces the item's text
+  node and leaves the U+FE0F bin span alone. Same idea as the header above it, which the panel already
+  owned.
+
+**Tests.** `MapPanel.tests.js` §26d mounts a window with **no** dialog host: the sidebar 🗑️, the map
+bridge and the library row all remove nothing, the store never sees a `remove`, and the leave guard
+still lets the user out. §26e pins that each opener labels the item for its own target and that the
+writer never rebuilds the markup (the U+FE0F span). Probes: deleting the fail-closed line fails 7
+assertions; dropping the POI label call fails the label pin.
+
+**Browser proof.** `.freebuff/map-menu-delete-guard.cjs` (Playwright, 34 checks) boots the real
+MapPanel + real Leaflet + the shipping `#map-ctx-popover` markup, fires real marker `contextmenu`
+events and dispatches the exact call MapView's item makes. It shows the menu on a stop reading "Remove
+waypoint" (POI: "Remove POI"), the menu and the sidebar row asking character-for-character the same
+question, confirming removing that stop from state + rows + markers, the POI path removing from DB +
+row + pin, and — with the dialog layer deleted — **all three entry points removing nothing**. It also
+pins MapView's item → `removeWaypoint(window._mpCtxWpIdx)` dispatch, so the chain from the menu button
+is covered end to end.
+
+**Still open (separate surfaces).** The trip designer's stop pill ✕ (`designer.where.stop.remove`,
+`js/views/trip-designer/wiring.mjs`) removes a draft destination with no confirmation, and the map
+panel's own "Edit type" on a *stop* is dead code (it looks for the retired `.mp-wp-ctx-wrap` row menu
+that no longer exists in the sidebar markup; the POI path works).
+
+### Addendum v18 — the idle add buttons explain themselves on demand
+
+A `disabled` button swallows its own activation, so an idle "＋ Add route stop" / "＋ Add POI" could only
+ever deliver the "click on the map first" hint through a hover tooltip: nothing about the control told a
+user (or a keyboard user, since a disabled button is not focusable at all) *why* it was unavailable. The
+real button stays disabled; the **wrapper** answers instead.
+
+- Each button ships inside `.mp-add-wrap` (`#mp-add-route-stop-wrap` / `#mp-add-poi-wrap`). While idle
+  `_syncAddIdleWrap` marks it `is-idle`, gives it `role="button"`, `tabindex="0"`,
+  `aria-disabled="true"` and an `aria-label` of "label — hint", and the CSS takes the button out of the
+  pointer path (`pointer-events: none`) so the gesture always lands on the wrapper. Armed, the wrapper
+  drops all of that, leaving exactly one control in the tab order — the real button.
+- `_addIdleHint(kind)` is the ONE source of the words, shared by the click path and the Enter/Space path,
+  and it distinguishes the two reasons: with a point selected but the routing ceiling reached, the stop
+  button says so ("Maximum N route stops…") instead of blaming a missing map tap.
+- The gesture that started on the button is never a request for the hint: a click on the armed button
+  bubbles to the wrapper *after* the handler committed the draft (so the button reads `disabled` again),
+  and without checking the event target the hint fired on the click that had just done the real thing —
+  measured in Chromium, now pinned.
+
+**Tests.** `MapPanel.tests.js` §21b (30 assertions) drives the wrappers through the store/panel harness:
+idle state + role/name/tab stop, the click and Enter/Space hint, silence for other keys and for
+wrapper clicks while armed, the wrapper going inert when armed, the ceiling copy, and the mid-bubble
+regression above. `styles`/CSS pins cover `pointer-events` and the focus ring. Probes: removing the
+gesture wiring fails 6 assertions, removing the pointer rule fails 1, removing the target guard fails 2.
+
+**Browser proof.** `.freebuff/map-add-idle-hint.cjs` (Playwright, 21 checks) with the shipping
+stylesheet: the hit-test on the *disabled button's own pixels* resolves to the wrapper; a real
+coordinate mouse click there toasts the hint and adds nothing; Enter/Space on the focused wrapper say the
+same; arming flips the hit-test back to the button and a real click then adds the stop with no hint; and
+at the ceiling the wrapper names the ceiling. Screenshot: `.freebuff/map-add-idle-hint.png`.
+
+### Addendum v19 — the reason sits under the button
+
+v18 gave the idle add buttons a wrapper that answers a click and a keyboard press, but the explanation
+still required a gesture: the hover `title` and the click toast both assume the user already suspects
+something is wrong. The idle state now says why **in sight**, on every paint.
+
+- Each wrapper carries a `.mp-add-hint` line (`#mp-add-route-stop-hint` / `#mp-add-poi-hint`), shipped
+  empty and `hidden` so the markup holds no copy. `_syncAddIdleWrap` publishes it while the button is
+  disabled and withdraws it — *emptying* it, not only hiding it — when the button is armed.
+- The line, the wrapper's accessible name and the toast all come from the one `_addIdleHint(kind)`
+  string, so the three cannot drift; the ceiling case therefore reads "Maximum N route stops…" in the
+  line as well, instead of promising a map tap the user already made.
+- Visibility is the `hidden` attribute alone (`[hidden]` is authoritative here, §8), so there is no CSS
+  rule to keep in step; the stylesheet only styles the published state (dim, centred, `10px`, wrapping
+  with `text-wrap: pretty`).
+
+**Tests.** `MapPanel.tests.js` §21b (+15) asserts the line is published with the hint copy for both
+lists, that its text is identical to the wrapper's accessible name and to the toast, that arming hides
+*and* empties it, and that the ceiling case publishes the ceiling copy; plus markup pins (both lines ship
+empty and hidden) and a CSS pin (no `display: none` counterpart rule). Probe: dropping the visibility
+toggle fails the "goes with it" assertion.
+
+**Browser proof.** `.freebuff/map-add-idle-hint.cjs` (Playwright, 29 checks) measures the published
+rectangle: painted, directly below the button it belongs to and across the same width; withdrawn and
+emptied once armed; the ceiling copy under a capped button; and, at a 280px sidebar, the sentence wraps
+inside its own box with no overflow of the hint or the panel. Screenshots:
+`.freebuff/map-add-idle-hint.png` (idle) and `.freebuff/map-add-idle-hint-narrow.png`.

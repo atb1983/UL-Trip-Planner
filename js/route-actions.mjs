@@ -19,7 +19,7 @@
 // Shared formatting/escaping/activity helpers come from js/route-ui-helpers.mjs
 // (single source of truth — findings F2/P1); no per-file redefinitions.
 
-import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, haversineKm as _haversineKm, projectRouteSvg as _projectRouteSvg, pointTypeLabel as _pointTypeLabel, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_LABELS, TRANSPORT_EMOJI } from '/js/route-ui-helpers.mjs';
+import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, haversineKm as _haversineKm, projectRouteSvg as _projectRouteSvg, pointTypeLabel as _pointTypeLabel, routeElevationProfile as _routeElevationProfile, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_LABELS, TRANSPORT_EMOJI } from '/js/route-ui-helpers.mjs';
 
 export const ROUTE_STORAGE_KEY = 'td_saved_routes';
 
@@ -901,40 +901,45 @@ export function createRouteActions(host) {
       '</svg>';
   }
 
-  // Elevation profile for the PDF, plotted from each waypoint's real `elev`
-  // (the same data the in-app chart uses). Omitted with a note when waypoints
-  // carry no elevation — never fabricated.
+  // Elevation profile for the PDF. Plotted from the SHARED series
+  // (RouteUiHelpers.routeElevationProfile), which prefers the calculated
+  // route's own polyline — so a routed trip prints the real profile instead of
+  // the "not available" note the waypoint-only version showed whenever the
+  // stops carried no elevations (which is the normal case for ORS output).
+  // X is cumulative distance, not point index: a profile plotted by index lies
+  // about where the climbs are. Omitted with a note when nothing carries
+  // elevation — never fabricated.
   function _buildRoutePdfElevSvg(route) {
-    var wps = route && route.waypoints ? route.waypoints : [];
-    var hasElev = wps.length >= 2;
-    var minE = Infinity, maxE = -Infinity;
-    for (var k = 0; k < wps.length && hasElev; k++) {
-      if (typeof wps[k].elev !== 'number') { hasElev = false; break; }
-      if (wps[k].elev < minE) minE = wps[k].elev;
-      if (wps[k].elev > maxE) maxE = wps[k].elev;
-    }
-    if (!hasElev) {
-      return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</h2>' +
-        '<p style="color:#888;font-size:12px;">' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') + '</p>';
+    var heading = '<h2 style="font-size:14px;margin:18px 0 6px;">'
+      + _t('panel.savedRoutes.elevation', 'Elevation Profile');
+    var profile = (typeof _routeElevationProfile === 'function') ? _routeElevationProfile(route) : null;
+    if (!profile || !profile.points || profile.points.length < 2 || profile.distance <= 0) {
+      return heading + '</h2>'
+        + '<p style="color:#888;font-size:12px;">'
+        + _t('panel.savedRoutes.noElevationData', 'No elevation data for this route') + '</p>';
     }
     var W = 600, H = 150, padX = 20, padY = 16;
     var chartW = W - padX * 2, chartH = H - padY * 2;
+    var minE = profile.min, maxE = profile.max;
     var eRange = (maxE - minE) || 100;
     var d = '', area = '';
-    for (var j = 0; j < wps.length; j++) {
-      var x = padX + (j / (wps.length - 1)) * chartW;
-      var y = padY + (1 - (wps[j].elev - minE) / eRange) * chartH;
+    var pts = profile.points;
+    for (var j = 0; j < pts.length; j++) {
+      var x = padX + (pts[j].dist / profile.distance) * chartW;
+      var y = padY + (1 - (pts[j].elev - minE) / eRange) * chartH;
       d += (j === 0 ? 'M ' : ' L ') + x.toFixed(1) + ' ' + y.toFixed(1);
     }
     area = d + ' L ' + (W - padX) + ' ' + (H - padY) + ' L ' + padX + ' ' + (H - padY) + ' Z';
-    var lastE = wps[wps.length - 1].elev;
-    return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.elevation', 'Elevation Profile') +
-      ' <span style="font-weight:600;color:#64748b;font-size:12px;">(' + Math.round(minE) + '–' + Math.round(maxE) + ' m)</span></h2>' +
+    var lastE = pts[pts.length - 1].elev;
+    var fromStops = profile.source === 'waypoints';
+    return heading +
+      ' <span style="font-weight:600;color:#64748b;font-size:12px;">(' + minE + '–' + maxE + ' m'
+      + (fromStops ? ' · ' + _t('panel.savedRoutes.elevationFromStops', 'stops only') : '') + ')</span></h2>' +
       '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;" role="img" aria-label="Elevation profile">' +
       '<path d="' + area + '" fill="rgba(6,182,212,0.15)"/>' +
       '<path d="' + d + '" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<text x="' + padX + '" y="12" fill="#64748b" font-size="9" font-family="system-ui,sans-serif">' + Math.round(maxE) + ' m</text>' +
-      '<text x="' + padX + '" y="' + (H - 4) + '" fill="#64748b" font-size="9" font-family="system-ui,sans-serif">' + Math.round(minE) + ' m</text>' +
+      '<text x="' + padX + '" y="12" fill="#64748b" font-size="9" font-family="system-ui,sans-serif">' + maxE + ' m</text>' +
+      '<text x="' + padX + '" y="' + (H - 4) + '" fill="#64748b" font-size="9" font-family="system-ui,sans-serif">' + minE + ' m</text>' +
       '<text x="' + (W - padX) + '" y="' + (H - 4) + '" fill="#64748b" font-size="9" font-family="system-ui,sans-serif" text-anchor="end">+' + Math.round(lastE) + ' m</text>' +
       '</svg>';
   }

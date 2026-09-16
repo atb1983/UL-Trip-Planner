@@ -1078,7 +1078,7 @@ function mountJournalWidget(slotEl, props) {
 
   var coverHtml = state.tripPhotoUrl && (state.tripPhotoUrl.indexOf('http://') === 0 || state.tripPhotoUrl.indexOf('https://') === 0 || state.tripPhotoUrl.indexOf('data:image/') === 0)
     ? '<img src="' + _esc(state.tripPhotoUrl) + '" alt="Cover" />'
-    : '<span class="photo-ico" id="trip-cover-ico">🏔️</span>';
+    : '<span class="photo-ico" id="trip-cover-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>';
 
   var latestMoment = dayData.moments && dayData.moments.length > 0
     ? dayData.moments[dayData.moments.length - 1]
@@ -1440,7 +1440,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="pill-grid" id="jw-weather-grid">' +
               '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="pill-emo">☀️</span>Clear</button>' +
               '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="pill-emo">⛅</span>Mixed</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">🌧️</span>Rain</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '️</span>Rain</button>' +
               '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>Gusts</button>' +
             '</div>' +
             '<div class="picker-row">' +
@@ -1684,7 +1684,7 @@ function mountJournalWidget(slotEl, props) {
       img.alt = 'Cover';
       img.src = url;
       img.addEventListener('error', function () {
-        tripCoverPreview.innerHTML = '<span class="photo-ico" id="trip-cover-ico">🏔️</span>';
+        tripCoverPreview.innerHTML = '<span class="photo-ico" id="trip-cover-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>';
       });
       tripCoverPreview.appendChild(img);
     } else {

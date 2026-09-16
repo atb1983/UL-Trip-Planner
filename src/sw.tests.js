@@ -1,0 +1,430 @@
+#!/usr/bin/env node
+/**
+ * src/sw.tests.js — service worker fetch-strategy behaviour (Node harness).
+ * =========================================================================
+ * The tile path shipped a bug that only shows up in a browser: `cacheFirst`
+ * answered every tile request with the response from its CORS-mode re-fetch.
+ * A Leaflet tile request is `<img>`-driven, i.e. mode 'no-cors', and a `cors`
+ * response may not answer a no-cors request — the browser fails the request and
+ * logs "A ServiceWorker intercepted the request and encountered an unexpected
+ * error" (at the `event.respondWith` line in sw.js). The same message appears
+ * for ANY rejection inside a strategy, which is why a full tile cache
+ * (QuotaExceededError from the offline warm) could take a map down too.
+ *
+ * This harness runs the REAL `src/sw.js` in a vm sandbox with a mock Cache API
+ * and fetch, drives the shipping fetch listener, and asserts the contracts that
+ * keep a request alive:
+ *   1. a strategy ALWAYS settles respondWith with a real Response;
+ *   2. a tile answer is mode-compatible (type 'default', never 'cors');
+ *   3. a non-image answer never hands its body to the image request, and is
+ *      never cached;
+ *   4. cache failures (open / match / put) stay invisible to the caller;
+ *   5. /api, non-GET and non-tile cross-origin traffic stays untouched.
+ *
+ * Run: node src/sw.tests.js
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const SW_SRC = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+const CACHE_SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'offline-cache.mjs'), 'utf8');
+
+const ORIGIN = 'http://127.0.0.1:3000';
+const TILE_URL = 'https://a.tile.openstreetmap.org/13/4004/3133.png';
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const HTML_BYTES = new TextEncoder().encode('<html><body>429 Too Many Requests</body></html>');
+
+/** Strip ESM syntax so the module source can run in a plain script context
+ *  (same seam src/panels/MapPanel.tests.js uses). */
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+// Node reports unhandled rejections by killing the process; a listener keeps
+// them observable instead, so a strategy that leaks a rejected cache write
+// FAILS the assertion below rather than the whole run.
+const unhandled = [];
+process.on('unhandledRejection', (reason) => { unhandled.push(reason); });
+async function flushUnhandled() {
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
+}
+
+/**
+ * A Cache API stand-in: per-name stores, plus switches for the failure modes a
+ * real browser produces (quota-exceeded writes, an unusable cache storage, a
+ * request shape `cache.match` refuses).
+ */
+function makeCaches(opts) {
+  opts = opts || {};
+  const stores = new Map();
+  const api = {
+    _stores: stores,
+    _openCalls: 0,
+    async open(name) {
+      api._openCalls++;
+      if (opts.openRejects) throw new DOMExceptionShim('Cache storage unavailable');
+      if (!stores.has(name)) stores.set(name, new Map());
+      return {
+        match: async (req) => {
+          if (opts.matchRejects) throw new TypeError('Unusable request');
+          const hit = stores.get(name).get(typeof req === 'string' ? req : req.url);
+          return hit ? hit.clone() : undefined;
+        },
+        put: (req, res) => {
+          if (opts.putRejects) return Promise.reject(new Error('QuotaExceededError'));
+          stores.get(name).set(typeof req === 'string' ? req : req.url, res);
+          return Promise.resolve();
+        },
+        delete: async () => true,
+      };
+    },
+    async keys() { return [...stores.keys()]; },
+    async delete() { return true; },
+    /** The store for a cache name, created on demand so a test can seed it
+     *  before any request has run. */
+    _entries(name) {
+      if (!stores.has(name)) stores.set(name, new Map());
+      return stores.get(name);
+    },
+  };
+  return api;
+}
+
+function DOMExceptionShim(message) {
+  const e = new Error(message);
+  e.name = 'InvalidStateError';
+  return e;
+}
+
+/** A response that LOOKS like a cross-origin fetch result: readable, and typed
+ *  'cors' — exactly what the bug handed back to a no-cors <img>. */
+function corsTypedResponse(body, contentType, status) {
+  const res = new Response(body, {
+    status: status || 200,
+    headers: contentType ? { 'Content-Type': contentType } : undefined,
+  });
+  Object.defineProperty(res, 'type', { value: 'cors', configurable: true });
+  return res;
+}
+
+/** What a plain (no-cors) fetch actually returns: opaque — status 0, headers
+ *  and body unreadable. `new Response()` cannot produce one, so the harness
+ *  models it, and tests that rely on it assert the TYPE (a real opaque tile
+ *  cannot be inspected, which is why the worker never caches this path). */
+function opaqueResponse(body) {
+  return {
+    type: 'opaque',
+    status: 0,
+    statusText: '',
+    ok: false,
+    headers: new Headers(),
+    arrayBuffer: async () => body,
+    text: async () => '',
+    clone() { return opaqueResponse(body); },
+  };
+}
+
+/**
+ * Load the real sw.js. `fetchPlan` decides what the mocked fetch does per call:
+ *   { cors: 'image' | 'html' | 'notok' | 'throw', plain: 'ok' | 'throw' }
+ * Every fetch is recorded so the tests can assert what was requested.
+ */
+function loadSw(overrides) {
+  overrides = overrides || {};
+  const listeners = {};
+  const calls = [];
+  const cachesApi = makeCaches(overrides.cacheOpts);
+  const sandbox = {
+    console,
+    URL,
+    Request,
+    Response,
+    Headers,
+    TextEncoder,
+    caches: cachesApi,
+    // The classifier resolves same-origin against the page origin, which in a
+    // worker is the client's origin — the sandbox has to provide it.
+    location: { origin: ORIGIN },
+    setTimeout,
+    clearTimeout,
+    fetch: async (req) => {
+      const url = typeof req === 'string' ? req : req.url;
+      const mode = typeof req === 'string' ? 'default' : req.mode;
+      calls.push({ url, mode });
+      const plan = overrides.fetchPlan || {};
+      if (mode === 'cors') {
+        const kind = plan.cors || 'image';
+        if (kind === 'throw') throw new TypeError('Failed to fetch');
+        if (kind === 'html') return corsTypedResponse(HTML_BYTES, 'text/html; charset=utf-8');
+        if (kind === 'notok') return corsTypedResponse(HTML_BYTES, 'image/png', 429);
+        if (kind === 'weirdstatus') {
+          // A misbehaving host can send a status line the Response constructor
+          // rejects; rebuilding must not throw (that would fall into the
+          // opaque fallback and hand the <img> a response it cannot use).
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'bad\nstatus',
+            headers: new Headers({ 'Content-Type': 'image/png' }),
+            arrayBuffer: async () => PNG_BYTES,
+            clone: () => corsTypedResponse(PNG_BYTES, 'image/png'),
+            type: 'cors',
+          };
+        }
+        return corsTypedResponse(PNG_BYTES, 'image/png');
+      }
+      if (plan.plain === 'throw') throw new TypeError('Failed to fetch');
+      return opaqueResponse(PNG_BYTES);
+    },
+    self: {
+      addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      skipWaiting: () => {},
+      clients: { claim: async () => {}, matchAll: async () => [], openWindow: async () => {} },
+      registration: { showNotification: async () => {} },
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(stripEsm(CACHE_SRC) + '\n' + stripEsm(SW_SRC), sandbox, { filename: 'sw.js' });
+  return { sandbox, listeners, calls, caches: cachesApi };
+}
+
+/** Drive the shipping fetch listener the way the browser does. */
+function dispatch(sw, requestLike) {
+  const request = typeof requestLike === 'string' ? requestLike : requestLike;
+  const event = {
+    request,
+    waitUntil: () => {},
+    _responded: null,
+    respondWith(promise) { event._responded = promise; },
+  };
+  (sw.listeners.fetch || []).forEach((fn) => fn(event));
+  return {
+    responded: event._responded !== null,
+    response: event._responded,
+  };
+}
+
+/** A navigation request. `Request` refuses mode 'navigate' outside a browser
+ *  (only the browser sets it), and the worker only reads method/url/mode/
+ *  destination — so the harness passes the same shape the browser would. */
+function navigateRequest(url) {
+  return { url: url, method: 'GET', mode: 'navigate', destination: 'document' };
+}
+
+function tileRequest(url) {
+  return new Request(url || TILE_URL, { mode: 'no-cors' });
+}
+
+// ── Harness ────────────────────────────────────────────────────────────
+let passed = 0;
+let failed = 0;
+async function t(name, fn) {
+  try {
+    await fn();
+    passed++;
+  } catch (e) {
+    failed++;
+    console.log(`  \u2717 ${name} \u2014 ${e.message}`);
+  }
+}
+
+function bodyText(res) {
+  return res.text();
+}
+
+(async function run() {
+  console.log('\n1. Tiles: cache-first, and every answer the caller can actually use');
+
+  await t('a cached tile is served from the cache without touching the network', async () => {
+    const sw = loadSw({});
+    const request = tileRequest();
+    sw.caches._entries('td-tiles-' + sw.sandbox.CACHE_VERSION).set(request.url, corsTypedResponse(PNG_BYTES, 'image/png'));
+    const out = dispatch(sw, request);
+    assert.ok(out.responded, 'the tile request must be handled by the worker');
+    const res = await out.response;
+    assert.strictEqual(res.status, 200, 'the cached tile is returned');
+    assert.deepStrictEqual(sw.calls, [], 'no network call for a cache hit');
+  });
+
+  await t('a tile miss returns a mode-compatible image AND stores a verified copy', async () => {
+    const sw = loadSw({ fetchPlan: { cors: 'image' } });
+    const out = dispatch(sw, tileRequest());
+    const res = await out.response;
+    assert.strictEqual(res.status, 200, 'the tile loads');
+    assert.strictEqual(res.headers.get('content-type'), 'image/png', '...as an image');
+    assert.notStrictEqual(res.type, 'cors',
+      'a cors response may not answer a no-cors <img> request (the reported bug)');
+    assert.strictEqual(res.type, 'default', 'the tile is rebuilt, so it fits every request mode');
+    const stored = sw.caches._entries('td-tiles-' + sw.sandbox.CACHE_VERSION).get(TILE_URL);
+    assert.ok(stored, 'the verified tile is cached for offline use');
+    assert.deepStrictEqual(sw.calls.map((c) => c.mode), ['cors'],
+      'the tile is verified through a CORS-mode fetch');
+  });
+
+  await t('a non-image answer (rate limit / over-zoom) never hands its body to the image request', async () => {
+    for (const kind of ['html', 'notok']) {
+      const sw = loadSw({ fetchPlan: { cors: kind } });
+      const out = dispatch(sw, tileRequest());
+      const res = await out.response;
+      const body = await bodyText(res);
+      assert.strictEqual(body, '', `a ${kind} answer must not hand HTML to the <img> (ORB blocks it)`);
+      assert.ok(res.status === 429 || res.status === 502, 'the upstream status is preserved');
+      assert.strictEqual(sw.caches._entries('td-tiles-' + sw.sandbox.CACHE_VERSION).size, 0,
+        'an unverified answer is never cached');
+    }
+  });
+
+  await t('a hostile status line cannot break the rebuild (nor smuggle a body through)', async () => {
+    const sw = loadSw({ fetchPlan: { cors: 'weirdstatus' } });
+    const res = await dispatch(sw, tileRequest()).response;
+    assert.strictEqual(res.status, 200, 'the tile still resolves');
+    assert.strictEqual(res.type, 'default', '...as the rebuilt image, not the opaque fallback');
+    assert.strictEqual(res.headers.get('content-type'), 'image/png', '...still typed as an image');
+    // The Response constructor rejects a status line with a control character,
+    // which would throw the rebuild into the opaque fallback above.
+    assert.throws(() => new Response('x', { status: 200, statusText: 'bad\nstatus' }),
+      'the browser rule this guards against is real');
+    assert.strictEqual(sw.sandbox.safeStatusText('bad\nstatus'), '', 'the hostile status line is dropped');
+    assert.strictEqual(sw.sandbox.safeStatusText('Not Found'), 'Not Found', 'a normal one is kept');
+  });
+
+  await t('an unusable cache write (quota) does not fail the tile', async () => {
+    unhandled.length = 0;
+    const sw = loadSw({ fetchPlan: { cors: 'image' }, cacheOpts: { putRejects: true } });
+    const out = dispatch(sw, tileRequest());
+    const res = await out.response;
+    assert.strictEqual(res.status, 200, 'the tile still loads while the cache is full');
+    assert.notStrictEqual(res.type, 'cors', '...and is still mode-compatible');
+    await flushUnhandled();
+    assert.deepStrictEqual(unhandled.map((r) => String(r && r.message || r)), [],
+      'the rejected cache write is handled, not leaked (an unhandled rejection is a dead request)');
+  });
+
+  await t('an unusable Cache API (open/match) degrades to the network, never to a dead request', async () => {
+    unhandled.length = 0;
+    for (const cacheOpts of [{ openRejects: true }, { matchRejects: true }]) {
+      const sw = loadSw({ fetchPlan: { cors: 'image' }, cacheOpts });
+      const out = dispatch(sw, tileRequest());
+      const res = await out.response;
+      assert.strictEqual(res.status, 200, 'the tile still loads');
+      // The STRATEGY degrades, not just the safety net: the tile is still the
+      // verified, rebuilt image ('default' type), not an opaque pass-through.
+      assert.strictEqual(res.type, 'default', 'the strategy itself degrades gracefully');
+      assert.strictEqual(res.headers.get('content-type'), 'image/png', '...still verifying the tile');
+    }
+    await flushUnhandled();
+    assert.deepStrictEqual(unhandled, [], 'no cache rejection escapes the strategy');
+  });
+
+  await t('a CORS failure falls back to a plain fetch, a total failure to an explicit 504', async () => {
+    const fallback = loadSw({ fetchPlan: { cors: 'throw', plain: 'ok' } });
+    const viaFallback = await dispatch(fallback, tileRequest()).response;
+    assert.strictEqual(viaFallback.type, 'opaque',
+      'a host without CORS headers still serves the tile (opaque — displays, unverifiable)');
+    assert.deepStrictEqual(fallback.calls.map((c) => c.mode), ['cors', 'no-cors'],
+      'the fallback re-requests with the original (no-cors) mode');
+    assert.strictEqual(fallback.caches._entries('td-tiles-' + fallback.sandbox.CACHE_VERSION).size, 0,
+      'an unverifiable opaque response is never cached');
+
+    const offline = loadSw({ fetchPlan: { cors: 'throw', plain: 'throw' } });
+    const res = await dispatch(offline, tileRequest()).response;
+    assert.strictEqual(res.status, 504, 'offline with nothing cached is an explicit 504');
+  });
+
+  console.log('\n2. The fetch event always ends with a response');
+
+  await t('a strategy that rejects still answers (belt-and-braces net)', async () => {
+    unhandled.length = 0;
+    const sw = loadSw({});
+    const netted = await sw.sandbox.settleWithResponse(Promise.reject(new Error('boom')), tileRequest());
+    assert.strictEqual(netted.type, 'opaque', 'the rejection is converted into the network response');
+    const offline = loadSw({ fetchPlan: { cors: 'throw', plain: 'throw' } });
+    const netless = await offline.sandbox.settleWithResponse(
+      Promise.reject(new Error('boom')),
+      new Request('https://a.tile.openstreetmap.org/13/4004/3133.png')
+    );
+    assert.strictEqual(await bodyText(netless), '', 'and to a body-less 504 when the network is gone too');
+    await flushUnhandled();
+    assert.deepStrictEqual(unhandled, [], 'the swallowed rejection is not leaked');
+  });
+
+  await t('API, non-GET and non-tile cross-origin traffic is never intercepted', async () => {
+    const sw = loadSw({});
+    assert.strictEqual(dispatch(sw, ORIGIN + '/api/auth/check').responded, false,
+      'API responses are never served from the worker');
+    assert.strictEqual(dispatch(sw, new Request(ORIGIN + '/api/rpc', { method: 'POST' })).responded, false,
+      'mutations are never intercepted');
+    assert.strictEqual(dispatch(sw, new Request('https://example.com/logo.png', { mode: 'no-cors' })).responded, false,
+      'a non-tile third party is left alone');
+  });
+
+  console.log('\n3. Static assets + shell navigation');
+
+  await t('static uses stale-while-revalidate and survives a failing network write', async () => {
+    unhandled.length = 0;
+    const url = ORIGIN + '/js/offline-cache.mjs';
+
+    // Network answers: the caller gets the FRESH copy, and it replaces the
+    // cached one for the next load.
+    const fresh = loadSw({});
+    fresh.caches._entries('td-static-' + fresh.sandbox.CACHE_VERSION)
+      .set(url, new Response('cached-body', { headers: { 'Content-Type': 'text/javascript' } }));
+    const served = await dispatch(fresh, new Request(url)).response;
+    const servedBody = await bodyText(served);
+    assert.ok(servedBody && servedBody !== 'cached-body', 'the network copy wins while online');
+    assert.ok(fresh.caches._entries('td-static-' + fresh.sandbox.CACHE_VERSION).get(url),
+      '...and a successful response is stored for the next load');
+
+    // Network down AND the cache refuses the write: the cached copy is still
+    // served and nothing rejects into the event.
+    const offline = loadSw({ fetchPlan: { cors: 'throw' }, cacheOpts: { putRejects: true } });
+    offline.caches._entries('td-static-' + offline.sandbox.CACHE_VERSION)
+      .set(url, new Response('cached-body', { headers: { 'Content-Type': 'text/javascript' } }));
+    const fallback = await dispatch(offline, new Request(url)).response;
+    assert.strictEqual(await bodyText(fallback), 'cached-body', 'the cached copy is served offline');
+    await flushUnhandled();
+    assert.deepStrictEqual(unhandled, [], 'the failed cache write is handled');
+  });
+
+  await t('shell navigation is network-first, then the cached shell, then an offline page', async () => {
+    const sw = loadSw({ fetchPlan: { plain: 'throw' } });
+    const cachedShell = new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } });
+    sw.caches._entries('td-shell-' + sw.sandbox.CACHE_VERSION).set(ORIGIN + '/', cachedShell);
+    const res = await dispatch(sw, navigateRequest(ORIGIN + '/')).response;
+    assert.strictEqual(await bodyText(res), '<html>shell</html>', 'the cached shell boots offline');
+
+    const cold = loadSw({ fetchPlan: { plain: 'throw' } });
+    const res2 = await dispatch(cold, navigateRequest(ORIGIN + '/')).response;
+    const html = await bodyText(res2);
+    assert.ok(/You&#39;re offline|You're offline/.test(html), 'a cold offline reload gets the offline page');
+  });
+
+  console.log('\n4. Source contracts (the fix must not be edited away)');
+
+  await t('the tile path verifies images, rebuilds the response, and never stores opaque data', () => {
+    assert.ok(/new Request\(request\.url, \{ mode: 'cors' \}\)/.test(SW_SRC),
+      'tiles are still verified through a CORS re-fetch');
+    assert.ok(/isImageContentType\(res\.headers\.get\('content-type'\)\)/.test(SW_SRC),
+      '...with the tested image content-type helper');
+    assert.ok(/new Response\(await res\.arrayBuffer\(\)/.test(SW_SRC),
+      '...and the verified tile is rebuilt so it can answer a no-cors request');
+    assert.ok(/const write = cache\.put\(request, response\);/.test(SW_SRC)
+      && /write\.catch\(\(\) => \{\}\)/.test(SW_SRC),
+      'every cache write is guarded (quota must not fail a tile)');
+    assert.ok(/function settleWithResponse\(strategy, req\)/.test(SW_SRC)
+      && (SW_SRC.match(/settleWithResponse\(/g) || []).length === 4,
+      'all three strategies are wrapped by the response net (plus its own definition)');
+    assert.ok(SW_SRC.indexOf("res.type === 'opaque'") === -1,
+      'opaque responses are still never cached');
+  });
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+})();

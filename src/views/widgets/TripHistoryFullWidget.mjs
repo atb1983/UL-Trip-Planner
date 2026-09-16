@@ -293,8 +293,8 @@ function _gridCardsHtml(logs) {
 
     var tiles = '';
     if (tKm !== null) tiles += '<div class="th-3d-tile"><span>📏</span><span>' + Math.round(tKm) + ' ' + _esc(_t('widget.trip.km', 'km')) + '</span></div>';
-    if (tElev !== null) tiles += '<div class="th-3d-tile"><span>⛰️</span><span>' + Math.round(tElev) + ' ' + _esc(_t('widget.trip.m', 'm')) + '</span></div>';
-    if (!tiles) tiles = '<div class="th-3d-tile"><span>🏔️</span><span>' + _esc(tn) + '</span></div>';
+    if (tElev !== null) tiles += '<div class="th-3d-tile"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span>' + Math.round(tElev) + ' ' + _esc(_t('widget.trip.m', 'm')) + '</span></div>';
+    if (!tiles) tiles = '<div class="th-3d-tile"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span>' + _esc(tn) + '</span></div>';
 
     html +=
       '<div class="th-3d-card" data-th-idx="' + j + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', tn)) + '">' +

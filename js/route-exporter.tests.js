@@ -78,15 +78,16 @@ function makeContainer() {
 function loadExporter(opts) {
   const src = fs.readFileSync(path.join(__dirname, 'route-exporter.mjs'), 'utf8');
   opts = opts || {};
-  const UH = {
+  const UH = Object.assign({
     esc: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'),
     t: (k, fb) => fb || k,
     toast: opts.toast || function () {},
     fmtRouteDist: (km) => km == null ? '--' : (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km'),
     fmtDuration: (sec) => sec == null ? '--' : Math.round(sec / 60) + ' min',
     fmtRouteElev: (m) => (m != null ? '+' + Math.round(m) : '') + ' m',
-    ACTIVITY_LABELS: { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' }
-  };
+    ACTIVITY_LABELS: { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' },
+    TRANSPORT_LABELS: { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' }
+  }, opts.helpers || {});
   const win = {
     RouteUiHelpers: UH,
     mapLeaflet: opts.mapLeaflet || null
@@ -105,7 +106,77 @@ function loadExporter(opts) {
   };
   vm.createContext(sb);
   vm.runInContext(src, sb);
-  return { exporter: win.RouteExporter, win: win, UH: UH };
+  return { exporter: win.RouteExporter, win: win, UH: UH, sandbox: sb };
+}
+
+/** Load the REAL elevation-profile helper into an existing sandbox and hand
+ *  back the function. The dialog's "this route has a profile" claim has to hold
+ *  against the shipped math, not against a stub that always says yes — so the
+ *  tests run the real module (evaluated as a script, like the module's own
+ *  test does) and wire its function onto the exporter's helper object. */
+function realProfileHelper(sandbox) {
+  const src = fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8');
+  vm.runInContext(src.replace(/^export /gm, '')
+    + '\n__routeElevationProfile = routeElevationProfile;', sandbox);
+  return sandbox.__routeElevationProfile;
+}
+
+/** 2D-context stub: records the text drawn and the polyline segments, which is
+ *  what "the picture carries the sheet" actually means. */
+function stubCanvas() {
+  const texts = [];
+  let moves = 0, lines = 0, images = 0;
+  const ctx = {
+    font: '', fillStyle: '', strokeStyle: '', lineWidth: 1,
+    lineJoin: '', textAlign: '', textBaseline: '',
+    measureText: (s) => ({ width: String(s).length * 8 }),
+    fillRect() {}, strokeRect() {},
+    fillText(t) { texts.push(String(t)); },
+    beginPath() {}, closePath() {},
+    moveTo() { moves++; }, lineTo() { lines++; },
+    fill() {}, stroke() {}, save() {}, restore() {},
+    drawImage() { images++; }
+  };
+  const canvas = { width: 0, height: 0, getContext: (kind) => (kind === '2d' ? ctx : null) };
+  return { canvas, ctx, texts, textsFn: () => texts, moves: () => moves, lines: () => lines, images: () => images };
+}
+
+/** The export overlay markup for a route, captured off the real render path.
+ *  The renderer replaces an existing `.sr-export-overlay` (stepping the formats)
+ *  or appends a fresh one, so a container that reports one captures the markup
+ *  `_buildOverlayHtml` actually produced. */
+function overlayHtml(exporter, route, opts) {
+  const holder = { html: '' };
+  Object.defineProperty(holder, 'outerHTML', {
+    set(v) { holder.html = String(v); },
+    get() { return holder.html; }
+  });
+  const container = {
+    appendChild() {},
+    querySelector: (sel) => (sel === '.sr-export-overlay' ? holder : null),
+    querySelectorAll: () => []
+  };
+  exporter.start(route, Object.assign({ container: container }, opts || {}));
+  return holder.html;
+}
+
+/** N numbered ORS-style steps. */
+function buildSteps(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push({ instruction: 'Step ' + (i + 1) + ' along the ridge', distance: i === 0 ? 1200 : 400, type: 6 });
+  }
+  return out;
+}
+
+/** A calculated route: ORS polyline WITH elevation, stops WITHOUT it. */
+function calculatedRoute() {
+  const route = sampleRoute();
+  route.routeFeature = {
+    geometry: { coordinates: [[-3.0, 40.0, 300], [-3.05, 40.05, 520], [-3.1, 40.1, 380], [-3.2, 40.2, 410]] },
+    properties: { segments: [{ steps: buildSteps(3) }] }
+  };
+  return route;
 }
 
 function sampleRoute() {
@@ -260,6 +331,17 @@ async function runTests() {
       });
     t.assert(i18nSrc.indexOf("'panel.savedRoutes.exportRouteUnavailable':") !== -1,
       'EN has exportRouteUnavailable');
+    // The "In this export" rows and the image/PDF section headings (EN + ES).
+    ['exportIncludes', 'exportNoDirections', 'exportNoElevation',
+      'exportIncludeNote', 'exportStepsUnit', 'exportMoreSteps', 'turnByTurn',
+      'elevation'].forEach((k) => {
+      const hits = i18nSrc.split("'panel.savedRoutes." + k + "':").length - 1;
+      t.assert(hits === 2, 'panel.savedRoutes.' + k + ' is defined in EN and ES (' + hits + ')');
+    });
+    ['noElevationData', 'elevationFromStops'].forEach((k) => {
+      const hits = i18nSrc.split("'panel.savedRoutes." + k + "':").length - 1;
+      t.assert(hits === 2, 'panel.savedRoutes.' + k + ' is defined in EN and ES (' + hits + ')');
+    });
   });
 
   await tester.group('route-actions dispatches the unified export action', (t) => {
@@ -285,6 +367,195 @@ async function runTests() {
       'the print-window flow has an object-taking implementation');
     t.assert(/function _exportRoutePdf\(id, detail\) \{\s*var route = _findRoute\(id\);\s*if \(!route\) return;\s*_exportRoutePdfObject\(route, detail\);/.test(raSrc),
       'exportPdf(id) resolves the stored route then delegates to the object flow');
+  });
+
+  await tester.group('RouteExporter: the route sheet (shared details document)', (t) => {
+    // User request: a Route Details button that exports the details, with the
+    // method SHARED — so the document is built here, once, and any surface that
+    // holds a route object gets the same sheet. Driven through the public API.
+    const files = [];
+    const toasts = [];
+    const { exporter } = loadExporter({
+      toast: (m) => toasts.push(m),
+      mapLeaflet: { downloadTextFile: (o) => { files.push(o); } },
+      helpers: {
+        computeRouteStats: (route) => ({ dist: route.distance, ascent: route.ascent, descent: route.descent, duration: route.duration, count: (route.waypoints || []).length }),
+        routeStatsAreEstimated: () => false,
+        TRANSPORT_LABELS: { walk: 'Foot-hiking', cycle: 'Bike' },
+        pointTypeLabel: (wp) => (wp && wp.pointType === 'water' ? 'Water source' : '')
+      }
+    });
+
+    t.assert(typeof exporter.buildRouteSheet === 'function' && typeof exporter.exportRouteSheet === 'function',
+      'the sheet builder + its download are on the shared surface (no panel-local copy)');
+
+    const route = sampleRoute();
+    route.transportMode = 'walk';
+    route.ascent = 520;
+    route.descent = 310;
+    route.waypoints[1].pointType = 'water';
+    const sheet = exporter.buildRouteSheet(route, { now: new Date(2026, 8, 15) });
+    t.assert(sheet && sheet.filename === 'green-valley-loop.txt' && /^text\/plain/.test(sheet.mime),
+      'the sheet is a plain-text file named after the route (shareable as-is)');
+    const text = sheet.text;
+    const has = (needle) => text.indexOf(needle) !== -1;
+    t.assert(text.split('\n')[0] === 'Green Valley Loop', 'line 1 is the route name');
+    t.assert(has('Hiking · Foot-hiking'), 'the header carries the activity + transport');
+    t.assert(has('2026-09-15'), '...and the day it was written (opts.now makes it testable)');
+    t.assert(has('SUMMARY') && has('Distance: 12.4 km') && has('Duration: 120 min')
+      && has('Ascent: +520 m') && has('Stops: 3'),
+      'the summary is the same four numbers the app shows');
+    t.assert(has('Descent: -310 m') && !has('Descent: +310 m'),
+      'descent reads as a drop, never as a second ascent');
+    t.assert(has('STOPS') && has('1. Start — 40.00000, -3.00000')
+      && has('2. Mid (Water source) — 40.10000, -3.10000'),
+      'every stop is listed with its name, its POI type and its coordinates');
+    t.assert(!has('DIRECTIONS'),
+      'a route with no ORS steps writes no Directions section (never a fabricated step)');
+    t.assert(text.split('\n')[text.split('\n').length - 2] === 'UL Trip Planner',
+      'the sheet ends with the canonical creator line (same string the GPX carries)');
+
+    // Turn-by-turn steps, from the same normalizer the GPX export uses.
+    const stepRoute = sampleRoute();
+    stepRoute.routeFeature = { properties: { segments: [{ steps: [
+      { instruction: 'Head north', distance: 800, type: 11 },
+      { instruction: 'Turn right onto the track', distance: 1200, type: 6 },
+      { instruction: 'Arrive at Camp Spring', distance: 0, type: 10 }
+    ] }] } };
+    const stepText = exporter.buildRouteSheet(stepRoute, { now: new Date(2026, 8, 15) }).text;
+    const has2 = (needle) => stepText.indexOf(needle) !== -1;
+    t.assert(has2('DIRECTIONS') && has2('1. Head north — 800 m')
+      && has2('2. Turn right onto the track — 1.2 km')
+      && has2('3. Arrive at Camp Spring — 0 m'),
+      'the directions list every step in order, numbered, with its own distance');
+
+    // Estimated numbers say so — the app's honesty contract travels with the
+    // document, so a shared sheet cannot imply precision it never had.
+    const { exporter: estExporter } = loadExporter({
+      helpers: { routeStatsAreEstimated: () => true }
+    });
+    t.assert(/Duration: [^\n]*\(est\.\)/.test(estExporter.buildRouteSheet(sampleRoute(), { now: new Date(2026, 8, 15) }).text),
+      'an estimated duration is marked (est.) in the sheet, exactly as on screen');
+
+    // Nothing to export → no file, and the caller is told.
+    t.assert(exporter.buildRouteSheet({ name: 'Empty' }) === null,
+      'a route with neither stops nor steps builds no sheet');
+    t.assert(exporter.exportRouteSheet({ name: 'Empty' }) === false,
+      '...and exportRouteSheet reports it failed instead of writing an empty file');
+    t.assert(files.length === 0, '...with no download attempted');
+
+    // The download path: the shared map downloader when present, and one toast.
+    t.assert(exporter.exportRouteSheet(route, { now: new Date(2026, 8, 15) }) === true,
+      'exportRouteSheet reports success');
+    t.assert(files.length === 1 && files[0].filename === 'green-valley-loop.txt'
+      && files[0].mime === 'text/plain;charset=utf-8' && /Green Valley Loop/.test(files[0].text),
+      'it hands the built sheet to the shared download helper');
+    t.assert(toasts.length === 2 && /No waypoints to export/.test(toasts[0])
+      && /Route details exported/.test(toasts[1]),
+      'each action toasts exactly once — the refusal, then the export (the caller only decides WHEN)');
+  });
+
+  await tester.group('RouteExporter: the dialog names the route details + the elevation profile', (t) => {
+    // User request: the export dialog must SAY whether the route carries route
+    // details (a calculated route) before anything is exported. Rows are
+    // textual in both states, so the answer never depends on colour.
+    const { exporter, UH, sandbox } = loadExporter({});
+    UH.routeElevationProfile = realProfileHelper(sandbox);
+
+    const html = overlayHtml(exporter, calculatedRoute());
+    t.assert(/class="sr-export-include is-on" data-include="directions"/.test(html),
+      'a calculated route reports its turn-by-turn directions as included');
+    t.assert(/Turn-by-turn directions/.test(html) && />3 steps</.test(html),
+      '...with the real step count');
+    t.assert(/class="sr-export-include is-on" data-include="elevation"/.test(html)
+      && />300–520 m</.test(html),
+      'the elevation row shows the profile the route actually has (its real range)');
+    t.assert(/PDF and JPG print them; GPX, KML and KMZ embed them in the file\./.test(html),
+      'a note names which formats carry them');
+
+    const drawn = sampleRoute();
+    drawn.waypoints = drawn.waypoints.map((w) => ({ lat: w.lat, lon: w.lon, name: w.name }));
+    const handDrawn = overlayHtml(exporter, drawn);
+    t.assert(/class="sr-export-include is-off" data-include="directions"/.test(handDrawn)
+      && />Not on this route</.test(handDrawn),
+      'a hand-drawn route says the details are missing — before the export, not after');
+    t.assert(/class="sr-export-include is-off" data-include="elevation"/.test(handDrawn)
+      && />No elevation data</.test(handDrawn),
+      '...and that there is no profile to print');
+
+    const stopElevs = sampleRoute();
+    stopElevs.waypoints = [
+      { lat: 40.0, lon: -3.0, name: 'Start', elev: 200 },
+      { lat: 40.05, lon: -3.05, name: 'Mid', elev: 260 },
+      { lat: 40.1, lon: -3.1, name: 'End', elev: 230 }
+    ];
+    const stopHtml = overlayHtml(exporter, stopElevs);
+    t.assert(/class="sr-export-include is-on" data-include="elevation"/.test(stopHtml)
+      && />200–260 m</.test(stopHtml),
+      'stop elevations alone still offer a profile (and are reported from the real series)');
+  });
+
+  await tester.group('RouteExporter: the IMAGE export is the whole route sheet', (t) => {
+    // User request: the PDF/PNG export must include the calculated route's
+    // details and the elevation profile. The image format is now the same sheet
+    // the text/PDF export prints, so nothing has to be re-derived per format.
+    const src = fs.readFileSync(path.join(__dirname, 'route-exporter.mjs'), 'utf8');
+    t.assert(/function _buildJpg\(f\)[\s\S]{0,1500}_composeImageSheet\(plan, pngDataUrl/.test(src),
+      'the JPG format composes the sheet before writing the JPEG');
+    t.assert(!/canvas\.width = img\.width/.test(src),
+      'the bare map pass-through is gone (it shipped no details and no profile)');
+
+    const { exporter, UH, sandbox } = loadExporter({});
+    UH.routeElevationProfile = realProfileHelper(sandbox);
+    const route = calculatedRoute();
+    route.transportMode = 'walk';
+    route.descent = 180;
+    route.routeFeature.properties.segments[0].steps = buildSteps(70);
+
+    const plan = exporter.buildImageSheet(route, { now: new Date(2026, 8, 15) });
+    t.assert(plan && plan.filename === 'green-valley-loop.jpg' && plan.width === 1000,
+      'the sheet is named after the route and sized for print');
+    t.assert(plan.title === 'Green Valley Loop' && /Hiking · Foot-hiking/.test(plan.meta)
+      && /2026-09-15/.test(plan.meta),
+      'title + activity/transport/day ride the picture (opts.now pins the date)');
+    t.assert(plan.stats.length === 5 && plan.stats[0].value === '12.4 km'
+      && plan.stats[3].value === '-180 m',
+      'the headline numbers are on it, descent as a drop');
+    t.assert(plan.profile && plan.profile.points.length === 4
+      && plan.profile.points[0].x === 0 && plan.profile.points[3].x === 1
+      && plan.profile.min === 300 && plan.profile.max === 520,
+      'the profile spans the whole route (x normalized to distance) with its real range');
+    t.assert(plan.directions.length === 60 && plan.directions[0].text === 'Step 1 along the ridge'
+      && plan.truncated === 10 && /\+10 more steps/.test(plan.truncatedLabel),
+      'the directions are capped and say how many steps they left out');
+
+    const bare = sampleRoute();
+    bare.waypoints = bare.waypoints.map((w) => ({ lat: w.lat, lon: w.lon, name: w.name }));
+    const stopPlan = exporter.buildImageSheet(bare, { maxDirections: 5 });
+    t.assert(stopPlan && stopPlan.profile === null && stopPlan.directions.length === 0,
+      'a hand-drawn route still gets a sheet — with no fabricated profile or directions');
+    t.assert(exporter.buildImageSheet({ name: 'Empty' }) === null,
+      'a route with neither stops nor steps builds no picture');
+
+    // Drive the real painter with a stub context: "the picture carries the
+    // sheet" is only true if the drawing calls say so.
+    const stub = stubCanvas();
+    t.assert(exporter._paintImageSheet(plan, null, stub.canvas) === true, 'the sheet paints');
+    const drawn = stub.texts.join(' | ');
+    t.assert(/Green Valley Loop/.test(drawn) && /DISTANCE/.test(drawn) && /12.4 km/.test(drawn),
+      'the image carries the title and the headline numbers');
+    t.assert(/Elevation profile/.test(drawn) && /300–520 m/.test(drawn),
+      '...the elevation profile heading and its range');
+    t.assert(/Turn-by-turn directions/.test(drawn) && /1\. Step 1 along the ridge/.test(drawn)
+      && /1\.2 km/.test(drawn),
+      '...and the numbered directions with their distances');
+    t.assert(/\+10 more steps/.test(drawn), '...including the cut-off note');
+    t.assert(/UL Trip Planner/.test(drawn), '...signed with the canonical creator line');
+    t.assert(stub.moves() >= 2 && stub.lines() >= 6,
+      'the profile is drawn as a polyline (one segment per vertex, under the area fill)');
+    t.assert(stub.canvas.width === 1000 && stub.canvas.height > 1000,
+      'the canvas is sized from the measured content, so no section is cut off');
+    t.assert(stub.images() === 0, 'no map image was supplied, so none is drawn (and the band stays neutral)');
   });
 
   return tester.report();

@@ -18,7 +18,7 @@
       // Mini version (data-widget-state="mini") — compact stat row shown
       // when the widget is collapsed via the ⋯ menu. Hidden by default.
       '<div class="widget-mini-preview debrief-mini">' +
-        '<span class="mp-ico" aria-hidden="true">\uD83C\uDFD4\uFE0F</span>' +
+        '<span class="mp-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '\uFE0F</span>' +
         '<span class="mp-k">Dist</span><span class="mp-v" data-bind="ov-mp-debrief-dist">--</span>' +
         '<span class="mp-sep" aria-hidden="true">·</span>' +
         '<span class="mp-ico" aria-hidden="true">\uD83D\uDCC5</span>' +

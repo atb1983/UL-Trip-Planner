@@ -193,7 +193,7 @@ if (!window.__componentLifetimeStatsLoaded) {
           icon: '📈',
           title: 'Lifetime Adventure Stats',
           bodyHtml: `<div style="text-align:center; padding: 40px 20px; color: #94a3b8; font-family: 'Inter', sans-serif;">
-            <div style="font-size: 56px; margin-bottom: 16px; line-height: 1;">🏔️</div>
+            <div style="font-size: 56px; margin-bottom: 16px; line-height: 1;">${(window.UL_ICONS || {}).svgMountain || ''}</div>
             <div style="font-size: 16px; font-weight: 700; color: #e2e8f0; margin-bottom: 8px;">No Adventures Yet</div>
             <div style="font-size: 13px; line-height: 1.6;">Complete your first trip to unlock<br>your lifetime adventure stats!</div>
           </div>`

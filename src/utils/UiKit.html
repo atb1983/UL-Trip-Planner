@@ -72,6 +72,58 @@
     wave:     '\uD83D\uDC4B', // 👋
     sun:      '\u2600\uFE0F', // ☀️
     temp:     '\uD83C\uDF21\uFE0F', // 🌡️
+
+    // ── Inline-SVG chrome icons (NEVER a font glyph) ──────────────────
+    // WHY: a pictograph is drawn by whatever font the OS carries. A
+    // text-default code point (🗑 U+1F5D1, 👁 U+1F441, ⛰ U+1F3D4, 🌡 U+1F321)
+    // asks the engine for a TEXT glyph — it needs U+FE0F to ask for emoji — and
+    // no ordinary text font has one, so the platform answers with the boxed hex
+    // code users report as "a weird icon". `stroke="currentColor"` SVG cannot
+    // be missing, so CHROME (icon-only controls, decorative stat icons) uses
+    // these. Icon COPY a user reads as text (a dictionary value like
+    // '🗑️ Clear route') is copy, not chrome, and stays out of scope.
+    //
+    // Authoring rules: 24×24 viewBox, paths only (no fill), `stroke-width="2"`,
+    // `width/height="1em"` so the icon follows its container's font-size exactly
+    // as the emoji did — that is what keeps a swap layout-neutral. Insert the
+    // value INSIDE the surrounding span/button (it is already aria-hidden); an
+    // icon-only control MUST keep its own `aria-label`/`title`, never the glyph.
+    svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>'
+      + '<path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>',
+    svgEye: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>',
+    svgEyeOff: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M3 3l18 18"></path><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1"></path>'
+      + '<path d="M6.2 6.2A16.6 16.6 0 0 0 2 13s3.5 7 10 7a10 10 0 0 0 4.3-.9"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>',
+    svgMountain: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path></svg>',
+    svgThermometer: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"></path></svg>',
+    // The weather/terrain family (🌤 U+1F324, 🌧 U+1F327, 🌬 U+1F32C …) is the
+    // same text-default shape as the thermometer: every condition glyph the
+    // forecast surfaces drew as font text. One icon per condition the app shows.
+    svgCloudSun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="8" cy="8" r="2.6"></circle><path d="M8 3.4V2"></path><path d="M3.4 8H2"></path><path d="M4.7 4.7 3.8 3.8"></path>'
+      + '<path d="M13 20h5a3 3 0 0 0 0-6 5 5 0 0 0-9.6 1.2A2.5 2.5 0 0 0 8 20h5z"></path></svg>',
+    svgCloudRain: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path>'
+      + '<path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg>',
+    svgWind: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M3 8h9a3 3 0 1 0-3-3"></path><path d="M3 12h13a3 3 0 1 1-3 3"></path><path d="M3 16h6"></path></svg>',
+    // 🗺 U+1F5FA is text-default too: a route/map glyph that a text font will
+    // answer with a box. Used wherever a map or route is *illustrated* (empty
+    // states, picker titles, preview cards).
+    svgMap: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path>'
+      + '<path d="M9 3v15"></path><path d="M15 6v15"></path></svg>',
+    // 🏕 U+1F3D5 (camp/pitch) and 🏖 U+1F3D6 (beach) are the same text-default
+    // family as the mountain — the pitch guide, campsite rows and the trip
+    // designer's mood picker all drew them as font glyphs.
+    svgCamp: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path></svg>',
+    svgBeach: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M3 12a9 9 0 0 1 18 0z"></path><path d="M12 12v7"></path><path d="M9 19h6"></path></svg>',
   });
 
   // ── 2. HTML-escape helper (loud-failure-safe) ────────────────────────

@@ -337,7 +337,7 @@ function _buildBodyHtml() {
     headerActions += '<button type="button" class="notif-feed-btn notif-feed-mark-all" title="Mark all as read">✓ Mark read</button>';
   }
   if (total > 0) {
-    headerActions += '<button type="button" class="notif-feed-btn notif-feed-dismiss-all notif-feed-clear-all" title="Clear all notifications">🗑 Clear all</button>';
+    headerActions += '<button type="button" class="notif-feed-btn notif-feed-dismiss-all notif-feed-clear-all" title="Clear all notifications">🗑️ Clear all</button>';
   }
   headerActions += '<button type="button" class="notif-feed-btn notif-feed-settings" title="Notification settings" aria-label="Notification settings">⚙️</button>';
 

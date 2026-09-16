@@ -440,7 +440,16 @@
 .sr-badge.running { background: rgba(245,158,11,0.12); color: var(--warning, #f59e0b); border: 1px solid rgba(245,158,11,0.25); }
 
 /* ── Main area ─────────────────────────────────────────────────────── */
-.sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sr-main {
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  /* The column scrolls when its content cannot fit — an EXPANDED Details strip
+     (js/route-details.mjs) plus the map's 220px floor plus the detail body can
+     exceed a short panel (measured at 375×800 and at 1100×800), and .sr-root's
+     overflow:hidden would otherwise clip the detail's actions out of reach.
+     Collapsed (the default) everything still fits without scrolling. */
+  overflow-y: auto;
+}
 
 /* Map preview (SVG) */
 .sr-map {
@@ -454,6 +463,20 @@
      stacking context, so the map can never cover the panel's overlay layer. */
   z-index: 0;
 }
+/* The SHARED Details-and-Elevation strip's host (js/route-details.mjs). A
+   flex item directly under the map: `.mp-details` brings its own look (top
+   border, dark blurred card, full width), so this only has to hold its place
+   in the column and vanish when there is no route to describe. */
+.sr-map-details {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1; /* above the map's own stacking context (see .sr-map) */
+  /* A short viewport gets a scrollable strip instead of an unreachable one. */
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+}
+.sr-map-details:empty { display: none; }
+
 .sr-map-overlay-info {
   position: absolute; bottom: 12px; left: 12px; z-index: 2;
   background: rgba(11,15,25,0.9);
@@ -1175,6 +1198,34 @@
   font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
   color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
+}
+/* "In this export" — whether the route carries route details (a calculated
+   route's directions) and an elevation profile. Textual in both states, so the
+   answer never depends on the accent colour alone. */
+.sr-export-includes { margin-bottom: 14px; text-align: left; }
+.sr-export-includes-title {
+  font-size: 10px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary, #64748b); margin-bottom: 6px;
+}
+.sr-export-include {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; margin-bottom: 6px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-export-include-ico { flex-shrink: 0; font-size: 12px; }
+.sr-export-include-lbl {
+  flex: 1 1 auto; min-width: 0; font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+}
+.sr-export-include-val {
+  flex: 0 0 auto; font-family: 'Sora', sans-serif; font-size: 11px; font-weight: 800;
+  color: var(--text-tertiary, #64748b); text-align: right;
+}
+.sr-export-include.is-on .sr-export-include-lbl { color: var(--text-primary, #f8fafc); }
+.sr-export-include.is-on .sr-export-include-val { color: var(--accent, #06b6d4); }
+.sr-export-include-note {
+  margin: 6px 0 0; font-size: 10px; line-height: 1.45;
+  color: var(--text-tertiary, #64748b);
 }
 .sr-export-formats {
   display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;

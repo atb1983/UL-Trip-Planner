@@ -829,7 +829,7 @@
       +     '<div class="stats-hero-pills">'
       +       '<button type="button" class="stats-hero-stat stats-hs-cyan" data-stat="trips">\u{1F30D} <strong data-count-up="' + stats.tripsCount + '">' + stats.tripsCount + '</strong> ' + _t('panel.stats.pillTrips', 'Trips') + '</button>'
       +       '<button type="button" class="stats-hero-stat stats-hs-green" data-stat="distance">\u{1F4CF} <strong data-count-up="' + stats.totalDistance + '">' + stats.totalDistance + '</strong> ' + _t('panel.stats.pillKm', 'Km') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-amber" data-stat="elevation">\u26F0 <strong data-count-up="' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000) : stats.totalElevation) + '">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> ' + _t('panel.stats.pillElev', 'Elev') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-amber" data-stat="elevation">' + ((window.UL_ICONS || {}).svgMountain || '') + ' <strong data-count-up="' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000) : stats.totalElevation) + '">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> ' + _t('panel.stats.pillElev', 'Elev') + '</button>'
       +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-stat="weight">\u{1F392} <strong data-count-up="' + stats.avgBaseWeight.toFixed(1) + '">' + stats.avgBaseWeight.toFixed(1) + '</strong> ' + _t('panel.stats.pillBase', 'Base') + '</button>'
       +     '</div>'
       +     (prog.nextLevel
@@ -852,10 +852,10 @@
     if (stats.hasData && stats.tripsCount > 0) {
       html += '<div class="stats-summary-strip" aria-label="' + _t('panel.stats.highlights', 'Highlights') + '">'
         + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F4CF}</span><div class="stats-ss-body"><b data-count-up="' + stats.avgKmPerTrip + '">' + stats.avgKmPerTrip + ' km</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
-        + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">\u26F0</span><div class="stats-ss-body"><b data-count-up="' + stats.avgElevPerTrip + '">' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><div class="stats-ss-body"><b data-count-up="' + stats.avgElevPerTrip + '">' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-amber"><span class="stats-ss-ico" aria-hidden="true">\u{1F3C5}</span><div class="stats-ss-body"><b>' + (stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.bestMonth', 'Best month') + (stats.bestMonthKm > 0 ? ' \u00b7 ' + stats.bestMonthKm + ' km' : '') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">\u{1F97E}</span><div class="stats-ss-body">' + (stats.longestTrip ? '<b data-count-up="' + stats.longestTrip + '">' + stats.longestTrip + ' km</b>' : '<b>\u2014</b>') + '<span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
-        + (stats.totalNights > 0 ? '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F3D5}</span><div class="stats-ss-body"><b data-count-up="' + stats.totalNights + '">' + stats.totalNights + '</b><span class="stats-ss-lbl">' + _t('panel.stats.nights', 'Nights out') + '</span></div></div>' : '')
+        + (stats.totalNights > 0 ? '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '\uFE0F</span><div class="stats-ss-body"><b data-count-up="' + stats.totalNights + '">' + stats.totalNights + '</b><span class="stats-ss-lbl">' + _t('panel.stats.nights', 'Nights out') + '</span></div></div>' : '')
         + '</div>';
     }
 
@@ -916,7 +916,7 @@
       } catch (_) {}
 
       html += '<div class="stats-trip-toolbar">'
-        + '<h2 class="stats-trip-section-title">\u{1F3D4} ' + _t('panel.stats.logTitle', 'Adventure Log') + ' <span class="stats-trip-section-count">' + trips.length + '</span></h2>'
+        + '<h2 class="stats-trip-section-title">\u{1F3D4}\uFE0F ' + _t('panel.stats.logTitle', 'Adventure Log') + ' <span class="stats-trip-section-count">' + trips.length + '</span></h2>'
         + '<div class="stats-view-toggle">'
         +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="stats-view-grid-btn" data-view="grid" title="' + _t('panel.stats.gridView', 'Grid') + '">' + _t('panel.stats.gridView', '▦ Grid') + '</button>'
         +   '<button type="button" class="stats-view-chip' + (viewMode === 'table' ? ' active' : '') + '" id="stats-view-table-btn" data-view="table" title="' + _t('panel.stats.tableView', 'Table') + '">' + _t('panel.stats.tableView', '☰ Table') + '</button>'

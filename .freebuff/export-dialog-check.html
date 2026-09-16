@@ -1,0 +1,3917 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Export dialog — check</title>
+<style>/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* === PHASE_46_CRITICAL_CSS_CANONICAL_SOURCE === — Dialog.html head has a derived inline block of these :root vars (mirrors BODY-bg + font-family fallback). If you change a theme token below, mirror it in Dialog.html's 9.3.B block OR land the build-pipeline auto-extractor pattern (server/build-legacy-pipeline.js) that emits this section inline. === */
+    :root {
+      --bg: #0b0f19;
+      --card: #111a2e;
+      --accent: #06b6d4; /* Refactored to cyan per mockup spec */
+      --text-accent: #22d3ee; /* Soft-glow cyan for accent state text/badges (paired with --accent as the strong tint). */
+      --accent-blue: #3b82f6;
+      --accent-purple: #a78bfa;
+      --accent-green: #10b981;
+      --text: #f3f4f6;
+      --border: rgba(59, 130, 246, 0.25);
+      --sun: hsl(45, 80%, 55%);
+      --sky-extract: hsl(220, 65%, 45%);
+      --success: #10b981;
+      --text-success: #34d399; /* Soft-glow green for success state text/badges (paired with --success as the strong tint). */
+      --warning: #f59e0b;
+      --text-warning: #fbbf24; /* Soft-glow amber for warning state text/badges (paired with --warning as the strong tint). */
+      --critical: #ef4444;
+
+      /* Glass theme design tokens from mockup */
+      --bg-dark: hsl(210, 10%, 8%);
+      --bg-mid:  hsl(210, 15%, 12%);
+      --bg-card: hsl(210, 12%, 15%);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-tertiary: #64748b;
+      --warning: #f59e0b;
+      --border-mockup: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.12);
+      --glass: rgba(15, 23, 42, 0.55);
+      --glass-strong: rgba(7, 10, 19, 0.75);
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+      --shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
+      --surface: rgba(255,255,255,0.05);
+      --surface-2: #0f1624;
+
+      /* ═══ Widget typography scale — single source of truth for all
+         widget chrome text. Sized up 1-2px vs the legacy literal
+         px values scattered across widget CSS + .mjs templates so the
+         widget content reads with the same chunky weight as the 20px
+         body baseline. Used in _dashboard-widgets.css / _widgets.css /
+         _skytimeline-card.css / _mission-card.css /
+         common widget BaseWidget-mjs-generated classes.
+         Add new tiers here, never inline (AGENTS.md §Tokens). */
+      --widget-font-xs: 11px;  /* legacy 9-10px chrome (stat labels, meta, time badges) */
+      --widget-font-sm: 13px;  /* legacy 11-12px chrome (list items, dropdowns, button text) */
+      --widget-font-md: 15px;  /* legacy 13-14px chrome (titles, hero stat bodies) */
+      --widget-font-lg: 18px;  /* legacy 16-17px chrome (hero numbers, summary values) */
+      --widget-font-xl: 22px;  /* legacy 18-20px chrome (large numbers, primary metrics) */
+
+      /* ═══ Gear badge palette — single source of truth for the MUST / rec /
+         any / not-in-closet / cold badges used by the Gear Optimizer matrix
+         chips (.gop-b-*), the shared GearItemDetail popover (.gp-badge-*) and
+         the Gear Pack rows (same shared classes). Surfaces reference these
+         vars — never their own hexes (previously the chip and detail
+         palettes had drifted to different hues). */
+      --badge-must-color: #fca5a5;
+      --badge-must-bg: rgba(239, 68, 68, 0.12);
+      --badge-must-border: rgba(239, 68, 68, 0.3);
+      --badge-rec-color: #fbbf24;
+      --badge-rec-bg: rgba(245, 158, 11, 0.12);
+      --badge-rec-border: rgba(245, 158, 11, 0.3);
+      --badge-any-color: #93c5fd;
+      --badge-any-bg: rgba(96, 165, 250, 0.12);
+      --badge-any-border: rgba(96, 165, 250, 0.35);
+      --badge-missing-color: #c4b5fd;
+      --badge-missing-bg: rgba(168, 85, 247, 0.15);
+      --badge-missing-border: rgba(168, 85, 247, 0.35);
+    }
+    :root {
+
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* Phase 25 PR-E: bundled woff2 declarations replace the previous
+   Google Fonts <link> tags in Login/Forgot/Reset/Landing/landing.
+   Bundling gives us FOIT-free rendering (no network round-trip
+   before first paint) and removes the external 3rd-party request
+   (privacy + offline). See assets/fonts/README.md for the SIL OFL
+   attributions and verified SHA-256 hashes. */
+* { box-sizing: border-box; }
+
+/* Global form-element margin reset — browser user-agent stylesheets add default
+   margins to <button>, <input>, <select>, <textarea>, and <label> that push
+   flex children off-center even with align-items:center. This is part of the
+   standard CSS reset pattern (Normalize / modern-css-reset).
+   See AGENTS.md §Panel Development Best Practices > Form-element margin reset. */
+button, input, select, textarea, label, form { margin: 0; }
+
+/* The `hidden` attribute must win over any author display rule.
+
+   The UA stylesheet's `[hidden] { display: none }` loses to EVERY author
+   `display` declaration — that is why a "hidden" flex/grid element keeps
+   painting, and why this repo had grown a `[hidden]` band-aid per component
+   (.dashboard-dropdown-menu, .panel-overflow-popover, .trip-chip, …), each one
+   added after the bug. One owner makes the attribute mean what it says.
+
+   This is the BASELINE, not a blanket promise: an author rule that is both
+   `!important` and more specific than `[hidden]` still wins, so such a rule
+   needs its own `[hidden]` guard (or a drop of the unnecessary `!important`).
+   `npm run audit:hidden-display` (in `check:all`/`check:gates`) models that
+   cascade for every JS `hidden` toggle and fails on an unguarded winner; the
+   model's verdicts were verified in a real browser (163 targets × 4,449
+   display rules, reading getComputedStyle() with the attribute set). */
+[hidden] { display: none !important; }
+
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* Segmented Control / Tabs */
+    .segmented-control {
+      display: flex;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      background: transparent;
+      border: none;
+      color: #888;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 7px;
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+  /* Better Buttons */
+  /* Scoped to #setup-view — retired setup screen legacy. Unscoped, this
+     leaked width:100% + padding + color onto every <button> app-wide. */
+  #setup-view button {
+    background: linear-gradient(135deg, #2c3e50, #34495e);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  /* ── Canonical "Open Full" panel button ──────────────────────────────
+     Used by LunarForecastPanel, CelestialOutlookPanel, and any other
+     inspector-slot panel that exposes a full/detail view button.
+     Apply with: class="panel-open-full-btn" -- no extra inline styles needed.
+     Features: accent gradient, hover lift, cyan glow shadow, shine animation. */
+  .panel-open-full-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: calc(100% - 40px);
+    margin: 16px 20px;
+    padding: 14px;
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    border-radius: var(--radius-sm, 8px);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.10), rgba(6, 182, 212, 0.05));
+    color: var(--accent, #06b6d4);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel-open-full-btn::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.15), transparent);
+    transition: left 0.5s;
+  }
+  .panel-open-full-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(6, 182, 212, 0.2);
+    border-color: rgba(6, 182, 212, 0.5);
+  }
+  .panel-open-full-btn:hover::before {
+    left: 100%;
+  }
+  .panel-open-full-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  /* ── Canonical CTA button (Phase CTA-PR-N) ──────────────────────
+     Replaces per-widget bottom-CTA classes (.dashboard-qa-btn / -qa-primary,
+     .widget-cta, .gc-cta-primary, .gc-cta, .sr-cta, .insp-cta, .dash-map-*,
+     .spt-mini-cta / .spt-cta / .at-insp-supp-cta, .mp-calc-route-btn,
+     .gc-cta-open, .dw-empty-cta, .map-location-cta, .sp-hero-cta).
+     Modifier picks visual intent: --primary cyan, --success green,
+     --warning amber, --ghost low-emphasis, --solid filled cyan (Inspiration),
+     --sm compact smaller. AGENTS.md tokens only — no #3498db, no #2ecc71. */
+  .ul-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(255, 255, 255, 0.025);
+    color: var(--text-secondary, #94a3b8);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s, filter 0.15s;
+  }
+  .ul-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    color: var(--text-primary, #f8fafc);
+  }
+  .ul-cta:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .ul-cta[aria-disabled="true"],
+  .ul-cta:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* Cyan tier uses --accent (strong, #06b6d4) for primary CTAs but --text-accent (soft-glow, #22d3ee) is reserved for .w-meta.accent badges. This is a deliberate bold-vs-pill visual hierarchy — do not swap --accent → --text-accent here for "consistency" with --text-warning/--text-success tiers, which use the soft-glow for both. */
+  .ul-cta--primary {
+    background: rgba(6, 182, 212, 0.14);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: var(--accent, #06b6d4);
+  }
+  .ul-cta--primary:hover {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: rgba(6, 182, 212, 0.5);
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.22);
+  }
+
+  .ul-cta--success {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: var(--text-success, #34d399);
+  }
+  .ul-cta--success:hover {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(16, 185, 129, 0.5);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.22);
+  }
+
+  .ul-cta--warning {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: var(--text-warning, #fbbf24);
+  }
+  .ul-cta--warning:hover {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.5);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
+  }
+
+  /* Destructive intent (delete / clear). The Map panel's footer had no
+     canonical option for this and hand-rolled a red gradient in an inline
+     style attribute — never do that; use this instead. */
+  .ul-cta--danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+  }
+  .ul-cta--danger:hover {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: rgba(239, 68, 68, 0.5);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.22);
+  }
+
+  /* True ghost — text-only until hover. For a subtle-fill pill use a future .ul-cta--soft modifier. */
+  .ul-cta--ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-tertiary, #64748b);
+  }
+  .ul-cta--ghost:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.10);
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .ul-cta--solid {
+    background: linear-gradient(135deg, var(--accent, #06b6d4), #0891b2);
+    border: none;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(6, 182, 212, 0.25);
+  }
+  .ul-cta--solid:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.38);
+  }
+
+  .ul-cta--sm {
+    min-height: 28px;
+    padding: 5px 10px;
+    font-size: 10px;
+    border-radius: 6px;
+    letter-spacing: 0.2px;
+  }
+
+  /* Computed-state modifier — MapPanel's calculate-route button toggles
+     .has-route once a route resolves; carrying the cyan-tint visual so
+     the success state stays anchored to the same button. Generic on
+     .ul-cta so any future panel can reuse the pattern. */
+  .ul-cta.has-route {
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: var(--accent, #06b6d4);
+  }
+  .ul-cta.has-route:hover {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: rgba(6, 182, 212, 0.55);
+    box-shadow: 0 8px 24px rgba(6, 182, 212, 0.22);
+  }
+
+  /* AGENTS.md §6 — kill motion + filter on every .ul-cta variant under reduced-motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .ul-cta,
+    .ul-cta:hover,
+    .ul-cta--primary,
+    .ul-cta--primary:hover,
+    .ul-cta--success:hover,
+    .ul-cta--warning:hover,
+    .ul-cta--ghost:hover,
+    .ul-cta--solid,
+    .ul-cta--solid:hover,
+    .ul-cta.has-route:hover {
+      transition: none !important;
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+
+/**
+ * SavedRoutesPanel.css — matches proposal/saved_routes_panel_mockup.html v3.
+ * ==========================================================================
+ * Design tokens: var(--accent), --text-primary, --border-mockup, etc.
+ * Naming: sr-* prefix (saved routes). No @scope — namespaced classes.
+ */
+
+.sr-root {
+  position: relative; /* positioning context for the absolute GPX import overlay */
+  /* z-index: 0 makes .sr-root a stacking context: the import overlay's high
+     z-index (1200) stays inside the panel and can never cover the inspector
+     sheet head / rail chrome that sit outside it. */
+  z-index: 0;
+  display: flex; flex-direction: column;
+  flex: 1; min-height: 0; overflow: hidden;
+}
+/* Per-panel button reset — neutralizes the unscoped legacy global rule
+   `input, select, button { width: 100%; margin-top: 25px; }` in Styles.html
+   that forces every button full-width + top-margin (breaks horizontal
+   flex rows like .sr-sort-row). Scoped reset per AGENTS.md guidance.
+   Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar),
+   .sr-filter-toggle (needs its explicit 44×44px size — a higher-specificity
+   width:auto here would collapse the ⋯ button back to the glyph's width),
+   and .sr-detail-toggle (needs its full-width collapsible bar — width:auto
+   would shrink it back to the chevron's glyph width). */
+.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle):not(.sr-import-pick-drop):not(.sr-detail-toggle) {
+  width: auto; margin-top: 0;
+}
+
+/* ── Sheet-head injected actions (＋ New Route, ⋯) ───────────────────
+   The .rail-sheet-head .actions row mixes the shell's 30px controls
+   (⛶ Exit / ✕ / ←) with panel-injected .ul-cta buttons. The injected
+   CTAs must match the row: same 30px height (no 34px min-height),
+   tighter padding, and no hover lift (translateY) that breaks the
+   shared center line. */
+.rail-sheet-head .actions .ul-cta {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+.rail-sheet-head .actions .ul-cta:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ── Header ────────────────────────────────────────────────────────── */
+.sr-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 13px 18px; flex-shrink: 0; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
+}
+.sr-header h2 {
+  font-family: 'Sora', sans-serif; font-weight: 800;
+  font-size: 13px; color: var(--text-primary, #f8fafc);
+  display: flex; align-items: center; gap: 8px;
+  text-transform: uppercase; letter-spacing: 1px;
+  margin: 0; flex: 1; min-width: 0;
+}
+.sr-header h2 .subtitle {
+  font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 600;
+  text-transform: none; letter-spacing: 0; margin-left: 6px;
+  background: rgba(255,255,255,0.04); padding: 3px 10px;
+  border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+/* Header New Route / detail actions / empty CTA use the canonical .ul-cta
+   system (src/styles/styles/_buttons.css) — no panel-specific button chrome. */
+
+/* ── Body ──────────────────────────────────────────────────────────── */
+.sr-body { flex: 1; display: flex; min-height: 0; }
+
+/* ── Sidebar ───────────────────────────────────────────────────────── */
+.sr-sidebar {
+  width: 330px; min-width: 280px; flex-shrink: 0;
+  background: rgba(9,10,15,0.75);
+  border-right: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  position: relative;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease;
+}
+.sr-sidebar.collapsed {
+  width: 42px; min-width: 42px; padding: 12px 6px; gap: 0; overflow: hidden;
+  background: transparent; border-right-color: transparent; backdrop-filter: none;
+}
+.sr-sidebar.collapsed .sr-sidebar-content { display: none; }
+
+/* Sidebar content — the sidebar's own gap only applies to its direct
+   children (the single content wrapper), so the main components inside
+   (search → sort row → course list) get their own vertical separation. */
+.sr-sidebar-content {
+  display: flex; flex-direction: column; gap: 12px;
+  flex: 1; min-height: 0;
+}
+.sr-sidebar-content > * { flex-shrink: 0; }
+.sr-sidebar-content .sr-course-list { flex-shrink: 1; }
+
+/* ── Collapse toggles — shared visual language (consolidated) ────────
+   Both the sidebar edge grip and the route-detail bar are collapse
+   controls and share the same look: a transparent surface that reveals
+   the shared accent hover + focus glow, plus a common raised surface so the
+   two toggles look like ONE control family (sidebar grip + detail bar).
+   Only orientation/sizing stays per-toggle (see their own rules below). */
+.sr-sidebar-toggle, .sr-detail-toggle {
+  margin-top: 0; padding: 0; border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.35); overflow: visible;
+  color: var(--text-tertiary, #64748b);
+  cursor: pointer; font-family: inherit; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.sr-sidebar-toggle:hover, .sr-detail-toggle:hover {
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.35);
+  background: rgba(6,182,212,0.10);
+  text-shadow: 0 0 10px rgba(6,182,212,0.4);
+}
+.sr-sidebar-toggle:active, .sr-detail-toggle:active {
+  background: rgba(6,182,212,0.16);
+}
+.sr-sidebar-toggle:focus-visible, .sr-detail-toggle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* Sidebar edge grip — vertically centered on the rail's inner edge. */
+.sr-sidebar-toggle {
+  position: absolute; top: 0; bottom: 0; right: 0;  /* flush — no top/bottom gap */
+  width: 14px; min-width: 14px; font-size: 14px; font-weight: 800; z-index: 2;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.sr-sidebar-toggle::before { content: '‹'; }
+.sr-sidebar-toggle:hover { width: 18px; }
+/* Collapsed: the grip fills the whole 42px rail — no left gap either.
+   width must be auto: with left+right+width all set, CSS drops `right`
+   (over-constrained), which would anchor the grip left and leave the
+   gap on the map side instead. */
+.sr-sidebar.collapsed .sr-sidebar-toggle {
+  left: 0; right: 0; width: auto;
+  border-radius: 0 6px 6px 0;
+  box-shadow: 2px 0 12px rgba(0,0,0,0.3);
+}
+.sr-sidebar.collapsed .sr-sidebar-toggle:hover { width: auto; }
+.sr-sidebar.collapsed .sr-sidebar-toggle::before { content: '›'; color: var(--accent, #06b6d4); }
+
+/* ── Search ────────────────────────────────────────────────────────── */
+.sr-search-bar {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+}
+/* Height 44px matches .sr-filter-toggle (44×44 touch target, AGENTS.md §5.2)
+   so the search field and the filter button form one even row. */
+.sr-search-wrap {
+  display: flex; align-items: center; gap: 6px; height: 44px;
+  flex: 1 1 0%; min-width: 0; box-sizing: border-box;
+  padding: 0 8px 0 10px; border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: all 0.22s ease;
+}
+.sr-filter-wrap { position: relative; flex: 0 0 auto; }
+.sr-search-wrap:focus-within {
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+}
+.sr-search-wrap .search-ico {
+  font-size: 11px; opacity: 0.4; flex-shrink: 0; transition: opacity 0.15s;
+}
+.sr-search-wrap:focus-within .search-ico { opacity: 0.8; }
+.sr-search-wrap input {
+  flex: 1 1 0%; min-width: 0; width: auto; background: transparent; border: none;
+  font-size: 11px; color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-weight: 600; padding: 0;
+  margin: 0;
+}
+/* Reset user-agent margins on form elements inside search for flex alignment */
+.sr-search-wrap button, .sr-search-wrap input, .sr-search-wrap label { margin: 0; }
+.sr-search-wrap input::placeholder {
+  color: var(--text-tertiary, #64748b); font-weight: 500;
+}
+
+/* ── Filter/more (⋯) toggle + popover ─────────────────────────── */
+.sr-filter-toggle {
+  /* 44×44 touch target (AGENTS.md §5.2) — the previous 36px was too
+     squeezed to click; padding keeps the hit area generous without
+     enlarging the visual button. */
+  /* margin: 0 — this button is EXCLUDED from the .sr-root width/margin
+     reset (its 44px width must survive), so it must neutralize the legacy
+     unscoped button margin-top 25px leak itself (AGENTS.md §5.2). */
+  margin: 0;
+  height: 44px; width: 44px; padding: 0; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); cursor: pointer; font-size: 12px;
+  font-family: inherit; display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.15s; flex-shrink: 0; line-height: 1;
+}
+.sr-filter-toggle-ico {
+  font-size: 20px; font-weight: 900; line-height: 1; letter-spacing: 2px;
+}
+
+.sr-filter-toggle:hover {
+  background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.18);
+}
+.sr-filter-toggle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-filter-toggle[aria-expanded="true"] {
+  background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+.sr-filter-popover {
+  position: absolute; top: calc(100% + 8px); left: auto; right: 0; z-index: 40;
+  min-width: 220px;
+  display: none; flex-direction: column; gap: 6px; padding: 8px;
+  background: rgba(18,24,38,0.98); border: 1px solid rgba(255,255,255,0.16);
+  border-radius: var(--radius-sm, 8px); box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.sr-filter-popover.open { display: flex; animation: srPopIn 0.16s ease-out; }
+@keyframes srPopIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.sr-popover-section { display: flex; flex-direction: column; gap: 4px; }
+.sr-popover-label {
+  font-size: 8px; font-weight: 800; color: var(--text-tertiary, #64748b);
+  text-transform: uppercase; letter-spacing: 0.6px; padding: 2px 2px;
+}
+.sr-popover-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.sr-popover-option {
+  height: 26px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); font-size: 9px; font-weight: 700;
+  cursor: pointer; font-family: inherit; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: all 0.12s;
+}
+.sr-popover-option:hover {
+  background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.20);
+}
+.sr-popover-option:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-popover-option.active {
+  background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+  color: var(--accent, #06b6d4);
+}
+.sr-popover-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 2px 0; }
+.sr-popover-action {
+  height: 32px; padding: 0 10px; border-radius: 6px; border: none;
+  background: none; color: var(--text-secondary, #cbd5e1); font-size: 10px; font-weight: 700;
+  cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 6px;
+  text-align: left; transition: all 0.12s;
+}
+.sr-popover-action:hover {
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+}
+.sr-popover-action:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px;
+}
+.sr-popover-clear {
+  height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);
+  background: none; color: var(--text-tertiary, #64748b); font-size: 10px; font-weight: 700;
+  cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 0.5px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.12s;
+}
+.sr-popover-clear:hover {
+  background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.18);
+}
+.sr-popover-clear:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Sort row ──────────────────────────────────────────────────────── */
+.sr-sort-row {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.6px;
+  padding: 0 2px; flex-wrap: wrap;
+}
+.sr-sort-pill {
+  height: 30px; padding: 0 12px; border-radius: var(--radius-sm, 8px);
+  flex: 0 0 auto;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  font-size: 9px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s; font-family: inherit;
+  text-transform: uppercase; letter-spacing: 0.3px;
+}
+.sr-sort-pill:hover {
+  background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.15);
+}
+.sr-sort-pill:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-sort-pill.active {
+  background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+  color: var(--accent, #06b6d4);
+}
+
+/* ── Course list ───────────────────────────────────────────────────── */
+.sr-course-list {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+}
+.sr-course-item {
+  padding: 10px 12px; border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative; overflow: hidden;
+  border-left: 3px solid transparent;
+}
+.sr-course-item:hover {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.14);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+.sr-course-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-course-item.selected {
+  background: rgba(6,182,212,0.08);
+  border-color: rgba(6,182,212,0.35);
+  border-left-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 2px rgba(6,182,212,0.06), 0 4px 16px rgba(6,182,212,0.08);
+}
+.sr-course-item > * { position: relative; z-index: 1; }
+.sr-course-header {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
+}
+.sr-course-icon {
+  font-size: 18px; flex-shrink: 0; width: 22px; text-align: center; line-height: 1;
+}
+.sr-course-name {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-course-meta {
+  font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 600;
+  display: flex; align-items: center; gap: 6px;
+}
+.sr-course-meta .meta-sep { color: var(--text-tertiary, #64748b); opacity: 0.25; font-weight: 800; }
+
+/* Offline-map badge on a route row and on the condensed detail card
+   (offline-map §10.1). The shared OfflineMapAction controller owns the STATE
+   — it clears `hidden` and swaps the class to `.cached` / `.partial` — but the
+   look belongs to the host. This class had no rule at all, so the painted
+   💾 / ⚠️ landed as a bare inline glyph wedged against the relTime with no
+   size or spacing of its own; the trip designer's twin
+   (.td-route-row-cache-badge) was styled from the start. `display` is
+   deliberately left to the UA so `[hidden]` keeps working on first paint. */
+.sr-cache-badge {
+  margin-left: auto;
+  font-size: 10px;
+  line-height: 1;
+  cursor: default;
+  flex-shrink: 0;
+}
+.sr-cache-badge.cached { color: var(--success, #10b981); }
+.sr-cache-badge.partial { color: var(--warning, #f59e0b); filter: saturate(0.7); }
+
+/* Left-accent colors per activity */
+.sr-course-item.hiking { border-left-color: rgba(16,185,129,0.25); }
+.sr-course-item.hiking.selected { border-left-color: var(--success, #10b981); }
+.sr-course-item.cycling { border-left-color: rgba(6,182,212,0.25); }
+.sr-course-item.cycling.selected { border-left-color: var(--accent, #06b6d4); }
+.sr-course-item.running { border-left-color: rgba(245,158,11,0.25); }
+.sr-course-item.running.selected { border-left-color: var(--warning, #f59e0b); }
+
+/* Activity-specific hover gradient */
+.sr-course-item::before {
+  content: ''; position: absolute; inset: 0;
+  opacity: 0; transition: opacity 0.18s ease;
+  z-index: 0;
+}
+.sr-course-item:hover::before { opacity: 1; }
+.sr-course-item.hiking::before { background: linear-gradient(135deg, rgba(16,185,129,0.10), transparent 60%); }
+.sr-course-item.cycling::before { background: linear-gradient(135deg, rgba(6,182,212,0.08), transparent 60%); }
+.sr-course-item.running::before { background: linear-gradient(135deg, rgba(245,158,11,0.10), transparent 60%); }
+
+/* Mini sparkline bar */
+/* Mini route-shape preview — real polyline thumbnail per course row.
+   Rendered from the route's actual geometry (saved ORS polyline or
+   waypoints); the row omits the strip entirely when no coordinates exist. */
+.sr-route-preview {
+  margin-top: 6px; height: 34px; border-radius: 6px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  overflow: hidden;
+}
+.sr-route-preview-svg {
+  display: block; width: 100%; height: 100%;
+}
+.sr-course-item:hover .sr-route-preview,
+.sr-course-item.selected .sr-route-preview {
+  border-color: rgba(6,182,212,0.28);
+  background: rgba(6,182,212,0.05);
+}
+.sr-spark {
+  display: flex; align-items: flex-end; gap: 1.5px; height: 16px;
+  margin-top: 5px; opacity: 0.4;
+}
+.sr-course-item:hover .sr-spark, .sr-course-item.selected .sr-spark { opacity: 0.7; }
+.sr-spark-bar {
+  flex: 1; min-width: 3px; border-radius: 1px 1px 0 0;
+  background: var(--accent, #06b6d4);
+}
+
+/* Intensity pill — ⚡ graded easy / moderate / strenuous */
+.sr-intensity {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 8px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+  white-space: nowrap; text-transform: uppercase; letter-spacing: 0.3px;
+}
+.sr-intensity .sr-intensity-ico { font-size: 9px; }
+.sr-intensity.easy { color: var(--text-success, #34d399); border-color: rgba(16,185,129,0.25); background: rgba(16,185,129,0.08); }
+.sr-intensity.moderate { color: var(--text-warning, #fbbf24); border-color: rgba(245,158,11,0.25); background: rgba(245,158,11,0.08); }
+.sr-intensity.strenuous { color: var(--critical, #ef4444); border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); }
+
+/* Badges */
+.sr-badge {
+  font-size: 7px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
+  text-transform: uppercase; letter-spacing: 0.4px;
+}
+.sr-badge.hiking { background: rgba(16,185,129,0.12); color: var(--success, #10b981); border: 1px solid rgba(16,185,129,0.25); }
+.sr-badge.cycling { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border: 1px solid rgba(6,182,212,0.25); }
+.sr-badge.running { background: rgba(245,158,11,0.12); color: var(--warning, #f59e0b); border: 1px solid rgba(245,158,11,0.25); }
+
+/* ── Main area ─────────────────────────────────────────────────────── */
+.sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* Map preview (SVG) */
+.sr-map {
+  flex: 1; min-height: 220px; background: #0b0c10;
+  position: relative; overflow: hidden;
+  /* Containment: trap the inline Leaflet map's own stacking context here.
+     Leaflet panes use z-index up to 700 (popup) and controls 1000 — with
+     position:relative + z-index:auto (no stacking context) they escaped into
+     the panel and painted ABOVE the GPX import overlay (z-index), covering
+     the done card so it couldn't be closed. z-index:0 makes this container a
+     stacking context, so the map can never cover the panel's overlay layer. */
+  z-index: 0;
+}
+.sr-map-overlay-info {
+  position: absolute; bottom: 12px; left: 12px; z-index: 2;
+  background: rgba(11,15,25,0.9);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: 6px; padding: 6px 10px; font-size: 9px;
+  color: var(--text-secondary, #94a3b8);
+  font-weight: 700; backdrop-filter: blur(6px);
+  display: flex; align-items: center; gap: 6px;
+}
+.sr-map-overlay-info .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.sr-map-overlay-info .dot.origin { background: var(--success, #10b981); }
+.sr-map-overlay-info .dot.dest { background: var(--accent, #06b6d4); }
+
+/* Map tools — 📍 locate-me + ⛶ zoom-to-waypoints (overlay top-right) */
+.sr-map-tools {
+  position: absolute; top: 10px; right: 10px; z-index: 3;
+  display: flex; gap: 6px;
+}
+.sr-map-tool {
+  width: 30px; height: 30px; padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(11,15,25,0.85);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 13px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  transition: all 0.15s ease;
+}
+.sr-map-tool:hover {
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.45);
+  transform: translateY(-1px);
+}
+.sr-map-tool:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Detail panel ──────────────────────────────────────────────────── */
+.sr-detail {
+  border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  background: rgba(15,23,42,0.6); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent); max-height: 380px; overflow-y: auto;
+  flex-shrink: 0;
+  display: flex; flex-direction: column;
+  padding: 0;
+}
+.sr-detail-header {
+  position: relative; z-index: 1;
+  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
+  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+}
+/* Full-width grip-bar toggle across the top of the detail area. Only the
+   chevron (centered, pointing down when expanded, up when collapsed);
+   text removed per request. Shared surface/hover/focus live in the
+   consolidated .sr-sidebar-toggle, .sr-detail-toggle rule above. */
+.sr-detail-toggle {
+  width: 100%; height: 30px; padding: 0;
+  /* Lighter surface than the dark sidebar grip so the detail bar reads as a
+     raised, in-content control rather than a heavy black strip. */
+  background: rgba(255,255,255,0.04);
+  font-size: 12px; text-align: center;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.sr-detail-toggle:hover { background: rgba(6,182,212,0.10); }
+.sr-detail-toggle-chevron {
+  transition: transform 0.15s ease;
+  font-size: 18px; font-weight: 800; line-height: 1;
+  color: var(--text-secondary, #94a3b8);
+}
+.sr-detail-toggle:hover .sr-detail-toggle-chevron { color: var(--accent, #06b6d4); }
+.sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(180deg); }
+.sr-detail-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.sr-detail.collapsed .sr-detail-body { display: none; }
+/* Detail title + actions share one header row: title left, actions right. */
+.sr-detail-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.sr-detail-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); display: flex; align-items: center; gap: 10px;
+  min-width: 0; flex: 1 1 auto;
+}
+.sr-detail-title .route-id {
+  font-size: 8px; color: var(--text-tertiary, #64748b); font-weight: 700;
+  background: rgba(255,255,255,0.04); padding: 2px 8px; border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-title-rename {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; min-height: 28px; padding: 0 6px;
+  font-size: 12px; line-height: 1;
+  color: var(--text-tertiary, #94a3b8);
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  cursor: pointer; transition: all 0.15s ease;
+  margin-left: -4px;
+}
+.sr-title-rename:hover, .sr-title-rename:focus-visible {
+  color: var(--accent, #22d3ee);
+  background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12);
+  outline: none;
+}
+.sr-title-input {
+  flex: 1 1 auto; min-width: 0;
+  font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--accent, #22d3ee); border-radius: 6px;
+  padding: 4px 8px; outline: none;
+  box-shadow: 0 0 0 3px rgba(34,211,238,0.15);
+}
+/* Detail cache button in its cached state: tinted so it reads as a
+   management action (click to delete the offline map) rather than a
+   download CTA. */
+.sr-cache-progress {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: sr-cache-spin .7s linear infinite;
+}
+@keyframes sr-cache-spin { to { transform: rotate(360deg); } }
+/* The controller flips this spinner with the `hidden` attribute; the class's
+   own display rule would otherwise beat the UA [hidden] rule and leave it
+   spinning at rest. */
+.sr-cache-progress[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sr-cache-progress { animation: none; }
+}
+
+/* Offline-map cost on the detail CTA (the shared OfflineMapAction controller
+   paints [data-cache-hint]): a sub-line under the label, so the button never
+   widens the actions row it shares with Edit / Plan Trip. */
+#sr-cache-btn { flex-wrap: wrap; }
+#sr-cache-btn [data-cache-hint] {
+  flex-basis: 100%;
+  margin-top: -2px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+#sr-cache-btn [data-cache-hint][hidden] { display: none; }
+
+.sr-cache-btn--cached {
+  border-color: rgba(16,185,129,0.35) !important;
+  color: var(--success, #10b981) !important;
+  background: rgba(16,185,129,0.08) !important;
+}
+.sr-cache-btn--cached:hover, .sr-cache-btn--cached:focus-visible {
+  border-color: rgba(239,68,68,0.45) !important;
+  color: var(--critical, #ef4444) !important;
+  background: rgba(239,68,68,0.10) !important;
+}
+
+/* Stats row — ONE line (user request). Four equal columns instead of a 3-up
+   grid that pushed Descent onto a second row. minmax(0, 1fr) lets each cell
+   shrink below its content width so the row never wraps, and the label text is
+   its own ellipsizable span (a bare text node inside a flex row is never
+   ellipsized). */
+.sr-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+}
+.sr-stat {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px); padding: 8px 6px; text-align: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: default; position: relative; overflow: hidden;
+  min-width: 0;
+}
+.sr-stat::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(6,182,212,0.06), transparent 60%);
+  opacity: 0; transition: opacity 0.18s ease;
+}
+.sr-stat:hover {
+  background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14);
+  transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+.sr-stat:hover::before { opacity: 1; }
+.sr-stat-label {
+  font-size: 7.5px; color: var(--text-tertiary, #64748b); font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px;
+  position: relative; z-index: 1;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  white-space: nowrap; min-width: 0;
+}
+.sr-stat-label-ico { flex: 0 0 auto; }
+.sr-stat-label-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-stat-est { flex: 0 0 auto; opacity: 0.7; margin-left: 1px; }
+.sr-stat-val {
+  font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc);
+  font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums;
+  transition: color 0.18s ease; position: relative; z-index: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-stat:hover .sr-stat-val { color: var(--accent, #06b6d4); }
+.sr-stat-val.accent { color: var(--accent, #06b6d4); }
+.sr-stat-val.green { color: var(--success, #10b981); }
+.sr-stat-val.purple { color: var(--accent-purple, #a78bfa); }
+/* Descent — the markup shipped a `pink` modifier with no rule, so the value
+   rendered in the default white beside its coloured siblings. Rose reads as
+   "downhill" against the green Ascent without inventing a new token. */
+.sr-stat-val.pink { color: var(--rose, #f472b6); }
+
+/* Estimates caveat — a WARNING ICON inside the stats row (user request). The
+   four cells print straight-line placeholders in the same confident style as a
+   measured route, so the row marks itself; the separate note line it replaces
+   cost 24px of the rail for one sentence. The icon is the row's own fifth grid
+   track, added ONLY when the route is estimated (`is-estimated`) — an
+   unestimated row keeps four equal columns and no empty track behind it.
+   Amber = caveat, not error. The icon is the only visible cue, so the full
+   sentence lives on its title + accessible name. */
+.sr-stats.is-estimated {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
+.sr-stats-warn {
+  align-self: center; justify-self: center;
+  font-size: 12px; line-height: 1;
+  color: var(--warning, #f59e0b);
+  cursor: help;
+}
+
+/* Detail info group */
+.sr-detail-group {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 10px 14px; border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+}
+.sr-detail-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 11px; color: var(--text-secondary, #94a3b8); padding: 3px 0;
+}
+.sr-detail-row .label {
+  font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.6px;
+  display: flex; align-items: center; gap: 5px;
+}
+.sr-detail-row .label .ico { font-size: 11px; opacity: 0.6; }
+
+/* Detail actions — canonical .ul-cta (Edit primary, Plan success) +
+   a ⋯ overflow menu consolidating Duplicate / Export GPX / Delete. */
+.sr-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; padding-top: 2px; justify-content: flex-end; }
+.sr-actions-overflow-menu {
+  position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 40;
+  min-width: 168px; padding: 4px; display: none; flex-direction: column; gap: 2px;
+  background: rgba(18,24,38,0.98); border: 1px solid rgba(255,255,255,0.16);
+  border-radius: var(--radius-sm, 8px); box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.sr-actions-overflow-menu.open { display: flex; animation: srPopIn 0.16s ease-out; }
+.sr-actions-overflow-menu .ul-cta {
+  width: 100%; justify-content: flex-start; min-height: 30px;
+  padding: 6px 10px; font-size: 10px; border-radius: 6px;
+}
+/* Danger tier — higher specificity than .ul-cta--ghost so no !important
+   needed (audit-important gate stays clean). */
+.sr-actions-overflow-menu .ul-cta.sr-overflow-danger { color: var(--critical, #ef4444); }
+.sr-actions-overflow-menu .ul-cta.sr-overflow-danger:hover {
+  background: rgba(239,68,68,0.12);
+  border-color: rgba(239,68,68,0.3);
+  color: var(--critical, #ef4444);
+}
+.sr-overflow-divider {
+  height: 1px; margin: 3px 6px; background: rgba(255,255,255,0.10);
+}
+
+/* Per-route "⋯" trigger (course rows + detail actions) */
+.sr-overflow-trigger {
+  width: 28px; min-width: 28px; height: 28px; padding: 0; margin-left: auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 7px; border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  cursor: pointer; font-size: 15px; line-height: 1; flex-shrink: 0;
+  transition: all 0.15s;
+}
+.sr-overflow-trigger:hover {
+  background: rgba(255,255,255,0.10); color: var(--text-primary, #f8fafc);
+  border-color: rgba(255,255,255,0.2);
+}
+.sr-overflow-trigger:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-overflow-trigger[aria-expanded="true"] {
+  background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+/* Floating (body-appended) ⋯ menu — position:fixed so it is never clipped
+   by the panel's scroll containers, and above sheet/modal chrome. */
+.sr-actions-overflow-menu.sr-floating {
+  position: fixed; bottom: auto; right: auto; z-index: 200;
+}
+
+/* Editable activity badge — click to change the route's activity. */
+.sr-badge--editable {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 7px; cursor: pointer; user-select: none;
+  font: inherit; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.sr-badge--editable:hover { filter: brightness(1.12); }
+.sr-badge--editable:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-badge--editable .sr-badge-caret {
+  font-size: 8px; opacity: 0.75; line-height: 1;
+}
+
+/* Activity picker (floating, above sheet chrome) — pill radiogroup like the
+   importer's review card, so the two pickers share one visual language. */
+.sr-actions-overflow-menu.sr-activity-picker {
+  padding: 8px; gap: 8px; align-items: stretch;
+}
+.sr-activity-picker .sr-import-act-lbl {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary, #64748b);
+  padding: 2px 4px;
+}
+.sr-activity-picker .sr-import-act-opts {
+  display: flex; flex-direction: column; gap: 3px;
+  align-items: stretch;
+}
+.sr-activity-picker .sr-import-act-opt {
+  justify-content: flex-start;
+}
+
+.sr-stat-est { color: var(--text-tertiary, #64748b); font-weight: 600; font-size: 10px; }
+
+/* ── Elevation chart — collapsed by default (header toggle) ────────── */
+/* Padding lives on the HEADER, not the wrapper (user request: the whole header
+   must be tappable). The old split — wrapper padded 16px, header a bare
+   text-height button — left every padded strip of the "header" as dead space,
+   so only the label hit and the card read as broken. One padded, full-bleed
+   header row means the whole strip toggles, and it also gives the control a
+   44px touch target instead of ~11px of text. */
+.sr-elev-wrap {
+  margin-top: 2px; padding: 0; overflow: hidden;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.35);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: border-color 0.18s ease;
+}
+.sr-elev-wrap:hover { border-color: rgba(255,255,255,0.14); }
+.sr-elev-wrap-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 44px; margin: 0; padding: 10px 14px;
+  box-sizing: border-box;
+  background: none; border: none; font-family: inherit;
+  font-size: 9px; color: var(--text-tertiary, #64748b);
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+  cursor: pointer;
+  text-align: left;
+  /* Rounds with the card so the hover/active tint fills the strip. */
+  border-radius: calc(var(--radius-sm, 8px) - 1px);
+}
+.sr-elev-wrap-header:hover {
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.03);
+}
+.sr-elev-wrap-header:active { background: rgba(255,255,255,0.06); }
+.sr-elev-wrap-header:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+  border-radius: 6px;
+}
+/* Label · readout · chevron: the chevron ends the row (canonical disclosure),
+   so nothing sits between the readout and the affordance that opens it. */
+.sr-elev-title { display: inline-flex; align-items: center; gap: 6px; }
+.sr-elev-chev {
+  display: inline-block; flex: 0 0 auto;
+  font-size: 8px; line-height: 1;
+  transition: transform 0.2s ease; color: var(--text-secondary, #94a3b8);
+}
+.sr-elev-wrap:not(.collapsed) .sr-elev-chev { transform: rotate(90deg); }
+.sr-elev-minmax { display: inline-flex; gap: 14px; margin-left: auto; min-width: 0; }
+.sr-elev-wrap-header .gain { color: var(--success, #10b981); }
+/* Hidden by default; opens on header click. No display:none swap animation
+   so the collapse is instant and the detail panel never jumps. */
+.sr-elev-wrap.collapsed .sr-elev-chart { display: none; }
+/* Inset by margin (not padding) so the chart keeps its exact 90px box for the
+   SVG's height:100%; the header's own bottom padding supplies the gap. */
+.sr-elev-chart {
+  height: 90px; position: relative; margin: 0 16px 16px;
+}
+.sr-elev-chart svg { animation: srChartIn 0.5s ease-out; }
+@keyframes srChartIn { from { opacity: 0; transform: scaleY(0.85); } to { opacity: 1; transform: scaleY(1); } }
+
+/* ── Empty state ───────────────────────────────────────────────────── */
+.sr-empty {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 48px;
+}
+.sr-empty-content { text-align: center; max-width: 340px; }
+.sr-empty-icons {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 16px;
+}
+.sr-empty-icon-main { font-size: 52px; opacity: 0.9; }
+.sr-empty-icon-side { font-size: 36px; opacity: 0.5; }
+.sr-empty-icon-select { font-size: 40px; }
+.sr-empty-title {
+  font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 6px;
+}
+.sr-empty-desc {
+  font-size: 12px; color: var(--text-secondary, #94a3b8);
+  line-height: 1.6; margin-bottom: 18px;
+}
+.sr-empty-cta {
+  height: 34px; padding: 0 18px; font-size: 10px;
+}
+/* The Import from file button keeps its ghost border but gains a subtle
+   filled background so it reads as a real secondary action next to the
+   solid Create button, not a bare text link. */
+.sr-empty-import {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.18);
+}
+.sr-empty-import:hover {
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.28);
+}
+.sr-empty-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Stat label icon — replaces inline style="font-size:10px" */
+.sr-stat-label-ico { font-size: 10px; }
+
+/* ── Draw mode ─────────────────────────────────────────────────────── */
+.sr-draw-map {
+  flex: 1; min-height: 0; background: #0b0c10;
+  position: relative; overflow: hidden;
+}
+.sr-draw-toolbar {
+  position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 10px 16px;
+  background: rgba(11,15,25,0.92);
+  border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.sr-draw-counter {
+  font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255,255,255,0.06);
+  padding: 4px 12px; border-radius: 20px;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.sr-draw-counter .count { color: var(--accent, #06b6d4); }
+.sr-draw-hint {
+  font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 600;
+}
+/* Draw mode Cancel / Save now use the canonical .ul-cta system
+   (ghost + primary) — the global disabled style covers <2 waypoints. */
+
+/* ── No-results state ──────────────────────────────────────────────── */
+.sr-no-results {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+.sr-no-results-content { text-align: center; max-width: 280px; }
+.sr-no-results-ico { font-size: 36px; opacity: 0.6; margin-bottom: 8px; }
+.sr-no-results-title {
+  font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-no-results-desc {
+  font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+/* ── Create new route (pinned to sidebar bottom) ─────────────────────  
+   The button is the last child of the scrollable `.sr-course-list`, so we
+   pin it to the visible bottom with `position: sticky` (its natural spot is
+   an opaque footer that never scrolls out of view above the routes). Solid
+   background + top shadow separate it from rows scrolling beneath. */
+.sr-create-route-btn {
+  position: sticky; bottom: 0; z-index: 1;
+  width: 100%; margin: 0; padding: 11px 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid transparent;
+  background: var(--accent-blue, #3b82f6);
+  color: #fff; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1;
+  box-shadow: 0 -6px 14px rgba(0,0,0,0.35), 0 4px 14px rgba(59,130,246,0.35);
+  transition: all 0.15s ease;
+}
+.sr-create-route-btn:hover {
+  background: var(--accent-blue, #3b82f6);
+  filter: brightness(1.12);
+  border-color: rgba(255,255,255,0.35);
+}
+.sr-create-route-btn:focus-visible {
+  outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px;
+}
+
+/* ── Empty-state drag-and-drop target ─────────────────────────── */
+.sr-empty {
+  position: relative;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 12px);
+}
+.sr-empty.sr-drop-active {
+  border-color: rgba(6, 182, 212, 0.6);
+  background: rgba(6, 182, 212, 0.06);
+}
+.sr-empty-drop-hint {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0 auto 14px; padding: 6px 12px;
+  font-size: 10px; font-weight: 700; color: var(--text-tertiary, #64748b);
+  border: 1px dashed rgba(148, 163, 184, 0.4);
+  border-radius: 999px; background: rgba(255,255,255,0.02);
+}
+.sr-empty-drop-hint-ico { font-size: 12px; }
+.sr-drop-active .sr-empty-drop-hint {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.08);
+}
+
+/* ── GPX import overlay (preview / progress / done / error) ───── */
+.sr-import-overlay {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  /* 1200 = above every panel element AND above Leaflet's max z-index (1000
+     controls) as defense in depth — the map containment on .sr-map already
+     traps the panes, but a re-parented modal must never sit over the card. */
+  z-index: 1200; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 12, 20, 0.72);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.sr-import-card {
+  width: 100%; max-width: 340px; padding: 20px;
+  background: var(--surface-2, #0f1624);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  border-radius: var(--radius, 14px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  text-align: center;
+}
+.sr-import-card-ico { font-size: 34px; margin-bottom: 8px; }
+.sr-import-card-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-import-card-sub {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 14px;
+}
+.sr-import-card-msg {
+  font-size: 12px; color: var(--text-secondary, #94a3b8);
+  line-height: 1.5; margin-bottom: 14px;
+}
+.sr-import-stats {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 16px; text-align: left;
+}
+.sr-import-stat {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-import-stat-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.sr-import-stat-val {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sr-import-cap-note {
+  margin: -4px 0 14px; padding: 8px 10px; border-radius: 8px;
+  font-size: 11px; line-height: 1.45; text-align: left;
+  color: var(--warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+/* Import activity picker (review card) — pill radiogroup */
+.sr-import-act { margin-bottom: 14px; text-align: left; }
+.sr-import-act-lbl {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b); margin-bottom: 8px;
+}
+.sr-import-act-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sr-import-act-opt {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.2;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-import-act-opt .sr-import-act-ico { flex-shrink: 0; }
+.sr-import-act-opt .sr-import-act-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-import-act-opt:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+}
+.sr-import-act-opt.active {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.12);
+}
+.sr-import-act-opt:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-import-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap;
+}
+.sr-import-actions .ul-cta { margin: 0; }
+.sr-import-progress {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px;
+}
+.sr-import-progress-bar {
+  flex: 1; height: 8px; border-radius: 999px;
+  background: rgba(255,255,255,0.08); overflow: hidden;
+}
+.sr-import-progress-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), #22d3ee);
+  transition: width 0.12s linear;
+}
+.sr-import-progress-pct {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-accent, #22d3ee); min-width: 34px; text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-import-progress-fill { transition: none; }
+}
+
+/* ── Import pick stage (shared route-importer pick) ─────────────── */
+.sr-import-pick-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; width: 100%; padding: 28px 16px; margin-bottom: 8px;
+  border: 1.5px dashed rgba(255,255,255,0.18); border-radius: 10px;
+  background: rgba(255,255,255,0.02); cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8); transition: all 0.15s ease;
+}
+.sr-import-pick-drop:hover {
+  border-color: rgba(6,182,212,0.5); color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.05);
+}
+.sr-import-pick-drop.drag-active {
+  border-color: rgba(6,182,212,0.7); color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.10);
+}
+.sr-import-pick-drop:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-import-pick-drop-ico { font-size: 26px; }
+.sr-import-pick-or {
+  font-size: 10px; color: var(--text-tertiary, #64748b); margin: 8px 0;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.sr-import-pick-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-bottom: 12px;
+}
+.sr-import-pick-chip {
+  padding: 7px 12px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-import-pick-chip:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+  color: var(--accent, #06b6d4);
+}
+.sr-import-pick-chip:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Export overlay (shared js/route-exporter.mjs) ──────────────── */
+.sr-export-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 3000; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 12, 20, 0.72);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.sr-export-card {
+  width: 100%; max-width: 360px; max-height: calc(100vh - 48px); overflow-y: auto;
+  padding: 20px; background: var(--surface-2, #0f1624);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  border-radius: var(--radius, 14px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  text-align: center;
+}
+.sr-export-card-ico { font-size: 34px; margin-bottom: 8px; }
+.sr-export-card-title {
+  font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); margin-bottom: 4px;
+}
+.sr-export-card-sub {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 14px;
+}
+.sr-export-stats {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 16px; text-align: left;
+}
+.sr-export-stat {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-export-stat-lbl {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.sr-export-stat-ico { flex-shrink: 0; font-size: 12px; }
+.sr-export-stat-val {
+  font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800;
+  color: var(--text-primary, #f8fafc); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+/* "In this export" — whether the route carries route details (a calculated
+   route's directions) and an elevation profile. Textual in both states, so the
+   answer never depends on the accent colour alone. */
+.sr-export-includes { margin-bottom: 14px; text-align: left; }
+.sr-export-includes-title {
+  font-size: 10px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary, #64748b); margin-bottom: 6px;
+}
+.sr-export-include {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; margin-bottom: 6px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.sr-export-include-ico { flex-shrink: 0; font-size: 12px; }
+.sr-export-include-lbl {
+  flex: 1 1 auto; min-width: 0; font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+}
+.sr-export-include-val {
+  flex: 0 0 auto; font-family: 'Sora', sans-serif; font-size: 11px; font-weight: 800;
+  color: var(--text-tertiary, #64748b); text-align: right;
+}
+.sr-export-include.is-on .sr-export-include-lbl { color: var(--text-primary, #f8fafc); }
+.sr-export-include.is-on .sr-export-include-val { color: var(--accent, #06b6d4); }
+.sr-export-include-note {
+  margin: 6px 0 0; font-size: 10px; line-height: 1.45;
+  color: var(--text-tertiary, #64748b);
+}
+.sr-export-formats {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+  margin-bottom: 6px;
+}
+.sr-export-format {
+  display: inline-flex; align-items: center; gap: 5px;
+  /* Neutralize the unscoped legacy `input, select, button { padding: 20px;
+     margin-top: 25px; width: 100% }` rule in Styles.html — the exporter
+     overlay mounts into document.body (outside .sr-root's scoped button
+     reset), so without this the chips are pushed down 25px and stretch
+     full-width, breaking the format row. Same self-neutralization pattern
+     as .sr-search-wrap button / .sr-export-actions .ul-cta. */
+  margin: 0; width: auto; height: auto;
+  padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+}
+.sr-export-format:hover {
+  background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22);
+}
+.sr-export-format.active {
+  color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.12);
+}
+.sr-export-format:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.sr-export-format[disabled] {
+  opacity: 0.4; cursor: not-allowed;
+}
+.sr-export-format-ico { flex-shrink: 0; }
+.sr-export-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap; margin-top: 16px;
+}
+.sr-export-actions .ul-cta { margin: 0; }
+
+/* ── Condensed view (recent saved routes list) ───────────────────── */
+/* The .sheet-condensed / .panel-condensed / .panel-mini-stats /
+   .panel-featured / .panel-open-full-btn primitives come from the
+   shared _panel-primitives.css (canonical condensed pattern). */
+.sr-cond-item {
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.sr-cond-item:hover { background: rgba(6,182,212,0.06); }
+.sr-cond-item:active { transform: scale(0.99); }
+.sr-cond-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+  border-radius: var(--radius, 12px);
+}
+.sr-cond-empty {
+  padding: 16px 20px; text-align: center;
+}
+.sr-cond-empty-ico { font-size: 28px; opacity: 0.7; margin-bottom: 6px; }
+.sr-cond-empty-text {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); font-weight: 600;
+}
+
+/* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
+:root {
+  --sr-dest: #e67e22;
+  --sr-mapBg: #0b0c10;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DEEPER RESKIN (2026-08) — lift the dark surfaces, add ambient light,
+   and give the full panel a livelier feel with restrained motion.
+   Later in the file ⇒ these rules win over the older dark-surface rules.
+   The map canvases (.sr-map / .sr-draw-map) intentionally stay dark —
+   they render map tiles/SVG, not panel chrome.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Ambient panel background — soft color glows instead of near-black flat */
+.sr-root{background:
+  radial-gradient(900px 520px at 88% -12%,rgba(6,182,212,0.13),transparent 62%),
+  radial-gradient(720px 440px at -8% 18%,rgba(167,139,250,0.10),transparent 58%),
+  radial-gradient(620px 420px at 55% 112%,rgba(16,185,129,0.08),transparent 62%),
+  linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015) 300px)}
+
+/* Header — brighter glass + soft cyan underline glow */
+.sr-header{background:
+  radial-gradient(420px 120px at 82% -30%,rgba(6,182,212,0.16),transparent 70%),
+  linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02));
+  border-bottom-color:rgba(6,182,212,0.22)}
+.sr-header h2{text-shadow:0 1px 10px rgba(6,182,212,0.30)}
+
+/* Sidebar — lifted glass instead of near-black */
+.sr-sidebar{background:
+  radial-gradient(520px 380px at -14% -10%,rgba(167,139,250,0.10),transparent 60%),
+  linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015));
+  border-right-color:rgba(255,255,255,0.10)}
+
+/* Search — lighter field */
+.sr-search-wrap{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+.sr-search-wrap:focus-within{border-color:rgba(6,182,212,0.45);box-shadow:0 0 0 3px rgba(6,182,212,0.12)}
+
+/* Course list — lighter cards, cyan hover glow */
+.sr-course-item{background:linear-gradient(150deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));border-color:rgba(255,255,255,0.10)}
+.sr-course-item:hover{background:linear-gradient(150deg,rgba(255,255,255,0.09),rgba(255,255,255,0.04));border-color:rgba(6,182,212,0.35);box-shadow:0 8px 22px rgba(6,182,212,0.12),inset 0 1px 0 rgba(255,255,255,0.07)}
+.sr-course-item.selected{background:linear-gradient(150deg,rgba(6,182,212,0.14),rgba(6,182,212,0.05));border-color:rgba(6,182,212,0.45)}
+
+/* Sort pills — match the lighter chrome */
+.sr-sort-pill{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+.sr-sort-pill:hover{background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.25)}
+
+/* Detail panel — ambient glow, brighter stat tiles + info group */
+.sr-detail{background:
+  radial-gradient(560px 300px at 90% -8%,rgba(6,182,212,0.10),transparent 60%),
+  radial-gradient(480px 300px at -6% 16%,rgba(167,139,250,0.08),transparent 55%),
+  linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012) 260px)}
+.sr-detail-title{text-shadow:0 1px 10px rgba(6,182,212,0.30)}
+.sr-stat{background:linear-gradient(160deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03));border-color:rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}
+.sr-stat:hover{background:linear-gradient(160deg,rgba(255,255,255,0.12),rgba(255,255,255,0.05));border-color:rgba(6,182,212,0.35);box-shadow:0 8px 22px rgba(6,182,212,0.14),inset 0 1px 0 rgba(255,255,255,0.10)}
+.sr-detail-group{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
+
+/* Elevation chart — lighter card instead of black well */
+.sr-elev-wrap{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
+.sr-elev-wrap:hover{border-color:rgba(6,182,212,0.35)}
+
+/* Buttons — canonical .ul-cta globals already lifted; no sr-btn overrides. */
+
+/* Draw mode — lighter floating toolbar */
+.sr-draw-toolbar{background:rgba(10,14,24,0.85);border-top-color:rgba(255,255,255,0.10)}
+
+/* Sync with reduced-motion preference — kill the new effects too */
+@media (prefers-reduced-motion: reduce){
+  .sr-course-item,.sr-stat{transform:none!important;box-shadow:none!important}
+  .sr-course-item::before{opacity:0!important}
+  .sr-elev-chart svg{animation:none!important}
+  /* New effects killed via later-in-cascade same-specificity rules
+     (no important-declarations — audit-important stays at baseline). */
+  .sr-filter-popover.open,.sr-actions-overflow-menu.open{animation:none}
+}
+
+  html, body { background:#0b0f19; color:var(--text-primary,#f8fafc);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif; margin:0; padding:16px; }
+  #probe { font-size:12px; color:#94a3b8; white-space:pre-wrap; margin-top:12px; }
+</style></head><body>
+<div id="host"></div>
+<div id="probe"></div>
+<script>// js/route-ui-helpers.mjs
+// =====================================================================
+// Shared route-UI helpers — single source of truth for the formatting /
+// escaping / activity-vocabulary helpers that SavedRoutesPanel,
+// route-actions, TripHistoryWidget and others each re-defined privately
+// (legacy-gas-runtime-findings F2: "Panels are self-contained IIFEs that
+// redefine shared utilities").
+//
+// ESM consumers `import { esc, fmtDate, ... }` from here. Classic inlined
+// scripts that cannot `import` (GAS include pipeline) receive the same set
+// as `window.RouteUiHelpers` — a sanctioned bridge recorded in
+// scripts/window-namespace-repo-baseline.json (AGENTS §8). The bridge is
+// the transitional seam; when every consumer is a module the window write
+// is deleted (findings P4).
+//
+// No dependencies beyond stable globals (window.globalT, window.globalShowToast,
+// window.Units) — the same contracts the legacy copies used, so behavior is
+// identical.
+
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/** Resolve an i18n key; falls back to fallback when dict is unavailable. */
+function t(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    return window.globalT(key) || fallback || key;
+  }
+  return fallback || key;
+}
+
+function toast(msg, type) {
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    window.globalShowToast(msg, type || 'info');
+  }
+}
+
+/** Format total seconds as "Xh Ym". */
+function fmtDuration(totalSec) {
+  if (totalSec == null || totalSec <= 0) return '--';
+  var hrs = Math.floor(totalSec / 3600);
+  var mins = Math.round((totalSec % 3600) / 60);
+  if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
+  if (hrs > 0) return hrs + 'h';
+  return mins + 'm';
+}
+
+/** Format a Date as YYYY-MM-DD. */
+function fmtDate(ts) {
+  var d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
+/** Relative time: "2d ago", "1w ago", "just now". */
+function relativeTime(ts) {
+  var now = Date.now();
+  var diff = now - ts;
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return Math.round(diff / 60000) + 'm ago';
+  if (diff < 86400000) return Math.round(diff / 3600000) + 'h ago';
+  if (diff < 604800000) return Math.round(diff / 86400000) + 'd ago';
+  return Math.round(diff / 604800000) + 'w ago';
+}
+
+/** Haversine distance in km. */
+function haversineKm(lat1, lon1, lat2, lon2) {
+  var R = 6371;
+  var dLat = (lat2 - lat1) * Math.PI / 180;
+  var dLon = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+    * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Distance via the canonical Units module (metric fallback). */
+function fmtRouteDist(km) {
+  if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+    return window.Units.formatDistance(km, { inKm: true });
+  }
+  return km.toFixed(1) + ' km';
+}
+
+/** Elevation via the canonical Units module (metric fallback). */
+function fmtRouteElev(metres) {
+  if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
+    return window.Units.formatElevation(metres);
+  }
+  return Math.round(metres).toLocaleString() + ' m';
+}
+
+/**
+ * Sum positive elevation deltas across a geometry point array of the form
+ * `[lon, lat, elev]`. Pure — extracted from MapPanel (god-file decoupling)
+ * so both the map stats and any route summary share one implementation.
+ * @param {Array} coords - array of [lon, lat, elev] tuples.
+ * @returns {number} total positive ascent in metres (rounded).
+ */
+function ascentFromCoords(coords) {
+  if (!coords || coords.length < 2) return 0;
+  var total = 0;
+  for (var c = 1; c < coords.length; c++) {
+    if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
+    var d = coords[c][2] - coords[c - 1][2];
+    if (d > 0) total += d;
+  }
+  return Math.round(total);
+}
+
+/**
+ * Sum negative elevation deltas (descent) across a geometry point array of
+ * the form `[lon, lat, elev]`. Mirror of ascentFromCoords — pure, shared
+ * by the map stats, the AT route card, and the designer preview card so the
+ * two surfaces can never diverge (user request: show descent too).
+ * @param {Array} coords - array of [lon, lat, elev] tuples.
+ * @returns {number} total descent in metres (rounded, positive value).
+ */
+function descentFromCoords(coords) {
+  if (!coords || coords.length < 2) return 0;
+  var total = 0;
+  for (var c = 1; c < coords.length; c++) {
+    if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
+    var d = coords[c - 1][2] - coords[c][2];
+    if (d > 0) total += d;
+  }
+  return Math.round(total);
+}
+
+/**
+ * The ONE elevation-profile series for a route — the array a chart plots and
+ * the range a report prints. Two canonical sources, in a fixed order, and
+ * never a fabricated third:
+ *
+ *   1. 'geometry'  — the router's polyline (`routeFeature.geometry.coordinates`
+ *                    as [[lon, lat, elev], …]). Every vertex carries a real
+ *                    elevation, so the profile follows the line the user sees.
+ *   2. 'waypoints' — the stop elevations, and only when EVERY stop has one. A
+ *                    partly-populated set is refused: the gaps would have to be
+ *                    invented to draw a line through them.
+ *
+ * Null when neither source yields a series (a hand-drawn route with no
+ * elevations: there is nothing honest to plot).
+ *
+ * Consumers: the map panel's chart, the PDF report and the image export — so a
+ * printed profile can never disagree with the on-screen one.
+ *
+ * @param {Object} route - canonical route object (saved-route or draft shape).
+ * @returns {{source:'geometry'|'waypoints',
+ *            points:Array<{dist:number, elev:number, lat:number, lon:number}>,
+ *            distance:number, min:number, max:number,
+ *            ascent:number, descent:number}|null}
+ *          `dist` is cumulative km from the first point; ascent/descent are the
+ *          summed positive/negative deltas of the same series.
+ */
+function routeElevationProfile(route) {
+  route = route || {};
+  var series = null;
+  var source = 'geometry';
+  var coords = route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  if (Array.isArray(coords) && coords.length >= 2 && _everyPointHasElev(coords)) {
+    series = _seriesFromCoords(coords);
+  }
+  if (!series) {
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (wps.length >= 2 && _everyPointHasElev(wps)) {
+      source = 'waypoints';
+      series = _seriesFromCoords(wps);
+    }
+  }
+  if (!series || series.length < 2) return null;
+
+  var min = Infinity, max = -Infinity, ascend = 0, descend = 0;
+  for (var i = 0; i < series.length; i++) {
+    var e = series[i].elev;
+    if (e < min) min = e;
+    if (e > max) max = e;
+    if (i > 0) {
+      var delta = e - series[i - 1].elev;
+      if (delta > 0) ascend += delta; else descend -= delta;
+    }
+  }
+  return {
+    source: source,
+    points: series,
+    distance: series[series.length - 1].dist,
+    min: Math.round(min),
+    max: Math.round(max),
+    ascent: Math.round(ascend),
+    descent: Math.round(descend)
+  };
+}
+
+/** True when every entry carries a finite numeric elevation as `elev` or as a
+ *  `[lon, lat, elev]` third element (the two shapes this module reads). */
+function _everyPointHasElev(pts) {
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    var e = Array.isArray(p) ? p[2] : (p ? p.elev : undefined);
+    if (typeof e !== 'number' || !isFinite(e)) return false;
+  }
+  return true;
+}
+
+/** Cumulative-km + elevation series from either point shape, no fabrication. */
+function _seriesFromCoords(pts) {
+  var out = [], dist = 0;
+  for (var i = 0; i < pts.length; i++) {
+    var isArr = Array.isArray(pts[i]);
+    var lon = isArr ? pts[i][0] : pts[i].lon;
+    var lat = isArr ? pts[i][1] : pts[i].lat;
+    var elev = isArr ? pts[i][2] : pts[i].elev;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return null;
+    if (i > 0) dist += haversineKm(out[i - 1].lat, out[i - 1].lon, lat, lon);
+    out.push({ dist: dist, elev: elev, lat: lat, lon: lon });
+  }
+  return out;
+}
+
+/**
+ * Shared route-stats aggregator (user request: ONE source for the AT route
+ * card + the designer map card so they can never diverge). Accepts a route
+ * object in either of the two canonical shapes:
+ *   - saved-route: { distance, ascent, descent, duration, waypoints: [{lat,lon,…}] }
+ *   - geometry:    { routeFeature: { geometry: { coordinates: [[lon,lat,elev],…] } } }
+ * Returns {
+ *   dist, ascent, descent, duration (null when unknown — never fabricated),
+ *   count, legs (cumulative km per waypoint, for leg breakdowns)
+ * }.
+ * Prefer the route's explicit fields; fall back to computing distance via
+ * haversine (waypoints) and ascent/descent via elevation (geometry)
+ * exactly like the surfaces used to do privately.
+ */
+function computeRouteStats(route) {
+  route = route || {};
+  var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+  var geo = route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates;
+  var dist = (typeof route.distance === 'number' && isFinite(route.distance)) ? route.distance : null;
+  var ascent = (typeof route.ascent === 'number' && isFinite(route.ascent)) ? route.ascent : null;
+  var descent = (typeof route.descent === 'number' && isFinite(route.descent)) ? route.descent : null;
+  var duration = (typeof route.duration === 'number' && isFinite(route.duration)) ? route.duration : null;
+  // Elevation fallback: geometry coordinates carry [lon, lat, elev].
+  if ((ascent == null || descent == null) && Array.isArray(geo)) {
+    if (ascent == null) ascent = ascentFromCoords(geo);
+    if (descent == null) descent = descentFromCoords(geo);
+  }
+  // km-along-route legs + distance: use the saved distance when present,
+  // otherwise sum the haversine legs. Each element = cumulative km at that
+  // waypoint (legs[0] = 0).
+  var cum = 0;
+  var rawDist = 0;
+  var legs = [];
+  for (var i = 0; i < wps.length; i++) {
+    if (i > 0) {
+      var a = wps[i - 1], b = wps[i];
+      if (a && b && typeof a.lat === 'number' && typeof a.lon === 'number' &&
+          typeof b.lat === 'number' && typeof b.lon === 'number') {
+        cum += haversineKm(a.lat, a.lon, b.lat, b.lon);
+        rawDist += cum;
+      }
+    }
+    legs.push(Math.round(cum * 100) / 100);
+  }
+  // Normalize the legs to the saved distance share (a saved route's
+  // distance may differ from the straight-line haversine sum).
+  if (dist != null && cum > 0 && wps.length > 1) {
+    var scale = dist / cum;
+    for (var li = 1; li < legs.length; li++) legs[li] = Math.round(legs[li] * scale * 100) / 100;
+  }
+  if (dist == null) {
+    dist = cum > 0 ? Math.round(cum * 10) / 10 : (wps.length ? 0 : null);
+  }
+  return {
+    dist: dist,
+    ascent: ascent,
+    descent: descent,
+    duration: duration,
+    count: wps.length,
+    legs: legs
+  };
+}
+
+/**
+ * Route-stats provenance — whether the numbers computeRouteStats() returns were
+ * MEASURED along a real line or ESTIMATED for a line that does not exist yet.
+ *
+ * This distinction is the user's, not ours. A manual trip defined as
+ * start → destination with no calculated route reports a straight-line distance
+ * and a speed-derived duration, so "22,0 km · 4h 54m · +3 m" reads as measured
+ * fact when it is a placeholder. Every surface that PRINTS those numbers
+ * consults this so it can say so instead of implying precision it never had.
+ *
+ *   'calculated' — a routing engine or the designer produced the line: real
+ *                  routeFeature geometry (the ORS polyline) or its literal GPX.
+ *   'measured'   — an imported file carried the line and its elevation, so
+ *                  distance and elevation are read off the user's own track.
+ *   'estimated'  — no line at all: distance is straight-line between the
+ *                  points, duration and elevation are derived from it.
+ *
+ * A record's own `statsSource` wins when it is one of the three (producers
+ * declare it at save time). Records written before the field existed declare
+ * nothing, so the line geometry decides — correct for every legacy case except
+ * an imported file, and that is the conservative direction: the note
+ * UNDER-claims (a straight-line warning on a real track) rather than promising
+ * precision that isn't there.
+ */
+const ROUTE_STATS_SOURCES = ['calculated', 'measured', 'estimated'];
+
+/**
+ * Does this route carry a REAL line — router output (routeFeature geometry) or
+ * the literal GPX a designer calculation produced? Fewer than two coordinates
+ * is not a line, so it does not count.
+ */
+function hasRouteLineGeometry(route) {
+  route = route || {};
+  var coords = route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  if (Array.isArray(coords) && coords.length >= 2) return true;
+  return typeof route.gpx === 'string' && route.gpx.length > 0;
+}
+
+/**
+ * Resolve a route's stats provenance → 'calculated' | 'measured' | 'estimated'.
+ * Never throws and never fabricates: an unknown/absent shape resolves on the
+ * geometry, so a partially-populated route still gets an honest answer.
+ */
+function routeStatsSource(route) {
+  route = route || {};
+  var declared = route.statsSource;
+  for (var i = 0; i < ROUTE_STATS_SOURCES.length; i++) {
+    if (declared === ROUTE_STATS_SOURCES[i]) return declared;
+  }
+  return hasRouteLineGeometry(route) ? 'calculated' : 'estimated';
+}
+
+/**
+ * True when the route's displayed distance / duration / elevation are
+ * placeholder values rather than measurements — the surfaces' cue to label
+ * them as estimates.
+ */
+function routeStatsAreEstimated(route) {
+  return routeStatsSource(route) === 'estimated';
+}
+
+/**
+ * Shared route-shape projection — the ONE lat/lon → SVG viewBox math every
+ * route surface draws with: the designer/AT Trip Map Preview card, the AT
+ * Full widget's Route Map card, the Saved Routes row thumbnails and the PDF
+ * export. Each of those used to carry its own bounds-normalizing copy, which
+ * had already drifted (different pad, dot policy and aspect handling), so the
+ * same route could render a different shape per surface.
+ *
+ * points: [{ lat, lon }] in order — entries without finite numeric coords
+ *   are skipped (never fabricated, never throws on a bad point).
+ * opts:
+ *   width, height  viewBox size (default 100 × 100)
+ *   pad            inset from the edges (default 10)
+ *   aspect         'stretch' (default) scales each axis to fill the box —
+ *                  the in-app mini maps, which pair it with
+ *                  preserveAspectRatio to decide the final fit; 'meet' fits
+ *                  the shape uniformly and centres it (no axis distortion) —
+ *                  the PDF export, where an honest shape is the point.
+ * Returns {
+ *   pathD,                        — the polyline `d` attribute ('' when < 2 pts)
+ *   start: {x, y} | null,         — first projected point
+ *   end:   {x, y} | null,         — last projected point
+ *   dots:  [{x, y, i, isFirst, isLast}], — every projected point, in order
+ *   empty                         — true when fewer than 2 valid points
+ * }.
+ * Latitude is inverted so north is up. A zero span (identical points) falls
+ * back to 1e-9 so the projection never divides by zero.
+ */
+function projectRouteSvg(points, opts) {
+  opts = opts || {};
+  var W = (typeof opts.width === 'number' && opts.width > 0) ? opts.width : 100;
+  var H = (typeof opts.height === 'number' && opts.height > 0) ? opts.height : 100;
+  var pad = (typeof opts.pad === 'number' && opts.pad >= 0) ? opts.pad : 10;
+  var aspect = opts.aspect === 'meet' ? 'meet' : 'stretch';
+  var pts = [];
+  if (Array.isArray(points)) {
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      if (p && typeof p.lat === 'number' && isFinite(p.lat)
+          && typeof p.lon === 'number' && isFinite(p.lon)) {
+        pts.push(p);
+      }
+    }
+  }
+  var out = { pathD: '', start: null, end: null, dots: [], empty: true };
+  if (pts.length < 2) return out;
+
+  var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (var b = 0; b < pts.length; b++) {
+    if (pts[b].lat < minLat) minLat = pts[b].lat;
+    if (pts[b].lat > maxLat) maxLat = pts[b].lat;
+    if (pts[b].lon < minLon) minLon = pts[b].lon;
+    if (pts[b].lon > maxLon) maxLon = pts[b].lon;
+  }
+  var spanLat = (maxLat - minLat) || 1e-9;
+  var spanLon = (maxLon - minLon) || 1e-9;
+  var drawW = W - pad * 2;
+  var drawH = H - pad * 2;
+  var scaleX, scaleY, offX, offY;
+  if (aspect === 'meet') {
+    var scale = Math.min(drawW / spanLon, drawH / spanLat);
+    offX = pad + (drawW - spanLon * scale) / 2;
+    offY = pad + (drawH - spanLat * scale) / 2;
+    scaleX = scaleY = scale;
+  } else {
+    scaleX = drawW / spanLon;
+    scaleY = drawH / spanLat;
+    offX = pad;
+    offY = pad;
+  }
+
+  var d = '';
+  for (var j = 0; j < pts.length; j++) {
+    var x = offX + (pts[j].lon - minLon) * scaleX;
+    var y = offY + (maxLat - pts[j].lat) * scaleY; // lat up = y down
+    d += (j === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
+    var dot = { x: x, y: y, i: j, isFirst: j === 0, isLast: j === pts.length - 1 };
+    out.dots.push(dot);
+    if (j === 0) out.start = { x: x, y: y };
+    if (j === pts.length - 1) out.end = { x: x, y: y };
+  }
+  out.pathD = d;
+  out.empty = false;
+  return out;
+}
+
+// ── The active trip's route geometry ─────────────────────────────────
+// ONE owner for the resolution rule every live-trip surface needs (the
+// Active Trip hero band, the waypoint check-in widget, the trip dialer, the
+// MAP button, the Trip Route widget and the AT Route Map inspector).
+//
+// A trip created from a saved route persists only `routeId` in the deployed
+// draft (js/views/trip-designer/wiring.mjs writes routeId + routeName, not
+// the geometry), so an inline-only read reports "no route" on a real trip.
+//
+// resolveActiveRoute() answers that in one place with an explicit option
+// matrix instead of the four near-copies that used to disagree on order and
+// fallbacks:
+//   1. opts.explicit            — a waypoint list handed in by the caller
+//   2. draft.route.waypoints    — inline geometry an older trip persisted
+//   3. draft.waypoints          — the flat inline shape
+//   4. the saved route named by draft.routeId (full geometry + stats)
+//   5. opts.synthesize — the trip's own start → stops → destination
+//      itinerary, with name-only stops returned in `pendingNames` so the
+//      caller can forward-geocode them (never fabricated).
+//
+// Returns { routeId, routeName, routeFeature, transportMode, waypoints,
+//           pendingNames, source }. `source` is 'explicit' | 'inline' |
+//           'flat' | 'saved' | 'itinerary' | 'none'. `coordsOnly` (default
+//           false) filters the waypoint list to entries with numeric lat/lon
+//           — the map surfaces need coordinates, the check-in surfaces need
+//           the full list (including name-only points).
+
+/** The saved route with this id, or null. One owner for the by-id lookup. */
+function findSavedRoute(id) {
+  if (id == null) return null;
+  var routes = readSavedRoutes();
+  for (var i = 0; i < routes.length; i++) {
+    if (routes[i] && routes[i].id === id) return routes[i];
+  }
+  return null;
+}
+
+/** Waypoints that carry numeric coordinates (map surfaces). */
+function _coordWaypoints(list) {
+  if (!Array.isArray(list)) return [];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var wp = list[i];
+    if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') out.push(wp);
+  }
+  return out;
+}
+
+/** Numeric coordinate or null (never NaN/Infinity/string). */
+function _num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
+
+/**
+ * The trip's own chain: origin → stops → destination, with a stored
+ * home-coordinates fallback for a trip whose origin has no coords yet.
+ * Coordinate-less stops are queued as names, never dropped silently.
+ *
+ * ONE owner: `_synthesizeItinerary` (the resolver's last resort) and
+ * `buildTripRoute` (the record the designer persists) both read the chain
+ * through here, so a trip's stored route and its synthesized fallback can
+ * never describe different places.
+ *
+ * It reads the SAME state keys `orderedTripPoints` reads (originLat/Lon +
+ * originObj, `destination-<n>Lat/Lon/Name/PointType` with the `destinations`
+ * label as a fallback, destinationLat/Lon + destinationObj) — that projection
+ * is the placed-only view of this chain, so the map preview can never plot a
+ * point the trip's route doesn't list.
+ *
+ * Returns { waypoints, points, pendingNames }:
+ *   waypoints    — placed points, in route order
+ *   points       — EVERY chain entry in route order: a placed point or a bare
+ *                  { name } for one not placed yet, so a persisted route
+ *                  record keeps the trip's real point order (and the resolver
+ *                  can still queue that name for geocoding)
+ *   pendingNames — name-only STOPS (the resolver's geocode queue; contract
+ *                  unchanged — adding the endpoints here would make the AT
+ *                  insert a geocoded origin looking like an intermediate stop)
+ */
+function _tripChain(d) {
+  d = d || {};
+  var waypoints = [];
+  var points = [];
+  var pendingNames = [];
+  var originLat = _num(d.originLat), originLon = _num(d.originLon);
+  var originObj = (d.originObj && typeof d.originObj.lat === 'number') ? d.originObj : null;
+  if ((originLat == null || originLon == null) && originObj) {
+    originLat = _num(originObj.lat); originLon = _num(originObj.lon);
+  }
+  if (originLat == null || originLon == null) {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('user_location_coords') : null;
+      var c = raw ? JSON.parse(raw) : null;
+      if (c) {
+        var clat = _num(c.lat), clon = _num(c.lon);
+        if (clat != null && clon != null) { originLat = clat; originLon = clon; }
+      }
+    } catch (_) { /* storage unavailable — the origin simply stays unplaced */ }
+  }
+  if (originLat != null && originLon != null) {
+    var originPt = { lat: originLat, lon: originLon, name: d.originName || d.origin || 'Start' };
+    waypoints.push(originPt); points.push(originPt);
+  } else if (d.originName || d.origin) {
+    // The start exists but cannot be placed yet — it is still the trip's
+    // first point, so the chain keeps it (named) in position.
+    var unplacedOrigin = String(d.originName || d.origin).trim();
+    if (unplacedOrigin) points.push({ name: unplacedOrigin });
+  }
+  if (Array.isArray(d.destinations)) {
+    for (var di = 0; di < d.destinations.length; di++) {
+      var stop = d.destinations[di];
+      var key = 'destination-' + (di + 1);
+      var stopObj = (stop && typeof stop === 'object') ? stop : null;
+      // The picker writes the stop's label into `destinations` and its place
+      // name into `<key>Name`; either is a usable name.
+      var sName = String(d[key + 'Name']
+        || (stopObj && stopObj.name)
+        || (typeof stop === 'string' ? stop : '') || '').trim();
+      var sLat = _num(d[key + 'Lat']), sLon = _num(d[key + 'Lon']);
+      if (sLat == null || sLon == null) {
+        sLat = _num(stopObj && stopObj.lat); sLon = _num(stopObj && stopObj.lon);
+      }
+      if (sLat != null && sLon != null) {
+        var stopPt = { lat: sLat, lon: sLon, name: sName || ('Stop ' + (di + 1)) };
+        var stopType = (stopObj && stopObj.pointType) || d[key + 'PointType'] || '';
+        if (stopType) stopPt.pointType = stopType;
+        if (stopObj && stopObj.customPointType) stopPt.customPointType = stopObj.customPointType;
+        waypoints.push(stopPt); points.push(stopPt);
+      } else if (sName) {
+        pendingNames.push(sName);
+        points.push({ name: sName });
+      }
+    }
+  }
+  var destLat = _num(d.destinationLat), destLon = _num(d.destinationLon);
+  if (destLat != null && destLon != null) {
+    var destPt = { lat: destLat, lon: destLon, name: d.destinationName || d.destination || 'Destination' };
+    waypoints.push(destPt); points.push(destPt);
+  } else if (d.destinationName || d.destination) {
+    var unplacedDest = String(d.destinationName || d.destination).trim();
+    if (unplacedDest) points.push({ name: unplacedDest });
+  }
+  return { waypoints: waypoints, points: points, pendingNames: pendingNames };
+}
+
+function _synthesizeItinerary(d, result) {
+  var chain = _tripChain(d);
+  result.waypoints = result.waypoints.concat(chain.waypoints);
+  result.pendingNames = result.pendingNames.concat(chain.pendingNames);
+  if (result.waypoints.length || result.pendingNames.length) result.source = 'itinerary';
+}
+
+/**
+ * Resolve the active trip's route. See the option matrix above. Never
+ * fabricates geometry: an unknown route comes back empty (`source:'none'`).
+ */
+function resolveActiveRoute(draft, opts) {
+  opts = opts || {};
+  var coordsOnly = opts.coordsOnly === true;
+  var synthesize = opts.synthesize === true;
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  var result = {
+    routeId: null, routeName: '', routeFeature: null, gpx: null,
+    transportMode: transportForActivity(d ? d.activity : null),
+    waypoints: [], pendingNames: [], source: 'none'
+  };
+  if (!d) return result;
+
+  var take = function (list, source) {
+    var wps = coordsOnly ? _coordWaypoints(list) : (Array.isArray(list) ? list : []);
+    if (!wps.length) return false;
+    result.waypoints = wps;
+    result.source = source;
+    return true;
+  };
+
+  // 1) Explicit override.
+  if (Array.isArray(opts.explicit) && take(opts.explicit, 'explicit')) return result;
+
+  // 2) / 3) Inline geometry an older trip persisted on the draft, or a route
+  // the designer calculated for a manual trip (draft.route: waypoints + ORS
+  // routeFeature + a literal GPX). Carrying the geometry + GPX here is what
+  // makes a calculated route indistinguishable from a loaded one downstream.
+  if (d.route && Array.isArray(d.route.waypoints) && d.route.waypoints.length
+      && take(d.route.waypoints, 'inline')) {
+    result.routeId = d.routeId || null;
+    result.routeName = d.route.name || d.routeName || '';
+    result.routeFeature = d.route.routeFeature || null;
+    result.gpx = d.route.gpx || null;
+    // A trip-owned record keeps a point the user named but has not placed yet
+    // as a coordinate-less waypoint; queue its name so the caller can
+    // forward-geocode it (exactly what the synthesized-itinerary branch does)
+    // instead of the stop silently disappearing.
+    var named = Array.isArray(d.route.waypoints) ? d.route.waypoints : [];
+    for (var ni = 0; ni < named.length; ni++) {
+      var nw = named[ni];
+      if (nw && nw.name && !(typeof nw.lat === 'number' && typeof nw.lon === 'number')) {
+        result.pendingNames.push(String(nw.name));
+      }
+    }
+    return result;
+  }
+  if (Array.isArray(d.waypoints) && d.waypoints.length && take(d.waypoints, 'flat')) {
+    result.routeId = d.routeId || null;
+    result.routeName = d.routeName || '';
+    return result;
+  }
+
+  // 4) Associated saved route wins — it carries full waypoint coordinates.
+  if (d.routeId) {
+    var saved = findSavedRoute(d.routeId);
+    if (saved) {
+      result.routeId = saved.id;
+      result.routeName = saved.name || '';
+      // A saved route remembers how it was routed; legacy/imported routes
+      // fall back to their activity (never a bare 'walk', which would
+      // mislabel a cycling route as foot-hiking).
+      result.transportMode = saved.transportMode || transportForActivity(saved.activity) || result.transportMode;
+      result.routeFeature = saved.routeFeature || null;
+      if (take(saved.waypoints, 'saved')) return result;
+    }
+  }
+
+  // 5) No associated route → the trip's own itinerary.
+  if (synthesize) _synthesizeItinerary(d, result);
+  return result;
+}
+
+/**
+ * The trip's OWN route record: the manual chain (start → stops → destination)
+ * as a route object, so a finished trip always has a route — even when the user
+ * never loaded one from the library and never ran Calculate, and even when the
+ * chain is a single placed point (the start).
+ *
+ * Uniform handling (user requirement 2026-09): the record carries the SAME
+ * fields a loaded/calculated route does (waypoints + stats + routeFeature +
+ * gpx + transportMode), so `resolveActiveRoute` takes its `inline` branch for a
+ * manual trip and every downstream surface — the Active Trip hero, the MAP
+ * button, the Trip Route widget, the exporters — reads ONE artefact instead of
+ * re-deriving an itinerary.
+ *
+ * Trip-LOCAL by design: no library id is minted, so re-editing a trip UPDATES
+ * this one record instead of creating another route. Copying it into Saved
+ * Routes stays the explicit Save action.
+ *
+ * `opts.calculated` — the route the designer calculated for this trip. Its
+ * routed geometry + stats are kept verbatim; the chain always supplies the
+ * waypoints, so an edited trip's route never describes places the form no
+ * longer names.
+ *
+ * Returns null when the trip has nothing to describe yet (no placed and no
+ * named point), so an empty draft is never given fabricated geometry.
+ */
+function buildTripRoute(state, opts) {
+  opts = opts || {};
+  var st = (state && typeof state === 'object') ? state : null;
+  if (!st) return null;
+  var chain = _tripChain(st);
+  if (!chain.points.length) return null;
+  var calc = (opts.calculated && typeof opts.calculated === 'object') ? opts.calculated : null;
+  var activity = st.activity || (calc && calc.activity) || '';
+  var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+  return {
+    id: null,
+    // The inline discriminator every consumer already knows: derived from the
+    // trip, not the library (so tdInvalidateInlineRoute may drop it when a
+    // location changes and the save rebuilds it from the new chain).
+    inline: true,
+    name: (calc && calc.name) || st.routeName || st.tripName || 'Trip route',
+    activity: activity,
+    transportMode: (calc && calc.transportMode) || transportForActivity(activity),
+    waypoints: chain.points,
+    routeFeature: (calc && calc.routeFeature) || null,
+    gpx: (calc && calc.gpx) || null,
+    // No routed stats exist without a calculation — never invent them; the
+    // surfaces that need numbers measure the waypoints they are given.
+    distance: calc ? num(calc.distance) : null,
+    duration: calc ? num(calc.duration) : null,
+    ascent: calc ? num(calc.ascent) : null,
+    descent: calc ? num(calc.descent) : null
+  };
+}
+
+// The check-in / hero view of the same rule: the trip's waypoint list
+// (including name-only points), with no synthesized itinerary — a check-in
+// pointer must never point at a fabricated route. An explicit list wins and
+// is returned by reference.
+function readActiveRouteWaypoints(draft, explicit) {
+  if (Array.isArray(explicit)) return explicit;
+  return resolveActiveRoute(draft, { synthesize: false }).waypoints;
+}
+
+/** The saved-route store: the panel's live list, else its localStorage key. */
+function readSavedRoutes() {
+  try {
+    if (typeof window !== 'undefined' && window.SavedRoutesPanel
+        && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+      return window.SavedRoutesPanel.getRoutes() || [];
+    }
+  } catch (_) { /* panel unavailable — fall through to storage */ }
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_saved_routes');
+      var arr = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(arr)) return arr;
+    }
+  } catch (_) { /* malformed/blocked storage — treat as no routes */ }
+  return [];
+}
+
+// Check-ins/pace are route-scoped so one trip never pollutes another. Every
+// writer and reader must derive the SAME key, so the rule lives here.
+function activeRouteKey(draft) {
+  try { return (draft && draft.routeId) ? String(draft.routeId) : 'default'; }
+  catch (_) { return 'default'; }
+}
+
+const ACTIVITY_EMOJI = {
+  hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
+};
+const ACTIVITY_LABELS = {
+  hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking'
+};
+const TRANSPORT_EMOJI = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
+const TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
+
+// Activity → transport-mode (route-algorithm profile). One mapping so an
+// imported route is stored with the activity the user actually picked instead
+// of always walking (F8).
+//
+// Both vocabularies are covered on purpose (RT-2): saved routes/imports carry
+// the route ids (hiking/walking/running/cycling) while the Trip Designer draft
+// carries the designer ids (walk/hike/run/cycle). Before the alias entries, a
+// designeR-side `cycle` fell through to the 'walk' default — a cycling trip
+// would be routed on foot and priced at walking pace.
+const ACTIVITY_TRANSPORT = {
+  hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle',
+  hike: 'walk', walk: 'walk', run: 'walk', cycle: 'cycle'
+};
+// Flat base pace (km/h) per activity. The SAME numbers every estimate uses, so
+// an imported route's duration reflects its activity rather than a hardcoded
+// walking pace (F8). Cycling/running keep their own pace. Aliases share their
+// route-vocabulary twin's pace (RT-2).
+const ACTIVITY_BASE_KPH = {
+  hiking: 4.5, walking: 5, running: 9, cycling: 15,
+  hike: 4.5, walk: 5, run: 9, cycle: 15
+};
+
+function transportForActivity(act) {
+  return ACTIVITY_TRANSPORT[act] || 'walk';
+}
+
+function baseKphForActivity(act, fallback) {
+  var v = ACTIVITY_BASE_KPH[act];
+  return (typeof v === 'number' && isFinite(v) && v > 0) ? v : (fallback || 4.5);
+}
+
+/**
+ * Waypoint point-type catalog — the ONE vocabulary for the type a waypoint
+ * carries as `wp.pointType` (+ optional `wp.customPointType`). Moved here from
+ * MapPanel so the map's type picker, the Trip Designer's applied-route
+ * waypoint badge and any future consumer cannot drift into listing different
+ * types. `labelKey` is the i18n key for the human label (the picker and any
+ * accessible name resolve it through the caller's own translator).
+ */
+const POINT_TYPES = [
+  { key: 'location',  icon: '📍', labelKey: 'panel.map.pointTypeLocation' },
+  { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
+  { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
+  { key: 'camp',      icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
+  { key: 'shelter',   icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
+  { key: 'viewpoint', icon: '🏔️', labelKey: 'panel.map.pointTypeViewpoint' },
+  { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
+  { key: 'food',      icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
+  { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
+  { key: 'hazard',    icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' },
+];
+
+/** Catalog entry for a point-type key, or null when it isn't a built-in. */
+function pointType(key) {
+  if (!key) return null;
+  for (var i = 0; i < POINT_TYPES.length; i++) {
+    if (POINT_TYPES[i].key === key) return POINT_TYPES[i];
+  }
+  return null;
+}
+
+/**
+ * Icon for a waypoint's type: the built-in catalog icon, ✏️ for a custom
+ * type, or null when the waypoint carries no type at all.
+ */
+function pointTypeIcon(wp) {
+  if (!wp) return null;
+  var built = pointType(wp.pointType);
+  if (built) return built.icon;
+  if (wp.customPointType && String(wp.customPointType).trim()) return '✏️';
+  return null;
+
+}
+
+/**
+ * Human label for a waypoint's POI type, for the places that need one OUTSIDE
+ * the UI — an exported GPX `<desc>`, a KML placemark name, a PDF row. Returns
+ * '' when the waypoint has no POI type (the neutral 📍 location included, which
+ * is not a POI) and when the label cannot be resolved: a document that says
+ * "panel.map.pointTypeWater" is worse than one that says nothing.
+ */
+function pointTypeLabel(wp) {
+  if (!wp) return '';
+  var custom = wp.customPointType && String(wp.customPointType).trim();
+  if (custom) return custom;
+  var built = pointType(wp.pointType);
+  if (!built || built.key === 'location') return '';
+  if (typeof window === 'undefined' || typeof window.globalT !== 'function') return '';
+  try { return window.globalT(built.labelKey) || ''; } catch (_) { return ''; }
+}
+
+// ── Route roles: the endpoints are EXPLICIT, never positional ────────────
+//
+// A route's origin and destination used to be "whatever sits at index 0 and
+// index last" — the membership test forced both ends onto the routed line
+// whatever they were. That made the POSITION of a POI decide the route's ends:
+// a side note parked first or last silently became the start or the finish, and
+// was sent to the router as such.
+//
+// ONE owner for the rule, shared by the Map panel (which writes `wp.type`) and
+// every read-only surface that has to say which marker is the start and which
+// is the finish (the Saved Routes preview, exports, the Trip Designer).
+//
+// Membership is a property of the waypoint, not of the list:
+//   • legacy `routing:false` — the old “Add POI” mark — never routes;
+//   • a POI point type (water, camp, summit, …) or a custom label is a
+//     SIDE NOTE, so the type picker is the live routing toggle;
+//   • everything else (the neutral 📍 location, or no type at all) is a stop.
+// `wp.type` is then DERIVED from that subset — first stop origin, last stop
+// destination — so a POI at either end keeps its own type instead of
+// hijacking the route's start or finish.
+const ROUTE_ROLE = { ORIGIN: 'origin', DEST: 'dest', WAYPOINT: 'waypt' };
+
+/** Does this waypoint participate in the routed line? */
+function isRoutingWaypoint(wp) {
+  if (!wp) return false;
+  if (wp.routing === false) return false;
+  if (wp.routing === true) return true;
+  if (wp.pointType && wp.pointType !== 'location') return false;
+  if (wp.customPointType && String(wp.customPointType).trim()) return false;
+  return true;
+}
+
+/** Array indices of the routed stops, in route order (ascending). */
+function routingStopIndices(wps) {
+  var out = [];
+  if (!Array.isArray(wps)) return out;
+  for (var i = 0; i < wps.length; i++) {
+    if (isRoutingWaypoint(wps[i])) out.push(i);
+  }
+  return out;
+}
+
+/**
+ * The route's two ends, resolved by ROLE. `destIdx`/`destination` are null when
+ * fewer than two stops are routed (a single stop is an origin, not a route).
+ */
+function routeEndpoints(wps) {
+  var list = Array.isArray(wps) ? wps : [];
+  var idxs = routingStopIndices(list);
+  if (!idxs.length) return { originIdx: -1, destIdx: -1, origin: null, destination: null };
+  var first = idxs[0];
+  var last = idxs[idxs.length - 1];
+  var hasDest = idxs.length >= 2;
+  return {
+    originIdx: first,
+    destIdx: hasDest ? last : -1,
+    origin: list[first] || null,
+    destination: hasDest ? (list[last] || null) : null,
+  };
+}
+
+/**
+ * Write the derived roles onto the waypoints in place. Returns true when a role
+ * changed, so a caller can decide whether a re-render is needed. Idempotent:
+ * call it after every structural change (add / insert / remove / reorder /
+ * import / re-tag / seed) and the roles cannot drift from the route.
+ */
+function assignRouteRoles(wps) {
+  if (!Array.isArray(wps)) return false;
+  var idxs = routingStopIndices(wps);
+  var hasDest = idxs.length >= 2;
+  var originIdx = idxs.length ? idxs[0] : -1;
+  var destIdx = hasDest ? idxs[idxs.length - 1] : -1;
+  var changed = false;
+  for (var i = 0; i < wps.length; i++) {
+    var wp = wps[i];
+    if (!wp || typeof wp !== 'object') continue;
+    var role = i === originIdx ? ROUTE_ROLE.ORIGIN
+      : (i === destIdx ? ROUTE_ROLE.DEST : ROUTE_ROLE.WAYPOINT);
+    if (wp.type !== role) { wp.type = role; changed = true; }
+  }
+  return changed;
+}
+
+// ── The trip's own point chain ──────────────────────────────────────────
+//
+// The trip's points in ROUTE ORDER — origin → intermediate stops →
+// destination — read from the coordinate fields the location picker writes
+// on the designer/trip state (originLat/Lon, destinationLat/Lon,
+// destination-<n>Lat/Lon), with an object entry and a raw "lat, lon" label
+// as fallbacks. Points without coordinates are skipped, never guessed.
+//
+// ONE owner for the chain (user report 2026-09): the designer's straight-line
+// distance strip and the Trip Map Preview card both read it, so the preview
+// can never plot a route the strip didn't measure — they used to collect
+// their points separately, which is how a named intermediate waypoint ended
+// up counted in one surface and ignored in the other.
+//
+// Each point carries the trip's own LABEL and POI type when it has them
+// (name / pointType / customPointType), so a route calculated from this chain
+// keeps the same named, typed waypoints the user described instead of a bare
+// list of coordinates. A raw "lat, lon" label is a coordinate, never a name.
+//
+// `state` is the designer/trip form state (the shape persisted to
+// td_shell_designer_draft). Returns [] when there is nothing to plot.
+function orderedTripPoints(state) {
+  var st = (state && typeof state === 'object') ? state : null;
+  if (!st) return [];
+  var out = [];
+
+  // Coordinates are numbers in the app, but a draft can carry a numeric
+  // string (older picker writes, imported state) — accept it rather than
+  // silently dropping the point. '' is not 0.
+  function num(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v === 'string' && v.trim() !== '') {
+      var n = Number(v);
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+  // A display label that is really a coordinate is not a place name.
+  function placeName(v) {
+    if (typeof v !== 'string') return '';
+    var s = v.trim();
+    if (!s) return '';
+    return /^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/.test(s) ? '' : s;
+  }
+  function point(lat, lon) {
+    var la = num(lat), lo = num(lon);
+    return (la === null || lo === null) ? null : { lat: la, lon: lo };
+  }
+  // A "lat, lon" label the picker stored before/without numeric coords.
+  function fromLabel(label) {
+    if (typeof label !== 'string') return null;
+    var m = label.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+    return m ? point(parseFloat(m[1]), parseFloat(m[2])) : null;
+  }
+  // Decorate a located point with its label + POI type. `entry` is the object
+  // form the picker/trip may carry (originObj / destinations[i]) and `flat` the
+  // sibling state key ('originPointType', 'destination-1PointType', …).
+  function describe(p, label, entry, flat) {
+    if (!p) return null;
+    var n = placeName(label);
+    if (n) p.name = n;
+    var type = ((entry && entry.pointType) || flat || '');
+    if (type) p.pointType = type;
+    if (entry && entry.customPointType) p.customPointType = entry.customPointType;
+    return p;
+  }
+  function add(p) { if (p) out.push(p); }
+
+  add(describe(point(st.originLat, st.originLon)
+    || (st.originObj ? point(st.originObj.lat, st.originObj.lon) : null)
+    || fromLabel(st.origin),
+    st.originName || (st.originObj && st.originObj.name) || st.origin,
+    st.originObj, st.originPointType));
+
+  // Intermediate stops, in the order the trip lists them.
+  var stops = Array.isArray(st.destinations) ? st.destinations : [];
+  for (var i = 0; i < stops.length; i++) {
+    var key = 'destination-' + (i + 1);
+    var entry = stops[i];
+    var isObj = !!(entry && typeof entry === 'object');
+    add(describe(point(st[key + 'Lat'], st[key + 'Lon'])
+      || (isObj ? point(entry.lat, entry.lon) : null)
+      || fromLabel(typeof entry === 'string' ? entry : '')
+      || fromLabel(st[key]),
+      st[key + 'Name'] || (isObj ? entry.name : entry) || st[key],
+      isObj ? entry : null, st[key + 'PointType']));
+  }
+
+  add(describe(point(st.destinationLat, st.destinationLon)
+    || (st.destinationObj ? point(st.destinationObj.lat, st.destinationObj.lon) : null)
+    || fromLabel(st.destination),
+    st.destinationName || (st.destinationObj && st.destinationObj.name) || st.destination,
+    st.destinationObj, st.destinationPointType));
+
+  return out;
+}
+
+// Transitional bridge for classic inlined consumers (AGENTS §8). Delete
+// when every consumer imports (findings P4).
+if (typeof window !== 'undefined') {
+  window.RouteUiHelpers = {
+    esc: esc,
+    t: t,
+    toast: toast,
+    fmtDuration: fmtDuration,
+    fmtDate: fmtDate,
+    relativeTime: relativeTime,
+    haversineKm: haversineKm,
+    fmtRouteDist: fmtRouteDist,
+    fmtRouteElev: fmtRouteElev,
+    ascentFromCoords: ascentFromCoords,
+    descentFromCoords: descentFromCoords,
+    routeElevationProfile: routeElevationProfile,
+    computeRouteStats: computeRouteStats,
+    ROUTE_STATS_SOURCES: ROUTE_STATS_SOURCES,
+    hasRouteLineGeometry: hasRouteLineGeometry,
+    routeStatsSource: routeStatsSource,
+    routeStatsAreEstimated: routeStatsAreEstimated,
+    projectRouteSvg: projectRouteSvg,
+    resolveActiveRoute: resolveActiveRoute,
+    findSavedRoute: findSavedRoute,
+    readActiveRouteWaypoints: readActiveRouteWaypoints,
+    readSavedRoutes: readSavedRoutes,
+    buildTripRoute: buildTripRoute,
+    orderedTripPoints: orderedTripPoints,
+    activeRouteKey: activeRouteKey,
+    ACTIVITY_EMOJI: ACTIVITY_EMOJI,
+    ACTIVITY_LABELS: ACTIVITY_LABELS,
+    TRANSPORT_EMOJI: TRANSPORT_EMOJI,
+    TRANSPORT_LABELS: TRANSPORT_LABELS,
+    ACTIVITY_TRANSPORT: ACTIVITY_TRANSPORT,
+    ACTIVITY_BASE_KPH: ACTIVITY_BASE_KPH,
+    transportForActivity: transportForActivity,
+    baseKphForActivity: baseKphForActivity,
+    POINT_TYPES: POINT_TYPES,
+    pointType: pointType,
+    pointTypeIcon: pointTypeIcon,
+    pointTypeLabel: pointTypeLabel,
+    ROUTE_ROLE: ROUTE_ROLE,
+    isRoutingWaypoint: isRoutingWaypoint,
+    routingStopIndices: routingStopIndices,
+    routeEndpoints: routeEndpoints,
+    assignRouteRoles: assignRouteRoles,
+  };
+}
+</script>
+<script>/**
+ * js/route-exporter.mjs — shared guided route exporter.
+ * ============================================================================
+ * Single source of truth for exporting a saved route in the formats users
+ * actually want (user request): one dialog shows a SUMMARY of what will be
+ * exported (name, activity, waypoints, distance, duration, ascent) plus a
+ * FORMAT picker (GPX · KML · KMZ · PDF · JPG).
+ *
+ * Keeps the same posture as js/route-importer.mjs: no `import`/`export`
+ * statements (the build pipeline serves it as a plain module script), and it
+ * attaches `window.RouteExporter`. Bytes are built with the shared helpers in
+ * js/route-ui-helpers.mjs (RouteUiHelpers bridge) + the map builders on
+ * window.mapLeaflet (buildGpx / downloadTextFile / renderPdfMapImage).
+ *
+ * API:
+ *   RouteExporter.buildRouteSheet(route, opts)  — the route-details document
+ *     ({ filename, mime, text }; opts.now pins the date for tests; null when the
+ *     route has neither stops nor steps). The ONE definition of what "export
+ *     route details" means, shared by every caller.
+ *   RouteExporter.exportRouteSheet(route, opts) — build + download it, with the
+ *     outcome toasted. Returns true when bytes were handed over.
+ *   RouteExporter.start(route, opts)  — open the export dialog for a route
+ *
+ * Dialog: the summary names whether the route CARRIES route details — the
+ *   turn-by-turn directions of a calculated route and its elevation profile
+ *   (rows are textual in both states, so the answer reads before a format is
+ *   picked) — plus a note naming which formats print them. The image format
+ *   renders that same sheet (map + numbers + elevation profile + directions)
+ *   rather than the bare map it used to export.
+ *
+ *   opts: { container,         // element to mount the overlay into (positioned
+ *                              //   ancestor; defaults to document.body)
+ *            onPdf(route),     // optional callback that performs the PDF export
+ *                              //   (SavedRoutesPanel delegates to route-actions'
+ *                              //   exportPdf print-window flow)
+ *            onClose() }       // close callback (cleanup)
+ *
+ *   Returns the flow handle: { route, format, stage, render(container), close() }.
+ *
+ * Formats (all built locally from the route's real waypoints — nothing fake):
+ *   GPX  — window.mapLeaflet.buildGpx + downloadTextFile
+ *   KML  — local KML 2.2 builder (LineString + numbered Placemarks)
+ *   KMZ  — minimal ZIP (STORE) wrapping the KML document
+ *   PDF  — delegated to opts.onPdf (the app's existing print-window report)
+ *   JPG  — the route SHEET as one image: map (mapLeaflet.renderPdfMapImage) +
+ *          headline numbers + elevation profile + turn-by-turn directions,
+ *          painted to a canvas and written as JPEG. Falls back to the bare map
+ *          PNG when there is no sheet content or the canvas is unavailable.
+ */
+
+(function () {
+  'use strict';
+
+  var UH = (typeof window !== 'undefined' && window.RouteUiHelpers) || {};
+  function _esc(s) {
+    return (typeof UH.esc === 'function' ? UH.esc(s) : String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+  }
+  function _t(key, fallback) {
+    if (typeof UH.t === 'function') return UH.t(key, fallback);
+    return fallback || key;
+  }
+  function _toast(msg, type) {
+    if (typeof UH.toast === 'function') { UH.toast(msg, type); return; }
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast(msg, type);
+    }
+  }
+  function _fmtDist(km) {
+    if (typeof UH.fmtRouteDist === 'function') return UH.fmtRouteDist(km);
+    return km == null ? '--' : (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km');
+  }
+  function _fmtDur(sec) {
+    if (typeof UH.fmtDuration === 'function') return UH.fmtDuration(sec);
+    if (sec == null) return '--';
+    var m = Math.round(sec / 60);
+    if (m < 60) return m + ' min';
+    var h = Math.floor(m / 60), r = m % 60;
+    return h + 'h' + (r ? ' ' + r + 'm' : '');
+  }
+  function _fmtElev(metres) {
+    if (typeof UH.fmtRouteElev === 'function') return UH.fmtRouteElev(metres);
+    return (metres != null ? '+' + Math.round(metres).toLocaleString() : '') + ' m';
+  }
+  function _activityLabel(route) {
+    if (!route) return 'Hiking';
+    var act = route.activity || 'hiking';
+    if (act === 'custom' && route.customActivityName && String(route.customActivityName).trim()) {
+      return String(route.customActivityName).trim();
+    }
+    return (UH.ACTIVITY_LABELS && UH.ACTIVITY_LABELS[act]) || 'Hiking';
+  }
+
+  // Safe removal of a transient flow overlay (mirrors route-importer).
+  function _closeOverlay(f) {
+    var container = f._container || (typeof document !== 'undefined' ? document.body : null);
+    if (!container) return;
+    var el = container.querySelector('.sr-export-overlay');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  // ── Formatters ──────────────────────────────────────────────────────
+  function _buildStatsHtml(route) {
+    var wps = (route && route.waypoints) || [];
+    // Icons mirror the panel's detail-row emoji family (📏 ⏱️ ⛰️ 📍 🎯) so
+    // the export summary reads consistently with the rest of the app.
+    var stats = [
+      { ico: '🏷️', label: _t('panel.savedRoutes.name', 'Name'), val: (route && route.name) || _t('panel.savedRoutes.importedRoute', 'Route') },
+      { ico: '🎯', label: _t('panel.savedRoutes.activity', 'Activity'), val: _activityLabel(route) },
+      { ico: '📍', label: _t('panel.savedRoutes.waypoints', 'Waypoints'), val: String(wps.length) },
+      { ico: '📏', label: _t('panel.savedRoutes.distance', 'Distance'), val: _fmtDist(route && route.distance) },
+      { ico: '⏱️', label: _t('panel.savedRoutes.duration', 'Duration'), val: _fmtDur(route && route.duration) },
+      { ico: '⛰️', label: _t('panel.savedRoutes.ascent', 'Ascent'), val: (route && route.ascent != null ? _fmtElev(route.ascent) : '--') },
+      // RT-1: the exported summary carries descent too, so a shared/printed
+      // route reports the same four numbers the in-app cards do.
+      { ico: '⛷️', label: _t('panel.savedRoutes.descent', 'Descent'), val: (route && typeof route.descent === 'number' && isFinite(route.descent) && route.descent > 0 ? _fmtElev(route.descent) : '--') }
+    ];
+    var rows = '';
+    for (var i = 0; i < stats.length; i++) {
+      rows += '<div class="sr-export-stat">' +
+        '<span class="sr-export-stat-lbl"><span class="sr-export-stat-ico" aria-hidden="true">' + stats[i].ico + '</span>' + _esc(stats[i].label) + '</span>' +
+        '<span class="sr-export-stat-val">' + _esc(stats[i].val) + '</span></div>';
+    }
+    return '<div class="sr-export-stats">' + rows + '</div>';
+  }
+
+  // "In this export" block (user request: say whether the route HAS route
+  // details — a calculated route — and the elevation profile). Two rows, each
+  // textual in both states (never colour-only), so the answer is readable
+  // before the format is picked. The rows describe the ROUTE; the note says
+  // which formats carry them.
+  function _includeRow(kind, ico, label, value, on) {
+    return '<div class="sr-export-include ' + (on ? 'is-on' : 'is-off') + '" data-include="' + kind + '">' +
+      '<span class="sr-export-include-ico" aria-hidden="true">' + ico + '</span>' +
+      '<span class="sr-export-include-lbl">' + _esc(label) + '</span>' +
+      '<span class="sr-export-include-val">' + _esc(value) + '</span></div>';
+  }
+  function _buildIncludesHtml(f) {
+    var d = _routeDetails(f.route);
+    var stepsVal = d.hasSteps
+      ? String(d.stepCount) + ' ' + _t('panel.savedRoutes.exportStepsUnit', 'steps')
+      : _t('panel.savedRoutes.exportNoDirections', 'Not on this route');
+    var elevVal = d.hasProfile
+      ? d.profile.min + '–' + d.profile.max + ' m'
+      : _t('panel.savedRoutes.exportNoElevation', 'No elevation data');
+    return '<div class="sr-export-includes">' +
+      '<div class="sr-export-includes-title">' + _esc(_t('panel.savedRoutes.exportIncludes', 'In this export')) + '</div>' +
+      _includeRow('directions', '🧭', _t('panel.savedRoutes.turnByTurn', 'Turn-by-turn directions'), stepsVal, d.hasSteps) +
+      _includeRow('elevation', '⛰️', _t('panel.savedRoutes.elevation', 'Elevation profile'), elevVal, d.hasProfile) +
+      '<p class="sr-export-include-note">' + _esc(_t('panel.savedRoutes.exportIncludeNote', 'PDF and JPG print them; GPX, KML and KMZ embed them in the file.')) + '</p>' +
+      '</div>';
+  }
+
+  // Format chips — GPX · KML · KMZ · PDF · JPG.
+  var FORMATS = ['gpx', 'kml', 'kmz', 'pdf', 'jpg'];
+  function _formatLabel(fmt) {
+    return { gpx: 'GPX', kml: 'KML', kmz: 'KMZ', pdf: 'PDF', jpg: 'JPG' }[fmt] || String(fmt).toUpperCase();
+  }
+  function _formatIcon(fmt) {
+    return { gpx: '🧭', kml: '🗺️', kmz: '🗜️', pdf: '📄', jpg: '🖼️' }[fmt] || '📎';
+  }
+  function _buildFormatsHtml(f) {
+    var chips = '';
+    for (var i = 0; i < FORMATS.length; i++) {
+      var fmt = FORMATS[i];
+      var disabled = (fmt === 'pdf' && typeof f._opts.onPdf !== 'function') ? ' disabled' : '';
+      var on = f.format === fmt;
+      chips += '<button type="button" class="sr-export-format' + (on ? ' active' : '') + disabled + '" data-export-format="' + fmt + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '"' + (disabled ? ' title="' + _esc(_t('panel.savedRoutes.exportPdfUnavailable', 'PDF not available here')) + '"' : '') + '>' +
+        '<span class="sr-export-format-ico" aria-hidden="true">' + _formatIcon(fmt) + '</span>' +
+        '<span class="sr-export-format-name">' + _formatLabel(fmt) + '</span>' +
+        '</button>';
+    }
+    return '<div class="sr-export-formats" role="radiogroup" aria-label="' + _esc(_t('panel.savedRoutes.exportFormat', 'Export format')) + '">' + chips + '</div>';
+  }
+
+  // ── Overlay ─────────────────────────────────────────────────────────
+  function _buildOverlayHtml(f) {
+    if (!f || !f.route) return '';
+    return '<div class="sr-export-overlay" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.savedRoutes.exportRoute', 'Export route')) + '">' +
+      '<div class="sr-export-card">' +
+      '<div class="sr-export-card-ico" aria-hidden="true">📤</div>' +
+      '<div class="sr-export-card-title">' + _esc(_t('panel.savedRoutes.exportRoute', 'Export Route')) + '</div>' +
+      '<div class="sr-export-card-sub">' + _esc(_t('panel.savedRoutes.exportSummary', 'This is what will be exported:')) + '</div>' +
+      _buildStatsHtml(f.route) +
+      _buildIncludesHtml(f) +
+      _buildFormatsHtml(f) +
+      '<div class="sr-export-actions">' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-export-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-export-go">' + _esc(_t('panel.savedRoutes.export', 'Export')) + '</button>' +
+      '</div>' +
+      '</div></div>';
+  }
+
+  function _renderOverlay(f, container) {
+    if (!container) return;
+    var existing = container.querySelector('.sr-export-overlay');
+    if (existing) existing.outerHTML = _buildOverlayHtml(f);
+    else {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = _buildOverlayHtml(f);
+      var node = tmp.firstElementChild;
+      if (node) container.appendChild(node);
+    }
+    _bindOverlay(f, container);
+  }
+
+  function _bindOverlay(f, container) {
+    if (!container) return;
+    var cancel = container.querySelector('#sr-export-cancel');
+    if (cancel) cancel.addEventListener('click', function () { _closeOverlay(f); if (f._opts && typeof f._opts.onClose === 'function') f._opts.onClose(); });
+    var chips = container.querySelectorAll('[data-export-format]');
+    for (var c = 0; c < chips.length; c++) {
+      (function (chip) {
+        chip.addEventListener('click', function () {
+          if (chip.hasAttribute('disabled')) return;
+          var fmt = chip.getAttribute('data-export-format');
+          f.format = fmt;
+          _renderOverlay(f, container);
+        });
+      })(chips[c]);
+    }
+    var goBtn = container.querySelector('#sr-export-go');
+    if (goBtn) goBtn.addEventListener('click', function () { _runExport(f); });
+  }
+
+  // ── Format builders ───────────────────────────────────────────────
+  function _filename(f, ext) {
+    var safe = String((f.route && f.route.name) || 'route').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'route';
+    return safe + '.' + ext;
+  }
+
+  function ml() { return (typeof window !== 'undefined' && window.mapLeaflet) || null; }
+
+  // The route's REAL geometry: ORS GeoJSON LineString coordinates
+  // ([lon, lat, elev]) when present, else the named waypoints. Every format
+  // builder draws from this so an export carries the route the user SEES —
+  // not a coarse polyline through the stops — and elevation survives a
+  // re-import (F1).
+  function _routeTrack(route) {
+    var out = [];
+    var coords = route && route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (Array.isArray(coords)) {
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+        out.push(typeof c[2] === 'number' ? { lat: c[1], lon: c[0], elev: c[2] } : { lat: c[1], lon: c[0] });
+      }
+    }
+    if (out.length < 2) {
+      out = [];
+      var wps = (route && route.waypoints) || [];
+      for (var w = 0; w < wps.length; w++) {
+        var wp = wps[w];
+        if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+        out.push(typeof wp.elev === 'number' ? { lat: wp.lat, lon: wp.lon, elev: wp.elev } : { lat: wp.lat, lon: wp.lon });
+      }
+    }
+    return out;
+  }
+
+  // Stamp stop labels onto the track vertex nearest each waypoint (in route
+  // order) so the exported track keeps the user's stop names WITHOUT emitting
+  // a second set of points that would double the route on re-import.
+  // The POI type rides along as a resolved `desc` (GPX) so a water source
+  // exported to a GPS device reads as "Water source", not as a bare dot.
+  function _trackWithNames(track, waypoints) {
+    var pts = track.slice();
+    var wps = waypoints || [];
+    if (!pts.length || !wps.length) return pts;
+    var cursor = 0;
+    for (var i = 0; i < wps.length; i++) {
+      var wp = wps[i];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      var best = -1, bestD = Infinity;
+      for (var j = cursor; j < pts.length; j++) {
+        var dy = pts[j].lat - wp.lat, dx = pts[j].lon - wp.lon;
+        var d = dy * dy + dx * dx;
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      if (best >= 0) {
+        pts[best].name = String(wp.name || ('WP' + (i + 1)));
+        if (wp.type) pts[best].type = wp.type;
+        var desc = _pointTypeLabel(wp);
+        if (desc) pts[best].desc = desc;
+        cursor = best;
+      }
+    }
+    return pts;
+  }
+
+  // POI type label for a document ('' when the waypoint has no POI type). One
+  // owner: RouteUiHelpers.pointTypeLabel, so the GPX <desc>, the KML placemark
+  // name and the PDF row all say the same thing.
+  function _pointTypeLabel(wp) {
+    return (typeof UH.pointTypeLabel === 'function') ? (UH.pointTypeLabel(wp) || '') : '';
+  }
+
+  // Normalized ORS turn-by-turn steps for the document formats. '' when the
+  // route was never routed (hand-drawn chain) — never a fabricated step.
+  function _routeSteps(route) {
+    var segs = (route && route.routeFeature && route.routeFeature.properties
+      && route.routeFeature.properties.segments) || [];
+    var out = [];
+    for (var s = 0; s < segs.length; s++) {
+      var steps = segs[s] && segs[s].steps;
+      if (!Array.isArray(steps)) continue;
+      for (var i = 0; i < steps.length; i++) {
+        var st = steps[i] || {};
+        var instr = String(st.instruction || '').replace(/<[^>]*>/g, '').trim();
+        if (!instr) continue;
+        out.push({
+          instruction: instr,
+          distance: (typeof st.distance === 'number' && isFinite(st.distance)) ? st.distance : null,
+          type: (st.type == null ? null : st.type)
+        });
+      }
+    }
+    return out;
+  }
+
+  /** What a route carries beyond its stops — the "route details" a user gets
+   *  from a calculated route, in the two forms an export can print:
+   *  turn-by-turn directions (ORS steps) and an elevation profile. One
+   *  descriptor for the dialog copy and the image export, so the dialog can
+   *  never promise a section the file will not have. */
+  function _routeDetails(route) {
+    var steps = _routeSteps(route);
+    var profile = (typeof UH.routeElevationProfile === 'function')
+      ? UH.routeElevationProfile(route) : null;
+    return {
+      steps: steps,
+      hasSteps: steps.length > 0,
+      stepCount: steps.length,
+      profile: profile,
+      hasProfile: !!(profile && profile.points && profile.points.length >= 2)
+    };
+  }
+
+  // ── Route sheet: the Route Details document ────────────────────────
+  // ONE builder for the turn-by-turn document, exposed on this shared surface
+  // (user request: the Route Details page exports its details, and the method
+  // is shareable). It lives HERE rather than inside the panel that first needed
+  // it so every caller holding a route object — the Map panel's Route Details
+  // page, Saved Routes, the Active Trip view — writes the same sheet from the
+  // same code. Numbers come from the shared stats aggregator
+  // (RouteUiHelpers.computeRouteStats), the steps from the normalizer the GPX
+  // export already uses, and the copy from the dictionary, so an exported sheet
+  // and the screen it came from cannot disagree.
+  var SHEET_CREATOR = 'UL Trip Planner';   // same creator string the GPX carries
+
+  function _stats(route) {
+    if (typeof UH.computeRouteStats === 'function') return UH.computeRouteStats(route);
+    // Minimal fallback for a host that has not loaded the helpers: the route's
+    // own numbers, and nothing fabricated.
+    return {
+      dist: (route && typeof route.distance === 'number' && isFinite(route.distance)) ? route.distance : null,
+      ascent: (route && typeof route.ascent === 'number' && isFinite(route.ascent)) ? route.ascent : null,
+      descent: (route && typeof route.descent === 'number' && isFinite(route.descent)) ? route.descent : null,
+      duration: (route && typeof route.duration === 'number' && isFinite(route.duration)) ? route.duration : null,
+      count: ((route && route.waypoints) || []).length
+    };
+  }
+
+  /** '800 m' / '1.2 km' for a step's distance in METRES. */
+  function _fmtStepDist(metres) {
+    if (typeof metres !== 'number' || !isFinite(metres) || metres < 0) return '';
+    return _fmtDist(metres / 1000);
+  }
+
+  /** Elevation with the direction it happened in — descent reads "-310 m",
+   *  never the "+310 m" the ascent formatter would print. */
+  function _fmtElevSigned(metres, downhill) {
+    var v = _fmtElev(metres);
+    if (!downhill) return v;
+    return (v.charAt(0) === '+' ? '-' + v.slice(1) : v);
+  }
+
+  /** ISO day (YYYY-MM-DD): sortable and unambiguous in every locale a shared
+   *  sheet may be read in. `opts.now` (Date or ms) makes it testable. */
+  function _sheetDate(now) {
+    var d = (now instanceof Date) ? now : new Date(now == null ? Date.now() : now);
+    if (!d || isNaN(d.getTime())) return '';
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+
+  function _transportLabel(mode) {
+    if (!mode) return '';
+    return (UH.TRANSPORT_LABELS && UH.TRANSPORT_LABELS[mode]) || '';
+  }
+
+  /** One stop line: "2. Camp Spring (Water source) — 40.50110, -3.50220".
+   *  An unnamed stop shows its coordinates, so the line is never empty. */
+  function _sheetStopLine(wp, index) {
+    var name = String((wp && wp.name) || '').trim();
+    var type = _pointTypeLabel(wp);
+    var coords = '';
+    if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+      coords = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
+    }
+    var head = String(index) + '. ';
+    if (name) head += name + (type ? ' (' + type + ')' : '');
+    if (name && coords) head += ' — ';
+    return head + coords;
+  }
+
+  /**
+   * Build the route sheet (pure — no download, no toast). Returns
+   * { filename, mime, text } and is the ONE definition of what "route details"
+   * exports: header (name · activity · transport · date), summary (distance,
+   * duration, ascent, descent, stops), the stops with their coordinates, every
+   * ORS turn-by-turn step, and the creator line.
+   * opts: { now } — injectable clock (defaults to today).
+   * Returns null when the route carries neither stops nor steps — there is
+   * nothing honest to write down, and an empty sheet is worse than no file
+   * (same posture as buildGpx returning null for an empty route).
+   */
+  function buildRouteSheet(route, opts) {
+    opts = opts || {};
+    route = route || {};
+    var stats = _stats(route);
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    var steps = _routeSteps(route);
+    if (!wps.length && !steps.length) return null;
+    var lines = [];
+
+    lines.push(String(route.name || '').trim() || _t('panel.savedRoutes.importedRoute', 'Route'));
+    var meta = [];
+    var activity = _activityLabel(route);
+    if (activity) meta.push(activity);
+    var transport = _transportLabel(route.transportMode);
+    // The activity word is usually the same thing (hiking / Foot-hiking) — only
+    // name the transport when it adds information.
+    if (transport && transport !== activity) meta.push(transport);
+    if (meta.length) lines.push(meta.join(' · '));
+    var stamp = _sheetDate(opts.now);
+    if (stamp) lines.push(stamp);
+
+    lines.push('');
+    lines.push(_t('routeSheet.summary', 'Summary').toUpperCase());
+    lines.push(_t('panel.savedRoutes.distance', 'Distance') + ': ' + _fmtDist(stats.dist));
+    var est = (typeof UH.routeStatsAreEstimated === 'function' && UH.routeStatsAreEstimated(route))
+      ? ' (' + _t('panel.savedRoutes.estimated', 'est.') + ')' : '';
+    lines.push(_t('panel.savedRoutes.duration', 'Duration') + ': ' + _fmtDur(stats.duration) + est);
+    if (stats.ascent != null) lines.push(_t('panel.savedRoutes.ascent', 'Ascent') + ': ' + _fmtElevSigned(stats.ascent, false));
+    if (stats.descent != null) lines.push(_t('panel.savedRoutes.descent', 'Descent') + ': ' + _fmtElevSigned(stats.descent, true));
+    lines.push(_t('routeSheet.stops', 'Stops') + ': ' + wps.length);
+
+    if (wps.length) {
+      lines.push('');
+      lines.push(_t('panel.map.tabStops', 'Stops').toUpperCase());
+      for (var i = 0; i < wps.length; i++) lines.push(_sheetStopLine(wps[i], i + 1));
+    }
+    if (steps.length) {
+      lines.push('');
+      lines.push(_t('routeSheet.directions', 'Directions').toUpperCase());
+      for (var s = 0; s < steps.length; s++) {
+        var dist = _fmtStepDist(steps[s].distance);
+        lines.push((s + 1) + '. ' + steps[s].instruction + (dist ? ' — ' + dist : ''));
+      }
+    }
+
+    lines.push('');
+    lines.push(SHEET_CREATOR);
+    return {
+      filename: _filename({ route: route }, 'txt'),
+      mime: 'text/plain;charset=utf-8',
+      text: lines.join('\n') + '\n'
+    };
+  }
+
+  /** Build the sheet and hand it to the user as a download. The shared map
+   *  downloader when the host has one (ONE download implementation for maps,
+   *  routes and sheets), else the local Blob path. Toasts the outcome — the
+   *  caller only has to say WHEN, not what. Returns true when bytes were
+   *  handed over. */
+  function exportRouteSheet(route, opts) {
+    var sheet = buildRouteSheet(route, opts);
+    if (!sheet || !sheet.text) {
+      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+      return false;
+    }
+    var ok = false;
+    var m = ml();
+    if (m && typeof m.downloadTextFile === 'function') {
+      try {
+        m.downloadTextFile({ filename: sheet.filename, text: sheet.text, mime: sheet.mime });
+        ok = true;
+      } catch (_) { ok = false; }
+    }
+    if (!ok) ok = _downloadBlob(sheet.filename, sheet.text, sheet.mime);
+    if (ok) _toast('📤 ' + _t('routeSheet.exported', 'Route details exported'), 'success');
+    else _toast(_t('routeSheet.failed', 'Could not export the route details'), 'warn');
+    return ok;
+  }
+
+  // ── Image sheet: the route page as one picture ──────────────────────
+  // The image export used to be the map alone, which left out what most users
+  // export a route FOR (user request: the PDF/image carry the calculated
+  // route's details + the elevation profile). It now renders the same sheet the
+  // text/PDF export prints — map, headline numbers, elevation profile,
+  // turn-by-turn directions, creator line — onto one canvas.
+  var SHEET = {
+    width: 1000,   // px — readable at 100% and in a chat window
+    pad: 48,
+    mapH: 400,
+    dirLine: 26    // one wrapped directions line
+  };
+
+  /**
+   * The image export's CONTENT (pure — no canvas, no download). Same posture as
+   * buildRouteSheet: the ONE definition of what the picture contains, so it can
+   * be asserted without a browser and cannot drift from the file.
+   * opts: { now, maxDirections (default 60), width }
+   * Returns null when the route carries neither stops nor steps.
+   */
+  function buildImageSheet(route, opts) {
+    opts = opts || {};
+    route = route || {};
+    var details = _routeDetails(route);
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (!wps.length && !details.hasSteps) return null;
+    var width = (typeof opts.width === 'number' && opts.width > 0)
+      ? Math.round(opts.width) : SHEET.width;
+    var maxSteps = (typeof opts.maxDirections === 'number' && opts.maxDirections > 0)
+      ? Math.floor(opts.maxDirections) : 60;
+    var stats = _stats(route);
+    var profile = null;
+    if (details.hasProfile && details.profile.distance > 0) {
+      var pts = details.profile.points;
+      var series = [];
+      for (var i = 0; i < pts.length; i++) {
+        series.push({ x: pts[i].dist / details.profile.distance, elev: pts[i].elev });
+      }
+      profile = {
+        source: details.profile.source,
+        min: details.profile.min,
+        max: details.profile.max,
+        distance: details.profile.distance,
+        points: series
+      };
+    }
+    var directions = [];
+    for (var s = 0; s < details.steps.length && s < maxSteps; s++) {
+      directions.push({
+        n: s + 1,
+        text: details.steps[s].instruction,
+        dist: _fmtStepDist(details.steps[s].distance)
+      });
+    }
+    var meta = [];
+    var activity = _activityLabel(route);
+    if (activity) meta.push(activity);
+    var transport = _transportLabel(route.transportMode);
+    if (transport && transport !== activity) meta.push(transport);
+    var stamp = _sheetDate(opts.now);
+    if (stamp) meta.push(stamp);
+    var est = (typeof UH.routeStatsAreEstimated === 'function' && UH.routeStatsAreEstimated(route))
+      ? ' (' + _t('panel.savedRoutes.estimated', 'est.') + ')' : '';
+    var statRows = [
+      { label: _t('panel.savedRoutes.distance', 'Distance'), value: _fmtDist(stats.dist) },
+      { label: _t('panel.savedRoutes.duration', 'Duration'), value: _fmtDur(stats.duration) + est },
+      { label: _t('panel.savedRoutes.ascent', 'Ascent'), value: stats.ascent != null ? _fmtElevSigned(stats.ascent, false) : '--' },
+      { label: _t('panel.savedRoutes.descent', 'Descent'), value: stats.descent != null ? _fmtElevSigned(stats.descent, true) : '--' },
+      { label: _t('panel.savedRoutes.waypoints', 'Waypoints'), value: String(wps.length) }
+    ];
+    return {
+      filename: _filename({ route: route }, 'jpg'),
+      width: width,
+      title: String(route.name || '').trim() || _t('panel.savedRoutes.importedRoute', 'Route'),
+      meta: meta.join(' · '),
+      stats: statRows,
+      profile: profile,
+      directions: directions,
+      truncated: Math.max(0, details.steps.length - maxSteps),
+      truncatedLabel: '+' + Math.max(0, details.steps.length - maxSteps) + ' '
+        + _t('panel.savedRoutes.exportMoreSteps', 'more steps'),
+      creator: SHEET_CREATOR,
+      date: stamp
+    };
+  }
+
+  function _canvasFont(weight, size) {
+    return weight + ' ' + size + "px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  }
+
+  /** Greedy word wrap against a real measuring context. */
+  function _wrapCanvasText(ctx, text, maxW) {
+    var words = String(text == null ? '' : text).split(/\s+/);
+    var lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var word = words[i];
+      if (!word) continue;
+      var next = cur ? cur + ' ' + word : word;
+      if (cur && ctx.measureText(next).width > maxW) { lines.push(cur); cur = word; }
+      else cur = next;
+    }
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+
+  /**
+   * Paint an image sheet onto a canvas. Exposed for tests (the layout is only
+   * checkable by driving the real painter with a stub 2D context). Sizes the
+   * canvas itself from the measured content, so no section is cut off and no
+   * blank tail ships. Returns true when a sheet was drawn.
+   */
+  function _paintImageSheet(plan, mapImage, canvas) {
+    if (!plan || !canvas || typeof canvas.getContext !== 'function') return false;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    var W = plan.width || SHEET.width, pad = SHEET.pad, contentW = W - pad * 2;
+    var mapH = mapImage ? SHEET.mapH : 0;
+    var distColW = 120;
+    // Measure the directions first — their wrapped line count decides the height.
+    var lines = [];
+    ctx.font = _canvasFont('400', 17);
+    for (var i = 0; i < plan.directions.length; i++) {
+      var d = plan.directions[i];
+      var wrapped = _wrapCanvasText(ctx, d.text, contentW - distColW - 16);
+      for (var l = 0; l < wrapped.length; l++) {
+        lines.push({
+          text: (l === 0 ? d.n + '. ' + wrapped[l] : '     ' + wrapped[l]),
+          dist: l === 0 ? d.dist : ''
+        });
+      }
+    }
+    if (plan.truncated > 0) lines.push({ text: plan.truncatedLabel, dist: '' });
+
+    // ── Layout (one pass; drawing reuses it) ──
+    var y = mapH + 40;
+    var layout = { mapH: mapH };
+    layout.titleY = y + 30; y = layout.titleY + 18;
+    layout.metaY = plan.meta ? y + 16 : 0;
+    if (plan.meta) y = layout.metaY + 10;
+    layout.statsY = y + 26; y = layout.statsY + 22;
+    layout.ruleY = y + 8;
+    if (plan.profile) {
+      layout.elevTitleY = layout.ruleY + 44;
+      layout.profileBox = { x: pad, y: layout.elevTitleY + 18, w: contentW, h: 190 };
+      y = layout.profileBox.y + layout.profileBox.h + 34;
+    }
+    if (lines.length) {
+      layout.dirTitleY = plan.profile ? y + 14 : layout.ruleY + 44;
+      layout.dirY = layout.dirTitleY + 26;
+      y = layout.dirY + lines.length * SHEET.dirLine;
+    }
+    layout.footY = y + 26;
+    layout.height = layout.footY + 40;
+
+    // Sizing the canvas resets the context, so every style below is set after it.
+    canvas.width = W;
+    canvas.height = Math.round(layout.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, canvas.height);
+    if (mapImage) {
+      ctx.fillStyle = '#e8edf2';
+      ctx.fillRect(0, 0, W, mapH);
+      var iw = mapImage.naturalWidth || mapImage.width || 0;
+      var ih = mapImage.naturalHeight || mapImage.height || 0;
+      if (iw > 0 && ih > 0) {
+        var scale = Math.min(W / iw, mapH / ih);
+        var dw = iw * scale, dh = ih * scale;
+        try { ctx.drawImage(mapImage, (W - dw) / 2, (mapH - dh) / 2, dw, dh); } catch (_) { /* band stays neutral */ }
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = _canvasFont('800', 34);
+    ctx.fillText(plan.title, pad, layout.titleY);
+    if (plan.meta) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('400', 16);
+      ctx.fillText(plan.meta, pad, layout.metaY);
+    }
+    var cols = plan.stats.length || 1;
+    var colW = contentW / cols;
+    for (var s = 0; s < plan.stats.length; s++) {
+      var sx = pad + s * colW;
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 11);
+      ctx.fillText(String(plan.stats[s].label).toUpperCase(), sx, layout.statsY - 24);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 24);
+      ctx.fillText(String(plan.stats[s].value), sx, layout.statsY);
+    }
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, layout.ruleY);
+    ctx.lineTo(W - pad, layout.ruleY);
+    ctx.stroke();
+
+    if (plan.profile) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 20);
+      ctx.fillText(_t('panel.savedRoutes.elevation', 'Elevation profile'), pad, layout.elevTitleY);
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 14);
+      ctx.textAlign = 'right';
+      ctx.fillText(plan.profile.min + '–' + plan.profile.max + ' m', W - pad, layout.elevTitleY);
+      ctx.textAlign = 'left';
+      var box = layout.profileBox;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+      var innerX = box.x + 12, innerY = box.y + 26, innerW = box.w - 24, innerH = box.h - 46;
+      var range = (plan.profile.max - plan.profile.min) || 1;
+      var chart = [];
+      for (var p = 0; p < plan.profile.points.length; p++) {
+        var pt = plan.profile.points[p];
+        var px = Math.max(0, Math.min(1, pt.x));
+        chart.push({
+          x: innerX + px * innerW,
+          y: innerY + (1 - (pt.elev - plan.profile.min) / range) * innerH
+        });
+      }
+      if (chart.length >= 2) {
+        // Area first (a fresh path), then the line on top of it.
+        ctx.beginPath();
+        ctx.moveTo(chart[0].x, chart[0].y);
+        for (var c1 = 1; c1 < chart.length; c1++) ctx.lineTo(chart[c1].x, chart[c1].y);
+        ctx.lineTo(chart[chart.length - 1].x, innerY + innerH);
+        ctx.lineTo(chart[0].x, innerY + innerH);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(6,182,212,0.16)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(chart[0].x, chart[0].y);
+        for (var c2 = 1; c2 < chart.length; c2++) ctx.lineTo(chart[c2].x, chart[c2].y);
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 12);
+      ctx.fillText(plan.profile.max + ' m', innerX, box.y + 18);
+      ctx.textAlign = 'right';
+      ctx.fillText(_fmtDist(plan.profile.distance), innerX + innerW, box.y + 18);
+      ctx.fillText(plan.profile.min + ' m', innerX + innerW, box.y + box.h - 8);
+      ctx.textAlign = 'left';
+    }
+
+    if (lines.length) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 20);
+      ctx.fillText(_t('panel.savedRoutes.turnByTurn', 'Turn-by-turn directions'), pad, layout.dirTitleY);
+      for (var li = 0; li < lines.length; li++) {
+        var ly = layout.dirY + li * SHEET.dirLine;
+        ctx.fillStyle = '#334155';
+        ctx.font = _canvasFont('400', 17);
+        ctx.fillText(lines[li].text, pad, ly);
+        if (lines[li].dist) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = _canvasFont('700', 15);
+          ctx.textAlign = 'right';
+          ctx.fillText(lines[li].dist, W - pad, ly);
+          ctx.textAlign = 'left';
+        }
+      }
+    }
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = _canvasFont('400', 13);
+    ctx.fillText(plan.creator + (plan.date ? ' · ' + plan.date : ''), pad, layout.footY);
+    return true;
+  }
+
+  /** Decode the map PNG, paint the sheet onto a canvas, hand the canvas back.
+   *  cb(null) on ANY failure (no canvas, undecodable image, offline) — the
+   *  caller degrades instead of shipping half a page. */
+  function _composeImageSheet(plan, pngDataUrl, cb) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function'
+      || typeof Image === 'undefined') { cb(null); return; }
+    var canvas = document.createElement('canvas');
+    if (!canvas || typeof canvas.getContext !== 'function') { cb(null); return; }
+    var settled = false;
+    var timer = null;
+    var finish = function (out) {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      cb(out);
+    };
+    if (typeof setTimeout === 'function') timer = setTimeout(function () { finish(null); }, 3500);
+    var img = new Image();
+    img.onload = function () {
+      try { finish(_paintImageSheet(plan, img, canvas) ? canvas : null); }
+      catch (_) { finish(null); }
+    };
+    img.onerror = function () { finish(null); };
+    try { img.src = pngDataUrl; } catch (_) { finish(null); }
+  }
+
+  /** The map-only image, used only when there is no sheet to compose. */
+  function _downloadMapPng(f, pngDataUrl) {
+    if (typeof pngDataUrl !== 'string' || pngDataUrl.indexOf('data:image/png;base64,') !== 0) return false;
+    try {
+      return _downloadBlob(_filename(f, 'png'), _b64ToBlob(pngDataUrl.split(',')[1], 'image/png'), 'image/png');
+    } catch (_) { return false; }
+  }
+
+  function _buildGpx(f) {
+    var m = ml();
+    if (m && typeof m.buildGpx === 'function' && typeof m.downloadTextFile === 'function') {
+      var gpx = m.buildGpx({
+        name: (f.route && f.route.name) || 'Route',
+        waypoints: (f.route && f.route.waypoints) || [],
+        track: _trackWithNames(_routeTrack(f.route), f.route && f.route.waypoints),
+        steps: _routeSteps(f.route)
+      });
+      if (gpx) { m.downloadTextFile({ filename: _filename(f, 'gpx'), text: gpx }); return true; }
+    }
+    return false;
+  }
+
+  function _xmlEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function _buildKmlString(f) {
+    // Draw the route's REAL geometry (F1) with per-vertex altitude, so the
+    // KML/KMZ export matches the map and keeps elevation. Emitting BOTH a
+    // LineString and per-waypoint Point placemarks would duplicate the
+    // route on re-import (the importer appends every vertex, then every
+    // point), so a geometry-bearing route exports as one clean LineString.
+    var pts = _routeTrack(f.route);
+    if (pts.length < 2) return '';
+    var name = _xmlEsc((f.route && f.route.name) || 'Trip route');
+    var hasElev = false;
+    for (var e = 0; e < pts.length; e++) {
+      if (typeof pts[e].elev === 'number' && isFinite(pts[e].elev)) { hasElev = true; break; }
+    }
+    var out = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>' + name + '</name>\n    <Placemark>\n      <name>' + name + '</name>\n      <LineString>\n        <tessellate>1</tessellate>\n        <altitudeMode>' + (hasElev ? 'absolute' : 'clampToGround') + '</altitudeMode>\n        <coordinates>\n';
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      out += '          ' + p.lon.toFixed(6) + ',' + p.lat.toFixed(6)
+        + (hasElev ? ',' + (typeof p.elev === 'number' && isFinite(p.elev) ? p.elev.toFixed(1) : '0') : '') + '\n';
+    }
+    out += '        </coordinates>\n      </LineString>\n    </Placemark>\n';
+    // Points of interest — only the waypoints the user actually TYPED as a POI
+    // (water, camp, food, …). Plain route stops stay inside the LineString, so
+    // a re-import cannot grow a second copy of the route from this folder.
+    var pois = [];
+    var wps = (f.route && f.route.waypoints) || [];
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      var label = _pointTypeLabel(wp);
+      if (!label) continue;
+      pois.push({ wp: wp, label: label });
+    }
+    if (pois.length) {
+      out += '    <Folder>\n      <name>' + _xmlEsc(_t('panel.map.pois', 'Points of interest')) + '</name>\n';
+      for (var p = 0; p < pois.length; p++) {
+        var pw = pois[p];
+        out += '      <Placemark>\n        <name>'
+          + _xmlEsc((pw.wp.name ? String(pw.wp.name) + ' — ' : '') + pw.label) + '</name>\n'
+          + '        <description>' + _xmlEsc(pw.label) + '</description>\n'
+          + '        <Point>\n          <coordinates>'
+          + pw.wp.lon.toFixed(6) + ',' + pw.wp.lat.toFixed(6) + '</coordinates>\n'
+          + '        </Point>\n      </Placemark>\n';
+      }
+      out += '    </Folder>\n';
+    }
+    // Route directions: a human-readable report under the Document, so the
+    // LineString stays the only GEOMETRY an importer can mistake for the route.
+    var steps = _routeSteps(f.route);
+    if (steps.length) {
+      var report = '';
+      for (var st = 0; st < steps.length; st++) {
+        report += (st + 1) + '. ' + steps[st].instruction
+          + (steps[st].distance != null ? ' (' + _fmtDist(steps[st].distance / 1000) + ')' : '') + '\n';
+      }
+      out = out.replace('  <Document>\n', '  <Document>\n    <description>'
+        + _xmlEsc(_t('panel.map.routeDetails', 'Route details') + '\n' + report) + '</description>\n');
+    }
+    out += '  </Document>\n</kml>';
+    return out;
+  }
+
+  function _downloadBlob(filename, data, mime) {
+    try {
+      var blob = new Blob([data], { type: mime });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function _buildKml(f) {
+    var kml = _buildKmlString(f);
+    if (!kml) return false;
+    return _downloadBlob(_filename(f, 'kml'), kml, 'application/vnd.google-earth.kml+xml');
+  }
+
+  // Minimal ZIP (STORE, CRC-32) — enough for a KMZ consumers accept.
+  function _crc32(buf) {
+    var table = _crc32.table;
+    if (!table) {
+      table = _crc32.table = [];
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < buf.length; i++) crc = table[(crc ^ buf[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function _strToBuf(s) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+    var out = [], i, c;
+    for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); if (c > 255) { c = 0xFFFD; } out.push(c); }
+    return Uint8Array.from(out);
+  }
+  // Pure KMZ bytes (no download) — reused by the download action and exposed
+  // for the KMZ export → import round-trip test.
+  function _buildKmzBytes(f) {
+    var kml = _buildKmlString(f);
+    if (!kml) return null;
+    try {
+      var name = 'doc.kml';
+      var data = _strToBuf(kml);
+      var crc = _crc32(data);
+      var dosTime = 0, dosDate = 0x21; // fixed 1980-01-01 ok for KMZ
+      var localHeader = new Uint8Array(30);
+      little(localHeader, 0, 0x04034b50);
+      little(localHeader, 4, 20);         // version needed
+      little(localHeader, 6, 0);          // flags (no encryption)
+      little(localHeader, 8, 0);          // method: store
+      little(localHeader, 10, dosTime);
+      little(localHeader, 12, dosDate);
+      little(localHeader, 14, crc);
+      little(localHeader, 18, data.length);
+      little(localHeader, 22, data.length);
+      little(localHeader, 26, name.length);
+      var central = new Uint8Array(46);
+      little(central, 0, 0x02014b50);
+      little(central, 4, 20);
+      little(central, 6, 20);
+      little(central, 8, 0);
+      little(central, 10, 0);
+      little(central, 12, dosTime);
+      little(central, 14, dosDate);
+      little(central, 16, crc);
+      little(central, 20, data.length);
+      little(central, 24, data.length);
+      little(central, 28, name.length);
+      little(central, 42, 0); // local header offset
+      var nameBuf = _strToBuf(name);
+      var eocd = new Uint8Array(22);
+      little(eocd, 0, 0x06054b50);
+      little(eocd, 8, 1);      // entries
+      little(eocd, 10, 1);
+      little(eocd, 12, central.length);
+      little(eocd, 16, 30 + nameBuf.length + data.length);
+      var total = new Uint8Array(30 + nameBuf.length + data.length + central.length + nameBuf.length + 22);
+      total.set(localHeader, 0);
+      var off = 30;
+      total.set(nameBuf, off); off += nameBuf.length;
+      total.set(data, off); off += data.length;
+      total.set(central, off); off += central.length;
+      total.set(nameBuf, off); off += nameBuf.length;
+      total.set(eocd, off);
+      return total;
+    } catch (_) { return null; }
+  }
+
+  function _buildKmz(f) {
+    var total = _buildKmzBytes(f);
+    if (!total) return false;
+    return _downloadBlob(_filename(f, 'kmz'), total, 'application/vnd.google-earth.kmz');
+  }
+  function little(u8, off, val) {
+    u8[off] = val & 0xFF; u8[off + 1] = (val >>> 8) & 0xFF; u8[off + 2] = (val >>> 16) & 0xFF; u8[off + 3] = (val >>> 24) & 0xFF;
+  }
+
+  function _buildPdf(f) {
+    if (f._opts && typeof f._opts.onPdf === 'function') { f._opts.onPdf(f.route); return; }
+    _toast(_t('panel.savedRoutes.exportPdfUnavailable', 'PDF not available here'), 'warn');
+  }
+
+  function _buildJpg(f) {
+    var m = ml();
+    if (!m || typeof m.renderPdfMapImage !== 'function') { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return false; }
+    // Snapshot the REAL route geometry when available (F1), else the waypoints.
+    var pts = _routeTrack(f.route);
+    if (pts.length < 2) { _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn'); return false; }
+    var plan = buildImageSheet(f.route, { now: f._opts && f._opts.now });
+    m.renderPdfMapImage(pts, { scale: 2 }).then(function (pngDataUrl) {
+      if (!pngDataUrl) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+      // No sheet content (nothing but a line): ship the bare map as a PNG rather
+      // than inventing a page around it.
+      if (!plan) {
+        if (_downloadMapPng(f, pngDataUrl)) _toast('📤 ' + _t('panel.savedRoutes.exported', 'Route exported'), 'success');
+        else _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn');
+        return;
+      }
+      if (typeof document === 'undefined' || !document.createElement) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+      _composeImageSheet(plan, pngDataUrl, function (canvas) {
+        if (!canvas) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+        try {
+          var jpeg = canvas.toDataURL('image/jpeg', 0.92);
+          var ok = _downloadBlob(plan.filename, _b64ToBlob(jpeg.split(',')[1], 'image/jpeg'), 'image/jpeg');
+          _toast(ok ? '📤 ' + _t('panel.savedRoutes.exported', 'Route exported')
+            : _t('panel.savedRoutes.mapPreview', 'Map preview not available'), ok ? 'success' : 'warn');
+        } catch (_) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); }
+      });
+    }).catch(function () { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); });
+    return true;
+  }
+  function _b64ToBlob(b64, mime) {
+    var bin = atob(b64), len = bin.length, bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  function _runExport(f) {
+    var ok = false;
+    switch (f.format) {
+      case 'gpx': ok = _buildGpx(f); break;
+      case 'kml': ok = _buildKml(f); break;
+      case 'kmz': ok = _buildKmz(f); break;
+      case 'pdf': _buildPdf(f); return; // PDF flow owns its feedback
+      case 'jpg': _buildJpg(f); return; // async
+      default: break;
+    }
+    if (ok) _toast('📤 ' + _t('panel.savedRoutes.exported', 'Route exported'), 'success');
+    else _toast(_t('panel.savedRoutes.noWaypoints', 'Nothing to export'), 'warn');
+  }
+
+  // ── Public entry ────────────────────────────────────────────────────
+  function start(route, opts) {
+    opts = opts || {};
+    if (!route || !Array.isArray(route.waypoints)) {
+      _toast(_t('panel.savedRoutes.routeUnavailable', 'This route is no longer available'), 'warn');
+      return null;
+    }
+    var container = opts.container || (typeof document !== 'undefined' ? document.body : null);
+    var f = {
+      route: route,
+      format: 'gpx',
+      _opts: opts,
+      _container: container,
+      render: function (c) { if (c) this._container = c; _renderOverlay(this, this._container); },
+      close: function () { _closeOverlay(this); }
+    };
+    _renderOverlay(f, container);
+    return f;
+  }
+
+  // Pure document builders (no download side effects) — the format actions use
+  // them AND they are exposed so an export → import round trip can be asserted
+  // directly (same posture as mapLeaflet's exported internals).
+  function buildGpxDocument(route) {
+    var m = ml();
+    if (!m || typeof m.buildGpx !== 'function') return null;
+    return m.buildGpx({
+      name: (route && route.name) || 'Route',
+      waypoints: (route && route.waypoints) || [],
+      track: _trackWithNames(_routeTrack(route), route && route.waypoints)
+    });
+  }
+  function buildKmlDocument(route) { return _buildKmlString({ route: route }); }
+
+  var RouteExporter = {
+    start: start,
+    buildGpxDocument: buildGpxDocument,
+    buildKmlDocument: buildKmlDocument,
+    buildKmzBytes: function (route) { return _buildKmzBytes({ route: route }); },
+    // Route-details sheet (turn-by-turn document). `buildRouteSheet` is the
+    // pure definition and `exportRouteSheet` the download — exported together
+    // so any surface can produce the document (or its text) without holding a
+    // copy of the format. Both take the canonical route object:
+    //   { name, activity, transportMode, distance, duration, ascent, descent,
+    //     waypoints: [{ lat, lon, name, pointType, … }], routeFeature }
+    buildRouteSheet: buildRouteSheet,
+    exportRouteSheet: exportRouteSheet,
+    // Image sheet: the picture the JPG format writes (plan = pure content,
+    // painter = the drawing pass, exposed so the sheet's content is testable
+    // without a real canvas — same posture as mapLeaflet's exported internals).
+    buildImageSheet: buildImageSheet,
+    _paintImageSheet: _paintImageSheet,
+    _routeTrack: _routeTrack
+  };
+
+  if (typeof window !== 'undefined') window.RouteExporter = RouteExporter;
+  if (typeof module !== 'undefined' && module.exports) module.exports = RouteExporter;
+})();</script>
+<script>
+  var route = {"name":"Green Valley Loop","activity":"hiking","transportMode":"walk","distance":12.4,"duration":15600,"ascent":520,"descent":480,"waypoints":[{"lat":40,"lon":-3,"name":"Trailhead","type":"origin"},{"lat":40.05,"lon":-3.06,"name":"Camp Spring","type":"waypt"},{"lat":40.2,"lon":-3.2,"name":"Valley End","type":"dest"}]};
+  route.routeFeature = {
+    geometry: { coordinates: [[-3,40,300],[-3.05,40.05,520],[-3.1,40.12,380],[-3.2,40.2,410]] },
+    properties: { segments: [{ steps: [{"instruction":"Step 1 along the ridge","distance":400,"type":6},{"instruction":"Step 2 along the ridge","distance":400,"type":6},{"instruction":"Step 3 along the ridge","distance":400,"type":6},{"instruction":"Step 4 along the ridge","distance":400,"type":6},{"instruction":"Step 5 along the ridge","distance":400,"type":6},{"instruction":"Step 6 along the ridge","distance":400,"type":6},{"instruction":"Step 7 along the ridge","distance":400,"type":6},{"instruction":"Step 8 along the ridge","distance":400,"type":6},{"instruction":"Step 9 along the ridge","distance":400,"type":6},{"instruction":"Step 10 along the ridge","distance":400,"type":6},{"instruction":"Step 11 along the ridge","distance":400,"type":6},{"instruction":"Step 12 along the ridge","distance":400,"type":6},{"instruction":"Step 13 along the ridge","distance":400,"type":6},{"instruction":"Step 14 along the ridge","distance":400,"type":6},{"instruction":"Step 15 along the ridge","distance":400,"type":6},{"instruction":"Step 16 along the ridge","distance":400,"type":6},{"instruction":"Step 17 along the ridge","distance":400,"type":6},{"instruction":"Step 18 along the ridge","distance":400,"type":6},{"instruction":"Step 19 along the ridge","distance":400,"type":6},{"instruction":"Step 20 along the ridge","distance":400,"type":6},{"instruction":"Step 21 along the ridge","distance":400,"type":6},{"instruction":"Step 22 along the ridge","distance":400,"type":6},{"instruction":"Step 23 along the ridge","distance":400,"type":6},{"instruction":"Step 24 along the ridge","distance":400,"type":6},{"instruction":"Step 25 along the ridge","distance":400,"type":6},{"instruction":"Step 26 along the ridge","distance":400,"type":6},{"instruction":"Step 27 along the ridge","distance":400,"type":6},{"instruction":"Step 28 along the ridge","distance":400,"type":6},{"instruction":"Step 29 along the ridge","distance":400,"type":6},{"instruction":"Step 30 along the ridge","distance":400,"type":6},{"instruction":"Step 31 along the ridge","distance":400,"type":6},{"instruction":"Step 32 along the ridge","distance":400,"type":6},{"instruction":"Step 33 along the ridge","distance":400,"type":6},{"instruction":"Step 34 along the ridge","distance":400,"type":6},{"instruction":"Step 35 along the ridge","distance":400,"type":6},{"instruction":"Step 36 along the ridge","distance":400,"type":6},{"instruction":"Step 37 along the ridge","distance":400,"type":6},{"instruction":"Step 38 along the ridge","distance":400,"type":6},{"instruction":"Step 39 along the ridge","distance":400,"type":6},{"instruction":"Step 40 along the ridge","distance":400,"type":6},{"instruction":"Step 41 along the ridge","distance":400,"type":6},{"instruction":"Step 42 along the ridge","distance":400,"type":6}] }] }
+  };
+  var flow = window.RouteExporter.start(route, { container: document.getElementById('host') });
+  var overlay = document.querySelector('.sr-export-overlay');
+  var card = document.querySelector('.sr-export-card');
+  var rows = Array.prototype.map.call(document.querySelectorAll('.sr-export-include'), function (r) {
+    var val = r.querySelector('.sr-export-include-val');
+    r.setAttribute('data-probe', '1');
+    return {
+      kind: r.getAttribute('data-include'),
+      cls: r.className,
+      label: r.querySelector('.sr-export-include-lbl').textContent,
+      value: val.textContent,
+      valueOverflow: val.scrollWidth > val.clientWidth + 1,
+      h: Math.round(r.getBoundingClientRect().height),
+      y: Math.round(r.getBoundingClientRect().top)
+    };
+  });
+  var note = document.querySelector('.sr-export-include-note');
+  var cardRect = card.getBoundingClientRect();
+  window.__dialogProbe = {
+    rows: rows,
+    card: { w: Math.round(cardRect.width), h: Math.round(cardRect.height), scrollable: card.scrollHeight > card.clientHeight + 1 },
+    cardOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    noteLines: Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight || '14')),
+    note: note.textContent,
+    rowGap: rows.length > 1 ? rows[1].y - rows[0].y : 0
+  };
+  document.getElementById('probe').textContent = JSON.stringify(window.__dialogProbe, null, 1);
+</script>
+</body></html>

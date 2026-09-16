@@ -135,7 +135,9 @@
         '</button>' +
         refreshItem +
         '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
-          '<span class="wam-item-ico">👁️</span> Hide widget' +
+          // "Hide" is the eye-off state: the icon must say WHICH way the toggle
+          // goes, not merely that eyes are involved.
+          '<span class="wam-item-ico">' + ((window.UL_ICONS || {}).svgEyeOff || '') + '</span> Hide widget' +
         '</button>' +
         settingsItem +
       '</div>';
@@ -167,7 +169,7 @@
         '</button>' +
         refreshItem +
         '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
-          '<span class="wam-item-ico">👁️</span> Ocultar widget' +
+          '<span class="wam-item-ico">' + ((window.UL_ICONS || {}).svgEyeOff || '') + '</span> Ocultar widget' +
         '</button>' +
         settingsItem +
       '</div>';
@@ -338,13 +340,13 @@
         var locale = detectLocale();
         if (locale === 'es') {
           window.globalShowToast(
-            '\ud83d\udc41\u200d Widget ocultado',
+            '\ud83d\udc41\uFE0F\u200d Widget ocultado',
             'Puedes mostrarlo desde el panel Widgets en la barra lateral \u2192',
             { variant: 'success', duration: 4000 }
           );
         } else {
           window.globalShowToast(
-            '\ud83d\udc41\u200d Widget hidden',
+            '\ud83d\udc41\uFE0F\u200d Widget hidden',
             'Show it again from the sidebar \u2192 Widgets panel',
             { variant: 'success', duration: 4000 }
           );
@@ -378,7 +380,7 @@
           confirmLabel: confirmLabel,
           cancelLabel: cancelLabel,
           onConfirm: function () { _performHide(slotEl, widgetName, slotId); },
-          iconHtml: '\ud83d\udc41\u200d',
+          iconHtml: '\ud83d\udc41\uFE0F\u200d',
           type: 'warning'
         });
         return; // dialog shows; hide runs on confirm via callback

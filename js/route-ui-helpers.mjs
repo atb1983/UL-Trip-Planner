@@ -133,6 +133,97 @@ export function descentFromCoords(coords) {
 }
 
 /**
+ * The ONE elevation-profile series for a route — the array a chart plots and
+ * the range a report prints. Two canonical sources, in a fixed order, and
+ * never a fabricated third:
+ *
+ *   1. 'geometry'  — the router's polyline (`routeFeature.geometry.coordinates`
+ *                    as [[lon, lat, elev], …]). Every vertex carries a real
+ *                    elevation, so the profile follows the line the user sees.
+ *   2. 'waypoints' — the stop elevations, and only when EVERY stop has one. A
+ *                    partly-populated set is refused: the gaps would have to be
+ *                    invented to draw a line through them.
+ *
+ * Null when neither source yields a series (a hand-drawn route with no
+ * elevations: there is nothing honest to plot).
+ *
+ * Consumers: the map panel's chart, the PDF report and the image export — so a
+ * printed profile can never disagree with the on-screen one.
+ *
+ * @param {Object} route - canonical route object (saved-route or draft shape).
+ * @returns {{source:'geometry'|'waypoints',
+ *            points:Array<{dist:number, elev:number, lat:number, lon:number}>,
+ *            distance:number, min:number, max:number,
+ *            ascent:number, descent:number}|null}
+ *          `dist` is cumulative km from the first point; ascent/descent are the
+ *          summed positive/negative deltas of the same series.
+ */
+export function routeElevationProfile(route) {
+  route = route || {};
+  var series = null;
+  var source = 'geometry';
+  var coords = route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  if (Array.isArray(coords) && coords.length >= 2 && _everyPointHasElev(coords)) {
+    series = _seriesFromCoords(coords);
+  }
+  if (!series) {
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (wps.length >= 2 && _everyPointHasElev(wps)) {
+      source = 'waypoints';
+      series = _seriesFromCoords(wps);
+    }
+  }
+  if (!series || series.length < 2) return null;
+
+  var min = Infinity, max = -Infinity, ascend = 0, descend = 0;
+  for (var i = 0; i < series.length; i++) {
+    var e = series[i].elev;
+    if (e < min) min = e;
+    if (e > max) max = e;
+    if (i > 0) {
+      var delta = e - series[i - 1].elev;
+      if (delta > 0) ascend += delta; else descend -= delta;
+    }
+  }
+  return {
+    source: source,
+    points: series,
+    distance: series[series.length - 1].dist,
+    min: Math.round(min),
+    max: Math.round(max),
+    ascent: Math.round(ascend),
+    descent: Math.round(descend)
+  };
+}
+
+/** True when every entry carries a finite numeric elevation as `elev` or as a
+ *  `[lon, lat, elev]` third element (the two shapes this module reads). */
+function _everyPointHasElev(pts) {
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    var e = Array.isArray(p) ? p[2] : (p ? p.elev : undefined);
+    if (typeof e !== 'number' || !isFinite(e)) return false;
+  }
+  return true;
+}
+
+/** Cumulative-km + elevation series from either point shape, no fabrication. */
+function _seriesFromCoords(pts) {
+  var out = [], dist = 0;
+  for (var i = 0; i < pts.length; i++) {
+    var isArr = Array.isArray(pts[i]);
+    var lon = isArr ? pts[i][0] : pts[i].lon;
+    var lat = isArr ? pts[i][1] : pts[i].lat;
+    var elev = isArr ? pts[i][2] : pts[i].elev;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return null;
+    if (i > 0) dist += haversineKm(out[i - 1].lat, out[i - 1].lon, lat, lon);
+    out.push({ dist: dist, elev: elev, lat: lat, lon: lon });
+  }
+  return out;
+}
+
+/**
  * Shared route-stats aggregator (user request: ONE source for the AT route
  * card + the designer map card so they can never diverge). Accepts a route
  * object in either of the two canonical shapes:
@@ -955,6 +1046,7 @@ if (typeof window !== 'undefined') {
     fmtRouteElev: fmtRouteElev,
     ascentFromCoords: ascentFromCoords,
     descentFromCoords: descentFromCoords,
+    routeElevationProfile: routeElevationProfile,
     computeRouteStats: computeRouteStats,
     ROUTE_STATS_SOURCES: ROUTE_STATS_SOURCES,
     hasRouteLineGeometry: hasRouteLineGeometry,

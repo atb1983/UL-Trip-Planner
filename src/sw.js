@@ -98,9 +98,59 @@ self.addEventListener('notificationclick', (event) => {
   })());
 });
 
+// ── Cache primitives ───────────────────────────────────────────────────
+// Every strategy below is TOTAL: it always settles respondWith with a real
+// Response. A rejected respondWith is what the browser reports as
+// "A ServiceWorker intercepted the request and encountered an unexpected
+// error" (blink: ServiceWorkerResponseError::kPromiseRejected) and the request
+// fails outright — so a cache-layer failure (quota exhaustion from the offline
+// warm, private mode, a renamed cache) has to degrade to the network, never to
+// a dead request.
+
+/** Open a cache, or null when the Cache API is unusable in this context. */
+async function openCache(cacheName) {
+  try {
+    if (typeof caches === 'undefined' || !caches.open) return null;
+    return await caches.open(cacheName);
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Read a cached entry, or null. `cache.match` rejects on request shapes the
+ *  Cache API refuses; that must not take the request down with it. */
+async function matchQuietly(cache, request) {
+  if (!cache) return null;
+  try {
+    return await cache.match(request);
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Store a response without ever letting the write reject into the fetch
+ *  event: a full tile cache (QuotaExceededError) is routine during an offline
+ *  warm and must not surface as a failed map tile. */
+function putQuietly(cache, request, response) {
+  if (!cache || !response) return;
+  try {
+    const write = cache.put(request, response);
+    if (write && typeof write.catch === 'function') write.catch(() => {});
+  } catch (err) { /* unsupported request/response shape — skip the write */ }
+}
+
+/** A status line copied onto a rebuilt response must be one the Response
+ *  constructor accepts (ASCII, no CR/LF). A misbehaving tile host must not be
+ *  able to make the rebuild THROW — that would fall into the opaque fallback
+ *  below and hand the caller a response it cannot use, i.e. the same bug. */
+function safeStatusText(value) {
+  const text = typeof value === 'string' ? value : '';
+  return /^[\x20-\x7e]*$/.test(text) ? text : '';
+}
+
 async function cacheFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const hit = await cache.match(request);
+  const cache = await openCache(cacheName);
+  const hit = await matchQuietly(cache, request);
   if (hit) return hit;
   try {
     // Verify a tile is a REAL image before caching it. Tile hosts send
@@ -114,10 +164,32 @@ async function cacheFirst(request, cacheName) {
     // only.
     const corsReq = new Request(request.url, { mode: 'cors' });
     const res = await fetch(corsReq);
-    if (res.ok && isImageContentType(res.headers.get('content-type'))) {
-      cache.put(request, res.clone());
+    if (!res.ok || !isImageContentType(res.headers.get('content-type'))) {
+      // A non-image answer is an error page (over-zoom, rate limit, a dead
+      // mirror). Handing that BODY back to an <img> is the second half of the
+      // ORB trap: the caller is a no-cors image request, so a readable HTML
+      // body is blocked and the console reports it as a service-worker
+      // failure. Answer with a STATUS and no body instead — the <img> fails
+      // cleanly, the console names the status, nothing is cached. An upstream
+      // error status (429, 5xx) is passed through as-is; a 200 that is not an
+      // image is reported as 502 Bad Gateway, because that is what it is.
+      return new Response(null, {
+        status: (!res.ok && res.status) ? res.status : 502,
+        statusText: safeStatusText(res.statusText),
+      });
     }
-    return res;
+    // Rebuild the tile as a `new Response()` (type 'default'), which is a valid
+    // answer for EVERY request mode: every Leaflet tile request is a no-cors
+    // <img>, and a `cors` response may not answer a no-cors request. The
+    // rebuilt body is also what gets stored, so a cached tile is always a
+    // verified image rather than an opaque blob.
+    const fresh = new Response(await res.arrayBuffer(), {
+      status: res.status,
+      statusText: safeStatusText(res.statusText),
+      headers: { 'Content-Type': res.headers.get('content-type') },
+    });
+    putQuietly(cache, request, fresh.clone());
+    return fresh;
   } catch (err) {
     // CORS fetch failed (host without CORS headers, or offline). Fall back
     // to a plain no-cors fetch so the tile still displays, but do NOT cache
@@ -132,11 +204,11 @@ async function cacheFirst(request, cacheName) {
 }
 
 async function staleWhileRevalidate(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const hit = await cache.match(request);
+  const cache = await openCache(cacheName);
+  const hit = await matchQuietly(cache, request);
   try {
     const res = await fetch(request);
-    if (res && res.ok) cache.put(request, res.clone());
+    if (res && res.ok) putQuietly(cache, request, res.clone());
     return res;
   } catch (err) {
     if (hit) return hit;
@@ -145,13 +217,13 @@ async function staleWhileRevalidate(request, cacheName) {
 }
 
 async function networkFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
+  const cache = await openCache(cacheName);
   try {
     const res = await fetch(request);
-    if (res && res.ok) cache.put(request, res.clone());
+    if (res && res.ok) putQuietly(cache, request, res.clone());
     return res;
   } catch (err) {
-    const hit = await cache.match(request);
+    const hit = await matchQuietly(cache, request);
     if (hit) return hit;
     // Last resort: a minimal offline page so the reload isn't a dead end.
     return new Response(
@@ -166,16 +238,30 @@ async function networkFirst(request, cacheName) {
   }
 }
 
+/**
+ * Never let a fetch event end without a response. Each strategy above is
+ * already total, so this is the second layer: if anything unforeseen rejects
+ * (a future edit, a browser that refuses a cache call), the request still
+ * completes — through the network when possible, otherwise as an explicit 504
+ * instead of the browser's opaque "ServiceWorker ... unexpected error".
+ */
+function settleWithResponse(strategy, req) {
+  return Promise.resolve(strategy).catch(() =>
+    Promise.resolve()
+      .then(() => fetch(req))
+      .catch(() => new Response('', { status: 504, statusText: 'Offline' })));
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return; // never touch POST/DELETE (API/auth)
   const strategy = strategyFor(req.mode, req.url, req.destination);
   if (strategy === 'network-only') return;
   if (strategy === 'tiles') {
-    event.respondWith(cacheFirst(req, TILE_CACHE));
+    event.respondWith(settleWithResponse(cacheFirst(req, TILE_CACHE), req));
   } else if (strategy === 'static') {
-    event.respondWith(staleWhileRevalidate(req, STATIC_CACHE));
+    event.respondWith(settleWithResponse(staleWhileRevalidate(req, STATIC_CACHE), req));
   } else {
-    event.respondWith(networkFirst(req, SHELL_CACHE));
+    event.respondWith(settleWithResponse(networkFirst(req, SHELL_CACHE), req));
   }
 });

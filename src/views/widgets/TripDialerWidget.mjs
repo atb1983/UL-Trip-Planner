@@ -3354,7 +3354,7 @@ function mountTripDialerWidget(slotEl, props) {
     // "Conditions —" cell).
     var weatherMetricHtml = '';
     if (isPluginEnabled('weather')) {
-      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
+      weatherMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '" aria-label="' + _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast') + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleWeather', 'Conditions') + '</span><strong class="tp-cell-val" data-bind="tp-weather">' + weatherTxt + '</strong></button>';
     }
     // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
     // weather service's peak wind (— when absent, never fabricated);
@@ -3382,7 +3382,7 @@ function mountTripDialerWidget(slotEl, props) {
       })();
       var windTxt = windVal == null ? '—' : windVal + ' km/h';
       var windState = windVal == null ? '' : (windVal >= 30 ? 'is-warn' : 'is-succ');
-      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>';
+      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>';
     } else {
       var distTxt = formatTripDistance(draft && draft.distance);
       windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">📏</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDistance', 'Distance') + '</span><strong class="tp-cell-val">' + (distTxt || '—') + '</strong></div>';
@@ -3472,7 +3472,7 @@ function mountTripDialerWidget(slotEl, props) {
       + '<div class="tp-stats">'
       + '<span>🚶 <strong data-bind="tp-dist">' + stats.dist + '</strong></span>'
       + '<span>⏱️ <strong data-bind="tp-time">' + stats.time + '</strong></span>'
-      + '<span>⛰️ <strong data-bind="tp-gain">' + stats.gain + '</strong></span>'
+      + '<span>' + ((window.UL_ICONS || {}).svgMountain || '') + ' <strong data-bind="tp-gain">' + stats.gain + '</strong></span>'
       + '</div>'
       + '<div class="tp-metrics">'
       + '<div class="tp-metric-item"><span aria-hidden="true">🏆</span> <strong data-bind="tp-wpts">—</strong></div>'

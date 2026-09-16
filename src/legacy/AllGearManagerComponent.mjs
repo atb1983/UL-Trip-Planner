@@ -742,7 +742,7 @@ export var Component_AllGearManager = {
               </div>
               <div style="display: flex; gap: 4px;">
                 <button type="button" class="btn-icon" data-agm-action="edit-gear" data-agm-id="${escapeHtmlAttr(item.id)}" title="Edit Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; cursor: pointer; color: #ccc;">✏️</button>
-                <button type="button" class="btn-icon danger" data-agm-action="delete-gear" data-agm-id="${escapeHtmlAttr(item.id)}" title="Delete Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.25); border-radius: 6px; cursor: pointer; color: #ff7675;">🗑️</button>
+                <button type="button" class="btn-icon danger" data-agm-action="delete-gear" data-agm-id="${escapeHtmlAttr(item.id)}" title="Delete Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.25); border-radius: 6px; cursor: pointer; color: #ff7675;">${(window.UL_ICONS || {}).svgTrash || ''}</button>
               </div>
             </div>
 
@@ -968,7 +968,7 @@ export var Component_AllGearManager = {
               </div>
               <div class="gc-dialog-body" style="padding: 20px; flex: 1; overflow-y: auto;">
                 <div style="display:flex; gap:16px; align-items:center; margin-bottom:20px;">
-                  <div id="gcd-img" style="width:72px; height:72px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid var(--border-soft); display:flex; align-items:center; justify-content:center; font-size:32px;">🏕️</div>
+                  <div id="gcd-img" style="width:72px; height:72px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid var(--border-soft); display:flex; align-items:center; justify-content:center; font-size:32px;">${(window.UL_ICONS || {}).svgCamp || ''}</div>
                   <div>
                     <div id="gcd-brand" style="font-size:11px; text-transform:uppercase; color:var(--text-mute); font-weight:700;">Zpacks</div>
                     <div id="gcd-name" style="font-family:'Sora'; font-weight:850; font-size:18px; color:#fff;">Plex Solo</div>

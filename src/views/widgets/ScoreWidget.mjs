@@ -495,7 +495,7 @@
               else if (typeof window !== 'undefined' && typeof window.atColdPenalty === 'function') tempPen = window.atColdPenalty(feel, _swInten);
               else tempPen = feel <= 0 ? 12 : 8;
               if (tempPen > 0) {
-                deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10) });
+                deductions.push({ icon: '🌡️', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10) });
                 totalDed += tempPen;
               }
             }

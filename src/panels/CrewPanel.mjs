@@ -590,7 +590,7 @@
         return (canLeft ? '<div class="cv2-reorder-left"><button class="cv2-arrow" data-action="left" data-idx="' + idx + '" title="' + _t('panel.crew.moveLeft', 'Move left') + '">←</button></div>' : '')
           + (canRight ? '<div class="cv2-reorder"><button class="cv2-arrow" data-action="right" data-idx="' + idx + '" title="' + _t('panel.crew.moveRight', 'Move right') + '">→</button></div>' : '');
       })() +
-      (isSelf ? '' : '<button class="cv2-delete-btn" data-action="delete" data-idx="' + idx + '" title="' + _t('panel.crew.delete', 'Remove') + '">🗑</button>') +
+      (isSelf ? '' : '<button class="cv2-delete-btn" data-action="delete" data-idx="' + idx + '" title="' + _t('panel.crew.delete', 'Remove') + '">' + ((window.UL_ICONS || {}).svgTrash || '') + '</button>') +
       '</div>';
   }
 
@@ -1049,7 +1049,7 @@
       '<div class="cv2-detail-footer">' +
         '<button class="cv2-form-btn cv2-form-btn--primary cv2-plan-trip-btn" data-action="plan-trip" type="button">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
         '<button class="cv2-form-btn cv2-form-btn--primary" id="detail-edit-btn" type="button">✏️ ' + _t('panel.common.edit', 'Edit') + '</button>' +
-        (!isSelf ? '<button class="cv2-form-btn cv2-form-btn--danger" id="detail-delete-btn" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
+        (!isSelf ? '<button class="cv2-form-btn cv2-form-btn--danger" id="detail-delete-btn" type="button">🗑️ ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
       '</div>' +
 
       '</div>';  // end root
@@ -1074,7 +1074,7 @@
           var memberName = member.name || _t('panel.crew.thisMember', 'this member');
           var crewConfirmMsg = _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', memberName) + ' ' + _t('panel.crew.confirmRemoveMsgDetail', 'Their stats and gear assignments will be lost.');
           var crewConfirmTitle = _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + memberName + '?';
-          var crewConfirmLabel = '🗑 ' + _t('panel.crew.confirmRemove', 'Remove');
+          var crewConfirmLabel = '🗑️ ' + _t('panel.crew.confirmRemove', 'Remove');
           var crewCancelLabel = _t('panel.crew.confirmCancel', 'Keep');
           function _crewDeleteConfirm() {
             var idx = _allMembers.indexOf(member);
@@ -1930,7 +1930,7 @@
           var delName = delMember ? (delMember.name || _t('panel.crew.thisMember', 'this member')) : _t('panel.crew.thisMember', 'this member');
           var delTitle = _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + delName + '?';
           var delMsg = _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', delName);
-          var delLabel = '🗑 ' + _t('panel.crew.confirmRemove', 'Remove');
+          var delLabel = '🗑️ ' + _t('panel.crew.confirmRemove', 'Remove');
           var delCancel = _t('panel.crew.confirmCancel', 'Keep');
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
             window.globalShowDeleteConfirmModal({

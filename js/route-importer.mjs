@@ -272,7 +272,7 @@
       var activityHtml = (opts && opts.showActivity) ? _activityPickerHtml(f) : '';
       return '<div class="sr-import-overlay" data-sr-import-stage="preview" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.savedRoutes.importPreviewTitle', 'Review import')) + '">' +
         '<div class="sr-import-card">' +
-        '<div class="sr-import-card-ico" aria-hidden="true">🗺️</div>' +
+        '<div class="sr-import-card-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>' +
         '<div class="sr-import-card-title">' + _esc(_t('panel.savedRoutes.importPreviewTitle', 'Review import')) + '</div>' +
         '<div class="sr-import-card-sub">' + _esc(_t('panel.savedRoutes.importPreviewSub', 'This is what will be imported:')) + '</div>' +
         '<div class="sr-import-stats">' +

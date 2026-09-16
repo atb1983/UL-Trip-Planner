@@ -62,7 +62,7 @@
     '<style>' + FULL_CSS + '</style>' +
     '<div class="at-insp-panel" data-panel-name="elevation" id="at-insp-elevation" role="region" aria-labelledby="at-insp-elevation-title">' +
       '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon" aria-hidden="true">⛰️</span>' +
+        '<span class="at-insp-panel-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>' +
         '<span class="at-insp-panel-title" id="at-insp-elevation-title">Elevation</span>' +
         '<span class="at-insp-panel-badge" data-bind="at-insp-elevation-badge">Profile</span>' +
       '</div>' +

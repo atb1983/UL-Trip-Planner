@@ -1,0 +1,3265 @@
+<!doctype html><html><head><meta charset="utf-8"><title>POI filter chips</title><style>body{margin:0;padding:10px;background:#111827}iframe{border:1px dashed #374151;vertical-align:top;margin:0 10px 10px 0}</style></head><body><iframe id="f320" width="320" height="180" srcdoc="<!doctype html><html><head><meta charset=&quot;utf-8&quot;><style>
+html,body{margin:0}
+body{padding:8px;background:#0f172a;color:#e2e8f0;font-family:Inter,-apple-system,sans-serif}
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+@media (max-width: 560px) {
+  .rail-sheet-head .mp-header-sub { display: none; }
+}
+/* Reset margins on ALL direct children */
+.mp-header-toolbar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements specifically */
+.mp-header-toolbar button { margin: 0; }
+
+/* ── Pill buttons (tile selector, overlays) ─────────────────────── */
+.mp-pill {
+  height: 34px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.03);
+  color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 10px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  margin: 0; transform: translateY(0);
+}
+.mp-pill:hover { border-color: rgba(255,255,255,0.25); color: var(--text-primary, #f8fafc); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+.mp-pill:active { transform: translateY(0) scale(0.97); transition: all 0.08s ease; }
+.mp-pill.active {
+  border-color: rgba(6,182,212,0.45);
+  background: rgba(6,182,212,0.10);
+  color: var(--accent, #06b6d4);
+  box-shadow: 0 0 12px rgba(6,182,212,0.12);
+}
+
+/* ── Popovers (tile, overlays, more) ────────────────────────────── */
+.mp-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; width: 180px;
+  background: rgba(15,23,42,0.95); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--radius-sm, 8px); padding: 6px; z-index: 9999;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  backdrop-filter: blur(16px);
+  animation: mpPopoverIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes mpPopoverIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mp-popover.right { left: auto; right: 0; }
+.mp-popover-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8); position: relative;
+}
+.mp-popover-item:hover {
+  background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc);
+  transform: translateX(2px);
+}
+.mp-popover-item:active { transform: translateX(0) scale(0.97); transition: all 0.06s ease; }
+/* Offline-map cost on the More → Download map item (the shared
+   OfflineMapAction controller paints [data-cache-hint]): the popover is a
+   fixed 180px, so the price takes its own sub-line instead of stretching or
+   wrapping the item's label. */
+#mp-more-dlmap { flex-wrap: wrap; }
+#mp-more-dlmap [data-cache-hint] {
+  flex-basis: 100%;
+  margin-top: -3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+#mp-more-dlmap [data-cache-hint][hidden] { display: none; }
+.mp-popover-item.active {
+  background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
+}
+
+/* ── More (⋮) button ────────────────────────────────────────────── */
+/* Right padding so the header's last pill isn't flush against the sheet
+   edge when the map runs in the inspector rail. */
+.mp-more-wrap { padding-right: 12px; }
+.mp-more-btn {
+  width: 34px; height: 34px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  font-size: 18px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; line-height: 1;
+  padding: 0;
+  margin: 0; transform: rotate(0deg);
+  /* Match the .mp-pill header buttons (34px height/radius) so the ⋮ sits
+     level with the tile/overlays pills. The wrapper still carries the 12px
+     right padding for sheet-edge breathing room. */
+  flex-shrink: 0;
+}
+.mp-more-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); transform: rotate(90deg); }
+.mp-more-btn:active { transform: rotate(90deg) scale(0.9); transition: all 0.06s ease; }
+/* Divider inside the ⋯ menu, between the route-owning actions and the &quot;open
+   elsewhere&quot; links (map sidebar v2 mockup). */
+.mp-popover-separator {
+  height: 1px; margin: 4px 6px;
+  background: rgba(255,255,255,0.08);
+}
+
+/* ── Body (map + details | sidebar) ───────────────────────────── */
+/* The layout is deliberately explicit: the map and its details share the
+   left grid column, while #mp-sidebar owns the right grid column. Using grid
+   here avoids flex wrapping or child-height differences ever placing the
+   sidebar below the map or between the map and its details. */
+.mp-body {
+  flex: 1; min-height: 0; position: relative;
+  display: grid; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 24%, 320px);
+  grid-template-rows: minmax(0, 1fr);
+}
+/* Left column: #map-inline-container on top, #mp-details underneath. */
+.mp-map-col {
+  grid-column: 1; grid-row: 1;
+  min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+}
+.mp-map {
+  flex: 1 1 auto; min-height: 0;
+  min-width: 0; background: #0b0c10; position: relative; overflow: hidden;
+  /* Contain Leaflet: the map's panes carry z-index up to ~1000, and without
+     a stacking context they escape and paint OVER the header popovers
+     (z-index 9999, but capped inside the header's own z-index:10 context).
+     z-index:0 keeps every Leaflet layer inside the map, so the tile /
+     overlay / transport / more popovers layer above it. */
+  z-index: 0;
+}
+.mp-map-lifecycle,
+.mp-map-connectivity {
+  position: absolute; left: 12px; right: 12px; top: 12px; z-index: 700;
+  padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+  color: var(--text-secondary, #cbd5e1); font-size: 11px; font-weight: 700;
+  pointer-events: none; text-align: center;
+}
+.mp-map-lifecycle[data-state=&quot;error&quot;] { color: var(--critical, #ef4444); }
+.mp-map-connectivity { top: auto; bottom: 12px; color: var(--warning, #f59e0b); }
+.mp-map-lifecycle[hidden], .mp-map-connectivity[hidden] { display: none; }
+
+/* ── Sidebar ────────────────────────────────────────────────────── */
+.mp-sidebar {
+  /* Always the right-hand grid column, alongside BOTH the map and details. */
+  grid-column: 2; grid-row: 1;
+  width: auto; min-width: 0; max-width: none;
+  align-self: stretch;
+  background: rgba(9,10,15,0.75);
+  border-left: 1px solid rgba(255,255,255,0.08);
+  padding: 10px; display: flex; flex-direction: column; gap: 20px;
+  backdrop-filter: blur(16px);
+  position: relative;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  /* A bit more color (user request): violet wash from the top corner so the
+     sidebar reads as a distinct surface, not a flat dark strip. */
+  background-image:
+    radial-gradient(520px 380px at -14% -10%, color-mix(in srgb, var(--violet, #a78bfa) 10%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01));
+}
+/* Reset margins on ALL direct children */
+.mp-sidebar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements — user-agent defaults */
+.mp-sidebar button { margin: 0; }
+/* Sub-content wrapper — the sidebar is always expanded now (no toggle grip). */
+.mp-sidebar-content {
+  background: rgba(255,255,255,0.03);
+  /* 22px gap between inner components (user request): search, waypoints,
+     actions, route-dependent sections get clear breathing room. */
+  display: flex; flex-direction: column; gap: 22px;
+  flex: 1; min-height: 0; overflow-y: auto;
+  border-radius: var(--radius-sm, 8px);
+}
+/* Create-trip actions pinned to the sidebar BOTTOM (user request): the auto
+   top margin absorbs any leftover vertical space in this column flex, so the
+   pin hugs the bottom edge even when the scrollable content above is short.
+   A hairline top border separates it from the scrollable content like a
+   fixed footer. */
+.mp-actions-pin {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  /* Vertical divider (user request): a left hairline marks the pinned
+     actions strip off from the sidebar content edge, matching the top
+     hairline so it reads as one outline. */
+  border-left: 2px solid rgba(255,255,255,0.10);
+  display: flex; flex-direction: column; gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Sidebar footer (conditional actions) ─────────────────────────── */
+.mp-sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; gap: 8px;
+  flex-shrink: 0;
+}
+/* The page sets `hidden` on the footer to hand it the whole column, and a
+   `display: flex` declaration beats the UA [hidden] rule — so hiding here is
+   explicit. Without this the footer kept painting below the page and squeezed
+   it to the steps' content height (measured in Chromium: 614px of an 833px
+   column, with the Calculate CTA still on screen). */
+.mp-sidebar-footer[hidden] { display: none; }
+/* Full-width footer CTAs at the 44px touch target. This is the footer's own
+   layout decision; the canonical .ul-cta system owns the look. */
+.mp-sidebar-footer .mp-cta-primary,
+.mp-sidebar-footer .mp-btn-primary {
+  width: 100%; min-height: 44px;
+}
+.mp-sidebar-footer .mp-actions-pin {
+  border-top: none;
+  border-left: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+/* ── Sidebar tabs (route stops ⇄ points of interest) ────────────── */
+/* The sidebar's two lists are PEERS, so they are tabs, not a stack: each tab
+   carries its list's icon, label and count badge, and the panel below swaps
+   which list is on screen. The per-list collapse headers (.mp-section /
+   .mp-section-head / .mp-chevron / .mp-section-body) were retired with them —
+   a tab already shows and hides its list, so a second collapsible header row
+   for the same list was duplicate chrome in the sidebar's ~299px content
+   width, and the count chip it held now sits in the tab where it also tells
+   the user the OTHER list has something in it. */
+.mp-tabs {
+  /* Two tabs share one row while there is room for both (~2×120px + gap);
+     below that each tab wraps to its own full-width row instead of being
+     squeezed until its label is unreadable. Measured in Chromium at
+     1400/1000/700/560/420/320px: the strip never overflows its column and a
+     tab is never narrower than its own icon + count. */
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px);
+}
+.mp-tab {
+  flex: 1 1 120px; min-width: 0;
+  /* 36px box + the strip's 4px padding = the 44px touch target (AGENTS §5.2);
+     the ≤560px block below raises it to a full-height 44px box. */
+  min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  margin: 0; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--text-secondary, #94a3b8);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.mp-tab:hover { background: rgba(255,255,255,0.05); color: var(--text-primary, #f8fafc); }
+.mp-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-tab.active {
+  background: rgba(6,182,212,0.10);
+  border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+/* The label is the last thing to give way — and only for an unexpectedly long
+   translation; the wrap above is what normally keeps it whole. */
+.mp-tab-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mp-tab-count {
+  flex-shrink: 0;
+  font: 700 9px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 999px; padding: 2px 6px;
+  color: var(--text-secondary, #94a3b8);
+}
+.mp-tab-count.is-routing { color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); background: rgba(6,182,212,0.10); }
+.mp-tab-count.is-poi { color: var(--violet, #a78bfa); border-color: rgba(167,139,250,0.25); background: rgba(167,139,250,0.08); }
+
+/* ── Tab panels (one list each) ─────────────────────────────────── */
+.mp-tabpanel {
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0; min-height: 0;
+  /* The sidebar column (.mp-sidebar-content) is the scroll container, so a
+     panel must keep its NATURAL height and let the COLUMN scroll. Without
+     this the panel is compressed to the leftover space and every child is
+     squeezed with it — measured in Chromium: the POI empty state collapsed to
+     7px and the stop rows were clipped instead of scrolling. */
+  flex-shrink: 0;
+}
+/* `[hidden]` needs the explicit rule: without it the flex display above wins
+   the cascade and the unselected list keeps painting (the same class of bug
+   the pick-confirm button hit). */
+.mp-tabpanel[hidden] { display: none; }
+/* &quot;drag to reorder&quot; — a hint row under the stops list, shown only when an
+   intermediate stop can actually move (a 2-stop route has nothing between its
+   terminals). */
+.mp-list-hint {
+  font-size: 8px; font-weight: 600; color: var(--text-tertiary, #64748b);
+  opacity: 0.7; text-align: center;
+}
+.mp-list-hint[hidden] { display: none; }
+/* POIs tab: the map-markers toggle gets a labelled row — the chip is about the
+   MAP (it drops the pins, not just the rows), which the removed section header
+   used to say by sitting next to the list's title. */
+.mp-toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.mp-toggle-row-label {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-tertiary, #64748b);
+}
+
+/* ── Route stops — roadmap visual ────────────────────────────────── */
+.mp-route-stops {
+  display: flex; flex-direction: column;
+  position: relative; padding-left: 22px;
+}
+.mp-route-stops::before {
+  content: '';
+  position: absolute; left: 15px; top: 8px; bottom: 8px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--success, #10b981) 0%, var(--accent, #06b6d4) 50%, #e67e22 100%);
+  border-radius: 2px; opacity: 0.5;
+}
+.mp-stop {
+  display: flex; align-items: stretch; gap: 0;
+  /* Wrap rather than crush. The row has an unhideable name column, a role chip
+     and up to three 28-44px action buttons; in a narrow sidebar (the rail drops
+     to ~240px at a 1000px viewport, ~159px at 420px) they cannot share one line,
+     and the old `overflow: hidden` silently clipped the buttons away. With wrap,
+     flex first shrinks the body to its floor and only then moves the actions to
+     their own line — width-driven, so no breakpoint guesswork. */
+  flex-wrap: wrap;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer; transition: all 0.15s;
+  position: relative; overflow: hidden;
+}
+.mp-stop:hover {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.14);
+  transform: translateX(1px);
+}
+.mp-stop.selected {
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 2px rgba(6,182,212,0.15);
+}
+.mp-stop-bar {
+  width: 4px; flex-shrink: 0;
+}
+.mp-stop.is-origin .mp-stop-bar { background: var(--success, #10b981); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
+.mp-stop.is-dest .mp-stop-bar { background: #e67e22; box-shadow: 0 0 8px rgba(230,126,34,0.35); }
+.mp-stop.is-mid .mp-stop-bar { background: var(--accent, #06b6d4); }
+/* Intermediate stops' bar doubles as the drag handle: it is the visual grip the
+   row already reads, so reordering needs no extra chrome. The painted bar stays
+   4px so the row's geometry is untouched; the grip is a transparent ::before
+   beside it (a padding-based enlargement would paint the colour across the
+   padding box and fatten the bar).
+
+   The extension is RIGHT-ONLY, and that is measured, not stylistic: the bar is
+   the row's first child and `.mp-stop` clips (`overflow: hidden`, needed for its
+   rounded surface), so anything hanging left of the bar is unreachable. 12px is
+   the most that stays clear of the stop icon — reaching further would swallow
+   the icon's own tap-to-center, the row's primary action. Verified in Chromium:
+   hit area x-2 → x+13, the icon from x+14.
+
+   DOCUMENTED TOUCH-TARGET EXCEPTION (AGENTS §5.2): the grip is ~16×43px, short
+   of 44px wide, because widening it further would cover the row's tap-to-center
+   target. It ships with a complete keyboard path instead (↑ / ↓ on the focused
+   handle) and a row-height hit box. */
+.mp-stop-bar--handle {
+  padding: 0;
+  border: 0;
+  cursor: grab;
+  touch-action: none;             /* pointermove drives the drag, not the scroller */
+  position: relative;
+}
+.mp-stop-bar--handle::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px 0 0;             /* widen the grab area without moving the bar */
+}
+.mp-stop-bar--handle:active { cursor: grabbing; }
+.mp-stop-bar--handle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+/* The lifted row follows the pointer as a dimmed placeholder; the row order
+   under it IS the new order, so no separate drop indicator is needed. */
+.mp-stop--dragging {
+  opacity: 0.55;
+  transform: none;
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  background: rgba(6,182,212,0.10);
+}
+/* The name column must never be the thing that gives way. `min-width: 0` let
+   it shrink to literally 0px once the row's fixed parts (bar + icon + action
+   buttons, and previously the role chip) filled the sidebar's 299px content
+   width — the destination stop rendered with no visible name. The floor is
+   what keeps a name readable at the narrowest real rail width. */
+.mp-stop-body {
+  flex: 1; min-width: 96px;
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.mp-stop-name {
+  font-weight: 700; font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-stop-meta {
+  font-size: 9px; font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  display: flex; gap: 8px; align-items: center;
+}
+.mp-stop-leg { color: var(--text-tertiary, #64748b); opacity: 0.8; }
+.mp-stop-total { color: var(--accent, #06b6d4); opacity: 0.9; }
+/* The terminal role chip (Start / End) was REMOVED from the stop row (user
+   request). The row's own position-based bubble (⛳ / 🏁) plus the first stop's
+   &quot;Start&quot; meta already say which end is which, and dropping the chip returns
+   ~32-87px of the sidebar's ~299px content width to the name column. The map
+   markers keep their long role labels. The `.is-origin` / `.is-dest` classes
+   still style the rows themselves. */
+.mp-stop-icon {
+  width: 28px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; align-self: center;
+}
+.mp-stop.is-origin .mp-stop-icon,
+.mp-stop.is-dest .mp-stop-icon {
+  font-size: 20px;
+}
+.mp-stop.is-origin .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(16,185,129,0.5)); }
+.mp-stop.is-dest .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(230,126,34,0.5)); }
+/* `margin-left: auto` keeps the actions at the row's right edge whether they sit
+   beside the name or have wrapped onto their own line. On a phone the sidebar is
+   ~159px and three 44px touch targets (132px) do not fit a ~116px line, so the
+   group may shrink and wrap its own buttons rather than overflow and be clipped
+   (the row's `overflow: hidden` would eat them silently). On desktop there is
+   always room, so it never shrinks. */
+.mp-stop-actions {
+  display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end;
+  flex-shrink: 1; min-width: 0;
+  align-self: center; padding-right: 6px; margin-left: auto;
+}
+
+/* ── POI list ────────────────────────────────────────────────────── */
+.mp-poi-list {
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 180px; overflow-y: auto;
+}
+/* An empty POI list carries the empty-state block (icon + title + hint), which
+   is taller than the 180px cap above — the cap is there to scroll a LONG list
+   inside the panel, so it is lifted while the list has no rows. */
+.mp-poi-list.mp-list-empty { max-height: none; overflow: visible; }
+.mp-poi {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi:hover {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.08);
+}
+.mp-poi.selected {
+  border-color: var(--violet, #a78bfa);
+  background: rgba(167,139,250,0.08);
+}
+.mp-poi-icon {
+  width: 26px; height: 26px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(167,139,250,0.10);
+  border: 1px solid rgba(167,139,250,0.20);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; flex-shrink: 0;
+}
+/* The icon is the row's TYPE CONTROL (user request: tap it to change the POI's
+   category). Same 26px box as the plain icon — this class only adds what a
+   button needs ON TOP of it (UA padding, the inherited font/colour), so the box
+   is one geometry and the global reset keeps owning box-sizing. */
+.mp-poi-icon-btn {
+  padding: 0; font-family: inherit; color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+}
+.mp-poi-icon-btn:hover { background: rgba(167,139,250,0.20); border-color: rgba(167,139,250,0.45); }
+.mp-poi-icon-btn:active { transform: scale(0.92); }
+.mp-poi-icon-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-poi-icon-btn[aria-expanded=&quot;true&quot;] { background: rgba(167,139,250,0.28); border-color: var(--violet, #a78bfa); }
+.mp-poi-name {
+  flex: 1; min-width: 0;
+  font-weight: 600; font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-poi-label {
+  font-size: 8px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); opacity: 0.7;
+}
+.mp-poi-forecast {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 3px 6px; border-radius: 4px;
+  background: rgba(6,182,212,0.08);
+  border: 1px solid rgba(6,182,212,0.18);
+  color: var(--accent, #06b6d4);
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi-forecast:hover { background: rgba(6,182,212,0.18); }
+.mp-poi-actions {
+  display: flex; gap: 2px; flex-shrink: 0;
+}
+
+/* ── Add stop / Add POI buttons ──────────────────────────────────── */
+.mp-add-btn {
+  width: 100%;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed rgba(255,255,255,0.15);
+  background: transparent;
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.15s;
+  padding: 7px 0;
+}
+.mp-add-btn:hover { border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4); }
+.mp-add-btn.poi-add:hover { border-color: rgba(167,139,250,0.4); color: var(--violet, #a78bfa); }
+.mp-add-btn.active {
+  border-color: rgba(6,182,212,0.45); border-style: solid;
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+}
+/* Armed POI variant keeps its violet identity: the two list buttons live on
+   different tabs of the same strip, so the armed state has to say WHICH list
+   the map tap will fill, not just THAT something is armed. */
+.mp-add-btn.poi-add.active {
+  border-color: rgba(167,139,250,0.5); border-style: solid;
+  background: rgba(167,139,250,0.14); color: var(--violet, #a78bfa);
+}
+/* Nothing selected → nothing to add, so the button is genuinely unavailable
+   (user request: no click at all, not a click that only explains itself). It
+   must not keep the hover accent an enabled button shows, or it would still
+   read as a live control. `.active` can never combine with this state: the
+   armed button is the enabled one. */
+.mp-add-btn:disabled,
+.mp-add-btn[disabled] {
+  border-color: rgba(255,255,255,0.08); border-style: dashed;
+  background: transparent; color: rgba(100,116,139,0.65);
+  cursor: not-allowed;
+}
+.mp-add-btn:disabled:hover,
+.mp-add-btn:disabled:focus,
+.mp-add-btn[disabled]:hover,
+.mp-add-btn[disabled]:focus {
+  border-color: rgba(255,255,255,0.08); color: rgba(100,116,139,0.65);
+}
+
+/* ── POI visibility toggle ───────────────────────────────────────── */
+.mp-toggle-pois {
+  height: 28px; padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8);
+  font: 700 8px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s;
+  flex-shrink: 0;
+}
+.mp-toggle-pois:hover { background: rgba(255,255,255,0.08); }
+.mp-toggle-pois.on {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+
+/* ── Marker-type filter chips (Per-type map filter) ───────────────── */
+/* One chip per type the user actually has pins of, plus an All reset. The row
+   is built fresh by _renderPoiTypeFilters, so it only holds layout + the two
+   chip states (armed = the type is drawn, off = its pins are hidden). */
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+.mp-icon-btn { flex-shrink: 0; }
+/* The glyph is an inline SVG (MapPanel.mjs's ICO_* constants), not a font
+   character: an emoji icon depends on the platform's emoji font and renders as
+   a placeholder box where a codepoint is missing (user report on the delete
+   button). `currentColor` in those paths means the primitive's colour drives
+   the icon — including the destructive hover. */
+.mp-icon-btn svg { display: block; width: 14px; height: 14px; }
+.mp-weather-btn svg { width: 15px; height: 15px; }
+
+/* ── Route head (editable title + activity picker) above search ── */
+.mp-route-head {
+  display: flex; align-items: center; gap: 8px;
+}
+.mp-route-head .mp-field-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); flex-shrink: 0; white-space: nowrap;
+  user-select: none;
+  /* Neutralize the legacy unscoped `label { margin-top: 20px; display: block }`
+     from _forms.css which otherwise pushes the label down off-center in its
+     flex row (same class of bug as the activity pill's button margin). */
+  margin: 0; display: inline-block; line-height: 1; vertical-align: middle;
+  align-self: center;
+}
+.mp-route-title-input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  font-size: 13px; font-weight: 700; color: var(--text-primary, #f8fafc);
+  font-family: inherit; margin: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mp-route-title-input:focus {
+  outline: none; border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-route-title-input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+.mp-activity-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); cursor: pointer;
+  font-size: 11px; font-weight: 700; font-family: inherit;
+  flex-shrink: 0; transition: all 0.15s;
+  /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
+     from _forms.css which otherwise pushes the activity pill low in its flex
+     row (the old `.mp-sidebar .mp-activity-pill` reset no longer applies now
+     the picker lives in the bottom Details body). */
+  margin: 0;
+}
+.mp-activity-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }
+.mp-activity-pill:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-sidebar .mp-activity-pill { margin: 0; }
+
+/* ── Search bar in sidebar ──────────────────────────────────────── */
+.mp-search-wrap {
+  display: flex; align-items: center; gap: 6px; height: 44px;
+  padding: 0 10px; border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* Kill margins on all children — catches browser user-agent misalignments */
+.mp-search-wrap > * { margin-top: 0; margin-bottom: 0; }
+.mp-search-wrap:focus-within {
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-search-wrap .search-ico {
+  font-size: 14px; opacity: 0.4; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px;
+  transition: opacity 0.15s;
+}
+/* Loading spinner — replaces the 🔍 icon during geocoding */
+.mp-search-wrap .search-ico.loading {
+  width: 16px; height: 16px; opacity: 1; color: transparent;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-top-color: var(--accent, #06b6d4);
+  border-radius: 50%;
+  animation: mpSearchSpin 0.6s linear infinite;
+}
+@keyframes mpSearchSpin { to { transform: rotate(360deg); } }
+.mp-search-wrap input {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-size: 13px; color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-weight: 600; padding: 0;
+}
+.mp-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+/* ── GO / Enter button ─────────────────────────────────────────── */
+.mp-search-go {
+  width: 36px; height: 36px; padding: 0; border-radius: 8px; flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+  font-size: 13px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: 'Sora', sans-serif;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  transform: translateY(0);
+}
+.mp-search-go:hover {
+  background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 4px 16px rgba(6,182,212,0.22);
+  transform: translateY(-1px);
+}
+.mp-search-go:active {
+  transform: translateY(0) scale(0.95);
+  transition: all 0.06s ease;
+}
+
+/* Preview stats inside the bottom Details section — live estimate from the
+   drafted waypoints (distance / est. duration / ascent / descent). The Details
+   body flex owns the vertical spacing. FOUR equal columns that can each shrink
+   (minmax(0,1fr), as the saved-route strip does) so a narrow rail never wraps a
+   cell onto a second row. */
+.mp-preview-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  margin: 0;
+}
+/* Phones: the map's left column is ~170-225px there, which leaves a four-cell
+   row only 30-44px per cell — measured in Chromium against this stylesheet, the
+   values (&quot;+1.234 m&quot;) need ~40px and their neighbours' icons got clipped behind
+   them. Two even columns instead: every cell keeps its full label and number,
+   and the strip grows DOWNWARD on the one surface where that is free. */
+@media (max-width: 560px) {
+  .mp-header { padding: 10px; gap: 8px; }
+  .mp-header-title { flex-basis: 100%; }
+  .mp-header-toolbar { width: 100%; justify-content: flex-end; }
+  .mp-map { min-height: 240px; z-index: 0; }
+  /* Keep the sidebar in the second grid column on phones too. */
+  .mp-body { grid-template-columns: minmax(0, 1fr) clamp(150px, 38%, 220px); }
+  .mp-sidebar { padding: 8px; }
+  .mp-sidebar-content { gap: 14px; }
+  .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-btn { min-height: 44px; }
+  /* The type chips are the POIs tab's only per-type control, so they clear the
+     touch target too (they wrap onto as many rows as they need). */
+  .mp-poi-filter { min-height: 44px; padding: 0 12px; }
+  /* Two tabs share a ~145px strip at this width — a full 44px box, not the
+     36px one that only clears the target together with the strip's padding. */
+  .mp-tab { min-height: 44px; padding: 0 6px; }
+  /* The compact icon buttons are 18-22px wide — min-height alone leaves a
+     narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
+  .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn, .mp-poi-icon-btn { min-width: 44px; min-height: 44px; }
+}
+
+</style></head><body><div class=&quot;mp-poi-filters&quot; role=&quot;group&quot; aria-label=&quot;Filter markers by type&quot; id=&quot;chips&quot;><button type=&quot;button&quot; class=&quot;mp-poi-filter mp-poi-filter--all active&quot; data-poi-type-filter=&quot;*&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> All</button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;water&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Water source <span class=&quot;mp-poi-filter-n&quot;>3</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;camp&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Campsite <span class=&quot;mp-poi-filter-n&quot;>2</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;summit&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Summit <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;shelter&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Shelter <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;custom:Bothie&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Bothie <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Untyped <span class=&quot;mp-poi-filter-n&quot;>2</span></button></div></body></html>"></iframe><iframe id="f375" width="375" height="180" srcdoc="<!doctype html><html><head><meta charset=&quot;utf-8&quot;><style>
+html,body{margin:0}
+body{padding:8px;background:#0f172a;color:#e2e8f0;font-family:Inter,-apple-system,sans-serif}
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+@media (max-width: 560px) {
+  .rail-sheet-head .mp-header-sub { display: none; }
+}
+/* Reset margins on ALL direct children */
+.mp-header-toolbar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements specifically */
+.mp-header-toolbar button { margin: 0; }
+
+/* ── Pill buttons (tile selector, overlays) ─────────────────────── */
+.mp-pill {
+  height: 34px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.03);
+  color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 10px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  margin: 0; transform: translateY(0);
+}
+.mp-pill:hover { border-color: rgba(255,255,255,0.25); color: var(--text-primary, #f8fafc); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+.mp-pill:active { transform: translateY(0) scale(0.97); transition: all 0.08s ease; }
+.mp-pill.active {
+  border-color: rgba(6,182,212,0.45);
+  background: rgba(6,182,212,0.10);
+  color: var(--accent, #06b6d4);
+  box-shadow: 0 0 12px rgba(6,182,212,0.12);
+}
+
+/* ── Popovers (tile, overlays, more) ────────────────────────────── */
+.mp-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; width: 180px;
+  background: rgba(15,23,42,0.95); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--radius-sm, 8px); padding: 6px; z-index: 9999;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  backdrop-filter: blur(16px);
+  animation: mpPopoverIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes mpPopoverIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mp-popover.right { left: auto; right: 0; }
+.mp-popover-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8); position: relative;
+}
+.mp-popover-item:hover {
+  background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc);
+  transform: translateX(2px);
+}
+.mp-popover-item:active { transform: translateX(0) scale(0.97); transition: all 0.06s ease; }
+/* Offline-map cost on the More → Download map item (the shared
+   OfflineMapAction controller paints [data-cache-hint]): the popover is a
+   fixed 180px, so the price takes its own sub-line instead of stretching or
+   wrapping the item's label. */
+#mp-more-dlmap { flex-wrap: wrap; }
+#mp-more-dlmap [data-cache-hint] {
+  flex-basis: 100%;
+  margin-top: -3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+#mp-more-dlmap [data-cache-hint][hidden] { display: none; }
+.mp-popover-item.active {
+  background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
+}
+
+/* ── More (⋮) button ────────────────────────────────────────────── */
+/* Right padding so the header's last pill isn't flush against the sheet
+   edge when the map runs in the inspector rail. */
+.mp-more-wrap { padding-right: 12px; }
+.mp-more-btn {
+  width: 34px; height: 34px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  font-size: 18px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; line-height: 1;
+  padding: 0;
+  margin: 0; transform: rotate(0deg);
+  /* Match the .mp-pill header buttons (34px height/radius) so the ⋮ sits
+     level with the tile/overlays pills. The wrapper still carries the 12px
+     right padding for sheet-edge breathing room. */
+  flex-shrink: 0;
+}
+.mp-more-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); transform: rotate(90deg); }
+.mp-more-btn:active { transform: rotate(90deg) scale(0.9); transition: all 0.06s ease; }
+/* Divider inside the ⋯ menu, between the route-owning actions and the &quot;open
+   elsewhere&quot; links (map sidebar v2 mockup). */
+.mp-popover-separator {
+  height: 1px; margin: 4px 6px;
+  background: rgba(255,255,255,0.08);
+}
+
+/* ── Body (map + details | sidebar) ───────────────────────────── */
+/* The layout is deliberately explicit: the map and its details share the
+   left grid column, while #mp-sidebar owns the right grid column. Using grid
+   here avoids flex wrapping or child-height differences ever placing the
+   sidebar below the map or between the map and its details. */
+.mp-body {
+  flex: 1; min-height: 0; position: relative;
+  display: grid; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 24%, 320px);
+  grid-template-rows: minmax(0, 1fr);
+}
+/* Left column: #map-inline-container on top, #mp-details underneath. */
+.mp-map-col {
+  grid-column: 1; grid-row: 1;
+  min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+}
+.mp-map {
+  flex: 1 1 auto; min-height: 0;
+  min-width: 0; background: #0b0c10; position: relative; overflow: hidden;
+  /* Contain Leaflet: the map's panes carry z-index up to ~1000, and without
+     a stacking context they escape and paint OVER the header popovers
+     (z-index 9999, but capped inside the header's own z-index:10 context).
+     z-index:0 keeps every Leaflet layer inside the map, so the tile /
+     overlay / transport / more popovers layer above it. */
+  z-index: 0;
+}
+.mp-map-lifecycle,
+.mp-map-connectivity {
+  position: absolute; left: 12px; right: 12px; top: 12px; z-index: 700;
+  padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+  color: var(--text-secondary, #cbd5e1); font-size: 11px; font-weight: 700;
+  pointer-events: none; text-align: center;
+}
+.mp-map-lifecycle[data-state=&quot;error&quot;] { color: var(--critical, #ef4444); }
+.mp-map-connectivity { top: auto; bottom: 12px; color: var(--warning, #f59e0b); }
+.mp-map-lifecycle[hidden], .mp-map-connectivity[hidden] { display: none; }
+
+/* ── Sidebar ────────────────────────────────────────────────────── */
+.mp-sidebar {
+  /* Always the right-hand grid column, alongside BOTH the map and details. */
+  grid-column: 2; grid-row: 1;
+  width: auto; min-width: 0; max-width: none;
+  align-self: stretch;
+  background: rgba(9,10,15,0.75);
+  border-left: 1px solid rgba(255,255,255,0.08);
+  padding: 10px; display: flex; flex-direction: column; gap: 20px;
+  backdrop-filter: blur(16px);
+  position: relative;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  /* A bit more color (user request): violet wash from the top corner so the
+     sidebar reads as a distinct surface, not a flat dark strip. */
+  background-image:
+    radial-gradient(520px 380px at -14% -10%, color-mix(in srgb, var(--violet, #a78bfa) 10%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01));
+}
+/* Reset margins on ALL direct children */
+.mp-sidebar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements — user-agent defaults */
+.mp-sidebar button { margin: 0; }
+/* Sub-content wrapper — the sidebar is always expanded now (no toggle grip). */
+.mp-sidebar-content {
+  background: rgba(255,255,255,0.03);
+  /* 22px gap between inner components (user request): search, waypoints,
+     actions, route-dependent sections get clear breathing room. */
+  display: flex; flex-direction: column; gap: 22px;
+  flex: 1; min-height: 0; overflow-y: auto;
+  border-radius: var(--radius-sm, 8px);
+}
+/* Create-trip actions pinned to the sidebar BOTTOM (user request): the auto
+   top margin absorbs any leftover vertical space in this column flex, so the
+   pin hugs the bottom edge even when the scrollable content above is short.
+   A hairline top border separates it from the scrollable content like a
+   fixed footer. */
+.mp-actions-pin {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  /* Vertical divider (user request): a left hairline marks the pinned
+     actions strip off from the sidebar content edge, matching the top
+     hairline so it reads as one outline. */
+  border-left: 2px solid rgba(255,255,255,0.10);
+  display: flex; flex-direction: column; gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Sidebar footer (conditional actions) ─────────────────────────── */
+.mp-sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; gap: 8px;
+  flex-shrink: 0;
+}
+/* The page sets `hidden` on the footer to hand it the whole column, and a
+   `display: flex` declaration beats the UA [hidden] rule — so hiding here is
+   explicit. Without this the footer kept painting below the page and squeezed
+   it to the steps' content height (measured in Chromium: 614px of an 833px
+   column, with the Calculate CTA still on screen). */
+.mp-sidebar-footer[hidden] { display: none; }
+/* Full-width footer CTAs at the 44px touch target. This is the footer's own
+   layout decision; the canonical .ul-cta system owns the look. */
+.mp-sidebar-footer .mp-cta-primary,
+.mp-sidebar-footer .mp-btn-primary {
+  width: 100%; min-height: 44px;
+}
+.mp-sidebar-footer .mp-actions-pin {
+  border-top: none;
+  border-left: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+/* ── Sidebar tabs (route stops ⇄ points of interest) ────────────── */
+/* The sidebar's two lists are PEERS, so they are tabs, not a stack: each tab
+   carries its list's icon, label and count badge, and the panel below swaps
+   which list is on screen. The per-list collapse headers (.mp-section /
+   .mp-section-head / .mp-chevron / .mp-section-body) were retired with them —
+   a tab already shows and hides its list, so a second collapsible header row
+   for the same list was duplicate chrome in the sidebar's ~299px content
+   width, and the count chip it held now sits in the tab where it also tells
+   the user the OTHER list has something in it. */
+.mp-tabs {
+  /* Two tabs share one row while there is room for both (~2×120px + gap);
+     below that each tab wraps to its own full-width row instead of being
+     squeezed until its label is unreadable. Measured in Chromium at
+     1400/1000/700/560/420/320px: the strip never overflows its column and a
+     tab is never narrower than its own icon + count. */
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px);
+}
+.mp-tab {
+  flex: 1 1 120px; min-width: 0;
+  /* 36px box + the strip's 4px padding = the 44px touch target (AGENTS §5.2);
+     the ≤560px block below raises it to a full-height 44px box. */
+  min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  margin: 0; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--text-secondary, #94a3b8);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.mp-tab:hover { background: rgba(255,255,255,0.05); color: var(--text-primary, #f8fafc); }
+.mp-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-tab.active {
+  background: rgba(6,182,212,0.10);
+  border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+/* The label is the last thing to give way — and only for an unexpectedly long
+   translation; the wrap above is what normally keeps it whole. */
+.mp-tab-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mp-tab-count {
+  flex-shrink: 0;
+  font: 700 9px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 999px; padding: 2px 6px;
+  color: var(--text-secondary, #94a3b8);
+}
+.mp-tab-count.is-routing { color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); background: rgba(6,182,212,0.10); }
+.mp-tab-count.is-poi { color: var(--violet, #a78bfa); border-color: rgba(167,139,250,0.25); background: rgba(167,139,250,0.08); }
+
+/* ── Tab panels (one list each) ─────────────────────────────────── */
+.mp-tabpanel {
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0; min-height: 0;
+  /* The sidebar column (.mp-sidebar-content) is the scroll container, so a
+     panel must keep its NATURAL height and let the COLUMN scroll. Without
+     this the panel is compressed to the leftover space and every child is
+     squeezed with it — measured in Chromium: the POI empty state collapsed to
+     7px and the stop rows were clipped instead of scrolling. */
+  flex-shrink: 0;
+}
+/* `[hidden]` needs the explicit rule: without it the flex display above wins
+   the cascade and the unselected list keeps painting (the same class of bug
+   the pick-confirm button hit). */
+.mp-tabpanel[hidden] { display: none; }
+/* &quot;drag to reorder&quot; — a hint row under the stops list, shown only when an
+   intermediate stop can actually move (a 2-stop route has nothing between its
+   terminals). */
+.mp-list-hint {
+  font-size: 8px; font-weight: 600; color: var(--text-tertiary, #64748b);
+  opacity: 0.7; text-align: center;
+}
+.mp-list-hint[hidden] { display: none; }
+/* POIs tab: the map-markers toggle gets a labelled row — the chip is about the
+   MAP (it drops the pins, not just the rows), which the removed section header
+   used to say by sitting next to the list's title. */
+.mp-toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.mp-toggle-row-label {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-tertiary, #64748b);
+}
+
+/* ── Route stops — roadmap visual ────────────────────────────────── */
+.mp-route-stops {
+  display: flex; flex-direction: column;
+  position: relative; padding-left: 22px;
+}
+.mp-route-stops::before {
+  content: '';
+  position: absolute; left: 15px; top: 8px; bottom: 8px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--success, #10b981) 0%, var(--accent, #06b6d4) 50%, #e67e22 100%);
+  border-radius: 2px; opacity: 0.5;
+}
+.mp-stop {
+  display: flex; align-items: stretch; gap: 0;
+  /* Wrap rather than crush. The row has an unhideable name column, a role chip
+     and up to three 28-44px action buttons; in a narrow sidebar (the rail drops
+     to ~240px at a 1000px viewport, ~159px at 420px) they cannot share one line,
+     and the old `overflow: hidden` silently clipped the buttons away. With wrap,
+     flex first shrinks the body to its floor and only then moves the actions to
+     their own line — width-driven, so no breakpoint guesswork. */
+  flex-wrap: wrap;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer; transition: all 0.15s;
+  position: relative; overflow: hidden;
+}
+.mp-stop:hover {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.14);
+  transform: translateX(1px);
+}
+.mp-stop.selected {
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 2px rgba(6,182,212,0.15);
+}
+.mp-stop-bar {
+  width: 4px; flex-shrink: 0;
+}
+.mp-stop.is-origin .mp-stop-bar { background: var(--success, #10b981); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
+.mp-stop.is-dest .mp-stop-bar { background: #e67e22; box-shadow: 0 0 8px rgba(230,126,34,0.35); }
+.mp-stop.is-mid .mp-stop-bar { background: var(--accent, #06b6d4); }
+/* Intermediate stops' bar doubles as the drag handle: it is the visual grip the
+   row already reads, so reordering needs no extra chrome. The painted bar stays
+   4px so the row's geometry is untouched; the grip is a transparent ::before
+   beside it (a padding-based enlargement would paint the colour across the
+   padding box and fatten the bar).
+
+   The extension is RIGHT-ONLY, and that is measured, not stylistic: the bar is
+   the row's first child and `.mp-stop` clips (`overflow: hidden`, needed for its
+   rounded surface), so anything hanging left of the bar is unreachable. 12px is
+   the most that stays clear of the stop icon — reaching further would swallow
+   the icon's own tap-to-center, the row's primary action. Verified in Chromium:
+   hit area x-2 → x+13, the icon from x+14.
+
+   DOCUMENTED TOUCH-TARGET EXCEPTION (AGENTS §5.2): the grip is ~16×43px, short
+   of 44px wide, because widening it further would cover the row's tap-to-center
+   target. It ships with a complete keyboard path instead (↑ / ↓ on the focused
+   handle) and a row-height hit box. */
+.mp-stop-bar--handle {
+  padding: 0;
+  border: 0;
+  cursor: grab;
+  touch-action: none;             /* pointermove drives the drag, not the scroller */
+  position: relative;
+}
+.mp-stop-bar--handle::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px 0 0;             /* widen the grab area without moving the bar */
+}
+.mp-stop-bar--handle:active { cursor: grabbing; }
+.mp-stop-bar--handle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+/* The lifted row follows the pointer as a dimmed placeholder; the row order
+   under it IS the new order, so no separate drop indicator is needed. */
+.mp-stop--dragging {
+  opacity: 0.55;
+  transform: none;
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  background: rgba(6,182,212,0.10);
+}
+/* The name column must never be the thing that gives way. `min-width: 0` let
+   it shrink to literally 0px once the row's fixed parts (bar + icon + action
+   buttons, and previously the role chip) filled the sidebar's 299px content
+   width — the destination stop rendered with no visible name. The floor is
+   what keeps a name readable at the narrowest real rail width. */
+.mp-stop-body {
+  flex: 1; min-width: 96px;
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.mp-stop-name {
+  font-weight: 700; font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-stop-meta {
+  font-size: 9px; font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  display: flex; gap: 8px; align-items: center;
+}
+.mp-stop-leg { color: var(--text-tertiary, #64748b); opacity: 0.8; }
+.mp-stop-total { color: var(--accent, #06b6d4); opacity: 0.9; }
+/* The terminal role chip (Start / End) was REMOVED from the stop row (user
+   request). The row's own position-based bubble (⛳ / 🏁) plus the first stop's
+   &quot;Start&quot; meta already say which end is which, and dropping the chip returns
+   ~32-87px of the sidebar's ~299px content width to the name column. The map
+   markers keep their long role labels. The `.is-origin` / `.is-dest` classes
+   still style the rows themselves. */
+.mp-stop-icon {
+  width: 28px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; align-self: center;
+}
+.mp-stop.is-origin .mp-stop-icon,
+.mp-stop.is-dest .mp-stop-icon {
+  font-size: 20px;
+}
+.mp-stop.is-origin .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(16,185,129,0.5)); }
+.mp-stop.is-dest .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(230,126,34,0.5)); }
+/* `margin-left: auto` keeps the actions at the row's right edge whether they sit
+   beside the name or have wrapped onto their own line. On a phone the sidebar is
+   ~159px and three 44px touch targets (132px) do not fit a ~116px line, so the
+   group may shrink and wrap its own buttons rather than overflow and be clipped
+   (the row's `overflow: hidden` would eat them silently). On desktop there is
+   always room, so it never shrinks. */
+.mp-stop-actions {
+  display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end;
+  flex-shrink: 1; min-width: 0;
+  align-self: center; padding-right: 6px; margin-left: auto;
+}
+
+/* ── POI list ────────────────────────────────────────────────────── */
+.mp-poi-list {
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 180px; overflow-y: auto;
+}
+/* An empty POI list carries the empty-state block (icon + title + hint), which
+   is taller than the 180px cap above — the cap is there to scroll a LONG list
+   inside the panel, so it is lifted while the list has no rows. */
+.mp-poi-list.mp-list-empty { max-height: none; overflow: visible; }
+.mp-poi {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi:hover {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.08);
+}
+.mp-poi.selected {
+  border-color: var(--violet, #a78bfa);
+  background: rgba(167,139,250,0.08);
+}
+.mp-poi-icon {
+  width: 26px; height: 26px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(167,139,250,0.10);
+  border: 1px solid rgba(167,139,250,0.20);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; flex-shrink: 0;
+}
+/* The icon is the row's TYPE CONTROL (user request: tap it to change the POI's
+   category). Same 26px box as the plain icon — this class only adds what a
+   button needs ON TOP of it (UA padding, the inherited font/colour), so the box
+   is one geometry and the global reset keeps owning box-sizing. */
+.mp-poi-icon-btn {
+  padding: 0; font-family: inherit; color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+}
+.mp-poi-icon-btn:hover { background: rgba(167,139,250,0.20); border-color: rgba(167,139,250,0.45); }
+.mp-poi-icon-btn:active { transform: scale(0.92); }
+.mp-poi-icon-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-poi-icon-btn[aria-expanded=&quot;true&quot;] { background: rgba(167,139,250,0.28); border-color: var(--violet, #a78bfa); }
+.mp-poi-name {
+  flex: 1; min-width: 0;
+  font-weight: 600; font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-poi-label {
+  font-size: 8px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); opacity: 0.7;
+}
+.mp-poi-forecast {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 3px 6px; border-radius: 4px;
+  background: rgba(6,182,212,0.08);
+  border: 1px solid rgba(6,182,212,0.18);
+  color: var(--accent, #06b6d4);
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi-forecast:hover { background: rgba(6,182,212,0.18); }
+.mp-poi-actions {
+  display: flex; gap: 2px; flex-shrink: 0;
+}
+
+/* ── Add stop / Add POI buttons ──────────────────────────────────── */
+.mp-add-btn {
+  width: 100%;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed rgba(255,255,255,0.15);
+  background: transparent;
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.15s;
+  padding: 7px 0;
+}
+.mp-add-btn:hover { border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4); }
+.mp-add-btn.poi-add:hover { border-color: rgba(167,139,250,0.4); color: var(--violet, #a78bfa); }
+.mp-add-btn.active {
+  border-color: rgba(6,182,212,0.45); border-style: solid;
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+}
+/* Armed POI variant keeps its violet identity: the two list buttons live on
+   different tabs of the same strip, so the armed state has to say WHICH list
+   the map tap will fill, not just THAT something is armed. */
+.mp-add-btn.poi-add.active {
+  border-color: rgba(167,139,250,0.5); border-style: solid;
+  background: rgba(167,139,250,0.14); color: var(--violet, #a78bfa);
+}
+/* Nothing selected → nothing to add, so the button is genuinely unavailable
+   (user request: no click at all, not a click that only explains itself). It
+   must not keep the hover accent an enabled button shows, or it would still
+   read as a live control. `.active` can never combine with this state: the
+   armed button is the enabled one. */
+.mp-add-btn:disabled,
+.mp-add-btn[disabled] {
+  border-color: rgba(255,255,255,0.08); border-style: dashed;
+  background: transparent; color: rgba(100,116,139,0.65);
+  cursor: not-allowed;
+}
+.mp-add-btn:disabled:hover,
+.mp-add-btn:disabled:focus,
+.mp-add-btn[disabled]:hover,
+.mp-add-btn[disabled]:focus {
+  border-color: rgba(255,255,255,0.08); color: rgba(100,116,139,0.65);
+}
+
+/* ── POI visibility toggle ───────────────────────────────────────── */
+.mp-toggle-pois {
+  height: 28px; padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8);
+  font: 700 8px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s;
+  flex-shrink: 0;
+}
+.mp-toggle-pois:hover { background: rgba(255,255,255,0.08); }
+.mp-toggle-pois.on {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+
+/* ── Marker-type filter chips (Per-type map filter) ───────────────── */
+/* One chip per type the user actually has pins of, plus an All reset. The row
+   is built fresh by _renderPoiTypeFilters, so it only holds layout + the two
+   chip states (armed = the type is drawn, off = its pins are hidden). */
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+.mp-icon-btn { flex-shrink: 0; }
+/* The glyph is an inline SVG (MapPanel.mjs's ICO_* constants), not a font
+   character: an emoji icon depends on the platform's emoji font and renders as
+   a placeholder box where a codepoint is missing (user report on the delete
+   button). `currentColor` in those paths means the primitive's colour drives
+   the icon — including the destructive hover. */
+.mp-icon-btn svg { display: block; width: 14px; height: 14px; }
+.mp-weather-btn svg { width: 15px; height: 15px; }
+
+/* ── Route head (editable title + activity picker) above search ── */
+.mp-route-head {
+  display: flex; align-items: center; gap: 8px;
+}
+.mp-route-head .mp-field-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); flex-shrink: 0; white-space: nowrap;
+  user-select: none;
+  /* Neutralize the legacy unscoped `label { margin-top: 20px; display: block }`
+     from _forms.css which otherwise pushes the label down off-center in its
+     flex row (same class of bug as the activity pill's button margin). */
+  margin: 0; display: inline-block; line-height: 1; vertical-align: middle;
+  align-self: center;
+}
+.mp-route-title-input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  font-size: 13px; font-weight: 700; color: var(--text-primary, #f8fafc);
+  font-family: inherit; margin: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mp-route-title-input:focus {
+  outline: none; border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-route-title-input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+.mp-activity-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); cursor: pointer;
+  font-size: 11px; font-weight: 700; font-family: inherit;
+  flex-shrink: 0; transition: all 0.15s;
+  /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
+     from _forms.css which otherwise pushes the activity pill low in its flex
+     row (the old `.mp-sidebar .mp-activity-pill` reset no longer applies now
+     the picker lives in the bottom Details body). */
+  margin: 0;
+}
+.mp-activity-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }
+.mp-activity-pill:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-sidebar .mp-activity-pill { margin: 0; }
+
+/* ── Search bar in sidebar ──────────────────────────────────────── */
+.mp-search-wrap {
+  display: flex; align-items: center; gap: 6px; height: 44px;
+  padding: 0 10px; border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* Kill margins on all children — catches browser user-agent misalignments */
+.mp-search-wrap > * { margin-top: 0; margin-bottom: 0; }
+.mp-search-wrap:focus-within {
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-search-wrap .search-ico {
+  font-size: 14px; opacity: 0.4; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px;
+  transition: opacity 0.15s;
+}
+/* Loading spinner — replaces the 🔍 icon during geocoding */
+.mp-search-wrap .search-ico.loading {
+  width: 16px; height: 16px; opacity: 1; color: transparent;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-top-color: var(--accent, #06b6d4);
+  border-radius: 50%;
+  animation: mpSearchSpin 0.6s linear infinite;
+}
+@keyframes mpSearchSpin { to { transform: rotate(360deg); } }
+.mp-search-wrap input {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-size: 13px; color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-weight: 600; padding: 0;
+}
+.mp-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+/* ── GO / Enter button ─────────────────────────────────────────── */
+.mp-search-go {
+  width: 36px; height: 36px; padding: 0; border-radius: 8px; flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+  font-size: 13px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: 'Sora', sans-serif;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  transform: translateY(0);
+}
+.mp-search-go:hover {
+  background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 4px 16px rgba(6,182,212,0.22);
+  transform: translateY(-1px);
+}
+.mp-search-go:active {
+  transform: translateY(0) scale(0.95);
+  transition: all 0.06s ease;
+}
+
+/* Preview stats inside the bottom Details section — live estimate from the
+   drafted waypoints (distance / est. duration / ascent / descent). The Details
+   body flex owns the vertical spacing. FOUR equal columns that can each shrink
+   (minmax(0,1fr), as the saved-route strip does) so a narrow rail never wraps a
+   cell onto a second row. */
+.mp-preview-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  margin: 0;
+}
+/* Phones: the map's left column is ~170-225px there, which leaves a four-cell
+   row only 30-44px per cell — measured in Chromium against this stylesheet, the
+   values (&quot;+1.234 m&quot;) need ~40px and their neighbours' icons got clipped behind
+   them. Two even columns instead: every cell keeps its full label and number,
+   and the strip grows DOWNWARD on the one surface where that is free. */
+@media (max-width: 560px) {
+  .mp-header { padding: 10px; gap: 8px; }
+  .mp-header-title { flex-basis: 100%; }
+  .mp-header-toolbar { width: 100%; justify-content: flex-end; }
+  .mp-map { min-height: 240px; z-index: 0; }
+  /* Keep the sidebar in the second grid column on phones too. */
+  .mp-body { grid-template-columns: minmax(0, 1fr) clamp(150px, 38%, 220px); }
+  .mp-sidebar { padding: 8px; }
+  .mp-sidebar-content { gap: 14px; }
+  .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-btn { min-height: 44px; }
+  /* The type chips are the POIs tab's only per-type control, so they clear the
+     touch target too (they wrap onto as many rows as they need). */
+  .mp-poi-filter { min-height: 44px; padding: 0 12px; }
+  /* Two tabs share a ~145px strip at this width — a full 44px box, not the
+     36px one that only clears the target together with the strip's padding. */
+  .mp-tab { min-height: 44px; padding: 0 6px; }
+  /* The compact icon buttons are 18-22px wide — min-height alone leaves a
+     narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
+  .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn, .mp-poi-icon-btn { min-width: 44px; min-height: 44px; }
+}
+
+</style></head><body><div class=&quot;mp-poi-filters&quot; role=&quot;group&quot; aria-label=&quot;Filter markers by type&quot; id=&quot;chips&quot;><button type=&quot;button&quot; class=&quot;mp-poi-filter mp-poi-filter--all active&quot; data-poi-type-filter=&quot;*&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> All</button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;water&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Water source <span class=&quot;mp-poi-filter-n&quot;>3</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;camp&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Campsite <span class=&quot;mp-poi-filter-n&quot;>2</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;summit&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Summit <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;shelter&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Shelter <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;custom:Bothie&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Bothie <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Untyped <span class=&quot;mp-poi-filter-n&quot;>2</span></button></div></body></html>"></iframe><iframe id="f414" width="414" height="180" srcdoc="<!doctype html><html><head><meta charset=&quot;utf-8&quot;><style>
+html,body{margin:0}
+body{padding:8px;background:#0f172a;color:#e2e8f0;font-family:Inter,-apple-system,sans-serif}
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+@media (max-width: 560px) {
+  .rail-sheet-head .mp-header-sub { display: none; }
+}
+/* Reset margins on ALL direct children */
+.mp-header-toolbar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements specifically */
+.mp-header-toolbar button { margin: 0; }
+
+/* ── Pill buttons (tile selector, overlays) ─────────────────────── */
+.mp-pill {
+  height: 34px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.03);
+  color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 10px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  margin: 0; transform: translateY(0);
+}
+.mp-pill:hover { border-color: rgba(255,255,255,0.25); color: var(--text-primary, #f8fafc); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+.mp-pill:active { transform: translateY(0) scale(0.97); transition: all 0.08s ease; }
+.mp-pill.active {
+  border-color: rgba(6,182,212,0.45);
+  background: rgba(6,182,212,0.10);
+  color: var(--accent, #06b6d4);
+  box-shadow: 0 0 12px rgba(6,182,212,0.12);
+}
+
+/* ── Popovers (tile, overlays, more) ────────────────────────────── */
+.mp-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; width: 180px;
+  background: rgba(15,23,42,0.95); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--radius-sm, 8px); padding: 6px; z-index: 9999;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  backdrop-filter: blur(16px);
+  animation: mpPopoverIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes mpPopoverIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mp-popover.right { left: auto; right: 0; }
+.mp-popover-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8); position: relative;
+}
+.mp-popover-item:hover {
+  background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc);
+  transform: translateX(2px);
+}
+.mp-popover-item:active { transform: translateX(0) scale(0.97); transition: all 0.06s ease; }
+/* Offline-map cost on the More → Download map item (the shared
+   OfflineMapAction controller paints [data-cache-hint]): the popover is a
+   fixed 180px, so the price takes its own sub-line instead of stretching or
+   wrapping the item's label. */
+#mp-more-dlmap { flex-wrap: wrap; }
+#mp-more-dlmap [data-cache-hint] {
+  flex-basis: 100%;
+  margin-top: -3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+#mp-more-dlmap [data-cache-hint][hidden] { display: none; }
+.mp-popover-item.active {
+  background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
+}
+
+/* ── More (⋮) button ────────────────────────────────────────────── */
+/* Right padding so the header's last pill isn't flush against the sheet
+   edge when the map runs in the inspector rail. */
+.mp-more-wrap { padding-right: 12px; }
+.mp-more-btn {
+  width: 34px; height: 34px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  font-size: 18px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; line-height: 1;
+  padding: 0;
+  margin: 0; transform: rotate(0deg);
+  /* Match the .mp-pill header buttons (34px height/radius) so the ⋮ sits
+     level with the tile/overlays pills. The wrapper still carries the 12px
+     right padding for sheet-edge breathing room. */
+  flex-shrink: 0;
+}
+.mp-more-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); transform: rotate(90deg); }
+.mp-more-btn:active { transform: rotate(90deg) scale(0.9); transition: all 0.06s ease; }
+/* Divider inside the ⋯ menu, between the route-owning actions and the &quot;open
+   elsewhere&quot; links (map sidebar v2 mockup). */
+.mp-popover-separator {
+  height: 1px; margin: 4px 6px;
+  background: rgba(255,255,255,0.08);
+}
+
+/* ── Body (map + details | sidebar) ───────────────────────────── */
+/* The layout is deliberately explicit: the map and its details share the
+   left grid column, while #mp-sidebar owns the right grid column. Using grid
+   here avoids flex wrapping or child-height differences ever placing the
+   sidebar below the map or between the map and its details. */
+.mp-body {
+  flex: 1; min-height: 0; position: relative;
+  display: grid; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 24%, 320px);
+  grid-template-rows: minmax(0, 1fr);
+}
+/* Left column: #map-inline-container on top, #mp-details underneath. */
+.mp-map-col {
+  grid-column: 1; grid-row: 1;
+  min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+}
+.mp-map {
+  flex: 1 1 auto; min-height: 0;
+  min-width: 0; background: #0b0c10; position: relative; overflow: hidden;
+  /* Contain Leaflet: the map's panes carry z-index up to ~1000, and without
+     a stacking context they escape and paint OVER the header popovers
+     (z-index 9999, but capped inside the header's own z-index:10 context).
+     z-index:0 keeps every Leaflet layer inside the map, so the tile /
+     overlay / transport / more popovers layer above it. */
+  z-index: 0;
+}
+.mp-map-lifecycle,
+.mp-map-connectivity {
+  position: absolute; left: 12px; right: 12px; top: 12px; z-index: 700;
+  padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+  color: var(--text-secondary, #cbd5e1); font-size: 11px; font-weight: 700;
+  pointer-events: none; text-align: center;
+}
+.mp-map-lifecycle[data-state=&quot;error&quot;] { color: var(--critical, #ef4444); }
+.mp-map-connectivity { top: auto; bottom: 12px; color: var(--warning, #f59e0b); }
+.mp-map-lifecycle[hidden], .mp-map-connectivity[hidden] { display: none; }
+
+/* ── Sidebar ────────────────────────────────────────────────────── */
+.mp-sidebar {
+  /* Always the right-hand grid column, alongside BOTH the map and details. */
+  grid-column: 2; grid-row: 1;
+  width: auto; min-width: 0; max-width: none;
+  align-self: stretch;
+  background: rgba(9,10,15,0.75);
+  border-left: 1px solid rgba(255,255,255,0.08);
+  padding: 10px; display: flex; flex-direction: column; gap: 20px;
+  backdrop-filter: blur(16px);
+  position: relative;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  /* A bit more color (user request): violet wash from the top corner so the
+     sidebar reads as a distinct surface, not a flat dark strip. */
+  background-image:
+    radial-gradient(520px 380px at -14% -10%, color-mix(in srgb, var(--violet, #a78bfa) 10%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01));
+}
+/* Reset margins on ALL direct children */
+.mp-sidebar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements — user-agent defaults */
+.mp-sidebar button { margin: 0; }
+/* Sub-content wrapper — the sidebar is always expanded now (no toggle grip). */
+.mp-sidebar-content {
+  background: rgba(255,255,255,0.03);
+  /* 22px gap between inner components (user request): search, waypoints,
+     actions, route-dependent sections get clear breathing room. */
+  display: flex; flex-direction: column; gap: 22px;
+  flex: 1; min-height: 0; overflow-y: auto;
+  border-radius: var(--radius-sm, 8px);
+}
+/* Create-trip actions pinned to the sidebar BOTTOM (user request): the auto
+   top margin absorbs any leftover vertical space in this column flex, so the
+   pin hugs the bottom edge even when the scrollable content above is short.
+   A hairline top border separates it from the scrollable content like a
+   fixed footer. */
+.mp-actions-pin {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  /* Vertical divider (user request): a left hairline marks the pinned
+     actions strip off from the sidebar content edge, matching the top
+     hairline so it reads as one outline. */
+  border-left: 2px solid rgba(255,255,255,0.10);
+  display: flex; flex-direction: column; gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Sidebar footer (conditional actions) ─────────────────────────── */
+.mp-sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; gap: 8px;
+  flex-shrink: 0;
+}
+/* The page sets `hidden` on the footer to hand it the whole column, and a
+   `display: flex` declaration beats the UA [hidden] rule — so hiding here is
+   explicit. Without this the footer kept painting below the page and squeezed
+   it to the steps' content height (measured in Chromium: 614px of an 833px
+   column, with the Calculate CTA still on screen). */
+.mp-sidebar-footer[hidden] { display: none; }
+/* Full-width footer CTAs at the 44px touch target. This is the footer's own
+   layout decision; the canonical .ul-cta system owns the look. */
+.mp-sidebar-footer .mp-cta-primary,
+.mp-sidebar-footer .mp-btn-primary {
+  width: 100%; min-height: 44px;
+}
+.mp-sidebar-footer .mp-actions-pin {
+  border-top: none;
+  border-left: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+/* ── Sidebar tabs (route stops ⇄ points of interest) ────────────── */
+/* The sidebar's two lists are PEERS, so they are tabs, not a stack: each tab
+   carries its list's icon, label and count badge, and the panel below swaps
+   which list is on screen. The per-list collapse headers (.mp-section /
+   .mp-section-head / .mp-chevron / .mp-section-body) were retired with them —
+   a tab already shows and hides its list, so a second collapsible header row
+   for the same list was duplicate chrome in the sidebar's ~299px content
+   width, and the count chip it held now sits in the tab where it also tells
+   the user the OTHER list has something in it. */
+.mp-tabs {
+  /* Two tabs share one row while there is room for both (~2×120px + gap);
+     below that each tab wraps to its own full-width row instead of being
+     squeezed until its label is unreadable. Measured in Chromium at
+     1400/1000/700/560/420/320px: the strip never overflows its column and a
+     tab is never narrower than its own icon + count. */
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px);
+}
+.mp-tab {
+  flex: 1 1 120px; min-width: 0;
+  /* 36px box + the strip's 4px padding = the 44px touch target (AGENTS §5.2);
+     the ≤560px block below raises it to a full-height 44px box. */
+  min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  margin: 0; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--text-secondary, #94a3b8);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.mp-tab:hover { background: rgba(255,255,255,0.05); color: var(--text-primary, #f8fafc); }
+.mp-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-tab.active {
+  background: rgba(6,182,212,0.10);
+  border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+/* The label is the last thing to give way — and only for an unexpectedly long
+   translation; the wrap above is what normally keeps it whole. */
+.mp-tab-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mp-tab-count {
+  flex-shrink: 0;
+  font: 700 9px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 999px; padding: 2px 6px;
+  color: var(--text-secondary, #94a3b8);
+}
+.mp-tab-count.is-routing { color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); background: rgba(6,182,212,0.10); }
+.mp-tab-count.is-poi { color: var(--violet, #a78bfa); border-color: rgba(167,139,250,0.25); background: rgba(167,139,250,0.08); }
+
+/* ── Tab panels (one list each) ─────────────────────────────────── */
+.mp-tabpanel {
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0; min-height: 0;
+  /* The sidebar column (.mp-sidebar-content) is the scroll container, so a
+     panel must keep its NATURAL height and let the COLUMN scroll. Without
+     this the panel is compressed to the leftover space and every child is
+     squeezed with it — measured in Chromium: the POI empty state collapsed to
+     7px and the stop rows were clipped instead of scrolling. */
+  flex-shrink: 0;
+}
+/* `[hidden]` needs the explicit rule: without it the flex display above wins
+   the cascade and the unselected list keeps painting (the same class of bug
+   the pick-confirm button hit). */
+.mp-tabpanel[hidden] { display: none; }
+/* &quot;drag to reorder&quot; — a hint row under the stops list, shown only when an
+   intermediate stop can actually move (a 2-stop route has nothing between its
+   terminals). */
+.mp-list-hint {
+  font-size: 8px; font-weight: 600; color: var(--text-tertiary, #64748b);
+  opacity: 0.7; text-align: center;
+}
+.mp-list-hint[hidden] { display: none; }
+/* POIs tab: the map-markers toggle gets a labelled row — the chip is about the
+   MAP (it drops the pins, not just the rows), which the removed section header
+   used to say by sitting next to the list's title. */
+.mp-toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.mp-toggle-row-label {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-tertiary, #64748b);
+}
+
+/* ── Route stops — roadmap visual ────────────────────────────────── */
+.mp-route-stops {
+  display: flex; flex-direction: column;
+  position: relative; padding-left: 22px;
+}
+.mp-route-stops::before {
+  content: '';
+  position: absolute; left: 15px; top: 8px; bottom: 8px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--success, #10b981) 0%, var(--accent, #06b6d4) 50%, #e67e22 100%);
+  border-radius: 2px; opacity: 0.5;
+}
+.mp-stop {
+  display: flex; align-items: stretch; gap: 0;
+  /* Wrap rather than crush. The row has an unhideable name column, a role chip
+     and up to three 28-44px action buttons; in a narrow sidebar (the rail drops
+     to ~240px at a 1000px viewport, ~159px at 420px) they cannot share one line,
+     and the old `overflow: hidden` silently clipped the buttons away. With wrap,
+     flex first shrinks the body to its floor and only then moves the actions to
+     their own line — width-driven, so no breakpoint guesswork. */
+  flex-wrap: wrap;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer; transition: all 0.15s;
+  position: relative; overflow: hidden;
+}
+.mp-stop:hover {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.14);
+  transform: translateX(1px);
+}
+.mp-stop.selected {
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 2px rgba(6,182,212,0.15);
+}
+.mp-stop-bar {
+  width: 4px; flex-shrink: 0;
+}
+.mp-stop.is-origin .mp-stop-bar { background: var(--success, #10b981); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
+.mp-stop.is-dest .mp-stop-bar { background: #e67e22; box-shadow: 0 0 8px rgba(230,126,34,0.35); }
+.mp-stop.is-mid .mp-stop-bar { background: var(--accent, #06b6d4); }
+/* Intermediate stops' bar doubles as the drag handle: it is the visual grip the
+   row already reads, so reordering needs no extra chrome. The painted bar stays
+   4px so the row's geometry is untouched; the grip is a transparent ::before
+   beside it (a padding-based enlargement would paint the colour across the
+   padding box and fatten the bar).
+
+   The extension is RIGHT-ONLY, and that is measured, not stylistic: the bar is
+   the row's first child and `.mp-stop` clips (`overflow: hidden`, needed for its
+   rounded surface), so anything hanging left of the bar is unreachable. 12px is
+   the most that stays clear of the stop icon — reaching further would swallow
+   the icon's own tap-to-center, the row's primary action. Verified in Chromium:
+   hit area x-2 → x+13, the icon from x+14.
+
+   DOCUMENTED TOUCH-TARGET EXCEPTION (AGENTS §5.2): the grip is ~16×43px, short
+   of 44px wide, because widening it further would cover the row's tap-to-center
+   target. It ships with a complete keyboard path instead (↑ / ↓ on the focused
+   handle) and a row-height hit box. */
+.mp-stop-bar--handle {
+  padding: 0;
+  border: 0;
+  cursor: grab;
+  touch-action: none;             /* pointermove drives the drag, not the scroller */
+  position: relative;
+}
+.mp-stop-bar--handle::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px 0 0;             /* widen the grab area without moving the bar */
+}
+.mp-stop-bar--handle:active { cursor: grabbing; }
+.mp-stop-bar--handle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+/* The lifted row follows the pointer as a dimmed placeholder; the row order
+   under it IS the new order, so no separate drop indicator is needed. */
+.mp-stop--dragging {
+  opacity: 0.55;
+  transform: none;
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  background: rgba(6,182,212,0.10);
+}
+/* The name column must never be the thing that gives way. `min-width: 0` let
+   it shrink to literally 0px once the row's fixed parts (bar + icon + action
+   buttons, and previously the role chip) filled the sidebar's 299px content
+   width — the destination stop rendered with no visible name. The floor is
+   what keeps a name readable at the narrowest real rail width. */
+.mp-stop-body {
+  flex: 1; min-width: 96px;
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.mp-stop-name {
+  font-weight: 700; font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-stop-meta {
+  font-size: 9px; font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  display: flex; gap: 8px; align-items: center;
+}
+.mp-stop-leg { color: var(--text-tertiary, #64748b); opacity: 0.8; }
+.mp-stop-total { color: var(--accent, #06b6d4); opacity: 0.9; }
+/* The terminal role chip (Start / End) was REMOVED from the stop row (user
+   request). The row's own position-based bubble (⛳ / 🏁) plus the first stop's
+   &quot;Start&quot; meta already say which end is which, and dropping the chip returns
+   ~32-87px of the sidebar's ~299px content width to the name column. The map
+   markers keep their long role labels. The `.is-origin` / `.is-dest` classes
+   still style the rows themselves. */
+.mp-stop-icon {
+  width: 28px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; align-self: center;
+}
+.mp-stop.is-origin .mp-stop-icon,
+.mp-stop.is-dest .mp-stop-icon {
+  font-size: 20px;
+}
+.mp-stop.is-origin .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(16,185,129,0.5)); }
+.mp-stop.is-dest .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(230,126,34,0.5)); }
+/* `margin-left: auto` keeps the actions at the row's right edge whether they sit
+   beside the name or have wrapped onto their own line. On a phone the sidebar is
+   ~159px and three 44px touch targets (132px) do not fit a ~116px line, so the
+   group may shrink and wrap its own buttons rather than overflow and be clipped
+   (the row's `overflow: hidden` would eat them silently). On desktop there is
+   always room, so it never shrinks. */
+.mp-stop-actions {
+  display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end;
+  flex-shrink: 1; min-width: 0;
+  align-self: center; padding-right: 6px; margin-left: auto;
+}
+
+/* ── POI list ────────────────────────────────────────────────────── */
+.mp-poi-list {
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 180px; overflow-y: auto;
+}
+/* An empty POI list carries the empty-state block (icon + title + hint), which
+   is taller than the 180px cap above — the cap is there to scroll a LONG list
+   inside the panel, so it is lifted while the list has no rows. */
+.mp-poi-list.mp-list-empty { max-height: none; overflow: visible; }
+.mp-poi {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi:hover {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.08);
+}
+.mp-poi.selected {
+  border-color: var(--violet, #a78bfa);
+  background: rgba(167,139,250,0.08);
+}
+.mp-poi-icon {
+  width: 26px; height: 26px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(167,139,250,0.10);
+  border: 1px solid rgba(167,139,250,0.20);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; flex-shrink: 0;
+}
+/* The icon is the row's TYPE CONTROL (user request: tap it to change the POI's
+   category). Same 26px box as the plain icon — this class only adds what a
+   button needs ON TOP of it (UA padding, the inherited font/colour), so the box
+   is one geometry and the global reset keeps owning box-sizing. */
+.mp-poi-icon-btn {
+  padding: 0; font-family: inherit; color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+}
+.mp-poi-icon-btn:hover { background: rgba(167,139,250,0.20); border-color: rgba(167,139,250,0.45); }
+.mp-poi-icon-btn:active { transform: scale(0.92); }
+.mp-poi-icon-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-poi-icon-btn[aria-expanded=&quot;true&quot;] { background: rgba(167,139,250,0.28); border-color: var(--violet, #a78bfa); }
+.mp-poi-name {
+  flex: 1; min-width: 0;
+  font-weight: 600; font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-poi-label {
+  font-size: 8px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); opacity: 0.7;
+}
+.mp-poi-forecast {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 3px 6px; border-radius: 4px;
+  background: rgba(6,182,212,0.08);
+  border: 1px solid rgba(6,182,212,0.18);
+  color: var(--accent, #06b6d4);
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi-forecast:hover { background: rgba(6,182,212,0.18); }
+.mp-poi-actions {
+  display: flex; gap: 2px; flex-shrink: 0;
+}
+
+/* ── Add stop / Add POI buttons ──────────────────────────────────── */
+.mp-add-btn {
+  width: 100%;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed rgba(255,255,255,0.15);
+  background: transparent;
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.15s;
+  padding: 7px 0;
+}
+.mp-add-btn:hover { border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4); }
+.mp-add-btn.poi-add:hover { border-color: rgba(167,139,250,0.4); color: var(--violet, #a78bfa); }
+.mp-add-btn.active {
+  border-color: rgba(6,182,212,0.45); border-style: solid;
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+}
+/* Armed POI variant keeps its violet identity: the two list buttons live on
+   different tabs of the same strip, so the armed state has to say WHICH list
+   the map tap will fill, not just THAT something is armed. */
+.mp-add-btn.poi-add.active {
+  border-color: rgba(167,139,250,0.5); border-style: solid;
+  background: rgba(167,139,250,0.14); color: var(--violet, #a78bfa);
+}
+/* Nothing selected → nothing to add, so the button is genuinely unavailable
+   (user request: no click at all, not a click that only explains itself). It
+   must not keep the hover accent an enabled button shows, or it would still
+   read as a live control. `.active` can never combine with this state: the
+   armed button is the enabled one. */
+.mp-add-btn:disabled,
+.mp-add-btn[disabled] {
+  border-color: rgba(255,255,255,0.08); border-style: dashed;
+  background: transparent; color: rgba(100,116,139,0.65);
+  cursor: not-allowed;
+}
+.mp-add-btn:disabled:hover,
+.mp-add-btn:disabled:focus,
+.mp-add-btn[disabled]:hover,
+.mp-add-btn[disabled]:focus {
+  border-color: rgba(255,255,255,0.08); color: rgba(100,116,139,0.65);
+}
+
+/* ── POI visibility toggle ───────────────────────────────────────── */
+.mp-toggle-pois {
+  height: 28px; padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8);
+  font: 700 8px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s;
+  flex-shrink: 0;
+}
+.mp-toggle-pois:hover { background: rgba(255,255,255,0.08); }
+.mp-toggle-pois.on {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+
+/* ── Marker-type filter chips (Per-type map filter) ───────────────── */
+/* One chip per type the user actually has pins of, plus an All reset. The row
+   is built fresh by _renderPoiTypeFilters, so it only holds layout + the two
+   chip states (armed = the type is drawn, off = its pins are hidden). */
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+.mp-icon-btn { flex-shrink: 0; }
+/* The glyph is an inline SVG (MapPanel.mjs's ICO_* constants), not a font
+   character: an emoji icon depends on the platform's emoji font and renders as
+   a placeholder box where a codepoint is missing (user report on the delete
+   button). `currentColor` in those paths means the primitive's colour drives
+   the icon — including the destructive hover. */
+.mp-icon-btn svg { display: block; width: 14px; height: 14px; }
+.mp-weather-btn svg { width: 15px; height: 15px; }
+
+/* ── Route head (editable title + activity picker) above search ── */
+.mp-route-head {
+  display: flex; align-items: center; gap: 8px;
+}
+.mp-route-head .mp-field-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); flex-shrink: 0; white-space: nowrap;
+  user-select: none;
+  /* Neutralize the legacy unscoped `label { margin-top: 20px; display: block }`
+     from _forms.css which otherwise pushes the label down off-center in its
+     flex row (same class of bug as the activity pill's button margin). */
+  margin: 0; display: inline-block; line-height: 1; vertical-align: middle;
+  align-self: center;
+}
+.mp-route-title-input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  font-size: 13px; font-weight: 700; color: var(--text-primary, #f8fafc);
+  font-family: inherit; margin: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mp-route-title-input:focus {
+  outline: none; border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-route-title-input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+.mp-activity-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); cursor: pointer;
+  font-size: 11px; font-weight: 700; font-family: inherit;
+  flex-shrink: 0; transition: all 0.15s;
+  /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
+     from _forms.css which otherwise pushes the activity pill low in its flex
+     row (the old `.mp-sidebar .mp-activity-pill` reset no longer applies now
+     the picker lives in the bottom Details body). */
+  margin: 0;
+}
+.mp-activity-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }
+.mp-activity-pill:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-sidebar .mp-activity-pill { margin: 0; }
+
+/* ── Search bar in sidebar ──────────────────────────────────────── */
+.mp-search-wrap {
+  display: flex; align-items: center; gap: 6px; height: 44px;
+  padding: 0 10px; border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* Kill margins on all children — catches browser user-agent misalignments */
+.mp-search-wrap > * { margin-top: 0; margin-bottom: 0; }
+.mp-search-wrap:focus-within {
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-search-wrap .search-ico {
+  font-size: 14px; opacity: 0.4; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px;
+  transition: opacity 0.15s;
+}
+/* Loading spinner — replaces the 🔍 icon during geocoding */
+.mp-search-wrap .search-ico.loading {
+  width: 16px; height: 16px; opacity: 1; color: transparent;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-top-color: var(--accent, #06b6d4);
+  border-radius: 50%;
+  animation: mpSearchSpin 0.6s linear infinite;
+}
+@keyframes mpSearchSpin { to { transform: rotate(360deg); } }
+.mp-search-wrap input {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-size: 13px; color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-weight: 600; padding: 0;
+}
+.mp-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+/* ── GO / Enter button ─────────────────────────────────────────── */
+.mp-search-go {
+  width: 36px; height: 36px; padding: 0; border-radius: 8px; flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+  font-size: 13px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: 'Sora', sans-serif;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  transform: translateY(0);
+}
+.mp-search-go:hover {
+  background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 4px 16px rgba(6,182,212,0.22);
+  transform: translateY(-1px);
+}
+.mp-search-go:active {
+  transform: translateY(0) scale(0.95);
+  transition: all 0.06s ease;
+}
+
+/* Preview stats inside the bottom Details section — live estimate from the
+   drafted waypoints (distance / est. duration / ascent / descent). The Details
+   body flex owns the vertical spacing. FOUR equal columns that can each shrink
+   (minmax(0,1fr), as the saved-route strip does) so a narrow rail never wraps a
+   cell onto a second row. */
+.mp-preview-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  margin: 0;
+}
+/* Phones: the map's left column is ~170-225px there, which leaves a four-cell
+   row only 30-44px per cell — measured in Chromium against this stylesheet, the
+   values (&quot;+1.234 m&quot;) need ~40px and their neighbours' icons got clipped behind
+   them. Two even columns instead: every cell keeps its full label and number,
+   and the strip grows DOWNWARD on the one surface where that is free. */
+@media (max-width: 560px) {
+  .mp-header { padding: 10px; gap: 8px; }
+  .mp-header-title { flex-basis: 100%; }
+  .mp-header-toolbar { width: 100%; justify-content: flex-end; }
+  .mp-map { min-height: 240px; z-index: 0; }
+  /* Keep the sidebar in the second grid column on phones too. */
+  .mp-body { grid-template-columns: minmax(0, 1fr) clamp(150px, 38%, 220px); }
+  .mp-sidebar { padding: 8px; }
+  .mp-sidebar-content { gap: 14px; }
+  .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-btn { min-height: 44px; }
+  /* The type chips are the POIs tab's only per-type control, so they clear the
+     touch target too (they wrap onto as many rows as they need). */
+  .mp-poi-filter { min-height: 44px; padding: 0 12px; }
+  /* Two tabs share a ~145px strip at this width — a full 44px box, not the
+     36px one that only clears the target together with the strip's padding. */
+  .mp-tab { min-height: 44px; padding: 0 6px; }
+  /* The compact icon buttons are 18-22px wide — min-height alone leaves a
+     narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
+  .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn, .mp-poi-icon-btn { min-width: 44px; min-height: 44px; }
+}
+
+</style></head><body><div class=&quot;mp-poi-filters&quot; role=&quot;group&quot; aria-label=&quot;Filter markers by type&quot; id=&quot;chips&quot;><button type=&quot;button&quot; class=&quot;mp-poi-filter mp-poi-filter--all active&quot; data-poi-type-filter=&quot;*&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> All</button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;water&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Water source <span class=&quot;mp-poi-filter-n&quot;>3</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;camp&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Campsite <span class=&quot;mp-poi-filter-n&quot;>2</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;summit&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Summit <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;shelter&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Shelter <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;custom:Bothie&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Bothie <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Untyped <span class=&quot;mp-poi-filter-n&quot;>2</span></button></div></body></html>"></iframe><iframe id="f700" width="700" height="180" srcdoc="<!doctype html><html><head><meta charset=&quot;utf-8&quot;><style>
+html,body{margin:0}
+body{padding:8px;background:#0f172a;color:#e2e8f0;font-family:Inter,-apple-system,sans-serif}
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+@media (max-width: 560px) {
+  .rail-sheet-head .mp-header-sub { display: none; }
+}
+/* Reset margins on ALL direct children */
+.mp-header-toolbar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements specifically */
+.mp-header-toolbar button { margin: 0; }
+
+/* ── Pill buttons (tile selector, overlays) ─────────────────────── */
+.mp-pill {
+  height: 34px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.03);
+  color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 10px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  margin: 0; transform: translateY(0);
+}
+.mp-pill:hover { border-color: rgba(255,255,255,0.25); color: var(--text-primary, #f8fafc); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+.mp-pill:active { transform: translateY(0) scale(0.97); transition: all 0.08s ease; }
+.mp-pill.active {
+  border-color: rgba(6,182,212,0.45);
+  background: rgba(6,182,212,0.10);
+  color: var(--accent, #06b6d4);
+  box-shadow: 0 0 12px rgba(6,182,212,0.12);
+}
+
+/* ── Popovers (tile, overlays, more) ────────────────────────────── */
+.mp-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; width: 180px;
+  background: rgba(15,23,42,0.95); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--radius-sm, 8px); padding: 6px; z-index: 9999;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  backdrop-filter: blur(16px);
+  animation: mpPopoverIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes mpPopoverIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mp-popover.right { left: auto; right: 0; }
+.mp-popover-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8); position: relative;
+}
+.mp-popover-item:hover {
+  background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc);
+  transform: translateX(2px);
+}
+.mp-popover-item:active { transform: translateX(0) scale(0.97); transition: all 0.06s ease; }
+/* Offline-map cost on the More → Download map item (the shared
+   OfflineMapAction controller paints [data-cache-hint]): the popover is a
+   fixed 180px, so the price takes its own sub-line instead of stretching or
+   wrapping the item's label. */
+#mp-more-dlmap { flex-wrap: wrap; }
+#mp-more-dlmap [data-cache-hint] {
+  flex-basis: 100%;
+  margin-top: -3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+#mp-more-dlmap [data-cache-hint][hidden] { display: none; }
+.mp-popover-item.active {
+  background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
+}
+
+/* ── More (⋮) button ────────────────────────────────────────────── */
+/* Right padding so the header's last pill isn't flush against the sheet
+   edge when the map runs in the inspector rail. */
+.mp-more-wrap { padding-right: 12px; }
+.mp-more-btn {
+  width: 34px; height: 34px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+  font-size: 18px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; line-height: 1;
+  padding: 0;
+  margin: 0; transform: rotate(0deg);
+  /* Match the .mp-pill header buttons (34px height/radius) so the ⋮ sits
+     level with the tile/overlays pills. The wrapper still carries the 12px
+     right padding for sheet-edge breathing room. */
+  flex-shrink: 0;
+}
+.mp-more-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); transform: rotate(90deg); }
+.mp-more-btn:active { transform: rotate(90deg) scale(0.9); transition: all 0.06s ease; }
+/* Divider inside the ⋯ menu, between the route-owning actions and the &quot;open
+   elsewhere&quot; links (map sidebar v2 mockup). */
+.mp-popover-separator {
+  height: 1px; margin: 4px 6px;
+  background: rgba(255,255,255,0.08);
+}
+
+/* ── Body (map + details | sidebar) ───────────────────────────── */
+/* The layout is deliberately explicit: the map and its details share the
+   left grid column, while #mp-sidebar owns the right grid column. Using grid
+   here avoids flex wrapping or child-height differences ever placing the
+   sidebar below the map or between the map and its details. */
+.mp-body {
+  flex: 1; min-height: 0; position: relative;
+  display: grid; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 24%, 320px);
+  grid-template-rows: minmax(0, 1fr);
+}
+/* Left column: #map-inline-container on top, #mp-details underneath. */
+.mp-map-col {
+  grid-column: 1; grid-row: 1;
+  min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+}
+.mp-map {
+  flex: 1 1 auto; min-height: 0;
+  min-width: 0; background: #0b0c10; position: relative; overflow: hidden;
+  /* Contain Leaflet: the map's panes carry z-index up to ~1000, and without
+     a stacking context they escape and paint OVER the header popovers
+     (z-index 9999, but capped inside the header's own z-index:10 context).
+     z-index:0 keeps every Leaflet layer inside the map, so the tile /
+     overlay / transport / more popovers layer above it. */
+  z-index: 0;
+}
+.mp-map-lifecycle,
+.mp-map-connectivity {
+  position: absolute; left: 12px; right: 12px; top: 12px; z-index: 700;
+  padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+  color: var(--text-secondary, #cbd5e1); font-size: 11px; font-weight: 700;
+  pointer-events: none; text-align: center;
+}
+.mp-map-lifecycle[data-state=&quot;error&quot;] { color: var(--critical, #ef4444); }
+.mp-map-connectivity { top: auto; bottom: 12px; color: var(--warning, #f59e0b); }
+.mp-map-lifecycle[hidden], .mp-map-connectivity[hidden] { display: none; }
+
+/* ── Sidebar ────────────────────────────────────────────────────── */
+.mp-sidebar {
+  /* Always the right-hand grid column, alongside BOTH the map and details. */
+  grid-column: 2; grid-row: 1;
+  width: auto; min-width: 0; max-width: none;
+  align-self: stretch;
+  background: rgba(9,10,15,0.75);
+  border-left: 1px solid rgba(255,255,255,0.08);
+  padding: 10px; display: flex; flex-direction: column; gap: 20px;
+  backdrop-filter: blur(16px);
+  position: relative;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  /* A bit more color (user request): violet wash from the top corner so the
+     sidebar reads as a distinct surface, not a flat dark strip. */
+  background-image:
+    radial-gradient(520px 380px at -14% -10%, color-mix(in srgb, var(--violet, #a78bfa) 10%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01));
+}
+/* Reset margins on ALL direct children */
+.mp-sidebar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements — user-agent defaults */
+.mp-sidebar button { margin: 0; }
+/* Sub-content wrapper — the sidebar is always expanded now (no toggle grip). */
+.mp-sidebar-content {
+  background: rgba(255,255,255,0.03);
+  /* 22px gap between inner components (user request): search, waypoints,
+     actions, route-dependent sections get clear breathing room. */
+  display: flex; flex-direction: column; gap: 22px;
+  flex: 1; min-height: 0; overflow-y: auto;
+  border-radius: var(--radius-sm, 8px);
+}
+/* Create-trip actions pinned to the sidebar BOTTOM (user request): the auto
+   top margin absorbs any leftover vertical space in this column flex, so the
+   pin hugs the bottom edge even when the scrollable content above is short.
+   A hairline top border separates it from the scrollable content like a
+   fixed footer. */
+.mp-actions-pin {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  /* Vertical divider (user request): a left hairline marks the pinned
+     actions strip off from the sidebar content edge, matching the top
+     hairline so it reads as one outline. */
+  border-left: 2px solid rgba(255,255,255,0.10);
+  display: flex; flex-direction: column; gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Sidebar footer (conditional actions) ─────────────────────────── */
+.mp-sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; gap: 8px;
+  flex-shrink: 0;
+}
+/* The page sets `hidden` on the footer to hand it the whole column, and a
+   `display: flex` declaration beats the UA [hidden] rule — so hiding here is
+   explicit. Without this the footer kept painting below the page and squeezed
+   it to the steps' content height (measured in Chromium: 614px of an 833px
+   column, with the Calculate CTA still on screen). */
+.mp-sidebar-footer[hidden] { display: none; }
+/* Full-width footer CTAs at the 44px touch target. This is the footer's own
+   layout decision; the canonical .ul-cta system owns the look. */
+.mp-sidebar-footer .mp-cta-primary,
+.mp-sidebar-footer .mp-btn-primary {
+  width: 100%; min-height: 44px;
+}
+.mp-sidebar-footer .mp-actions-pin {
+  border-top: none;
+  border-left: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+/* ── Sidebar tabs (route stops ⇄ points of interest) ────────────── */
+/* The sidebar's two lists are PEERS, so they are tabs, not a stack: each tab
+   carries its list's icon, label and count badge, and the panel below swaps
+   which list is on screen. The per-list collapse headers (.mp-section /
+   .mp-section-head / .mp-chevron / .mp-section-body) were retired with them —
+   a tab already shows and hides its list, so a second collapsible header row
+   for the same list was duplicate chrome in the sidebar's ~299px content
+   width, and the count chip it held now sits in the tab where it also tells
+   the user the OTHER list has something in it. */
+.mp-tabs {
+  /* Two tabs share one row while there is room for both (~2×120px + gap);
+     below that each tab wraps to its own full-width row instead of being
+     squeezed until its label is unreadable. Measured in Chromium at
+     1400/1000/700/560/420/320px: the strip never overflows its column and a
+     tab is never narrower than its own icon + count. */
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px);
+}
+.mp-tab {
+  flex: 1 1 120px; min-width: 0;
+  /* 36px box + the strip's 4px padding = the 44px touch target (AGENTS §5.2);
+     the ≤560px block below raises it to a full-height 44px box. */
+  min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  margin: 0; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--text-secondary, #94a3b8);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.mp-tab:hover { background: rgba(255,255,255,0.05); color: var(--text-primary, #f8fafc); }
+.mp-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-tab.active {
+  background: rgba(6,182,212,0.10);
+  border-color: rgba(6,182,212,0.35);
+  color: var(--accent, #06b6d4);
+}
+/* The label is the last thing to give way — and only for an unexpectedly long
+   translation; the wrap above is what normally keeps it whole. */
+.mp-tab-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mp-tab-count {
+  flex-shrink: 0;
+  font: 700 9px/1 var(--font-mono, 'JetBrains Mono', monospace);
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 999px; padding: 2px 6px;
+  color: var(--text-secondary, #94a3b8);
+}
+.mp-tab-count.is-routing { color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); background: rgba(6,182,212,0.10); }
+.mp-tab-count.is-poi { color: var(--violet, #a78bfa); border-color: rgba(167,139,250,0.25); background: rgba(167,139,250,0.08); }
+
+/* ── Tab panels (one list each) ─────────────────────────────────── */
+.mp-tabpanel {
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0; min-height: 0;
+  /* The sidebar column (.mp-sidebar-content) is the scroll container, so a
+     panel must keep its NATURAL height and let the COLUMN scroll. Without
+     this the panel is compressed to the leftover space and every child is
+     squeezed with it — measured in Chromium: the POI empty state collapsed to
+     7px and the stop rows were clipped instead of scrolling. */
+  flex-shrink: 0;
+}
+/* `[hidden]` needs the explicit rule: without it the flex display above wins
+   the cascade and the unselected list keeps painting (the same class of bug
+   the pick-confirm button hit). */
+.mp-tabpanel[hidden] { display: none; }
+/* &quot;drag to reorder&quot; — a hint row under the stops list, shown only when an
+   intermediate stop can actually move (a 2-stop route has nothing between its
+   terminals). */
+.mp-list-hint {
+  font-size: 8px; font-weight: 600; color: var(--text-tertiary, #64748b);
+  opacity: 0.7; text-align: center;
+}
+.mp-list-hint[hidden] { display: none; }
+/* POIs tab: the map-markers toggle gets a labelled row — the chip is about the
+   MAP (it drops the pins, not just the rows), which the removed section header
+   used to say by sitting next to the list's title. */
+.mp-toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.mp-toggle-row-label {
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-tertiary, #64748b);
+}
+
+/* ── Route stops — roadmap visual ────────────────────────────────── */
+.mp-route-stops {
+  display: flex; flex-direction: column;
+  position: relative; padding-left: 22px;
+}
+.mp-route-stops::before {
+  content: '';
+  position: absolute; left: 15px; top: 8px; bottom: 8px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--success, #10b981) 0%, var(--accent, #06b6d4) 50%, #e67e22 100%);
+  border-radius: 2px; opacity: 0.5;
+}
+.mp-stop {
+  display: flex; align-items: stretch; gap: 0;
+  /* Wrap rather than crush. The row has an unhideable name column, a role chip
+     and up to three 28-44px action buttons; in a narrow sidebar (the rail drops
+     to ~240px at a 1000px viewport, ~159px at 420px) they cannot share one line,
+     and the old `overflow: hidden` silently clipped the buttons away. With wrap,
+     flex first shrinks the body to its floor and only then moves the actions to
+     their own line — width-driven, so no breakpoint guesswork. */
+  flex-wrap: wrap;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer; transition: all 0.15s;
+  position: relative; overflow: hidden;
+}
+.mp-stop:hover {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.14);
+  transform: translateX(1px);
+}
+.mp-stop.selected {
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 2px rgba(6,182,212,0.15);
+}
+.mp-stop-bar {
+  width: 4px; flex-shrink: 0;
+}
+.mp-stop.is-origin .mp-stop-bar { background: var(--success, #10b981); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
+.mp-stop.is-dest .mp-stop-bar { background: #e67e22; box-shadow: 0 0 8px rgba(230,126,34,0.35); }
+.mp-stop.is-mid .mp-stop-bar { background: var(--accent, #06b6d4); }
+/* Intermediate stops' bar doubles as the drag handle: it is the visual grip the
+   row already reads, so reordering needs no extra chrome. The painted bar stays
+   4px so the row's geometry is untouched; the grip is a transparent ::before
+   beside it (a padding-based enlargement would paint the colour across the
+   padding box and fatten the bar).
+
+   The extension is RIGHT-ONLY, and that is measured, not stylistic: the bar is
+   the row's first child and `.mp-stop` clips (`overflow: hidden`, needed for its
+   rounded surface), so anything hanging left of the bar is unreachable. 12px is
+   the most that stays clear of the stop icon — reaching further would swallow
+   the icon's own tap-to-center, the row's primary action. Verified in Chromium:
+   hit area x-2 → x+13, the icon from x+14.
+
+   DOCUMENTED TOUCH-TARGET EXCEPTION (AGENTS §5.2): the grip is ~16×43px, short
+   of 44px wide, because widening it further would cover the row's tap-to-center
+   target. It ships with a complete keyboard path instead (↑ / ↓ on the focused
+   handle) and a row-height hit box. */
+.mp-stop-bar--handle {
+  padding: 0;
+  border: 0;
+  cursor: grab;
+  touch-action: none;             /* pointermove drives the drag, not the scroller */
+  position: relative;
+}
+.mp-stop-bar--handle::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px 0 0;             /* widen the grab area without moving the bar */
+}
+.mp-stop-bar--handle:active { cursor: grabbing; }
+.mp-stop-bar--handle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+/* The lifted row follows the pointer as a dimmed placeholder; the row order
+   under it IS the new order, so no separate drop indicator is needed. */
+.mp-stop--dragging {
+  opacity: 0.55;
+  transform: none;
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  background: rgba(6,182,212,0.10);
+}
+/* The name column must never be the thing that gives way. `min-width: 0` let
+   it shrink to literally 0px once the row's fixed parts (bar + icon + action
+   buttons, and previously the role chip) filled the sidebar's 299px content
+   width — the destination stop rendered with no visible name. The floor is
+   what keeps a name readable at the narrowest real rail width. */
+.mp-stop-body {
+  flex: 1; min-width: 96px;
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.mp-stop-name {
+  font-weight: 700; font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-stop-meta {
+  font-size: 9px; font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  display: flex; gap: 8px; align-items: center;
+}
+.mp-stop-leg { color: var(--text-tertiary, #64748b); opacity: 0.8; }
+.mp-stop-total { color: var(--accent, #06b6d4); opacity: 0.9; }
+/* The terminal role chip (Start / End) was REMOVED from the stop row (user
+   request). The row's own position-based bubble (⛳ / 🏁) plus the first stop's
+   &quot;Start&quot; meta already say which end is which, and dropping the chip returns
+   ~32-87px of the sidebar's ~299px content width to the name column. The map
+   markers keep their long role labels. The `.is-origin` / `.is-dest` classes
+   still style the rows themselves. */
+.mp-stop-icon {
+  width: 28px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; align-self: center;
+}
+.mp-stop.is-origin .mp-stop-icon,
+.mp-stop.is-dest .mp-stop-icon {
+  font-size: 20px;
+}
+.mp-stop.is-origin .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(16,185,129,0.5)); }
+.mp-stop.is-dest .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(230,126,34,0.5)); }
+/* `margin-left: auto` keeps the actions at the row's right edge whether they sit
+   beside the name or have wrapped onto their own line. On a phone the sidebar is
+   ~159px and three 44px touch targets (132px) do not fit a ~116px line, so the
+   group may shrink and wrap its own buttons rather than overflow and be clipped
+   (the row's `overflow: hidden` would eat them silently). On desktop there is
+   always room, so it never shrinks. */
+.mp-stop-actions {
+  display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end;
+  flex-shrink: 1; min-width: 0;
+  align-self: center; padding-right: 6px; margin-left: auto;
+}
+
+/* ── POI list ────────────────────────────────────────────────────── */
+.mp-poi-list {
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 180px; overflow-y: auto;
+}
+/* An empty POI list carries the empty-state block (icon + title + hint), which
+   is taller than the 180px cap above — the cap is there to scroll a LONG list
+   inside the panel, so it is lifted while the list has no rows. */
+.mp-poi-list.mp-list-empty { max-height: none; overflow: visible; }
+.mp-poi {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi:hover {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.08);
+}
+.mp-poi.selected {
+  border-color: var(--violet, #a78bfa);
+  background: rgba(167,139,250,0.08);
+}
+.mp-poi-icon {
+  width: 26px; height: 26px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(167,139,250,0.10);
+  border: 1px solid rgba(167,139,250,0.20);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; flex-shrink: 0;
+}
+/* The icon is the row's TYPE CONTROL (user request: tap it to change the POI's
+   category). Same 26px box as the plain icon — this class only adds what a
+   button needs ON TOP of it (UA padding, the inherited font/colour), so the box
+   is one geometry and the global reset keeps owning box-sizing. */
+.mp-poi-icon-btn {
+  padding: 0; font-family: inherit; color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+}
+.mp-poi-icon-btn:hover { background: rgba(167,139,250,0.20); border-color: rgba(167,139,250,0.45); }
+.mp-poi-icon-btn:active { transform: scale(0.92); }
+.mp-poi-icon-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-poi-icon-btn[aria-expanded=&quot;true&quot;] { background: rgba(167,139,250,0.28); border-color: var(--violet, #a78bfa); }
+.mp-poi-name {
+  flex: 1; min-width: 0;
+  font-weight: 600; font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-poi-label {
+  font-size: 8px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); opacity: 0.7;
+}
+.mp-poi-forecast {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 3px 6px; border-radius: 4px;
+  background: rgba(6,182,212,0.08);
+  border: 1px solid rgba(6,182,212,0.18);
+  color: var(--accent, #06b6d4);
+  cursor: pointer; transition: all 0.12s;
+}
+.mp-poi-forecast:hover { background: rgba(6,182,212,0.18); }
+.mp-poi-actions {
+  display: flex; gap: 2px; flex-shrink: 0;
+}
+
+/* ── Add stop / Add POI buttons ──────────────────────────────────── */
+.mp-add-btn {
+  width: 100%;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed rgba(255,255,255,0.15);
+  background: transparent;
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.15s;
+  padding: 7px 0;
+}
+.mp-add-btn:hover { border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4); }
+.mp-add-btn.poi-add:hover { border-color: rgba(167,139,250,0.4); color: var(--violet, #a78bfa); }
+.mp-add-btn.active {
+  border-color: rgba(6,182,212,0.45); border-style: solid;
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+}
+/* Armed POI variant keeps its violet identity: the two list buttons live on
+   different tabs of the same strip, so the armed state has to say WHICH list
+   the map tap will fill, not just THAT something is armed. */
+.mp-add-btn.poi-add.active {
+  border-color: rgba(167,139,250,0.5); border-style: solid;
+  background: rgba(167,139,250,0.14); color: var(--violet, #a78bfa);
+}
+/* Nothing selected → nothing to add, so the button is genuinely unavailable
+   (user request: no click at all, not a click that only explains itself). It
+   must not keep the hover accent an enabled button shows, or it would still
+   read as a live control. `.active` can never combine with this state: the
+   armed button is the enabled one. */
+.mp-add-btn:disabled,
+.mp-add-btn[disabled] {
+  border-color: rgba(255,255,255,0.08); border-style: dashed;
+  background: transparent; color: rgba(100,116,139,0.65);
+  cursor: not-allowed;
+}
+.mp-add-btn:disabled:hover,
+.mp-add-btn:disabled:focus,
+.mp-add-btn[disabled]:hover,
+.mp-add-btn[disabled]:focus {
+  border-color: rgba(255,255,255,0.08); color: rgba(100,116,139,0.65);
+}
+
+/* ── POI visibility toggle ───────────────────────────────────────── */
+.mp-toggle-pois {
+  height: 28px; padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8);
+  font: 700 8px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s;
+  flex-shrink: 0;
+}
+.mp-toggle-pois:hover { background: rgba(255,255,255,0.08); }
+.mp-toggle-pois.on {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+
+/* ── Marker-type filter chips (Per-type map filter) ───────────────── */
+/* One chip per type the user actually has pins of, plus an All reset. The row
+   is built fresh by _renderPoiTypeFilters, so it only holds layout + the two
+   chip states (armed = the type is drawn, off = its pins are hidden). */
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
+
+/* ── Icon buttons (edit / delete / weather) ───────────────────────── */
+/* Row and POI action buttons ride the CANONICAL panel icon-button primitive
+   (.panel-icon-btn-sm, _panel-primitives.css) — the same 28px box the Saved
+   Routes row trigger uses. This class is only the panel's hook plus layout: it
+   must not re-declare the primitive's size, border, background or hover, or
+   the panel drifts back off the canonical buttons (it shipped a 26×26 box with
+   private chrome before). */
+.mp-icon-btn { flex-shrink: 0; }
+/* The glyph is an inline SVG (MapPanel.mjs's ICO_* constants), not a font
+   character: an emoji icon depends on the platform's emoji font and renders as
+   a placeholder box where a codepoint is missing (user report on the delete
+   button). `currentColor` in those paths means the primitive's colour drives
+   the icon — including the destructive hover. */
+.mp-icon-btn svg { display: block; width: 14px; height: 14px; }
+.mp-weather-btn svg { width: 15px; height: 15px; }
+
+/* ── Route head (editable title + activity picker) above search ── */
+.mp-route-head {
+  display: flex; align-items: center; gap: 8px;
+}
+.mp-route-head .mp-field-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b); flex-shrink: 0; white-space: nowrap;
+  user-select: none;
+  /* Neutralize the legacy unscoped `label { margin-top: 20px; display: block }`
+     from _forms.css which otherwise pushes the label down off-center in its
+     flex row (same class of bug as the activity pill's button margin). */
+  margin: 0; display: inline-block; line-height: 1; vertical-align: middle;
+  align-self: center;
+}
+.mp-route-title-input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  font-size: 13px; font-weight: 700; color: var(--text-primary, #f8fafc);
+  font-family: inherit; margin: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mp-route-title-input:focus {
+  outline: none; border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-route-title-input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+.mp-activity-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); cursor: pointer;
+  font-size: 11px; font-weight: 700; font-family: inherit;
+  flex-shrink: 0; transition: all 0.15s;
+  /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
+     from _forms.css which otherwise pushes the activity pill low in its flex
+     row (the old `.mp-sidebar .mp-activity-pill` reset no longer applies now
+     the picker lives in the bottom Details body). */
+  margin: 0;
+}
+.mp-activity-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }
+.mp-activity-pill:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-sidebar .mp-activity-pill { margin: 0; }
+
+/* ── Search bar in sidebar ──────────────────────────────────────── */
+.mp-search-wrap {
+  display: flex; align-items: center; gap: 6px; height: 44px;
+  padding: 0 10px; border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* Kill margins on all children — catches browser user-agent misalignments */
+.mp-search-wrap > * { margin-top: 0; margin-bottom: 0; }
+.mp-search-wrap:focus-within {
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
+}
+.mp-search-wrap .search-ico {
+  font-size: 14px; opacity: 0.4; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px;
+  transition: opacity 0.15s;
+}
+/* Loading spinner — replaces the 🔍 icon during geocoding */
+.mp-search-wrap .search-ico.loading {
+  width: 16px; height: 16px; opacity: 1; color: transparent;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-top-color: var(--accent, #06b6d4);
+  border-radius: 50%;
+  animation: mpSearchSpin 0.6s linear infinite;
+}
+@keyframes mpSearchSpin { to { transform: rotate(360deg); } }
+.mp-search-wrap input {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-size: 13px; color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-weight: 600; padding: 0;
+}
+.mp-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+/* ── GO / Enter button ─────────────────────────────────────────── */
+.mp-search-go {
+  width: 36px; height: 36px; padding: 0; border-radius: 8px; flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
+  font-size: 13px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: 'Sora', sans-serif;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  transform: translateY(0);
+}
+.mp-search-go:hover {
+  background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 4px 16px rgba(6,182,212,0.22);
+  transform: translateY(-1px);
+}
+.mp-search-go:active {
+  transform: translateY(0) scale(0.95);
+  transition: all 0.06s ease;
+}
+
+/* Preview stats inside the bottom Details section — live estimate from the
+   drafted waypoints (distance / est. duration / ascent / descent). The Details
+   body flex owns the vertical spacing. FOUR equal columns that can each shrink
+   (minmax(0,1fr), as the saved-route strip does) so a narrow rail never wraps a
+   cell onto a second row. */
+.mp-preview-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  margin: 0;
+}
+/* Phones: the map's left column is ~170-225px there, which leaves a four-cell
+   row only 30-44px per cell — measured in Chromium against this stylesheet, the
+   values (&quot;+1.234 m&quot;) need ~40px and their neighbours' icons got clipped behind
+   them. Two even columns instead: every cell keeps its full label and number,
+   and the strip grows DOWNWARD on the one surface where that is free. */
+@media (max-width: 560px) {
+  .mp-header { padding: 10px; gap: 8px; }
+  .mp-header-title { flex-basis: 100%; }
+  .mp-header-toolbar { width: 100%; justify-content: flex-end; }
+  .mp-map { min-height: 240px; z-index: 0; }
+  /* Keep the sidebar in the second grid column on phones too. */
+  .mp-body { grid-template-columns: minmax(0, 1fr) clamp(150px, 38%, 220px); }
+  .mp-sidebar { padding: 8px; }
+  .mp-sidebar-content { gap: 14px; }
+  .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-btn { min-height: 44px; }
+  /* The type chips are the POIs tab's only per-type control, so they clear the
+     touch target too (they wrap onto as many rows as they need). */
+  .mp-poi-filter { min-height: 44px; padding: 0 12px; }
+  /* Two tabs share a ~145px strip at this width — a full 44px box, not the
+     36px one that only clears the target together with the strip's padding. */
+  .mp-tab { min-height: 44px; padding: 0 6px; }
+  /* The compact icon buttons are 18-22px wide — min-height alone leaves a
+     narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
+  .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn, .mp-poi-icon-btn { min-width: 44px; min-height: 44px; }
+}
+
+</style></head><body><div class=&quot;mp-poi-filters&quot; role=&quot;group&quot; aria-label=&quot;Filter markers by type&quot; id=&quot;chips&quot;><button type=&quot;button&quot; class=&quot;mp-poi-filter mp-poi-filter--all active&quot; data-poi-type-filter=&quot;*&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> All</button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;water&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Water source <span class=&quot;mp-poi-filter-n&quot;>3</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;camp&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Campsite <span class=&quot;mp-poi-filter-n&quot;>2</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;summit&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Summit <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;shelter&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Shelter <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;custom:Bothie&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Bothie <span class=&quot;mp-poi-filter-n&quot;>1</span></button><button type=&quot;button&quot; class=&quot;mp-poi-filter active&quot; data-poi-type-filter=&quot;&quot; aria-pressed=&quot;true&quot;><span aria-hidden=&quot;true&quot;>📍</span> Untyped <span class=&quot;mp-poi-filter-n&quot;>2</span></button></div></body></html>"></iframe></body></html>

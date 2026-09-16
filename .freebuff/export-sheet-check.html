@@ -1,0 +1,2239 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Export image sheet — check</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:#0b0f19; color:#f8fafc;
+         font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+  h1 { font-size:15px; font-weight:800; margin:0 0 4px; }
+  p.note { font-size:12px; color:#94a3b8; margin:0 0 16px; }
+  #host { background:#0f1624; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:12px; }
+  canvas { width:100%; height:auto; display:block; border-radius:8px; }
+  #probe { font-size:12px; color:#94a3b8; margin-top:12px; white-space:pre-wrap; }
+</style></head><body>
+<h1>Export image sheet (JPG format content)</h1>
+<p class="note">Painted by the real painter with a synthetic basemap. The map band is replaced by a stand-in because tiles cannot load here.</p>
+<div id="host"><canvas id="sheet"></canvas></div>
+<div id="probe"></div>
+<script>// js/route-ui-helpers.mjs
+// =====================================================================
+// Shared route-UI helpers — single source of truth for the formatting /
+// escaping / activity-vocabulary helpers that SavedRoutesPanel,
+// route-actions, TripHistoryWidget and others each re-defined privately
+// (legacy-gas-runtime-findings F2: "Panels are self-contained IIFEs that
+// redefine shared utilities").
+//
+// ESM consumers `import { esc, fmtDate, ... }` from here. Classic inlined
+// scripts that cannot `import` (GAS include pipeline) receive the same set
+// as `window.RouteUiHelpers` — a sanctioned bridge recorded in
+// scripts/window-namespace-repo-baseline.json (AGENTS §8). The bridge is
+// the transitional seam; when every consumer is a module the window write
+// is deleted (findings P4).
+//
+// No dependencies beyond stable globals (window.globalT, window.globalShowToast,
+// window.Units) — the same contracts the legacy copies used, so behavior is
+// identical.
+
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/** Resolve an i18n key; falls back to fallback when dict is unavailable. */
+function t(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    return window.globalT(key) || fallback || key;
+  }
+  return fallback || key;
+}
+
+function toast(msg, type) {
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    window.globalShowToast(msg, type || 'info');
+  }
+}
+
+/** Format total seconds as "Xh Ym". */
+function fmtDuration(totalSec) {
+  if (totalSec == null || totalSec <= 0) return '--';
+  var hrs = Math.floor(totalSec / 3600);
+  var mins = Math.round((totalSec % 3600) / 60);
+  if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
+  if (hrs > 0) return hrs + 'h';
+  return mins + 'm';
+}
+
+/** Format a Date as YYYY-MM-DD. */
+function fmtDate(ts) {
+  var d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
+/** Relative time: "2d ago", "1w ago", "just now". */
+function relativeTime(ts) {
+  var now = Date.now();
+  var diff = now - ts;
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return Math.round(diff / 60000) + 'm ago';
+  if (diff < 86400000) return Math.round(diff / 3600000) + 'h ago';
+  if (diff < 604800000) return Math.round(diff / 86400000) + 'd ago';
+  return Math.round(diff / 604800000) + 'w ago';
+}
+
+/** Haversine distance in km. */
+function haversineKm(lat1, lon1, lat2, lon2) {
+  var R = 6371;
+  var dLat = (lat2 - lat1) * Math.PI / 180;
+  var dLon = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+    * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Distance via the canonical Units module (metric fallback). */
+function fmtRouteDist(km) {
+  if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') {
+    return window.Units.formatDistance(km, { inKm: true });
+  }
+  return km.toFixed(1) + ' km';
+}
+
+/** Elevation via the canonical Units module (metric fallback). */
+function fmtRouteElev(metres) {
+  if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
+    return window.Units.formatElevation(metres);
+  }
+  return Math.round(metres).toLocaleString() + ' m';
+}
+
+/**
+ * Sum positive elevation deltas across a geometry point array of the form
+ * `[lon, lat, elev]`. Pure — extracted from MapPanel (god-file decoupling)
+ * so both the map stats and any route summary share one implementation.
+ * @param {Array} coords - array of [lon, lat, elev] tuples.
+ * @returns {number} total positive ascent in metres (rounded).
+ */
+function ascentFromCoords(coords) {
+  if (!coords || coords.length < 2) return 0;
+  var total = 0;
+  for (var c = 1; c < coords.length; c++) {
+    if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
+    var d = coords[c][2] - coords[c - 1][2];
+    if (d > 0) total += d;
+  }
+  return Math.round(total);
+}
+
+/**
+ * Sum negative elevation deltas (descent) across a geometry point array of
+ * the form `[lon, lat, elev]`. Mirror of ascentFromCoords — pure, shared
+ * by the map stats, the AT route card, and the designer preview card so the
+ * two surfaces can never diverge (user request: show descent too).
+ * @param {Array} coords - array of [lon, lat, elev] tuples.
+ * @returns {number} total descent in metres (rounded, positive value).
+ */
+function descentFromCoords(coords) {
+  if (!coords || coords.length < 2) return 0;
+  var total = 0;
+  for (var c = 1; c < coords.length; c++) {
+    if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
+    var d = coords[c - 1][2] - coords[c][2];
+    if (d > 0) total += d;
+  }
+  return Math.round(total);
+}
+
+/**
+ * The ONE elevation-profile series for a route — the array a chart plots and
+ * the range a report prints. Two canonical sources, in a fixed order, and
+ * never a fabricated third:
+ *
+ *   1. 'geometry'  — the router's polyline (`routeFeature.geometry.coordinates`
+ *                    as [[lon, lat, elev], …]). Every vertex carries a real
+ *                    elevation, so the profile follows the line the user sees.
+ *   2. 'waypoints' — the stop elevations, and only when EVERY stop has one. A
+ *                    partly-populated set is refused: the gaps would have to be
+ *                    invented to draw a line through them.
+ *
+ * Null when neither source yields a series (a hand-drawn route with no
+ * elevations: there is nothing honest to plot).
+ *
+ * Consumers: the map panel's chart, the PDF report and the image export — so a
+ * printed profile can never disagree with the on-screen one.
+ *
+ * @param {Object} route - canonical route object (saved-route or draft shape).
+ * @returns {{source:'geometry'|'waypoints',
+ *            points:Array<{dist:number, elev:number, lat:number, lon:number}>,
+ *            distance:number, min:number, max:number,
+ *            ascent:number, descent:number}|null}
+ *          `dist` is cumulative km from the first point; ascent/descent are the
+ *          summed positive/negative deltas of the same series.
+ */
+function routeElevationProfile(route) {
+  route = route || {};
+  var series = null;
+  var source = 'geometry';
+  var coords = route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  if (Array.isArray(coords) && coords.length >= 2 && _everyPointHasElev(coords)) {
+    series = _seriesFromCoords(coords);
+  }
+  if (!series) {
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (wps.length >= 2 && _everyPointHasElev(wps)) {
+      source = 'waypoints';
+      series = _seriesFromCoords(wps);
+    }
+  }
+  if (!series || series.length < 2) return null;
+
+  var min = Infinity, max = -Infinity, ascend = 0, descend = 0;
+  for (var i = 0; i < series.length; i++) {
+    var e = series[i].elev;
+    if (e < min) min = e;
+    if (e > max) max = e;
+    if (i > 0) {
+      var delta = e - series[i - 1].elev;
+      if (delta > 0) ascend += delta; else descend -= delta;
+    }
+  }
+  return {
+    source: source,
+    points: series,
+    distance: series[series.length - 1].dist,
+    min: Math.round(min),
+    max: Math.round(max),
+    ascent: Math.round(ascend),
+    descent: Math.round(descend)
+  };
+}
+
+/** True when every entry carries a finite numeric elevation as `elev` or as a
+ *  `[lon, lat, elev]` third element (the two shapes this module reads). */
+function _everyPointHasElev(pts) {
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    var e = Array.isArray(p) ? p[2] : (p ? p.elev : undefined);
+    if (typeof e !== 'number' || !isFinite(e)) return false;
+  }
+  return true;
+}
+
+/** Cumulative-km + elevation series from either point shape, no fabrication. */
+function _seriesFromCoords(pts) {
+  var out = [], dist = 0;
+  for (var i = 0; i < pts.length; i++) {
+    var isArr = Array.isArray(pts[i]);
+    var lon = isArr ? pts[i][0] : pts[i].lon;
+    var lat = isArr ? pts[i][1] : pts[i].lat;
+    var elev = isArr ? pts[i][2] : pts[i].elev;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return null;
+    if (i > 0) dist += haversineKm(out[i - 1].lat, out[i - 1].lon, lat, lon);
+    out.push({ dist: dist, elev: elev, lat: lat, lon: lon });
+  }
+  return out;
+}
+
+/**
+ * Shared route-stats aggregator (user request: ONE source for the AT route
+ * card + the designer map card so they can never diverge). Accepts a route
+ * object in either of the two canonical shapes:
+ *   - saved-route: { distance, ascent, descent, duration, waypoints: [{lat,lon,…}] }
+ *   - geometry:    { routeFeature: { geometry: { coordinates: [[lon,lat,elev],…] } } }
+ * Returns {
+ *   dist, ascent, descent, duration (null when unknown — never fabricated),
+ *   count, legs (cumulative km per waypoint, for leg breakdowns)
+ * }.
+ * Prefer the route's explicit fields; fall back to computing distance via
+ * haversine (waypoints) and ascent/descent via elevation (geometry)
+ * exactly like the surfaces used to do privately.
+ */
+function computeRouteStats(route) {
+  route = route || {};
+  var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+  var geo = route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates;
+  var dist = (typeof route.distance === 'number' && isFinite(route.distance)) ? route.distance : null;
+  var ascent = (typeof route.ascent === 'number' && isFinite(route.ascent)) ? route.ascent : null;
+  var descent = (typeof route.descent === 'number' && isFinite(route.descent)) ? route.descent : null;
+  var duration = (typeof route.duration === 'number' && isFinite(route.duration)) ? route.duration : null;
+  // Elevation fallback: geometry coordinates carry [lon, lat, elev].
+  if ((ascent == null || descent == null) && Array.isArray(geo)) {
+    if (ascent == null) ascent = ascentFromCoords(geo);
+    if (descent == null) descent = descentFromCoords(geo);
+  }
+  // km-along-route legs + distance: use the saved distance when present,
+  // otherwise sum the haversine legs. Each element = cumulative km at that
+  // waypoint (legs[0] = 0).
+  var cum = 0;
+  var rawDist = 0;
+  var legs = [];
+  for (var i = 0; i < wps.length; i++) {
+    if (i > 0) {
+      var a = wps[i - 1], b = wps[i];
+      if (a && b && typeof a.lat === 'number' && typeof a.lon === 'number' &&
+          typeof b.lat === 'number' && typeof b.lon === 'number') {
+        cum += haversineKm(a.lat, a.lon, b.lat, b.lon);
+        rawDist += cum;
+      }
+    }
+    legs.push(Math.round(cum * 100) / 100);
+  }
+  // Normalize the legs to the saved distance share (a saved route's
+  // distance may differ from the straight-line haversine sum).
+  if (dist != null && cum > 0 && wps.length > 1) {
+    var scale = dist / cum;
+    for (var li = 1; li < legs.length; li++) legs[li] = Math.round(legs[li] * scale * 100) / 100;
+  }
+  if (dist == null) {
+    dist = cum > 0 ? Math.round(cum * 10) / 10 : (wps.length ? 0 : null);
+  }
+  return {
+    dist: dist,
+    ascent: ascent,
+    descent: descent,
+    duration: duration,
+    count: wps.length,
+    legs: legs
+  };
+}
+
+/**
+ * Route-stats provenance — whether the numbers computeRouteStats() returns were
+ * MEASURED along a real line or ESTIMATED for a line that does not exist yet.
+ *
+ * This distinction is the user's, not ours. A manual trip defined as
+ * start → destination with no calculated route reports a straight-line distance
+ * and a speed-derived duration, so "22,0 km · 4h 54m · +3 m" reads as measured
+ * fact when it is a placeholder. Every surface that PRINTS those numbers
+ * consults this so it can say so instead of implying precision it never had.
+ *
+ *   'calculated' — a routing engine or the designer produced the line: real
+ *                  routeFeature geometry (the ORS polyline) or its literal GPX.
+ *   'measured'   — an imported file carried the line and its elevation, so
+ *                  distance and elevation are read off the user's own track.
+ *   'estimated'  — no line at all: distance is straight-line between the
+ *                  points, duration and elevation are derived from it.
+ *
+ * A record's own `statsSource` wins when it is one of the three (producers
+ * declare it at save time). Records written before the field existed declare
+ * nothing, so the line geometry decides — correct for every legacy case except
+ * an imported file, and that is the conservative direction: the note
+ * UNDER-claims (a straight-line warning on a real track) rather than promising
+ * precision that isn't there.
+ */
+const ROUTE_STATS_SOURCES = ['calculated', 'measured', 'estimated'];
+
+/**
+ * Does this route carry a REAL line — router output (routeFeature geometry) or
+ * the literal GPX a designer calculation produced? Fewer than two coordinates
+ * is not a line, so it does not count.
+ */
+function hasRouteLineGeometry(route) {
+  route = route || {};
+  var coords = route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  if (Array.isArray(coords) && coords.length >= 2) return true;
+  return typeof route.gpx === 'string' && route.gpx.length > 0;
+}
+
+/**
+ * Resolve a route's stats provenance → 'calculated' | 'measured' | 'estimated'.
+ * Never throws and never fabricates: an unknown/absent shape resolves on the
+ * geometry, so a partially-populated route still gets an honest answer.
+ */
+function routeStatsSource(route) {
+  route = route || {};
+  var declared = route.statsSource;
+  for (var i = 0; i < ROUTE_STATS_SOURCES.length; i++) {
+    if (declared === ROUTE_STATS_SOURCES[i]) return declared;
+  }
+  return hasRouteLineGeometry(route) ? 'calculated' : 'estimated';
+}
+
+/**
+ * True when the route's displayed distance / duration / elevation are
+ * placeholder values rather than measurements — the surfaces' cue to label
+ * them as estimates.
+ */
+function routeStatsAreEstimated(route) {
+  return routeStatsSource(route) === 'estimated';
+}
+
+/**
+ * Shared route-shape projection — the ONE lat/lon → SVG viewBox math every
+ * route surface draws with: the designer/AT Trip Map Preview card, the AT
+ * Full widget's Route Map card, the Saved Routes row thumbnails and the PDF
+ * export. Each of those used to carry its own bounds-normalizing copy, which
+ * had already drifted (different pad, dot policy and aspect handling), so the
+ * same route could render a different shape per surface.
+ *
+ * points: [{ lat, lon }] in order — entries without finite numeric coords
+ *   are skipped (never fabricated, never throws on a bad point).
+ * opts:
+ *   width, height  viewBox size (default 100 × 100)
+ *   pad            inset from the edges (default 10)
+ *   aspect         'stretch' (default) scales each axis to fill the box —
+ *                  the in-app mini maps, which pair it with
+ *                  preserveAspectRatio to decide the final fit; 'meet' fits
+ *                  the shape uniformly and centres it (no axis distortion) —
+ *                  the PDF export, where an honest shape is the point.
+ * Returns {
+ *   pathD,                        — the polyline `d` attribute ('' when < 2 pts)
+ *   start: {x, y} | null,         — first projected point
+ *   end:   {x, y} | null,         — last projected point
+ *   dots:  [{x, y, i, isFirst, isLast}], — every projected point, in order
+ *   empty                         — true when fewer than 2 valid points
+ * }.
+ * Latitude is inverted so north is up. A zero span (identical points) falls
+ * back to 1e-9 so the projection never divides by zero.
+ */
+function projectRouteSvg(points, opts) {
+  opts = opts || {};
+  var W = (typeof opts.width === 'number' && opts.width > 0) ? opts.width : 100;
+  var H = (typeof opts.height === 'number' && opts.height > 0) ? opts.height : 100;
+  var pad = (typeof opts.pad === 'number' && opts.pad >= 0) ? opts.pad : 10;
+  var aspect = opts.aspect === 'meet' ? 'meet' : 'stretch';
+  var pts = [];
+  if (Array.isArray(points)) {
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      if (p && typeof p.lat === 'number' && isFinite(p.lat)
+          && typeof p.lon === 'number' && isFinite(p.lon)) {
+        pts.push(p);
+      }
+    }
+  }
+  var out = { pathD: '', start: null, end: null, dots: [], empty: true };
+  if (pts.length < 2) return out;
+
+  var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (var b = 0; b < pts.length; b++) {
+    if (pts[b].lat < minLat) minLat = pts[b].lat;
+    if (pts[b].lat > maxLat) maxLat = pts[b].lat;
+    if (pts[b].lon < minLon) minLon = pts[b].lon;
+    if (pts[b].lon > maxLon) maxLon = pts[b].lon;
+  }
+  var spanLat = (maxLat - minLat) || 1e-9;
+  var spanLon = (maxLon - minLon) || 1e-9;
+  var drawW = W - pad * 2;
+  var drawH = H - pad * 2;
+  var scaleX, scaleY, offX, offY;
+  if (aspect === 'meet') {
+    var scale = Math.min(drawW / spanLon, drawH / spanLat);
+    offX = pad + (drawW - spanLon * scale) / 2;
+    offY = pad + (drawH - spanLat * scale) / 2;
+    scaleX = scaleY = scale;
+  } else {
+    scaleX = drawW / spanLon;
+    scaleY = drawH / spanLat;
+    offX = pad;
+    offY = pad;
+  }
+
+  var d = '';
+  for (var j = 0; j < pts.length; j++) {
+    var x = offX + (pts[j].lon - minLon) * scaleX;
+    var y = offY + (maxLat - pts[j].lat) * scaleY; // lat up = y down
+    d += (j === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
+    var dot = { x: x, y: y, i: j, isFirst: j === 0, isLast: j === pts.length - 1 };
+    out.dots.push(dot);
+    if (j === 0) out.start = { x: x, y: y };
+    if (j === pts.length - 1) out.end = { x: x, y: y };
+  }
+  out.pathD = d;
+  out.empty = false;
+  return out;
+}
+
+// ── The active trip's route geometry ─────────────────────────────────
+// ONE owner for the resolution rule every live-trip surface needs (the
+// Active Trip hero band, the waypoint check-in widget, the trip dialer, the
+// MAP button, the Trip Route widget and the AT Route Map inspector).
+//
+// A trip created from a saved route persists only `routeId` in the deployed
+// draft (js/views/trip-designer/wiring.mjs writes routeId + routeName, not
+// the geometry), so an inline-only read reports "no route" on a real trip.
+//
+// resolveActiveRoute() answers that in one place with an explicit option
+// matrix instead of the four near-copies that used to disagree on order and
+// fallbacks:
+//   1. opts.explicit            — a waypoint list handed in by the caller
+//   2. draft.route.waypoints    — inline geometry an older trip persisted
+//   3. draft.waypoints          — the flat inline shape
+//   4. the saved route named by draft.routeId (full geometry + stats)
+//   5. opts.synthesize — the trip's own start → stops → destination
+//      itinerary, with name-only stops returned in `pendingNames` so the
+//      caller can forward-geocode them (never fabricated).
+//
+// Returns { routeId, routeName, routeFeature, transportMode, waypoints,
+//           pendingNames, source }. `source` is 'explicit' | 'inline' |
+//           'flat' | 'saved' | 'itinerary' | 'none'. `coordsOnly` (default
+//           false) filters the waypoint list to entries with numeric lat/lon
+//           — the map surfaces need coordinates, the check-in surfaces need
+//           the full list (including name-only points).
+
+/** The saved route with this id, or null. One owner for the by-id lookup. */
+function findSavedRoute(id) {
+  if (id == null) return null;
+  var routes = readSavedRoutes();
+  for (var i = 0; i < routes.length; i++) {
+    if (routes[i] && routes[i].id === id) return routes[i];
+  }
+  return null;
+}
+
+/** Waypoints that carry numeric coordinates (map surfaces). */
+function _coordWaypoints(list) {
+  if (!Array.isArray(list)) return [];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var wp = list[i];
+    if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') out.push(wp);
+  }
+  return out;
+}
+
+/** Numeric coordinate or null (never NaN/Infinity/string). */
+function _num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
+
+/**
+ * The trip's own chain: origin → stops → destination, with a stored
+ * home-coordinates fallback for a trip whose origin has no coords yet.
+ * Coordinate-less stops are queued as names, never dropped silently.
+ *
+ * ONE owner: `_synthesizeItinerary` (the resolver's last resort) and
+ * `buildTripRoute` (the record the designer persists) both read the chain
+ * through here, so a trip's stored route and its synthesized fallback can
+ * never describe different places.
+ *
+ * It reads the SAME state keys `orderedTripPoints` reads (originLat/Lon +
+ * originObj, `destination-<n>Lat/Lon/Name/PointType` with the `destinations`
+ * label as a fallback, destinationLat/Lon + destinationObj) — that projection
+ * is the placed-only view of this chain, so the map preview can never plot a
+ * point the trip's route doesn't list.
+ *
+ * Returns { waypoints, points, pendingNames }:
+ *   waypoints    — placed points, in route order
+ *   points       — EVERY chain entry in route order: a placed point or a bare
+ *                  { name } for one not placed yet, so a persisted route
+ *                  record keeps the trip's real point order (and the resolver
+ *                  can still queue that name for geocoding)
+ *   pendingNames — name-only STOPS (the resolver's geocode queue; contract
+ *                  unchanged — adding the endpoints here would make the AT
+ *                  insert a geocoded origin looking like an intermediate stop)
+ */
+function _tripChain(d) {
+  d = d || {};
+  var waypoints = [];
+  var points = [];
+  var pendingNames = [];
+  var originLat = _num(d.originLat), originLon = _num(d.originLon);
+  var originObj = (d.originObj && typeof d.originObj.lat === 'number') ? d.originObj : null;
+  if ((originLat == null || originLon == null) && originObj) {
+    originLat = _num(originObj.lat); originLon = _num(originObj.lon);
+  }
+  if (originLat == null || originLon == null) {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('user_location_coords') : null;
+      var c = raw ? JSON.parse(raw) : null;
+      if (c) {
+        var clat = _num(c.lat), clon = _num(c.lon);
+        if (clat != null && clon != null) { originLat = clat; originLon = clon; }
+      }
+    } catch (_) { /* storage unavailable — the origin simply stays unplaced */ }
+  }
+  if (originLat != null && originLon != null) {
+    var originPt = { lat: originLat, lon: originLon, name: d.originName || d.origin || 'Start' };
+    waypoints.push(originPt); points.push(originPt);
+  } else if (d.originName || d.origin) {
+    // The start exists but cannot be placed yet — it is still the trip's
+    // first point, so the chain keeps it (named) in position.
+    var unplacedOrigin = String(d.originName || d.origin).trim();
+    if (unplacedOrigin) points.push({ name: unplacedOrigin });
+  }
+  if (Array.isArray(d.destinations)) {
+    for (var di = 0; di < d.destinations.length; di++) {
+      var stop = d.destinations[di];
+      var key = 'destination-' + (di + 1);
+      var stopObj = (stop && typeof stop === 'object') ? stop : null;
+      // The picker writes the stop's label into `destinations` and its place
+      // name into `<key>Name`; either is a usable name.
+      var sName = String(d[key + 'Name']
+        || (stopObj && stopObj.name)
+        || (typeof stop === 'string' ? stop : '') || '').trim();
+      var sLat = _num(d[key + 'Lat']), sLon = _num(d[key + 'Lon']);
+      if (sLat == null || sLon == null) {
+        sLat = _num(stopObj && stopObj.lat); sLon = _num(stopObj && stopObj.lon);
+      }
+      if (sLat != null && sLon != null) {
+        var stopPt = { lat: sLat, lon: sLon, name: sName || ('Stop ' + (di + 1)) };
+        var stopType = (stopObj && stopObj.pointType) || d[key + 'PointType'] || '';
+        if (stopType) stopPt.pointType = stopType;
+        if (stopObj && stopObj.customPointType) stopPt.customPointType = stopObj.customPointType;
+        waypoints.push(stopPt); points.push(stopPt);
+      } else if (sName) {
+        pendingNames.push(sName);
+        points.push({ name: sName });
+      }
+    }
+  }
+  var destLat = _num(d.destinationLat), destLon = _num(d.destinationLon);
+  if (destLat != null && destLon != null) {
+    var destPt = { lat: destLat, lon: destLon, name: d.destinationName || d.destination || 'Destination' };
+    waypoints.push(destPt); points.push(destPt);
+  } else if (d.destinationName || d.destination) {
+    var unplacedDest = String(d.destinationName || d.destination).trim();
+    if (unplacedDest) points.push({ name: unplacedDest });
+  }
+  return { waypoints: waypoints, points: points, pendingNames: pendingNames };
+}
+
+function _synthesizeItinerary(d, result) {
+  var chain = _tripChain(d);
+  result.waypoints = result.waypoints.concat(chain.waypoints);
+  result.pendingNames = result.pendingNames.concat(chain.pendingNames);
+  if (result.waypoints.length || result.pendingNames.length) result.source = 'itinerary';
+}
+
+/**
+ * Resolve the active trip's route. See the option matrix above. Never
+ * fabricates geometry: an unknown route comes back empty (`source:'none'`).
+ */
+function resolveActiveRoute(draft, opts) {
+  opts = opts || {};
+  var coordsOnly = opts.coordsOnly === true;
+  var synthesize = opts.synthesize === true;
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  var result = {
+    routeId: null, routeName: '', routeFeature: null, gpx: null,
+    transportMode: transportForActivity(d ? d.activity : null),
+    waypoints: [], pendingNames: [], source: 'none'
+  };
+  if (!d) return result;
+
+  var take = function (list, source) {
+    var wps = coordsOnly ? _coordWaypoints(list) : (Array.isArray(list) ? list : []);
+    if (!wps.length) return false;
+    result.waypoints = wps;
+    result.source = source;
+    return true;
+  };
+
+  // 1) Explicit override.
+  if (Array.isArray(opts.explicit) && take(opts.explicit, 'explicit')) return result;
+
+  // 2) / 3) Inline geometry an older trip persisted on the draft, or a route
+  // the designer calculated for a manual trip (draft.route: waypoints + ORS
+  // routeFeature + a literal GPX). Carrying the geometry + GPX here is what
+  // makes a calculated route indistinguishable from a loaded one downstream.
+  if (d.route && Array.isArray(d.route.waypoints) && d.route.waypoints.length
+      && take(d.route.waypoints, 'inline')) {
+    result.routeId = d.routeId || null;
+    result.routeName = d.route.name || d.routeName || '';
+    result.routeFeature = d.route.routeFeature || null;
+    result.gpx = d.route.gpx || null;
+    // A trip-owned record keeps a point the user named but has not placed yet
+    // as a coordinate-less waypoint; queue its name so the caller can
+    // forward-geocode it (exactly what the synthesized-itinerary branch does)
+    // instead of the stop silently disappearing.
+    var named = Array.isArray(d.route.waypoints) ? d.route.waypoints : [];
+    for (var ni = 0; ni < named.length; ni++) {
+      var nw = named[ni];
+      if (nw && nw.name && !(typeof nw.lat === 'number' && typeof nw.lon === 'number')) {
+        result.pendingNames.push(String(nw.name));
+      }
+    }
+    return result;
+  }
+  if (Array.isArray(d.waypoints) && d.waypoints.length && take(d.waypoints, 'flat')) {
+    result.routeId = d.routeId || null;
+    result.routeName = d.routeName || '';
+    return result;
+  }
+
+  // 4) Associated saved route wins — it carries full waypoint coordinates.
+  if (d.routeId) {
+    var saved = findSavedRoute(d.routeId);
+    if (saved) {
+      result.routeId = saved.id;
+      result.routeName = saved.name || '';
+      // A saved route remembers how it was routed; legacy/imported routes
+      // fall back to their activity (never a bare 'walk', which would
+      // mislabel a cycling route as foot-hiking).
+      result.transportMode = saved.transportMode || transportForActivity(saved.activity) || result.transportMode;
+      result.routeFeature = saved.routeFeature || null;
+      if (take(saved.waypoints, 'saved')) return result;
+    }
+  }
+
+  // 5) No associated route → the trip's own itinerary.
+  if (synthesize) _synthesizeItinerary(d, result);
+  return result;
+}
+
+/**
+ * The trip's OWN route record: the manual chain (start → stops → destination)
+ * as a route object, so a finished trip always has a route — even when the user
+ * never loaded one from the library and never ran Calculate, and even when the
+ * chain is a single placed point (the start).
+ *
+ * Uniform handling (user requirement 2026-09): the record carries the SAME
+ * fields a loaded/calculated route does (waypoints + stats + routeFeature +
+ * gpx + transportMode), so `resolveActiveRoute` takes its `inline` branch for a
+ * manual trip and every downstream surface — the Active Trip hero, the MAP
+ * button, the Trip Route widget, the exporters — reads ONE artefact instead of
+ * re-deriving an itinerary.
+ *
+ * Trip-LOCAL by design: no library id is minted, so re-editing a trip UPDATES
+ * this one record instead of creating another route. Copying it into Saved
+ * Routes stays the explicit Save action.
+ *
+ * `opts.calculated` — the route the designer calculated for this trip. Its
+ * routed geometry + stats are kept verbatim; the chain always supplies the
+ * waypoints, so an edited trip's route never describes places the form no
+ * longer names.
+ *
+ * Returns null when the trip has nothing to describe yet (no placed and no
+ * named point), so an empty draft is never given fabricated geometry.
+ */
+function buildTripRoute(state, opts) {
+  opts = opts || {};
+  var st = (state && typeof state === 'object') ? state : null;
+  if (!st) return null;
+  var chain = _tripChain(st);
+  if (!chain.points.length) return null;
+  var calc = (opts.calculated && typeof opts.calculated === 'object') ? opts.calculated : null;
+  var activity = st.activity || (calc && calc.activity) || '';
+  var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+  return {
+    id: null,
+    // The inline discriminator every consumer already knows: derived from the
+    // trip, not the library (so tdInvalidateInlineRoute may drop it when a
+    // location changes and the save rebuilds it from the new chain).
+    inline: true,
+    name: (calc && calc.name) || st.routeName || st.tripName || 'Trip route',
+    activity: activity,
+    transportMode: (calc && calc.transportMode) || transportForActivity(activity),
+    waypoints: chain.points,
+    routeFeature: (calc && calc.routeFeature) || null,
+    gpx: (calc && calc.gpx) || null,
+    // No routed stats exist without a calculation — never invent them; the
+    // surfaces that need numbers measure the waypoints they are given.
+    distance: calc ? num(calc.distance) : null,
+    duration: calc ? num(calc.duration) : null,
+    ascent: calc ? num(calc.ascent) : null,
+    descent: calc ? num(calc.descent) : null
+  };
+}
+
+// The check-in / hero view of the same rule: the trip's waypoint list
+// (including name-only points), with no synthesized itinerary — a check-in
+// pointer must never point at a fabricated route. An explicit list wins and
+// is returned by reference.
+function readActiveRouteWaypoints(draft, explicit) {
+  if (Array.isArray(explicit)) return explicit;
+  return resolveActiveRoute(draft, { synthesize: false }).waypoints;
+}
+
+/** The saved-route store: the panel's live list, else its localStorage key. */
+function readSavedRoutes() {
+  try {
+    if (typeof window !== 'undefined' && window.SavedRoutesPanel
+        && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+      return window.SavedRoutesPanel.getRoutes() || [];
+    }
+  } catch (_) { /* panel unavailable — fall through to storage */ }
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_saved_routes');
+      var arr = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(arr)) return arr;
+    }
+  } catch (_) { /* malformed/blocked storage — treat as no routes */ }
+  return [];
+}
+
+// Check-ins/pace are route-scoped so one trip never pollutes another. Every
+// writer and reader must derive the SAME key, so the rule lives here.
+function activeRouteKey(draft) {
+  try { return (draft && draft.routeId) ? String(draft.routeId) : 'default'; }
+  catch (_) { return 'default'; }
+}
+
+const ACTIVITY_EMOJI = {
+  hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
+};
+const ACTIVITY_LABELS = {
+  hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking'
+};
+const TRANSPORT_EMOJI = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
+const TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
+
+// Activity → transport-mode (route-algorithm profile). One mapping so an
+// imported route is stored with the activity the user actually picked instead
+// of always walking (F8).
+//
+// Both vocabularies are covered on purpose (RT-2): saved routes/imports carry
+// the route ids (hiking/walking/running/cycling) while the Trip Designer draft
+// carries the designer ids (walk/hike/run/cycle). Before the alias entries, a
+// designeR-side `cycle` fell through to the 'walk' default — a cycling trip
+// would be routed on foot and priced at walking pace.
+const ACTIVITY_TRANSPORT = {
+  hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle',
+  hike: 'walk', walk: 'walk', run: 'walk', cycle: 'cycle'
+};
+// Flat base pace (km/h) per activity. The SAME numbers every estimate uses, so
+// an imported route's duration reflects its activity rather than a hardcoded
+// walking pace (F8). Cycling/running keep their own pace. Aliases share their
+// route-vocabulary twin's pace (RT-2).
+const ACTIVITY_BASE_KPH = {
+  hiking: 4.5, walking: 5, running: 9, cycling: 15,
+  hike: 4.5, walk: 5, run: 9, cycle: 15
+};
+
+function transportForActivity(act) {
+  return ACTIVITY_TRANSPORT[act] || 'walk';
+}
+
+function baseKphForActivity(act, fallback) {
+  var v = ACTIVITY_BASE_KPH[act];
+  return (typeof v === 'number' && isFinite(v) && v > 0) ? v : (fallback || 4.5);
+}
+
+/**
+ * Waypoint point-type catalog — the ONE vocabulary for the type a waypoint
+ * carries as `wp.pointType` (+ optional `wp.customPointType`). Moved here from
+ * MapPanel so the map's type picker, the Trip Designer's applied-route
+ * waypoint badge and any future consumer cannot drift into listing different
+ * types. `labelKey` is the i18n key for the human label (the picker and any
+ * accessible name resolve it through the caller's own translator).
+ */
+const POINT_TYPES = [
+  { key: 'location',  icon: '📍', labelKey: 'panel.map.pointTypeLocation' },
+  { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
+  { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
+  { key: 'camp',      icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
+  { key: 'shelter',   icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
+  { key: 'viewpoint', icon: '🏔️', labelKey: 'panel.map.pointTypeViewpoint' },
+  { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
+  { key: 'food',      icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
+  { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
+  { key: 'hazard',    icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' },
+];
+
+/** Catalog entry for a point-type key, or null when it isn't a built-in. */
+function pointType(key) {
+  if (!key) return null;
+  for (var i = 0; i < POINT_TYPES.length; i++) {
+    if (POINT_TYPES[i].key === key) return POINT_TYPES[i];
+  }
+  return null;
+}
+
+/**
+ * Icon for a waypoint's type: the built-in catalog icon, ✏️ for a custom
+ * type, or null when the waypoint carries no type at all.
+ */
+function pointTypeIcon(wp) {
+  if (!wp) return null;
+  var built = pointType(wp.pointType);
+  if (built) return built.icon;
+  if (wp.customPointType && String(wp.customPointType).trim()) return '✏️';
+  return null;
+
+}
+
+/**
+ * Human label for a waypoint's POI type, for the places that need one OUTSIDE
+ * the UI — an exported GPX `<desc>`, a KML placemark name, a PDF row. Returns
+ * '' when the waypoint has no POI type (the neutral 📍 location included, which
+ * is not a POI) and when the label cannot be resolved: a document that says
+ * "panel.map.pointTypeWater" is worse than one that says nothing.
+ */
+function pointTypeLabel(wp) {
+  if (!wp) return '';
+  var custom = wp.customPointType && String(wp.customPointType).trim();
+  if (custom) return custom;
+  var built = pointType(wp.pointType);
+  if (!built || built.key === 'location') return '';
+  if (typeof window === 'undefined' || typeof window.globalT !== 'function') return '';
+  try { return window.globalT(built.labelKey) || ''; } catch (_) { return ''; }
+}
+
+// ── Route roles: the endpoints are EXPLICIT, never positional ────────────
+//
+// A route's origin and destination used to be "whatever sits at index 0 and
+// index last" — the membership test forced both ends onto the routed line
+// whatever they were. That made the POSITION of a POI decide the route's ends:
+// a side note parked first or last silently became the start or the finish, and
+// was sent to the router as such.
+//
+// ONE owner for the rule, shared by the Map panel (which writes `wp.type`) and
+// every read-only surface that has to say which marker is the start and which
+// is the finish (the Saved Routes preview, exports, the Trip Designer).
+//
+// Membership is a property of the waypoint, not of the list:
+//   • legacy `routing:false` — the old “Add POI” mark — never routes;
+//   • a POI point type (water, camp, summit, …) or a custom label is a
+//     SIDE NOTE, so the type picker is the live routing toggle;
+//   • everything else (the neutral 📍 location, or no type at all) is a stop.
+// `wp.type` is then DERIVED from that subset — first stop origin, last stop
+// destination — so a POI at either end keeps its own type instead of
+// hijacking the route's start or finish.
+const ROUTE_ROLE = { ORIGIN: 'origin', DEST: 'dest', WAYPOINT: 'waypt' };
+
+/** Does this waypoint participate in the routed line? */
+function isRoutingWaypoint(wp) {
+  if (!wp) return false;
+  if (wp.routing === false) return false;
+  if (wp.routing === true) return true;
+  if (wp.pointType && wp.pointType !== 'location') return false;
+  if (wp.customPointType && String(wp.customPointType).trim()) return false;
+  return true;
+}
+
+/** Array indices of the routed stops, in route order (ascending). */
+function routingStopIndices(wps) {
+  var out = [];
+  if (!Array.isArray(wps)) return out;
+  for (var i = 0; i < wps.length; i++) {
+    if (isRoutingWaypoint(wps[i])) out.push(i);
+  }
+  return out;
+}
+
+/**
+ * The route's two ends, resolved by ROLE. `destIdx`/`destination` are null when
+ * fewer than two stops are routed (a single stop is an origin, not a route).
+ */
+function routeEndpoints(wps) {
+  var list = Array.isArray(wps) ? wps : [];
+  var idxs = routingStopIndices(list);
+  if (!idxs.length) return { originIdx: -1, destIdx: -1, origin: null, destination: null };
+  var first = idxs[0];
+  var last = idxs[idxs.length - 1];
+  var hasDest = idxs.length >= 2;
+  return {
+    originIdx: first,
+    destIdx: hasDest ? last : -1,
+    origin: list[first] || null,
+    destination: hasDest ? (list[last] || null) : null,
+  };
+}
+
+/**
+ * Write the derived roles onto the waypoints in place. Returns true when a role
+ * changed, so a caller can decide whether a re-render is needed. Idempotent:
+ * call it after every structural change (add / insert / remove / reorder /
+ * import / re-tag / seed) and the roles cannot drift from the route.
+ */
+function assignRouteRoles(wps) {
+  if (!Array.isArray(wps)) return false;
+  var idxs = routingStopIndices(wps);
+  var hasDest = idxs.length >= 2;
+  var originIdx = idxs.length ? idxs[0] : -1;
+  var destIdx = hasDest ? idxs[idxs.length - 1] : -1;
+  var changed = false;
+  for (var i = 0; i < wps.length; i++) {
+    var wp = wps[i];
+    if (!wp || typeof wp !== 'object') continue;
+    var role = i === originIdx ? ROUTE_ROLE.ORIGIN
+      : (i === destIdx ? ROUTE_ROLE.DEST : ROUTE_ROLE.WAYPOINT);
+    if (wp.type !== role) { wp.type = role; changed = true; }
+  }
+  return changed;
+}
+
+// ── The trip's own point chain ──────────────────────────────────────────
+//
+// The trip's points in ROUTE ORDER — origin → intermediate stops →
+// destination — read from the coordinate fields the location picker writes
+// on the designer/trip state (originLat/Lon, destinationLat/Lon,
+// destination-<n>Lat/Lon), with an object entry and a raw "lat, lon" label
+// as fallbacks. Points without coordinates are skipped, never guessed.
+//
+// ONE owner for the chain (user report 2026-09): the designer's straight-line
+// distance strip and the Trip Map Preview card both read it, so the preview
+// can never plot a route the strip didn't measure — they used to collect
+// their points separately, which is how a named intermediate waypoint ended
+// up counted in one surface and ignored in the other.
+//
+// Each point carries the trip's own LABEL and POI type when it has them
+// (name / pointType / customPointType), so a route calculated from this chain
+// keeps the same named, typed waypoints the user described instead of a bare
+// list of coordinates. A raw "lat, lon" label is a coordinate, never a name.
+//
+// `state` is the designer/trip form state (the shape persisted to
+// td_shell_designer_draft). Returns [] when there is nothing to plot.
+function orderedTripPoints(state) {
+  var st = (state && typeof state === 'object') ? state : null;
+  if (!st) return [];
+  var out = [];
+
+  // Coordinates are numbers in the app, but a draft can carry a numeric
+  // string (older picker writes, imported state) — accept it rather than
+  // silently dropping the point. '' is not 0.
+  function num(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v === 'string' && v.trim() !== '') {
+      var n = Number(v);
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+  // A display label that is really a coordinate is not a place name.
+  function placeName(v) {
+    if (typeof v !== 'string') return '';
+    var s = v.trim();
+    if (!s) return '';
+    return /^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/.test(s) ? '' : s;
+  }
+  function point(lat, lon) {
+    var la = num(lat), lo = num(lon);
+    return (la === null || lo === null) ? null : { lat: la, lon: lo };
+  }
+  // A "lat, lon" label the picker stored before/without numeric coords.
+  function fromLabel(label) {
+    if (typeof label !== 'string') return null;
+    var m = label.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+    return m ? point(parseFloat(m[1]), parseFloat(m[2])) : null;
+  }
+  // Decorate a located point with its label + POI type. `entry` is the object
+  // form the picker/trip may carry (originObj / destinations[i]) and `flat` the
+  // sibling state key ('originPointType', 'destination-1PointType', …).
+  function describe(p, label, entry, flat) {
+    if (!p) return null;
+    var n = placeName(label);
+    if (n) p.name = n;
+    var type = ((entry && entry.pointType) || flat || '');
+    if (type) p.pointType = type;
+    if (entry && entry.customPointType) p.customPointType = entry.customPointType;
+    return p;
+  }
+  function add(p) { if (p) out.push(p); }
+
+  add(describe(point(st.originLat, st.originLon)
+    || (st.originObj ? point(st.originObj.lat, st.originObj.lon) : null)
+    || fromLabel(st.origin),
+    st.originName || (st.originObj && st.originObj.name) || st.origin,
+    st.originObj, st.originPointType));
+
+  // Intermediate stops, in the order the trip lists them.
+  var stops = Array.isArray(st.destinations) ? st.destinations : [];
+  for (var i = 0; i < stops.length; i++) {
+    var key = 'destination-' + (i + 1);
+    var entry = stops[i];
+    var isObj = !!(entry && typeof entry === 'object');
+    add(describe(point(st[key + 'Lat'], st[key + 'Lon'])
+      || (isObj ? point(entry.lat, entry.lon) : null)
+      || fromLabel(typeof entry === 'string' ? entry : '')
+      || fromLabel(st[key]),
+      st[key + 'Name'] || (isObj ? entry.name : entry) || st[key],
+      isObj ? entry : null, st[key + 'PointType']));
+  }
+
+  add(describe(point(st.destinationLat, st.destinationLon)
+    || (st.destinationObj ? point(st.destinationObj.lat, st.destinationObj.lon) : null)
+    || fromLabel(st.destination),
+    st.destinationName || (st.destinationObj && st.destinationObj.name) || st.destination,
+    st.destinationObj, st.destinationPointType));
+
+  return out;
+}
+
+// Transitional bridge for classic inlined consumers (AGENTS §8). Delete
+// when every consumer imports (findings P4).
+if (typeof window !== 'undefined') {
+  window.RouteUiHelpers = {
+    esc: esc,
+    t: t,
+    toast: toast,
+    fmtDuration: fmtDuration,
+    fmtDate: fmtDate,
+    relativeTime: relativeTime,
+    haversineKm: haversineKm,
+    fmtRouteDist: fmtRouteDist,
+    fmtRouteElev: fmtRouteElev,
+    ascentFromCoords: ascentFromCoords,
+    descentFromCoords: descentFromCoords,
+    routeElevationProfile: routeElevationProfile,
+    computeRouteStats: computeRouteStats,
+    ROUTE_STATS_SOURCES: ROUTE_STATS_SOURCES,
+    hasRouteLineGeometry: hasRouteLineGeometry,
+    routeStatsSource: routeStatsSource,
+    routeStatsAreEstimated: routeStatsAreEstimated,
+    projectRouteSvg: projectRouteSvg,
+    resolveActiveRoute: resolveActiveRoute,
+    findSavedRoute: findSavedRoute,
+    readActiveRouteWaypoints: readActiveRouteWaypoints,
+    readSavedRoutes: readSavedRoutes,
+    buildTripRoute: buildTripRoute,
+    orderedTripPoints: orderedTripPoints,
+    activeRouteKey: activeRouteKey,
+    ACTIVITY_EMOJI: ACTIVITY_EMOJI,
+    ACTIVITY_LABELS: ACTIVITY_LABELS,
+    TRANSPORT_EMOJI: TRANSPORT_EMOJI,
+    TRANSPORT_LABELS: TRANSPORT_LABELS,
+    ACTIVITY_TRANSPORT: ACTIVITY_TRANSPORT,
+    ACTIVITY_BASE_KPH: ACTIVITY_BASE_KPH,
+    transportForActivity: transportForActivity,
+    baseKphForActivity: baseKphForActivity,
+    POINT_TYPES: POINT_TYPES,
+    pointType: pointType,
+    pointTypeIcon: pointTypeIcon,
+    pointTypeLabel: pointTypeLabel,
+    ROUTE_ROLE: ROUTE_ROLE,
+    isRoutingWaypoint: isRoutingWaypoint,
+    routingStopIndices: routingStopIndices,
+    routeEndpoints: routeEndpoints,
+    assignRouteRoles: assignRouteRoles,
+  };
+}
+</script>
+<script>/**
+ * js/route-exporter.mjs — shared guided route exporter.
+ * ============================================================================
+ * Single source of truth for exporting a saved route in the formats users
+ * actually want (user request): one dialog shows a SUMMARY of what will be
+ * exported (name, activity, waypoints, distance, duration, ascent) plus a
+ * FORMAT picker (GPX · KML · KMZ · PDF · JPG).
+ *
+ * Keeps the same posture as js/route-importer.mjs: no `import`/`export`
+ * statements (the build pipeline serves it as a plain module script), and it
+ * attaches `window.RouteExporter`. Bytes are built with the shared helpers in
+ * js/route-ui-helpers.mjs (RouteUiHelpers bridge) + the map builders on
+ * window.mapLeaflet (buildGpx / downloadTextFile / renderPdfMapImage).
+ *
+ * API:
+ *   RouteExporter.buildRouteSheet(route, opts)  — the route-details document
+ *     ({ filename, mime, text }; opts.now pins the date for tests; null when the
+ *     route has neither stops nor steps). The ONE definition of what "export
+ *     route details" means, shared by every caller.
+ *   RouteExporter.exportRouteSheet(route, opts) — build + download it, with the
+ *     outcome toasted. Returns true when bytes were handed over.
+ *   RouteExporter.start(route, opts)  — open the export dialog for a route
+ *
+ * Dialog: the summary names whether the route CARRIES route details — the
+ *   turn-by-turn directions of a calculated route and its elevation profile
+ *   (rows are textual in both states, so the answer reads before a format is
+ *   picked) — plus a note naming which formats print them. The image format
+ *   renders that same sheet (map + numbers + elevation profile + directions)
+ *   rather than the bare map it used to export.
+ *
+ *   opts: { container,         // element to mount the overlay into (positioned
+ *                              //   ancestor; defaults to document.body)
+ *            onPdf(route),     // optional callback that performs the PDF export
+ *                              //   (SavedRoutesPanel delegates to route-actions'
+ *                              //   exportPdf print-window flow)
+ *            onClose() }       // close callback (cleanup)
+ *
+ *   Returns the flow handle: { route, format, stage, render(container), close() }.
+ *
+ * Formats (all built locally from the route's real waypoints — nothing fake):
+ *   GPX  — window.mapLeaflet.buildGpx + downloadTextFile
+ *   KML  — local KML 2.2 builder (LineString + numbered Placemarks)
+ *   KMZ  — minimal ZIP (STORE) wrapping the KML document
+ *   PDF  — delegated to opts.onPdf (the app's existing print-window report)
+ *   JPG  — the route SHEET as one image: map (mapLeaflet.renderPdfMapImage) +
+ *          headline numbers + elevation profile + turn-by-turn directions,
+ *          painted to a canvas and written as JPEG. Falls back to the bare map
+ *          PNG when there is no sheet content or the canvas is unavailable.
+ */
+
+(function () {
+  'use strict';
+
+  var UH = (typeof window !== 'undefined' && window.RouteUiHelpers) || {};
+  function _esc(s) {
+    return (typeof UH.esc === 'function' ? UH.esc(s) : String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+  }
+  function _t(key, fallback) {
+    if (typeof UH.t === 'function') return UH.t(key, fallback);
+    return fallback || key;
+  }
+  function _toast(msg, type) {
+    if (typeof UH.toast === 'function') { UH.toast(msg, type); return; }
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast(msg, type);
+    }
+  }
+  function _fmtDist(km) {
+    if (typeof UH.fmtRouteDist === 'function') return UH.fmtRouteDist(km);
+    return km == null ? '--' : (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km');
+  }
+  function _fmtDur(sec) {
+    if (typeof UH.fmtDuration === 'function') return UH.fmtDuration(sec);
+    if (sec == null) return '--';
+    var m = Math.round(sec / 60);
+    if (m < 60) return m + ' min';
+    var h = Math.floor(m / 60), r = m % 60;
+    return h + 'h' + (r ? ' ' + r + 'm' : '');
+  }
+  function _fmtElev(metres) {
+    if (typeof UH.fmtRouteElev === 'function') return UH.fmtRouteElev(metres);
+    return (metres != null ? '+' + Math.round(metres).toLocaleString() : '') + ' m';
+  }
+  function _activityLabel(route) {
+    if (!route) return 'Hiking';
+    var act = route.activity || 'hiking';
+    if (act === 'custom' && route.customActivityName && String(route.customActivityName).trim()) {
+      return String(route.customActivityName).trim();
+    }
+    return (UH.ACTIVITY_LABELS && UH.ACTIVITY_LABELS[act]) || 'Hiking';
+  }
+
+  // Safe removal of a transient flow overlay (mirrors route-importer).
+  function _closeOverlay(f) {
+    var container = f._container || (typeof document !== 'undefined' ? document.body : null);
+    if (!container) return;
+    var el = container.querySelector('.sr-export-overlay');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  // ── Formatters ──────────────────────────────────────────────────────
+  function _buildStatsHtml(route) {
+    var wps = (route && route.waypoints) || [];
+    // Icons mirror the panel's detail-row emoji family (📏 ⏱️ ⛰️ 📍 🎯) so
+    // the export summary reads consistently with the rest of the app.
+    var stats = [
+      { ico: '🏷️', label: _t('panel.savedRoutes.name', 'Name'), val: (route && route.name) || _t('panel.savedRoutes.importedRoute', 'Route') },
+      { ico: '🎯', label: _t('panel.savedRoutes.activity', 'Activity'), val: _activityLabel(route) },
+      { ico: '📍', label: _t('panel.savedRoutes.waypoints', 'Waypoints'), val: String(wps.length) },
+      { ico: '📏', label: _t('panel.savedRoutes.distance', 'Distance'), val: _fmtDist(route && route.distance) },
+      { ico: '⏱️', label: _t('panel.savedRoutes.duration', 'Duration'), val: _fmtDur(route && route.duration) },
+      { ico: '⛰️', label: _t('panel.savedRoutes.ascent', 'Ascent'), val: (route && route.ascent != null ? _fmtElev(route.ascent) : '--') },
+      // RT-1: the exported summary carries descent too, so a shared/printed
+      // route reports the same four numbers the in-app cards do.
+      { ico: '⛷️', label: _t('panel.savedRoutes.descent', 'Descent'), val: (route && typeof route.descent === 'number' && isFinite(route.descent) && route.descent > 0 ? _fmtElev(route.descent) : '--') }
+    ];
+    var rows = '';
+    for (var i = 0; i < stats.length; i++) {
+      rows += '<div class="sr-export-stat">' +
+        '<span class="sr-export-stat-lbl"><span class="sr-export-stat-ico" aria-hidden="true">' + stats[i].ico + '</span>' + _esc(stats[i].label) + '</span>' +
+        '<span class="sr-export-stat-val">' + _esc(stats[i].val) + '</span></div>';
+    }
+    return '<div class="sr-export-stats">' + rows + '</div>';
+  }
+
+  // "In this export" block (user request: say whether the route HAS route
+  // details — a calculated route — and the elevation profile). Two rows, each
+  // textual in both states (never colour-only), so the answer is readable
+  // before the format is picked. The rows describe the ROUTE; the note says
+  // which formats carry them.
+  function _includeRow(kind, ico, label, value, on) {
+    return '<div class="sr-export-include ' + (on ? 'is-on' : 'is-off') + '" data-include="' + kind + '">' +
+      '<span class="sr-export-include-ico" aria-hidden="true">' + ico + '</span>' +
+      '<span class="sr-export-include-lbl">' + _esc(label) + '</span>' +
+      '<span class="sr-export-include-val">' + _esc(value) + '</span></div>';
+  }
+  function _buildIncludesHtml(f) {
+    var d = _routeDetails(f.route);
+    var stepsVal = d.hasSteps
+      ? String(d.stepCount) + ' ' + _t('panel.savedRoutes.exportStepsUnit', 'steps')
+      : _t('panel.savedRoutes.exportNoDirections', 'Not on this route');
+    var elevVal = d.hasProfile
+      ? d.profile.min + '–' + d.profile.max + ' m'
+      : _t('panel.savedRoutes.exportNoElevation', 'No elevation data');
+    return '<div class="sr-export-includes">' +
+      '<div class="sr-export-includes-title">' + _esc(_t('panel.savedRoutes.exportIncludes', 'In this export')) + '</div>' +
+      _includeRow('directions', '🧭', _t('panel.savedRoutes.turnByTurn', 'Turn-by-turn directions'), stepsVal, d.hasSteps) +
+      _includeRow('elevation', '⛰️', _t('panel.savedRoutes.elevation', 'Elevation profile'), elevVal, d.hasProfile) +
+      '<p class="sr-export-include-note">' + _esc(_t('panel.savedRoutes.exportIncludeNote', 'PDF and JPG print them; GPX, KML and KMZ embed them in the file.')) + '</p>' +
+      '</div>';
+  }
+
+  // Format chips — GPX · KML · KMZ · PDF · JPG.
+  var FORMATS = ['gpx', 'kml', 'kmz', 'pdf', 'jpg'];
+  function _formatLabel(fmt) {
+    return { gpx: 'GPX', kml: 'KML', kmz: 'KMZ', pdf: 'PDF', jpg: 'JPG' }[fmt] || String(fmt).toUpperCase();
+  }
+  function _formatIcon(fmt) {
+    return { gpx: '🧭', kml: '🗺️', kmz: '🗜️', pdf: '📄', jpg: '🖼️' }[fmt] || '📎';
+  }
+  function _buildFormatsHtml(f) {
+    var chips = '';
+    for (var i = 0; i < FORMATS.length; i++) {
+      var fmt = FORMATS[i];
+      var disabled = (fmt === 'pdf' && typeof f._opts.onPdf !== 'function') ? ' disabled' : '';
+      var on = f.format === fmt;
+      chips += '<button type="button" class="sr-export-format' + (on ? ' active' : '') + disabled + '" data-export-format="' + fmt + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '"' + (disabled ? ' title="' + _esc(_t('panel.savedRoutes.exportPdfUnavailable', 'PDF not available here')) + '"' : '') + '>' +
+        '<span class="sr-export-format-ico" aria-hidden="true">' + _formatIcon(fmt) + '</span>' +
+        '<span class="sr-export-format-name">' + _formatLabel(fmt) + '</span>' +
+        '</button>';
+    }
+    return '<div class="sr-export-formats" role="radiogroup" aria-label="' + _esc(_t('panel.savedRoutes.exportFormat', 'Export format')) + '">' + chips + '</div>';
+  }
+
+  // ── Overlay ─────────────────────────────────────────────────────────
+  function _buildOverlayHtml(f) {
+    if (!f || !f.route) return '';
+    return '<div class="sr-export-overlay" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.savedRoutes.exportRoute', 'Export route')) + '">' +
+      '<div class="sr-export-card">' +
+      '<div class="sr-export-card-ico" aria-hidden="true">📤</div>' +
+      '<div class="sr-export-card-title">' + _esc(_t('panel.savedRoutes.exportRoute', 'Export Route')) + '</div>' +
+      '<div class="sr-export-card-sub">' + _esc(_t('panel.savedRoutes.exportSummary', 'This is what will be exported:')) + '</div>' +
+      _buildStatsHtml(f.route) +
+      _buildIncludesHtml(f) +
+      _buildFormatsHtml(f) +
+      '<div class="sr-export-actions">' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-export-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-export-go">' + _esc(_t('panel.savedRoutes.export', 'Export')) + '</button>' +
+      '</div>' +
+      '</div></div>';
+  }
+
+  function _renderOverlay(f, container) {
+    if (!container) return;
+    var existing = container.querySelector('.sr-export-overlay');
+    if (existing) existing.outerHTML = _buildOverlayHtml(f);
+    else {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = _buildOverlayHtml(f);
+      var node = tmp.firstElementChild;
+      if (node) container.appendChild(node);
+    }
+    _bindOverlay(f, container);
+  }
+
+  function _bindOverlay(f, container) {
+    if (!container) return;
+    var cancel = container.querySelector('#sr-export-cancel');
+    if (cancel) cancel.addEventListener('click', function () { _closeOverlay(f); if (f._opts && typeof f._opts.onClose === 'function') f._opts.onClose(); });
+    var chips = container.querySelectorAll('[data-export-format]');
+    for (var c = 0; c < chips.length; c++) {
+      (function (chip) {
+        chip.addEventListener('click', function () {
+          if (chip.hasAttribute('disabled')) return;
+          var fmt = chip.getAttribute('data-export-format');
+          f.format = fmt;
+          _renderOverlay(f, container);
+        });
+      })(chips[c]);
+    }
+    var goBtn = container.querySelector('#sr-export-go');
+    if (goBtn) goBtn.addEventListener('click', function () { _runExport(f); });
+  }
+
+  // ── Format builders ───────────────────────────────────────────────
+  function _filename(f, ext) {
+    var safe = String((f.route && f.route.name) || 'route').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'route';
+    return safe + '.' + ext;
+  }
+
+  function ml() { return (typeof window !== 'undefined' && window.mapLeaflet) || null; }
+
+  // The route's REAL geometry: ORS GeoJSON LineString coordinates
+  // ([lon, lat, elev]) when present, else the named waypoints. Every format
+  // builder draws from this so an export carries the route the user SEES —
+  // not a coarse polyline through the stops — and elevation survives a
+  // re-import (F1).
+  function _routeTrack(route) {
+    var out = [];
+    var coords = route && route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (Array.isArray(coords)) {
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+        out.push(typeof c[2] === 'number' ? { lat: c[1], lon: c[0], elev: c[2] } : { lat: c[1], lon: c[0] });
+      }
+    }
+    if (out.length < 2) {
+      out = [];
+      var wps = (route && route.waypoints) || [];
+      for (var w = 0; w < wps.length; w++) {
+        var wp = wps[w];
+        if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+        out.push(typeof wp.elev === 'number' ? { lat: wp.lat, lon: wp.lon, elev: wp.elev } : { lat: wp.lat, lon: wp.lon });
+      }
+    }
+    return out;
+  }
+
+  // Stamp stop labels onto the track vertex nearest each waypoint (in route
+  // order) so the exported track keeps the user's stop names WITHOUT emitting
+  // a second set of points that would double the route on re-import.
+  // The POI type rides along as a resolved `desc` (GPX) so a water source
+  // exported to a GPS device reads as "Water source", not as a bare dot.
+  function _trackWithNames(track, waypoints) {
+    var pts = track.slice();
+    var wps = waypoints || [];
+    if (!pts.length || !wps.length) return pts;
+    var cursor = 0;
+    for (var i = 0; i < wps.length; i++) {
+      var wp = wps[i];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      var best = -1, bestD = Infinity;
+      for (var j = cursor; j < pts.length; j++) {
+        var dy = pts[j].lat - wp.lat, dx = pts[j].lon - wp.lon;
+        var d = dy * dy + dx * dx;
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      if (best >= 0) {
+        pts[best].name = String(wp.name || ('WP' + (i + 1)));
+        if (wp.type) pts[best].type = wp.type;
+        var desc = _pointTypeLabel(wp);
+        if (desc) pts[best].desc = desc;
+        cursor = best;
+      }
+    }
+    return pts;
+  }
+
+  // POI type label for a document ('' when the waypoint has no POI type). One
+  // owner: RouteUiHelpers.pointTypeLabel, so the GPX <desc>, the KML placemark
+  // name and the PDF row all say the same thing.
+  function _pointTypeLabel(wp) {
+    return (typeof UH.pointTypeLabel === 'function') ? (UH.pointTypeLabel(wp) || '') : '';
+  }
+
+  // Normalized ORS turn-by-turn steps for the document formats. '' when the
+  // route was never routed (hand-drawn chain) — never a fabricated step.
+  function _routeSteps(route) {
+    var segs = (route && route.routeFeature && route.routeFeature.properties
+      && route.routeFeature.properties.segments) || [];
+    var out = [];
+    for (var s = 0; s < segs.length; s++) {
+      var steps = segs[s] && segs[s].steps;
+      if (!Array.isArray(steps)) continue;
+      for (var i = 0; i < steps.length; i++) {
+        var st = steps[i] || {};
+        var instr = String(st.instruction || '').replace(/<[^>]*>/g, '').trim();
+        if (!instr) continue;
+        out.push({
+          instruction: instr,
+          distance: (typeof st.distance === 'number' && isFinite(st.distance)) ? st.distance : null,
+          type: (st.type == null ? null : st.type)
+        });
+      }
+    }
+    return out;
+  }
+
+  /** What a route carries beyond its stops — the "route details" a user gets
+   *  from a calculated route, in the two forms an export can print:
+   *  turn-by-turn directions (ORS steps) and an elevation profile. One
+   *  descriptor for the dialog copy and the image export, so the dialog can
+   *  never promise a section the file will not have. */
+  function _routeDetails(route) {
+    var steps = _routeSteps(route);
+    var profile = (typeof UH.routeElevationProfile === 'function')
+      ? UH.routeElevationProfile(route) : null;
+    return {
+      steps: steps,
+      hasSteps: steps.length > 0,
+      stepCount: steps.length,
+      profile: profile,
+      hasProfile: !!(profile && profile.points && profile.points.length >= 2)
+    };
+  }
+
+  // ── Route sheet: the Route Details document ────────────────────────
+  // ONE builder for the turn-by-turn document, exposed on this shared surface
+  // (user request: the Route Details page exports its details, and the method
+  // is shareable). It lives HERE rather than inside the panel that first needed
+  // it so every caller holding a route object — the Map panel's Route Details
+  // page, Saved Routes, the Active Trip view — writes the same sheet from the
+  // same code. Numbers come from the shared stats aggregator
+  // (RouteUiHelpers.computeRouteStats), the steps from the normalizer the GPX
+  // export already uses, and the copy from the dictionary, so an exported sheet
+  // and the screen it came from cannot disagree.
+  var SHEET_CREATOR = 'UL Trip Planner';   // same creator string the GPX carries
+
+  function _stats(route) {
+    if (typeof UH.computeRouteStats === 'function') return UH.computeRouteStats(route);
+    // Minimal fallback for a host that has not loaded the helpers: the route's
+    // own numbers, and nothing fabricated.
+    return {
+      dist: (route && typeof route.distance === 'number' && isFinite(route.distance)) ? route.distance : null,
+      ascent: (route && typeof route.ascent === 'number' && isFinite(route.ascent)) ? route.ascent : null,
+      descent: (route && typeof route.descent === 'number' && isFinite(route.descent)) ? route.descent : null,
+      duration: (route && typeof route.duration === 'number' && isFinite(route.duration)) ? route.duration : null,
+      count: ((route && route.waypoints) || []).length
+    };
+  }
+
+  /** '800 m' / '1.2 km' for a step's distance in METRES. */
+  function _fmtStepDist(metres) {
+    if (typeof metres !== 'number' || !isFinite(metres) || metres < 0) return '';
+    return _fmtDist(metres / 1000);
+  }
+
+  /** Elevation with the direction it happened in — descent reads "-310 m",
+   *  never the "+310 m" the ascent formatter would print. */
+  function _fmtElevSigned(metres, downhill) {
+    var v = _fmtElev(metres);
+    if (!downhill) return v;
+    return (v.charAt(0) === '+' ? '-' + v.slice(1) : v);
+  }
+
+  /** ISO day (YYYY-MM-DD): sortable and unambiguous in every locale a shared
+   *  sheet may be read in. `opts.now` (Date or ms) makes it testable. */
+  function _sheetDate(now) {
+    var d = (now instanceof Date) ? now : new Date(now == null ? Date.now() : now);
+    if (!d || isNaN(d.getTime())) return '';
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+
+  function _transportLabel(mode) {
+    if (!mode) return '';
+    return (UH.TRANSPORT_LABELS && UH.TRANSPORT_LABELS[mode]) || '';
+  }
+
+  /** One stop line: "2. Camp Spring (Water source) — 40.50110, -3.50220".
+   *  An unnamed stop shows its coordinates, so the line is never empty. */
+  function _sheetStopLine(wp, index) {
+    var name = String((wp && wp.name) || '').trim();
+    var type = _pointTypeLabel(wp);
+    var coords = '';
+    if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+      coords = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
+    }
+    var head = String(index) + '. ';
+    if (name) head += name + (type ? ' (' + type + ')' : '');
+    if (name && coords) head += ' — ';
+    return head + coords;
+  }
+
+  /**
+   * Build the route sheet (pure — no download, no toast). Returns
+   * { filename, mime, text } and is the ONE definition of what "route details"
+   * exports: header (name · activity · transport · date), summary (distance,
+   * duration, ascent, descent, stops), the stops with their coordinates, every
+   * ORS turn-by-turn step, and the creator line.
+   * opts: { now } — injectable clock (defaults to today).
+   * Returns null when the route carries neither stops nor steps — there is
+   * nothing honest to write down, and an empty sheet is worse than no file
+   * (same posture as buildGpx returning null for an empty route).
+   */
+  function buildRouteSheet(route, opts) {
+    opts = opts || {};
+    route = route || {};
+    var stats = _stats(route);
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    var steps = _routeSteps(route);
+    if (!wps.length && !steps.length) return null;
+    var lines = [];
+
+    lines.push(String(route.name || '').trim() || _t('panel.savedRoutes.importedRoute', 'Route'));
+    var meta = [];
+    var activity = _activityLabel(route);
+    if (activity) meta.push(activity);
+    var transport = _transportLabel(route.transportMode);
+    // The activity word is usually the same thing (hiking / Foot-hiking) — only
+    // name the transport when it adds information.
+    if (transport && transport !== activity) meta.push(transport);
+    if (meta.length) lines.push(meta.join(' · '));
+    var stamp = _sheetDate(opts.now);
+    if (stamp) lines.push(stamp);
+
+    lines.push('');
+    lines.push(_t('routeSheet.summary', 'Summary').toUpperCase());
+    lines.push(_t('panel.savedRoutes.distance', 'Distance') + ': ' + _fmtDist(stats.dist));
+    var est = (typeof UH.routeStatsAreEstimated === 'function' && UH.routeStatsAreEstimated(route))
+      ? ' (' + _t('panel.savedRoutes.estimated', 'est.') + ')' : '';
+    lines.push(_t('panel.savedRoutes.duration', 'Duration') + ': ' + _fmtDur(stats.duration) + est);
+    if (stats.ascent != null) lines.push(_t('panel.savedRoutes.ascent', 'Ascent') + ': ' + _fmtElevSigned(stats.ascent, false));
+    if (stats.descent != null) lines.push(_t('panel.savedRoutes.descent', 'Descent') + ': ' + _fmtElevSigned(stats.descent, true));
+    lines.push(_t('routeSheet.stops', 'Stops') + ': ' + wps.length);
+
+    if (wps.length) {
+      lines.push('');
+      lines.push(_t('panel.map.tabStops', 'Stops').toUpperCase());
+      for (var i = 0; i < wps.length; i++) lines.push(_sheetStopLine(wps[i], i + 1));
+    }
+    if (steps.length) {
+      lines.push('');
+      lines.push(_t('routeSheet.directions', 'Directions').toUpperCase());
+      for (var s = 0; s < steps.length; s++) {
+        var dist = _fmtStepDist(steps[s].distance);
+        lines.push((s + 1) + '. ' + steps[s].instruction + (dist ? ' — ' + dist : ''));
+      }
+    }
+
+    lines.push('');
+    lines.push(SHEET_CREATOR);
+    return {
+      filename: _filename({ route: route }, 'txt'),
+      mime: 'text/plain;charset=utf-8',
+      text: lines.join('\n') + '\n'
+    };
+  }
+
+  /** Build the sheet and hand it to the user as a download. The shared map
+   *  downloader when the host has one (ONE download implementation for maps,
+   *  routes and sheets), else the local Blob path. Toasts the outcome — the
+   *  caller only has to say WHEN, not what. Returns true when bytes were
+   *  handed over. */
+  function exportRouteSheet(route, opts) {
+    var sheet = buildRouteSheet(route, opts);
+    if (!sheet || !sheet.text) {
+      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+      return false;
+    }
+    var ok = false;
+    var m = ml();
+    if (m && typeof m.downloadTextFile === 'function') {
+      try {
+        m.downloadTextFile({ filename: sheet.filename, text: sheet.text, mime: sheet.mime });
+        ok = true;
+      } catch (_) { ok = false; }
+    }
+    if (!ok) ok = _downloadBlob(sheet.filename, sheet.text, sheet.mime);
+    if (ok) _toast('📤 ' + _t('routeSheet.exported', 'Route details exported'), 'success');
+    else _toast(_t('routeSheet.failed', 'Could not export the route details'), 'warn');
+    return ok;
+  }
+
+  // ── Image sheet: the route page as one picture ──────────────────────
+  // The image export used to be the map alone, which left out what most users
+  // export a route FOR (user request: the PDF/image carry the calculated
+  // route's details + the elevation profile). It now renders the same sheet the
+  // text/PDF export prints — map, headline numbers, elevation profile,
+  // turn-by-turn directions, creator line — onto one canvas.
+  var SHEET = {
+    width: 1000,   // px — readable at 100% and in a chat window
+    pad: 48,
+    mapH: 400,
+    dirLine: 26    // one wrapped directions line
+  };
+
+  /**
+   * The image export's CONTENT (pure — no canvas, no download). Same posture as
+   * buildRouteSheet: the ONE definition of what the picture contains, so it can
+   * be asserted without a browser and cannot drift from the file.
+   * opts: { now, maxDirections (default 60), width }
+   * Returns null when the route carries neither stops nor steps.
+   */
+  function buildImageSheet(route, opts) {
+    opts = opts || {};
+    route = route || {};
+    var details = _routeDetails(route);
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (!wps.length && !details.hasSteps) return null;
+    var width = (typeof opts.width === 'number' && opts.width > 0)
+      ? Math.round(opts.width) : SHEET.width;
+    var maxSteps = (typeof opts.maxDirections === 'number' && opts.maxDirections > 0)
+      ? Math.floor(opts.maxDirections) : 60;
+    var stats = _stats(route);
+    var profile = null;
+    if (details.hasProfile && details.profile.distance > 0) {
+      var pts = details.profile.points;
+      var series = [];
+      for (var i = 0; i < pts.length; i++) {
+        series.push({ x: pts[i].dist / details.profile.distance, elev: pts[i].elev });
+      }
+      profile = {
+        source: details.profile.source,
+        min: details.profile.min,
+        max: details.profile.max,
+        distance: details.profile.distance,
+        points: series
+      };
+    }
+    var directions = [];
+    for (var s = 0; s < details.steps.length && s < maxSteps; s++) {
+      directions.push({
+        n: s + 1,
+        text: details.steps[s].instruction,
+        dist: _fmtStepDist(details.steps[s].distance)
+      });
+    }
+    var meta = [];
+    var activity = _activityLabel(route);
+    if (activity) meta.push(activity);
+    var transport = _transportLabel(route.transportMode);
+    if (transport && transport !== activity) meta.push(transport);
+    var stamp = _sheetDate(opts.now);
+    if (stamp) meta.push(stamp);
+    var est = (typeof UH.routeStatsAreEstimated === 'function' && UH.routeStatsAreEstimated(route))
+      ? ' (' + _t('panel.savedRoutes.estimated', 'est.') + ')' : '';
+    var statRows = [
+      { label: _t('panel.savedRoutes.distance', 'Distance'), value: _fmtDist(stats.dist) },
+      { label: _t('panel.savedRoutes.duration', 'Duration'), value: _fmtDur(stats.duration) + est },
+      { label: _t('panel.savedRoutes.ascent', 'Ascent'), value: stats.ascent != null ? _fmtElevSigned(stats.ascent, false) : '--' },
+      { label: _t('panel.savedRoutes.descent', 'Descent'), value: stats.descent != null ? _fmtElevSigned(stats.descent, true) : '--' },
+      { label: _t('panel.savedRoutes.waypoints', 'Waypoints'), value: String(wps.length) }
+    ];
+    return {
+      filename: _filename({ route: route }, 'jpg'),
+      width: width,
+      title: String(route.name || '').trim() || _t('panel.savedRoutes.importedRoute', 'Route'),
+      meta: meta.join(' · '),
+      stats: statRows,
+      profile: profile,
+      directions: directions,
+      truncated: Math.max(0, details.steps.length - maxSteps),
+      truncatedLabel: '+' + Math.max(0, details.steps.length - maxSteps) + ' '
+        + _t('panel.savedRoutes.exportMoreSteps', 'more steps'),
+      creator: SHEET_CREATOR,
+      date: stamp
+    };
+  }
+
+  function _canvasFont(weight, size) {
+    return weight + ' ' + size + "px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  }
+
+  /** Greedy word wrap against a real measuring context. */
+  function _wrapCanvasText(ctx, text, maxW) {
+    var words = String(text == null ? '' : text).split(/\s+/);
+    var lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var word = words[i];
+      if (!word) continue;
+      var next = cur ? cur + ' ' + word : word;
+      if (cur && ctx.measureText(next).width > maxW) { lines.push(cur); cur = word; }
+      else cur = next;
+    }
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+
+  /**
+   * Paint an image sheet onto a canvas. Exposed for tests (the layout is only
+   * checkable by driving the real painter with a stub 2D context). Sizes the
+   * canvas itself from the measured content, so no section is cut off and no
+   * blank tail ships. Returns true when a sheet was drawn.
+   */
+  function _paintImageSheet(plan, mapImage, canvas) {
+    if (!plan || !canvas || typeof canvas.getContext !== 'function') return false;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    var W = plan.width || SHEET.width, pad = SHEET.pad, contentW = W - pad * 2;
+    var mapH = mapImage ? SHEET.mapH : 0;
+    var distColW = 120;
+    // Measure the directions first — their wrapped line count decides the height.
+    var lines = [];
+    ctx.font = _canvasFont('400', 17);
+    for (var i = 0; i < plan.directions.length; i++) {
+      var d = plan.directions[i];
+      var wrapped = _wrapCanvasText(ctx, d.text, contentW - distColW - 16);
+      for (var l = 0; l < wrapped.length; l++) {
+        lines.push({
+          text: (l === 0 ? d.n + '. ' + wrapped[l] : '     ' + wrapped[l]),
+          dist: l === 0 ? d.dist : ''
+        });
+      }
+    }
+    if (plan.truncated > 0) lines.push({ text: plan.truncatedLabel, dist: '' });
+
+    // ── Layout (one pass; drawing reuses it) ──
+    var y = mapH + 40;
+    var layout = { mapH: mapH };
+    layout.titleY = y + 30; y = layout.titleY + 18;
+    layout.metaY = plan.meta ? y + 16 : 0;
+    if (plan.meta) y = layout.metaY + 10;
+    layout.statsY = y + 26; y = layout.statsY + 22;
+    layout.ruleY = y + 8;
+    if (plan.profile) {
+      layout.elevTitleY = layout.ruleY + 44;
+      layout.profileBox = { x: pad, y: layout.elevTitleY + 18, w: contentW, h: 190 };
+      y = layout.profileBox.y + layout.profileBox.h + 34;
+    }
+    if (lines.length) {
+      layout.dirTitleY = plan.profile ? y + 14 : layout.ruleY + 44;
+      layout.dirY = layout.dirTitleY + 26;
+      y = layout.dirY + lines.length * SHEET.dirLine;
+    }
+    layout.footY = y + 26;
+    layout.height = layout.footY + 40;
+
+    // Sizing the canvas resets the context, so every style below is set after it.
+    canvas.width = W;
+    canvas.height = Math.round(layout.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, canvas.height);
+    if (mapImage) {
+      ctx.fillStyle = '#e8edf2';
+      ctx.fillRect(0, 0, W, mapH);
+      var iw = mapImage.naturalWidth || mapImage.width || 0;
+      var ih = mapImage.naturalHeight || mapImage.height || 0;
+      if (iw > 0 && ih > 0) {
+        var scale = Math.min(W / iw, mapH / ih);
+        var dw = iw * scale, dh = ih * scale;
+        try { ctx.drawImage(mapImage, (W - dw) / 2, (mapH - dh) / 2, dw, dh); } catch (_) { /* band stays neutral */ }
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = _canvasFont('800', 34);
+    ctx.fillText(plan.title, pad, layout.titleY);
+    if (plan.meta) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('400', 16);
+      ctx.fillText(plan.meta, pad, layout.metaY);
+    }
+    var cols = plan.stats.length || 1;
+    var colW = contentW / cols;
+    for (var s = 0; s < plan.stats.length; s++) {
+      var sx = pad + s * colW;
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 11);
+      ctx.fillText(String(plan.stats[s].label).toUpperCase(), sx, layout.statsY - 24);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 24);
+      ctx.fillText(String(plan.stats[s].value), sx, layout.statsY);
+    }
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, layout.ruleY);
+    ctx.lineTo(W - pad, layout.ruleY);
+    ctx.stroke();
+
+    if (plan.profile) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 20);
+      ctx.fillText(_t('panel.savedRoutes.elevation', 'Elevation profile'), pad, layout.elevTitleY);
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 14);
+      ctx.textAlign = 'right';
+      ctx.fillText(plan.profile.min + '–' + plan.profile.max + ' m', W - pad, layout.elevTitleY);
+      ctx.textAlign = 'left';
+      var box = layout.profileBox;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+      var innerX = box.x + 12, innerY = box.y + 26, innerW = box.w - 24, innerH = box.h - 46;
+      var range = (plan.profile.max - plan.profile.min) || 1;
+      var chart = [];
+      for (var p = 0; p < plan.profile.points.length; p++) {
+        var pt = plan.profile.points[p];
+        var px = Math.max(0, Math.min(1, pt.x));
+        chart.push({
+          x: innerX + px * innerW,
+          y: innerY + (1 - (pt.elev - plan.profile.min) / range) * innerH
+        });
+      }
+      if (chart.length >= 2) {
+        // Area first (a fresh path), then the line on top of it.
+        ctx.beginPath();
+        ctx.moveTo(chart[0].x, chart[0].y);
+        for (var c1 = 1; c1 < chart.length; c1++) ctx.lineTo(chart[c1].x, chart[c1].y);
+        ctx.lineTo(chart[chart.length - 1].x, innerY + innerH);
+        ctx.lineTo(chart[0].x, innerY + innerH);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(6,182,212,0.16)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(chart[0].x, chart[0].y);
+        for (var c2 = 1; c2 < chart.length; c2++) ctx.lineTo(chart[c2].x, chart[c2].y);
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 12);
+      ctx.fillText(plan.profile.max + ' m', innerX, box.y + 18);
+      ctx.textAlign = 'right';
+      ctx.fillText(_fmtDist(plan.profile.distance), innerX + innerW, box.y + 18);
+      ctx.fillText(plan.profile.min + ' m', innerX + innerW, box.y + box.h - 8);
+      ctx.textAlign = 'left';
+    }
+
+    if (lines.length) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 20);
+      ctx.fillText(_t('panel.savedRoutes.turnByTurn', 'Turn-by-turn directions'), pad, layout.dirTitleY);
+      for (var li = 0; li < lines.length; li++) {
+        var ly = layout.dirY + li * SHEET.dirLine;
+        ctx.fillStyle = '#334155';
+        ctx.font = _canvasFont('400', 17);
+        ctx.fillText(lines[li].text, pad, ly);
+        if (lines[li].dist) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = _canvasFont('700', 15);
+          ctx.textAlign = 'right';
+          ctx.fillText(lines[li].dist, W - pad, ly);
+          ctx.textAlign = 'left';
+        }
+      }
+    }
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = _canvasFont('400', 13);
+    ctx.fillText(plan.creator + (plan.date ? ' · ' + plan.date : ''), pad, layout.footY);
+    return true;
+  }
+
+  /** Decode the map PNG, paint the sheet onto a canvas, hand the canvas back.
+   *  cb(null) on ANY failure (no canvas, undecodable image, offline) — the
+   *  caller degrades instead of shipping half a page. */
+  function _composeImageSheet(plan, pngDataUrl, cb) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function'
+      || typeof Image === 'undefined') { cb(null); return; }
+    var canvas = document.createElement('canvas');
+    if (!canvas || typeof canvas.getContext !== 'function') { cb(null); return; }
+    var settled = false;
+    var timer = null;
+    var finish = function (out) {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      cb(out);
+    };
+    if (typeof setTimeout === 'function') timer = setTimeout(function () { finish(null); }, 3500);
+    var img = new Image();
+    img.onload = function () {
+      try { finish(_paintImageSheet(plan, img, canvas) ? canvas : null); }
+      catch (_) { finish(null); }
+    };
+    img.onerror = function () { finish(null); };
+    try { img.src = pngDataUrl; } catch (_) { finish(null); }
+  }
+
+  /** The map-only image, used only when there is no sheet to compose. */
+  function _downloadMapPng(f, pngDataUrl) {
+    if (typeof pngDataUrl !== 'string' || pngDataUrl.indexOf('data:image/png;base64,') !== 0) return false;
+    try {
+      return _downloadBlob(_filename(f, 'png'), _b64ToBlob(pngDataUrl.split(',')[1], 'image/png'), 'image/png');
+    } catch (_) { return false; }
+  }
+
+  function _buildGpx(f) {
+    var m = ml();
+    if (m && typeof m.buildGpx === 'function' && typeof m.downloadTextFile === 'function') {
+      var gpx = m.buildGpx({
+        name: (f.route && f.route.name) || 'Route',
+        waypoints: (f.route && f.route.waypoints) || [],
+        track: _trackWithNames(_routeTrack(f.route), f.route && f.route.waypoints),
+        steps: _routeSteps(f.route)
+      });
+      if (gpx) { m.downloadTextFile({ filename: _filename(f, 'gpx'), text: gpx }); return true; }
+    }
+    return false;
+  }
+
+  function _xmlEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function _buildKmlString(f) {
+    // Draw the route's REAL geometry (F1) with per-vertex altitude, so the
+    // KML/KMZ export matches the map and keeps elevation. Emitting BOTH a
+    // LineString and per-waypoint Point placemarks would duplicate the
+    // route on re-import (the importer appends every vertex, then every
+    // point), so a geometry-bearing route exports as one clean LineString.
+    var pts = _routeTrack(f.route);
+    if (pts.length < 2) return '';
+    var name = _xmlEsc((f.route && f.route.name) || 'Trip route');
+    var hasElev = false;
+    for (var e = 0; e < pts.length; e++) {
+      if (typeof pts[e].elev === 'number' && isFinite(pts[e].elev)) { hasElev = true; break; }
+    }
+    var out = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>' + name + '</name>\n    <Placemark>\n      <name>' + name + '</name>\n      <LineString>\n        <tessellate>1</tessellate>\n        <altitudeMode>' + (hasElev ? 'absolute' : 'clampToGround') + '</altitudeMode>\n        <coordinates>\n';
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      out += '          ' + p.lon.toFixed(6) + ',' + p.lat.toFixed(6)
+        + (hasElev ? ',' + (typeof p.elev === 'number' && isFinite(p.elev) ? p.elev.toFixed(1) : '0') : '') + '\n';
+    }
+    out += '        </coordinates>\n      </LineString>\n    </Placemark>\n';
+    // Points of interest — only the waypoints the user actually TYPED as a POI
+    // (water, camp, food, …). Plain route stops stay inside the LineString, so
+    // a re-import cannot grow a second copy of the route from this folder.
+    var pois = [];
+    var wps = (f.route && f.route.waypoints) || [];
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      var label = _pointTypeLabel(wp);
+      if (!label) continue;
+      pois.push({ wp: wp, label: label });
+    }
+    if (pois.length) {
+      out += '    <Folder>\n      <name>' + _xmlEsc(_t('panel.map.pois', 'Points of interest')) + '</name>\n';
+      for (var p = 0; p < pois.length; p++) {
+        var pw = pois[p];
+        out += '      <Placemark>\n        <name>'
+          + _xmlEsc((pw.wp.name ? String(pw.wp.name) + ' — ' : '') + pw.label) + '</name>\n'
+          + '        <description>' + _xmlEsc(pw.label) + '</description>\n'
+          + '        <Point>\n          <coordinates>'
+          + pw.wp.lon.toFixed(6) + ',' + pw.wp.lat.toFixed(6) + '</coordinates>\n'
+          + '        </Point>\n      </Placemark>\n';
+      }
+      out += '    </Folder>\n';
+    }
+    // Route directions: a human-readable report under the Document, so the
+    // LineString stays the only GEOMETRY an importer can mistake for the route.
+    var steps = _routeSteps(f.route);
+    if (steps.length) {
+      var report = '';
+      for (var st = 0; st < steps.length; st++) {
+        report += (st + 1) + '. ' + steps[st].instruction
+          + (steps[st].distance != null ? ' (' + _fmtDist(steps[st].distance / 1000) + ')' : '') + '\n';
+      }
+      out = out.replace('  <Document>\n', '  <Document>\n    <description>'
+        + _xmlEsc(_t('panel.map.routeDetails', 'Route details') + '\n' + report) + '</description>\n');
+    }
+    out += '  </Document>\n</kml>';
+    return out;
+  }
+
+  function _downloadBlob(filename, data, mime) {
+    try {
+      var blob = new Blob([data], { type: mime });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function _buildKml(f) {
+    var kml = _buildKmlString(f);
+    if (!kml) return false;
+    return _downloadBlob(_filename(f, 'kml'), kml, 'application/vnd.google-earth.kml+xml');
+  }
+
+  // Minimal ZIP (STORE, CRC-32) — enough for a KMZ consumers accept.
+  function _crc32(buf) {
+    var table = _crc32.table;
+    if (!table) {
+      table = _crc32.table = [];
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < buf.length; i++) crc = table[(crc ^ buf[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function _strToBuf(s) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+    var out = [], i, c;
+    for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); if (c > 255) { c = 0xFFFD; } out.push(c); }
+    return Uint8Array.from(out);
+  }
+  // Pure KMZ bytes (no download) — reused by the download action and exposed
+  // for the KMZ export → import round-trip test.
+  function _buildKmzBytes(f) {
+    var kml = _buildKmlString(f);
+    if (!kml) return null;
+    try {
+      var name = 'doc.kml';
+      var data = _strToBuf(kml);
+      var crc = _crc32(data);
+      var dosTime = 0, dosDate = 0x21; // fixed 1980-01-01 ok for KMZ
+      var localHeader = new Uint8Array(30);
+      little(localHeader, 0, 0x04034b50);
+      little(localHeader, 4, 20);         // version needed
+      little(localHeader, 6, 0);          // flags (no encryption)
+      little(localHeader, 8, 0);          // method: store
+      little(localHeader, 10, dosTime);
+      little(localHeader, 12, dosDate);
+      little(localHeader, 14, crc);
+      little(localHeader, 18, data.length);
+      little(localHeader, 22, data.length);
+      little(localHeader, 26, name.length);
+      var central = new Uint8Array(46);
+      little(central, 0, 0x02014b50);
+      little(central, 4, 20);
+      little(central, 6, 20);
+      little(central, 8, 0);
+      little(central, 10, 0);
+      little(central, 12, dosTime);
+      little(central, 14, dosDate);
+      little(central, 16, crc);
+      little(central, 20, data.length);
+      little(central, 24, data.length);
+      little(central, 28, name.length);
+      little(central, 42, 0); // local header offset
+      var nameBuf = _strToBuf(name);
+      var eocd = new Uint8Array(22);
+      little(eocd, 0, 0x06054b50);
+      little(eocd, 8, 1);      // entries
+      little(eocd, 10, 1);
+      little(eocd, 12, central.length);
+      little(eocd, 16, 30 + nameBuf.length + data.length);
+      var total = new Uint8Array(30 + nameBuf.length + data.length + central.length + nameBuf.length + 22);
+      total.set(localHeader, 0);
+      var off = 30;
+      total.set(nameBuf, off); off += nameBuf.length;
+      total.set(data, off); off += data.length;
+      total.set(central, off); off += central.length;
+      total.set(nameBuf, off); off += nameBuf.length;
+      total.set(eocd, off);
+      return total;
+    } catch (_) { return null; }
+  }
+
+  function _buildKmz(f) {
+    var total = _buildKmzBytes(f);
+    if (!total) return false;
+    return _downloadBlob(_filename(f, 'kmz'), total, 'application/vnd.google-earth.kmz');
+  }
+  function little(u8, off, val) {
+    u8[off] = val & 0xFF; u8[off + 1] = (val >>> 8) & 0xFF; u8[off + 2] = (val >>> 16) & 0xFF; u8[off + 3] = (val >>> 24) & 0xFF;
+  }
+
+  function _buildPdf(f) {
+    if (f._opts && typeof f._opts.onPdf === 'function') { f._opts.onPdf(f.route); return; }
+    _toast(_t('panel.savedRoutes.exportPdfUnavailable', 'PDF not available here'), 'warn');
+  }
+
+  function _buildJpg(f) {
+    var m = ml();
+    if (!m || typeof m.renderPdfMapImage !== 'function') { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return false; }
+    // Snapshot the REAL route geometry when available (F1), else the waypoints.
+    var pts = _routeTrack(f.route);
+    if (pts.length < 2) { _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn'); return false; }
+    var plan = buildImageSheet(f.route, { now: f._opts && f._opts.now });
+    m.renderPdfMapImage(pts, { scale: 2 }).then(function (pngDataUrl) {
+      if (!pngDataUrl) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+      // No sheet content (nothing but a line): ship the bare map as a PNG rather
+      // than inventing a page around it.
+      if (!plan) {
+        if (_downloadMapPng(f, pngDataUrl)) _toast('📤 ' + _t('panel.savedRoutes.exported', 'Route exported'), 'success');
+        else _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn');
+        return;
+      }
+      if (typeof document === 'undefined' || !document.createElement) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+      _composeImageSheet(plan, pngDataUrl, function (canvas) {
+        if (!canvas) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+        try {
+          var jpeg = canvas.toDataURL('image/jpeg', 0.92);
+          var ok = _downloadBlob(plan.filename, _b64ToBlob(jpeg.split(',')[1], 'image/jpeg'), 'image/jpeg');
+          _toast(ok ? '📤 ' + _t('panel.savedRoutes.exported', 'Route exported')
+            : _t('panel.savedRoutes.mapPreview', 'Map preview not available'), ok ? 'success' : 'warn');
+        } catch (_) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); }
+      });
+    }).catch(function () { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); });
+    return true;
+  }
+  function _b64ToBlob(b64, mime) {
+    var bin = atob(b64), len = bin.length, bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  function _runExport(f) {
+    var ok = false;
+    switch (f.format) {
+      case 'gpx': ok = _buildGpx(f); break;
+      case 'kml': ok = _buildKml(f); break;
+      case 'kmz': ok = _buildKmz(f); break;
+      case 'pdf': _buildPdf(f); return; // PDF flow owns its feedback
+      case 'jpg': _buildJpg(f); return; // async
+      default: break;
+    }
+    if (ok) _toast('📤 ' + _t('panel.savedRoutes.exported', 'Route exported'), 'success');
+    else _toast(_t('panel.savedRoutes.noWaypoints', 'Nothing to export'), 'warn');
+  }
+
+  // ── Public entry ────────────────────────────────────────────────────
+  function start(route, opts) {
+    opts = opts || {};
+    if (!route || !Array.isArray(route.waypoints)) {
+      _toast(_t('panel.savedRoutes.routeUnavailable', 'This route is no longer available'), 'warn');
+      return null;
+    }
+    var container = opts.container || (typeof document !== 'undefined' ? document.body : null);
+    var f = {
+      route: route,
+      format: 'gpx',
+      _opts: opts,
+      _container: container,
+      render: function (c) { if (c) this._container = c; _renderOverlay(this, this._container); },
+      close: function () { _closeOverlay(this); }
+    };
+    _renderOverlay(f, container);
+    return f;
+  }
+
+  // Pure document builders (no download side effects) — the format actions use
+  // them AND they are exposed so an export → import round trip can be asserted
+  // directly (same posture as mapLeaflet's exported internals).
+  function buildGpxDocument(route) {
+    var m = ml();
+    if (!m || typeof m.buildGpx !== 'function') return null;
+    return m.buildGpx({
+      name: (route && route.name) || 'Route',
+      waypoints: (route && route.waypoints) || [],
+      track: _trackWithNames(_routeTrack(route), route && route.waypoints)
+    });
+  }
+  function buildKmlDocument(route) { return _buildKmlString({ route: route }); }
+
+  var RouteExporter = {
+    start: start,
+    buildGpxDocument: buildGpxDocument,
+    buildKmlDocument: buildKmlDocument,
+    buildKmzBytes: function (route) { return _buildKmzBytes({ route: route }); },
+    // Route-details sheet (turn-by-turn document). `buildRouteSheet` is the
+    // pure definition and `exportRouteSheet` the download — exported together
+    // so any surface can produce the document (or its text) without holding a
+    // copy of the format. Both take the canonical route object:
+    //   { name, activity, transportMode, distance, duration, ascent, descent,
+    //     waypoints: [{ lat, lon, name, pointType, … }], routeFeature }
+    buildRouteSheet: buildRouteSheet,
+    exportRouteSheet: exportRouteSheet,
+    // Image sheet: the picture the JPG format writes (plan = pure content,
+    // painter = the drawing pass, exposed so the sheet's content is testable
+    // without a real canvas — same posture as mapLeaflet's exported internals).
+    buildImageSheet: buildImageSheet,
+    _paintImageSheet: _paintImageSheet,
+    _routeTrack: _routeTrack
+  };
+
+  if (typeof window !== 'undefined') window.RouteExporter = RouteExporter;
+  if (typeof module !== 'undefined' && module.exports) module.exports = RouteExporter;
+})();</script>
+<script>
+  var route = {"name":"Green Valley Loop","activity":"hiking","transportMode":"walk","distance":12.4,"duration":15600,"ascent":520,"descent":480,"waypoints":[{"lat":40,"lon":-3,"name":"Trailhead","type":"origin"},{"lat":40.05,"lon":-3.06,"name":"Camp Spring","type":"waypt","pointType":"water"},{"lat":40.1,"lon":-3.12,"name":"Ridge Saddle","type":"waypt","pointType":"camp"},{"lat":40.2,"lon":-3.2,"name":"Valley End","type":"dest"}]};
+  route.routeFeature = {
+    geometry: { coordinates: [[-3,40,300],[-3.0016666666666665,40.001666666666665,308.6371594669951],[-3.0033333333333334,40.00333333333333,317.26100106012586],[-3.005,40.005,325.8582274407243],[-3.006666666666667,40.00666666666667,334.4155823088508],[-3.0083333333333333,40.00833333333333,342.9198708435482],[-3.01,40.01,351.35798004829917],[-3.0116666666666667,40.01166666666666,359.7168989703163],[-3.013333333333333,40.013333333333335,367.98373876248843],[-3.015,40.015,376.14575255704847],[-3.0166666666666666,40.016666666666666,384.19035512031974],[-3.0183333333333335,40.01833333333333,392.1051422582342],[-3.02,40.02,399.8779099427003],[-3.0216666666666665,40.02166666666667,407.4966731293301],[-3.0233333333333334,40.02333333333333,414.94968423750873],[-3.025,40.025,422.2254512643125],[-3.026666666666667,40.026666666666664,429.31275550434407],[-3.0283333333333333,40.028333333333336,436.20066884816345],[-3.03,40.03,442.8785706326404],[-3.0316666666666667,40.031666666666666,449.33616401724714],[-3.033333333333333,40.03333333333333,455.56349186104046],[-3.035,40.035,461.55095207585083],[-3.0366666666666666,40.03666666666667,467.2893124320068],[-3.0383333333333336,40.038333333333334,472.7697247937639],[-3.04,40.04,477.98373876248843],[-3.0416666666666665,40.041666666666664,482.92331470655995],[-3.0433333333333334,40.04333333333334,487.5808361579003],[-3.045,40.045,491.94912155601537],[-3.046666666666667,40.04666666666667,496.0214353214409],[-3.0483333333333333,40.04833333333333,499.79149824151784],[-3.05,40.05,503.2534971524831],[-3.0516666666666667,40.05166666666667,506.4020939029465],[-3.0533333333333332,40.053333333333335,509.2324335849338],[-3.055,40.055,511.7401520198024],[-3.0566666666666666,40.056666666666665,513.9213824874888],[-3.058333333333333,40.05833333333333,515.7727616887107],[-3.06,40.06,517.2914349309303],[-3.0616666666666665,40.06166666666667,518.4750605300837],[-3.0633333333333335,40.06333333333333,519.3218134212882],[-3.065,40.065,519.830387972959],[-3.066666666666667,40.06666666666667,520],[-3.0683333333333334,40.068333333333335,519.830387972959],[-3.07,40.07,519.3218134212882],[-3.0716666666666668,40.071666666666665,518.4750605300837],[-3.0733333333333333,40.07333333333333,517.2914349309303],[-3.075,40.075,515.7727616887107],[-3.0766666666666667,40.07666666666667,513.9213824874888],[-3.078333333333333,40.07833333333333,511.7401520198024],[-3.08,40.08,509.2324335849338],[-3.0816666666666666,40.08166666666666,506.40209390294655],[-3.0833333333333335,40.083333333333336,503.2534971524831],[-3.085,40.085,499.7914982415179],[-3.086666666666667,40.086666666666666,496.02143532144095],[-3.0883333333333334,40.08833333333333,491.94912155601537],[-3.09,40.09,487.5808361579003],[-3.091666666666667,40.09166666666667,482.92331470655995],[-3.0933333333333333,40.093333333333334,477.98373876248843],[-3.095,40.095,472.7697247937639],[-3.0966666666666667,40.096666666666664,467.2893124320068],[-3.098333333333333,40.098333333333336,461.5509520758509],[-3.1,40.1,455.56349186104046],[-3.1016666666666666,40.10166666666667,449.33616401724726],[-3.1033333333333335,40.10333333333333,442.8785706326404],[-3.105,40.105,436.20066884816356],[-3.1066666666666665,40.10666666666667,429.3127555043441],[-3.1083333333333334,40.108333333333334,422.22545126431254],[-3.11,40.11,414.9496842375087],[-3.111666666666667,40.111666666666665,407.4966731293301],[-3.1133333333333333,40.11333333333334,399.8779099427003],[-3.115,40.115,392.10514225823425],[-3.1166666666666667,40.11666666666667,384.1903551203197],[-3.118333333333333,40.11833333333333,376.1457525570484],[-3.12,40.12,367.98373876248843],[-3.1216666666666666,40.12166666666667,359.71689897031644],[-3.1233333333333335,40.123333333333335,351.3579800482992],[-3.125,40.125,342.9198708435483],[-3.1266666666666665,40.126666666666665,334.41558230885084],[-3.1283333333333334,40.12833333333333,325.85822744072425],[-3.13,40.13,317.2610010601259],[-3.131666666666667,40.13166666666667,308.63715946699506],[-3.1333333333333333,40.13333333333333,300],[-3.135,40.135,308.6371594669951],[-3.1366666666666667,40.13666666666666,317.261001060126],[-3.138333333333333,40.138333333333335,325.8582274407242],[-3.14,40.14,334.41558230885073],[-3.1416666666666666,40.141666666666666,342.9198708435482],[-3.1433333333333335,40.14333333333333,351.35798004829905],[-3.145,40.145,359.71689897031627],[-3.1466666666666665,40.14666666666667,367.9837387624883],[-3.1483333333333334,40.14833333333333,376.14575255704847],[-3.15,40.15,384.19035512031974],[-3.151666666666667,40.151666666666664,392.1051422582341],[-3.1533333333333333,40.153333333333336,399.87790994270034],[-3.1550000000000002,40.155,407.49667312933013],[-3.1566666666666667,40.156666666666666,414.9496842375088],[-3.158333333333333,40.15833333333333,422.2254512643124],[-3.16,40.16,429.31275550434407],[-3.1616666666666666,40.16166666666667,436.2006688481635],[-3.163333333333333,40.163333333333334,442.8785706326403],[-3.165,40.165,449.33616401724714],[-3.1666666666666665,40.166666666666664,455.56349186104046],[-3.1683333333333334,40.16833333333334,461.5509520758508],[-3.17,40.17,467.28931243200674],[-3.171666666666667,40.17166666666667,472.7697247937638],[-3.1733333333333333,40.17333333333333,477.98373876248843],[-3.175,40.175,482.92331470655995],[-3.1766666666666667,40.17666666666667,487.5808361579002],[-3.1783333333333332,40.178333333333335,491.9491215560154],[-3.18,40.18,496.0214353214409],[-3.1816666666666666,40.181666666666665,499.7914982415179],[-3.1833333333333336,40.18333333333333,503.253497152483],[-3.185,40.185,506.4020939029465],[-3.1866666666666665,40.18666666666667,509.2324335849338],[-3.1883333333333335,40.18833333333333,511.7401520198024],[-3.19,40.19,513.9213824874889],[-3.191666666666667,40.19166666666667,515.7727616887107],[-3.1933333333333334,40.193333333333335,517.2914349309303],[-3.195,40.195,518.4750605300837],[-3.1966666666666668,40.196666666666665,519.3218134212882],[-3.1983333333333333,40.19833333333333,519.830387972959],[-3.2,40.2,520]] },
+    properties: { segments: [{ steps: [{"instruction":"Head north along the forestry track, following the river upstream past the old mill","distance":1200,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 1","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 2","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 3","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 4","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 5","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 6","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 7","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 8","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 9","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 10","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 11","distance":640,"type":6},{"instruction":"Turn right onto the singletrack and climb steadily 12","distance":640,"type":6},{"instruction":"Arrive at your destination","distance":640,"type":10}] }] }
+  };
+
+  // Stand-in basemap: a real decoded image so drawImage runs for real.
+  var mapCanvas = document.createElement('canvas');
+  mapCanvas.width = 1024; mapCanvas.height = 768;
+  var mctx = mapCanvas.getContext('2d');
+  var grad = mctx.createLinearGradient(0, 0, 1024, 768);
+  grad.addColorStop(0, '#dbe7d3'); grad.addColorStop(1, '#cbd9c1');
+  mctx.fillStyle = grad; mctx.fillRect(0, 0, 1024, 768);
+  mctx.strokeStyle = 'rgba(120,140,110,0.5)'; mctx.lineWidth = 2;
+  for (var g = 0; g < 12; g++) {
+    mctx.beginPath(); mctx.moveTo(g * 90, 0); mctx.lineTo(g * 90 + 200, 768); mctx.stroke();
+    mctx.beginPath(); mctx.moveTo(0, g * 70); mctx.lineTo(1024, g * 70 + 120); mctx.stroke();
+  }
+  mctx.strokeStyle = '#06b6d4'; mctx.lineWidth = 6; mctx.beginPath();
+  for (var i = 0; i < 121; i++) {
+    var c = [[-3,40,300],[-3.0016666666666665,40.001666666666665,308.6371594669951],[-3.0033333333333334,40.00333333333333,317.26100106012586],[-3.005,40.005,325.8582274407243],[-3.006666666666667,40.00666666666667,334.4155823088508],[-3.0083333333333333,40.00833333333333,342.9198708435482],[-3.01,40.01,351.35798004829917],[-3.0116666666666667,40.01166666666666,359.7168989703163],[-3.013333333333333,40.013333333333335,367.98373876248843],[-3.015,40.015,376.14575255704847],[-3.0166666666666666,40.016666666666666,384.19035512031974],[-3.0183333333333335,40.01833333333333,392.1051422582342],[-3.02,40.02,399.8779099427003],[-3.0216666666666665,40.02166666666667,407.4966731293301],[-3.0233333333333334,40.02333333333333,414.94968423750873],[-3.025,40.025,422.2254512643125],[-3.026666666666667,40.026666666666664,429.31275550434407],[-3.0283333333333333,40.028333333333336,436.20066884816345],[-3.03,40.03,442.8785706326404],[-3.0316666666666667,40.031666666666666,449.33616401724714],[-3.033333333333333,40.03333333333333,455.56349186104046],[-3.035,40.035,461.55095207585083],[-3.0366666666666666,40.03666666666667,467.2893124320068],[-3.0383333333333336,40.038333333333334,472.7697247937639],[-3.04,40.04,477.98373876248843],[-3.0416666666666665,40.041666666666664,482.92331470655995],[-3.0433333333333334,40.04333333333334,487.5808361579003],[-3.045,40.045,491.94912155601537],[-3.046666666666667,40.04666666666667,496.0214353214409],[-3.0483333333333333,40.04833333333333,499.79149824151784],[-3.05,40.05,503.2534971524831],[-3.0516666666666667,40.05166666666667,506.4020939029465],[-3.0533333333333332,40.053333333333335,509.2324335849338],[-3.055,40.055,511.7401520198024],[-3.0566666666666666,40.056666666666665,513.9213824874888],[-3.058333333333333,40.05833333333333,515.7727616887107],[-3.06,40.06,517.2914349309303],[-3.0616666666666665,40.06166666666667,518.4750605300837],[-3.0633333333333335,40.06333333333333,519.3218134212882],[-3.065,40.065,519.830387972959],[-3.066666666666667,40.06666666666667,520],[-3.0683333333333334,40.068333333333335,519.830387972959],[-3.07,40.07,519.3218134212882],[-3.0716666666666668,40.071666666666665,518.4750605300837],[-3.0733333333333333,40.07333333333333,517.2914349309303],[-3.075,40.075,515.7727616887107],[-3.0766666666666667,40.07666666666667,513.9213824874888],[-3.078333333333333,40.07833333333333,511.7401520198024],[-3.08,40.08,509.2324335849338],[-3.0816666666666666,40.08166666666666,506.40209390294655],[-3.0833333333333335,40.083333333333336,503.2534971524831],[-3.085,40.085,499.7914982415179],[-3.086666666666667,40.086666666666666,496.02143532144095],[-3.0883333333333334,40.08833333333333,491.94912155601537],[-3.09,40.09,487.5808361579003],[-3.091666666666667,40.09166666666667,482.92331470655995],[-3.0933333333333333,40.093333333333334,477.98373876248843],[-3.095,40.095,472.7697247937639],[-3.0966666666666667,40.096666666666664,467.2893124320068],[-3.098333333333333,40.098333333333336,461.5509520758509],[-3.1,40.1,455.56349186104046],[-3.1016666666666666,40.10166666666667,449.33616401724726],[-3.1033333333333335,40.10333333333333,442.8785706326404],[-3.105,40.105,436.20066884816356],[-3.1066666666666665,40.10666666666667,429.3127555043441],[-3.1083333333333334,40.108333333333334,422.22545126431254],[-3.11,40.11,414.9496842375087],[-3.111666666666667,40.111666666666665,407.4966731293301],[-3.1133333333333333,40.11333333333334,399.8779099427003],[-3.115,40.115,392.10514225823425],[-3.1166666666666667,40.11666666666667,384.1903551203197],[-3.118333333333333,40.11833333333333,376.1457525570484],[-3.12,40.12,367.98373876248843],[-3.1216666666666666,40.12166666666667,359.71689897031644],[-3.1233333333333335,40.123333333333335,351.3579800482992],[-3.125,40.125,342.9198708435483],[-3.1266666666666665,40.126666666666665,334.41558230885084],[-3.1283333333333334,40.12833333333333,325.85822744072425],[-3.13,40.13,317.2610010601259],[-3.131666666666667,40.13166666666667,308.63715946699506],[-3.1333333333333333,40.13333333333333,300],[-3.135,40.135,308.6371594669951],[-3.1366666666666667,40.13666666666666,317.261001060126],[-3.138333333333333,40.138333333333335,325.8582274407242],[-3.14,40.14,334.41558230885073],[-3.1416666666666666,40.141666666666666,342.9198708435482],[-3.1433333333333335,40.14333333333333,351.35798004829905],[-3.145,40.145,359.71689897031627],[-3.1466666666666665,40.14666666666667,367.9837387624883],[-3.1483333333333334,40.14833333333333,376.14575255704847],[-3.15,40.15,384.19035512031974],[-3.151666666666667,40.151666666666664,392.1051422582341],[-3.1533333333333333,40.153333333333336,399.87790994270034],[-3.1550000000000002,40.155,407.49667312933013],[-3.1566666666666667,40.156666666666666,414.9496842375088],[-3.158333333333333,40.15833333333333,422.2254512643124],[-3.16,40.16,429.31275550434407],[-3.1616666666666666,40.16166666666667,436.2006688481635],[-3.163333333333333,40.163333333333334,442.8785706326403],[-3.165,40.165,449.33616401724714],[-3.1666666666666665,40.166666666666664,455.56349186104046],[-3.1683333333333334,40.16833333333334,461.5509520758508],[-3.17,40.17,467.28931243200674],[-3.171666666666667,40.17166666666667,472.7697247937638],[-3.1733333333333333,40.17333333333333,477.98373876248843],[-3.175,40.175,482.92331470655995],[-3.1766666666666667,40.17666666666667,487.5808361579002],[-3.1783333333333332,40.178333333333335,491.9491215560154],[-3.18,40.18,496.0214353214409],[-3.1816666666666666,40.181666666666665,499.7914982415179],[-3.1833333333333336,40.18333333333333,503.253497152483],[-3.185,40.185,506.4020939029465],[-3.1866666666666665,40.18666666666667,509.2324335849338],[-3.1883333333333335,40.18833333333333,511.7401520198024],[-3.19,40.19,513.9213824874889],[-3.191666666666667,40.19166666666667,515.7727616887107],[-3.1933333333333334,40.193333333333335,517.2914349309303],[-3.195,40.195,518.4750605300837],[-3.1966666666666668,40.196666666666665,519.3218134212882],[-3.1983333333333333,40.19833333333333,519.830387972959],[-3.2,40.2,520]][i];
+    var x = ((c[0] + 3.2) / 0.2) * 1024, y = 768 - ((c[1] - 40.0) / 0.2) * 768;
+    if (i === 0) mctx.moveTo(x, y); else mctx.lineTo(x, y);
+  }
+  mctx.stroke();
+
+  var mapImage = new Image();
+  mapImage.onload = function () {
+    var plan = window.RouteExporter.buildImageSheet(route, { now: new Date(2026, 8, 15) });
+    var canvas = document.getElementById('sheet');
+    var ok = window.RouteExporter._paintImageSheet(plan, mapImage, canvas);
+    var cssW = canvas.getBoundingClientRect().width;
+    document.getElementById('probe').textContent =
+      'painted: ' + ok
+      + ' | canvas: ' + canvas.width + 'x' + canvas.height
+      + ' | displayed at ' + Math.round(cssW) + 'px (aspect ' + (canvas.height / canvas.width).toFixed(2) + ')'
+      + ' | steps: ' + plan.directions.length + ' (+' + plan.truncated + ' hidden)'
+      + ' | profile points: ' + (plan.profile ? plan.profile.points.length : 0)
+      + ' | stats: ' + plan.stats.map(function (s) { return s.label + '=' + s.value; }).join(', ');
+    window.__sheetProbe = { ok: ok, w: canvas.width, h: canvas.height, plan: plan };
+  };
+  mapImage.src = mapCanvas.toDataURL('image/png');
+</script>
+</body></html>

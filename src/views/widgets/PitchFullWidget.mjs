@@ -1110,7 +1110,7 @@
   var HEADER_TEMPLATE = '' +
     '<div class="at-insp-panel" id="at-insp-pitch">' +
       '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon">🏕️</span>' +
+        '<span class="at-insp-panel-icon">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span>' +
         '<span class="at-insp-panel-title">Pitch Guide</span>' +
         '<span class="at-insp-panel-badge">Conditions</span>' +
         '<button type="button" class="pg-export-pdf-btn" data-pg-export-pdf aria-label="Export Pitch Guide as PDF" title="Export Pitch Guide as PDF">🖨️</button>' +

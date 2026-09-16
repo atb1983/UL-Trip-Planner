@@ -314,7 +314,37 @@
 .mp-sidebar > * { margin-top: 0; margin-bottom: 0; }
 /* Reset margins on form elements — user-agent defaults */
 .mp-sidebar button { margin: 0; }
-/* Sub-content wrapper — the sidebar is always expanded now (no toggle grip). */
+
+/* ── Sidebar collapse (user request) ────────────────────────────────
+   The toggle sits in the sidebar's own head row, so it stays reachable inside
+   the 44px rail it creates. Collapsing hands the column back to the map — which
+   is what a phone (sidebar 150-220px) or a narrow inspector rail needs — and the
+   state is remembered across sessions (td_map_sidebar_collapsed). */
+.mp-sidebar-head {
+  display: flex; justify-content: flex-end; align-items: center;
+  flex-shrink: 0; min-height: 28px;
+}
+/* The button rides the canonical .panel-icon-btn-sm primitive; this is only the
+   panel hook plus the flip. Always drawn as `›` (collapse = shrink right), so
+   the collapsed state is the same glyph rotated — one glyph, two states. */
+.mp-sidebar-toggle { flex-shrink: 0; }
+.mp-body--collapsed .mp-sidebar-toggle { transform: rotate(180deg); }
+/* The rail: the toggle and nothing else. `display: none` (not `hidden`) keeps
+   this a pure layout decision — the nodes stay in the DOM, so expanding restores
+   the user's tab, page and scroll position exactly as they left them. */
+.mp-body--collapsed .mp-sidebar-content,
+.mp-body--collapsed .mp-sidebar-footer { display: none; }
+.mp-body--collapsed .mp-sidebar-head { justify-content: center; }
+.mp-body--collapsed .mp-sidebar { padding: 8px 0; gap: 0; }
+/* The second grid track owns the rail width, and `.mp-body.mp-body--collapsed`
+   (two classes) outranks the responsive `.mp-body` rules at every breakpoint, so
+   the rail is the same on a phone as on a desktop — the touch target, not a
+   sliver. The track is the control's 44px PLUS the sidebar's own 1px left
+   separator: measured against a 44px track, a 44px button in a bordered box
+   overflowed by exactly that 1px. */
+.mp-body.mp-body--collapsed { grid-template-columns: minmax(0, 1fr) 45px; }
+
+/* Sub-content wrapper — search, the two list tabs, the route page. */
 .mp-sidebar-content {
   background: rgba(255,255,255,0.03);
   /* 22px gap between inner components (user request): search, waypoints,
@@ -626,6 +656,19 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 14px; flex-shrink: 0;
 }
+/* The icon is the row's TYPE CONTROL (user request: tap it to change the POI's
+   category). Same 26px box as the plain icon — this class only adds what a
+   button needs ON TOP of it (UA padding, the inherited font/colour), so the box
+   is one geometry and the global reset keeps owning box-sizing. */
+.mp-poi-icon-btn {
+  padding: 0; font-family: inherit; color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+}
+.mp-poi-icon-btn:hover { background: rgba(167,139,250,0.20); border-color: rgba(167,139,250,0.45); }
+.mp-poi-icon-btn:active { transform: scale(0.92); }
+.mp-poi-icon-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.mp-poi-icon-btn[aria-expanded="true"] { background: rgba(167,139,250,0.28); border-color: var(--violet, #a78bfa); }
 .mp-poi-name {
   flex: 1; min-width: 0;
   font-weight: 600; font-size: 11px;
@@ -651,6 +694,32 @@
 }
 
 /* ── Add stop / Add POI buttons ──────────────────────────────────── */
+/* Idle add buttons explain themselves on demand: the button inside is `disabled`
+   and swallows its own clicks, so the WRAPPER answers instead — it carries the
+   not-allowed cursor and the focus ring, and the button is taken out of the
+   pointer path so the gesture always lands on the wrapper (in every engine, not
+   just the ones that forward a click from a disabled control). While the button
+   is armed the wrapper is inert: `is-idle` is dropped in JS, taking the role,
+   the tab stop and this rule with it, so the real button owns the interaction. */
+.mp-add-wrap { display: block; }
+.mp-add-wrap.is-idle { cursor: not-allowed; border-radius: var(--radius-sm, 8px); }
+.mp-add-wrap.is-idle > .mp-add-btn { pointer-events: none; }
+.mp-add-wrap.is-idle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* The reason the button is unavailable, in sight — under the button it belongs
+   to, in the same dim voice as the idle button so the two read as one control.
+   Visibility is the `hidden` attribute (authoritative here, toggled by
+   _syncAddIdleWrap), so there is no rule to keep in step; this only styles the
+   published state. Its text is written by the panel — never hardcoded here. */
+.mp-add-hint {
+  display: block;
+  margin: 6px 0 0;
+  text-align: center;
+  font: 600 10px/1.35 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--text-tertiary, #64748b);
+  text-wrap: pretty;
+}
+
 .mp-add-btn {
   width: 100%;
   border-radius: var(--radius-sm, 8px);
@@ -675,6 +744,23 @@
   border-color: rgba(167,139,250,0.5); border-style: solid;
   background: rgba(167,139,250,0.14); color: var(--violet, #a78bfa);
 }
+/* Nothing selected → nothing to add, so the button is genuinely unavailable
+   (user request: no click at all, not a click that only explains itself). It
+   must not keep the hover accent an enabled button shows, or it would still
+   read as a live control. `.active` can never combine with this state: the
+   armed button is the enabled one. */
+.mp-add-btn:disabled,
+.mp-add-btn[disabled] {
+  border-color: rgba(255,255,255,0.08); border-style: dashed;
+  background: transparent; color: rgba(100,116,139,0.65);
+  cursor: not-allowed;
+}
+.mp-add-btn:disabled:hover,
+.mp-add-btn:disabled:focus,
+.mp-add-btn[disabled]:hover,
+.mp-add-btn[disabled]:focus {
+  border-color: rgba(255,255,255,0.08); color: rgba(100,116,139,0.65);
+}
 
 /* ── POI visibility toggle ───────────────────────────────────────── */
 .mp-toggle-pois {
@@ -694,6 +780,101 @@
   border-color: rgba(167,139,250,0.30);
   color: var(--violet, #a78bfa);
 }
+
+/* ── POI name search (narrows the rows + their pins) ──────────────── */
+/* Sits between the Map-markers toggle and the type chips, so the POI tab reads
+   top-down: what is on the map, what to find, what to filter. It rides the
+   sidebar's own search-box geometry (.mp-search-wrap is the 44px geocode box)
+   but is deliberately a sibling class, not a reuse: this one filters a list in
+   place and never leaves the panel, while that one geocodes a new place and
+   flies the map. Same look, different job. */
+.mp-poi-search {
+  position: relative;
+  display: flex; align-items: center; gap: 6px;
+  height: 36px; padding: 0 8px; margin: 6px 0 0;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.mp-poi-search:focus-within {
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+}
+.mp-poi-search-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; flex-shrink: 0;
+  color: var(--text-tertiary, #64748b);
+}
+.mp-poi-search-input {
+  flex: 1; min-width: 0;
+  background: transparent; border: none; outline: none; padding: 0;
+  font: 600 12px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--text-primary, #f8fafc);
+}
+.mp-poi-search-input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
+/* The WebKit ✕ a `type="search"` field draws is a second, differently-styled
+   clear control next to the panel's own button — retire it so there is ONE. */
+.mp-poi-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+/* 28px hit box (the panel's .panel-icon-btn-sm scale) inside the 36px row; the
+   ≤560px block below raises it to the 44px touch target with the chips. */
+.mp-poi-search-clear {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; flex-shrink: 0; padding: 0;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid transparent; background: transparent;
+  color: var(--text-tertiary, #64748b); cursor: pointer;
+  transition: all 0.15s ease;
+}
+.mp-poi-search-clear:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.12);
+  color: var(--text-primary, #f8fafc);
+}
+
+/* ── Marker-type filter chips (Per-type map filter) ───────────────── */
+/* One chip per type the user actually has pins of, plus an All reset. The row
+   is built fresh by _renderPoiTypeFilters, so it only holds layout + the two
+   chip states (armed = the type is drawn, off = its pins are hidden). */
+.mp-poi-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 6px 0 2px;
+}
+.mp-poi-filter {
+  display: inline-flex; align-items: center; gap: 4px;
+  /* The sidebar's chip scale — .mp-tab's 36px box / 10px uppercase. The filter
+     row sits above the POI rows, so a smaller control than the tabs beside it
+     reads as a stray widget; the ≤560px block raises it to the full 44px
+     touch target (AGENTS §5.2). */
+  min-height: 36px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-tertiary, #64748b);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s; white-space: nowrap;
+}
+.mp-poi-filter:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }
+/* Armed: this type's pins are on the map. */
+.mp-poi-filter.active {
+  background: rgba(167,139,250,0.12);
+  border-color: rgba(167,139,250,0.30);
+  color: var(--violet, #a78bfa);
+}
+/* Filtered out: readable, but visibly not drawn — never colour-only, the
+   chip's aria-pressed and title say it too. */
+.mp-poi-filter.off {
+  text-decoration: line-through;
+  border-style: dashed;
+  opacity: 0.62;
+}
+.mp-poi-filter--all { letter-spacing: 0.6px; }
+.mp-poi-filter-n {
+  color: var(--text-tertiary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+.mp-poi-filter.active .mp-poi-filter-n { color: inherit; opacity: 0.72; }
 
 /* ── Icon buttons (edit / delete / weather) ───────────────────────── */
 /* Row and POI action buttons ride the CANONICAL panel icon-button primitive
@@ -811,15 +992,25 @@
 }
 
 /* Preview stats inside the bottom Details section — live estimate from the
-   drafted waypoints (distance / est. duration / ascent). The Details body
-   flex owns the vertical spacing. */
+   drafted waypoints (distance / est. duration / ascent / descent). The Details
+   body flex owns the vertical spacing. FOUR equal columns that can each shrink
+   (minmax(0,1fr), as the saved-route strip does) so a narrow rail never wraps a
+   cell onto a second row. */
 .mp-preview-stats {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
   margin: 0;
+}
+/* Phones: the map's left column is ~170-225px there, which leaves a four-cell
+   row only 30-44px per cell — measured in Chromium against this stylesheet, the
+   values ("+1.234 m") need ~40px and their neighbours' icons got clipped behind
+   them. Two even columns instead: every cell keeps its full label and number,
+   and the strip grows DOWNWARD on the one surface where that is free. */
+@media (max-width: 560px) {
+  .mp-preview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .mp-stat-est {
   font-size: 7px; font-weight: 600; color: var(--text-tertiary, #64748b);
-  letter-spacing: 0;
+  letter-spacing: 0; flex: 0 0 auto;
 }
 .mp-stat {
   background: rgba(255,255,255,0.03);
@@ -828,6 +1019,10 @@
   padding: 8px; text-align: center;
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
   transform: scale(1);
+  /* A four-cell row on a 150px phone rail leaves ~30px per cell: the cell (and
+     the label text inside it) has to be allowed to shrink, then clip, instead
+     of pushing its neighbours out of the column. */
+  min-width: 0; overflow: hidden;
 }
 .mp-stat:hover {
   background: rgba(255,255,255,0.06);
@@ -839,9 +1034,15 @@
 .mp-stat-label {
   font-size: 8px; color: var(--text-tertiary, #64748b); font-weight: 800;
   text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  white-space: nowrap; min-width: 0;
 }
-.mp-stat-ico { font-size: 11px; opacity: 0.75; }
+.mp-stat-ico { font-size: 11px; opacity: 0.75; flex: 0 0 auto; }
+/* The word ellipsizes; the icon and the (est.) marker never do. */
+.mp-stat-label-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The label ellipsizes, the VALUE does not: a stat readout must never hide
+   digits, so a narrow cell wraps its number ("46,1" / "km") instead of
+   trading a column of it for an ellipsis. */
 .mp-stat-val {
   font-size: 15px; font-weight: 800; color: var(--text-primary, #f8fafc);
   font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums;
@@ -849,6 +1050,12 @@
 }
 .mp-stat:hover .mp-stat-val { color: var(--accent, #06b6d4); }
 .mp-stat-val.accent { color: var(--accent, #06b6d4); }
+/* The markup has shipped `green` on the Ascent value all along, with no rule to
+   back it — so ascent rendered in the default white beside a coloured Distance.
+   Green with the rose Descent below gives the pair the same up/down reading the
+   saved-route strip uses, without inventing a token. */
+.mp-stat-val.green { color: var(--success, #10b981); }
+.mp-stat-val.pink { color: var(--rose, #f472b6); }
 
 /* The standalone transport badge went with the v2 sidebar — the transport
    mode is rendered by _renderRouteDetails into the Route Details header
@@ -1086,6 +1293,14 @@
   box-sizing: border-box; padding: 8px 10px 10px;
 }
 .mp-wp-type-submenu .mp-wp-type-picker-label { padding: 0 2px 2px; }
+
+/* The SAME picker hosted by the row icon's popover: that surface has no submenu
+   wrapper, so it declares the picker's box itself (one shared width). */
+.mp-poi-type-popover .mp-wp-type-picker {
+  width: 238px; max-width: calc(100vw - 32px);
+  box-sizing: border-box; padding: 8px 10px 10px;
+}
+.mp-poi-type-popover .mp-wp-type-picker-label { padding: 0 2px 2px; }
 .mp-wp-type-back { color: var(--text-secondary, #cbd5e1); }
 
 /* DEV badge on dev-only menu items (e.g. 📍 GPS trail — user request):
@@ -1265,6 +1480,12 @@
 .mp-route-page[hidden] { display: none; }
 .mp-route-page-head {
   display: flex; align-items: center; gap: 8px; min-width: 0;
+  /* The head carries one control beyond the back arrow and the title (the
+     "Steps on map" toggle). It WRAPS rather than squeezing: the sidebar track
+     is clamp(230px, 24%, 320px), so at the 230px end the title + the chip do
+     not fit on one line. Wrapping puts the chip on its own row instead of
+     ellipsizing the page title — see the title's min-width floor below. */
+  flex-wrap: wrap; row-gap: 4px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255,255,255,0.08);
   flex-shrink: 0;
@@ -1285,7 +1506,49 @@
 .mp-route-page-title > span {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* …but the title as a whole keeps a FLOOR: it may shrink to its own readable
+   width, never to nothing. That floor is what makes the head wrap the chip
+   instead of crushing the title (a shrink-to-zero title would silently absorb
+   the overflow and ellipsize). Measured: 28px back button + 8px gap + 96px
+   leaves room for the title inside the narrowest sidebar column (133px in the
+   condensed view), and the ellipsis guard above still covers a longer
+   translation. */
+.mp-route-page-title { min-width: 96px; }
 .mp-route-details-mode { flex: 0 1 auto; min-width: 0; }
+
+/* ── "Steps on map" toggle (Route Details head) ─────────────────────
+   The page's own control over what the map draws (user request): the numbered
+   turn markers can come off the map without leaving the step list. Same pill as
+   the POIs master switch — one chip scale in this panel — with the marker
+   colour (the cyan buildStepMarkers uses) for the "on" state, which is the
+   state the chip reports rather than something it announces.
+   It does NOT shrink (`flex: 0 0 auto`): the label is the control, and an
+   ellipsized label is worse than the wrap the head already does. Measured in
+   Chromium with this module's real markup: the chip fits on the title's row
+   only when the column is wide enough for the title's FULL intrinsic width, so
+   in this panel's 210-300px sidebar it drops to its own row — left-aligned
+   with the back button, full width at the 44px touch target in a narrow
+   column. No auto margin is used for that alignment: the sidebar's own
+   `.mp-sidebar button { margin: 0 }` reset owns button margins in here. */
+.mp-step-toggle {
+  height: 28px; padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8);
+  font: 700 8px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer; transition: all 0.12s;
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+}
+.mp-step-toggle:hover { background: rgba(255,255,255,0.08); }
+.mp-step-toggle.on {
+  background: rgba(6,182,212,0.12);
+  border-color: rgba(6,182,212,0.30);
+  color: #06b6d4;
+}
+.mp-step-toggle-ico { font-size: 9px; letter-spacing: -0.5px; }
 /* The step list is the page's scroll region, so the head and the Clear CTA
    stay put while the steps scroll (that is the point of the page).
 
@@ -1302,6 +1565,9 @@
   padding-top: 10px;
   border-top: 1px solid rgba(255,255,255,0.08);
   flex-shrink: 0;
+  /* Two CTAs share this row (Export route details above Clear route) — a
+     column with a gap, so they stack without touching in any column width. */
+  display: flex; flex-direction: column; gap: 8px;
 }
 /* Full-width destructive CTA at the 44px touch target — the canonical .ul-cta
    system owns the look, this is the page's layout decision (same rule as the
@@ -1311,8 +1577,11 @@
    point. Styled as a link row rather than a button so it reads as navigation
    to a page, matching the arrow suffix. */
 .mp-details-link {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  min-height: 36px; margin: 0; padding: 8px 10px;
+  /* Tight gutters on purpose: the second line (distance · est. time · steps)
+     has to fit the sidebar's 210px track, and the measured common case needs
+     139px of the 143px the body gets here. */
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  min-height: 36px; margin: 0; padding: 8px;
   border: 1px solid rgba(6,182,212,0.28);
   border-radius: var(--radius-sm, 8px);
   background: rgba(6,182,212,0.08);
@@ -1324,7 +1593,23 @@
 }
 .mp-details-link:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.45); }
 .mp-details-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-.mp-details-link-arrow { margin-left: auto; opacity: 0.8; }
+.mp-details-link-ico { flex: 0 0 auto; }
+/* Label + the route's headline stack, so the link states what is behind it
+   (distance · est. time · steps) without widening the column. */
+.mp-details-link-body {
+  display: flex; flex-direction: column; gap: 2px;
+  flex: 1 1 auto; min-width: 0;
+}
+.mp-details-link-meta {
+  font: 600 10px/1.2 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: none; letter-spacing: 0;
+  color: var(--text-secondary, #94a3b8);
+  /* One line always: the sidebar is 210-300px wide, so a long third fact
+     ellipsizes instead of pushing the arrow out of the row. The full list is
+     one press away on the page this row opens. */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-details-link-arrow { margin-left: auto; flex: 0 0 auto; opacity: 0.8; }
 .mp-details-link[hidden] { display: none; }
 @media (max-width: 560px) {
   .mp-details-link { min-height: 44px; }
@@ -1419,6 +1704,10 @@
     flex: 1 1 100%; font-size: 10px; font-weight: 700;
     letter-spacing: 0; text-transform: none;
   }
+  /* The title already owns its own row here, so the map toggle takes the row
+     after it — full width and at the 44px touch-target floor, because on a
+     phone it is the only way to change what the route draws. */
+  .mp-step-toggle { flex: 1 1 100%; min-height: 44px; }
 }
 .mp-route-step.more {
   opacity: 0.5; font-style: italic;
@@ -1863,12 +2152,23 @@
   .mp-sidebar { padding: 8px; }
   .mp-sidebar-content { gap: 14px; }
   .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-btn { min-height: 44px; }
+  /* The type chips are the POIs tab's only per-type control, so they clear the
+     touch target too (they wrap onto as many rows as they need). */
+  .mp-poi-filter { min-height: 44px; padding: 0 12px; }
+  /* The POI search box grows to the touch target with them, and its clear
+     button gets the full 44×44 box (28px is a pointer-only target). */
+  .mp-poi-search { height: 44px; }
+  .mp-poi-search-clear { width: 44px; height: 44px; }
   /* Two tabs share a ~145px strip at this width — a full 44px box, not the
      36px one that only clears the target together with the strip's padding. */
   .mp-tab { min-height: 44px; padding: 0 6px; }
   /* The compact icon buttons are 18-22px wide — min-height alone leaves a
      narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
-  .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn { min-width: 44px; min-height: 44px; }
+  .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn, .mp-poi-icon-btn { min-width: 44px; min-height: 44px; }
+  /* Collapsed, this button is the rail's ONLY control — and its track is sized
+     for exactly this box, so it takes the full 44×44 touch target rather than
+     the 28px pointer size it keeps on desktop (pointing-device territory). */
+  .mp-sidebar-toggle { min-width: 44px; min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2218,7 +2218,7 @@
           '<button type="button" class="panel-btn panel-btn-ghost fav-detail-more-btn" id="fav-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="' + _esc(_t('panel.favourites.detailMore', 'More options')) + '">⋯</button>' +
           '<div class="fav-detail-menu" id="fav-detail-menu" role="menu" hidden>' +
             '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailRouting', 'Routing & Map')) + '</div>' +
-            '<button type="button" class="fav-menu-item fav-create-route-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗺️</span> ' + _esc(_t('panel.favourites.detailCreateRoute', 'Create route')) + '</button>' +
+            '<button type="button" class="fav-menu-item fav-create-route-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _esc(_t('panel.favourites.detailCreateRoute', 'Create route')) + '</button>' +
             '<button type="button" class="fav-menu-item fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🌍</span> ' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + '</button>' +
             '<div class="fav-menu-divider"></div>' +
             '<div class="fav-menu-group-label">' + _esc(_t('panel.favourites.detailLocation', 'Location')) + '</div>' +
@@ -2226,7 +2226,7 @@
             '<button type="button" class="fav-menu-item fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" role="menuitem"><span>🔗</span> ' + _esc(_t('panel.favourites.detailShare', 'Share location')) + '</button>' +
             '<button type="button" class="fav-menu-item fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🏠</span> ' + _esc(_t('panel.favourites.detailSetHome', 'Set as home')) + '</button>' +
             '<div class="fav-menu-divider"></div>' +
-            '<button type="button" class="fav-menu-item fav-menu-item--danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗑️</span> ' + _esc(_t('panel.favourites.detailDelete', 'Delete location')) + '</button>' +
+            '<button type="button" class="fav-menu-item fav-menu-item--danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || '') + '</span> ' + _esc(_t('panel.favourites.detailDelete', 'Delete location')) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -2298,8 +2298,9 @@
               // User request: the map must be dismissed ON TOP of the item
               // detail, so closing it (✕/ESC) returns to Favourites → item
               // detail instead of the base list / a closed inspector. MapPanel
-              // hooks the inspector's close() one-shot and calls this to
-              // rebuild the panel + detail subpanel.
+              // runs this for a 'close' dismissal (its beforeShellNav leave
+              // guard, after the unsaved-changes prompt) to rebuild the panel
+              // + detail subpanel.
               onMapClosed: function () {
                 var insp = window.globalRightInspector;
                 if (!insp || typeof insp.open !== 'function' || typeof insp.mountPanel !== 'function') return;

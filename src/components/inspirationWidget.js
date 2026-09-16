@@ -203,7 +203,7 @@
     { key: 'discover', label: 'Discover Places', icon: '🚀',
       badges: ['NEW FRONTIER', 'RURAL AWARENESS'],
       isEnabled: function () { return localStorage.getItem('insp_discovery') !== 'false'; } },
-    { key: 'adventure', label: 'Adventure', icon: '🏔',
+    { key: 'adventure', label: 'Adventure', icon: '🏔️',
       badges: ['MOUNTAIN MISSION', 'LOCAL EXPLORATION'],
       isEnabled: function () { return localStorage.getItem('insp_activities') !== 'false'; } },
     { key: 'photo', label: 'Photography', icon: '📸',

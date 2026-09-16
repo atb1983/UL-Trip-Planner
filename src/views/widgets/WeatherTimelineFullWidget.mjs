@@ -542,7 +542,7 @@ import {
       var valHtml = '';
       if (e.pill) {
         var pillCls = e.pill === 'start' ? 'start' : (e.pill === 'return' ? 'return' : 'camp');
-        var pillTxt = e.pill === 'start' ? '▶ Start' : (e.pill === 'return' ? '🏁 Return' : '🏕 Camp');
+        var pillTxt = e.pill === 'start' ? '▶ Start' : (e.pill === 'return' ? '🏁 Return' : '🏕️ Camp');
         valHtml = '<span class="wtf-ev-pill ' + pillCls + '">' + pillTxt + '</span>';
       } else {
         var cap = e.cap ? '<span class="v-cap' + (e.warn ? ' warn-cap' : '') + '">' + _esc(e.cap) + '</span>' : '';
@@ -848,7 +848,7 @@ import {
       +   '</div>'
       +   '<div class="tl-detail-strip" id="wtf-hourly-grid"></div>'
       +   '<div class="wt-scrub-hud">'
-      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">🌡️</span><strong id="wtf-sh-temp">--</strong></span>'
+      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><strong id="wtf-sh-temp">--</strong></span>'
       +     '<span class="sh"><span class="sh-ico" aria-hidden="true">💧</span><strong id="wtf-sh-rain" style="color:var(--ice,#38bdf8)">--</strong></span>'
       +     '<span class="sh"><span class="sh-ico" aria-hidden="true">💨</span><strong id="wtf-sh-gust" style="color:var(--purple,#a855f7)">--</strong></span>'
       // NOTE: these comment lines must NOT start with `+` — a leading `+`

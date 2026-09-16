@@ -1618,7 +1618,7 @@
         + '<span class="gc-bulk-bar-divider">·</span>'
         + '<span class="bulk-count" id="gc-bulk-count">0</span> ' + _t('panel.gearCloset.selected', 'selected')
         + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
-        + '<button type="button" class="btn-can gc-bulk-delete">' + _t('panel.gearCloset.delete', '🗑 Delete') + '</button>'
+        + '<button type="button" class="btn-can gc-bulk-delete">' + _t('panel.gearCloset.delete', '🗑️ Delete') + '</button>'
         + '<button type="button" class="btn-can gc-bulk-export">' + _t('panel.gearCloset.exportSelected', '📤 Export Selected') + '</button>'
         + '</div>';
 
@@ -3129,7 +3129,7 @@
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">📤 Export</button>'
       + '<div class="sp-detail-more-divider" role="separator"></div>'
-      + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>';
+      + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑️ Delete</button>';
     // Header actions (user request): the ⋯ overflow button lives in the
     // INSPECTOR SUBPANEL HEAD (insp-subpanel-head), left of the ✕ close
     // button — not in the detail body. It's rendered through

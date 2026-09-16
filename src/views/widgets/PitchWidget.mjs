@@ -489,8 +489,8 @@
     return '' +
       '<div class="pw-cond-row">' +
         '<span class="pw-cond-chip"><span style="color:' + windColor + ';">💨</span> ' + Math.round(d.windSpeed) + ' km/h</span>' +
-        '<span class="pw-cond-chip"><span style="color:' + tempColor + ';">🌡️</span> ' + Math.round(d.temp) + '°C</span>' +
-        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';">🌧️</span> ' + Math.round(d.rain) + '%</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + tempColor + ';">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span> ' + Math.round(d.temp) + '°C</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '️</span> ' + Math.round(d.rain) + '%</span>' +
       '</div>';
   }
 
@@ -714,7 +714,7 @@
     }
 
     var miniPreviewHtml = '<div class="widget-mini-preview" style="gap:10px;">' +
-      '<span style="font-size:20px;" aria-hidden="true">🏕️</span>' +
+      '<span style="font-size:20px;" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span>' +
       '<span data-bind="pw-mini-score" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
       '<span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + badgeBg + ';color:' + badgeColor + ';">' + badgeTxt + '</span>' +
       '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(data.windDirName) + '</span>' +
@@ -732,7 +732,7 @@
       '</div>' +
       _renderMiniCampsite(data) +
       '<div class="pw-actions">' +
-        '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">🏕️</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>' +
+        '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>' +
       '</div>';
 
     slotEl.innerHTML = '<style>' + PITCH_CSS + '</style>' +
