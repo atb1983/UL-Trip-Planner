@@ -433,10 +433,33 @@ import {
   // Per-session latch for the soft-cap nudge toast.
   var _routingSoftCapNoticed = false;
   // POI visibility (Map sidebar v2 mockup): the POIs section's Show/Hide chip
-  // hides the NON-routing markers on the map. Session-scoped on purpose — the
-  // old hidden-TYPE filter persisted a list per route (`mp_hiddenPointTypes`)
-  // and was removed, so this is a transient view toggle, not a saved setting.
-  var _poisVisible = true;
+  // hides the NON-routing markers on the map. It is the user's last choice
+  // ACROSS sessions (user request) — the same class of device-level UI
+  // preference as the sidebar tab / collapse and the "Steps on map" toggle
+  // above and below — so it rides the same versioned helper
+  // (`tripdialed.storage.v1.td_map_pois_visible`) instead of a raw localStorage
+  // call. This is NOT the retired pre-v2 hidden-TYPE list (`mp_hiddenPointTypes`,
+  // stored per route): that was per-route filter state and stays gone. The read
+  // is fail-SAFE — only a stored `false` hides the pins, so a malformed or
+  // foreign value can never start the map with the user's own places invisible
+  // (and the POI search / type chips hidden with them) with no visible cause.
+  // Without the helper (classic vm harness, a shell that has not loaded it) the
+  // toggle still works for the session; it just is not remembered.
+  var POIS_VISIBLE_KEY = 'td_map_pois_visible';
+  function _readPoisVisible() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return true;
+      return st.get(POIS_VISIBLE_KEY, true) !== false;
+    } catch (_) { return true; }
+  }
+  function _persistPoisVisible(visible) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(POIS_VISIBLE_KEY, !!visible);
+    } catch (_) { /* quota / private mode — the toggle itself still worked */ }
+  }
+  var _poisVisible = _readPoisVisible();
   // Per-TYPE marker filter (user request). Session-scoped on purpose, like
   // `_poisVisible` above: the pre-v2 map persisted a hidden-type list per route
   // (`mp_hiddenPointTypes`) and it was removed deliberately — a map filter is a
@@ -798,6 +821,72 @@ import {
   function _syncPoiSearchVisibility() {
     var wrap = _slotEl ? _slotEl.querySelector('#mp-poi-search-wrap') : null;
     if (wrap) wrap.hidden = !_poisVisible;
+  }
+
+  /** The POI area with the markers switched OFF: the list is hidden, so this
+   *  note stands where its rows would be and names the switch that hid them.
+   *  It exists because the choice is REMEMBERED (a device preference, see
+   *  POIS_VISIBLE_KEY): the user who turned the markers off in an earlier
+   *  session arrives at an empty tab with no cause on screen, and "Show" / "Hide"
+   *  in the row above is a state label they have to already suspect to read.
+   *  Driven from `_poisVisible` alone, so the note, the chip, the list and the
+   *  pins can never disagree. Silent when the markers are shown — the list has
+   *  its own empty states for a tab with no places in it. */
+  function _syncPoiHiddenNote(rootEl) {
+    var root = rootEl || _slotEl;
+    if (!root || !root.querySelector) return;
+    var note = root.querySelector('#mp-poi-hidden-note');
+    if (note) note.hidden = _poisVisible;
+    var status = root.querySelector('#mp-poi-hidden-status');
+    if (status) status.textContent = _poisVisible ? '' : _t('panel.map.poisHiddenTitle', 'Map markers are off');
+  }
+
+  /** Apply the POI visibility choice to the LIVE DOM, remember it, and repaint
+   *  the POI pins. Both entry points (the chip's press and the mount that has
+   *  to honour a remembered `false`) go through here, so the chip, the list, the
+   *  type chips, the search box and the markers can never disagree — and the
+   *  preference is written by exactly one place (`_persistPoisVisible`).
+   *
+   *  Deliberately a class/attribute flip, never a re-render: `_render` rewrites
+   *  the slot's innerHTML, which tears down Leaflet and drops the user's
+   *  pan/zoom — the same reason the tab switch and the sidebar collapse flip in
+   *  place. The MARKERS are repainted (layer work, not a rebuild). The chip's
+   *  own copy follows the state (Show ⇄ Hide), and its `data-i18n` key is moved
+   *  with it so a later language change re-applies the RIGHT one.*/
+  function _setPoisVisible(visible, rootEl) {
+    var next = !!visible;
+    // Only an actual CHANGE is written (the sidebar tab's contract). The mount
+    // calls this to APPLY the remembered value, and stamping storage every time
+    // the panel opens would make "what did the user choose?" unanswerable from
+    // the stored value alone.
+    var changed = next !== _poisVisible;
+    _poisVisible = next;
+    if (changed) _persistPoisVisible(_poisVisible);
+    var root = rootEl || _slotEl;
+    var btn = (root && root.querySelector) ? root.querySelector('#mp-toggle-pois') : null;
+    if (btn) {
+      if (btn.classList) btn.classList.toggle('on', _poisVisible);
+      btn.setAttribute('aria-pressed', String(_poisVisible));
+      var key = _poisVisible ? 'panel.map.show' : 'panel.map.hide';
+      var label = _t(key, _poisVisible ? 'Show' : 'Hide');
+      btn.textContent = label;
+      btn.setAttribute('data-i18n', key);
+    }
+    var poiList = (root && root.querySelector) ? root.querySelector('#mp-poi-list') : null;
+    if (poiList && poiList.style) poiList.style.display = _poisVisible ? '' : 'none';
+    // The chips are about the markers, so they follow this master switch (the
+    // row hides itself while the markers are off). The search box goes with
+    // them — it narrows a list that is not being shown — and the explainer
+    // takes the list's place so the empty tab says WHY it is empty.
+    _syncPoiSearchVisibility();
+    _syncPoiHiddenNote(root);
+    _renderPoiTypeFilters();
+    // The chip is about the MAP, not just the list: hiding the POIs section
+    // must drop the POI markers too, else the rows disappear while their pins
+    // keep cluttering the route (the mockup's stated purpose). Both groups are
+    // affected — the route's tagged POIs and the global ones.
+    _renderWaypointMarkers();
+    _renderPoiMarkers();
   }
 
   /** The type chips to offer, DERIVED FROM THE MARKERS on the map (the global
@@ -1255,6 +1344,11 @@ import {
   // the platform's emoji font.
   var ICO_SEARCH = _icoSvg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>');
   var ICO_CLEAR = _icoSvg('<path d="M6 6l12 12"/><path d="M18 6 6 18"/>');
+  // Closed eye (the remembered "Map markers are off" explainer). Same shape as
+  // the app's UL_ICONS.svgEyeOff, so the hidden-places idea reads the same here
+  // as it does on the eye toggles elsewhere.
+  var ICO_EYE_OFF = _icoSvg('<path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1"/>'
+    + '<path d="M6.2 6.2A16.6 16.6 0 0 0 2 13s3.5 7 10 7a10 10 0 0 0 4.3-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>');
 
   /* ═══════════════════════════════════════════════════════════════
      HTML BUILDERS
@@ -1552,7 +1646,9 @@ import {
       // it keeps its own labelled row instead of riding the removed header.
       + '<div class="mp-toggle-row">'
       + '<span class="mp-toggle-row-label" data-i18n="panel.map.mapMarkers">Map markers</span>'
-      + '<button type="button" class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.show">Show</button>'
+      // Rendered from the REMEMBERED state, not a hardcoded ON: the chip is a
+      // device preference now, so a mount has to paint where the user left it.
+      + '<button type="button" class="mp-toggle-pois' + (_poisVisible ? ' on' : '') + '" id="mp-toggle-pois" aria-pressed="' + String(_poisVisible) + '" data-i18n="' + (_poisVisible ? 'panel.map.show' : 'panel.map.hide') + '">' + (_poisVisible ? 'Show' : 'Hide') + '</button>'
       + '</div>'
       // Name search (user request): narrows the POI rows AND the POI pins as
       // you type. It is scoped to this TAB on purpose — it filters the POI
@@ -1585,6 +1681,23 @@ import {
       // the search would silently drop the user's type filter on the next edit.
       + '<div class="mp-poi-filters" id="mp-poi-filters" role="group" aria-label="' + _escM(_t('panel.map.filterTypes', 'Filter markers by type')) + '" hidden></div>'
       + '<div class="mp-poi-list" id="mp-poi-list"></div>'
+      // The switch is a REMEMBERED device preference (user request), so a mount
+      // can open with the markers already off — and then this tab is empty with
+      // nothing on screen connecting that emptiness to a control the user
+      // pressed days ago. This note takes the place of the list it hides and
+      // names the switch that did it, with its own way back. A SIBLING of
+      // #mp-poi-list (which _renderWaypointList rewrites wholesale) so no list
+      // render can drop it, and _setPoisVisible — the one applier — owns its
+      // visibility, like the search box and the type chips beside it.
+      + '<div class="mp-poi-hidden-note" id="mp-poi-hidden-note" hidden>'
+      + '<span class="mp-poi-hidden-ico" aria-hidden="true">' + ICO_EYE_OFF + '</span>'
+      + '<div class="mp-poi-hidden-title" data-i18n="panel.map.poisHiddenTitle">Map markers are off</div>'
+      + '<div class="mp-poi-hidden-desc" data-i18n="panel.map.poisHiddenDesc">You hid your places on an earlier visit — the Map markers switch is remembered on this device, so they stay off the map and out of this list. Turn it back on to see them again.</div>'
+      + '<button type="button" class="mp-poi-hidden-show" id="mp-poi-hidden-show" data-i18n="panel.map.poisHiddenShow">Show my places</button>'
+      + '</div>'
+      // The note is announced as well as drawn: a screen-reader user meets the
+      // same empty area, and the button inside it is only found by exploring.
+      + '<span class="sr-only" id="mp-poi-hidden-status" role="status" aria-live="polite"></span>'
       + '<div class="mp-add-wrap" id="mp-add-poi-wrap">'
       + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint')) + '" data-i18n="panel.map.addPoi">＋ Add POI</button>'
       + '<span class="mp-add-hint" id="mp-add-poi-hint" hidden></span>'
@@ -1671,7 +1784,16 @@ import {
       // the canonical font, colour, border or radius. Clear route uses the
       // canonical destructive modifier instead of the inline red gradient it
       // used to carry.
-      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>🧭 Calculate Route</button>'
+      // Calculate is a TOOL, not the commit action, and it must not read as a
+      // variant of the Save/Update CTA it sits above (user request): it owns a
+      // row of its own, an OUTLINED treatment instead of the commit's filled
+      // pill, and a caption stating that calculating saves nothing. The panel
+      // class keeps the state hook (mp-cta-primary:disabled); the look is the
+      // new modifier's, so the CTA class stays rule-free.
+      + '<div class="mp-calc-wrap" id="mp-calc-route-wrap"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>'
+      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>🧭 Calculate Route</button>'
+      + '<p class="mp-calc-hint" id="mp-calc-route-hint" data-i18n="panel.map.calcRouteHint">Builds the route line &amp; steps from your stops. Saving is a separate step.</p>'
+      + '</div>'
       // Clear route moved onto the details page (see .mp-route-page above).
       + '<div class="mp-actions-pin" id="mp-actions-pin">'
       + '<button type="button" class="ul-cta ul-cta--primary mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
@@ -4753,23 +4875,32 @@ import {
     if (togglePoisBtn) {
       togglePoisBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var isNowOn = togglePoisBtn.classList.toggle('on');
-        togglePoisBtn.setAttribute('aria-pressed', String(isNowOn));
-        togglePoisBtn.textContent = isNowOn ? _t('panel.map.show', 'Show') : _t('panel.map.hide', 'Hide');
-        var poiList = slotEl.querySelector('#mp-poi-list');
-        if (poiList) poiList.style.display = isNowOn ? '' : 'none';
-        // The chip is about the MAP, not just the list: hiding the POIs section
-        // must drop the POI markers too, else the rows disappear while their
-        // pins keep cluttering the route (the mockup's stated purpose). Both
-        // groups are affected — the route's tagged POIs and the global ones.
-        _poisVisible = isNowOn;
-        // The chips are about the markers, so they follow this master switch
-        // (the row hides itself while the markers are off). The search box goes
-        // with them — it narrows a list that is not being shown.
-        _syncPoiSearchVisibility();
-        _renderPoiTypeFilters();
-        _renderWaypointMarkers();
-        _renderPoiMarkers();
+        _setPoisVisible(!_poisVisible, slotEl);
+      });
+      // Apply the REMEMBERED choice. The markup already paints it (so there is
+      // never a flash of the wrong label), but the imperative halves — the
+      // hidden list, the withdrawn search box, the explainer that stands in its
+      // place, the hidden chips and the map's markers — have to be applied here,
+      // and this is the ONE place both paths share.
+      _setPoisVisible(_poisVisible, slotEl);
+    }
+
+    // The explainer's own way back (user request: a user who hid the markers and
+    // forgot needs the empty tab to lead somewhere). It calls the SAME applier
+    // the chip does, so a press here and a press there cannot diverge; the chip
+    // above stays the visible switch, and this is the shortcut at the point of
+    // confusion. Focus follows the fix: the first place that just came back,
+    // else the switch itself — never <body>, which would drop a keyboard user at
+    // the top of the panel.
+    var poiHiddenShowBtn = slotEl.querySelector('#mp-poi-hidden-show');
+    if (poiHiddenShowBtn) {
+      poiHiddenShowBtn.addEventListener('click', function (e) {
+        if (e.stopPropagation) e.stopPropagation();
+        _setPoisVisible(true, slotEl);
+        var list = slotEl.querySelector('#mp-poi-list');
+        var firstRow = (list && typeof list.querySelector === 'function') ? list.querySelector('.mp-poi') : null;
+        var target = firstRow || slotEl.querySelector('#mp-toggle-pois');
+        if (target && typeof target.focus === 'function') target.focus();
       });
     }
 
@@ -6736,6 +6867,10 @@ import {
       // in-sidebar CTA carried the same rule.
       calcBtn.disabled = _panelState.waypoints.length < 2;
     }
+    // The caption explains the button, so it steps aside WITH it — a hint over
+    // an absent control would be the dead-control problem in reverse.
+    var calcWrap = _slotEl.querySelector('#mp-calc-route-wrap');
+    if (calcWrap) calcWrap.hidden = hasRoute;
   }
 
   /** Clear the calculated route — removes polyline, step markers, dist markers,

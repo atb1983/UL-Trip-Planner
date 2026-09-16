@@ -1059,8 +1059,15 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
   };
   var html = items.map(function (r) {
     var v = sev(r.severity);
+    // Multi-day trips carry the calendar day the hazard belongs to
+    // (tdEnvWeatherRisks tags it): the chip reads "Tue 17 · 🥵 Hot day up to
+    // 30°C" so the same hazard on two different days is readable at a glance.
+    // Single-day trips send no day and the chip is unchanged.
+    var day = String(r.day || '').trim();
     return '<div class="td-risk-chip" data-sev="' + v.key + '"'
+      + (day ? ' data-day="' + esc(day) + '"' : '')
       + ' style="--rk-c:' + v.color + ';--rk-bg:' + v.bg + ';--rk-bd:' + v.border + '">'
+      + (day ? '<span class="td-risk-day">' + esc(day) + '</span>' : '')
       + '<span class="td-risk-ico" aria-hidden="true">' + esc(r.icon || (v.key === 'high' ? '🚩' : '⚠️')) + '</span>'
       + '<span class="td-risk-txt">' + esc(r.label) + '</span>'
       + '<span class="td-risk-tag">' + v.tag + '</span>'

@@ -45,6 +45,30 @@
     max-width: 420px;
   }
 
+  /* Map card collapse/expand toggle — canonical chevron + .collapsed pattern
+     (same as env / risks / sun cards). The .td-insp-head is the role=button
+     toggle; .collapsed hides the map body + actions. */
+  .td-canvas-map-toggle {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-canvas-map-toggle:hover .td-sec-chevron {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+  }
+  .td-canvas-map-toggle:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .td-canvas-map-card.collapsed .td-sec-chevron {
+    transform: rotate(-90deg);
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-canvas-map-card.collapsed .td-canvas-map-body {
+    display: none;
+  }
+
   /* 1-col collapse at <1180px fills the canvas — covers every viewport
      below 1180px including the narrow-mobile belt, so a separate
      @media (max-width: 720px) is no longer needed. */
@@ -1419,6 +1443,23 @@
     border-radius: 50%;
     background: color-mix(in srgb, var(--rk-c) 22%, transparent);
     border: 1px solid color-mix(in srgb, var(--rk-c) 40%, transparent);
+  }
+  /* Day chip (multi-day trips only): the calendar day the hazard belongs
+     to, rendered before the icon so the row reads "Tue 17 · 🥵 Hot day …".
+     Deliberately neutral (not severity-tinted) — the severity palette
+     belongs to the hazard, not to the date. */
+  .td-risk-day {
+    flex: 0 0 auto;
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--td-text-secondary, #94a3b8);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    padding: 2px 5px;
+    white-space: nowrap;
   }
   .td-risk-txt {
     flex: 1;
@@ -5725,6 +5766,42 @@
     font-weight: 900;
   }
 
+  /* ── Trip Summary collapse (user request) ──────────────────────────
+     Same canonical chevron + .collapsed pattern as the Conditions / Sun /
+     Risks / Presets cards: the head is the role=button toggle (wired by
+     tdWireSummaryCardToggle), .collapsed hides the row list and rotates the
+     chevron. The required-field counter rides in the head, so a collapsed
+     card still reads "4/5 required" — and the ready (green + ✓) state
+     above stays visible while collapsed. The remembered state comes from
+     td_designer_summary_collapsed through the versioned storage helper. */
+  .td-summary-card .td-summary-head-toggle {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-summary-head-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+  .td-summary-card .td-summary-head-toggle:hover .td-sec-chevron {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+  }
+  .td-summary-card .td-summary-head-toggle:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .td-summary-card.collapsed .td-sec-chevron {
+    transform: rotate(-90deg);
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-summary-card.collapsed .td-insp-summary {
+    display: none;
+  }
+
   .td-insp-head {
     display: flex;
     align-items: center;
@@ -9280,8 +9357,9 @@
     'designer.where.distTotal': { en: '≈ {km} km total', es: '≈ {km} km en total' },
     'designer.where.distHint': { en: 'Straight-line distance between your selected points', es: 'Distancia en línea recta entre los puntos seleccionados' },
     // Saved-route loading (Route bar above the pills + light picker).
-    'designer.where.loadRoute': { en: 'Load a route…', es: 'Cargar una ruta…' },
-    'designer.where.loadRouteHint': { en: 'fills start · stops · end', es: 'rellena inicio · paradas · final' },
+    'designer.where.loadRoute': { en: 'Choose a saved route', es: 'Elige una ruta guardada' },
+    'designer.where.loadRouteQuiet': { en: 'or build one manually', es: 'o construye una manualmente' },
+    'designer.where.loadRouteHint': { en: 'Sets origin · stops · destination', es: 'Establece origen · paradas · destino' },
     'designer.where.routeApplied': { en: '✓ Route', es: '✓ Ruta' },
     'designer.where.routeClear': { en: 'Clear route', es: 'Quitar ruta' },
     'designer.where.routeSwap': { en: 'Change route', es: 'Cambiar ruta' },

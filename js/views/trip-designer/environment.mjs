@@ -563,8 +563,30 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
     var rows = [];
     var anyWindow = false;
     var sawHours = false;
-    var append = function (ico, text, red) {
-      rows.push({ icon: ico, label: String(text).replace(/<\/?b>/g, ''), severity: red ? 'high' : 'med' });
+    // Multi-day trips name the day each hazard belongs to (user request):
+    // "Hot day up to 30°C" on a 3-day trip is unactionable without knowing
+    // WHICH day runs hot. The tag is the calendar day itself ('Tue 17',
+    // locale-aware), not an index, so it lines up with the When pill's date
+    // range and the day strip. Single-day trips keep the tag empty — there
+    // is nothing to disambiguate.
+    var multiDay = dayCount > 1;
+    var dayTag = function (k) {
+      if (!multiDay) return '';
+      var d = new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate() + k);
+      var locale = (typeof window !== 'undefined' && window.__tripDesignerLocale === 'es') ? 'es-ES' : 'en-US';
+      try {
+        var out = d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' });
+        if (out) return out;
+      } catch (_) { /* fall through to the indexed label */ }
+      return tdI18nText('designer.env.risk.dayN', 'Day {n}').replace('{n}', String(k + 1));
+    };
+    var append = function (ico, text, red, day) {
+      rows.push({
+        icon: ico,
+        label: String(text).replace(/<\/?b>/g, ''),
+        severity: red ? 'high' : 'med',
+        day: day || ''
+      });
     };
     for (var k = 0; k < dayCount; k++) {
       var tripDayMs = new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate() + k).getTime();
@@ -615,15 +637,16 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
           if (cold === null || t < cold) { cold = t; coldH = hh + ':00'; }
         }
       }
+      var _dayTag = dayTag(k);
       if (rainPeak >= TD_WT_HAZ.rainHeavy) append('🌧️',
-        'Heavy rain up to <b>' + rainPeak + '%</b> around ' + rainH, rainPeak >= TD_WT_HAZ.rainSevere);
+        'Heavy rain up to <b>' + rainPeak + '%</b> around ' + rainH, rainPeak >= TD_WT_HAZ.rainSevere, _dayTag);
       if (windPeak >= TD_WT_HAZ.windHigh) append('💨',
-        'High gusts to <b>' + windPeak + ' km/h</b> around ' + windH, windPeak >= TD_WT_HAZ.windSevere);
+        'High gusts to <b>' + windPeak + ' km/h</b> around ' + windH, windPeak >= TD_WT_HAZ.windSevere, _dayTag);
       if (cold !== null && cold <= _whAdj.coldMed) append('🥶',
-        'Freezing low of <b>' + Math.round(cold) + '°C</b> near ' + coldH, cold <= _whAdj.coldSevere);
+        'Freezing low of <b>' + Math.round(cold) + '°C</b> near ' + coldH, cold <= _whAdj.coldSevere, _dayTag);
       if (hot !== null && hot >= _whAdj.heatMed) append('🥵',
         (hot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot day') + ' up to <b>' + Math.round(hot) + '°C</b> around ' + hotH,
-        hot >= _whAdj.heatSevere);
+        hot >= _whAdj.heatSevere, _dayTag);
 
       // Out-of-window hazards for sub-day trips: append as secondary informational rows
       // (severity: 'med') so late storms or extreme temperatures are visible if delayed.
@@ -647,16 +670,16 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
           }
         }
         if (oRainPeak >= TD_WT_HAZ.rainHeavy && oRainPeak > rainPeak) {
-          append('🌧️', 'Later today (' + oRainH + '): Heavy rain up to <b>' + oRainPeak + '%</b> (after trip)', false);
+          append('🌧️', 'Later today (' + oRainH + '): Heavy rain up to <b>' + oRainPeak + '%</b> (after trip)', false, _dayTag);
         }
         if (oWindPeak >= TD_WT_HAZ.windHigh && oWindPeak > windPeak) {
-          append('💨', 'Later today (' + oWindH + '): Gusts to <b>' + oWindPeak + ' km/h</b> (after trip)', false);
+          append('💨', 'Later today (' + oWindH + '): Gusts to <b>' + oWindPeak + ' km/h</b> (after trip)', false, _dayTag);
         }
         if (oCold !== null && oCold <= _whAdj.coldMed && (cold === null || oCold < cold)) {
-          append('🥶', 'Later today (' + oColdH + '): Freezing low of <b>' + Math.round(oCold) + '°C</b> (after trip)', false);
+          append('🥶', 'Later today (' + oColdH + '): Freezing low of <b>' + Math.round(oCold) + '°C</b> (after trip)', false, _dayTag);
         }
         if (oHot !== null && oHot >= _whAdj.heatMed && (hot === null || oHot > hot)) {
-          append('🥵', 'Later today (' + oHotH + '): ' + (oHot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot') + ' up to <b>' + Math.round(oHot) + '°C</b> (after trip)', false);
+          append('🥵', 'Later today (' + oHotH + '): ' + (oHot >= _whAdj.heatSevere ? 'Heatwave' : 'Hot') + ' up to <b>' + Math.round(oHot) + '°C</b> (after trip)', false, _dayTag);
         }
       }
     }
@@ -692,9 +715,15 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
     // so exclude by kind as well as by severity.
     if (a.isOpportunity === true || a.isTacticalShift === true) return;
     var t = String(a.title || a.label || '').trim();
-    if (!t || seen[t]) return;
-    seen[t] = true;
-    out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev });
+    if (!t) return;
+    var day = String(a.day || '').trim();
+    // Dedupe per DAY, not per title (multi-day trips legitimately carry the
+    // same hazard on two different days — a heatwave on day 1 and day 3 are
+    // two rows, and collapsing them hid the second one).
+    var key = day + '\u0000' + t;
+    if (seen[key]) return;
+    seen[key] = true;
+    out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev, day: day });
   };
   // Trip Weather Envelope (docs/trip-weather-envelope.md): hazards derived
   // from the WHOLE route across the trip's days, additive to the selected
@@ -773,7 +802,14 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
   // never contradict the canonical list (a "Breezy 18 km/h" advisory row
   // disappears when the canonical engine found no ≥40 km/h wind).
   for (var c = 0; c < canonical.length; c++) {
-    push({ title: canonical[c].label, icon: canonical[c].icon, severity: canonical[c].severity });
+    push({
+      title: canonical[c].label,
+      icon: canonical[c].icon,
+      severity: canonical[c].severity,
+      // Carry the calendar day through: the canonical engine tags multi-day
+      // rows with it, and the risks list renders it as its own chip.
+      day: canonical[c].day
+    });
   }
   for (var s = 0; s < seamRows.length; s++) {
     if (tdEnvIsWeatherAdvisory(seamRows[s])) continue;

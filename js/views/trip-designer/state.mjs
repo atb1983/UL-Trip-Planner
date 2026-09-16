@@ -130,9 +130,9 @@ globalThis.WHERE_TEMPLATE = `
                so the library entry point stops competing with the manual form
                the user is filling in. Both carry data-i18n, so a language
                switch translates the hidden one too. -->
-          <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Load a route…</span>
-          <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">or load a saved route</span>
-          <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">fills start · stops · end</span>
+          <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Choose a saved route</span>
+          <span class="td-route-lbl td-route-lbl--quiet" data-i18n="designer.where.loadRouteQuiet">or build one manually</span>
+          <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">Sets origin · stops · destination</span>
           <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </button>
         <div class="td-route-applied" id="td-route-applied" hidden>
@@ -470,12 +470,15 @@ globalThis.MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map-c
 `;
 globalThis.SUMMARY_TEMPLATE = `
 <div class="td-summary-card td-insp-card">
-  <div class="td-insp-head">
+  <div class="td-insp-head td-summary-head-toggle" id="td-summary-head-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-insp-summary">
     <div class="h">
       <span class="emoji" aria-hidden="true">📋</span>
       <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
     </div>
-    <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
+    <span class="td-summary-head-right">
+      <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
+    </span>
   </div>
   <div class="td-insp-summary" id="td-insp-summary">
     <div class="td-insp-summary-row incomplete" data-field="origin" tabindex="0" role="button" aria-label="Edit origin">

@@ -1420,6 +1420,92 @@ globalThis.tdRefreshInspector = function tdRefreshInspector(canvasEl) {
   tdInspRefreshWeight(inspRoot, state);
 };
 
+// ── Trip Summary collapse (user request) ─────────────────────────────
+// The summary card is tall (one row per field) and the canvas-side copy
+// sits next to the sections it summarizes, so it gets the canonical
+// chevron + .collapsed toggle its siblings (Conditions / Sun / Risks /
+// Presets) already have. The state is REMEMBERED — a designer that opens
+// with the card collapsed must keep it collapsed on the next visit, and
+// the collapsed header still answers the only question worth asking at a
+// glance (the required-field counter, which rides in the head).
+//
+// Read through the versioned storage helper (AGENTS §4.3) with a
+// fail-open read: only a stored `true` collapses the card, so a malformed
+// or foreign value can never hide the summary with no visible cause.
+// Without the helper (classic vm harness, a shell that has not loaded it)
+// the toggle still works for the session — it just is not remembered.
+var TD_SUMMARY_COLLAPSED_KEY = 'td_designer_summary_collapsed';
+
+function _tdReadSummaryCollapsed() {
+  try {
+    var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+    if (!st || typeof st.get !== 'function') return false;
+    return st.get(TD_SUMMARY_COLLAPSED_KEY, false) === true;
+  } catch (_) { return false; }
+}
+
+function _tdPersistSummaryCollapsed(collapsed) {
+  try {
+    var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+    if (st && typeof st.set === 'function') st.set(TD_SUMMARY_COLLAPSED_KEY, !!collapsed);
+  } catch (_) { /* quota / private mode — the toggle itself still worked */ }
+}
+
+/** Paint the remembered state onto one summary card (idempotent). */
+function _tdApplySummaryCollapsed(card) {
+  if (!card || !card.classList) return;
+  var collapsed = _tdReadSummaryCollapsed();
+  card.classList.toggle('collapsed', collapsed);
+  var head = card.querySelector ? card.querySelector('#td-summary-head-toggle') : null;
+  if (head && typeof head.setAttribute === 'function') {
+    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+}
+
+/** The canonical toggle, shared by every entry point (head click + keydown). */
+globalThis.tdToggleSummaryCard = function tdToggleSummaryCard(card) {
+  if (!card || !card.classList) return;
+  var collapsed = card.classList.toggle('collapsed');
+  var head = card.querySelector ? card.querySelector('#td-summary-head-toggle') : null;
+  if (head && typeof head.setAttribute === 'function') {
+    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+  _tdPersistSummaryCollapsed(collapsed);
+};
+
+/** Wire the head as the toggle (once per element) and restore the
+ *  remembered state. Called from tdRefreshTripSummary, which is the single
+ *  refresh path for BOTH summary card hosts (canvas + inspector). */
+globalThis.tdWireSummaryCardToggle = function tdWireSummaryCardToggle(rootEl) {
+  var card = null;
+  try {
+    card = rootEl && typeof rootEl.querySelector === 'function'
+      ? (rootEl.classList && rootEl.classList.contains('td-summary-card')
+        ? rootEl : rootEl.querySelector('.td-summary-card'))
+      : null;
+  } catch (_) { card = null; }
+  if (!card) return;
+  var head = (typeof card.querySelector === 'function') ? card.querySelector('#td-summary-head-toggle') : null;
+  if (head && !head.__wired) {
+    head.__wired = true;
+    var act = function (ev) {
+      // The rows inside the card are role=button too; a click that started
+      // on a row must keep opening that row's section instead of collapsing
+      // the card.
+      if (ev && ev.target && typeof ev.target.closest === 'function'
+          && ev.target.closest('.td-insp-summary-row')) return;
+      tdToggleSummaryCard(card);
+    };
+    head.addEventListener('click', act);
+    head.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      ev.preventDefault();
+      act(ev);
+    });
+  }
+  _tdApplySummaryCollapsed(card);
+};
+
 globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   if (!rootEl || !state) return;
   var filled = {
@@ -1629,6 +1715,9 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   // card; this covers whichever root is refreshed (canvas or inspector).
   var summaryCard = rootEl.querySelector('.td-summary-card');
   if (summaryCard && summaryCard.classList) summaryCard.classList.toggle('td-summary-complete', allFilled);
+  // Collapse toggle + remembered state (own function so the wiring, the
+  // persistence read and the paint stay in one place).
+  if (typeof tdWireSummaryCardToggle === 'function') tdWireSummaryCardToggle(rootEl);
 };
 
 globalThis.tdMarkPreviewTappable = function tdMarkPreviewTappable(mapContainer, lat, lon, destCoords) {

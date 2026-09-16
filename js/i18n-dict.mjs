@@ -202,8 +202,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.w.tripDialer.desc': 'Adaptive mission control, proactive trail suggestions, and departure readiness radar.',
     'onboarding.presetInfo.w.weather.label': 'Detailed Forecast',
     'onboarding.presetInfo.w.weather.desc': 'Hourly atmospheric conditions, solar data, and wind tracking.',
-    'onboarding.presetInfo.w.geolocation.label': 'IP Geolocation',
-    'onboarding.presetInfo.w.geolocation.desc': 'Use IP Geolocation API to auto-detect coordinates and timezone.',
     'onboarding.presetInfo.w.history.label': 'Trip & Search History',
     'onboarding.presetInfo.w.history.desc': 'Track recent coordinates search history and archived trip logs.',
     'onboarding.presetInfo.w.insights.label': 'Trip Insights',
@@ -544,7 +542,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.desc.celestial': 'Scan future celestial events and lunar tracking details.',
     'preferences.plugins.desc.lunar': 'Access moon phases, orbital data, and night-hike advisories.',
     'preferences.plugins.desc.sky': 'Interactive night-sky timelines, star transits, and stargazing guides.',
-    'preferences.plugins.desc.geolocation': 'Use IP Geolocation API to auto-detect coordinates and timezone.',
     'preferences.plugins.desc.locations': 'Manage your Favourite Locations database.',
     'preferences.plugins.desc.discovery': 'Explore nearby places, landmarks, and curated trip inspiration.',
     'preferences.plugins.desc.map': 'Explore your location with keyless tiles, overlays, saved routes and elevation profiles. A free OpenRouteService key is only needed for route lines.',
@@ -3544,6 +3541,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.renameHint': 'Double-click to rename',
     'panel.map.show': 'Show',
     'panel.map.hide': 'Hide',
+    // The Map markers switch is REMEMBERED on this device, so a session can open
+    // with the places already hidden. These three strings are the empty POI
+    // tab explaining itself — which switch did it, why it is still off, and the
+    // one press that brings it back.
+    'panel.map.poisHiddenTitle': 'Map markers are off',
+    'panel.map.poisHiddenDesc': 'You hid your places on an earlier visit — the Map markers switch is remembered on this device, so they stay off the map and out of this list. Turn it back on to see them again.',
+    'panel.map.poisHiddenShow': 'Show my places',
     'panel.map.noPois': 'No points of interest yet',
     // The tab holds two kinds of row: this account's SAVED places (durable,
     // added with Add POI) and route stops tagged with a POI category (kept with
@@ -3576,6 +3580,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.addWaypoint': '+ Add Waypoint',
     'panel.map.actions': 'Actions',
         'panel.map.calcRoute': '🧭 Calculate Route',
+    // Says what Calculate is NOT: the commit actions (Save/Update/Create) live in
+    // their own block below it (user request: the two read as one action).
+    'panel.map.calcRouteHint': 'Builds the route line & steps from your stops. Saving is a separate step.',
     'panel.map.createTrip': '🚀 Create Trip from Route',
     'panel.map.saveRoute': '💾 Save Route',
     'panel.map.updateRoute': '💾 Update Route',
@@ -4000,8 +4007,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.intensity.moderate': 'Moderate',
     'panel.savedRoutes.intensity.strenuous': 'Strenuous',
     // Set Location picker — reverse-lookup availability badge
-    'setlocation.reverseLookup.plugin': 'Reverse lookup off — enable the IP Geolocation & Weather extensions',
-    'setlocation.reverseLookup.key': 'Reverse lookup off — add the IP Geolocation & Weather API keys',
+    'setlocation.reverseLookup.plugin': 'Reverse lookup off — enable the Weather extension',
+    'setlocation.reverseLookup.key': 'Reverse lookup off — add the Weather API key',
     'setlocation.reverseLookup.enable': 'Enable',
     'setlocation.reverseLookup.addKey': 'Add key',
     // Read-only place panel ('place-details'), opened by the Active Trip's
@@ -4484,6 +4491,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.recArriveLabel': 'Recommended return',
     'designer.env.recDepartLabel': 'Recommended start',
     'designer.env.risks.title': 'Quick Risks',
+    // Fallback label for the risk chip's day tag: multi-day trips tag each
+    // hazard with its calendar day ('Tue 17' via toLocaleDateString); this
+    // indexed form is used only when the locale/date formatting is
+    // unavailable, so the chip never loses the day entirely.
+    'designer.env.risk.dayN': 'Day {n}',
+    // Canonical trip-summary chip labels (TripSummaryChips.formatters): the
+    // crew chip used to print the raw lowercase state value 'solo'.
+    'designer.chip.crewSolo': 'Solo',
+    'designer.chip.crewPeople': '{n} people',
     'designer.env.score.title': 'Trip Score',
     'designer.env.stale.badge': 'Stale',
     'designer.env.seeBest': 'Best to see',
@@ -4618,9 +4634,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.where.stopCapHard': 'Maximum {n} route stops.',
     'designer.where.stopCapHardAria': 'Maximum stops reached',
     'designer.where.stopCapHardToast': 'Maximum 15 route stops. Remove one or split the route.',
-    'designer.where.loadRoute': 'Enter locations, or load a saved route',
-    'designer.where.loadRouteQuiet': 'or switch to a saved route',
-    'designer.where.loadRouteHint': 'fills start · stops · end',
+    'designer.where.loadRoute': 'Choose a saved route',
+    'designer.where.loadRouteQuiet': 'or build one manually',
+    'designer.where.loadRouteHint': 'Sets origin · stops · destination',
     'designer.where.stopsHint': 'Stops go between start and end point.',
     'designer.where.cacheChecking': 'Checking map cache…',
     'designer.where.cacheMissing': 'Map not available offline — {est} needed.',
@@ -4997,6 +5013,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hero.more.label': 'Trip options',
     'at.hero.wx.aria': 'Open weather briefing',
     'at.hero.wx.now': 'Now',
+    // Hi/lo fragments for the weather capsule's accessible name: the
+    // capsule's detail line is hover-revealed (compact by default), so the
+    // button's aria-label carries the full reading.
+    'at.hero.wx.hi': 'high {n}°',
+    'at.hero.wx.lo': 'low {n}°',
     'at.hero.moon.aria': 'Moon phase',
     'at.hero.tools.aria': 'Trip tools',
     'at.hero.chips.loading': 'Loading…',
@@ -5305,8 +5326,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.section.proOnly': 'Solo Pro — actualice para desbloquear',
     'onboarding.presetInfo.seeDetails': 'Ver detalles',
     // Set Location picker — badge de disponibilidad de búsqueda inversa
-    'setlocation.reverseLookup.plugin': 'Búsqueda inversa desactivada — activa las extensiones de Geolocalización IP y Clima',
-    'setlocation.reverseLookup.key': 'Búsqueda inversa desactivada — añade las claves de API de Geolocalización IP y Clima',
+    'setlocation.reverseLookup.plugin': 'Búsqueda inversa desactivada — activa la extensión de Clima',
+    'setlocation.reverseLookup.key': 'Búsqueda inversa desactivada — añade la clave de API de Clima',
     'setlocation.reverseLookup.enable': 'Activar',
     'setlocation.reverseLookup.addKey': 'Añadir clave',
     // Panel de lugar de solo lectura ('place-details'), abierto desde la
@@ -5390,8 +5411,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.w.tripDialer.desc': 'Control de misión adaptativo, sugerencias proactivas de rutas y radar de preparación para la salida.',
     'onboarding.presetInfo.w.weather.label': 'Pronóstico detallado',
     'onboarding.presetInfo.w.weather.desc': 'Condiciones atmosféricas por hora, datos solares y seguimiento del viento.',
-    'onboarding.presetInfo.w.geolocation.label': 'Geolocalización IP',
-    'onboarding.presetInfo.w.geolocation.desc': 'Usa la API de geolocalización IP para detectar automáticamente coordenadas y zona horaria.',
     'onboarding.presetInfo.w.history.label': 'Historial de viajes y búsquedas',
     'onboarding.presetInfo.w.history.desc': 'Registra el historial reciente de búsquedas de coordenadas y los registros de viajes archivados.',
     'onboarding.presetInfo.w.insights.label': 'Información del Viaje',
@@ -5711,7 +5730,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.desc.celestial': 'Explora futuros eventos celestiales y detalles de seguimiento lunar.',
     'preferences.plugins.desc.lunar': 'Accede a fases lunares, datos orbitales y avisos para caminatas nocturnas.',
     'preferences.plugins.desc.sky': 'Líneas de tiempo interactivas del cielo nocturno, tránsitos de estrellas y guías de observación.',
-    'preferences.plugins.desc.geolocation': 'Usa la API de geolocalización IP para detectar automáticamente coordenadas y zona horaria.',
     'preferences.plugins.desc.locations': 'Gestiona tu base de datos de ubicaciones favoritas.',
     'preferences.plugins.desc.discovery': 'Explora lugares cercanos, puntos de referencia e inspiración de viajes seleccionada.',
     'preferences.plugins.desc.map': 'Explora tu ubicación con mapa sin clave, superposiciones, rutas guardadas y perfiles de elevación. Solo las líneas de ruta necesitan una clave gratuita de OpenRouteService.',
@@ -8663,6 +8681,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.renameHint': 'Doble clic para renombrar',
     'panel.map.show': 'Mostrar',
     'panel.map.hide': 'Ocultar',
+    'panel.map.poisHiddenTitle': 'Los marcadores del mapa están apagados',
+    'panel.map.poisHiddenDesc': 'Ocultaste tus lugares en una visita anterior: el interruptor Marcadores en el mapa se recuerda en este dispositivo, así que siguen fuera del mapa y de esta lista. Vuelve a activarlo para verlos de nuevo.',
+    'panel.map.poisHiddenShow': 'Mostrar mis lugares',
     'panel.map.noPois': 'Todavía no hay puntos de interés',
     'panel.map.noPoisDesc': 'Toca el mapa y pulsa Añadir punto de interés para guardar un lugar, o etiqueta una parada con el menú ⋮.',
     'panel.map.editRouteStops': '✏️ Editar paradas',
@@ -8689,6 +8710,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.addWaypoint': '+ Añadir Waypoint',
     'panel.map.actions': 'Acciones',
     'panel.map.calcRoute': '🧭 Calcular Ruta',
+    'panel.map.calcRouteHint': 'Crea la línea y los pasos desde tus paradas. Guardar es otro paso.',
     'panel.map.createTrip': '🚀 Crear Viaje desde Ruta',
     'panel.map.saveRoute': '💾 Guardar Ruta',
     'panel.map.updateRoute': '💾 Actualizar Ruta',
@@ -9497,6 +9519,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.recArriveLabel': 'Regreso recomendado',
     'designer.env.recDepartLabel': 'Salida recomendada',
     'designer.env.risks.title': 'Riesgos rápidos',
+    'designer.env.risk.dayN': 'Día {n}',
+    'designer.chip.crewSolo': 'En solitario',
+    'designer.chip.crewPeople': '{n} personas',
     'designer.env.score.title': 'Puntuación del viaje',
     'designer.env.stale.badge': 'Desactualizado',
     'designer.env.seeBest': 'Mejor para ver',
@@ -9629,9 +9654,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.where.stopCapHard': 'Máximo {n} paradas de ruta.',
     'designer.where.stopCapHardAria': 'Máximo de paradas alcanzado',
     'designer.where.stopCapHardToast': 'Máximo 15 paradas de ruta. Elimina una o divide la ruta.',
-    'designer.where.loadRoute': 'Introduce ubicaciones o carga una ruta guardada',
-    'designer.where.loadRouteQuiet': 'o cambia a una ruta guardada',
-    'designer.where.loadRouteHint': 'rellena inicio · paradas · final',
+    'designer.where.loadRoute': 'Elige una ruta guardada',
+    'designer.where.loadRouteQuiet': 'o construye una manualmente',
+    'designer.where.loadRouteHint': 'Establece origen · paradas · destino',
     'designer.where.stopsHint': 'Las paradas van entre el punto de inicio y el final.',
     'designer.where.cacheChecking': 'Comprobando caché del mapa…',
     'designer.where.cacheMissing': 'El mapa no está disponible sin conexión — se necesitan {est}.',
@@ -9886,6 +9911,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hero.more.label': 'Opciones del viaje',
     'at.hero.wx.aria': 'Abrir el informe meteorológico',
     'at.hero.wx.now': 'Ahora',
+    'at.hero.wx.hi': 'máx {n}°',
+    'at.hero.wx.lo': 'mín {n}°',
     'at.hero.moon.aria': 'Fase lunar',
     'at.hero.tools.aria': 'Herramientas del viaje',
     'at.hero.chips.loading': 'Cargando…',

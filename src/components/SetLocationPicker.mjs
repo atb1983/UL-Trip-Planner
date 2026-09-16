@@ -74,6 +74,27 @@
    *  div. Returns '' when the shared map module is absent: a degraded env
    *  loses the picture rather than getting a bespoke host that defeats every
    *  inline-chrome rule. */
+  /**
+   * THIS picker's preview host element, resolved from the caller's own preview
+   * wrapper (passed in — this helper lives outside the instance closure and
+   * cannot see its locals).
+   *
+   * Never a document-wide `getElementById('map-inline-container')`: the page
+   * legitimately holds several same-id hosts (the Map panel's condensed card,
+   * a Saved Routes step preview) and `getElementById` returns the FIRST one in
+   * document order — usually NOT the picker's. Resolving through the picker's
+   * own wrapper keeps the shared singleton modal inside the box the user is
+   * looking at, and a wrapper whose host is not rendered yet stays empty (the
+   * caller retries) instead of silently stranding the map in a foreign,
+   * likely hidden, container.
+   */
+  function _mapPreviewHost(wrapEl) {
+    try {
+      if (!wrapEl || typeof wrapEl.querySelector !== 'function') return null;
+      return wrapEl.querySelector('#map-inline-container');
+    } catch (_) { return null; }
+  }
+
   function _mapPreviewHostHtml() {
     var ml = (typeof window !== 'undefined') && window.mapLeaflet;
     if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
@@ -952,10 +973,6 @@
         if (mapCoordsEl) mapCoordsEl.textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
         bootPreviewMap(displayName, lat, lon);
         centerPreviewMap(lat, lon);
-        if (previewMapBooted && typeof document !== 'undefined') {
-          var mm = document.getElementById('map-view-modal');
-          if (mm && mm.classList) mm.classList.remove('hidden');
-        }
       } else {
         mapPreview.classList.remove('visible');
         // Reset the placeholder labels too — a cleared/updated search must
@@ -990,10 +1007,23 @@
         console.warn('[SetLocationPicker] map preview skipped — In-App Map plugin disabled');
         return;
       }
-      if (previewMapBooted) return;
-      var container = document.getElementById('map-inline-container');
+      // `previewMapBooted` means "the shared #map-view-modal is mounted in
+      // THIS picker's host", not "a map was booted once". One page, one
+      // singleton modal, several hosts: the Map panel's condensed preview can
+      // claim it, and a host re-render can destroy it outright (the drawer
+      // owns none of those bytes). Treating the flag as permanent showed an
+      // EMPTY preview box — placeholder gradient, no map — for the rest of the
+      // session. Re-claim instead: the boot below re-parents the modal into
+      // our own container.
+      if (previewMapBooted) {
+        var mine = _mapPreviewHost(mapPreview);
+        var live = (typeof document !== 'undefined') ? document.getElementById('map-view-modal') : null;
+        if (mine && live && mine.contains(live)) return;
+        previewMapBooted = false;
+      }
+      var container = _mapPreviewHost(mapPreview);
       if (!container || !container.isConnected) {
-        console.warn('[SetLocationPicker] map preview deferred — #map-inline-container not in the DOM yet');
+        console.warn('[SetLocationPicker] map preview deferred — this picker\'s preview host is not in the DOM yet');
         _retryPreviewMap(name, lat, lon);
         return;
       }
@@ -1016,6 +1046,12 @@
             var inner = document.getElementById(id('map-preview-inner'));
             if (inner) inner.style.display = 'none';
             var modal = document.getElementById('map-view-modal');
+            // The modal is only THIS picker's to show once the shared boot has
+            // mounted it inside THIS picker's host. Unhiding it while it is
+            // still a <body> child paints the fullscreen sheet for a frame or
+            // two before the inline mount re-parents it — the flash users
+            // report as "the full-screen map appears, then the preview".
+            if (modal && container && modal.parentNode !== container) return;
             if (!modal) {
               // The shared modal can be missing if a panel teardown
               // destroyed it without the rescue handshake — the next

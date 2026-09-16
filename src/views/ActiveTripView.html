@@ -5360,7 +5360,37 @@
       margin-top: 6px;
     }
   }
-  /* Compact hint shown when chips are collapsed */
+
+  /* ── Compact weather capsule (user request) ────────────────────
+     The telemetry capsule's weather cell is the densest thing in the hero
+     (icon + "Now" tag + temperature + warning bell + hi/lo line). By default
+     it now shows the GLANCE reading — condition icon + current temp (+ the
+     warning bell, which must never be hidden: it is the only hazard
+     affordance in the hero) — and reveals the "Now" tag and the hi/lo line
+     while the hero is hovered/focused, exactly like the chip row / hint
+     pair above.
+
+     The detail nodes are hidden with `visibility`, never `display`: they
+     stay in flow, so the cell keeps the SAME width and height in both
+     states and nothing around the capsule reflows. Touch devices (no
+     hover) always get the full reading. */
+  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-wx .wx-hilo,
+  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-wx .fc-hero-now-tag {
+    visibility: hidden;
+  }
+  @media (hover: none) {
+    .ha-tel-cell.ha-tel-wx .wx-hilo,
+    .ha-tel-cell.ha-tel-wx .fc-hero-now-tag {
+      visibility: visible;
+    }
+  }
+  /* Compact hint shown when chips are collapsed.
+     The hint and the chip row occupy the SAME grid cell (2/2), so they must
+     also agree on HEIGHT or the whole banner jumps on hover (user request:
+     "keep #at-hero-chips and #at-chips-hint the same height"). The chip row
+     is one 21px line + 6px margin when revealed; the hint reserves exactly
+     that box with min-height + its own 6px lead-in, so swapping one for the
+     other cannot move anything below them. */
   .ha-chips-hint {
     grid-column: 2;
     grid-row: 2;
@@ -5373,6 +5403,8 @@
     letter-spacing: 0.3px;
     cursor: default;
     min-width: 0;
+    min-height: 21px;
+    margin-top: 6px;
   }
   .ha-chips-hint .hint-dot {
     width: 3px;

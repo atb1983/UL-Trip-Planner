@@ -110,6 +110,89 @@ t('isDevServerUrl only matches dev-server paths', () => {
   assert.strictEqual(OC.isDevServerUrl('not-a-url'), false);
 });
 
+// ── strategyFor: the shell's root-level ESM entries (offline boot) ─────
+// `src/utils/GlobalCore.html` emits `<script type="module" src="src/utils/Config.mjs">`
+// VERBATIM, so the browser requests /src/utils/Config.mjs and — through
+// Config.mjs's own `./Theme.mjs` import — /src/utils/Theme.mjs. Outside dev both
+// are BUILD OUTPUT served from the mirror, so an offline boot needs them cached;
+// in dev the very same URLs are live Vite modules, so caching them would be the
+// dev-module caching the bypass above exists to prevent. The classifier can't
+// tell the two apart from the URL, so the mode is passed in — and the DEFAULT
+// (no options) must stay exactly what the dev bypass already asserted.
+t('shell ESM entries are NOT cached unless the caller establishes there is no dev server', () => {
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Theme.mjs', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/WeatherGrades.mjs', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN, {}), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN, { shellModules: false }), 'network-only');
+  // Fail-SAFE, like the other option readers in this codebase: only an explicit
+  // `true` opens the door. A truthy stand-in must not.
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN, { shellModules: 'yes' }), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN, { shellModules: 1 }), 'network-only');
+});
+t('with shellModules, the shipped entries cache like static assets', () => {
+  const opts = { shellModules: true };
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN, opts), 'static');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Theme.mjs', 'script', ORIGIN, opts), 'static');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/WeatherGrades.mjs', 'script', ORIGIN, opts), 'static');
+  // A bundler/appended query is the same file (the shell emits a bare src, but a
+  // cache-buster must not silently drop the module out of the cache).
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs?t=1699999999', 'script', ORIGIN, opts), 'static');
+  // ...and static means fresh-first: offline it falls back to the copy.
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs', 'script', ORIGIN, opts), 'static');
+});
+t('with shellModules, every OTHER /src/ URL is still dev-server traffic', () => {
+  const opts = { shellModules: true };
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/panels/MapPanel.mjs', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Secret.mjs', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs.map', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/Config.mjs/extra', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/utils/', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/@vite/client', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/node_modules/.vite/deps/leaflet.js', 'script', ORIGIN, opts), 'network-only');
+  // The FOURTH mirror (src/presenters/PluginsPresenter.js) is an AUTHENTICATED
+  // route: authenticated bytes must never enter a shared cache, whatever the
+  // caller says about the mode.
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/src/presenters/PluginsPresenter.js', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.isShellModuleUrl(ORIGIN + '/src/presenters/PluginsPresenter.js'), false);
+  // Cross-origin stays untouched, and the option never widens API/tile handling.
+  assert.strictEqual(OC.strategyFor('cors', 'https://evil.example/src/utils/Config.mjs', 'script', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/api/rpc', 'json', ORIGIN, opts), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', 'https://tile.openstreetmap.org/1/1/1.png', 'image', ORIGIN, opts), 'tiles');
+  assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/js/panels/MapPanel.mjs', 'script', ORIGIN, opts), 'static');
+});
+t('isShellModuleUrl matches the shipped entries exactly', () => {
+  assert.strictEqual(OC.isShellModuleUrl(ORIGIN + '/src/utils/Config.mjs'), true);
+  assert.strictEqual(OC.isShellModuleUrl(ORIGIN + '/src/utils/Theme.mjs?x=1'), true);
+  assert.strictEqual(OC.isShellModuleUrl(ORIGIN + '/src/utils/WeatherGrades.mjs'), true);
+  assert.strictEqual(OC.isShellModuleUrl(ORIGIN + '/src/utils/config.mjs'), false);
+  assert.strictEqual(OC.isShellModuleUrl(ORIGIN + '/src/utils/'), false);
+  assert.strictEqual(OC.isShellModuleUrl('not-a-url'), false);
+  assert.strictEqual(OC.isShellModuleUrl(''), false);
+});
+
+// ── the cacheable list IS the build's mirror list ─────────────────────
+// The allowlist must not drift from what the build actually ships: the shell
+// URLs it names have to exist as mirrored build output, and the authenticated
+// presenter must never sneak in.
+t('SHELL_MODULE_PATHS mirrors the build (src/utils/*.mjs, minus the authenticated route)', () => {
+  const viteSrc = fs.readFileSync(path.join(__dirname, '..', 'vite.config.mjs'), 'utf8');
+  const line = viteSrc.split('\n').find((l) => l.indexOf("'src/presenters/PluginsPresenter.js'") !== -1);
+  assert.ok(line, 'vite.config.mjs still declares the staticFiles mirror list');
+  const entries = (line.match(/'([^']+)'/g) || []).map((s) => s.slice(1, -1));
+  const utilMirrors = entries.filter((p) => p.indexOf('src/utils/') === 0).map((p) => '/' + p);
+  assert.ok(utilMirrors.length > 0, 'the mirror list still ships the shell\u2019s root-level ESM entries');
+  // `[...]` (not `.slice()`) so the compared array is built in THIS realm — a
+  // vm-context array has the sandbox's Array prototype and deepStrictEqual
+  // fails on the prototype even when the contents match.
+  assert.deepStrictEqual([...OC.SHELL_MODULE_PATHS].sort(), utilMirrors.sort(),
+    'the cacheable shell entries are exactly the mirrored src/utils/*.mjs files');
+  assert.ok(entries.indexOf('src/presenters/PluginsPresenter.js') !== -1,
+    'the authenticated presenter is still mirrored for the server route');
+  assert.strictEqual(OC.SHELL_MODULE_PATHS.indexOf('/src/presenters/PluginsPresenter.js'), -1,
+    '...and is NOT in the cacheable list (authenticated bytes never enter a shared cache)');
+});
+
 // ── helpers ───────────────────────────────────────────────────────────
 t('isTileUrl host matching', () => {
   assert.strictEqual(OC.isTileUrl('https://b.tile.openstreetmap.org/1/1/1.png'), true);
@@ -131,6 +214,9 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
   assert.strictEqual(typeof OC.isTileUrl, 'function');
   assert.strictEqual(typeof OC.isApiUrl, 'function');
   assert.strictEqual(typeof OC.isImageContentType, 'function');
+  assert.strictEqual(typeof OC.isShellModuleUrl, 'function');
+  assert.ok(Array.isArray(OC.SHELL_MODULE_PATHS) && OC.SHELL_MODULE_PATHS.length > 0,
+    'the bridge exposes the cacheable shell-module list (the worker reads it to precache)');
 });
 
 // ── cache name export (offline-map proposal §0.4) ────────────────────

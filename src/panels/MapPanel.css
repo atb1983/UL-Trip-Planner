@@ -388,10 +388,49 @@
 .mp-sidebar-footer .mp-cta-primary,
 .mp-sidebar-footer .mp-btn-primary {
   width: 100%; min-height: 44px;
+}
+/* The glow is the COMMIT action's (Save / Update / Create Trip) — that is what
+   "primary" means down here, and it is the second half of why Calculate no
+   longer reads as its twin. */
+.mp-sidebar-footer .mp-btn-primary {
   box-shadow: 0 4px 18px rgba(6,182,212,0.25), 0 1px 3px rgba(0,0,0,0.4);
 }
-.mp-sidebar-footer .mp-cta-primary:hover {
-  box-shadow: 0 6px 24px rgba(6,182,212,0.40), 0 2px 6px rgba(0,0,0,0.5);
+.mp-sidebar-footer .mp-btn-primary:hover {
+  box-shadow: 0 8px 24px rgba(6,182,212,0.40), 0 2px 6px rgba(0,0,0,0.5);
+}
+
+/* ── Calculate Route: a tool row, not the commit CTA (user request) ──
+   It computes the line and the turn-by-turn steps from the stops; saving the
+   route is a different action, owned by the pinned block below. The two used
+   to be the same filled cyan pill stacked in one column, so "Calculate" read
+   as a variant of "Update". Now the tool sits in its own row above a dashed
+   hairline, wears an OUTLINED (dashed) treatment with no primary glow, and
+   carries a caption saying that calculating saves nothing. The canonical
+   .ul-cta still owns font / radius / colour tier; only the fill, the border
+   style and the shadow are the panel's, and .mp-cta-primary keeps its
+   rule-free state hook (:disabled). */
+.mp-calc-wrap {
+  display: flex; flex-direction: column; gap: 6px;
+  padding-bottom: 12px; margin-bottom: 2px;
+  border-bottom: 1px dashed rgba(255,255,255,0.14);
+}
+.mp-calc-wrap[hidden] { display: none; }
+.mp-sidebar-footer .mp-calc-route-cta {
+  background: rgba(6,182,212,0.06);
+  border-style: dashed;
+  border-color: rgba(6,182,212,0.45);
+  box-shadow: none;
+}
+.mp-sidebar-footer .mp-calc-route-cta:hover {
+  background: rgba(6,182,212,0.14);
+  border-color: rgba(6,182,212,0.65);
+  box-shadow: none;
+}
+.mp-calc-hint {
+  margin: 0;
+  font-size: 10px; line-height: 1.35; font-weight: 500;
+  color: var(--text-tertiary, #64748b);
+  text-align: center; text-wrap: pretty;
 }
 .mp-sidebar-footer .mp-actions-pin {
   border-top: none;
@@ -636,6 +675,51 @@
    is taller than the 180px cap above — the cap is there to scroll a LONG list
    inside the panel, so it is lifted while the list has no rows. */
 .mp-poi-list.mp-list-empty { max-height: none; overflow: visible; }
+/* The remembered "Map markers are off" explainer. The switch is a device
+   preference, so a mount can open with the list hidden and nothing on screen
+   saying why — this stands where the rows would be and names the switch. It is
+   a SIBLING of the list (never rewritten by the list render) and its visibility
+   is the `hidden` attribute, toggled by _setPoisVisible alone. */
+.mp-poi-hidden-note {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 22px 18px; text-align: center;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.02);
+}
+.mp-poi-hidden-ico { display: inline-flex; color: var(--text-tertiary, #64748b); }
+.mp-poi-hidden-ico svg { width: 26px; height: 26px; }
+.mp-poi-hidden-title {
+  font: 800 12px/1.3 'Sora', sans-serif;
+  color: var(--text-primary, #f8fafc);
+  letter-spacing: -0.1px;
+}
+.mp-poi-hidden-desc {
+  max-width: 246px;
+  font: 600 10.5px/1.5 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--text-secondary, #94a3b8);
+  text-wrap: pretty;
+}
+/* The way back. 44px like the tab strip's other primary actions: this is the
+   only control inside the empty area, and it is pressed on a phone. */
+.mp-poi-hidden-show {
+  width: 100%; max-width: 246px; min-height: 44px;
+  margin: 2px 0 0; padding: 0 18px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid rgba(6,182,212,0.45);
+  background: rgba(6,182,212,0.14);
+  color: var(--accent, #06b6d4);
+  font: 800 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.mp-poi-hidden-show:hover {
+  background: rgba(6,182,212,0.22);
+  border-color: rgba(6,182,212,0.7);
+}
+.mp-poi-hidden-show:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
 .mp-poi {
   display: flex; align-items: center; gap: 8px;
   padding: 6px 10px;
@@ -820,9 +904,14 @@
 }
 .mp-poi-search-input {
   flex: 1; min-width: 0;
+  /* The FIELD is the pointer target, so it fills the row rather than sitting
+     on a 12px text box inside it: the wrapper's padding is not tappable, and a
+     tap there would look like the box refusing to focus. */
+  align-self: stretch; height: auto;
   background: transparent; border: none; outline: none; padding: 0;
   font: 600 12px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text-primary, #f8fafc);
+  cursor: text;
 }
 .mp-poi-search-input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
 /* The WebKit ✕ a `type="search"` field draws is a second, differently-styled
@@ -2175,7 +2264,10 @@
   .mp-poi-filter { min-height: 44px; padding: 0 12px; }
   /* The POI search box grows to the touch target with them, and its clear
      button gets the full 44×44 box (28px is a pointer-only target). */
-  .mp-poi-search { height: 44px; }
+  /* `height: auto` + `min-height` (not a fixed 44px row): the input owns the
+     touch target, and a 44px button inside a 44px row would leave it 42px. */
+  .mp-poi-search { height: auto; min-height: 44px; }
+  .mp-poi-search-input { min-height: 44px; }
   .mp-poi-search-clear { width: 44px; height: 44px; }
   /* Two tabs share a ~145px strip at this width — a full 44px box, not the
      36px one that only clears the target together with the strip's padding. */

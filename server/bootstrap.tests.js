@@ -11,8 +11,10 @@
  */
 
 const assert = require('node:assert/strict');
+const http = require('node:http');
+const express = require('express');
 const { setupMiddleware, setupRateLimits } = require('./bootstrap/middleware.mjs');
-const { setupViteDevMiddleware } = require('./bootstrap/vite.mjs');
+const { setupViteDevMiddleware, isViteDevMode } = require('./bootstrap/vite.mjs');
 const { validateEnvironment } = require('./env-contract');
 
 // 1. The extracted rate-limit inventory is complete and named consistently.
@@ -102,6 +104,63 @@ assert.ok(usePaths.includes('/assets'), 'assets static mount is centralized');
 assert.ok(usePaths.includes('/js'), 'public JS static mount is centralized');
 assert.ok(usePaths.includes('/fragments'), 'fragment static mount is centralized');
 assert.ok(usePaths.includes('/styles'), 'style static mount is centralized');
+// The shell loads `<script type="module" src="src/utils/Config.mjs">` BY PATH,
+// so `/src/utils/*.mjs` has to be answerable outside dev too — served from the
+// build's mirror (public/src), not from the project root. Without this mount the
+// request falls through to the HTML 404 and the browser refuses the module
+// (Firefox: NS_ERROR_CORRUPTED_CONTENT), taking window.MAP_CONFIG with it.
+assert.ok(usePaths.includes('/src/utils'), 'the built root-level ESM mirror is mounted outside dev');
+
+/** A real request against a real Express app (the `http` module sends the path
+ *  verbatim, so a traversal attempt cannot be normalized away by the client). */
+function httpGet(server, reqPath) {
+  return new Promise((resolve, reject) => {
+    const address = server.address();
+    // `agent: false` (no keep-alive pool): a pooled socket would keep the test
+    // process alive after the assertions.
+    const req = http.request({ host: address.address, port: address.port, method: 'GET', path: reqPath, agent: false }, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => resolve({
+        status: res.statusCode,
+        type: String(res.headers['content-type'] || ''),
+        body: Buffer.concat(chunks).toString('utf8'),
+      }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+const listenOn = (app) => new Promise((resolve) => {
+  const server = app.listen(0, '127.0.0.1', () => resolve(server));
+});
+
+/** Compose the real middleware stack against a fake Mongo/passport seam.
+ *  NOTE: the shared `fakePassport` above is deliberately inert (it is only
+ *  handed to a `use()`-recording stub), but a passport whose middleware never
+ *  calls `next()` swallows EVERY request that reaches it — which would make a
+ *  missing-URL check hang instead of 404. These fakes pass through. */
+const nextingPassport = {
+  initialize() { return function (_req, _res, next) { next(); }; },
+  session() { return function (_req, _res, next) { next(); }; },
+};
+
+function composeApp(nodeEnv) {
+  const app = express();
+  setupMiddleware(
+    app,
+    { production: false, sessionSecret: 'bootstrap-test-session-secret', mongoDb: 'trip-planner-test' },
+    Promise.resolve({}),
+    nextingPassport,
+    {
+      env: { NODE_ENV: nodeEnv },
+      sessionFactory() { return function fakeSession(_req, _res, next) { next(); }; },
+      mongoStoreFactory(options) { return { kind: 'fake-mongo-store', options }; },
+    },
+  );
+  return app;
+}
 assert.ok(
   registrations.some((entry) => entry.type === 'post' && entry.args[0] === '/api/rpc'),
   'RPC receives its dedicated body-parser registration',
@@ -111,8 +170,77 @@ assert.ok(
 // no-op. Preserve the caller's environment while checking the branch.
 const previousNodeEnv = process.env.NODE_ENV;
 process.env.NODE_ENV = 'test';
-setupViteDevMiddleware({}).then((vite) => {
+setupViteDevMiddleware({}).then(async (vite) => {
   assert.equal(vite, null, 'non-development bootstrap does not create Vite');
+
+  // The two halves of the root-level-ESM contract are COMPLEMENTARY: dev serves
+  // live source (so the dev server never reads a stale build), every other mode
+  // serves the mirror. Driving both through the injected env proves neither side
+  // silently stops covering the URL.
+  assert.equal(isViteDevMode({ NODE_ENV: 'development' }), true, 'development selects the source branch');
+  assert.equal(isViteDevMode({ NODE_ENV: 'production' }), false, 'production selects the mirror');
+  assert.equal(isViteDevMode({ NODE_ENV: 'test' }), false, 'so does an unset/odd NODE_ENV');
+  assert.equal(isViteDevMode(undefined), false, 'a missing env object is not dev');
+  const modes = {};
+  const modeApp = {
+    set() {},
+    use(...args) { modes[String(args[0])] = true; },
+    post() {},
+    get() {},
+  };
+  setupMiddleware(modeApp, { production: false, sessionSecret: 'bootstrap-test-session-secret', mongoDb: 'trip-planner-test' },
+    Promise.resolve({}), fakePassport, {
+      env: { NODE_ENV: 'development' },
+      sessionFactory() { return function fakeSession(_req, _res, next) { next(); }; },
+      mongoStoreFactory(options) { return { kind: 'fake-mongo-store', options }; },
+    });
+  assert.equal(modes['/src'], undefined,
+    'in DEVELOPMENT the Vite branch owns /src from live source (no mirror mount to shadow it)');
+
+  // ...and the URL that URL asks for must actually ANSWER outside dev. This is
+  // the reported failure: the response was Express's HTML 404, and a module
+  // script fed `text/html` is refused outright under nosniff (Firefox reports
+  // NS_ERROR_CORRUPTED_CONTENT), taking window.MAP_CONFIG down with it.
+  const prodApp = composeApp('test');    const prodServer = await listenOn(prodApp);
+  try {
+    // A miss must still ANSWER (with a 404), or a blocked module would look
+    // like a hang instead of a failure.
+    const miss = await httpGet(prodServer, '/src/utils/does-not-exist.mjs');
+    assert.equal(miss.status, 404, 'an unknown module URL answers 404, not silence');
+    const config = await httpGet(prodServer, '/src/utils/Config.mjs');
+    assert.equal(config.status, 200, "outside dev the shell's module URL is served");
+    assert.match(config.type, /^application\/javascript/, '...as JavaScript, never HTML');
+    assert.ok(config.body.includes('MAP_CONFIG'), '...with the module body, not an error page');
+    const theme = await httpGet(prodServer, '/src/utils/Theme.mjs');
+    assert.equal(theme.status, 200, "...and Config.mjs's relative import resolves");
+    assert.match(theme.type, /^application\/javascript/, '...as JavaScript too');
+    // Bounded: build output only, and it cannot walk out of it.
+    for (const attempt of ['/src/../.env', '/src/utils/../../package.json', '/src/../../server/server.js']) {
+      const escaped = await httpGet(prodServer, attempt);
+      assert.notEqual(escaped.status, 200, `the mirror mount cannot escape public/src/utils: ${attempt}`);
+    }
+    // ...and it must NOT take over the authenticated presenter route: that URL
+    // is served (with the auth guard) by a route registered later in server.js,
+    // so exposing the whole `public/src` tree here would serve it anonymously.
+    const presenter = await httpGet(prodServer, '/src/presenters/PluginsPresenter.js');
+    assert.equal(presenter.status, 404,
+      'the mirror mount does not serve the authenticated presenter path');
+  } finally {
+    prodServer.close();
+    if (typeof prodServer.closeAllConnections === 'function') prodServer.closeAllConnections();
+  }
+  // ...while dev keeps its source branch: no mirror mount exists to shadow it
+  // with a stale build.
+  const devApp = composeApp('development');
+  const devServer = await listenOn(devApp);
+  try {
+    const devEntry = await httpGet(devServer, '/src/utils/Config.mjs');
+    assert.equal(devEntry.status, 404,
+      'in development /src is left to the Vite branch alone (a mirror would serve a stale build)');
+  } finally {
+    devServer.close();
+    if (typeof devServer.closeAllConnections === 'function') devServer.closeAllConnections();
+  }
 
   // 4. Environment contracts remain separate from boot composition and cover
   // both development and production behavior without exposing secret values.

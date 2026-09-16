@@ -5,8 +5,22 @@ import { bootLog } from '../../src/utils/BootLog.mjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+/**
+ * Is this a Vite dev boot?
+ *
+ * The dev branch below serves the app shell's root-level ESM entry points
+ * (`/src/utils/Config.mjs`, `/src/utils/Theme.mjs`, `/src/presenters/PluginsPresenter.js`)
+ * from LIVE source. In every OTHER mode those same URLs must be served from the
+ * build's mirror instead — server/bootstrap/middleware.mjs mounts it, gated on
+ * this predicate so the two decisions cannot drift into serving a stale build
+ * in dev (or nothing at all outside it).
+ */
+export function isViteDevMode(env) {
+  return String((env && env.NODE_ENV) || '').trim().toLowerCase() === 'development';
+}
+
 export async function setupViteDevMiddleware(app) {
-  if (process.env.NODE_ENV === 'development') {
+  if (isViteDevMode(process.env)) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       configFile: path.join(__dirname, '..', '..', 'vite.config.mjs'),
