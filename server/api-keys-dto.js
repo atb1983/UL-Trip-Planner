@@ -13,7 +13,6 @@
  *   {
  *     openweather:      { configured: true,  masked: '••••9f3a' },
  *     nasa:             { configured: false, masked: '' },
- *     ipgeolocation:    { configured: true,  masked: '••••4dd2' },
  *     unsplash:         { configured: false, masked: '' },
  *     openrouteservice: { configured: true,  masked: '••••01bc' }
  *   }
@@ -23,7 +22,7 @@
  * I/O, no globals.
  */
 
-const API_KEY_NAMES = ['openweather', 'nasa', 'ipgeolocation', 'unsplash', 'openrouteservice', 'opentripmap'];
+const API_KEY_NAMES = ['openweather', 'nasa', 'unsplash', 'openrouteservice', 'opentripmap'];
 
 /** Mask a key to '••••' + last 4 characters. Empty input → ''. */
 function maskKey(value) {

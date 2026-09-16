@@ -1137,7 +1137,7 @@ function readMissingApiKeyPlugin() {
     if (typeof window === 'undefined') return null;
     var PKA = window.PluginKeyAvailability;
     if (PKA && typeof PKA.computeStatus === 'function') {
-      var mappedVisible = ['weather', 'celestial', 'geolocation', 'map'];
+      var mappedVisible = ['weather', 'celestial', 'map'];
       for (var i = 0; i < mappedVisible.length; i++) {
         var id = mappedVisible[i];
         if (!isPluginEnabled(id)) continue;
@@ -1153,7 +1153,7 @@ function readMissingApiKeyPlugin() {
     // Fallback: raw status DTO only (no PKA module loaded yet).
     var statusMap = window.__apiKeyStatus || {};
     if (Object.keys(statusMap).length === 0) return null;
-    var list = ['openweather', 'nasa', 'ipgeolocation', 'openrouteservice'];
+    var list = ['openweather', 'nasa', 'openrouteservice'];
     for (var k = 0; k < list.length; k++) {
       var key = list[k];
       var entry = statusMap[key];
@@ -1880,8 +1880,8 @@ function buildDashboardSuggestions(locale, draft, opts) {
     }
   }
 
-  // no_home_location (Tier 1, 100, geolocation): no home base configured.
-  if (isPluginEnabled('geolocation') && !isDashboardSuggestionDismissed('no_home_location')) {
+  // no_home_location (Tier 1, 100, weather): no home base configured.
+  if (isPluginEnabled('weather') && !isDashboardSuggestionDismissed('no_home_location')) {
     var home = readHomeLocation();
     if (!home) {
       blockingGap = true;
@@ -1892,7 +1892,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
           'No home location is set. Set your base for weather, sunrise, and trip insights.'),
         actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actSetHome', '📍 Set Home'), actionId: 'tp-dash-act-home',
         dismissId: 'tp-dash-dsm-home', rule: 'no_home_location',
-        weight: 100, dashRule: true, pluginId: 'geolocation', action: 'Set Home'
+        weight: 100, dashRule: true, pluginId: 'weather', action: 'Set Home'
       });
     }
   }
@@ -2111,9 +2111,6 @@ function buildDashboardSuggestions(locale, draft, opts) {
       } else if (missingKey.id === 'celestial') {
         apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingCelestial';
         apiKeyCopy = 'Connect your NASA API key to unlock live sky data.';
-      } else if (missingKey.id === 'geolocation') {
-        apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingGeolocation';
-        apiKeyCopy = 'Connect your IP geolocation API key for accurate local data.';
       } else if (missingKey.id === 'map') {
         apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingMap';
         apiKeyCopy = 'Connect your OpenRouteService API key to unlock live route data.';

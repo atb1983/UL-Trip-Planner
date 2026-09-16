@@ -202,11 +202,6 @@
       validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters. DEMO_KEY (free, no signup) is rate-limited to 30 requests/hour · 50 requests/day per IP — a personal key raises this to 1,000 requests/hour.' }
     },
     {
-      keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation', category: 'Maps & Location',
-      pluginIds: ['geolocation'],
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' }
-    },
-    {
       keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)', category: 'Maps & Location',
       pluginIds: ['map'],
       // ORS keys are 64-character alphanumeric strings; base64-derived

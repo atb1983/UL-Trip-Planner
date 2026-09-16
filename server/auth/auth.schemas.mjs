@@ -65,7 +65,6 @@ export const preferencesSchema = z.object({
 export const apiKeysSchema = z.object({
   openweather: z.string().max(500).optional(),
   nasa: z.string().max(500).optional(),
-  ipgeolocation: z.string().max(500).optional(),
   unsplash: z.string().max(500).optional(),
   openrouteservice: z.string().max(500).optional(),
   opentripmap: z.string().max(500).optional(),

@@ -353,7 +353,6 @@ bootLog('LEGACY', 'render-template evaluator active (server/legacy/render-templa
 const apiKeysSchema = new mongoose.Schema({
   openweather: String,
   nasa: String,
-  ipgeolocation: String,
   unsplash: String,
   openrouteservice: String,
   opentripmap: String

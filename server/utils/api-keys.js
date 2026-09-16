@@ -26,7 +26,6 @@ const DEV_ENV_NAMES = {
   openrouteservice: 'OPEN_ROUTE_KEY',
   openweather: 'OPENWEATHER_KEY',
   nasa: 'NASA_API_KEY',
-  ipgeolocation: 'IPGEOLOCATION_KEY',
   unsplash: 'UNSPLASH_KEY',
   opentripmap: 'OPENTRIPMAP_KEY'
 };
@@ -46,8 +45,8 @@ function normalizeEnv(raw) {
 }
 
 /**
- * Read all 4 server .env keys, normalize them, and return the canonical
- * `{ openrouteservice, openweather, nasa, ipgeolocation }` shape. Callers
+ * Read all server .env keys, normalize them, and return the canonical
+ * `{ openrouteservice, openweather, nasa, unsplash, opentripmap }` shape. Callers
  * MUST gate on `user.isDeveloper === true` before persisting this on the
  * response — the security gate lives at the call site (or in
  * buildEffectiveApiKeys when the gate is folded in). Empty strings are
@@ -60,7 +59,6 @@ function getDevEnvKeys() {
     openrouteservice: normalizeEnv(process.env.OPEN_ROUTE_KEY),
     openweather:      normalizeEnv(process.env.OPENWEATHER_KEY),
     nasa:             normalizeEnv(process.env.NASA_API_KEY),
-    ipgeolocation:    normalizeEnv(process.env.IPGEOLOCATION_KEY),
     unsplash:         normalizeEnv(process.env.UNSPLASH_KEY),
     opentripmap:      normalizeEnv(process.env.OPENTRIPMAP_KEY)
   };

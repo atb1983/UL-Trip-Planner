@@ -39,11 +39,6 @@
       displayName: 'NASA API Key',
       signUpUrl: 'https://api.nasa.gov'
     },
-    geolocation: {
-      keyName: 'ipgeolocation',
-      displayName: 'IP Geolocation API Key',
-      signUpUrl: 'https://ipgeolocation.io'
-    },
     // In-App Map (audit F18): `optional` — the key powers route lines only.
     // Tiles, the My Location card, saved routes and elevation profiles are
     // keyless, so a missing ORS key must not render the plugin as
@@ -314,7 +309,6 @@
     const mock = localStorage.getItem('plugin_mock') !== 'false';
     const history = localStorage.getItem('plugin_history') !== 'false';
     const weather = localStorage.getItem('plugin_weather') !== 'false';
-    const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
     // Gear Inventory + Pack Optimiser share ONE "Gear Manager" plugin toggle.
     const gearManager = localStorage.getItem('plugin_gearManager') !== 'false';
     const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
@@ -336,7 +330,7 @@
     // so a first-boot seed registers as a change. See the gate comment
     // next to _scheduleDashboardArrange above.
     const _fp = [celestial, lunar, discovery, trends, insights, pitch, sky, tips,
-      locations, mock, history, weather, geolocation, gearManager,
+      locations, mock, history, weather, gearManager,
       adventureTeam, activitiesPlugin, nutrition, ultralight, lifetime,
       sponsorslideshow, statusBar, tier].join('|');
     const _pluginStateChanged = _fp !== _lastPluginFingerprint;

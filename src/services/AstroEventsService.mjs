@@ -4,12 +4,12 @@
  * Phase 5 + Phase 7: GAS-to-Node migration — ESM conversion + GAS-shim
  * removal.
  *
- * Fetches and caches astronomical events from NASA NeoWs + IPGeolocation
- * Astronomy API.
+ * Fetches and caches astronomical events from NASA NeoWs + local
+ * astronomy-engine computation.
  *
  * Phase 7 removed all gas-shim dependencies — replaces:
  *   • CacheService  → in-process Map (per-process, no cross-instance).
- *   • PropertiesService.getProperty("NASA_API_KEY" / "IPGEOLOCATION_KEY")
+ *   • PropertiesService.getProperty("NASA_API_KEY")
  *     → Utils/EnvKey.mjs (ALS per-request user context; the legacy
  *       globalThis.currentUser mirror is retired, PR-A4). Falls back to
  *       "DEMO_KEY" for NASA when the user hasn't configured one.
@@ -46,7 +46,7 @@ import { getApiKey } from '../../Utils/EnvKey.mjs';
 // multi-line import leaves the orphaned `} from 'astronomy-engine';`
 // behind, which surfaces as "unexpected garbage after module" and
 // breaks the whole <script type="module"> block.
-import { SearchGlobalSolarEclipse, SearchLunarEclipse, SearchMoonQuarter, PairLongitude, Body } from 'astronomy-engine';
+import { SearchGlobalSolarEclipse, SearchLunarEclipse, SearchMoonQuarter, PairLongitude, Body, SearchAltitude, SearchRiseSet, SearchHourAngle, Observer, Horizon, MoonPhase, GeoVector, KM_PER_AU, Equator } from 'astronomy-engine';
 
 // ─── Native equivalents (replacing gas-shim globals) ─────────────
 
@@ -67,9 +67,6 @@ function getNasaKey() {
 }
 function isNasaKeyMissing() {
   return !getApiKey('NASA_API_KEY');
-}
-function getIpgKey() {
-  return getApiKey('IPGEOLOCATION_KEY');
 }
 
 // 3) Light pollution estimation.
@@ -445,71 +442,202 @@ export const AstroEventsService = {
     *   dayLength, sunDistance, sunStatus, moonStatus, moonParallacticAngle,
     *   moonAngle, midnight, twilight, morning, evening, moon, night, conditions }}
     */
-  _parseAstronomyPayload(ipgData, searchSource, dateStr, lat, lon, weather, bortleClass) {
-    const moonIllum = typeof ipgData.moon_illumination === 'number' ? ipgData.moon_illumination : 0;
-    const moonAlt = typeof ipgData.moon_altitude === 'number' ? ipgData.moon_altitude : 0;
-    return {
-      date: dateStr,
-      location: searchSource,
-      lat: lat,
-      lon: lon,
-      sunAltitude: typeof ipgData.sun_altitude === 'number' ? ipgData.sun_altitude : null,
-      sunAzimuth: typeof ipgData.sun_azimuth === 'number' ? ipgData.sun_azimuth : null,
-      solarNoon: ipgData.solar_noon || null,
-      dayLength: ipgData.day_length || null,
-      sunDistance: ipgData.sun_distance || null,
-      sunStatus: ipgData.sun_status || null,
-      moonStatus: ipgData.moon_status || null,
-      moonParallacticAngle: ipgData.moon_parallactic_angle || null,
-      moonAngle: ipgData.moon_angle || null,
-      midnight: ipgData.midnight || null,
-      twilight: {
-        astronomical: ipgData.twilight?.astronomical || null,
-        nautical: ipgData.twilight?.nautical || null,
-        civil: ipgData.twilight?.civil || null
-      },
-      morning: {
-        astronomicalTwilightBegin: ipgData.morning?.astronomical_twilight_begin || null,
-        astronomicalTwilightEnd: ipgData.morning?.astronomical_twilight_end || null,
-        nauticalTwilightBegin: ipgData.morning?.nautical_twilight_begin || null,
-        nauticalTwilightEnd: ipgData.morning?.nautical_twilight_end || null,
-        civilTwilightBegin: ipgData.morning?.civil_twilight_begin || null,
-        civilTwilightEnd: ipgData.morning?.civil_twilight_end || null,
-        blueHourBegin: ipgData.morning?.blue_hour_begin || null,
-        blueHourEnd: ipgData.morning?.blue_hour_end || null,
-        goldenHourBegin: ipgData.morning?.golden_hour_begin || null,
-        goldenHourEnd: ipgData.morning?.golden_hour_end || null
-      },
-      evening: {
-        astronomicalTwilightBegin: ipgData.evening?.astronomical_twilight_begin || null,
-        astronomicalTwilightEnd: ipgData.evening?.astronomical_twilight_end || null,
-        nauticalTwilightBegin: ipgData.evening?.nautical_twilight_begin || null,
-        nauticalTwilightEnd: ipgData.evening?.nautical_twilight_end || null,
-        civilTwilightBegin: ipgData.evening?.civil_twilight_begin || null,
-        civilTwilightEnd: ipgData.evening?.civil_twilight_end || null,
-        blueHourBegin: ipgData.evening?.blue_hour_begin || null,
-        blueHourEnd: ipgData.evening?.blue_hour_end || null,
-        goldenHourBegin: ipgData.evening?.golden_hour_begin || null,
-        goldenHourEnd: ipgData.evening?.golden_hour_end || null
-      },
-      moon: {
-        altitude: moonAlt,
-        azimuth: typeof ipgData.moon_azimuth === 'number' ? ipgData.moon_azimuth : null,
-        distance: typeof ipgData.moon_distance === 'number' ? ipgData.moon_distance : null,
-        phase: ipgData.moon_phase || null,
-        illumination: moonIllum
-      },
-      night: {
-        start: ipgData.night_start || null,
-        end: ipgData.night_end || null,
-        isNight: typeof ipgData.is_night === 'boolean' ? ipgData.is_night : null
-      },
-      conditions: {
-        cloudCoverPct: (typeof weather.cloudCoverPct === 'number') ? weather.cloudCoverPct : null,
-        humidityPct: (typeof weather.humidityPct === 'number') ? weather.humidityPct : null,
-        bortleClass: bortleClass
+  _computeEnrichedSky(searchSource, lat, lon, dateStr, weather, bortleClass) {
+    if (typeof Body === 'undefined' || typeof Observer === 'undefined') return null;
+    if (lat == null || lon == null) return null;
+
+    try {
+      const observer = new Observer(lat, lon);
+      const dayStart = new Date(dateStr + 'T00:00:00Z');
+      const noon = new Date(dateStr + 'T12:00:00Z');
+      const timestamp = noon;
+
+      // Sun altitude/azimuth
+      let sunAlt = null, sunAz = null;
+      try {
+        const sunEq = new Equator(Body.Sun, timestamp, observer, true, false);
+        const sunH = Horizon(timestamp, observer, sunEq.ra, sunEq.dec, 'normal');
+        sunAlt = sunH.altitude;
+        sunAz = sunH.azimuth;
+      } catch (_) {}
+
+      // Moon altitude/azimuth, distance, phase, illumination
+      let moonAlt = null, moonAz = null, moonDistKm = null, moonPhaseDeg = null, moonIllumPct = null;
+      try {
+        const moonEq = new Equator(Body.Moon, timestamp, observer, true, false);
+        const moonH = Horizon(timestamp, observer, moonEq.ra, moonEq.dec, 'normal');
+        moonAlt = moonH.altitude;
+        moonAz = moonH.azimuth;
+
+        const moonVec = GeoVector(Body.Moon, timestamp, false);
+        moonDistKm = moonVec.Length() * KM_PER_AU;
+
+        moonPhaseDeg = MoonPhase(timestamp);
+        moonIllumPct = (1 - Math.cos(moonPhaseDeg * Math.PI / 180)) / 2 * 100;
+      } catch (_) {}
+
+      // Solar noon (sun on the meridian, hour angle = 0)
+      let solarNoon = null;
+      try {
+        const noonResult = SearchHourAngle(Body.Sun, observer, 0, dayStart, +1);
+        if (noonResult && noonResult.date) solarNoon = noonResult.date;
+      } catch (_) {}
+
+      // Sunrise/sunset
+      let sunriseDate = null, sunsetDate = null;
+      try {
+        const rise = SearchRiseSet(Body.Sun, observer, +1, dayStart, 1, 0);
+        if (rise && rise.date) sunriseDate = rise.date;
+      } catch (_) {}
+      try {
+        const set = SearchRiseSet(Body.Sun, observer, -1, noon, 1, 0);
+        if (set && set.date) sunsetDate = set.date;
+      } catch (_) {}
+
+      // Day length (hours)
+      let dayLength = null;
+      if (sunriseDate && sunsetDate) {
+        dayLength = Math.max(0, (sunsetDate - sunriseDate) / 3600000);
       }
-    };
+
+      // Helper: find when sun crosses an altitude
+      function findSunAlt(direction, start, limitDays, altitude) {
+        try {
+          const r = SearchAltitude(Body.Sun, observer, direction, start, limitDays || 1, altitude);
+          return r && r.date ? r.date : null;
+        } catch (_) { return null; }
+      }
+
+      // Morning twilight/sunrise (ascending from midnight)
+      const morningAstro = findSunAlt(+1, dayStart, 1, -18);
+      const morningNautical = findSunAlt(+1, dayStart, 1, -12);
+      const morningCivil = findSunAlt(+1, dayStart, 1, -6);
+
+      // Evening twilight/sunset (descending from noon)
+      const eveningCivil = sunsetDate ? findSunAlt(-1, noon, 1, -6) : null;
+      const eveningNautical = sunsetDate ? findSunAlt(-1, noon, 1, -12) : null;
+      const eveningAstro = sunsetDate ? findSunAlt(-1, noon, 1, -18) : null;
+
+      // Golden/blue hour
+      const morningGoldenBegin = morningCivil;
+      const morningGoldenEnd = sunriseDate;
+      const morningBlueBegin = morningNautical;
+      const morningBlueEnd = morningCivil;
+      const eveningGoldenBegin = sunsetDate;
+      const eveningGoldenEnd = eveningCivil;
+      const eveningBlueBegin = eveningCivil;
+      const eveningBlueEnd = eveningNautical;
+
+      // Night
+      const nightStart = eveningAstro;
+      const nightEnd = morningAstro;
+      const isNight = sunAlt != null && sunAlt < 0;
+
+      // Midnight (approximate center of night)
+      let midnight = null;
+      if (nightStart && nightEnd) {
+        midnight = new Date((nightStart.getTime() + nightEnd.getTime()) / 2);
+      }
+
+      // Moon parallactic angle
+      let moonParallacticAngle = null;
+      try {
+        if (moonAlt != null && moonAz != null) {
+          const latRad = lat * Math.PI / 180;
+          const altRad = moonAlt * Math.PI / 180;
+          const azRad = moonAz * Math.PI / 180;
+          const cosAlt = Math.cos(altRad);
+          if (Math.abs(cosAlt) > 1e-6) {
+            const sinq = Math.sin(azRad) * Math.sin(latRad) / cosAlt;
+            const cosq = (Math.sin(latRad) * cosAlt * Math.cos(azRad) - Math.cos(latRad) * Math.sin(altRad)) / cosAlt;
+            moonParallacticAngle = Math.atan2(sinq, cosq) * 180 / Math.PI;
+          }
+        }
+      } catch (_) {}
+
+      // Moon angular size (degrees)
+      let moonAngle = null;
+      if (moonDistKm != null && moonDistKm > 0) {
+        const moonRadiusKm = 1737.4;
+        moonAngle = 2 * Math.asin(Math.min(1, moonRadiusKm / moonDistKm)) * 180 / Math.PI;
+      }
+
+      // Sun distance (km)
+      let sunDistKm = null;
+      try {
+        const sunVec = GeoVector(Body.Sun, timestamp, false);
+        sunDistKm = sunVec.Length() * KM_PER_AU;
+      } catch (_) {}
+
+      const morning = {
+        astronomicalTwilightBegin: morningAstro,
+        astronomicalTwilightEnd: morningAstro,
+        nauticalTwilightBegin: morningNautical,
+        nauticalTwilightEnd: morningNautical,
+        civilTwilightBegin: morningCivil,
+        civilTwilightEnd: morningCivil,
+        blueHourBegin: morningBlueBegin,
+        blueHourEnd: morningBlueEnd,
+        goldenHourBegin: morningGoldenBegin,
+        goldenHourEnd: morningGoldenEnd
+      };
+
+      const evening = {
+        astronomicalTwilightBegin: eveningAstro,
+        astronomicalTwilightEnd: eveningAstro,
+        nauticalTwilightBegin: eveningNautical,
+        nauticalTwilightEnd: eveningNautical,
+        civilTwilightBegin: eveningCivil,
+        civilTwilightEnd: eveningCivil,
+        blueHourBegin: eveningBlueBegin,
+        blueHourEnd: eveningBlueEnd,
+        goldenHourBegin: eveningGoldenBegin,
+        goldenHourEnd: eveningGoldenEnd
+      };
+
+      return {
+        date: dateStr,
+        location: searchSource,
+        lat: lat,
+        lon: lon,
+        sunAltitude: sunAlt,
+        sunAzimuth: sunAz,
+        solarNoon: solarNoon,
+        dayLength: dayLength,
+        sunDistance: sunDistKm,
+        sunStatus: sunAlt != null && sunAlt > 0 ? 'up' : 'down',
+        moonStatus: moonAlt != null && moonAlt > 0 ? 'up' : 'down',
+        moonParallacticAngle: moonParallacticAngle,
+        moonAngle: moonAngle,
+        midnight: midnight,
+        twilight: {
+          astronomical: eveningAstro || null,
+          nautical: eveningNautical || null,
+          civil: morningCivil || null
+        },
+        morning: morning,
+        evening: evening,
+        moon: {
+          altitude: moonAlt,
+          azimuth: moonAz,
+          distance: moonDistKm,
+          phase: moonPhaseDeg,
+          illumination: moonIllumPct
+        },
+        night: {
+          start: nightStart,
+          end: nightEnd,
+          isNight: isNight
+        },
+        conditions: {
+          cloudCoverPct: (typeof weather.cloudCoverPct === 'number') ? weather.cloudCoverPct : null,
+          humidityPct: (typeof weather.humidityPct === 'number') ? weather.humidityPct : null,
+          bortleClass: bortleClass
+        }
+      };
+    } catch (_) {
+      return null;
+    }
   },
 
   /**
@@ -623,31 +751,34 @@ export const AstroEventsService = {
       console.error("NASA API Fetch Failed:", e);
     }
 
-    // IPGeolocation Astronomy API for Solar/Lunar Events + positional data
-    const ipgKey = getIpgKey();
-    let enrichedSky = null;
-    if (ipgKey) {
-      try {
-        const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(searchSource)}&date=${startStr}`;
-        globalThis._Logger?.info(`> [ASTRO] Requesting IPGeolocation for ${searchSource} on ${startStr}`);
-        const ipgRes = fetchSyncUrl(ipgUrl, { muteHttpExceptions: true });
-        if (ipgRes.getResponseCode() === 200) {
-          const ipgData = JSON.parse(ipgRes.getContentText());
-          if (ipgData.solar_eclipse) {
-            apiEvents.push({ name: `Solar Eclipse: ${ipgData.solar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
-          }
-          if (ipgData.lunar_eclipse) {
-            apiEvents.push({ name: `Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
-          }
-
-          const weather = fetchWeatherForLocation(lat, lon);
-          const bortleClass = estimateBortleClass(lat, lon);
-          enrichedSky = this._parseAstronomyPayload(ipgData, searchSource, startStr, lat, lon, weather, bortleClass);
-          try { this._persistEnrichedSkyToStorage(enrichedSky); } catch (_) {}
-        }
-      } catch (e) {
-        console.error("IPGeolocation API Fetch Failed:", e);
+    // Eclipses from astronomy-engine (same as _computeRealUpcomingEvents,
+    // but surfaced here so they appear in the current date's events).
+    try {
+      const solarInfo = SearchGlobalSolarEclipse(safeDate, 1);
+      if (solarInfo && solarInfo.peak && solarInfo.peak.date) {
+        const kind = solarInfo.kind === 'total' ? 'Total'
+          : solarInfo.kind === 'annular' ? 'Annular'
+          : solarInfo.kind === 'partial' ? 'Partial'
+          : 'Solar';
+        apiEvents.push({ name: kind + ' Solar Eclipse', date: solarInfo.peak.date, type: "eclipse" });
       }
+    } catch (_) {}
+    try {
+      const lunarInfo = SearchLunarEclipse(safeDate, 1);
+      if (lunarInfo && lunarInfo.peak && lunarInfo.peak.date) {
+        const kind = lunarInfo.kind === 'total' ? 'Total'
+          : lunarInfo.kind === 'partial' ? 'Partial'
+          : 'Penumbral';
+        apiEvents.push({ name: kind + ' Lunar Eclipse', date: lunarInfo.peak.date, type: "eclipse" });
+      }
+    } catch (_) {}
+
+    // Local sun/moon/twilight computation (replaces ipgeolocation /astronomy).
+    const weather = fetchWeatherForLocation(lat, lon);
+    const bortleClass = estimateBortleClass(lat, lon);
+    enrichedSky = this._computeEnrichedSky(searchSource, lat, lon, startStr, weather, bortleClass);
+    if (enrichedSky) {
+      try { this._persistEnrichedSkyToStorage(enrichedSky); } catch (_) {}
     }
 
     globalThis._Logger?.info(`> [ASTRO] API Operations Complete. Real API events only (mock calendar events disabled).`);

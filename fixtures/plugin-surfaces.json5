@@ -438,31 +438,6 @@
   // ══════════════════════════════════════════════════════════════════════
 
   {
-    id: 'geolocation',
-    tier: 'basic',
-    category: 'Location Services',
-    label: 'IP Geolocation',
-    color: 'cyan',
-    icon: '📍',
-    desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.',
-    isCard: false,
-    location: 'plugin',
-    surfaces: {
-      sidebar: [],
-      widget: [],
-      active: [],
-      designer: [],
-      inspector: [
-        { panelId: 'set-location', file: 'src/panels/SetLocationPanel.mjs' },
-      ],
-      badge: [
-        { id: 'status-badge-location', label: 'Location' },
-      ],
-    },
-    notifications: [],
-  },
-
-  {
     id: 'locations',
     tier: 'pro',
     category: 'Location Services',

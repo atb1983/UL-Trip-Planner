@@ -102,10 +102,9 @@ function walk(dir, ext, out) {
     const directFetches = [
       /api\.openweathermap\.org\/data\/2\.5\/weather\?[^`"]*appid=\$\{/,
       /api\.nasa\.gov\/planetary\/apod\?api_key=\$\{/,
-      /api\.ipgeolocation\.io\/ipgeo\?apiKey=\$\{/,
     ];
     t.assert(!directFetches.some((re) => re.test(prefSrc)),
-      'PreferencesPanel no longer verifies OpenWeather/NASA/IPGeolocation keys with direct browser fetches');
+      'PreferencesPanel no longer verifies OpenWeather/NASA keys with direct browser fetches');
     t.assert(/\/providers\/'\s*\+/.test(prefSrc) || /providers\//.test(prefSrc),
       'PreferencesPanel routes key verification through /api/providers/*');
     // Provider-executing service modules (weather-providers/, AstroEventsService,
@@ -134,7 +133,7 @@ function walk(dir, ext, out) {
     const keyInterp = browserFiles.filter((rel) => {
       if (serverExecuted.some((name) => rel.includes(name))) return false;
       const src = readSource(rel);
-      return /https:\/\/api\.(?:openweathermap\.org|nasa\.gov|ipgeolocation\.io)[^`"]*\$\{/.test(src);
+      return /https:\/\/api\.(?:openweathermap\.org|nasa\.gov)[^`"]*\$\{/.test(src);
     });
     t.assert(keyInterp.length === 0,
       'no browser file interpolates a raw key into a provider URL (violators: ' + (keyInterp.join(', ') || 'none') + ')');
@@ -177,7 +176,7 @@ function walk(dir, ext, out) {
 
   await tester.group('5. Server verify adapters exist and stay status-only', async (t) => {
     const providersSrc = readSource('server/api/providers.routes.mjs');
-    for (const provider of ['openweather', 'nasa', 'ipgeolocation', 'openrouteservice']) {
+    for (const provider of ['openweather', 'nasa', 'openrouteservice']) {
       t.assert(new RegExp(`router.post\\('/${provider}/verify'`).test(providersSrc),
         `server owns /${provider}/verify`);
     }

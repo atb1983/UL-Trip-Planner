@@ -93,7 +93,6 @@ export const APP_URLS = {
     WIKIPEDIA_QUERY: 'https://en.wikipedia.org/w/api.php',
     WIKIPEDIA_PAGE: 'https://en.wikipedia.org/?curid=',
     WIKIVOYAGE: 'https://en.wikivoyage.org/wiki/Special:Search?search=',
-    IP_GEOLOCATION: 'https://api.ipgeolocation.io/ipgeo',
     OPEN_AI: 'https://api.openai.com/v1/chat/completions'
   }
 };
@@ -252,7 +251,6 @@ export const PLUGIN_TIERS = {
   mock: 'pro',
   history: 'basic',
   weather: 'basic',
-  geolocation: 'basic',
   gearManager: 'pro',
   adventureTeam: 'pro',
   nutrition: 'basic',

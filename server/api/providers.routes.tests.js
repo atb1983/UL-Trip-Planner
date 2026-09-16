@@ -143,12 +143,6 @@ function request(port, options, body) {
     assert.ok(calls.some(c => c.url.includes('api.nasa.gov') && c.url.includes('api_key=nasa-demo-key')));
     assert.ok(!JSON.stringify(nasaVerify.body).includes('nasa-demo-key'));
 
-    const ipgVerify = await request(port, { path: '/api/providers/ipgeolocation/verify' }, { key: 'ipg-key-1234567890abcdef' });
-    assert.equal(ipgVerify.status, 200);
-    assert.equal(ipgVerify.body.valid, true);
-    assert.ok(calls.some(c => c.url.includes('api.ipgeolocation.io') && c.url.includes('apiKey=ipg-key-1234567890abcdef')));
-    assert.ok(!JSON.stringify(ipgVerify.body).includes('ipg-key-1234567890abcdef'));
-
     const otmVerify = await request(port, { path: '/api/providers/opentripmap/verify' }, { key: 'otm-key-1234567890' });
     assert.equal(otmVerify.status, 200);
     assert.equal(otmVerify.body.valid, true);
