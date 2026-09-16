@@ -140,10 +140,18 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   var dur = tdRouteDurationText(route);
   var escId = tdEscapeHtml(String(route.id || ''));
   var escName = tdEscapeHtml(name);
+  var hasCalc = !!(route.waypoints && route.waypoints.length);
   return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
     '<div class="td-route-row-top">' +
       '<span class="td-route-row-ico" aria-hidden="true">' + meta.ico + '</span>' +
       '<span class="td-route-row-name">' + escName + '</span>' +
+      '<span class="td-route-status" data-route-status="' + escId + '"' +
+        ' data-calculated="' + (hasCalc ? 'true' : 'false') + '"' +
+        ' data-cached="false">' +
+        (hasCalc ? '<span class="td-route-status-item is-calc" title="Route calculated"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"></path></svg></span>' : '') +
+        '<span class="td-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label">Cached</span></span>' +
+        '<span class="td-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label">Partial</span></span>' +
+      '</span>' +
       '<button type="button" class="td-route-row-edit" data-route-id="' + escId + '" aria-label="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editAria', 'Open route in map')) + '" title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editTitle', 'Edit route on map')) + '">✎</button>' +
     '</div>' +
     '<div class="td-route-row-meta">' +
@@ -511,6 +519,23 @@ globalThis.tdRefreshRouteCacheBadges = function tdRefreshRouteCacheBadges(canvas
       partial: 'designer.routePicker.cachePartial'
     }
   });
+  // Update the inline status dots next to the edit button
+  var statusEls = canvasEl.querySelectorAll('[data-route-status]');
+  for (var j = 0; j < statusEls.length; j++) {
+    var el = statusEls[j];
+    var rid = el.getAttribute('data-route-status');
+    var rt = byId[String(rid)] || null;
+    var cached = !!(rt && rt.mapCachedAt);
+    el.setAttribute('data-cached', cached ? 'true' : 'false');
+    var cacheItem = el.querySelector('.td-route-status-item.is-cache');
+    var partialItem = el.querySelector('.td-route-status-item.is-partial');
+    // Read the existing cache badge text to determine actual state
+    var badgeEl = canvasEl.querySelector('.td-route-row-cache-badge[data-td-cache-route="' + rid + '"]');
+    var isCached = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('cached');
+    var isPartial = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('partial');
+    if (cacheItem) cacheItem.hidden = !isCached;
+    if (partialItem) partialItem.hidden = !isPartial;
+  }
 };
 
 globalThis.tdMarkRouteSelected = function tdMarkRouteSelected(canvasEl) {
@@ -907,6 +932,23 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     if (ascentEl) {
       ascentEl.textContent = ascentTxt;
       ascentEl.hidden = !hasAscent || route.ascent <= 0;
+    }
+    // Status badges — calculated route + cache state
+    var statusEl = chip.querySelector('#td-route-detail-status');
+    if (statusEl) {
+      var hasCalc = !!(route.waypoints && route.waypoints.length);
+      var calcItem = statusEl.querySelector('.td-route-status-item.is-calc');
+      var cacheItem = statusEl.querySelector('.td-route-status-item.is-cache');
+      var partialItem = statusEl.querySelector('.td-route-status-item.is-partial');
+      if (calcItem) calcItem.hidden = !hasCalc;
+      statusEl.hidden = false;
+      // Cache state — read from the existing cache button's label
+      var cacheBtn = chip.querySelector('[data-bind="td-route-cache-label"]');
+      var cacheText = cacheBtn ? cacheBtn.textContent : '';
+      var isCached = cacheText.indexOf('\uD83D\uDCBE') !== -1 || cacheText.toLowerCase().indexOf('cached') !== -1;
+      var isPartial = cacheText.indexOf('\u26A0') !== -1 || cacheText.toLowerCase().indexOf('partial') !== -1;
+      if (cacheItem) cacheItem.hidden = !isCached;
+      if (partialItem) partialItem.hidden = !isPartial;
     }
     // No calculated line yet (user request): a hand-drawn start → end chain
     // has no routed geometry, so its distance / time / elevation are

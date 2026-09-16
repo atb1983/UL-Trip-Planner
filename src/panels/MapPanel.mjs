@@ -2652,6 +2652,7 @@ import {
         var gId = _escM(gPoi.id);
         var gInfo = _pointTypeInfo(gPoi);
         poiH += '<div class="mp-poi is-global" data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
+          + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo ? gInfo.icon : '📍', gPoi.name || _t('panel.map.poiLabel', 'POI'))
           + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
@@ -2668,6 +2669,7 @@ import {
         var pIdx = pItem.idx;
         var ptInfo = _pointTypeInfo(pWp);
         poiH += '<div class="mp-poi" data-wp-idx="' + pIdx + '" data-wp-lat="' + pWp.lat + '" data-wp-lon="' + pWp.lon + '" role="button" tabindex="0" title="' + pWp.lat.toFixed(5) + ', ' + pWp.lon.toFixed(5) + '">'
+          + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-wp-idx="' + pIdx + '"', ptInfo ? ptInfo.icon : '📍', pWp.name || 'Waypoint')
           + '<div class="mp-poi-name" data-wp-idx="' + pIdx + '">' + _escM(pWp.name || 'Waypoint') + '</div>'
           + '<span class="mp-poi-label">' + _escM(ptInfo ? ptInfo.label : 'poi') + '</span>'

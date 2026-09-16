@@ -294,6 +294,10 @@ t.group('9. API key validation');
   var m1 = store.validationMessage(info, '');
   t.assert(m1.tone === 'neutral' && m1.text === 'Awaiting key', 'empty → neutral');
 
+  // Validation message: empty with saved key → key saved
+  var m1b = store.validationMessage(info, '', true);
+  t.assert(m1b.tone === 'ok' && m1b.text === '\u2713 Key saved', 'empty + hasKey → ok / Key saved');
+
   // Validation message: ok
   var m2 = store.validationMessage(info, 'abcdef1234');
   t.assert(m2.tone === 'ok', 'valid → ok tone');

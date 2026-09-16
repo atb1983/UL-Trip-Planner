@@ -1459,6 +1459,13 @@
         // added), so a stale "off" badge must not linger until re-mount.
         renderReverseLookupBadge();
       });
+      // Same recovery for when the window regains focus after the user
+      // toggles a plugin or adds a key in Preferences (the modal/panel
+      // takes focus, so returning here fires window focus without the
+      // input necessarily refocusing first).
+      window.addEventListener('focus', function () {
+        renderReverseLookupBadge();
+      });
     }
 
     if (clearBtn) clearBtn.addEventListener('click', function (e) { e.stopPropagation(); clearAll(); });

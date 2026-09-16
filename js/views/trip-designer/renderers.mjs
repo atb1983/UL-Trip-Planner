@@ -1067,6 +1067,15 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
       + '</div>';
   }).join('');
   list.innerHTML = html;
+  var countEl = card.querySelector('#td-env-risks-count');
+  if (countEl) {
+    if (items.length) {
+      countEl.textContent = items.length;
+      countEl.hidden = false;
+    } else {
+      countEl.hidden = true;
+    }
+  }
 };
 
 // Shared score-draft resolver (user request 2026-09): normalizes the

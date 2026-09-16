@@ -588,6 +588,7 @@
     font-size: 1em;
     vertical-align: middle;
     transform: rotate(var(--wind-deg, 0deg));
+    margin-left: 2px;
   }
 
   /* Weather rows fade in when real data arrives */
@@ -1363,6 +1364,22 @@
   .td-risk-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
     color: var(--td-text-tertiary, #64748b);
+  }
+  .td-risks-count-badge {
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 9px;
+    font-weight: 800;
+    min-width: 16px;
+    height: 16px;
+    line-height: 16px;
+    text-align: center;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: rgba(239, 68, 68, 0.3);
+    color: #f87171;
+  }
+  .td-risk-card:not(.collapsed) .td-risks-count-badge {
+    display: none;
   }
   .td-risk-card.collapsed .td-risk-card-body {
     display: none;
@@ -8332,6 +8349,14 @@
     font-weight: 800;
     font-size: 11px;
   }
+  .td-route-detail-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .td-route-detail-status[hidden] {
+    display: none;
+  }
 
   /* Stops micro-hint under the chain — hidden while a route is applied
      (the route owns the stops then). */
@@ -8603,6 +8628,43 @@
   .td-route-row-edit:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
+  }
+  .td-route-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .td-route-status-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .td-route-status-item.is-calc {
+    color: var(--td-success, #10b981);
+    background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
+  }
+  .td-route-status-item.is-cache {
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+  }
+  .td-route-status-item.is-partial {
+    color: var(--td-warning, #f59e0b);
+    background: color-mix(in srgb, var(--td-warning, #f59e0b) 12%, transparent);
+  }
+  .td-route-status-item[hidden] {
+    display: none;
+  }
+  .td-route-status-label {
+    font-size: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
   }
   .td-route-row-meta {
     display: flex;

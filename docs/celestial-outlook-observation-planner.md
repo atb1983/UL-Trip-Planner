@@ -392,7 +392,7 @@ Tonight dark window: 21:36 – 04:19
 1. Keep the **Near Events** name and widget ID.
 2. Data layer is DONE — catalog, math, and `enrichedSky` are shipped and wired; the remaining work is UX wiring, not new services.
 3. Add the **Now/Tonight toggle** to the widget header (the one core control still missing) — magnitude presets are already there.
-4. Do NOT add a new API key. Re-use `IPGEOLOCATION_KEY` (payload parsing already expanded).
+4. **Do NOT add a new API key.** Re-use `IPGEOLOCATION_KEY` for now, but see `docs/celestial-outlook-remove-ipgeolocation-proposal.md` for the plan to remove the ipgeolocation dependency entirely by computing astronomy data locally with `astronomy-engine`.
 5. Ship the **Sky Map popover** (theskylive / NASA Eyes / Stellarium Web — mockups now consistent across all three surfaces) + the Sun/Moon and Milky Way context rows in the full panel.
 6. Keep the honest one-line caveat (local obstructions / transparency not included) in the full-panel footer.
 7. File planet/DSO provider follow-ups as a separate proposal if live-catalog updates are desired later.

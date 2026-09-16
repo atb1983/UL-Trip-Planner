@@ -370,6 +370,43 @@
 }
 .sr-cache-badge.cached { color: var(--success, #10b981); }
 .sr-cache-badge.partial { color: var(--warning, #f59e0b); filter: saturate(0.7); }
+.sr-route-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.sr-route-status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sr-route-status-item.is-calc {
+  color: var(--success, #10b981);
+  background: rgba(16, 185, 129, 0.12);
+}
+.sr-route-status-item.is-cache {
+  color: var(--accent, #06b6d4);
+  background: rgba(6, 182, 212, 0.12);
+}
+.sr-route-status-item.is-partial {
+  color: var(--warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.12);
+}
+.sr-route-status-item[hidden] {
+  display: none;
+}
+.sr-route-status-label {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
 
 /* Left-accent colors per activity */
 .sr-course-item.hiking { border-left-color: rgba(16,185,129,0.25); }
@@ -820,57 +857,6 @@
    so only the label hit and the card read as broken. One padded, full-bleed
    header row means the whole strip toggles, and it also gives the control a
    44px touch target instead of ~11px of text. */
-.sr-elev-wrap {
-  margin-top: 2px; padding: 0; overflow: hidden;
-  border-radius: var(--radius-sm, 8px);
-  background: rgba(0,0,0,0.35);
-  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  transition: border-color 0.18s ease;
-}
-.sr-elev-wrap:hover { border-color: rgba(255,255,255,0.14); }
-.sr-elev-wrap-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; min-height: 44px; margin: 0; padding: 10px 14px;
-  box-sizing: border-box;
-  background: none; border: none; font-family: inherit;
-  font-size: 9px; color: var(--text-tertiary, #64748b);
-  font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
-  cursor: pointer;
-  text-align: left;
-  /* Rounds with the card so the hover/active tint fills the strip. */
-  border-radius: calc(var(--radius-sm, 8px) - 1px);
-}
-.sr-elev-wrap-header:hover {
-  color: var(--text-secondary, #94a3b8);
-  background: rgba(255,255,255,0.03);
-}
-.sr-elev-wrap-header:active { background: rgba(255,255,255,0.06); }
-.sr-elev-wrap-header:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
-  border-radius: 6px;
-}
-/* Label · readout · chevron: the chevron ends the row (canonical disclosure),
-   so nothing sits between the readout and the affordance that opens it. */
-.sr-elev-title { display: inline-flex; align-items: center; gap: 6px; }
-.sr-elev-chev {
-  display: inline-block; flex: 0 0 auto;
-  font-size: 8px; line-height: 1;
-  transition: transform 0.2s ease; color: var(--text-secondary, #94a3b8);
-}
-.sr-elev-wrap:not(.collapsed) .sr-elev-chev { transform: rotate(90deg); }
-.sr-elev-minmax { display: inline-flex; gap: 14px; margin-left: auto; min-width: 0; }
-.sr-elev-wrap-header .gain { color: var(--success, #10b981); }
-/* Hidden by default; opens on header click. No display:none swap animation
-   so the collapse is instant and the detail panel never jumps. */
-.sr-elev-wrap.collapsed .sr-elev-chart { display: none; }
-/* Inset by margin (not padding) so the chart keeps its exact 90px box for the
-   SVG's height:100%; the header's own bottom padding supplies the gap. */
-.sr-elev-chart {
-  height: 90px; position: relative; margin: 0 16px 16px;
-}
-.sr-elev-chart svg { animation: srChartIn 0.5s ease-out; }
-@keyframes srChartIn { from { opacity: 0; transform: scaleY(0.85); } to { opacity: 1; transform: scaleY(1); } }
-
 /* ── Empty state ───────────────────────────────────────────────────── */
 .sr-empty {
   flex: 1; display: flex; align-items: center; justify-content: center;
@@ -1344,10 +1330,6 @@
 .sr-stat:hover{background:linear-gradient(160deg,rgba(255,255,255,0.12),rgba(255,255,255,0.05));border-color:rgba(6,182,212,0.35);box-shadow:0 8px 22px rgba(6,182,212,0.14),inset 0 1px 0 rgba(255,255,255,0.10)}
 .sr-detail-group{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
 
-/* Elevation chart — lighter card instead of black well */
-.sr-elev-wrap{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
-.sr-elev-wrap:hover{border-color:rgba(6,182,212,0.35)}
-
 /* Buttons — canonical .ul-cta globals already lifted; no sr-btn overrides. */
 
 /* Draw mode — lighter floating toolbar */
@@ -1357,7 +1339,6 @@
 @media (prefers-reduced-motion: reduce){
   .sr-course-item,.sr-stat{transform:none!important;box-shadow:none!important}
   .sr-course-item::before{opacity:0!important}
-  .sr-elev-chart svg{animation:none!important}
   /* New effects killed via later-in-cascade same-specificity rules
      (no important-declarations — audit-important stays at baseline). */
   .sr-filter-popover.open,.sr-actions-overflow-menu.open{animation:none}

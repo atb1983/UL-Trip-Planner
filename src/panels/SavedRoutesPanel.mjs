@@ -4,8 +4,7 @@
  * Layout:
  *   Header:  Title + subtitle (route count) + New Route button
  *   Body:    Sidebar (search → sort pills → course list → + Create button)
- *            + Main area (map preview SVG + detail panel with stats, info, actions,
- *              elevation chart)
+ *            + Main area (map preview SVG + detail panel with stats, info, actions)
  *   States:  Loaded (list + detail), Empty (no routes), No-results (search filter)
  *
  * Architecture: Panel mounts inside the right-inspector slot · grip-bar sidebar toggle.
@@ -433,6 +432,22 @@
         partial: 'panel.savedRoutes.cachePartial'
       }
     });
+    // Update the inline status dots next to the overflow button
+    var statusEls = slotEl.querySelectorAll('[data-route-status]');
+    for (var j = 0; j < statusEls.length; j++) {
+      var el = statusEls[j];
+      var rid = el.getAttribute('data-route-status');
+      var rt = byId[String(rid)] || null;
+      var cached = !!(rt && rt.mapCachedAt);
+      el.setAttribute('data-cached', cached ? 'true' : 'false');
+      var badgeEl = slotEl.querySelector('.sr-cache-badge[data-cache-route="' + rid + '"]');
+      var isCached = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('cached');
+      var isPartial = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('partial');
+      var cacheItem = el.querySelector('.sr-route-status-item.is-cache');
+      var partialItem = el.querySelector('.sr-route-status-item.is-partial');
+      if (cacheItem) cacheItem.hidden = !isCached;
+      if (partialItem) partialItem.hidden = !isPartial;
+    }
   }
 
   // The detail view's Download-map CTA — the SHARED offline-map flow
@@ -828,10 +843,19 @@
     var cls = 'sr-course-item ' + act;
     if (isSelected) cls += ' selected';
 
+    var hasCalc = _routeHasMapData(route);
+
     return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '">' +
       '<div class="sr-course-header">' +
       '<span class="sr-course-icon" aria-hidden="true">' + ico + '</span>' +
       '<div class="sr-course-name">' + _esc(route.name) + '</div>' +
+      '<span class="sr-route-status" data-route-status="' + _esc(route.id) + '"' +
+        ' data-calculated="' + (hasCalc ? 'true' : 'false') + '"' +
+        ' data-cached="false">' +
+        (hasCalc ? '<span class="sr-route-status-item is-calc" title="Route calculated"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"></path></svg></span>' : '') +
+        '<span class="sr-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="sr-route-status-label">Cached</span></span>' +
+        '<span class="sr-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="sr-route-status-label">Partial</span></span>' +
+      '</span>' +
       _buildIntensity(diff) +
       '<button type="button" class="sr-overflow-trigger" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
@@ -922,126 +946,6 @@
    *  Emptied markup collapses in CSS (`:empty`). */
   function _routeDetailsHostHtml() {
     return '<div class="sr-map-details" id="sr-map-details"></div>';
-  }
-
-  // ── Elevation chart SVG ──
-  function _buildElevationChart(route) {
-    var wps = route && route.waypoints ? route.waypoints : [];
-    if (wps.length < 2) return '';
-
-    // Real elevation from ONE shared source (F9): ElevationProfile.extractPoints
-    // is the same reader the route-row sparkline uses — it prefers the ORS
-    // geometry's per-vertex z-values and falls back to per-waypoint `.elev`
-    // (GPX <ele> / KML altitude). The chart renders only when real data exists
-    // — never a fabricated flat profile.
-    var pts = [];
-    if (typeof window !== 'undefined' && window.ElevationProfile
-        && typeof window.ElevationProfile.extractPoints === 'function') {
-      try { pts = window.ElevationProfile.extractPoints(route) || []; } catch (_) { pts = []; }
-    }
-    if (pts.length < 2) return '';
-    // True when the profile comes from dense ORS geometry rather than the
-    // waypoint list itself (drives how many dots are sensible to draw).
-    var fromGeometry = pts.length !== wps.length;
-
-    var VB = { W: 400, H: 90, padX: 24, padY: 14 };
-    var chartW = VB.W - VB.padX * 2;
-    var chartH = VB.H - VB.padY * 2;
-    var minE = Infinity, maxE = -Infinity;
-
-    for (var i = 0; i < pts.length; i++) {
-      var e = pts[i].elev;
-      if (e < minE) minE = e;
-      if (e > maxE) maxE = e;
-    }
-    var eRange = maxE - minE || 100;
-    minE = Math.max(0, minE - 20);
-    maxE = maxE + 20;
-    eRange = maxE - minE || 100;
-
-    var pathD = '';
-    var areaD = '';
-    for (var j = 0; j < pts.length; j++) {
-      var x = VB.padX + (j / Math.max(1, pts.length - 1)) * chartW;
-      var elev = pts[j].elev;
-      var y = VB.padY + (1 - (elev - minE) / eRange) * chartH;
-      if (j === 0) {
-        pathD = 'M ' + x.toFixed(1) + ' ' + y.toFixed(1);
-      } else {
-        pathD += ' L ' + x.toFixed(1) + ' ' + y.toFixed(1);
-      }
-    }
-    var lastY = pathD.match(/[\d.]+$/);
-    lastY = lastY ? parseFloat(lastY[0]) : VB.padY + chartH;
-    areaD = pathD + ' L ' + (VB.W - VB.padX) + ' ' + (VB.padY + chartH) + ' L ' + VB.padX + ' ' + (VB.padY + chartH) + ' Z';
-
-    // Gradient IDs must be unique; suffix with route id
-    var uid = (route.id || '0').replace(/[^a-z0-9]/gi, '');
-    var lineId = 'srElevLine' + uid;
-    var areaId = 'srElevArea' + uid;
-
-    // Collapsed by default (user request): the chart hides behind the header
-    // toggle — the min/max/gain readout stays visible so the card still earns
-    // its space when closed. Toggle wiring in _bindEvents (header is a real
-    // <button>, so keyboard works natively).
-    //
-    // Chevron on the RIGHT (user request): label · readout · chevron is the
-    // canonical collapse row, matching .sr-detail-toggle and every other
-    // disclosure in the app. The header is the ONLY padded row in the card (the
-    // wrapper itself has no padding) so the whole header strip — not just the
-    // text — is the hit area; see the CSS note on .sr-elev-wrap-header.
-    var chartId = 'sr-elev-chart-' + (uid || 'x');
-    var svg = '<div class="sr-elev-wrap collapsed">' +
-      '<button type="button" class="sr-elev-wrap-header" aria-expanded="false" aria-controls="' + chartId + '" aria-label="' + _t('panel.savedRoutes.elevationToggle', 'Toggle elevation profile') + '">' +
-      '<span class="sr-elev-title">📈 ' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</span>' +
-      '<span class="sr-elev-minmax">' +
-      '<span>Min ' + Math.round(minE).toLocaleString() + 'm</span>' +
-      '<span>Max ' + Math.round(maxE).toLocaleString() + 'm</span>' +
-      '<span class="gain">+' + Math.round(route.ascent || 0) + 'm gain</span>' +
-      '</span>' +
-      '<span class="sr-elev-chev" aria-hidden="true">▸</span>' +
-      '</button>' +
-      '<div class="sr-elev-chart" id="' + chartId + '">' +
-      '<svg viewBox="0 0 ' + VB.W + ' ' + VB.H + '" style="width:100%;height:100%;overflow:visible;" aria-label="' + _esc(_t('panel.savedRoutes.elevation', 'Elevation Profile')) + '">' +
-      '<defs><linearGradient id="' + lineId + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>' +
-      '<linearGradient id="' + areaId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.02"/></linearGradient></defs>' +
-      '<line x1="' + VB.padX + '" y1="' + VB.padY + '" x2="' + (VB.W - VB.padX) + '" y2="' + VB.padY + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
-      '<line x1="' + VB.padX + '" y1="' + (VB.padY + chartH / 2) + '" x2="' + (VB.W - VB.padX) + '" y2="' + (VB.padY + chartH / 2) + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
-      '<line x1="' + VB.padX + '" y1="' + (VB.padY + chartH) + '" x2="' + (VB.W - VB.padX) + '" y2="' + (VB.padY + chartH) + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
-      '<path d="' + areaD + '" fill="url(#' + areaId + ')"/>' +
-      '<path d="' + pathD + '" fill="none" stroke="url(#' + lineId + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
-
-    // Waypoint dots — one per waypoint when the profile IS the waypoint list;
-    // for dense ORS geometry only the start/end markers (hundreds of dots would
-    // be noise).
-    var dotIdx = [];
-    if (fromGeometry) {
-      dotIdx = [0, pts.length - 1];
-    } else {
-      for (var d0 = 0; d0 < pts.length; d0++) dotIdx.push(d0);
-    }
-    for (var di = 0; di < dotIdx.length; di++) {
-      var d = dotIdx[di];
-      var dx = VB.padX + (d / Math.max(1, pts.length - 1)) * chartW;
-      var delev = pts[d].elev;
-      var dy = VB.padY + (1 - (delev - minE) / eRange) * chartH;
-      var isStart = (d === 0);
-      var isEnd = (d === pts.length - 1);
-      var isEndpoint = (isStart || isEnd);
-      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (isStart ? 'var(--success, #10b981)' : (isEnd ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
-      if (isEndpoint) {
-        var dLabel = isStart ? '1' : String(wps.length);
-        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (isStart ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Sora,sans-serif">' + dLabel + '</text>';
-      }
-    }
-
-    // Axis labels
-    var totalDist = route.distance || 0;
-    svg += '<text x="' + VB.padX + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Sora,sans-serif">0</text>' +
-      '<text x="' + (VB.W - VB.padX) + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Sora,sans-serif" text-anchor="end">' + totalDist.toFixed(1) + ' km</text>';
-
-    svg += '</svg></div></div>';
-    return svg;
   }
 
   // ── Detail panel ──
@@ -1137,8 +1041,6 @@
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.difficulty', 'Difficulty') + '</span>' + _buildIntensity(diff) + '</div>' +
-      '</div>' +
-      _buildElevationChart(route) +
       '</div>' +
       '</div>';
   }
@@ -1646,18 +1548,6 @@
         _filterMaxDist = 0;
         _rerender();
       });
-    }
-
-    // ── Elevation Profile toggle — collapsed by default ──
-    var elevHeaders = slotEl.querySelectorAll('.sr-elev-wrap-header');
-    for (var eh = 0; eh < elevHeaders.length; eh++) {
-      (function (hdr) {
-        hdr.addEventListener('click', function () {
-          var wrap = hdr.parentNode;
-          var open = wrap.classList.toggle('collapsed') === false;
-          hdr.setAttribute('aria-expanded', String(open));
-        });
-      })(elevHeaders[eh]);
     }
 
     // ── Sort pills ──
