@@ -4,6 +4,9 @@ import { MongoStore } from 'connect-mongo';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
+// The root-level ESM entry points are served from source by the Vite branch and
+// from the built mirror here, so both read ONE mode predicate (see the mount).
+import { isViteDevMode } from './vite.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -122,6 +125,43 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
   app.use('/assets', express.static(path.join(__dirname, '..', '..', 'src', 'assets')));
   app.use('/assets', express.static(path.join(__dirname, '..', '..', 'assets')));
   app.use('/js', express.static(path.join(__dirname, '..', '..', 'public/js')));
+
+  // Root-level ESM entry points the app shell asks for BY PATH.
+  //
+  // The shell's include emits `<script type="module" src="src/utils/Config.mjs">`
+  // verbatim (src/utils/GlobalCore.html), so the browser resolves
+  // `/src/utils/Config.mjs` against the document — and Config.mjs's only static
+  // import (`./Theme.mjs`) resolves to `/src/utils/Theme.mjs`. In development
+  // server/bootstrap/vite.mjs serves them from LIVE source. In every other mode
+  // NOTHING answered them: the request fell through to Express's HTML 404, and a
+  // module script whose response is `text/html` is refused outright (every
+  // response carries `X-Content-Type-Options: nosniff`) — Firefox reports
+  // NS_ERROR_CORRUPTED_CONTENT, Chrome "Expected a JavaScript module script",
+  // and the page silently lost window.MAP_CONFIG / window.APP_CONSTANTS and the
+  // whole theme (src/utils/GlobalCore.html's own comment already promises these
+  // URLs "resolve cleanly in both modes").
+  //
+  // The build mirrors them into public/src/** (vite.config.mjs's
+  // staticFilesPlugin, byte-identical copies); this mounts that mirror. Three
+  // deliberate bounds. It is scoped to `public/src/utils` — the exact directory
+  // the shell loads — so AGENTS.md §4.6 is respected twice over: nothing outside
+  // build output is reachable, and `presenters/PluginsPresenter.js` (the fourth
+  // mirror) is NOT exposed here, because that URL is an AUTHENTICATED route
+  // registered later in server.js and this mount would otherwise win the match
+  // and serve it anonymously. It is SKIPPED in dev, where the Vite branch owns
+  // these URLs from source. And it pins the JavaScript content type (below).
+  if (!isViteDevMode(env)) {
+    app.use('/src/utils', express.static(path.join(__dirname, '..', '..', 'public', 'src', 'utils'), {
+      setHeaders(res, filePath) {
+        // The failure mode here is silent and total, so the one thing that
+        // matters is pinned rather than left to the mime database: an .mjs
+        // served as anything but JavaScript is a blocked module under nosniff.
+        if (/\.m?js$/.test(filePath)) {
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        }
+      },
+    }));
+  }
 
   // PR-TF.27: vendored third-party client builds (e.g. the Open-Meteo
   // weather-map-layer UMD at public/vendor/om-weather-map-layer.js,

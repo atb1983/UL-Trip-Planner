@@ -379,6 +379,15 @@
 }
 
 /* ── Route Map ───────────────────────────────────────────────────── */
+/* Slim variant: while the inspector's MAP panel is the active one, the card
+   keeps its header (name + distance + "Full map →") and drops the mini map
+   graphic — the only part that duplicated the live map beside it (user
+   request). The card stays a usable summary instead of a second, static
+   rendering of the same route; the class is toggled by ActiveTripView
+   (atSetRouteCardSlim) from the shell's panel router. */
+.br-card--route.br-card--route-slim .br-route-mini {
+  display: none;
+}
 .br-route-mini {
   display: flex;
   flex-direction: column;

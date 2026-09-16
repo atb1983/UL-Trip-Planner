@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trip Conditions — V2 Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Sora:wght@700;800;850&display=swap" rel="stylesheet">
+<style>
+  /* ═══════════════════════════════════════════════════════════════════
+     V2 TRIP CONDITIONS MOCKUP  (design reference for .td-canvas-env-card)
+     One fact, one owner — see the notes card at the bottom for the
+     duplicate pairs this pass collapsed.
+     ═══════════════════════════════════════════════════════════════════ */
+
+  /* ── 1. Reset + tokens ─────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --td-accent: #06b6d4;
+    --td-success: #10b981;
+    --td-warning: #f59e0b;
+    --td-critical: #ef4444;
+    --td-text-primary: #f8fafc;
+    --td-text-secondary: #94a3b8;
+    --td-text-tertiary: #7d8ca6;
+
+    --td-surface-1: rgba(255,255,255,0.03);
+    --td-surface-2: rgba(255,255,255,0.06);
+    --td-hairline: rgba(255,255,255,0.08);
+    --td-hairline-soft: rgba(255,255,255,0.05);
+
+    --td-r-sm: 7px;
+    --td-r-md: 10px;
+    --td-r-lg: 16px;
+
+    /* Type scale — four sizes, no in-between magic numbers.
+       7px labels on a 420px card were below the legibility floor. */
+    --td-fs-micro: 8px;   /* uppercase section labels, tags */
+    --td-fs-meta: 9px;    /* verbs, chips, secondary facts */
+    --td-fs-body: 10px;   /* rows, descriptions */
+    --td-fs-lead: 12px;   /* headline numerals */
+    --td-font-num: 'Sora', system-ui, sans-serif;
+
+    --td-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background:
+      radial-gradient(900px 520px at 50% -10%, rgba(6,182,212,0.10) 0%, transparent 70%),
+      #080e1c;
+    color: var(--td-text-primary);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mockup-frame {
+    width: 420px;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 28px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .ul-ico { width: 1em; height: 1em; display: block; flex-shrink: 0; }
+  :where(button):focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
+
+  /* ── 2. Mockup chrome (not part of the card) ───────────────────── */
+  .mockup-head { display: flex; flex-direction: column; gap: 10px; }
+  .mockup-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary);
+    text-align: center;
+  }
+  .mockup-states {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--td-hairline);
+  }
+  .mockup-states .ms-btn {
+    flex: 1 1 0;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--td-text-secondary);
+    font: inherit;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 7px 6px;
+    min-height: 28px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  .mockup-states .ms-btn:hover { color: var(--td-text-primary); }
+  .mockup-states .ms-btn[aria-pressed="true"] {
+    color: var(--td-accent);
+    background: color-mix(in srgb, var(--td-accent) 16%, transparent);
+  }
+
+  /* ── 3. Card shell ─────────────────────────────────────────────── */
+  .td-canvas-env-card {
+    position: relative;
+    max-width: 420px;
+    background: linear-gradient(165deg, rgba(15,23,42,0.85) 0%, rgba(8,14,28,0.92) 100%);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: var(--td-r-lg);
+    padding: 14px;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.08);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  .td-canvas-env-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--td-accent) 55%, transparent) 50%, transparent 96%);
+    opacity: 0.75;
+    pointer-events: none;
+  }
+
+  /* ── 4. Header ─────────────────────────────────────────────────── */
+  .td-env-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--td-hairline-soft);
+  }
+  /* The whole title is the toggle — a real <button>, so the forecast
+     control beside it is a sibling and not a button-inside-a-button. */
+  .td-env-head-toggle {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 4px 6px 4px 2px;
+    margin: -4px 0;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    border-radius: var(--td-r-md);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .td-env-head-toggle:hover { background: rgba(255,255,255,0.04); }
+  .td-env-head-ico { font-size: 15px; color: var(--td-accent); display: inline-flex; }
+  .td-env-head-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: var(--td-font-num);
+    font-weight: 850;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  /* Collapsed: the header carries the one-line answer instead of the
+     full card. Hidden while expanded so nothing is said twice. */
+  .td-env-head-summary {
+    display: none;
+    max-width: 58%;
+    font-size: var(--td-fs-meta);
+    font-weight: 700;
+    color: var(--td-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .td-env-head-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .td-env-stale-badge {
+    font-size: var(--td-fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    padding: 3px 7px;
+    border-radius: 99px;
+    background: rgba(245,158,11,0.15);
+    border: 1px solid rgba(245,158,11,0.35);
+    color: #fbbf24;
+    white-space: nowrap;
+  }
+  .ic-muted {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+    border-radius: 9px;
+    border: 1px solid var(--td-hairline);
+    background: var(--td-surface-1);
+    color: var(--td-text-secondary);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .ic-muted:hover {
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.28);
+    color: var(--td-text-primary);
+  }
+  .td-sec-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+    border-radius: 50%;
+    color: var(--td-accent);
+    background: color-mix(in srgb, var(--td-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent) 30%, transparent);
+    flex-shrink: 0;
+    transition: transform 0.2s var(--td-ease), background 0.15s ease, color 0.15s ease;
+  }
+  .td-env-head-toggle:hover .td-sec-chevron,
+  .td-env-flat-head:hover .td-sec-chevron { background: color-mix(in srgb, var(--td-accent) 26%, transparent); }
+
+  /* ── 5. Content rhythm ─────────────────────────────────────────── */
+  .td-env-content { padding-top: 11px; }
+  .td-env-live,
+  .td-env-empty-block { display: flex; flex-direction: column; gap: 9px; }
+  .td-env-divider { height: 1px; background: var(--td-hairline-soft); }
+
+  /* ── 6. Trip window (the only place the trip dates appear) ──────── */
+  .td-env-window {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border-radius: var(--td-r-md);
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--td-hairline-soft);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .td-env-window::-webkit-scrollbar { display: none; }
+  .td-env-range-seg { display: inline-flex; align-items: baseline; gap: 4px; flex-shrink: 0; }
+  .td-env-range-ico { font-size: 10px; align-self: center; }
+  .td-env-range-day { font-size: var(--td-fs-meta); font-weight: 800; white-space: nowrap; }
+  .td-env-range-time {
+    font-size: var(--td-fs-meta);
+    font-weight: 700;
+    color: var(--td-text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .td-env-range-arrow { color: var(--td-text-tertiary); font-size: 10px; flex-shrink: 0; }
+
+  /* ── 7. Day selector (weekdays only — the window owns the dates) ── */
+  .td-env-day-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .td-env-day-strip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 0;
+  }
+  .td-env-day-strip::-webkit-scrollbar { display: none; }
+  .td-env-day-chip {
+    flex: 0 0 auto;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    min-height: 28px;
+    padding: 4px 9px;
+    margin: 0;
+    font: inherit;
+    font-size: var(--td-fs-meta);
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: var(--td-text-secondary);
+    background: var(--td-surface-1);
+    border: 1px solid var(--td-hairline-soft);
+    border-radius: var(--td-r-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .td-env-day-chip:hover { color: var(--td-text-primary); background: var(--td-surface-2); }
+  .td-env-day-chip[aria-pressed="true"] {
+    color: var(--td-accent);
+    background: color-mix(in srgb, var(--td-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent) 42%, transparent);
+  }
+
+  /* ── 8. Freshness row (provenance only — temps have their own home) ─ */
+  .td-env-status-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 9px;
+    border-radius: var(--td-r-md);
+    background: rgba(16,185,129,0.08);
+    border: 1px solid rgba(16,185,129,0.18);
+    color: #34d399;
+  }
+  .td-env-status-row.is-stale {
+    background: rgba(245,158,11,0.08);
+    border-color: rgba(245,158,11,0.2);
+    color: #fbbf24;
+  }
+  .td-env-fresh-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 7px currentColor;
+    flex-shrink: 0;
+  }
+  .td-env-fresh-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--td-fs-body);
+    font-weight: 750;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .td-env-refresh {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    appearance: none;
+    font-size: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.05);
+    color: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.3s var(--td-ease);
+  }
+  .td-env-refresh:hover {
+    background: rgba(255,255,255,0.14);
+    border-color: rgba(255,255,255,0.3);
+    color: var(--td-text-primary);
+    transform: rotate(180deg);
+  }
+  .td-env-stale-hint {
+    font-size: var(--td-fs-meta);
+    font-weight: 650;
+    color: #fbbf24;
+    padding: 0 2px;
+  }
+
+  /* ── 9. Location chips ─────────────────────────────────────────── */
+  /* Wraps instead of scrolling: three chips fit, and a clipped chip at the
+     right edge reads as a rendering bug rather than as "scroll me". */
+  .td-env-loc-chips {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    padding: 1px 0;
+  }
+  .td-env-loc-chips::-webkit-scrollbar { display: none; }
+  .td-env-loc-lbl {
+    flex: 0 0 auto;
+    font-size: var(--td-fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary);
+    padding-right: 1px;
+  }
+  .td-env-loc-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    margin: 0;
+    min-height: 26px;
+    padding: 4px 10px;
+    font: inherit;
+    appearance: none;
+    font-size: var(--td-fs-meta);
+    font-weight: 700;
+    color: var(--td-text-secondary);
+    background: var(--td-surface-1);
+    border: 1px solid var(--td-hairline);
+    border-radius: 999px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .td-env-loc-chip:hover { background: var(--td-surface-2); border-color: rgba(255,255,255,0.2); color: var(--td-text-primary); }
+  .td-env-loc-chip[aria-pressed="true"] {
+    color: var(--td-accent);
+    background: color-mix(in srgb, var(--td-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent) 45%, transparent);
+  }
+
+  /* ── 10. Weather: one banner + three tiles ─────────────────────── */
+  .td-env-weather { display: flex; flex-direction: column; gap: 6px; }
+  .td-env-wx-banner {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: var(--td-r-md);
+    background: linear-gradient(135deg, rgba(6,182,212,0.10) 0%, rgba(255,255,255,0.02) 100%);
+    border: 1px solid rgba(6,182,212,0.22);
+  }
+  .td-env-wx-cond { font-size: 20px; color: #fbbf24; display: inline-flex; }
+  .td-env-wx-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .td-env-wx-temp {
+    font-family: var(--td-font-num);
+    font-size: var(--td-fs-lead);
+    font-weight: 850;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.2px;
+  }
+  .td-env-wx-feel { font-size: var(--td-fs-meta); font-weight: 650; color: var(--td-text-secondary); }
+  .td-env-wx-cond-txt {
+    flex: 0 0 auto;
+    font-size: var(--td-fs-meta);
+    font-weight: 800;
+    color: var(--td-accent);
+    text-align: right;
+  }
+  .td-env-wx-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .td-env-wx-tile {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+    border-radius: var(--td-r-sm);
+    background: rgba(255,255,255,0.025);
+    border: 1px solid var(--td-hairline-soft);
+    min-width: 0;
+  }
+  .td-env-wx-tile-ico { font-size: 12px; color: var(--td-text-tertiary); display: inline-flex; }
+  .td-env-wx-tile-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+  .td-env-wx-tile-lbl {
+    font-size: var(--td-fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary);
+  }
+  .td-env-wx-tile-val {
+    font-family: var(--td-font-num);
+    font-size: var(--td-fs-body);
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  .td-env-wx-tile-val.grad-wind { color: #6ee7b7; }
+  .td-env-wx-tile-val.grad-rain { color: #60a5fa; }
+  .td-env-wx-tile-val.grad-hum { color: #38bdf8; }
+  .td-env-wind-grad[data-wind-deg]::after {
+    content: ' \2191';
+    display: inline-block;
+    font-size: 1em;
+    vertical-align: middle;
+    transform: rotate(var(--wind-deg, 0deg));
+    margin-left: 2px;
+  }
+
+  /* ── 11. Whole-trip envelope (captioned, so it can't read as a
+     repeat of the day's range) ──────────────────────────────────── */
+  .td-env-envelope { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .td-env-envelope-lbl {
+    font-size: var(--td-fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary);
+  }
+  .td-env-envelope-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--td-fs-meta);
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: var(--td-r-sm);
+    background: var(--td-surface-1);
+    border: 1px solid var(--td-hairline);
+    color: var(--td-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── 12. Recommended times (delta makes them a proposal, not a
+     second copy of the window) ──────────────────────────────────── */
+  .td-env-actions { display: flex; align-items: stretch; gap: 6px; }
+  .td-env-pill {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    width: auto;
+    margin: 0;
+    padding: 8px 9px;
+    appearance: none;
+    font: inherit;
+    text-align: left;
+    border-radius: var(--td-r-sm);
+    border: 1px solid var(--td-hairline);
+    background: var(--td-surface-1);
+    color: var(--td-text-secondary);
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+  .td-env-pill:hover { background: var(--td-surface-2); color: var(--td-text-primary); }
+  .td-env-pill-depart { border-color: rgba(6,182,212,0.3); }
+  .td-env-pill-depart:hover { border-color: rgba(6,182,212,0.6); background: color-mix(in srgb, var(--td-accent) 10%, transparent); }
+  .td-env-pill-arrive { border-color: rgba(16,185,129,0.3); }
+  .td-env-pill-arrive:hover { border-color: rgba(16,185,129,0.6); background: color-mix(in srgb, var(--td-success) 10%, transparent); }
+  .td-env-pill-ico { font-size: 15px; flex-shrink: 0; }
+  .td-env-pill-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .td-env-pill-label {
+    font-size: var(--td-fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+  .td-env-pill-val {
+    font-family: var(--td-font-num);
+    font-size: var(--td-fs-lead);
+    font-weight: 850;
+    color: var(--td-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .td-env-pill-meta {
+    font-size: var(--td-fs-micro);
+    font-weight: 700;
+    color: var(--td-text-tertiary);
+    white-space: nowrap;
+  }
+  .td-env-pill-depart .td-env-pill-meta { color: rgba(6,182,212,0.9); }
+  .td-env-pill-arrive .td-env-pill-meta { color: rgba(16,185,129,0.9); }
+
+  /* ── 13. Nowcast ───────────────────────────────────────────────── */
+  .td-nowcast {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--td-r-sm);
+    background: linear-gradient(135deg, rgba(14,165,233,0.10) 0%, rgba(59,130,246,0.06) 100%);
+    border: 1px solid rgba(14,165,233,0.28);
+  }
+  .td-nowcast-ico { font-size: 15px; line-height: 1.1; flex-shrink: 0; }
+  .td-nowcast-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .td-nowcast-msg { font-size: var(--td-fs-body); font-weight: 750; }
+  .td-nowcast-detail { font-size: var(--td-fs-meta); font-weight: 600; color: var(--td-text-secondary); line-height: 1.35; }
+
+  /* ── 14. Flat collapsible sections (no nested card chrome) ─────── */
+  .td-env-flat-section { display: flex; flex-direction: column; border-top: 1px solid var(--td-hairline-soft); padding-top: 4px; }
+  .td-env-flat-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 34px;
+    padding: 4px 2px;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    border-radius: var(--td-r-sm);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .td-env-flat-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--td-fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .td-env-flat-title .ul-ico { font-size: 13px; color: var(--td-text-tertiary); }
+  .td-env-flat-body { padding-top: 7px; }
+  .td-env-flat-section.collapsed .td-sec-chevron { transform: rotate(-90deg); color: var(--td-text-tertiary); background: rgba(255,255,255,0.05); border-color: var(--td-hairline); }
+
+  /* A section's headline number lives in ONE place: expanded it is on the
+     body (the dial), collapsed it is the header badge. */
+  .td-score-val-badge {
+    flex-shrink: 0;
+    font-family: var(--td-font-num);
+    font-size: var(--td-fs-meta);
+    font-weight: 850;
+    padding: 2px 8px;
+    border-radius: 99px;
+    color: var(--td-accent);
+    background: color-mix(in srgb, var(--td-accent) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent) 35%, transparent);
+  }
+  .td-env-flat-section:not(.collapsed) .td-score-val-badge { display: none; }
+  .td-risks-count-badge {
+    font-family: var(--td-font-num);
+    font-size: var(--td-fs-micro);
+    font-weight: 850;
+    min-width: 17px;
+    height: 17px;
+    line-height: 15px;
+    text-align: center;
+    padding: 0 4px;
+    border-radius: 99px;
+    color: #f87171;
+    background: rgba(239,68,68,0.22);
+    border: 1px solid rgba(239,68,68,0.4);
+  }
+  .td-env-flat-section:not(.collapsed) .td-risks-count-badge { display: none; }
+  .td-env-flat-head .td-sec-chevron { margin-left: 0; }
+
+  /* ── 15. Risk chips ───────────────────────────────────────────── */
+  .br-risks-list { display: flex; flex-direction: column; gap: 5px; }
+  .td-risk-chip {
+    --rk-c: #fbbf24;
+    --rk-bg: rgba(245,158,11,0.12);
+    --rk-bd: rgba(245,158,11,0.34);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: var(--td-r-sm);
+    background: var(--rk-bg);
+    border: 1px solid var(--rk-bd);
+    min-width: 0;
+  }
+  .td-risk-ico { flex: 0 0 auto; font-size: 13px; }
+  .td-risk-txt {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--td-fs-meta);
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+  }
+  .td-risk-tag {
+    flex: 0 0 auto;
+    font-size: var(--td-fs-micro);
+    font-weight: 900;
+    letter-spacing: 0.7px;
+    padding: 2px 6px;
+    border-radius: 99px;
+    color: var(--rk-c);
+    background: color-mix(in srgb, var(--rk-c) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rk-c) 35%, transparent);
+  }
+
+  /* ── 16. Trip score ──────────────────────────────────────────── */
+  .td-score-summary { display: flex; align-items: center; gap: 12px; padding: 2px; }
+  .ov-score-dial {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: conic-gradient(var(--sc-color, #06b6d4) calc(var(--sc-pct, 0) * 1%), rgba(255,255,255,0.06) 0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .ov-score-dial::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgba(15,23,42,0.92); }
+  .ov-score-dial .num {
+    position: relative;
+    z-index: 1;
+    font-family: var(--td-font-num);
+    font-size: 15px;
+    font-weight: 850;
+  }
+  .td-score-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .td-score-verdict { font-size: var(--td-fs-body); font-weight: 800; }
+  .td-score-sub { font-size: var(--td-fs-meta); font-weight: 600; color: var(--td-text-secondary); line-height: 1.35; }
+
+  /* ── 17. Empty / waiting state ───────────────────────────────── */
+  .td-env-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: var(--td-r-md);
+    background: rgba(6,182,212,0.06);
+    border: 1px solid rgba(6,182,212,0.16);
+  }
+  .td-env-empty-ico { font-size: 20px; flex-shrink: 0; color: var(--td-accent); display: inline-flex; }
+  .td-env-empty-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .td-env-empty-title { font-size: var(--td-fs-body); font-weight: 800; color: var(--td-accent); }
+  .td-env-empty-desc { font-size: var(--td-fs-meta); font-weight: 600; line-height: 1.45; color: var(--td-text-secondary); }
+
+  /* ── 18. Collapsed card ──────────────────────────────────────── */
+  .td-canvas-env-card.collapsed .td-env-head { padding-bottom: 0; border-bottom: 0; }
+  .td-canvas-env-card.collapsed .td-sec-chevron { transform: rotate(-90deg); }
+  .td-canvas-env-card.collapsed .td-env-head-summary { display: block; }
+
+  /* ── 19. Notes card (mockup only) ────────────────────────────── */
+  .mockup-notes {
+    font-size: var(--td-fs-body);
+    line-height: 1.6;
+    color: var(--td-text-secondary);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--td-hairline);
+    border-radius: var(--td-r-lg);
+    padding: 12px 14px;
+  }
+  .mockup-notes > summary {
+    cursor: pointer;
+    font-size: var(--td-fs-micro);
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--td-text-primary);
+  }
+  .mockup-notes ul { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .mockup-notes li { display: flex; gap: 7px; }
+  .mockup-notes .tick { color: var(--td-success); font-weight: 800; flex-shrink: 0; }
+  .mockup-notes code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    color: var(--td-accent);
+  }
+
+  /* ── 20. Touch + motion ─────────────────────────────────────── */
+  @media (pointer: coarse) {
+    .td-env-day-chip, .td-env-loc-chip { min-height: 44px; padding-inline: 12px; }
+    .ic-muted, .td-env-refresh { width: 44px; height: 44px; }
+    .td-env-flat-head { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Icon sprite: every chrome icon is inline SVG (the app's UL_ICONS
+     policy) so no OS font stack can substitute a box for one. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.8 3.6v5.2h-5.2"/></symbol>
+  <symbol id="i-cloudsun" viewBox="0 0 24 24">
+    <circle cx="8" cy="8" r="2.6"/><path d="M8 3.4V2"/><path d="M3.4 8H2"/><path d="M4.7 4.7 3.8 3.8"/>
+    <path d="M13 20h5a3 3 0 0 0 0-6 5 5 0 0 0-9.6 1.2A2.5 2.5 0 0 0 8 20h5z"/>
+  </symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h13a3 3 0 1 1-3 3"/><path d="M3 16h6"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24">
+    <path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"/>
+    <path d="M9 18.5v1.5"/><path d="M13 18.5v1.5"/><path d="M17 18.5v1.5"/>
+  </symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4.5h11l-1.7 3.5L16 11.5H5z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M6 20v-6"/><path d="M11 20V6"/><path d="M16 20v-9"/></symbol>
+  <symbol id="i-sunrise" viewBox="0 0 24 24">
+    <path d="M3 18h18"/><path d="M6.5 14a5.5 5.5 0 0 1 11 0"/><path d="M12 3.5v3"/>
+    <path d="M4.6 6.6 6.2 8.2"/><path d="M19.4 6.6 17.8 8.2"/>
+  </symbol>
+</svg>
+
+<div class="mockup-frame">
+
+  <div class="mockup-head">
+    <div class="mockup-label">Trip conditions · V2 (condensed)</div>
+    <div class="mockup-states" role="group" aria-label="Preview state">
+      <button type="button" class="ms-btn" data-preview-state="loaded" aria-pressed="true">Loaded</button>
+      <button type="button" class="ms-btn" data-preview-state="stale" aria-pressed="false">Stale</button>
+      <button type="button" class="ms-btn" data-preview-state="empty" aria-pressed="false">No dates</button>
+      <button type="button" class="ms-btn" data-preview-state="collapsed" aria-pressed="false">Collapsed</button>
+    </div>
+  </div>
+
+  <!-- ═════════════════════════════════════════════════════════════
+       THE CARD
+       ═════════════════════════════════════════════════════════════ -->
+  <div class="td-canvas-env-card" id="td-canvas-env" data-state="loaded">
+
+    <!-- Header: title toggles, the forecast control is a sibling -->
+    <div class="td-env-head">
+      <button type="button" class="td-env-head-toggle" id="td-env-head-toggle"
+              aria-expanded="true" aria-controls="td-env-content">
+        <span class="td-env-head-ico" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-cloudsun"></use></svg></span>
+        <span class="td-env-head-title">Trip conditions</span>
+        <span class="td-env-head-summary" id="td-env-head-summary">Thu · 12–28°C · Variable</span>
+        <span class="td-sec-chevron" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-chev"></use></svg></span>
+      </button>
+      <span class="td-env-head-right">
+        <span class="td-env-stale-badge" id="td-env-stale-badge" hidden>Stale</span>
+        <button type="button" class="ic-muted" id="td-env-forecast-btn" aria-label="Open full forecast" title="Open full forecast">
+          <svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-cloudsun"></use></svg>
+        </button>
+      </span>
+    </div>
+
+    <div class="td-env-content" id="td-env-content" role="region" aria-label="Conditions details">
+
+      <div class="td-env-live" id="td-env-live">
+
+        <!-- 1 · Trip window — the ONLY place the trip dates are printed -->
+        <div class="td-env-window" id="td-env-range">
+          <span class="td-env-range-seg">
+            <span class="td-env-range-ico" aria-hidden="true">📅</span>
+            <span class="td-env-range-day">Wed Sep 16</span>
+            <span class="td-env-range-time">09:26</span>
+          </span>
+          <span class="td-env-range-arrow" aria-hidden="true">→</span>
+          <span class="td-env-range-seg">
+            <span class="td-env-range-ico" aria-hidden="true">🏁</span>
+            <span class="td-env-range-day">Fri Sep 18</span>
+            <span class="td-env-range-time">17:00</span>
+          </span>
+        </div>
+
+        <!-- 2 · Day selector — weekdays only; every date is already in the
+             window row above, so the chips carry no numbers to repeat -->
+        <div class="td-env-day-row">
+          <div class="td-env-day-strip" role="group" aria-label="Forecast day">
+            <button type="button" class="td-env-day-chip" aria-pressed="false" aria-label="Wednesday, September 16">Wed</button>
+            <button type="button" class="td-env-day-chip" aria-pressed="true" aria-label="Thursday, September 17">Thu</button>
+            <button type="button" class="td-env-day-chip" aria-pressed="false" aria-label="Friday, September 18">Fri</button>
+          </div>
+        </div>
+
+        <!-- 3 · Freshness — provenance only (the temps have one owner, below) -->
+        <div class="td-env-status-row" id="td-env-status-row">
+          <span class="td-env-fresh-dot" aria-hidden="true"></span>
+          <span class="td-env-fresh-text" id="td-env-fresh-text">Cached · Updated 15 min ago</span>
+          <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">
+            <svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg>
+          </button>
+        </div>
+        <p class="td-env-stale-hint" id="td-env-stale-hint" hidden>Yesterday's run — refresh for today's numbers.</p>
+
+        <!-- 4 · Forecast location (multi-location trips only) -->
+        <div class="td-env-loc-chips" id="td-env-loc-chips" role="group" aria-label="Forecast location">
+          <span class="td-env-loc-lbl">Location</span>
+          <button type="button" class="td-env-loc-chip" aria-pressed="false">🏠 My location</button>
+          <button type="button" class="td-env-loc-chip" aria-pressed="true">⛰️ Puerto Natales</button>
+          <button type="button" class="td-env-loc-chip" aria-pressed="false">🏔️ Torres del Paine</button>
+        </div>
+
+        <!-- 5 · Weather: headline banner + three detail tiles -->
+        <div class="td-env-weather" id="td-env-weather-grid">
+          <div class="td-env-wx-banner">
+            <span class="td-env-wx-cond" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-cloudsun"></use></svg></span>
+            <span class="td-env-wx-main">
+              <span class="td-env-wx-temp">12–28°C</span>
+              <span class="td-env-wx-feel">feels 26°C</span>
+            </span>
+            <span class="td-env-wx-cond-txt">Variable</span>
+          </div>
+          <div class="td-env-wx-tiles">
+            <div class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-wind"></use></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl">Wind</span>
+                <span class="td-env-wx-tile-val grad-wind td-env-wind-grad" data-wind-deg="226" style="--wind-deg: 226deg;">8–18 km/h</span>
+              </span>
+            </div>
+            <div class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-rain"></use></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl">Rain</span>
+                <span class="td-env-wx-tile-val grad-rain">10–45%</span>
+              </span>
+            </div>
+            <div class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true">💧</span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl">Humidity</span>
+                <span class="td-env-wx-tile-val grad-hum">45–72%</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 · Whole-trip envelope — captioned, so its wider range can't be
+             misread as a second copy of the selected day's range -->
+        <div class="td-env-envelope" id="td-env-envelope">
+          <span class="td-env-envelope-lbl">Whole trip</span>
+          <span class="td-env-envelope-chip">4–32°C</span>
+          <span class="td-env-envelope-chip">2 wet days</span>
+        </div>
+
+        <div class="td-env-divider"></div>
+
+        <!-- 7 · Recommended times — the delta is why they exist next to the
+             window row's planned 09:26 / 17:00 -->
+        <div class="td-env-actions" id="td-env-actions">
+          <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply recommended start time, 56 minutes earlier">
+            <span class="td-env-pill-ico" aria-hidden="true">🕗</span>
+            <span class="td-env-pill-copy">
+              <span class="td-env-pill-label">Recommended start</span>
+              <span class="td-env-pill-val">08:30</span>
+              <span class="td-env-pill-meta">56 min earlier</span>
+            </span>
+          </button>
+          <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply recommended return time, 1 hour 15 minutes earlier">
+            <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
+            <span class="td-env-pill-copy">
+              <span class="td-env-pill-label">Recommended return</span>
+              <span class="td-env-pill-val">15:45</span>
+              <span class="td-env-pill-meta">1 h 15 min earlier</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- 8 · Nowcast -->
+        <div class="td-nowcast" id="td-nowcast">
+          <div class="td-nowcast-ico" aria-hidden="true">🌧️</div>
+          <div class="td-nowcast-copy">
+            <span class="td-nowcast-msg">Rain expected around 14:00</span>
+            <span class="td-nowcast-detail">Light showers for ~45 min · the hour behind the day's 45% peak</span>
+          </div>
+        </div>
+
+        <!-- 9 · Quick risks — collapsed, so the header shows the count -->
+        <div class="td-env-flat-section collapsed" id="td-env-risks">
+          <button type="button" class="td-env-flat-head" id="td-env-risks-toggle"
+                  aria-expanded="false" aria-controls="td-env-risks-body">
+            <span class="td-env-flat-title">
+              <svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-flag"></use></svg>
+              <span>Quick risks</span>
+            </span>
+            <span class="td-risks-count-badge" id="td-env-risks-count">2</span>
+            <span class="td-sec-chevron" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-chev"></use></svg></span>
+          </button>
+          <div class="td-env-flat-body" id="td-env-risks-body" hidden>
+            <div class="br-risks-list" id="td-env-risks-list">
+              <div class="td-risk-chip" style="--rk-c:#fbbf24;--rk-bg:rgba(245,158,11,0.12);--rk-bd:rgba(245,158,11,0.34)">
+                <span class="td-risk-ico" aria-hidden="true">🥵</span>
+                <span class="td-risk-txt">Thu afternoon · hot, up to 32°C — the trip's high</span>
+                <span class="td-risk-tag">MED</span>
+              </div>
+              <div class="td-risk-chip" style="--rk-c:#f87171;--rk-bg:rgba(239,68,68,0.12);--rk-bd:rgba(239,68,68,0.34)">
+                <span class="td-risk-ico" aria-hidden="true">💨</span>
+                <span class="td-risk-txt">Fri morning · gusts 35 km/h, well above the 18 km/h day</span>
+                <span class="td-risk-tag">HIGH</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 10 · Trip score — expanded: the dial owns "72", the header badge
+             stays hidden (and takes over when collapsed) -->
+        <div class="td-env-flat-section" id="td-env-score-card">
+          <button type="button" class="td-env-flat-head" id="td-env-score-toggle"
+                  aria-expanded="true" aria-controls="td-env-score-body">
+            <span class="td-env-flat-title">
+              <svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-chart"></use></svg>
+              <span>Trip score</span>
+            </span>
+            <span class="td-score-val-badge" id="td-env-score-badge">72</span>
+            <span class="td-sec-chevron" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-chev"></use></svg></span>
+          </button>
+          <div class="td-env-flat-body" id="td-env-score-body">
+            <div class="td-score-summary">
+              <div class="ov-score-dial" id="td-env-score-dial" style="--sc-pct:72;--sc-color:#06b6d4" role="img" aria-label="Trip score 72 out of 100">
+                <div class="num">72</div>
+              </div>
+              <div class="td-score-copy">
+                <div class="td-score-verdict">Good conditions</div>
+                <div class="td-score-sub">Heat and wind deducted — plan the exposed ridge for the morning.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.td-env-live -->
+
+      <!-- No start date yet: dates, day strip, forecast and derived advice
+           all wait, but the location switcher stays usable -->
+      <div class="td-env-empty-block" id="td-env-empty" hidden>
+        <div class="td-env-empty" role="status">
+          <span class="td-env-empty-ico" aria-hidden="true"><svg class="ul-ico" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-sunrise"></use></svg></span>
+          <div class="td-env-empty-copy">
+            <span class="td-env-empty-title">Waiting for a start date</span>
+            <span class="td-env-empty-desc">Set your start date to preview sunrise, sunset &amp; daylight — temps &amp; wind follow once your location's weather loads.</span>
+          </div>
+        </div>
+        <div class="td-env-loc-chips" role="group" aria-label="Forecast location">
+          <span class="td-env-loc-lbl">Location</span>
+          <button type="button" class="td-env-loc-chip" aria-pressed="false">🏠 My location</button>
+          <button type="button" class="td-env-loc-chip" aria-pressed="true">⛰️ Puerto Natales</button>
+          <button type="button" class="td-env-loc-chip" aria-pressed="false">🏔️ Torres del Paine</button>
+        </div>
+      </div>
+
+    </div><!-- /.td-env-content -->
+  </div><!-- /.td-canvas-env-card -->
+
+  <details class="mockup-notes">
+    <summary>What this pass changed</summary>
+    <ul>
+      <li><span class="tick">✓</span><span><b>Score 72 twice.</b> The header badge and the dial both printed it. The dial owns the number while expanded; the badge appears only when the section is collapsed, where it is the whole story.</span></li>
+      <li><span class="tick">✓</span><span><b>Temp range twice.</b> <code>12–28°C</code> sat in the status bar <i>and</i> in the weather row. The status bar now carries provenance only (freshness + refresh); the weather banner owns every temperature.</span></li>
+      <li><span class="tick">✓</span><span><b>Dates twice.</b> The window row printed <code>Sep 16 … Sep 18</code> and the chips repeated <code>16 17 18</code>. The window owns the dates; the chips are weekdays (full date in each <code>aria-label</code>).</span></li>
+      <li><span class="tick">✓</span><span><b>Three suns.</b> Card header, day condition and trip envelope all wore ☀️. The header/forecast chrome is now inline SVG, a different family from the condition glyph.</span></li>
+      <li><span class="tick">✓</span><span><b>Gusts twice.</b> The envelope's <code>gusts 35 km/h</code> repeated the wind risk's number. The envelope is now the trip envelope only: <code>4–32°C</code>, <code>2 wet days</code> — and it's captioned so the wider range can't read as a repeat of the day's.</span></li>
+      <li><span class="tick">✓</span><span><b>Recommended times looked like a second window row.</b> Each pill now states its delta (<code>56 min earlier</code>, <code>1 h 15 min earlier</code>), which is the only reason to offer them.</span></li>
+      <li><span class="tick">✓</span><span><b>Risks said collapsed and showed its body.</b> Every section now has a real toggle button, <code>aria-expanded</code> in sync, and a body that is actually <code>hidden</code>.</span></li>
+      <li><span class="tick">✓</span><span><b>A button inside a button.</b> The header was <code>role="button"</code> wrapping the forecast control. The header is now a real toggle button and the forecast control is its sibling.</span></li>
+      <li><span class="tick">✓</span><span><b>States the mockup never showed.</b> The switcher above previews loaded / stale / no-dates / collapsed — including the header summary that keeps a collapsed card useful.</span></li>
+      <li><span class="tick">✓</span><span><b>Legibility.</b> A four-step type scale replaces the 7px labels, chips and rows gained real hit areas (44px under <code>pointer: coarse</code>), and every control has a <code>:focus-visible</code> ring plus a hover state.</span></li>
+      <li><span class="tick">✓</span><span>Still open: this is English-only sample copy — the shipping card takes its strings from the shared dictionary (EN + ES) and its icons from <code>UL_ICONS</code>.</span></li>
+    </ul>
+  </details>
+
+</div><!-- /.mockup-frame -->
+
+<script>
+  (function () {
+    var card = document.getElementById('td-canvas-env');
+    var content = document.getElementById('td-env-content');
+    var live = document.getElementById('td-env-live');
+    var empty = document.getElementById('td-env-empty');
+    var headToggle = document.getElementById('td-env-head-toggle');
+    var statusRow = document.getElementById('td-env-status-row');
+    var statusText = document.getElementById('td-env-fresh-text');
+    var staleBadge = document.getElementById('td-env-stale-badge');
+    var staleHint = document.getElementById('td-env-stale-hint');
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.mockup-states .ms-btn'));
+
+    var FRESH = { text: 'Cached · Updated 15 min ago' };
+    var STALE = { text: 'Cached · Updated 6 h ago' };
+
+    function setCollapsed(on) {
+      card.classList.toggle('collapsed', on);
+      headToggle.setAttribute('aria-expanded', on ? 'false' : 'true');
+      content.hidden = on;
+    }
+
+    function setState(state) {
+      card.setAttribute('data-state', state);
+      buttons.forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-preview-state') === state));
+      });
+
+      var isEmpty = state === 'empty';
+      var isStale = state === 'stale';
+
+      live.hidden = isEmpty;
+      empty.hidden = !isEmpty;
+      setCollapsed(state === 'collapsed');
+
+      staleBadge.hidden = !isStale;
+      staleHint.hidden = !isStale;
+      statusRow.classList.toggle('is-stale', isStale);
+      statusText.textContent = isStale ? STALE.text : FRESH.text;
+    }
+
+    // Header toggle: expand/collapse by hand, and return the switcher to
+    // "Loaded" when the card is expanded out of the collapsed preview.
+    headToggle.addEventListener('click', function () {
+      var expand = card.classList.contains('collapsed');
+      if (expand) {
+        // Expanding by hand is leaving the collapsed preview.
+        setState('loaded');
+      } else {
+        setCollapsed(true);
+        card.setAttribute('data-state', 'collapsed');
+        buttons.forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      }
+    });
+
+    // Collapsible sections — aria state, visual state and hidden body move
+    // together, so the badge rules can key off .collapsed alone.
+    Array.prototype.forEach.call(document.querySelectorAll('.td-env-flat-section'), function (section) {
+      var head = section.querySelector('.td-env-flat-head');
+      var body = section.querySelector('.td-env-flat-body');
+      if (!head || !body) return;
+      head.addEventListener('click', function () {
+        var collapsed = !section.classList.contains('collapsed');
+        section.classList.toggle('collapsed', collapsed);
+        head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        body.hidden = collapsed;
+      });
+    });
+
+    // Single-select chip groups (day strip, location row).
+    Array.prototype.forEach.call(document.querySelectorAll('.td-env-day-strip, .td-env-loc-chips'), function (group) {
+      group.addEventListener('click', function (e) {
+        var chip = e.target.closest('.td-env-day-chip, .td-env-loc-chip');
+        if (!chip) return;
+        Array.prototype.forEach.call(group.querySelectorAll('.td-env-day-chip, .td-env-loc-chip'), function (other) {
+          if (other.hasAttribute('aria-pressed')) other.setAttribute('aria-pressed', String(other === chip));
+        });
+      });
+    });
+
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () { setState(b.getAttribute('data-preview-state')); });
+    });
+
+    setState('loaded');
+  })();
+</script>
+
+</body>
+</html>

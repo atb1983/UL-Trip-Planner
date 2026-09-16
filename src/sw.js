@@ -10,6 +10,8 @@
  *   - tiles   → cache-first + background fill (map works offline once seen)
  *   - static  → stale-while-revalidate (fresh first, cached fallback)
  *   - shell   → network-first (offline reload still boots the app)
+ *   - the shell's root-level ESM entries (/src/utils/*.mjs) → static, but ONLY
+ *     outside dev (see "Shell modules" below)
  *   - non-GET → untouched
  *
  * Versioning: bump VERSION to invalidate old caches on activate. Security
@@ -20,7 +22,7 @@
  * showNotification so they work even when the tab is backgrounded.
  */
 
-import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType } from '/js/offline-cache.mjs';
+import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, SHELL_MODULE_PATHS } from '/js/offline-cache.mjs';
 
 // Version + tile cache name come from the shared module so page-context
 // warm/check helpers can open the REAL tile cache by name (offline-map
@@ -29,8 +31,92 @@ import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType } from '/js/
 const SHELL_CACHE = 'td-shell-' + CACHE_VERSION;
 const STATIC_CACHE = 'td-static-' + CACHE_VERSION;
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+// ── Shell modules: cache the shipped /src/ entries, but never in dev ────
+// The shell emits `<script type="module" src="src/utils/Config.mjs">` VERBATIM
+// (src/utils/GlobalCore.html), so the browser requests /src/utils/Config.mjs and
+// — through Config.mjs's own `./Theme.mjs` import — /src/utils/Theme.mjs. Outside
+// dev those URLs are BUILD OUTPUT (public/src/utils, mounted by
+// server/bootstrap/middleware.mjs as byte-identical copies); inside dev the same
+// URLs are LIVE modules from the Vite middleware, which is exactly the traffic
+// DEV_SERVER_PATH_PREFIXES exists to keep out of the cache (a cached dev module
+// strands the module graph, breaks HMR and surfaces as "A ServiceWorker
+// intercepted the request and encountered an unexpected error").
+//
+// So the worker MEASURES the mode instead of guessing from the URL: a dev server
+// answers its HMR client with JavaScript, production never does (404, or the
+// app's HTML fallback — neither passes the JavaScript content-type test).
+// Unknown (a probe that could not complete) stays OFF and is retried on
+// activate, so a transient failure heals within the same worker generation
+// rather than silently caching dev modules for as long as it lives.
+let shellModuleCaching = false;
+let shellModuleModeKnown = false;
+
+/** The worker's own origin + path, so a cache key and a probe are absolute
+ *  URLs (the Cache API keys entries by URL, and the page requests these paths
+ *  absolute). Falls back to the path itself if the global is unusable. */
+function shellModuleUrl(path) {
+  try {
+    if (self.location && self.location.href) return new URL(path, self.location.href).href;
+  } catch (_) { /* fall through to the relative form */ }
+  return path;
+}
+
+/** true = dev server, false = not, null = could not tell. */
+async function probeDevServer() {
+  try {
+    const res = await fetch(new Request(shellModuleUrl('/@vite/client'), { cache: 'no-store', mode: 'same-origin' }));
+    if (!res) return null;
+    return !!(res.ok && /(?:java|ecma)script/i.test(res.headers.get('content-type') || ''));
+  } catch (_) {
+    return null;
+  }
+}
+
+/** A module answer must BE JavaScript before it is pinned into the cache:
+ *  production serves these URLs from a mount that pins the type, but a
+ *  misconfigured or mid-deploy origin could answer 200 with an HTML page — and
+ *  a cached HTML body for a module URL is a boot failure that outlives the
+ *  glitch (the browser refuses it: `nosniff`). Same precedent as the tile path,
+ *  which verifies image/* before storing anything. */
+function isJavaScriptContentType(value) {
+  return typeof value === 'string' && /(?:java|ecma)script/i.test(value);
+}
+
+/** Store the shell's root-level ESM entries so the FIRST offline boot works.
+ *  Every step is bounded and quiet: an install must never fail (and must never
+ *  hang) because one small file was unreachable or the cache was unusable. */
+async function precacheShellModules() {
+  const cache = await openCache(STATIC_CACHE);
+  if (!cache) return;
+  for (const path of SHELL_MODULE_PATHS) {
+    try {
+      const url = shellModuleUrl(path);
+      const res = await fetch(new Request(url, { cache: 'no-store' }));
+      if (res && res.ok && isJavaScriptContentType(res.headers.get('content-type'))) {
+        putQuietly(cache, url, res.clone());
+      }
+    } catch (_) { /* leave it to the next online load (static is SWR) */ }
+  }
+}
+
+/** Resolve (once) whether the shell modules may be cached here. Called from
+ *  install (the normal path) and activate (the retry), so the decision and the
+ *  precache it triggers live in one place. */
+async function resolveShellModuleMode() {
+  if (shellModuleModeKnown) return shellModuleCaching;
+  const dev = await probeDevServer();
+  if (dev === null) return false; // unknown → keep them out of the cache
+  shellModuleCaching = !dev;
+  shellModuleModeKnown = true;
+  if (shellModuleCaching) await precacheShellModules();
+  return shellModuleCaching;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    await resolveShellModuleMode();
+    self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -39,6 +125,10 @@ self.addEventListener('activate', (event) => {
     await Promise.all(keys
       .filter((k) => k.startsWith('td-') && !k.endsWith(CACHE_VERSION))
       .map((k) => caches.delete(k)));
+    // No-op after a successful install (the question is already answered); this
+    // is the retry for an install that could not tell, so a transient failure
+    // heals within the same generation instead of lasting its whole life.
+    await resolveShellModuleMode();
     await self.clients.claim();
   })());
 });
@@ -255,7 +345,11 @@ function settleWithResponse(strategy, req) {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return; // never touch POST/DELETE (API/auth)
-  const strategy = strategyFor(req.mode, req.url, req.destination);
+  // `shellModules` is the ONE piece of state the classifier cannot derive from
+  // the URL: the same /src/utils/*.mjs path is a shipped artifact in production
+  // and a live dev module behind the Vite middleware. It is true only after the
+  // install probe established there is no dev server (see above).
+  const strategy = strategyFor(req.mode, req.url, req.destination, undefined, { shellModules: shellModuleCaching });
   if (strategy === 'network-only') return;
   if (strategy === 'tiles') {
     event.respondWith(settleWithResponse(cacheFirst(req, TILE_CACHE), req));

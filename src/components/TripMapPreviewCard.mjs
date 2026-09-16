@@ -278,7 +278,7 @@
   // ─── Card template — exact ids shared with the Trip Designer ─────────────
   var TEMPLATE = `
 <div class="td-insp-card td-canvas-map-card" id="td-canvas-map-card">
-  <div class="td-insp-head">
+  <div class="td-insp-head td-canvas-map-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-canvas-map-body">
     <div class="h">
       <span class="emoji" aria-hidden="true">📍</span>
       <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
@@ -288,7 +288,9 @@
          route fullscreen in the read-only MapPanel drill-in. refresh toggles
          data-tappable + tabindex + aria-label; the hosts wire the action. -->
     <span class="ic" data-bind="canvas-map-pill">⏳ Set origin</span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
+  <div class="td-canvas-map-body" id="td-canvas-map-body">
   <div class="td-insp-map" role="img" aria-label="Map preview placeholder"
     data-tappable="false" data-i18n-aria-label="designer.canvas.map.expand">
     <!-- Real-map host (loaded-route mode): when the applied route's
@@ -350,6 +352,7 @@
       data-i18n-aria-label="designer.canvas.map.expand"
       data-i18n-title="designer.canvas.map.expand"><span aria-hidden="true">⛶</span></button>
   </div>
+  </div><!-- /.td-canvas-map-body -->
   <!-- Route action bar — BELOW the map (user request): what the route is
        (distance · duration, straight-line for a manual trip's own chain),
        then the actions. The map overlay holds only the hint + the
@@ -841,6 +844,21 @@
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         var action = offlineActionFor(mapCard);
         if (action) action.toggle();
+      });
+    }
+    // Collapse/expand toggle — canonical chevron + .collapsed pattern
+    var toggle = mapCard.querySelector('.td-canvas-map-toggle');
+    if (toggle && !toggle._tdWired) {
+      toggle._tdWired = true;
+      toggle.addEventListener('click', function () {
+        var collapsed = mapCard.classList.toggle('collapsed');
+        toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      });
+      toggle.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle.click();
+        }
       });
     }
   }

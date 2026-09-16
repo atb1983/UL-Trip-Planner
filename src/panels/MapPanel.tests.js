@@ -3026,8 +3026,8 @@ async function runTests() {
   t.assert(/class=\"mp-step-forecast\"[\s\S]{0,300}?data-step-forecast-lat/.test(mpBootSrc)
     && /body\.querySelectorAll\('\.mp-step-forecast'\)[\s\S]{0,400}?_openWeather\(parseFloat\(this\.getAttribute\('data-step-forecast-lat'\)\)/.test(mpBootSrc),
     'every ORS step row carries a 🌤️ forecast button wired to OpenWeather');
-  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true"/.test(mpBootSrc)
-    && /_poisVisible = isNowOn;/.test(mpBootSrc)
+  t.assert(/class="mp-toggle-pois' \+ \(_poisVisible \? ' on' : ''\) \+ '" id="mp-toggle-pois" aria-pressed="/.test(mpBootSrc)
+    && /_setPoisVisible\(!_poisVisible, slotEl\);/.test(mpBootSrc)
     && /if \(!_poisVisible && !_isRoutingWaypoint\(wp\)\) continue;/.test(mpBootSrc),
     'the POIs Show/Hide chip hides exactly the non-routing markers');
 
@@ -3185,6 +3185,31 @@ async function runTests() {
   // fixed `height`, so a taller canonical CTA is never clipped.
   t.assert(/\.mp-sidebar-footer \.mp-cta-primary,[\s\S]{0,80}?width: 100%; min-height: 44px/.test(stopCss),
     'the footer CTAs are full width at the 44px touch target');
+
+  // ── Calculate is a TOOL, not the commit CTA (user request) ──────────
+  // "make this a bit more different than update route so the user knows that
+  // this calculate route doesn't have anything to do with update route". The
+  // two were the same filled cyan pill stacked in one column, so the split is
+  // structural (its own row + a caption), visual (outlined, no primary glow)
+  // and verbal (the caption says calculating saves nothing).
+  t.assert(/<div class="mp-calc-wrap" id="mp-calc-route-wrap"[^>]{0,60}?[\s\S]{0,160}?<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn"/.test(mpBootSrc),
+    'Calculate wears its own modifier (and keeps the mp-cta-primary state hook)');
+  t.assert(/id="mp-calc-route-hint" data-i18n="panel\.map\.calcRouteHint">Builds the route line &amp; steps/.test(mpBootSrc),
+    '...inside a row of its own, with a caption that names what it does');
+  t.assert(/\.mp-calc-wrap \{[\s\S]{0,200}?border-bottom: 1px dashed/.test(stopCss)
+    && /\.mp-calc-wrap\[hidden\] \{ display: none; \}/.test(stopCss),
+    'the tool row is separated from the commit block by a dashed hairline (and hides explicitly)');
+  t.assert(/\.mp-sidebar-footer \.mp-calc-route-cta \{[\s\S]{0,200}?border-style: dashed;[\s\S]{0,80}?box-shadow: none;/.test(stopCss),
+    '...and is OUTLINED rather than filled, without the primary glow');
+  t.assert(/\.mp-sidebar-footer \.mp-btn-primary \{\s*\n\s*box-shadow: 0 4px 18px/.test(stopCss),
+    'the glow is the COMMIT action\u2019s (Save / Update / Create Trip)');
+  t.assert(/\.mp-calc-hint \{[\s\S]{0,200}?color: var\(--text-tertiary/.test(stopCss),
+    'the caption is styled on the panel tokens');
+  t.assert(/var calcWrap = _slotEl\.querySelector\('#mp-calc-route-wrap'\);\n\s*if \(calcWrap\) calcWrap\.hidden = hasRoute;/.test(mpBootSrc),
+    'the caption\u2019s row is driven by the SAME route state as the button (never outlives it)');
+  t.assert(/'panel\.map\.calcRouteHint': 'Builds the route line & steps from your stops\. Saving is a separate step\.'/.test(i18nDict)
+    && /'panel\.map\.calcRouteHint': 'Crea la línea y los pasos desde tus paradas\. Guardar es otro paso\.'/.test(i18nDict),
+    '...and the caption exists in EN + ES');
 
   // ── 19. Sidebar tabs (route stops ⇄ POIs) ────────────────────────────
   // User request: the sidebar's two lists are tabs, with the POI list behind
@@ -4546,6 +4571,8 @@ async function runTests() {
     '...and the calculated route goes with it (no step list for stops that are gone)');
   t.equal(delSlot._els['#mp-calc-route-footer-btn'].hidden, false,
     '...leaving the Calculate CTA back in the footer');
+  t.equal(delSlot._els['#mp-calc-route-wrap'].hidden, false,
+    '...with its explanatory caption row, which steps aside with the button');
   t.equal(delWin.mapLeaflet.mapInstance._mpRoute, null,
     '...and the drawn polyline comes off the map with it');
   t.equal(delRemoved.length, 4,
@@ -5062,16 +5089,20 @@ async function runTests() {
   // the chip set follows the DATA (not the catalog), and a chip hides that
   // type's PINS only — the sidebar row stays so the place is still editable.
   var filterDrawn = [];
-  function makeFilterWindow(seedPois, waypoints) {
+  /** `storedValues` is optional ON PURPOSE: every section that does not ask for
+   *  persistence keeps exercising the "no versioned helper loaded" path (the
+   *  classic vm harness / a shell that has not booted it), where the toggles must
+   *  still work for the session and simply not be remembered. */
+  function makeFilterWindow(seedPois, waypoints, storedValues) {
     var store = makeFakePoiStore(seedPois || []);
+    var storage = { values: storedValues || {}, sets: [] };
     var instance = {
       _mpWpGroup: null, _mpPoiGroup: null, _mpRoute: null,
       removeLayer: function () {}, addLayer: function () {}, hasLayer: function () { return false; },
       on: function () {}, invalidateSize: function () {}, fitBounds: function () {}, setView: function () {},
       latLngToContainerPoint: function () { return { x: 0, y: 0 }; }, eachLayer: function () {},
     };
-    var fwin = null;
-    fwin = loadMapPanel({
+    var deps = {
       addEventListener: function () {}, removeEventListener: function () {},
       globalShowToast: function () {},
       __poiStoreFactory: function () { return store; },
@@ -5117,10 +5148,20 @@ async function runTests() {
           return true;
         },
       },
-    });
+    };
+    if (storedValues) {
+      deps.TripDialedStorage = {
+        get: function (k, dflt) {
+          return Object.prototype.hasOwnProperty.call(storage.values, k) ? storage.values[k] : dflt;
+        },
+        set: function (k, v) { storage.sets.push([k, v]); storage.values[k] = v; },
+      };
+    }
+    var fwin = null;
+    fwin = loadMapPanel(deps);
     var slot = createTabSlotEl();
     fwin.MapPanel.mount(slot, { newRoute: true, waypoints: waypoints || [] });
-    return { win: fwin, slot: slot, store: store };
+    return { win: fwin, slot: slot, store: store, storage: storage };
   }
   /** A chip stub whose target resolves the way the real button does. */
   function fakeFilterChip(key) {
@@ -5248,7 +5289,7 @@ async function runTests() {
   // The toggle renders ON (POIs visible) and its handler flips the class, so the
   // stub starts where the markup leaves it — otherwise the "toggle" would read
   // as turning POIs on.
-  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true"/.test(mpBootSrc),
+  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.show">Show<\/button>/.test(String(offSetup.slot.innerHTML)),
     'the Map markers switch renders ON (POIs visible by default)');
   offSetup.slot._els['#mp-toggle-pois'].classList.add('on');
   // The toggle handler stops propagation (it sits in a row of its own controls),
@@ -5266,8 +5307,10 @@ async function runTests() {
   t.assert(/_renderPoiMarkers\(\)[\s\S]{0,900}?if \(_isPoiTypeHidden\(poi\)\) continue;/.test(mpBootSrc)
     && /if \(!_isRoutingWaypoint\(wp\) && _isPoiTypeHidden\(wp\)\) continue;/.test(mpBootSrc),
     'both marker renderers honour the filter (a routing stop never does)');
+  // The rebuild order (row first, then the pins that row describes) now lives in
+  // ONE applier, `_setPoisVisible`, which the chip and the mount both call.
   t.assert(/function _renderPoiTypeFilters\(\)/.test(mpBootSrc)
-    && /_renderPoiTypeFilters\(\);[\s\S]{0,80}?_renderPoiMarkers\(\);/.test(mpBootSrc)
+    && /_renderPoiTypeFilters\(\);[\s\S]{0,400}?_renderPoiMarkers\(\);/.test(mpBootSrc)
     && /poiFilterRow\.addEventListener\('click', function \(e\) \{ _onPoiFilterClick\(e, poiFilterRow\); \}\)/.test(mpBootSrc),
     'one delegated listener drives a row that re-renders with the data');
   t.assert(/var _hiddenPoiTypes = \{\};/.test(mpBootSrc)
@@ -5454,14 +5497,230 @@ async function runTests() {
     && /'panel\.map\.poiSearchNoMatchesDesc'/.test(i18nDict)
     && /'panel\.map\.poiSearchStatus'/.test(i18nDict),
     'every new string exists in EN + ES');
+  t.assert(/\.mp-poi-search-input \{[\s\S]{0,320}?align-self: stretch;/.test(stopCss),
+    'the input FILLS the box (the wrapper\u2019s padding is not a pointer target)');
   t.assert(/\.mp-poi-search \{[\s\S]{0,300}?display: flex;/.test(stopCss)
     && /\.mp-poi-search-input::placeholder \{/.test(stopCss)
     && /\.mp-poi-search-input::-webkit-search-cancel-button \{ -webkit-appearance: none;/.test(stopCss),
     'the box is styled on the panel tokens (and the browser\u2019s own ✕ is retired)');
   t.assert(stopCss.split('@media').some(function (b) {
-    return b.indexOf('(max-width: 560px)') !== -1 && /\.mp-poi-search \{ height: 44px; \}/.test(b)
+    return b.indexOf('(max-width: 560px)') !== -1 && /\.mp-poi-search \{ height: auto; min-height: 44px; \}/.test(b)
+      && /\.mp-poi-search-input \{ min-height: 44px; \}/.test(b)
       && /\.mp-poi-search-clear \{ width: 44px; height: 44px; \}/.test(b);
-  }), 'the box and its clear button clear the 44px touch target on phones');
+  }), 'the field and its clear button clear the 44px touch target on phones');
+
+  console.log('\n29c. The Map markers switch remembers the choice (one key, fail-safe read)');
+  // User request: "Persist the Map markers (POIs) Show/Hide toggle the same way
+  // as the sidebar and step-markers preferences, through one storage key and a
+  // fail-safe read." So this group mirrors the sidebar-collapse group exactly:
+  // a remembered value paints on the first frame, BOTH presses are written, and
+  // only a literal `false` may hide the pins.
+  var POI_STOPS = [
+    { lat: 41.1, lon: -4.1, name: 'Start', type: 'origin' },
+    { lat: 41.3, lon: -4.3, name: 'Tank', type: 'waypt', pointType: 'water' },
+    { lat: 41.5, lon: -4.5, name: 'End', type: 'dest' },
+  ];
+  var POI_SEED = [
+    { id: 'p-1', name: 'Spring', lat: 40.1, lon: -3.1, pointType: 'water' },
+    { id: 'p-2', name: 'Ridge camp', lat: 40.2, lon: -3.2, pointType: 'camp' },
+  ];
+  var poiDefault = makeFilterWindow(POI_SEED, POI_STOPS, {});
+  await flushMap();
+  var poiDefaultHtml = String(poiDefault.slot.innerHTML);
+  var poiChip = poiDefault.slot._els['#mp-toggle-pois'];
+  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.show">Show<\/button>/.test(poiDefaultHtml),
+    'with nothing stored, the switch opens ON (its own visible default)');
+  t.equal(poiDefault.slot._els['#mp-poi-list'].style.display, '',
+    '...and the list is not hidden on the way in');
+  t.equal(poiDefault.storage.sets.length, 0,
+    'mounting never writes a value it did not choose');
+  t.assert(drawnLats().indexOf('40.1') !== -1 && drawnLats().indexOf('40.2') !== -1,
+    '...with both POI pins on the map');
+
+  // A remembered OFF has to be on screen at the FIRST PAINT: chip, list, type
+  // chips, search box and the pins themselves all follow the same state.
+  filterDrawn.length = 0;
+  var poiOff = makeFilterWindow(POI_SEED, POI_STOPS, { td_map_pois_visible: false });
+  await flushMap();
+  var poiOffHtml = String(poiOff.slot.innerHTML);
+  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hide">Hide<\/button>/.test(poiOffHtml),
+    'a stored false paints the switch OFF in the markup itself (no flash of the wrong label)');
+  t.equal(poiOff.slot._els['#mp-poi-list'].style.display, 'none',
+    '...with the POI list already hidden');
+  t.equal(poiOff.slot._els['#mp-poi-search-wrap'].hidden, true,
+    '...and the search box withdrawn with it (it narrows a list that is not shown)');
+  t.equal(poiOff.storage.sets.length, 0,
+    '...without re-writing the stored value on mount');
+  t.assert(drawnLats().indexOf('40.1') === -1 && drawnLats().indexOf('40.2') === -1,
+    '...and no POI pin is drawn at all');
+  t.assert(drawnLats().indexOf('41.1') !== -1 && drawnLats().indexOf('41.5') !== -1,
+    '...while the route\u2019s own stops keep their markers (only POIs are switched)');
+
+  // Fail-SAFE: only a literal `false` may hide the user's places. Anything else
+  // (a string, a number, an object, a foreign key's value) shows them — a
+  // malformed entry must never start the map with the pins invisible AND no
+  // visible cause.
+  [['string "false"', { td_map_pois_visible: 'false' }],
+   ['number 0', { td_map_pois_visible: 0 }],
+   ['number 1', { td_map_pois_visible: 1 }],
+   ['empty string', { td_map_pois_visible: '' }],
+   ['object', { td_map_pois_visible: {} }],
+   ['null', { td_map_pois_visible: null }],
+   ['a foreign key only', { td_map_step_markers: false }]].forEach(function (pair) {
+    var f = makeFilterWindow([], POI_STOPS, pair[1]);
+    t.assert(String(f.slot.innerHTML).indexOf('class="mp-toggle-pois on"') !== -1
+      && f.slot._els['#mp-poi-list'].style.display !== 'none',
+      'a stored ' + pair[0] + ' still shows the POIs (only `false` hides them)');
+  });
+
+  // Both presses are written, through the versioned helper, and the flip is a
+  // DOM flip — never a re-render (which would tear Leaflet down).
+  poiChip.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
+  t.equal(poiChip.getAttribute('aria-pressed'), 'false',
+    'one press switches the POIs off and says so');
+  t.equal(poiChip.textContent, 'Hide', '...naming the action the switch now performs');
+  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.hide',
+    '...and moving its i18n key with the label, so a later language change keeps the right one');
+  t.equal(poiDefault.slot._els['#mp-poi-list'].style.display, 'none',
+    '...hiding the list it governs');
+  t.equal(poiDefault.slot._els['#mp-poi-search-wrap'].hidden, true,
+    '...and the search box with it');
+  filterDrawn.length = 0;
+  poiChip.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
+  t.equal(poiChip.getAttribute('aria-pressed'), 'true', 'pressing again switches them back on');
+  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.show', '...with the Show key back');
+  await flushMap();
+  t.assert(drawnLats().indexOf('40.1') !== -1, '...and the pins come back');
+  t.assert(poiDefault.storage.sets.length === 2
+    && poiDefault.storage.sets[0][0] === 'td_map_pois_visible'
+    && poiDefault.storage.sets[0][1] === false
+    && poiDefault.storage.sets[1][1] === true,
+    'both presses are persisted under ONE key (the choice is remembered, not just applied)');
+
+  // The round trip: what was written is what the next mount paints.
+  filterDrawn.length = 0;
+  var poiReload = makeFilterWindow(POI_SEED, POI_STOPS, { td_map_pois_visible: poiDefault.storage.values.td_map_pois_visible });
+  await flushMap();
+  t.assert(String(poiReload.slot.innerHTML).indexOf('class="mp-toggle-pois on"') !== -1,
+    'a fresh mount reads back the value the last press wrote');
+  t.assert(drawnLats().indexOf('40.1') !== -1 && drawnLats().indexOf('40.2') !== -1,
+    '...and the pins come back with it');
+
+  // Source contracts: one key, one reader, one applier, no raw localStorage.
+  t.assert(/var POIS_VISIBLE_KEY = 'td_map_pois_visible';/.test(mpBootSrc)
+    && /st\.get\(POIS_VISIBLE_KEY, true\) !== false/.test(mpBootSrc),
+    'the preference has ONE key and is read through the versioned helper, validated');
+  t.assert(/function _setPoisVisible\(visible, rootEl\)/.test(mpBootSrc),
+    'one applier owns the POI visibility state');
+  t.assert((mpBootSrc.match(/st\.set\(POIS_VISIBLE_KEY/g) || []).length === 1,
+    '...and one persisted write path (no second opinion on the key)');
+  t.assert(/togglePoisBtn\.addEventListener\('click', function \(e\) \{[\s\S]{0,120}?_setPoisVisible\(!_poisVisible, slotEl\);/.test(mpBootSrc)
+    && /_setPoisVisible\(_poisVisible, slotEl\);\n    \}/.test(mpBootSrc),
+    'the chip drives it and the mount applies it (both through the same applier)');
+  var poisApplier = mpBootSrc.slice(mpBootSrc.indexOf('function _setPoisVisible('),
+    mpBootSrc.indexOf('\n  }\n', mpBootSrc.indexOf('function _setPoisVisible(')));
+  t.assert(poisApplier.indexOf('_render(') === -1 && poisApplier.indexOf('mount(') === -1,
+    'applying it is class/attribute work — a re-render here would tear the Leaflet map down');
+  t.assert(/btn\.setAttribute\('data-i18n', key\);/.test(mpBootSrc),
+    'the label swap carries its dictionary key (a language change cannot desync them)');
+  t.assert(!/localStorage[^\n]*td_map_pois_visible/.test(mpBootSrc),
+    'no raw localStorage call for this key');
+  t.assert(/'panel\.map\.show' : 'panel\.map\.hide';/.test(mpBootSrc)
+    && /_t\(key, _poisVisible \? 'Show' : 'Hide'\)/.test(mpBootSrc)
+    && !/var _poisVisible = true;/.test(mpBootSrc),
+    'the Show/Hide copy comes from the dictionary, and the state is no longer hardcoded true');
+
+  console.log('\n29d. A remembered OFF explains the empty POI tab — and leads back');
+  // User request: "Make the remembered POI switch discoverable to the user who
+  // hid it and forgot, so an empty-looking POI tab explains itself." The switch
+  // now outlives the session, so the tab can open with its rows hidden and
+  // nothing on screen connecting that emptiness to a control pressed days ago.
+  // The explainer stands where the rows would be, names the switch, and carries
+  // the one press that brings them back — through the SAME applier the chip does.
+  filterDrawn.length = 0;
+  var hiddenOff = makeFilterWindow(POI_SEED, POI_STOPS, { td_map_pois_visible: false });
+  await flushMap();
+  t.assert(String(hiddenOff.slot.innerHTML).indexOf('id="mp-poi-hidden-note"') !== -1,
+    'the explainer ships in the POI tab markup');
+  t.equal(hiddenOff.slot._els['#mp-poi-hidden-note'].hidden, false,
+    'a remembered OFF paints the explainer on the FIRST frame (no interaction needed)');
+  t.equal(hiddenOff.slot._els['#mp-poi-list'].style.display, 'none',
+    '...standing in for the list, which stays hidden');
+  t.equal(hiddenOff.storage.sets.length, 0,
+    '...without writing the remembered value back on mount');
+  t.equal(hiddenOff.slot._els['#mp-poi-hidden-status'].textContent, 'Map markers are off',
+    'the state is announced in the live region too (a screen reader meets the same empty area)');
+  // Shown markers → no explainer: nothing is hidden, so the list's own empty
+  // states own that case and the note stays silent.
+  t.equal(poiDefault.slot._els['#mp-poi-hidden-note'].hidden, true,
+    'with the markers shown there is no explainer');
+  t.equal(poiDefault.slot._els['#mp-poi-hidden-status'].textContent, '',
+    '...and the live region stays silent');
+
+  // The way back: one press, the same applier, the remembered value flipped,
+  // the rows and pins back, and focus handed to something real.
+  filterDrawn.length = 0;
+  hiddenOff.slot._els['#mp-poi-hidden-show'].fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
+  t.equal(hiddenOff.slot._els['#mp-poi-hidden-note'].hidden, true,
+    'its action takes the explainer down');
+  t.equal(hiddenOff.slot._els['#mp-poi-list'].style.display, '',
+    '...revealing the list it was standing in for');
+  t.equal(hiddenOff.slot._els['#mp-toggle-pois'].getAttribute('aria-pressed'), 'true',
+    '...and leaving the visible switch saying the same thing (one state, two entry points)');
+  t.equal(hiddenOff.storage.sets.length === 1
+    && hiddenOff.storage.sets[0][0] === 'td_map_pois_visible'
+    && hiddenOff.storage.sets[0][1] === true, true,
+    '...with the choice persisted under the same single key the chip writes');
+  t.assert(hiddenOff.slot._els['#mp-toggle-pois']._focused === true,
+    'focus lands on a real control (this harness resolves no row, so the switch takes it)');
+  await flushMap();
+  t.assert(drawnLats().indexOf('40.1') !== -1 && drawnLats().indexOf('40.2') !== -1,
+    '...and the POI pins come back on the map');
+
+  // A sidebar re-render must not lose it: the note is a SIBLING of
+  // #mp-poi-list, which _renderWaypointList rewrites wholesale.
+  var hiddenRerender = makeFilterWindow(POI_SEED, POI_STOPS, { td_map_pois_visible: false });
+  await flushMap();
+  hiddenRerender.win.MapPanel.refresh(hiddenRerender.slot, { newRoute: true, waypoints: POI_STOPS });
+  t.assert(String(hiddenRerender.slot.innerHTML).indexOf('id="mp-poi-hidden-note"') !== -1,
+    'a sidebar re-render keeps the explainer in the markup');
+  t.equal(hiddenRerender.slot._els['#mp-poi-hidden-note'].hidden, false,
+    '...still shown for a remembered OFF');
+  t.equal(hiddenRerender.storage.sets.length, 0,
+    '...without re-writing the remembered value');
+
+  // Copy is the dictionary's, in both locales.
+  var poiHiddenKeys = ['panel.map.poisHiddenTitle', 'panel.map.poisHiddenDesc', 'panel.map.poisHiddenShow'];
+  poiHiddenKeys.forEach(function (key) {
+    t.assert(i18nDict.indexOf("'" + key + "'") !== -1, key + ' is in the dictionary');
+  });
+  var dictEsAt = i18nDict.indexOf('\n  es: {');
+  poiHiddenKeys.forEach(function (key) {
+    t.assert(dictEsAt !== -1
+      && i18nDict.slice(0, dictEsAt).indexOf("'" + key + "'") !== -1
+      && i18nDict.slice(dictEsAt).indexOf("'" + key + "'") !== -1,
+      key + ' has BOTH an English and a Spanish value (no untranslated string)');
+  });
+  t.assert(/data-i18n="panel\.map\.poisHiddenTitle"/.test(mpBootSrc)
+    && /data-i18n="panel\.map\.poisHiddenDesc"/.test(mpBootSrc)
+    && /data-i18n="panel\.map\.poisHiddenShow"/.test(mpBootSrc),
+    'the explainer takes its copy from the dictionary, never a hardcoded string');
+  // One state source, one applier, one action.
+  t.assert(/function _syncPoiHiddenNote\(rootEl\)/.test(mpBootSrc)
+    && /_syncPoiHiddenNote\(root\);/.test(mpBootSrc)
+    && /note\.hidden = _poisVisible;/.test(mpBootSrc),
+    'the explainer follows _poisVisible through the ONE applier (no second opinion)');
+  t.assert(/poiHiddenShowBtn\.addEventListener\('click', function \(e\) \{[\s\S]{0,220}?_setPoisVisible\(true, slotEl\);/.test(mpBootSrc),
+    'its action calls the same _setPoisVisible the switch does');
+  t.assert(/var firstRow = \(list && typeof list\.querySelector === 'function'\) \? list\.querySelector\('\.mp-poi'\) : null;/.test(mpBootSrc)
+    && /var target = firstRow \|\| slotEl\.querySelector\('#mp-toggle-pois'\);/.test(mpBootSrc),
+    'focus prefers the first restored row and falls back to the switch (never <body>)');
+  t.assert(/var ICO_EYE_OFF = _icoSvg\(/.test(mpBootSrc)
+    && /<span class="mp-poi-hidden-ico" aria-hidden="true">' \+ ICO_EYE_OFF/.test(mpBootSrc),
+    'its icon is inline SVG (ICO_EYE_OFF), not a glyph a font stack can lose');
+  t.assert(mpBootSrc.indexOf("'<div class=\"mp-poi-list\" id=\"mp-poi-list\"></div>'")
+    < mpBootSrc.indexOf("'<div class=\"mp-poi-hidden-note\" id=\"mp-poi-hidden-note\" hidden>'"),
+    'the explainer renders as a SIBLING of #mp-poi-list (a list re-render cannot drop it)');
 
   console.log('\n30. The sidebar collapses to a rail — and remembers it');
   // User request: "#mp-sidebar needs to be collapsible/expandable (persist it)".

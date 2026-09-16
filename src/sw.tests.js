@@ -157,8 +157,25 @@ function loadSw(overrides) {
     fetch: async (req) => {
       const url = typeof req === 'string' ? req : req.url;
       const mode = typeof req === 'string' ? 'default' : req.mode;
-      calls.push({ url, mode });
+      calls.push({ url, mode, cacheMode: typeof req === 'string' ? null : req.cache });
       const plan = overrides.fetchPlan || {};
+      // The dev-server marker the worker probes for. A real Vite dev server
+      // answers /@vite/client with JavaScript; production answers 404 (or the
+      // app's HTML fallback) — which is how the worker tells the two apart.
+      if (url.indexOf('/@vite/client') !== -1) {
+        const kind = plan.devClient || 'missing';
+        if (kind === 'throw') throw new TypeError('Failed to fetch');
+        if (kind === 'js') return corsTypedResponse('export const c = 1;', 'text/javascript; charset=utf-8');
+        if (kind === 'html') return corsTypedResponse('<html><body>index</body></html>', 'text/html; charset=utf-8');
+        return corsTypedResponse('<html><body>not found</body></html>', 'text/html; charset=utf-8', 404);
+      }
+      // The shell's root-level ESM entries (mirrored build output outside dev).
+      if (url.indexOf('/src/utils/') !== -1) {
+        if (plan.shellModule === 'throw') throw new TypeError('Failed to fetch');
+        if (plan.shellModule === '404') return corsTypedResponse('<html>404</html>', 'text/html', 404);
+        if (plan.shellModule === 'html') return corsTypedResponse('<html>maintenance</html>', 'text/html; charset=utf-8');
+        return corsTypedResponse('window.MAP_CONFIG = { tile: 1 };', 'application/javascript; charset=utf-8');
+      }
       if (mode === 'cors') {
         const kind = plan.cors || 'image';
         if (kind === 'throw') throw new TypeError('Failed to fetch');
@@ -188,11 +205,25 @@ function loadSw(overrides) {
       skipWaiting: () => {},
       clients: { claim: async () => {}, matchAll: async () => [], openWindow: async () => {} },
       registration: { showNotification: async () => {} },
+      // A real worker global has self.location (the worker's own URL); the
+      // install probe builds its absolute /@vite/client URL from it.
+      location: { href: ORIGIN + '/sw.js', origin: ORIGIN },
     },
   };
   vm.createContext(sandbox);
   vm.runInContext(stripEsm(CACHE_SRC) + '\n' + stripEsm(SW_SRC), sandbox, { filename: 'sw.js' });
-  return { sandbox, listeners, calls, caches: cachesApi };
+  overrides.fetchPlan = overrides.fetchPlan || {};
+  return { sandbox, listeners, calls, caches: cachesApi, plan: overrides.fetchPlan };
+}
+
+/** Drive a lifecycle event (install / activate) the way the browser does and
+ *  wait for what it asked the runtime to keep alive — the worker resolves the
+ *  dev-vs-production question inside install's waitUntil. */
+function fireLifecycle(sw, type) {
+  const waits = [];
+  const event = { waitUntil: (p) => waits.push(p) };
+  (sw.listeners[type] || []).forEach((fn) => fn(event));
+  return Promise.all(waits);
 }
 
 /** Drive the shipping fetch listener the way the browser does. */
@@ -220,6 +251,14 @@ function navigateRequest(url) {
 
 function tileRequest(url) {
   return new Request(url || TILE_URL, { mode: 'no-cors' });
+}
+
+/** A `<script type="module">` request: same-origin (module scripts are always
+ *  fetched CORS), destination 'script'. `Request` refuses to set destination
+ *  (only the browser sets it), so this passes the same shape the browser would,
+ *  exactly like navigateRequest above. */
+function scriptRequest(url) {
+  return { url: url, method: 'GET', mode: 'cors', destination: 'script', cache: 'default' };
 }
 
 // ── Harness ────────────────────────────────────────────────────────────
@@ -423,6 +462,112 @@ function bodyText(res) {
       'all three strategies are wrapped by the response net (plus its own definition)');
     assert.ok(SW_SRC.indexOf("res.type === 'opaque'") === -1,
       'opaque responses are still never cached');
+  });
+
+  console.log('\n5. Shell modules: cached outside dev, never behind a dev server');
+
+  const CONFIG_URL = ORIGIN + '/src/utils/Config.mjs';
+  const staticCacheName = (sw) => 'td-static-' + sw.sandbox.CACHE_VERSION;
+  // The classifier is concatenated into the same vm context, so its top-level
+  // `var SHELL_MODULE_PATHS` is a global there — read it that way rather than
+  // through window.OfflineCache (a real worker has no window).
+  const shellPaths = (sw) => sw.sandbox.SHELL_MODULE_PATHS;
+
+  await t('outside dev, install precaches the shell ESM entries (no page load needed)', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    const probe = sw.calls.filter((c) => c.url.indexOf('/@vite/client') !== -1);
+    assert.strictEqual(probe.length, 1, 'install asks the origin whether a dev server is serving it');
+    assert.strictEqual(probe[0].cacheMode, 'no-store', '...without leaving the marker in the HTTP cache');
+    const store = sw.caches._entries(staticCacheName(sw));
+    const paths = shellPaths(sw);
+    assert.ok(paths.indexOf('/src/utils/Config.mjs') !== -1 && paths.indexOf('/src/utils/Theme.mjs') !== -1,
+      'the shell\u2019s two root-level entries are on the list');
+    paths.forEach((p) => assert.ok(store.has(ORIGIN + p), 'precached ' + p));
+  });
+
+  await t('a shell module is served from the network online, the cache offline', async () => {
+    const online = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok' } });
+    await fireLifecycle(online, 'install');
+    const out = dispatch(online, scriptRequest(CONFIG_URL));
+    assert.ok(out.responded, 'the shell module is handled (this is the offline-boot fix)');
+    assert.ok(/MAP_CONFIG/.test(await bodyText(await out.response)),
+      'online the FRESH file answers (static is stale-while-revalidate, never stale-first)');
+
+    // Offline: the network is gone, so the cached copy has to boot the shell.
+    const offline = loadSw({ fetchPlan: { devClient: 'missing', plain: 'throw' } });
+    offline.caches._entries(staticCacheName(offline)).set(CONFIG_URL,
+      new Response('window.MAP_CONFIG = { tile: 1 };', { headers: { 'Content-Type': 'application/javascript' } }));
+    await fireLifecycle(offline, 'install');
+    const res = await dispatch(offline, scriptRequest(CONFIG_URL)).response;
+    assert.ok(/MAP_CONFIG/.test(await bodyText(res)),
+      'offline the cached module answers, so window.MAP_CONFIG survives the boot');
+    assert.notStrictEqual(res.status, 504, '...and the request is not the bare offline 504');
+  });
+
+  await t('a non-JavaScript body is never pinned into the cache (a mid-deploy HTML page)', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', shellModule: 'html' } });
+    await fireLifecycle(sw, 'install');
+    assert.strictEqual(sw.caches._entries(staticCacheName(sw)).size, 0,
+      'a 200 text/html answer at a module URL is not stored (the browser would refuse it, with nosniff)');
+  });
+
+  await t('behind a dev server they are left alone AND never cached', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'js', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    assert.strictEqual(sw.caches._entries(staticCacheName(sw)).size, 0,
+      'nothing is precached when the origin answers the HMR client with JavaScript');
+    assert.strictEqual(dispatch(sw, scriptRequest(CONFIG_URL)).responded, false,
+      'the live module request is not intercepted at all (HMR + the module graph stay the dev server\u2019s)');
+    assert.strictEqual(dispatch(sw, scriptRequest(ORIGIN + '/src/panels/MapPanel.mjs')).responded, false,
+      '...and every other /src/ module keeps the bypass it always had');
+    assert.strictEqual(dispatch(sw, scriptRequest(ORIGIN + '/@vite/client')).responded, false,
+      '...as does the dev server\u2019s own client');
+    // The HTML fallback case: a dev server that answers the marker with HTML is
+    // still a dev server by the content-type test? No \u2014 it is production
+    // answering 200 text/html, which is exactly what production does.
+    const prod = loadSw({ fetchPlan: { devClient: 'html', plain: 'ok' } });
+    await fireLifecycle(prod, 'install');
+    assert.ok(prod.caches._entries(staticCacheName(prod)).has(CONFIG_URL),
+      'a non-JavaScript answer to the marker means production (the app\u2019s own HTML fallback)');
+  });
+
+  await t('an inconclusive probe keeps them out of the cache, and activate retries', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'throw', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    assert.strictEqual(sw.caches._entries(staticCacheName(sw)).size, 0,
+      'an unknown mode caches nothing (the safe direction)');
+    assert.strictEqual(dispatch(sw, scriptRequest(CONFIG_URL)).responded, false,
+      '...and leaves the request alone');
+    // The origin answers properly before activate: the retry resolves it.
+    sw.plan.devClient = 'missing';
+    await fireLifecycle(sw, 'activate');
+    assert.ok(sw.caches._entries(staticCacheName(sw)).has(CONFIG_URL),
+      'activate retries, so a transient install-time failure heals in the same generation');
+  });
+
+  console.log('\n6. Source contracts: the decision stays measured, never guessed');
+
+  await t('the dev-vs-production decision is measured, and the default stays off', () => {
+    assert.ok(/let shellModuleCaching = false;/.test(SW_SRC),
+      'the worker starts from "do not cache shell modules"');
+    assert.ok(SW_SRC.indexOf('async function probeDevServer()') !== -1
+      && SW_SRC.indexOf("shellModuleUrl('/@vite/client')") !== -1,
+      'a probe answers the question instead of the URL shape guessing it');
+    assert.ok(/if \(dev === null\) return false;/.test(SW_SRC),
+      'an inconclusive probe keeps them out of the cache');
+    assert.ok(SW_SRC.indexOf("new Request(shellModuleUrl('/@vite/client'), { cache: 'no-store', mode: 'same-origin' })") !== -1,
+      'the probe is a same-origin, no-store request');
+    assert.ok(SW_SRC.indexOf('/@vite/client') !== -1 && CACHE_SRC.indexOf("'/@vite/'") !== -1,
+      'the probe target is a member of the classifier\u2019s dev-server namespace');
+    assert.ok(/strategyFor\(req\.mode, req\.url, req\.destination, undefined, \{ shellModules: shellModuleCaching \}\)/.test(SW_SRC),
+      'the fetch handler passes the measured mode into the classifier');
+    assert.ok(/opts\.shellModules === true/.test(CACHE_SRC),
+      'the classifier only opens up for an explicit true (fail-safe)');
+    assert.ok(/SHELL_MODULE_PATHS/.test(SW_SRC) && /precacheShellModules\(\)/.test(SW_SRC),
+      'install precaches the classifier\u2019s own list (never a second copy)');
+    assert.ok(SW_SRC.indexOf('console.log') === -1,
+      'no bare console.log in the worker (audit:console is a blocking gate)');
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

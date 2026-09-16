@@ -73,11 +73,37 @@
     return ACTIVITY_DISPLAY[activityId] || String(activityId);
   }
 
+  // Localized label lookup with an English fallback (same shape as the other
+  // surface-level `_t` helpers). Kept local so this component stays
+  // self-contained per its include contract.
+  function _chipT(key, fallback, vars) {
+    var out = (fallback != null) ? fallback : key;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var g = window.globalT(key);
+        if (typeof g === 'string' && g && g !== key) out = g;
+      }
+    } catch (_) { /* no dictionary loaded — English stands */ }
+    if (vars) {
+      for (var k in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, k)) {
+          out = String(out).split('{' + k + '}').join(String(vars[k]));
+        }
+      }
+    }
+    return out;
+  }
+
+  // Crew chip label. A one-person crew reads "Solo" — it used to read the raw
+  // lowercase token ('solo'), which is a state value, not copy: it looked
+  // like a debugging leftover next to 'Hike' / 'Aug 23' and could not be
+  // translated (user report: "Solo is not shown").
   function formatCrew(crew) {
     if (!crew) return '';
     var ids = String(crew).split(',').filter(function (s) { return s.trim(); });
     if (!ids.length) return '';
-    return ids.length === 1 ? 'solo' : ids.length + ' people';
+    if (ids.length === 1) return _chipT('designer.chip.crewSolo', 'Solo');
+    return _chipT('designer.chip.crewPeople', '{n} people', { n: ids.length });
   }
 
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -214,10 +240,17 @@
         var dur = formatDuration(values.durationDays);
         if (dur && values.durationType) {
           var type = formatDurationType(values.durationDays);
+          // The combined chip is type + length, but the type LABEL sometimes
+          // already states the length: '2-Day Trip · 2d' and 'Day Trip · 1d'
+          // said the same thing twice (user report). Those two drop the
+          // redundant tail; the labels that carry no number of their own
+          // ('Quick Trip' = hours, 'Multi-Day Trek' / 'Extended Trek') keep it,
+          // because there the tail is the only length on the pill.
+          var labelAlreadyCounts = !!type && /\d/.test(type.label);
           item = {
             key: key,
             icon: type ? type.icon : '⏱',
-            label: type ? type.label + ' · ' + dur : dur,
+            label: type ? (labelAlreadyCounts ? type.label : type.label + ' · ' + dur) : dur,
             typeClass: true
           };
         } else if (dur) {

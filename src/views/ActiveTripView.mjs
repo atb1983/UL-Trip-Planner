@@ -9408,6 +9408,9 @@ function atHydrateHeaderFromDraft(canvas) {
     }
   }
   atSyncTripChips(canvas, draft, actEmoji);
+  // A reload with the map panel already open must start slim — the rail's
+  // panel router is not on that path.
+  atSyncRouteCardVariant();
   // Current-location band: the hero's PRIMARY "where am I" indicator (user
   // request — the small row-2 chip hid on hover and was easy to miss). The
   // chip stays in step underneath so the row never contradicts the band.
@@ -9665,6 +9668,68 @@ function atCurrentLocation(draft) {
   return { waypoints: wps, current: current, complete: complete, total: wps.length };
 }
 
+// ── Place display names for the hero's "where am I" surfaces ──────────
+// A waypoint picked on the map is stored with a RAW coordinate name
+// ("38.9840, -3.9298"). When that point IS the user's saved home base, the
+// coordinates are strictly worse copy than the name the user already gave
+// the place: nobody reads "next: 38.9840, -3.9298" as "you are at home".
+// The band and the matching row-2 chip resolve through this ONE helper so
+// the two surfaces can never disagree, and the label reuses the shell's
+// existing key for exactly this case (shell.topbar.myLocation) rather than
+// inventing a second phrase for it.
+var AT_COORD_NAME_RE = /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/;
+
+/** The saved home base as { lat, lon }, or null. Store first (the live
+ *  value), then the persisted keys — after a restart the store may not be
+ *  loaded yet while the coordinates survive, which is the same fallback
+ *  order the conditions/weather seams use. */
+function atReadHomeBase() {
+  if (typeof window === 'undefined') return null;
+  try {
+    if (window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+      var home = window.globalLocationStore.getHomeLocationFlat();
+      if (home && typeof home.lat === 'number' && isFinite(home.lat)) {
+        var hlon = (typeof home.lon === 'number') ? home.lon : home.lng;
+        if (typeof hlon === 'number' && isFinite(hlon)) return { lat: home.lat, lon: hlon };
+      }
+    }
+  } catch (_) { /* fall through to the persisted keys */ }
+  try {
+    if (window.localStorage) {
+      var raw = window.localStorage.getItem('user_location_coords');
+      var c = raw ? JSON.parse(raw) : null;
+      if (c && typeof c.lat === 'number' && typeof c.lon === 'number'
+          && isFinite(c.lat) && isFinite(c.lon)) {
+        return { lat: c.lat, lon: c.lon };
+      }
+    }
+  } catch (_) { /* no home base known — the raw name stands */ }
+  return null;
+}
+
+/** True when the two coordinates are the same place (≈200 m — wide enough
+ *  for a 4-decimal store plus GPS jitter, far tighter than the next stop). */
+function atSamePlace(aLat, aLon, bLat, bLon) {
+  if (typeof aLat !== 'number' || typeof aLon !== 'number') return false;
+  if (typeof bLat !== 'number' || typeof bLon !== 'number') return false;
+  return Math.abs(aLat - bLat) < 0.002 && Math.abs(aLon - bLon) < 0.002;
+}
+
+/** Display name for a place in the hero: the user's own name when there is
+ *  one, 'My location' when a coordinate-named point is the saved home base,
+ *  and the stored name otherwise. Never invents a name for an unrelated
+ *  coordinate — a pinned mid-route point with no name keeps its numbers. */
+function atPlaceDisplayName(name, lat, lon) {
+  var raw = String(name == null ? '' : name).trim();
+  if (!raw) return '';
+  if (!AT_COORD_NAME_RE.test(raw)) return raw;
+  var home = atReadHomeBase();
+  if (home && atSamePlace(lat, lon, home.lat, home.lon)) {
+    return _atT('shell.topbar.myLocation', 'My Location');
+  }
+  return raw;
+}
+
 // Keep the small row-2 location chip in step with the prominent band: once a
 // check-in exists the chip names the CURRENT waypoint, not the planned start.
 function atSyncCurrentLocChip(canvas, draft) {
@@ -9676,10 +9741,11 @@ function atSyncCurrentLocChip(canvas, draft) {
     if (!chip) return;
     var info = atCurrentLocation(draft);
     if (!info || !info.current) return;
+    var label = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
     var txt = chip.querySelector('.trip-chip-txt');
-    if (txt) txt.textContent = info.current.name;
+    if (txt) txt.textContent = label;
     chip.hidden = false;
-    if (chip.setAttribute) chip.setAttribute('title', info.current.name);
+    if (chip.setAttribute) chip.setAttribute('title', label);
   } catch (_) { /* chip row may be a stub — cosmetic only */ }
 }
 
@@ -9715,7 +9781,8 @@ function atHydrateCurrentLoc(canvas, draft) {
   var nameEl = canvas.querySelector('[data-bind="at-hero-current-loc-name"]');
   var metaEl = canvas.querySelector('[data-bind="at-hero-current-loc-meta"]');
   var nextEl = canvas.querySelector('[data-bind="at-hero-current-loc-next"]');
-  if (nameEl) nameEl.textContent = info.current.name;
+  var hereLabel = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
+  if (nameEl) nameEl.textContent = hereLabel;
   if (metaEl) metaEl.textContent = (info.current.index + 1) + '/' + info.total;
   var wps = info.waypoints;
   var nxt = (info.current.index + 1 < wps.length) ? wps[info.current.index + 1] : null;
@@ -9724,7 +9791,8 @@ function atHydrateCurrentLoc(canvas, draft) {
       // Key must match the dict entry ('at.hero.currentLoc.next') — the bare
       // 'hero.currentLoc.next' this used to pass missed the dict, so the
       // Spanish line was unreachable and every locale read English.
-      nextEl.textContent = _atT('at.hero.currentLoc.next', 'next: {name}', { name: String(nxt.name) });
+      var nextLabel = atPlaceDisplayName(nxt.name, nxt.lat, nxt.lon);
+      nextEl.textContent = _atT('at.hero.currentLoc.next', 'next: {name}', { name: String(nextLabel) });
       nextEl.hidden = false;
     } else { nextEl.hidden = true; nextEl.textContent = ''; }
   }
@@ -9747,29 +9815,48 @@ function atHydrateCurrentLoc(canvas, draft) {
 }
 
 // Compact hint shown when chips are collapsed (hover-reveal). Reads the
-// same draft data as atSyncTripChips to build a one-line summary:
-// "Hiking · Solo · 12.4 km". Hidden on touch devices via CSS.
+// same draft data as atSyncTripChips — through the SAME formatters — to
+// build a one-line summary: "Hike · Solo · 12.4 km". Hidden on touch
+// devices via CSS.
+//
+// Two contracts worth knowing:
+//   • the labels come from TripSummaryChips' own formatters (activity
+//     display names, crew label), so the collapsed hint can never disagree
+//     with the chip row it stands in for — a raw lowercase state value
+//     ('solo', 'hike') is exactly what made the hint read like debug output;
+//   • the span DROPS its data-i18n attribute once hydrated. The element
+//     carries data-i18n="at.hero.chips.loading" as its pre-hydration
+//     placeholder, and every globalReapplyI18n() pass (shell mount, language
+//     sync, panel refresh) would otherwise stamp "Loading…" back over the
+//     live summary — the reported "the hint never shows my trip" bug.
 function atHydrateChipsHint(canvas, draft) {
   if (!canvas) return;
   try {
     var el = canvas.querySelector('#at-chips-hint-text');
     if (!el) return;
+    var SC = (typeof window !== 'undefined') ? window.TripSummaryChips : null;
+    var fmtActivity = (SC && typeof SC.formatActivity === 'function')
+      ? SC.formatActivity
+      : function (id, custom) { return id === 'custom' ? (custom || 'Custom') : (id ? String(id) : ''); };
+    var fmtCrew = (SC && typeof SC.formatCrew === 'function')
+      ? SC.formatCrew
+      : function (crew) { return crew ? 'Solo' : ''; };
     var parts = [];
     if (draft && draft.activity) {
-      var act = draft.activity === 'custom'
-        ? (draft.customActivityName || 'Custom')
-        : String(draft.activity);
+      var act = fmtActivity(draft.activity, draft.customActivityName);
       if (act) parts.push(act);
     }
     if (draft && draft.crew) {
-      var crew = String(draft.crew);
-      if (crew && crew !== 'solo') parts.push(crew.charAt(0).toUpperCase() + crew.slice(1));
-      else parts.push('Solo');
+      var crew = fmtCrew(draft.crew);
+      if (crew) parts.push(crew);
     }
     if (draft && typeof draft.distance === 'number' && draft.distance > 0) {
       parts.push(draft.distance.toFixed(1) + ' km');
     }
     el.textContent = parts.length ? parts.join(' · ') : '';
+    // Hydrated: the placeholder key must go, even for an empty summary —
+    // otherwise the next i18n pass resurrects "Loading…" over a live hint.
+    if (typeof el.removeAttribute === 'function') el.removeAttribute('data-i18n');
   } catch (_) { /* hint may be missing in test stubs */ }
 }
 
@@ -10160,6 +10247,24 @@ function atHydrateHeroWeather(canvas, draft) {
   }
   atSetBind(canvas, 'at-header-wx-lo', lo != null ? lo + '°' : '--°');
   atSetBind(canvas, 'at-header-wx-hi', hi != null ? hi + '°' : '--°');
+
+  // The capsule shows only icon + current temp until the hero is hovered /
+  // focused (user request — the same hover-reveal the chip row uses), so the
+  // detail line is no longer in the accessible tree by default. Carry the
+  // whole reading in the button's name instead: a screen-reader user gets
+  // MORE than the visual compact state, never less. The data-i18n-aria-label
+  // attribute is dropped once the live reading is in — otherwise the next
+  // globalReapplyI18n() pass would overwrite it with the generic "Open
+  // weather briefing" (the same clobber the chips hint had).
+  if (wxEl && typeof wxEl.setAttribute === 'function') {
+    var bits = [];
+    if (temp != null) bits.push(_atT('at.hero.wx.now', 'Now') + ' ' + temp + '°C');
+    if (hi != null) bits.push(_atT('at.hero.wx.hi', 'high {n}°', { n: hi }));
+    if (lo != null) bits.push(_atT('at.hero.wx.lo', 'low {n}°', { n: lo }));
+    var ariaBase = _atT('at.hero.wx.aria', 'Open weather briefing');
+    wxEl.setAttribute('aria-label', bits.length ? ariaBase + '. ' + bits.join(' · ') : ariaBase);
+    if (typeof wxEl.removeAttribute === 'function') wxEl.removeAttribute('data-i18n-aria-label');
+  }
 
   // Color-grade the hero temp + hi/lo with universal grading (GearKit).
   try {
@@ -12970,8 +13075,55 @@ function atRunClosetDriftCheck(delayMs) {
   return null;
 }
 
+// ── Route card vs the map surface (user request: "what is your
+// recommendation?") ─────────────────────────────────────────────────────
+//
+// RECOMMENDATION, implemented: one route surface per region of the screen.
+// The briefing's Route Map card and the inspector's map both showed the route
+// at the same time — the card as a thumbnail with "My location → madrid", the
+// inspector as the live map — so the same two facts appeared twice, and the
+// card's "Full map →" pointed at something already on screen.
+//
+// The card is the GLANCE surface (distance + endpoints + the action), the map
+// is the INTERACTIVE one. While the map panel is open the card keeps its
+// header, its distance and its "Full map →" action but drops the mini map
+// graphic — the one part that duplicates the live map beside it. Nothing is
+// lost: the graphic only ever said "there is a line between these two points",
+// which the open map says better.
+//
+// Driven from the panel router (below), which the shell already calls with the
+// panel name on every rail open, plus one read of the inspector's current
+// panel at hydration time so a reload with the map already open starts slim.
+function atSetRouteCardSlim(slim) {
+  try {
+    var canvas = document.getElementById('shell-canvas');
+    if (!canvas || !canvas.classList) return;
+    canvas.classList.toggle('at-map-panel-open', !!slim);
+    var card = canvas.querySelector('.br-card--route');
+    if (card && card.classList) card.classList.toggle('br-card--route-slim', !!slim);
+    if (card && card.setAttribute) {
+      card.setAttribute('data-route-card-variant', slim ? 'slim' : 'full');
+    }
+  } catch (_) { /* chrome stub — cosmetic only */ }
+}
+
+/** Slim the route card when the inspector is ALREADY showing the map (a
+ *  reload mid-session never passes through the rail's panel router). */
+function atSyncRouteCardVariant() {
+  var open = false;
+  try {
+    if (typeof window !== 'undefined' && window.globalRightInspector
+        && window.globalRightInspector.activePanelId === 'map') open = true;
+  } catch (_) { /* no inspector — the card stays full */ }
+  atSetRouteCardSlim(open);
+}
+
 function atRoutePanelToSideInspector(panelName, options) {
   if (typeof window === 'undefined') return false;
+  // One route surface per region (see atSetRouteCardSlim): the canvas Route
+  // Map card goes slim only while the MAP panel is the active one, and every
+  // other panel (including the early-return routes below) restores it.
+  atSetRouteCardSlim(panelName === 'map');
   var gearPanel = document.getElementById('at-side-gear-panel');
   var briefPanel = document.querySelector('.at-side-briefing');
   var journalPanel = document.getElementById('at-side-journal-panel');

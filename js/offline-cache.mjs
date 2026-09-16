@@ -25,6 +25,16 @@
  *   - Static assets (same-origin /js, /styles, /vendor, /fragments, /assets
  *     + css/js/mjs/svg/png/woff2): stale-while-revalidate — fresh first,
  *     cached copy as fallback.
+ *   - The shell's ROOT-LEVEL ESM entries (/src/utils/Config.mjs + its own
+ *     `./Theme.mjs` import, see SHELL_MODULE_PATHS): the one /src/ surface that
+ *     is a BUILD ARTIFACT outside dev, so they cache like static assets — but
+ *     only when the worker has established it is not talking to a dev server
+ *     (`options.shellModules`, measured in src/sw.js). In dev those same URLs
+ *     are live modules from the Vite middleware, and caching them is precisely
+ *     what DEV_SERVER_PATH_PREFIXES exists to prevent. Without this the shell
+ *     boots online but not offline: a dead Config.mjs takes window.MAP_CONFIG,
+ *     window.APP_CONSTANTS, window.CONFIG and window.UNIFIED_ACTIVITIES with it
+ *     and the app never starts.
  *   - Shell navigation: network-first, fall back to the cached shell so a
  *     reload offline still boots the app.
  *   - Cross-origin non-tile requests and non-GET requests: never touched.
@@ -65,6 +75,32 @@ var STATIC_PATH_PREFIXES = [
   '/js/', '/styles/', '/vendor/', '/fragments/', '/assets/', '/img/'
 ];
 
+/**
+ * The shell's root-level ESM entries — the ONLY /src/ URLs the browser asks for
+ * as part of the shipped app.
+ *
+ * `src/utils/GlobalCore.html` emits `<script type="module" src="src/utils/Config.mjs">`
+ * VERBATIM, so the browser resolves the relative src against the document and
+ * requests `/src/utils/Config.mjs`; Config.mjs's only static import
+ * (`./Theme.mjs`) resolves to `/src/utils/Theme.mjs`. Outside development both
+ * are served from the build's mirror (`public/src/utils`, mounted by
+ * `server/bootstrap/middleware.mjs`) as byte-identical copies of the source, so
+ * caching them is caching build output — which is why they may be cached even
+ * though every OTHER `/src/` URL is dev-server traffic.
+ *
+ * The list is EXACT (pathname equality — no prefix or suffix matching), and it
+ * is the mirror's `src/utils/*.mjs` set: `js/offline-cache.tests.js` derives that
+ * set from `vite.config.mjs` and fails if the two ever drift. The fourth mirror,
+ * `src/presenters/PluginsPresenter.js`, is deliberately ABSENT: that URL is an
+ * AUTHENTICATED route, and a service worker must never put authenticated bytes
+ * in a shared cache (a later request could be answered for a different session).
+ */
+var SHELL_MODULE_PATHS = [
+  '/src/utils/Config.mjs',
+  '/src/utils/Theme.mjs',
+  '/src/utils/WeatherGrades.mjs'
+];
+
 var STATIC_EXT_RE = /\.(?:css|mjs|js|svg|png|woff2?|ttf|otf|json)$/i;
 
 /**
@@ -83,6 +119,25 @@ var STATIC_EXT_RE = /\.(?:css|mjs|js|svg|png|woff2?|ttf|otf|json)$/i;
 var DEV_SERVER_PATH_PREFIXES = [
   '/src/', '/@vite/', '/@id/', '/@fs/', '/node_modules/.vite/', '/node_modules/'
 ];
+
+/** True when the URL is one of the shell's root-level ESM entries (see
+ *  SHELL_MODULE_PATHS). Exact pathname match: `/src/utils/Config.mjs.map`, a
+ *  sibling module or a deeper path is NOT the shipped entry and stays on the
+ *  dev-server bypass. Query strings are ignored (a module URL is the same file
+ *  whether or not a bundler appended a cache-buster). */
+function isShellModuleUrl(urlStr) {
+  if (!urlStr) return false;
+  var u;
+  try {
+    u = new URL(urlStr);
+  } catch (_) {
+    return false;
+  }
+  for (var i = 0; i < SHELL_MODULE_PATHS.length; i++) {
+    if (u.pathname === SHELL_MODULE_PATHS[i]) return true;
+  }
+  return false;
+}
 
 /** True when the URL is a Vite/bundler dev-server path (never cacheable). */
 function isDevServerUrl(urlStr) {
@@ -172,9 +227,14 @@ function isSameOrigin(urlStr, baseOrigin) {
  * @param {string} [destination] Request.destination ('document', 'image', …)
  * @param {string} [baseOrigin] page origin (tests pass explicit; browser
  *        falls back to location.origin)
+ * @param {{shellModules?: boolean}} [options] `shellModules: true` allows the
+ *        shell's root-level ESM entries to be cached (SHELL_MODULE_PATHS). The
+ *        worker passes it ONLY once it has established this origin is not
+ *        served by a dev server; absent/false keeps the previous verdict for
+ *        every /src/ URL, which is what the unit tests for the dev bypass pin.
  * @returns {'tiles'|'static'|'shell'|'network-only'}
  */
-function strategyFor(mode, urlStr, destination, baseOrigin) {
+function strategyFor(mode, urlStr, destination, baseOrigin, options) {
   if (!urlStr) return 'network-only';
   try {
     new URL(urlStr);
@@ -187,10 +247,19 @@ function strategyFor(mode, urlStr, destination, baseOrigin) {
   // Tiles are cache-first regardless of origin (public content-addressable).
   if (isTileUrl(urlStr)) return 'tiles';
   if (!isSameOrigin(urlStr, baseOrigin)) return 'network-only';
+  var opts = options || {};
+  var shellModule = isShellModuleUrl(urlStr);
   // Dev-server traffic is never intercepted (see DEV_SERVER_PATH_PREFIXES):
   // caching a transformed dev module strands the module graph and breaks HMR.
-  if (isDevServerUrl(urlStr)) return 'network-only';
+  // The shell's root-level entries are the single exception, and only under
+  // `shellModules` — i.e. once the worker knows it is NOT behind that dev server
+  // (outside dev those two URLs are the build's byte-identical mirror, and an
+  // offline boot needs them to start at all).
+  if (isDevServerUrl(urlStr) && !(opts.shellModules === true && shellModule)) {
+    return 'network-only';
+  }
   if (mode === 'navigate' || destination === 'document') return 'shell';
+  if (opts.shellModules === true && shellModule) return 'static';
   if (isStaticAssetUrl(urlStr)) return 'static';
   return 'network-only';
 }
@@ -199,12 +268,14 @@ var OfflineCache = {
   TILE_HOST_PATTERNS: TILE_HOST_PATTERNS,
   CACHE_VERSION: CACHE_VERSION,
   TILE_CACHE: TILE_CACHE,
+  SHELL_MODULE_PATHS: SHELL_MODULE_PATHS,
   isTileUrl: isTileUrl,
   isApiUrl: isApiUrl,
   isStaticAssetUrl: isStaticAssetUrl,
   isSameOrigin: isSameOrigin,
   isImageContentType: isImageContentType,
   isDevServerUrl: isDevServerUrl,
+  isShellModuleUrl: isShellModuleUrl,
   strategyFor: strategyFor
 };
 
@@ -216,11 +287,13 @@ export {
   OfflineCache,
   CACHE_VERSION,
   TILE_CACHE,
+  SHELL_MODULE_PATHS,
   isTileUrl,
   isApiUrl,
   isStaticAssetUrl,
   isSameOrigin,
   isImageContentType,
   isDevServerUrl,
+  isShellModuleUrl,
   strategyFor
 };

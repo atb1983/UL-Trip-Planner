@@ -1194,6 +1194,38 @@ than opening the map with its contents hidden for no visible reason.
 
 **The numbered step markers have their own toggle on the Route Details page, and that is remembered too.** `_stepMarkersVisible` restores from `td_map_step_markers` (`tripdialed.storage.v1.td_map_step_markers`, boolean, default VISIBLE) and is written by `_setStepMarkersVisible` — the ONE applier, driven by the `#mp-step-toggle` chip in the page head. The read is fail-safe in the other direction from the sidebar: only an exact stored `false` takes the steps off the map, so a malformed or foreign value can never remove the route's own turn-by-turn markers with no visible cause. Two contracts are deliberate. First, `_drawRoutePolyline` still BUILDS the marker group through the shared `buildStepMarkers` seam and gates only the `addTo`, so the toggle is a layer add/remove (`_applyStepMarkersVisibility`) that never rebuilds or refetches anything — and the flip is DOM-only, never a `_render`, which would tear Leaflet down and drop the user's pan/zoom. Second, the chip is `flex: 0 0 auto` in a head that wraps: measured in Chromium at the panel's real 210-300px sidebar track, the labelled chip never fits beside the title's full width, so it takes its own row (full width at the 44px touch target in the ≤272px container), and the page title is never ellipsized to make room for it. The chip's `on` state is the cyan `buildStepMarkers` uses, and its state is carried by `aria-pressed` — never by colour alone.
 
+**The POIs section's Show/Hide switch is remembered the same way** (user request: "persist the Map
+markers (POIs) Show/Hide toggle the same way as the sidebar and step-markers preferences, through one
+storage key and a fail-safe read"). `_poisVisible` restores from `td_map_pois_visible`
+(`tripdialed.storage.v1.td_map_pois_visible`, boolean, default VISIBLE) and is written by
+`_setPoisVisible` — the ONE applier, which BOTH the `#mp-toggle-pois` chip and the mount call, so a
+remembered `false` is applied on the first frame (the chip's markup is rendered from the state, so
+there is no flash of the wrong label) and the chip, the list, the type chips, the search box and the
+POI pins can never disagree. The read is fail-safe like the step markers', in the safe direction: only
+an exact stored `false` hides the pins, so a malformed or foreign value can never open the map with the
+user's own places invisible (and the search box and chips hidden with them) for no visible cause. The
+write happens only on an actual CHANGE, so opening the panel never stamps a value the user did not
+choose. This is deliberately NOT a revival of the retired pre-v2 `mp_hiddenPointTypes` list: that was
+per-route filter state and stays gone — the per-TYPE chips and the name search remain session-scoped.
+
+**A remembered OFF explains itself** (user request: "Make the remembered POI switch discoverable to
+the user who hid it and forgot, so an empty-looking POI tab explains itself"). Because the choice
+outlives the session, the tab can open with its rows gone and nothing on screen connecting that
+emptiness to a control pressed days ago — and `Show` / `Hide` is a STATE label the reader has to
+already suspect. So `#mp-poi-hidden-note` stands where the rows would be: it names the switch, says
+the choice is remembered on this device (which is the difference between a preference and a bug), and
+carries its own **Show my places** action at a 44px touch target. Three contracts are deliberate.
+First, it is a SIBLING of `#mp-poi-list` — the node `_renderWaypointList` rewrites wholesale — so no
+list render can drop it; second, its visibility is the `hidden` attribute written by
+`_syncPoiHiddenNote`, called from `_setPoisVisible` alone, so the note, the chip, the list and the
+pins can never disagree; third, its button calls the SAME `_setPoisVisible(true)` the chip does and
+then hands focus to the first restored row (falling back to the switch, never `<body>`), so the tab
+leads somewhere instead of just explaining. The note is silent while the markers are shown — a tab
+with no places in it is the list's own empty states' job, not this one's. It is announced as well as
+drawn (`#mp-poi-hidden-status`, `role="status"`), the tab badge keeps counting the hidden places so
+the tab never looks empty from outside, and its icon is inline SVG (`ICO_EYE_OFF`, the shape of the
+app's `UL_ICONS.svgEyeOff`) because panel chrome never rides a platform font.
+
 **Two lifetimes share the tab, deliberately.** The POIs tab also lists route stops tagged
 with a POI category, which keep their existing (route-scoped) behaviour: they stay
 `routing:false` route annotations, they are saved with and discarded with the route, and
@@ -1563,3 +1595,120 @@ rectangle: painted, directly below the button it belongs to and across the same 
 emptied once armed; the ceiling copy under a capped button; and, at a 280px sidebar, the sentence wraps
 inside its own box with no overflow of the hint or the panel. Screenshots:
 `.freebuff/map-add-idle-hint.png` (idle) and `.freebuff/map-add-idle-hint-narrow.png`.
+
+### Addendum v20 — the POI tab searches by name, and the map follows (2026-09-16)
+
+The type chips answer "show me only the water" but nothing answered "where was that spring called
+Sierra…". Finding a place meant scanning a list that the account owns and grows, and the pins stayed
+pinned while the rows scrolled.
+
+- The POIs tab renders `#mp-poi-search` (a sibling class of the sidebar's geocode box, `.mp-poi-search`,
+  deliberately not a reuse: that one geocodes and flies the map, this one filters in place) with
+  `aria-controls="mp-poi-list"`, a real `<label>`-free accessible name, and a `#mp-poi-search-clear`
+  button that ships `hidden`. Its own `#mp-poi-search-status` is a `role="status"` live region.
+- **One query narrows both lifetimes.** `_poiQuery` is session state (never persisted) and the rows are
+  matched on the name the user SEES — the fallback label when a POI is unnamed — through
+  `_poiNameMatches`, so `_renderWaypointList` (both the saved library and the route-tagged POIs) and
+  the two marker renderers never disagree. Matching is case- AND accent-folded via
+  `_poiSearchFold` (`'penon'` finds `Peñón`), and a routing stop is never filtered — it is the route,
+  not a place the search owns.
+- **The type filter and the search compose.** The type chips keep reporting the whole type inventory
+  while a query is active, and clearing the query restores the type filter's own state instead of
+  resetting it.
+- The box follows the section's master switch (`#mp-toggle-pois`): with the markers off there is nothing
+  to narrow, so a live input over an empty area would be a dead control.
+- The tab badge counts what is SHOWN while a query is active, so it can never disagree with the rows
+  beneath it; the un-narrowed total moves into the live region ("3 of 5 POIs shown"). An empty result
+  names the query (`No POI matches "zzz"`) and never claims the user has no POIs.
+- The input FILLS its row (`align-self: stretch`) and the ≤560px block sets `height: auto` +
+  `min-height: 44px` on both the row and the field, so the pointer target is the field itself rather
+  than a 12px text box inside a 44px frame.
+
+**Tests.** `MapPanel.tests.js` §29b — the shipping input handler is driven with both lifetimes present:
+rows, badge, live region, both marker groups, accent folding, the empty state, the Escape-clears-first
+contract, the clear button returning the caret, the composition with the type filter, the master switch,
+plus source and copy pins (EN + ES, the query never persisted).
+
+**Browser proof.** `.freebuff/map-poi-search.cjs` (Playwright, 43 checks) boots the real panel + real
+`PoiStore` + real Leaflet against a fake server and types with a real keyboard: the pins are counted off
+the real layer groups (4 library pins + the 3 route markers), the route-tagged POI follows the query
+while the routing stops never do, the accent/case/whitespace cases hold, the field is what a tap lands on
+at 380px, and no page errors are raised. Screenshots: `.freebuff/map-poi-search.png` (desktop) and
+`.freebuff/map-poi-search-narrow.png` (phone).
+
+### Addendum v21 — Calculate Route stops looking like the commit CTA (2026-09-16)
+
+The sidebar footer stacked two full-width cyan pills: **Calculate Route** and, directly under it,
+**Save Route** / **Update Route**. Same fill, same border, same glow — so the tool that *builds* the
+route read as a variant of the action that *stores* it (user request: "the user knows that this
+calculate route doesn't have anything to do with update route").
+
+- **Structure.** Calculate now owns a row of its own (`.mp-calc-wrap` / `#mp-calc-route-wrap`) above a
+  dashed hairline, with the button and a caption inside it. The commit block (`.mp-actions-pin`) is
+  untouched beneath the hairline.
+- **Visual.** `mp-calc-route-cta` is *outlined* — `border-style: dashed`, a fainter fill, and **no
+  primary glow** — while the glow moved onto `.mp-sidebar-footer .mp-btn-primary`, where it now means
+  "this commits the route". The button keeps `mp-cta-primary`, which stays a rule-free state hook
+  (`:disabled`), so the canonical `.ul-cta` system still owns font, radius and colour tier.
+- **Verbal.** `panel.map.calcRouteHint` sits under the button and says what the action is *not*:
+  "Builds the route line & steps from your stops. Saving is a separate step." (`Crea la línea y los
+  pasos desde tus paradas. Guardar es otro paso.`) It is hidden by the SAME `hasRoute` state as the
+  button — a hint over an absent control would be the dead-control problem in reverse.
+
+**Tests.** `MapPanel.tests.js` §18 gained the markup pin (own modifier + the `mp-cta-primary` state
+hook), the caption's EN + ES copies, the CSS pins (dashed outline, `box-shadow: none`, the wrap's
+hairline and `[hidden]` rule, the glow's new owner), and the source pin that the row is driven from the
+same `hasRoute` decision; the driven §26 block asserts the caption row comes back with the button after
+the calculated route is discarded.
+
+**Browser proof.** `.freebuff/map-calc-vs-save.cjs` (Playwright, 25 checks) injects the GENERATED global
+stylesheet (the `.ul-cta` system lives there — measuring without it would "prove" a difference that is
+really a missing stylesheet) and measures the real footer in both shapes: new route (Calculate + Save
+Route) and a saved route (Calculate + Update Route + Update & plan trip). It asserts dashed vs solid
+borders, glow on the commit action only, a different fill/border pair, both at the 44px target and the
+same width, the caption painted *between* the tool and the commit block, the dashed hairline, the
+disabled state, the row hiding with its caption, and the 380px case. Screenshots:
+`.freebuff/map-calc-vs-save.png` and `.freebuff/map-calc-vs-save-narrow.png`.
+
+### Addendum v22 — the Map-markers switch is a remembered preference (2026-09-16)
+
+Logged here only as a pointer: the contract lives in §36 ("The POIs section's Show/Hide switch is
+remembered the same way"), next to the sidebar tab / collapse and the step-marker toggle it now matches.
+
+**Tests.** `MapPanel.tests.js` §29c mirrors the sidebar-collapse group: a remembered `false` paints on
+the first frame (chip, list, search box, type chips AND the map's pins — the route's own stops keep
+their markers), a stored `'false'` / `0` / `1` / `''` / `{}` / `null` / a foreign key all still SHOW the
+pins, both presses are written under ONE key, mounting writes nothing, the round trip reads back, and
+source pins keep it collapsed to one key / one reader / one applier / one write path with no raw
+localStorage call. `makeFilterWindow` gained an OPTIONAL storage stub, so the sections that do not ask
+for persistence keep exercising the "no versioned helper loaded" path.
+
+**Browser proof (v22).** `.freebuff/map-pois-toggle-persist.cjs` (Playwright, 28 checks) uses the REAL
+`js/trip-dialed-storage.mjs` and RELOADS the page for every scenario — a real next session: mounting
+writes nothing, the press writes `tripdialed.storage.v1.td_map_pois_visible` and no bare legacy key, the
+reload paints the remembered state on the first frame with the pins still off, the round trip restores
+them, eight malformed values are refused while the literal `false` is honoured, and a corrupt store
+leaves the map usable with no page errors. Screenshot: `.freebuff/map-pois-toggle-persist.png`.
+
+### Addendum v23 — the remembered Map-markers switch explains the empty POI tab (2026-09-16)
+
+Contract in §36 ("A remembered OFF explains itself"). Why it exists: the preference outlives the
+session, so the failure is a user who pressed the chip last week, forgot, and met an empty POI tab
+with no cause on screen — `Show` / `Hide` alone cannot say "and this is remembered".
+
+**Tests.** `MapPanel.tests.js` §29d: a remembered `false` paints the explainer on the first frame
+(with the list it stands in for still hidden, and no value written back on mount), the live region
+carries the state, a SHOWN switch renders no explainer and leaves the region silent, the action takes
+the note down / reveals the list / flips the chip / persists under the one key / repaints both POI
+pins / hands focus to a real control, a sidebar re-render keeps it (sibling of the rewritten list),
+and the copy is dictionary-driven with BOTH locales present. Source pins keep it to one applier, one
+action path and one icon source.
+
+**Browser proof.** `.freebuff/map-pois-toggle-persist.cjs` §[G] (Playwright, 47 checks in total, real
+`trip-dialed-storage.mjs`, a real reload between sessions): the explainer is on screen on the first
+frame inside the tab it explains, sits between the switch row and Add POI (exactly where the hidden
+rows would be), fits its column with no clipped copy and no horizontal overflow, its action is 44px+,
+and the badge still counts the two places — then pressing it brings the rows, the pins and the search
+box back, leaves the chip in step, persists `true`, and lands focus on the first restored row
+("Sierra spring"). Hiding them again brings the explainer back with no reload. Screenshot:
+`.freebuff/map-pois-hidden-note.png`.

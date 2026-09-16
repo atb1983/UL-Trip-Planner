@@ -139,7 +139,10 @@ tester.group('Group 2 — buildChipList returns present values in canonical orde
   });
   tester.assertEq(list.map(function (i) { return i.key; }), ['location', 'activity', 'crew', 'start', 'duration'], 'all five chips in canonical order');
   tester.assertEq(list[0].label, 'Mt. Whitney, CA', 'location label is the origin');
-  tester.assertEq(list[2].label, 'solo', 'crew label for one person');
+  // A one-person crew is COPY, not a state token: it used to print the raw
+  // lowercase 'solo' next to 'Hike' / 'Aug 23' (user report: "Solo is not
+  // shown"). It now reads the localized label.
+  tester.assertEq(list[2].label, 'Solo', 'crew label for one person (localized, capitalized)');
   tester.assertEq(list[4].label, '2d', 'duration label');
   // Partial values → only present chips.
   const partial = TSC.buildChipList({ activity: 'run', durationDays: 0.5 });
@@ -167,7 +170,7 @@ tester.group('Group 3 — shared display formatters', function () {
   tester.assertEq(TSC.formatDurationType(6).label, 'Extended Trek', '6 days → Extended Trek');
   tester.assertEq(TSC.formatDurationType(0), null, 'zero days → no type');
   tester.assertEq(TSC.formatDurationType(undefined), null, 'missing days → no type');
-  tester.assertEq(TSC.formatCrew('solo'), 'solo', 'single person → solo');
+  tester.assertEq(TSC.formatCrew('solo'), 'Solo', 'single person → Solo (not the raw state value)');
   tester.assertEq(TSC.formatCrew('solo,friend'), '2 people', 'two people → count');
   tester.assertEq(TSC.formatCrew(''), '', 'no crew → empty');
   tester.assertEq(TSC.formatActivity('walk'), 'walk', 'walk display name');
@@ -263,7 +266,11 @@ tester.group('Group 4-B — duration chip combines the trip type (td-rng-type)',
     durationDays: 2,
     durationType: true,
   });
-  tester.assertEq(chips['duration']._txt, '2-Day Trip · 2d', 'duration chip combines type + length (got "' + chips['duration']._txt + '")');
+  // '2-Day Trip · 2d' said the length twice (user request: the type label
+  // already counts the days). The tail survives only where the type label
+  // carries no number of its own (Quick Trip = hours, Multi-Day / Extended
+  // Trek) — pinned in Group 4-C.
+  tester.assertEq(chips['duration']._txt, '2-Day Trip', 'type label that already counts days drops the redundant tail (got "' + chips['duration']._txt + '")');
   tester.assertEq(chips['duration']._ico, '⛺', 'duration chip icon is the type icon (got "' + chips['duration']._ico + '")');
   tester.assert(chips['duration'].classList.contains('td-rng-chip') && chips['duration'].classList.contains('td-rng-type'),
     'duration chip carries the td-rng-chip td-rng-type classes');
@@ -282,6 +289,61 @@ tester.group('Group 4-B — duration chip combines the trip type (td-rng-type)',
   TSC.syncChips(container, { durationDays: 2 });
   tester.assert(!chips['duration'].classList.contains('td-rng-type'),
     're-sync to plain duration removes the td-rng-type class');
+});
+
+// ─── Group 4-C: no double length on the combined chip ──────────────────────
+// The rule is per LABEL, not per duration: a label that already states the
+// length ('Day Trip', '2-Day Trip') shows it once, a label that does not
+// ('Quick Trip', 'Multi-Day Trek', 'Extended Trek') keeps the duration tail —
+// otherwise the pill would lose the only number it has.
+
+tester.group('Group 4-C — combined duration chip never repeats the length', function () {
+  const oneDay = makeContainer();
+  TSC.syncChips(oneDay.container, { durationDays: 1, durationType: true });
+  tester.assertEq(oneDay.chips['duration']._txt, 'Day Trip', '1 day → Day Trip (no "· 1d")');
+
+  const twoDay = makeContainer();
+  TSC.syncChips(twoDay.container, { durationDays: 2, durationType: true });
+  tester.assertEq(twoDay.chips['duration']._txt, '2-Day Trip', '2 days → 2-Day Trip (no "· 2d")');
+
+  const multi = makeContainer();
+  TSC.syncChips(multi.container, { durationDays: 4, durationType: true });
+  tester.assertEq(multi.chips['duration']._txt, 'Multi-Day Trek · 4d', 'label without a number keeps the length');
+
+  const extended = makeContainer();
+  TSC.syncChips(extended.container, { durationDays: 6, durationType: true });
+  tester.assertEq(extended.chips['duration']._txt, 'Extended Trek · 6d', 'extended trek keeps the length');
+
+  const quick = makeContainer();
+  TSC.syncChips(quick.container, { durationDays: 0.5, durationType: true });
+  tester.assertEq(quick.chips['duration']._txt, 'Quick Trip · 12h', 'quick trip keeps the hours');
+
+  // The plain (non-combined) pill is untouched by the rule.
+  const plain = makeContainer();
+  TSC.syncChips(plain.container, { durationDays: 3 });
+  tester.assertEq(plain.chips['duration']._txt, '3d', 'plain duration pill unchanged');
+});
+
+// ─── Group 4-D: the crew chip is localized copy ─────────────────────────────
+tester.group('Group 4-D — crew chip reads localized copy (EN + ES keys)', function () {
+  const en = makeContainer();
+  TSC.syncChips(en.container, { crew: 'solo' });
+  tester.assertEq(en.chips['crew']._txt, 'Solo', 'EN fallback for a one-person crew');
+
+  // Spanish via the shell's globalT bridge (the dictionary the app ships).
+  const prevT = sandbox.window.globalT;
+  sandbox.window.globalT = function (key) {
+    if (key === 'designer.chip.crewSolo') return 'En solitario';
+    if (key === 'designer.chip.crewPeople') return '{n} personas';
+    return '';
+  };
+  const es = makeContainer();
+  TSC.syncChips(es.container, { crew: 'solo' });
+  tester.assertEq(es.chips['crew']._txt, 'En solitario', 'ES crew label through globalT');
+  const esTwo = makeContainer();
+  TSC.syncChips(esTwo.container, { crew: 'a,b' });
+  tester.assertEq(esTwo.chips['crew']._txt, '2 personas', 'ES count label interpolates {n}');
+  sandbox.window.globalT = prevT;
 });
 
 // ─── Group 5: node reuse (in-place flash targets keep working) ───────────────
