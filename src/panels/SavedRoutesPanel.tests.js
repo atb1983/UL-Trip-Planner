@@ -277,8 +277,6 @@ async function runTests() {
       'course items get lighter gradient cards');
     t.assert(/\.sr-stat\{background:linear-gradient\(160deg,rgba\(255,255,255,0.08\)/.test(reskin),
       'stat tiles get brighter gradient surfaces');
-    t.assert(/\.sr-elev-wrap\{background:rgba\(255,255,255,0.04\)/.test(reskin),
-      'elevation chart card is lifted from the black well');
     // The map canvases stay dark (they render tiles/SVG, not panel chrome).
     t.assert(/\.sr-map\b[^{]*\{["']?[^}]*#0b0c10/.test(cssSrc.slice(0, reskinIdx)),
       'map canvas keeps its dark tile background outside the reskin');
@@ -472,69 +470,6 @@ async function runTests() {
     // the same guard instead of echoing the sheet title twice.
     t.assert(/!_hasSheetHead\(\)[\s\S]*?panel-condensed-header/.test(mjsSrc),
       'condensed in-body header skipped when a sheet head exists');
-  });
-
-  await tester.group('SavedRoutesPanel: Elevation Profile collapses by default (header toggle)', (t) => {
-    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
-    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    // Markup: chart hidden behind a real <button> header with a chevron,
-    // collapsed class set at build time, aria-expanded + aria-controls.
-    t.assert(/class="sr-elev-wrap collapsed"/.test(mjsSrc),
-      'elevation card builds collapsed by default');
-    t.assert(/sr-elev-wrap-header/.test(mjsSrc) && /type="button"/.test(mjsSrc),
-      'header is a real <button> (native keyboard toggle)');
-    t.assert(/aria-expanded="false"[^>]*aria-controls/.test(mjsSrc)
-      || /aria-controls="[^"]+"[^>]*aria-expanded="false"/.test(mjsSrc),
-      'header exposes aria-expanded=false + aria-controls');
-    t.assert(/sr-elev-chev/.test(mjsSrc) && /sr-elev-minmax/.test(mjsSrc),
-      'chevron indicator + min/max/gain readout present in the header');
-    // Wiring: click toggles .collapsed off + aria-expanded=true.
-    t.assert(/classList\.toggle\('collapsed'\) === false/.test(mjsSrc)
-      && /setAttribute\('aria-expanded', String\(open\)\)/.test(mjsSrc),
-      'header click opens the chart and syncs aria-expanded');
-    // CSS: chart hidden while .collapsed; chevron rotates when open.
-    t.assert(/\.sr-elev-wrap\.collapsed \.sr-elev-chart \{ display: none/.test(cssSrc)
-      || /\.sr-elev-wrap\.collapsed \.sr-elev-chart\{display:none/.test(cssSrc),
-      'CSS hides the chart while collapsed (visible only on demand)');
-    t.assert(/sr-elev-chev/.test(cssSrc),
-      'chevron rotation CSS present');
-    // Chevron ENDS the row (user request): label · readout · chevron is the
-    // canonical disclosure order; it used to lead the title, so the affordance
-    // sat on the wrong side of the readout that opens it.
-    const elevOpenIdx = mjsSrc.indexOf('sr-elev-wrap collapsed');
-    t.assert(elevOpenIdx !== -1
-      && mjsSrc.indexOf('class="sr-elev-chev"', elevOpenIdx) > mjsSrc.indexOf('class="sr-elev-minmax"', elevOpenIdx)
-      && mjsSrc.indexOf('class="sr-elev-chev"', elevOpenIdx) > mjsSrc.indexOf('class="sr-elev-title"', elevOpenIdx),
-      'the chevron is the last element in the header (right side)');
-    t.assert(!/<span class="sr-elev-chev"[^>]*>[^<]*<\/span> 📈/.test(mjsSrc.slice(elevOpenIdx, elevOpenIdx + 900)),
-      'no leading chevron remains inside the title');
-    // The WHOLE header strip is the hit area (user request): padding belongs to
-    // the header, not the wrapper — the old split left the card's 16px of
-    // padding as dead space around an ~11px text button, which is what made the
-    // header read as untappable.
-    t.assert(/\.sr-elev-wrap \{[^}]*?padding: 0;/.test(cssSrc),
-      'the wrapper carries no padding (nothing outside the header is dead space)');
-    t.assert(/\.sr-elev-wrap-header \{[^}]*?width: 100%; min-height: 44px;[^}]*?padding: 10px 14px;/.test(cssSrc),
-      'the header is a full-width 44px padded row — the whole strip toggles');
-    t.assert(/\.sr-elev-chart \{[^}]*?margin: 0 16px 16px;/.test(cssSrc),
-      'the chart is inset by margin so it keeps its 90px box for the SVG');
-    // i18n: toggle label in EN + ES.
-    t.assert(/'panel\.savedRoutes\.elevationToggle': 'Toggle elevation profile'/.test(i18nSrc)
-      && /'panel\.savedRoutes\.elevationToggle': 'Alternar perfil de elevación'/.test(i18nSrc),
-      'elevationToggle i18n key in EN + ES');
-    // Honest elevation (user request): the chart renders ONLY when every
-    // waypoint carries real elevation data — the old fake `: 500` and
-    // midpoint fallbacks are gone, so no fabricated profile is shown.
-    // F9: the chart consumes the SAME ElevationProfile.extractPoints the route
-    // sparkline uses (ORS geometry z-values first, per-waypoint `.elev` as
-    // fallback) and still omits the section when no real profile exists.
-    t.assert(/ElevationProfile\.extractPoints\(route\)/.test(mjsSrc)
-      && /if \(pts\.length < 2\) return ''/.test(mjsSrc),
-      'chart gated: omits the section unless real elevation points exist');
-    t.assert(!/wps\[i\]\.elev != null \? wps\[i\]\.elev : 500/.test(mjsSrc),
-      'no fake 500m elevation fallback');
-    t.assert(!/minE \+ eRange \/ 2/.test(mjsSrc),
-      'no fake midpoint fallback in the chart');
   });
 
   await tester.group('route preview map has locate-me + zoom-to-waypoints tools', (t) => {

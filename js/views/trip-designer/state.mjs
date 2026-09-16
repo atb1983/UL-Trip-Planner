@@ -172,6 +172,11 @@ globalThis.WHERE_TEMPLATE = `
                  RouteUiHelpers.routeStatsAreEstimated rule. -->
             <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" hidden></span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
+            <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
+              <span class="td-route-status-item is-calc" title="Route calculated" hidden><svg class="ul-ico-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"></path></svg> <span class="td-route-status-label">Calc</span></span>
+              <span class="td-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label">Cached</span></span>
+              <span class="td-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label">Partial</span></span>
+            </span>
             <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
             <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
           </div>
@@ -743,6 +748,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
       <div class="td-risk-card-h" id="td-env-risks-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-risks-body">
         <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">🚩</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
+        <span class="td-risks-count-badge" id="td-env-risks-count" hidden></span>
         <span class="td-sec-chevron" aria-hidden="true">▾</span>
       </div>
       <div class="td-risk-card-body" id="td-env-risks-body">

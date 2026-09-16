@@ -231,9 +231,11 @@
      * @param {string} value
      * @returns {{ tone: 'neutral' | 'ok' | 'warn' | 'error', text: string }}
      */
-    function validationMessage(info, value) {
+    function validationMessage(info, value, hasKey) {
       var trimmed = (value || '').trim();
-      if (!trimmed) return { tone: 'neutral', text: 'Awaiting key' };
+      if (!trimmed) return hasKey
+        ? { tone: 'ok', text: '\u2713 Key saved' }
+        : { tone: 'neutral', text: 'Awaiting key' };
       var result = validateApiKey(info, trimmed);
       if (result.ok) return { tone: 'ok', text: '\u2713 Looks good \u2014 ' + trimmed.length + ' chars' };
       if (result.reason === 'tooShort') {

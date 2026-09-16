@@ -78,7 +78,7 @@ function _apiKeysBuildHtml(props) {
       var hasKey = !!status.configured;
       var maskedTail = hasKey ? (status.masked || '••••••••') : 'Paste your API key…';
       var message = bridge && typeof bridge.validationMessage === 'function'
-        ? bridge.validationMessage(info, currentValue)
+        ? bridge.validationMessage(info, currentValue, hasKey)
         : { tone: 'neutral', text: '' };
       var isFocused = focusKey === info.keyName;
       var cardCls = 'api-cfg-card' + (hasKey ? ' is-configured' : ' is-missing') + (isFocused ? ' is-focused' : '');

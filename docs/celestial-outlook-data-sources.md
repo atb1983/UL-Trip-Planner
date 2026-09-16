@@ -17,6 +17,20 @@ considered shipped:
    `window.ObservationCatalog` + `window.StarlinkDataService` bridges),
    and `npm run build`.
 
+## Remove IPGeolocation.io dependency (new)
+
+The app currently requires two API keys: OpenWeather (weather + geocoding)
+and IPGeolocation (astronomy data + IP geolocation fallback). The IPGeolocation
+key is **not needed** for the core “My location” flow — that uses browser-native
+geolocation + OpenWeather reverse geocoding.
+
+The only real ipgeolocation.io API call is `AstroEventsService.fetchEvents()`
+which fetches `/astronomy` for sun/moon/twilight data. This can be replaced
+with local computation using the existing `astronomy-engine` dependency.
+
+See `docs/celestial-outlook-remove-ipgeolocation-proposal.md` for the full
+analysis, desktop/mobile flow breakdown, and 5-PR removal plan.
+
 ## Purpose
 
 Document what the Celestial Outlook surface can show today, where each piece of data comes from, what is missing, and what would be required to fill the gaps.

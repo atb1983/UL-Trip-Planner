@@ -237,7 +237,7 @@
     return { ok: true, reason: null };
   }
 
-  function validationMessage(info, value) {
+  function validationMessage(info, value, hasKey) {
     const trimmed = (value || '').trim();
     var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     // The i18n dict strings carry {name} / {min} / {format} placeholders
@@ -249,7 +249,9 @@
         .replace(/\{min\}/g, String(info.validation.minLength))
         .replace(/\{format\}/g, String(info.validation.formatLabel || ''));
     }
-    if (!trimmed) return { tone: 'neutral', text: t('Awaiting key', 'Awaiting key') };
+    if (!trimmed) return hasKey
+      ? { tone: 'ok', text: '✓ ' + t('Key saved', 'Key saved') }
+      : { tone: 'neutral', text: t('Awaiting key', 'Awaiting key') };
     const result = validateApiKey(info, trimmed);
     if (result.ok) return { tone: 'ok', text: '✓ ' + t('Looks good — ' + trimmed.length + ' chars', 'Looks good — ' + trimmed.length + ' chars') };
     if (result.reason === 'tooShort') {
@@ -3471,7 +3473,9 @@
         if (!val && input.dataset.userEdited !== 'true') {
           val = input.getAttribute('data-current-value') || '';
         }
-        const msg = validationMessage(info, val);
+        const configured = !!(window.__apiKeyStatus && window.__apiKeyStatus[keyName]
+          && window.__apiKeyStatus[keyName].configured);
+        const msg = validationMessage(info, val, configured);
         const hintEl = root.querySelector('div[data-api-validation="' + keyName + '"]');
         if (hintEl) {
           hintEl.textContent = msg.text;
