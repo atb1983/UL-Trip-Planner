@@ -622,18 +622,14 @@ async function runTests() {
   // a real server request — out of scope for the in-house SimpleTester
   // harness. The Phase 12 weather gate (already in the suite) covers the
   // dev-env fallback shape contract by analogy.
-  await tester.group('API.rpc — Phase 13.4 sessionStorage flag name pinned', async (t) => {
+  await tester.group('API.rpc — Phase 13.4 runIpGeolocationFallbackGate removed', async (t) => {
     const fs = require('fs');
     const path = require('path');
     const src = fs.readFileSync(path.join(__dirname, '..', 'src/utils/GlobalCore.html'), 'utf8');
-    t.assert(src.includes('apiKeyDismissed_ipgeolocation'),
-      `src/utils/GlobalCore.html references the literal flag 'apiKeyDismissed_ipgeolocation' (used by runIpGeolocationFallbackGate)`);
-    t.assert(src.includes("sessionStorage.getItem('apiKeyDismissed_ipgeolocation')") ||
-             src.includes('sessionStorage.getItem("apiKeyDismissed_ipgeolocation")'),
-      'gate reads the flag on entry — pinned by literal-token scan');
-    t.assert(src.includes("sessionStorage.setItem('apiKeyDismissed_ipgeolocation', 'true')") ||
-             src.includes('sessionStorage.setItem("apiKeyDismissed_ipgeolocation", "true")'),
-      'gate writes the flag on dismiss — pinned by literal-token scan');
+    t.assert(!src.includes('runIpGeolocationFallbackGate'),
+      'runIpGeolocationFallbackGate removed from GlobalCore.html (ipgeolocation dependency dropped)');
+    t.assert(!src.includes('apiKeyDismissed_ipgeolocation'),
+      'apiKeyDismissed_ipgeolocation sessionStorage flag removed (no longer needed)');
   });
 
   // 13c. Phase 13.6 — Regex-only validation for "lat, lon" inputs.

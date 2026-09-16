@@ -33,7 +33,6 @@ const KEY = deriveKey(SECRET); // the low-level derived 32-byte key
 const sampleKeys = {
   openweather: 'w_abc123',
   nasa: 'nasa_secret_xyz',
-  ipgeolocation: '',
   unsplash: 'u_key_9999',
   openrouteservice: 'or_key_5555',
 };
@@ -59,7 +58,6 @@ assert.throws(() => decryptValue(tampered, KEY),
 const stored = encryptApiKeys(sampleKeys, SECRET);
 assert.equal(typeof stored.openweather, 'string', 'encryptApiKeys stores each provider as a string');
 assert.ok(isEnvelopeString(stored.openweather), 'non-empty values are envelope JSON strings');
-assert.equal(stored.ipgeolocation, '', 'empty values stay empty strings (nothing to protect)');
 assert.ok(!JSON.stringify(stored).includes('w_abc123'), 'stored object never contains a plaintext key');
 const decrypted = decryptApiKeys(stored, SECRET);
 assert.deepEqual(decrypted, sampleKeys, 'decryptApiKeys restores the exact original object');
@@ -83,7 +81,6 @@ assert.deepEqual(decryptApiKeys(userA, SECRET).openweather, 'key_a_1111',
 const legacy = {
   openweather: 'legacy-plaintext-key',
   nasa: '',
-  ipgeolocation: 'legacy-ip-key',
 };
 assert.deepEqual(decryptApiKeys(legacy, SECRET), legacy,
   'legacy plaintext values pass through unchanged on read');

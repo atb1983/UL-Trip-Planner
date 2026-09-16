@@ -2151,30 +2151,27 @@ async function runTests() {
       'badge carries a text slot for the localized warning');
 
     // Status computation: plugin gate + key status DTO + canonical
-    // PluginKeyAvailability seam (both ipgeolocation and openweather keys —
-    // the server-side reverse geocode runs through the weather provider).
+    // PluginKeyAvailability seam (openweather key only — the server-side
+    // reverse geocode runs through the weather provider).
     t.assert(/function _isPluginEnabled\(pluginId\)/.test(pickerSrc)
-      && /_isPluginEnabled\('geolocation'\)/.test(pickerSrc)
       && /_isPluginEnabled\('weather'\)/.test(pickerSrc),
-      'badge gates read both extension states through the ONE shared plugin gate (geolocation + weather; localStorage plugin_<id> fallback)');
+      'badge gates read extension state through the ONE shared plugin gate (weather; localStorage plugin_<id> fallback)');
     t.assert(/function _reverseLookupStatus/.test(pickerSrc)
-      && /if \(!_isGeolocationPluginEnabled\(\) \|\| !_isWeatherPluginEnabled\(\)\)/.test(pickerSrc)
+      && /if \(!_isWeatherPluginEnabled\(\)\)/.test(pickerSrc)
       && /reason: 'plugin'/.test(pickerSrc)
       && /reason: 'key'/.test(pickerSrc),
-      '_reverseLookupStatus returns plugin vs key reasons (either plugin off → plugin, either key missing → key)');
-    t.assert(/PluginKeyAvailability\.computeStatus\('geolocation'\)/.test(pickerSrc)
-      && /PluginKeyAvailability\.computeStatus\('weather'\)/.test(pickerSrc),
-      'key check goes through the canonical PluginKeyAvailability seam for BOTH pairs (ipgeolocation + openweather — user-confirmed scope: full location experience, incl. the IP auto-detect fallback)');
+      '_reverseLookupStatus returns plugin vs key reasons (weather plugin off → plugin, weather key missing → key)');
+    t.assert(/PluginKeyAvailability\.computeStatus\('weather'\)/.test(pickerSrc),
+      'key check goes through the canonical PluginKeyAvailability seam for the weather key');
     t.assert(/Object\.keys\(statusMap\)\.length > 0/.test(pickerSrc),
       'badge waits for the server key-status DTO before nagging (no early-boot false positive)');
     // Misattribution guard: the badge must not claim IP Geolocation alone
-    // enables reverse lookup (that plugin is IP→coords/timezone auto-detect;
-    // reverse geocoding runs through the Weather provider). The copy names
-    // BOTH pairs instead.
-    t.assert(/enable the IP Geolocation & Weather extensions/.test(pickerSrc)
-      && /add the IP Geolocation & Weather API keys/.test(pickerSrc)
+    // enables reverse lookup (reverse geocoding runs through the Weather
+    // provider). The copy names the Weather pair only.
+    t.assert(/enable the Weather extension/.test(pickerSrc)
+      && /add the Weather API key/.test(pickerSrc)
       && pickerSrc.indexOf('enable IP Geolocation for place names') === -1,
-      'badge copy names both plugin/key pairs (no IP-Geolocation-for-reverse-lookup misattribution)');
+      'badge copy names only the Weather plugin/key (no IP-Geolocation-for-reverse-lookup misattribution)');
 
     // Deep-link: plugin case → Extensions (sec-plugins), key case → API
     // keys (sec-apikeys); the canonical globalOpenPreferencesModal seam

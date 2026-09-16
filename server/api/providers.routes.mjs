@@ -134,11 +134,6 @@ export function createProvidersRouter({
     invalidStatuses: [400, 403],
   }));
 
-  // IPGeolocation — ipgeo lookup; 401/403 for bad keys.
-  router.post('/ipgeolocation/verify', ensureAuthenticated, rateLimit, createVerifyHandler({
-    buildUrl: (key) => `https://api.ipgeolocation.io/ipgeo?apiKey=${key}`,
-  }));
-
   // OpenTripMap — a radius probe with a tiny radius (1 m at 0,0) is the
   // lightest verification: OpenTripMap returns 401/403 for invalid keys.
   router.post('/opentripmap/verify', ensureAuthenticated, rateLimit, createVerifyHandler({

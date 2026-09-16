@@ -12,14 +12,6 @@ const PluginsPresenter = {
       url: 'https://openweathermap.org/appid'
     },
     {
-      id: 'ipgeolocation',
-      name: 'Automatic Geolocation',
-      description: 'Auto-detects your current location based on your IP address to quickly initialize mission planning.',
-      category: 'Location Services',
-      keyRequired: 'ipgeolocation',
-      url: 'https://ipgeolocation.io/'
-    },
-    {
       id: 'nasa',
       name: 'Celestial Event Outlook',
       description: 'Fetches data on meteor showers, eclipses, and near-earth objects from NASA APIs.',

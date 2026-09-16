@@ -785,7 +785,6 @@ if (typeof window !== 'undefined') {
   // Keep both the progressive card and its standalone fallbacks behind the
   // same dependency gate. A missing key is actionable only when the owning
   // extension is enabled; otherwise the user intentionally opted out.
-  const showNoLocationTask = showNoLocation && _isSetupPluginEnabled('geolocation');
   const showApiKeyTask = showApiKey && _isSetupPluginEnabled('weather');
 
   // Dismissals are PERMANENT per account (user decision): a dismissed
@@ -799,7 +798,7 @@ if (typeof window !== 'undefined') {
   // Existing panel CTAs remain the source of truth for each task.
   const setupCardDismissed = _isSetupBannerDismissed('setup-card');
   const showSetupCard = viewType === 'dashboard'
-    && (showNewUser || showNoLocationTask || showApiKeyTask)
+    && (showNewUser || showApiKeyTask)
     && !setupCardDismissed;
   if (showSetupCard) {
     const escapeSetupText = function (value) {
@@ -817,17 +816,6 @@ if (typeof window !== 'undefined') {
       return resolveText(key, tdGetLocale() === 'es' ? esValue : enValue);
     };
     const taskCandidates = [];
-    if (showNoLocationTask) {
-      taskCandidates.push({
-        pluginId: 'geolocation',
-        id: 'location',
-        icon: window.UL_ICONS.pin,
-        title: setupT('setup.card.location.title', 'Set your home base', 'Define tu base de operaciones'),
-        desc: setupT('setup.card.location.desc', 'Get local forecasts, sunrise/sunset, and nearby discoveries.', 'Obtén pronósticos locales, amanecer/atardecer y descubrimientos cercanos.'),
-        time: setupT('setup.card.location.time', 'About 30 seconds', 'Unos 30 segundos'),
-        action: setupT('setup.card.location.action', 'Set location', 'Definir ubicación')
-      });
-    }
     if (showApiKeyTask) {
       taskCandidates.push({
         pluginId: 'weather',
@@ -911,48 +899,11 @@ if (typeof window !== 'undefined') {
           _dismissSetupBanner(card, 'setup-card');
         });
       }
-      heroCard.parentNode.insertBefore(card, heroCard);
-      if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
-    }
-    return;
+    heroCard.parentNode.insertBefore(card, heroCard);
+    if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
   }
-
-  if (showNoLocationTask && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-location')) {
-    const banner = document.createElement('div');
-    banner.className = 'setup-banner setup-banner--loc';
-    banner.id = 'no-location-banner';
-    banner.setAttribute('role', 'status');
-
-    banner.innerHTML = '<div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.pin + '</div>' +
-      '<div class="setup-banner-body"><div class="setup-banner-title">Set your home base to unlock local forecasts</div>' +
-      '<div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div>' +
-      (function () {
-        var hint = _resolveLocationHint();
-        if (hint) {
-          return '<div class="setup-banner-resolved">' + window.UL_ICONS.pin + ' ' + window.globalEscapeHtml(hint.text) +
-            (hint.geocoded ? ' detected — confirm or update your home base.' : ' detected — confirm to set your home base.') + '</div>';
-        }
-        return '';
-      })() +
-      '</div>' +
-      '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn"><span aria-hidden="true">' + window.UL_ICONS.pin + '</span>Set Location</button>' +
-      '<button type="button" class="setup-banner-dismiss" aria-label="' + (typeof window.globalT === 'function' ? window.globalT('setup.banner.dismiss.location') : 'Dismiss location reminder') + '"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
-
-    const ctaBtn = banner.querySelector('.setup-banner-btn');
-    if (ctaBtn) {
-      ctaBtn.addEventListener('click', function () {
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('set-location');
-        }
-      });
-    }
-    const dismissBtn = banner.querySelector('.setup-banner-dismiss');
-    if (dismissBtn) {
-      dismissBtn.addEventListener('click', function () { _dismissSetupBanner(banner, 'no-location'); });
-    }
-    heroCard.parentNode.insertBefore(banner, heroCard);
-  }
+  return;
+}
 
   // The dashboard owns the weather/API-key reminder. Other views (including
   // Trip Designer) must not repeat a banner already shown in the dashboard.

@@ -440,22 +440,10 @@
             inputEl.value = originalVal;
             gpsBtnEl.classList.remove('pulsing-gps');
             update();
-            // GPS Signal Lost. Gate the IP-geolocation .env fallback before
-            // showing the silent toast so non-dev users without
-            // IPGEOLOCATION_KEY get a clean "add key or continue manual"
-            // dialog instead of an opaque failure.
-            // Phase 10/13 already restricted devEnvKeys.ipgeolocation to
-            // isDeveloper sessions (server.js), so a non-dev user would
-            // otherwise hit a silent empty/unknown location result. The
-            // Phase 12 weather gate's shape is the reference pattern;
-            // see src/controllers/DashboardController.html for the OpenWeather pre-flight.
-            if (typeof window.runIpGeolocationFallbackGate === 'function') {
-              window.runIpGeolocationFallbackGate(() => {
-                if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
-              });
-            } else if (window.globalShowToast) {
-              window.globalShowToast("GPS Signal Lost", "error");
-            }
+             // GPS Signal Lost. Show the toast directly — the IP
+             // geolocation fallback has been removed, so the user is
+             // never stranded waiting for a missing-key modal.
+             if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
           },
           { timeout: 5000 }
         );
@@ -470,112 +458,6 @@
     updateTooltip();
   }
   window.globalInitLocationDetection = globalInitLocationDetection;
-
-  /**
-   * Phase 13.4 — gate the IP-geolocation .env fallback before a non-dev
-   * user without a saved IPGEOLOCATION_KEY hits a silent failure.
-   *
-   * The user reports the GPS button on Component_LocationInput must NOT
-   * silently rely on .env dev keys for non-developer sessions. The
-   * server-side Phase 10/13 already restricts devEnvKeys.ipgeolocation
-   * to isDeveloper sessions, so the browser would otherwise get back an
-   * empty/unknown location. This gate closes the loop client-side:
-   *   • If the user has an IPGEOLOCATION_KEY saved (or is a developer
-   *     with the .env key set), proceed silently to `onContinueSilent`
-   *     (currently the "GPS Signal Lost" toast — the actual IP fallback
-   *     RPC is elsewhere).
-   *   • Otherwise, surface the missing-API-key modal with Add Key Now /
-   *     Continue Without It, mirroring Phase 12's weather dialog.
-   *   • Add Key Now → opens Preferences → API Keys at the apikeys sub-tab.
-   *   • Continue Without It (or backdrop click / Escape) → proceeds
-   *     silently so the user is never stranded.
-   *
-   * sessionStorage flag: `apiKeyDismissed_ipgeolocation`. Mirrors the
-   * Phase 12 `apiKeyDismissed_openweather` policy: set on every modal
-   * close so the gate doesn't nag the user multiple times per session.
-   * Scope is `session` so a refresh re-prompts (intentional — the gate
-   * is a teaching moment for users who haven't visited Preferences yet).
-   *
-   * @param {Function} onContinueSilent - callback when no modal is needed
-   *   or the user chose "Continue Without It".
-   */
-  function runIpGeolocationFallbackGate(onContinueSilent) {
-    // sessionStorage suppression: skip the gate if the user already
-    // dismissed it this session. sessionStorage is the natural scope
-    // because the gate is a teaching moment — refresh re-prompts.
-    if (typeof sessionStorage !== 'undefined') {
-      try {
-        if (sessionStorage.getItem('apiKeyDismissed_ipgeolocation') === 'true') {
-          if (typeof onContinueSilent === 'function') onContinueSilent();
-          return;
-        }
-      } catch (e) { /* sessionStorage blocked (private mode etc) — fall through */ }
-    }
-
-    const proceed = () => {
-      if (typeof onContinueSilent === 'function') onContinueSilent();
-    };
-    const setDismissed = () => {
-      try { sessionStorage.setItem('apiKeyDismissed_ipgeolocation', 'true'); } catch (e) { /* blocked */ }
-    };
-    const openApikeysPrefs = () => {
-      if (typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal('apikeys');
-      }
-    };
-
-    // Fetch the api-keys endpoint. This is the same endpoint Phase 13
-    // (weather) already consumes — we don't reuse the cached
-    // `window.__developerEnvApiKeys` here because that helper in
-    // src/controllers/ModalsController.html stores only the dev-env slice, not the
-    // user's saved key. A direct fetch keeps the gate self-contained
-    // — the helper below is a tiny one-off RPC and adding it to the
-    // cache would require threading apiKeys alongside devEnvKeys.
-    const tryGate = (data) => {
-      const status = (data && data.status) || {};
-      const keyConfigured = !!(status.ipgeolocation && status.ipgeolocation.configured);
-      // Dev user OR non-dev with the key saved → no modal needed. The
-      // existing Phase 10/13 dev-env fallback on the server covers devs;
-      // user-saved keys cover everyone else.
-      if (keyConfigured) {
-        proceed();
-        return;
-      }
-      // Non-dev without IPGEOLOCATION_KEY (or unauthenticated in a stale
-      // state where data is empty) → surface the missing-key modal
-      // mirroring Phase 12's weather gate.
-      if (typeof window.globalShowMissingApiKeyModal !== 'function') {
-        proceed();
-        return;
-      }
-      window.globalShowMissingApiKeyModal(
-        'IP Geolocation',
-        'Your browser couldn\u2019t grant precise GPS access. We can estimate your location from your IP via <strong>ipgeolocation.io</strong>, but only if an API key is configured.<br><br>Add a key in <strong>Preferences \u2192 API Keys</strong>, or continue and enter your location manually.',
-        // Add Key Now
-        () => {
-          setDismissed();
-          openApikeysPrefs();
-        },
-        // Continue Without It (also fires on Escape / backdrop click)
-        () => {
-          setDismissed();
-          proceed();
-        }
-      );
-    };
-
-    // Direct fetch with graceful failure paths so a network/auth hiccup
-    // never strands the user on a stuck "GPS Signal Lost" state.
-    if (typeof fetch !== 'function') {
-      proceed();
-      return;
-    }
-    fetch('/api/auth/api-key-status')
-      .then(r => (r && typeof r.json === 'function') ? r.json() : {})
-      .then(tryGate)
-      .catch(() => proceed()); // network fail / 401 / etc → silent fallback to manual entry
-  }
-  window.runIpGeolocationFallbackGate = runIpGeolocationFallbackGate;
 
   /**
    * Phase 13.5 — PluginKeyAvailability helper.
@@ -618,7 +500,6 @@
       // astronomy-engine and need NO API key (user request) — they stay
       // out of this map so computeStatus() never marks them demo/blocked.
       celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
-      geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
       // In-App Map (audit F18): the ORS key powers ROUTE CALCULATION only.
       // Tiles, the My Location card, saved routes, elevation profiles and
       // the offline cache are all keyless, so a missing ORS key must NOT

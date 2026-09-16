@@ -23,7 +23,6 @@ assert.ok(!maskKey('supersecretvalue').includes('supersecret'), 'masked output n
 const dto = buildApiKeyStatusDto({
   openweather: 'ow_real_key_1234',
   nasa: '',
-  ipgeolocation: 'ip_key_abcd',
 });
 for (const name of API_KEY_NAMES) {
   assert.equal(typeof dto[name], 'object', 'DTO has an entry for every canonical provider (' + name + ')');
@@ -34,7 +33,6 @@ assert.equal(dto.openweather.configured, true, 'configured=true for a set key');
 assert.equal(dto.openweather.masked, '••••1234', 'masked shows last 4 of the set key');
 assert.equal(dto.nasa.configured, false, 'configured=false for an empty key');
 assert.equal(dto.nasa.masked, '', 'masked is empty for an unconfigured key');
-assert.equal(dto.ipgeolocation.masked, '••••abcd', 'masked for ipgeolocation');
 assert.ok(!Object.values(dto).some(entry => Object.prototype.hasOwnProperty.call(entry, 'value')),
   'status DTO has no raw value field');
 
@@ -54,7 +52,6 @@ assert.equal(otherDto.openweather.demo, false,
 // ─── Redaction guarantee ─────────────────────────────────────────────────────
 const serialized = JSON.stringify(dto);
 assert.ok(!serialized.includes('ow_real_key_1234'), 'DTO JSON never contains a full key value');
-assert.ok(!serialized.includes('ip_key_abcd'), 'DTO JSON never contains a full key value');
 
 // ─── Input normalization ─────────────────────────────────────────────────────
 const emptyDto = buildApiKeyStatusDto(undefined);

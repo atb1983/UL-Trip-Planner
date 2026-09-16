@@ -4,7 +4,7 @@
  * server/api-key-crypto.js — PR-R1.1 at-rest encryption for user API keys.
  * =======================================================================
  *
- * User-supplied provider keys (openweather, nasa, ipgeolocation, unsplash,
+ * User-supplied provider keys (openweather, nasa, unsplash,
  * openrouteservice) are secrets stored in MongoDB. This module encrypts them
  * at rest with AES-256-GCM using an application-level key
  * (`API_KEY_ENCRYPTION_KEY`) that is managed OUTSIDE the database and is

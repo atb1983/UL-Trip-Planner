@@ -270,18 +270,15 @@
     }
   }
 
-  // ── Location-resolution availability (plugins + API keys) ─────────
-  // The 📍 My location / 🌍 Pick on map buttons resolve the picked/GPS
-  // coords to a place NAME via the reverseGeocode RPC (server → weather
-  // provider). That resolution depends on BOTH pairs (user-confirmed
-  // scope): the IP Geolocation extension + ipgeolocation key for the IP
-  // auto-detect fallback (GPS loss → coords from IP), and the Weather
-  // extension + openweather key for reverse geocoding (coords → place
-  // name). When any of the four is missing the picker would silently
-  // fall back to raw coords — the badge warns instead. Mirrors the
-  // widget demo/API-key strategy (PluginKeyAvailability) but guards on
-  // the server status DTO being populated so we never nag during early
-  // boot.
+   // ── Location-resolution availability (plugins + API keys) ─────────
+   // The 📍 My location / 🌍 Pick on map buttons resolve the picked/GPS
+   // coords to a place NAME via the reverseGeocode RPC (server → weather
+   // provider). That resolution depends on the Weather extension + openweather
+   // key for reverse geocoding (coords → place name). When the weather key
+   // is missing the picker would silently fall back to raw coords — the
+   // badge warns instead. Mirrors the widget demo/API-key strategy
+   // (PluginKeyAvailability) but guards on the server status DTO being
+   // populated so we never nag during early boot.
   /** Shared plugin gate: parent/self globalIsPluginEnabled seam with the
    *  localStorage 'plugin_<id>' fallback. (The pre-existing
    *  _isMapPluginEnabled stays separate — it uses its own
@@ -301,24 +298,22 @@
     }
   }
 
-  function _isGeolocationPluginEnabled() { return _isPluginEnabled('geolocation'); }
   function _isWeatherPluginEnabled() { return _isPluginEnabled('weather'); }
 
   /** Returns null when location resolution is fully available, else a
    *  reason tag:
-   *   'plugin' — IP Geolocation and/or Weather extension is disabled
-   *   'key'    — the IP Geolocation and/or Weather API key is missing
+   *   'plugin' — Weather extension is disabled
+   *   'key'    — the Weather API key is missing
    * The status DTO guard (window.__apiKeyStatus populated) prevents a
    * false-positive badge before the server status arrives.
    *
    * NOTE for future readers: both key pairs are checked on purpose. A
    * later reviewer might argue reverse geocoding alone only needs the
-   * openweather key — true for that one RPC, but the badge's scope is
-   * the FULL location experience (user-confirmed): the ipgeolocation
-   * pair also covers the IP auto-detect fallback. Do not narrow it
-   * without an explicit product decision. */
+    * openweather key — true for that one RPC, but the badge's scope is
+    * the FULL location experience (user-confirmed): reverse geocoding.
+    * Do not narrow it without an explicit product decision. */
   function _reverseLookupStatus() {
-    if (!_isGeolocationPluginEnabled() || !_isWeatherPluginEnabled()) {
+    if (!_isWeatherPluginEnabled()) {
       return { reason: 'plugin' };
     }
     try {
@@ -326,20 +321,16 @@
       var hasDto = typeof statusMap === 'object' && statusMap
         && Object.keys(statusMap).length > 0;
       if (!hasDto) return null;
-      // Canonical seam: PluginKeyAvailability.computeStatus maps
-      // 'geolocation' → ipgeolocation key and 'weather' → openweather key.
       if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
           typeof window.PluginKeyAvailability.computeStatus === 'function') {
-        var geo = window.PluginKeyAvailability.computeStatus('geolocation');
         var wx = window.PluginKeyAvailability.computeStatus('weather');
-        if ((geo && geo.available === false) || (wx && wx.available === false)) {
+        if (wx && wx.available === false) {
           return { reason: 'key' };
         }
         return null;
       }
-      var geoOk = statusMap.ipgeolocation && statusMap.ipgeolocation.configured;
       var wxOk = statusMap.openweather && statusMap.openweather.configured;
-      if (!geoOk || !wxOk) return { reason: 'key' };
+      if (!wxOk) return { reason: 'key' };
     } catch (_) { /* DTO or helper unavailable — treat as available */ }
     return null;
   }
@@ -1094,8 +1085,8 @@
       }
       var isPlugin = status.reason === 'plugin';
       revgeoBadgeTxt.textContent = isPlugin
-        ? _t('setlocation.reverseLookup.plugin', 'Reverse lookup off — enable the IP Geolocation & Weather extensions')
-        : _t('setlocation.reverseLookup.key', 'Reverse lookup off — add the IP Geolocation & Weather API keys');
+        ? _t('setlocation.reverseLookup.plugin', 'Reverse lookup off — enable the Weather extension')
+        : _t('setlocation.reverseLookup.key', 'Reverse lookup off — add the Weather API key');
       revgeoBadgeLink.textContent = isPlugin
         ? _t('setlocation.reverseLookup.enable', 'Enable')
         : _t('setlocation.reverseLookup.addKey', 'Add key');

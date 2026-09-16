@@ -13,7 +13,6 @@ import mongoose from 'mongoose';
 const apiKeysSchema = new mongoose.Schema({
   openweather: String,
   nasa: String,
-  ipgeolocation: String,
   unsplash: String,
   openrouteservice: String,
   opentripmap: String

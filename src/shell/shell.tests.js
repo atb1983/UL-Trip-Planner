@@ -1126,7 +1126,6 @@ async function runTests() {
     t.assert(/if \(viewType === 'dashboard' && showApiKeyTask && !showSetupCard/.test(chromeSrc),
       'API-key reminder banner is restricted to the dashboard view and enabled Weather plugin');
     t.assert(chromeSrc.includes("pluginId: 'weather'")
-      && chromeSrc.includes("pluginId: 'geolocation'")
       && chromeSrc.includes("pluginId: 'gearManager'"),
       'all setup tasks declare their owning plugin for shared enablement gating');
     t.assert(chromeSrc.includes('const taskCandidates = []')
@@ -1139,7 +1138,6 @@ async function runTests() {
     {
       const store = {
         plugin_weather: 'false',
-        plugin_geolocation: 'false',
         plugin_gearManager: 'false',
       };
       const gateSb = buildSandbox({
@@ -1150,8 +1148,6 @@ async function runTests() {
       vm.runInContext(combined, gateSb);
       t.assert(gateSb._isSetupPluginEnabled('weather') === false,
         'shared setup gate hides disabled Weather');
-      t.assert(gateSb._isSetupPluginEnabled('geolocation') === false,
-        'shared setup gate hides disabled Geolocation');
       t.assert(gateSb._isSetupPluginEnabled('gearManager') === false,
         'shared setup gate hides disabled Gear');
       store.plugin_weather = 'true';
@@ -1387,21 +1383,6 @@ async function runTests() {
         && insertedSetupNode.innerHTML.indexOf('data-setup-task="weather"') !== -1
         && insertedSetupNode.innerHTML.indexOf('Enable live weather') !== -1,
         'enabled Weather restores the missing-key setup task');
-
-      // The same contract applies to the location task.
-      pluginState.weather = false;
-      pluginState.geolocation = false;
-      insertedSetupNode = null;
-      setupSb.window.localStorage.setItem('mock_scenario', 'no-location');
-      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
-      t.assert(insertedSetupNode === null,
-        'disabled Geolocation produces no location setup task');
-
-      pluginState.geolocation = true;
-      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
-      t.assert(insertedSetupNode !== null
-        && insertedSetupNode.innerHTML.indexOf('data-setup-task="location"') !== -1,
-        'enabled Geolocation restores the location setup task');
 
       // Gear is a Pro-only first-session task and follows the same owner gate.
       pluginState.gearManager = false;
@@ -2056,7 +2037,7 @@ async function runTests() {
     t.assert(chromeSrc.includes("locationBadge.hidden = true")
       && chromeSrc.includes("locationBadge.setAttribute('aria-hidden', 'true')")
       && chromeSrc.includes("locationBadge.setAttribute('tabindex', '-1')"),
-      'disabled geolocation plugin hides the location badge and removes it from accessibility');
+      'disabled weather plugin hides the location badge and removes it from accessibility');
     t.assert(chromeSrc.includes("locationBadge.hidden = false")
       && chromeSrc.includes("locationBadge.removeAttribute('aria-hidden')")
       && chromeSrc.includes("locationBadge.removeAttribute('tabindex')"),
