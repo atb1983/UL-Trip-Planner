@@ -1043,7 +1043,7 @@ function _atfLiveHourlyHtml(draft, wData, viewMode) {
         + '<span class="hm">' + _esc(h.time || _atfClockOf(entryMs)) + '</span>'
         + '<span class="hi" aria-hidden="true">' + _atfCondGlyph(slot.condition) + '</span>'
         + '<span class="ht">' + Math.round(slot.temp) + '°</span>'
-        + (rain != null ? '<span class="hr' + (rain >= 40 ? ' wet' : '') + '">🌧 ' + rain + '%</span>' : '')
+        + (rain != null ? '<span class="hr' + (rain >= 40 ? ' wet' : '') + '">🌧️ ' + rain + '%</span>' : '')
         + '</div>';
       shown++;
     }
@@ -1773,7 +1773,7 @@ function mountActiveTripFull(slotEl, props) {
   var routeMapSvgHtml = _atfRouteMapSvg(routeGeoPts);
   var routeMapFallbackHtml = routeMapSvgHtml
     ? ''
-    : '<div class="atf-map-empty"><span class="ico" aria-hidden="true">🗺️</span><span>' + _esc(_t('widget.activeTrip.map.noCoords', 'Route has no drawn coordinates yet — the waypoint list shows the itinerary.')) + '</span></div>';
+    : '<div class="atf-map-empty"><span class="ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span><span>' + _esc(_t('widget.activeTrip.map.noCoords', 'Route has no drawn coordinates yet — the waypoint list shows the itinerary.')) + '</span></div>';
   var routeBadge = routeDist != null
     ? '📍 ' + _fmtKm(routeDist) + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
     : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
@@ -2104,7 +2104,7 @@ function mountActiveTripFull(slotEl, props) {
               '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
             '</div>' +
             '<div class="atf-gonogo-grid">' +
-              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">🌤️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val">' + _esc(gearVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
@@ -2235,7 +2235,7 @@ function mountActiveTripFull(slotEl, props) {
               '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
             '</div>' +
             '<div class="atf-gonogo-grid">' +
-              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">🌤️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val" id="atf-p-gear-val">' + _esc(gearVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
@@ -2455,7 +2455,7 @@ function mountActiveTripFull(slotEl, props) {
           ) : (
             // ── Pre-deploy / Complete: full route itinerary ──────────
             '<div style="display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px;">' +
-              '<span style="font-size:15px;">🗺️</span>' +
+              '<span style="font-size:15px;">' + ((window.UL_ICONS || {}).svgMap || '') + '</span>' +
               '<div>' +
                 '<div style="font-size:11px; font-weight:700; color:#fff;">' + _esc(routeBadge) + '</div>' +
                 '<div style="font-size:9.5px; color:#94a3b8; margin-top:1px;">' +

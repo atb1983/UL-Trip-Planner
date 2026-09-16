@@ -2789,7 +2789,7 @@
       if (w.category === 'activity' || w.id.indexOf('history') >= 0 || w.id.indexOf('adventure') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-activity">'
-          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '2') + '</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="name">Sierra Nevada</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '2') + '</span></div>'
           + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '5') + '</span></div>'
           + '</div>'
           + '<div class="wg-pv-desc">' + _escHtml(_wDesc(w)) + '</div>'
@@ -2851,7 +2851,7 @@
       'slot-history': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-activity">'
-          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '2') + '</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="name">Sierra Nevada</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '2') + '</span></div>'
           + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">' + _s('widget.gallery.pv.daysAgo', '{n}d ago').replace('{n}', '5') + '</span></div>'
           + '</div></div>';
       },

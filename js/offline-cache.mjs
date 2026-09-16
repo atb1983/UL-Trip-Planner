@@ -14,6 +14,14 @@
  *     (CORS re-fetch + image/* content-type) before being stored — HTML
  *     error/rate-limit pages from a tile server are never cached, so a
  *     poisoned tile can't be served back to an <img> (OpaqueResponseBlocking).
+ *     The verified body is then REBUILT as a `new Response()` (type 'default')
+ *     and stored in that shape: a tile request is a no-cors <img>, and a `cors`
+ *     response may not answer one — the browser fails the request and reports
+ *     it as "A ServiceWorker intercepted the request and encountered an
+ *     unexpected error". A non-image answer is returned as a body-less status
+ *     (502, or the upstream error) instead of handing an HTML body to an
+ *     image request. Cache failures (quota, unusable storage) degrade to the
+ *     network — a strategy must never reject its respondWith.
  *   - Static assets (same-origin /js, /styles, /vendor, /fragments, /assets
  *     + css/js/mjs/svg/png/woff2): stale-while-revalidate — fresh first,
  *     cached copy as fallback.
@@ -32,9 +40,13 @@
 // caches on the SW's activate sweep. Exposed to page context through the
 // window.OfflineCache bridge so warm/check helpers can open the real tile
 // cache by name (offline-map proposal §0.4).
-var CACHE_VERSION = '2026-08-18';    // bump: gear exporter (new js/gear-exporter.mjs + i18n
-                                      // panel.gear.export.* + shell script include) was served
-                                      // stale by the SW—purge old statics
+var CACHE_VERSION = '2026-09-15';    // bump: tile entries are now stored as REBUILT,
+                                      // verified image responses (type 'default') — the
+                                      // previous shape could not answer a no-cors <img>
+                                      // request, so the activate sweep purges every cache
+                                      // written before the sw.js fix. (Prior bump: gear
+                                      // exporter — js/gear-exporter.mjs + panel.gear.export.*
+                                      // — was served stale by the SW; purge old statics.)
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
 
 // Tile hosts (mirrors src/utils/Config.mjs base layers + the Open-Meteo rain

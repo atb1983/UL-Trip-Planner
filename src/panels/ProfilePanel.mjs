@@ -341,12 +341,12 @@
       + '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button">📤 ' + _t('panel.profile.export', 'Export') + '</button>'
       + '</div>'
       + '<div class="prof-link-row">'
-      + '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">🗑️</div>'
+      + '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || '') + '</div>'
       + '<div class="prof-link-info">'
       + '<div class="prof-link-name">' + _t('panel.profile.delete', 'Delete account') + '</div>'
       + '<div class="prof-link-desc">' + _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.') + '</div>'
       + '</div>'
-      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button">🗑 ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button">🗑️ ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -842,7 +842,7 @@
             _t('panel.common.cancel', 'Cancel'),
             function (confirmed) {
               if (confirmed && typeof window.globalShowToast === 'function') {
-                window.globalShowToast('🗑 ' + _t('panel.profile.deleted', 'Account deletion requested'), 'info');
+                window.globalShowToast('🗑️ ' + _t('panel.profile.deleted', 'Account deletion requested'), 'info');
               }
             }
           );

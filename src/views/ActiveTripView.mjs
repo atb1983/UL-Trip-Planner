@@ -708,7 +708,7 @@ function _atIsOvernightTrip(draft) {
 var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
   ? window.TripSummaryChips.CHIP_TEMPLATE
   : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCCD</span><span class="trip-chip-txt"></span></span>'
-  + '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83C\uDFD4\uFE0F</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '\uFE0F</span><span class="trip-chip-txt"></span></span>'
   + '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDC64</span><span class="trip-chip-txt"></span></span>'
   + '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCC5</span><span class="trip-chip-txt"></span></span>'
   + '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">\u23F1</span><span class="trip-chip-txt"></span></span>';
@@ -884,7 +884,7 @@ var AT_HERO_TEMPLATE = `
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">📲 <span data-i18n="at.more.socialShare">Social Share Card</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 <span data-i18n="at.more.exportPdf">Export PDF</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
-        <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">🗑 <span data-i18n="at.more.discard">Discard Trip</span></button>
+        <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">${(window.UL_ICONS || {}).svgTrash || ''} <span data-i18n="at.more.discard">Discard Trip</span></button>
       </div>
     </div>
   </div>
@@ -911,7 +911,7 @@ var AT_HERO_TEMPLATE = `
          each pair's visibility + the highlight tint. -->
     <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
     <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
-      <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+      <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
       <!-- Intensity belongs with activity + distance (user request): the
            pair reads "activity · intensity · distance" so the effort grade
            sits with the activity it grades. Hydrated by atHydrateHeroStat
@@ -928,13 +928,13 @@ var AT_HERO_TEMPLATE = `
     <!-- Day chip: 🗓️ (NOT ⏱ — the duration chip owns the stopwatch glyph,
          user request: two badges must not share the same icon). -->
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
-    <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+    <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
     <!-- Trip weather envelope chip (docs/trip-weather-envelope.md): the WHOLE
          trip's weather from the deployed handoff — coldest→warmest, peak wind,
          hazards. Re-anchored to the remaining route as the user checks in.
          Hidden when the handoff carries no envelope. 🌤️ keeps the row
          icon-unique. Hydrated by atTripEnvelopeChipText. -->
-    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">🌤️</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
+    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || ''}️</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the SAME
          read as the sc-gear tool chip (Review gear first when nothing is
@@ -964,7 +964,7 @@ var AT_HERO_TEMPLATE = `
   <div class="ha-roadmap" id="at-rm-stepper" role="group" aria-label="Trip roadmap">
     <button type="button" class="ha-step" id="rm-step-weather" data-rm-step="weather">
       <span class="ha-node" aria-hidden="true">
-        <span class="ha-si" data-bind="rm-step-icon-weather">🌤️</span>
+        <span class="ha-si" data-bind="rm-step-icon-weather">${(window.UL_ICONS || {}).svgCloudSun || ''}️</span>
         <span class="ha-index">01</span>
       </span>
       <span class="ha-step-col">
@@ -2490,7 +2490,7 @@ function atComputeTripScore(draft) {
         var _tempWhy = temp >= _heatGate
           ? 'High temperature ' + temp + '°C — heat severity ladder −' + tempPen
           : 'Feels like ' + feel + '°C (wind-chill adjusted) — severity ladder gives −' + tempPen;
-        deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10), why: _tempWhy });
+        deductions.push({ icon: '🌡️', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10), why: _tempWhy });
         totalDed += tempPen;
       }
     }
@@ -2510,7 +2510,7 @@ function atComputeTripScore(draft) {
   // bounded deduction per hazard type, and only when the base deductions did
   // NOT already penalize that hazard (no double-counting the same weather).
   if (draft && draft.tripEnvelope && Array.isArray(draft.tripEnvelope.hazards)) {
-    var _envDedIcon = { wind: '💨', rain: '🌧️', freeze: '🌡', heat: '🌡' };
+    var _envDedIcon = { wind: '💨', rain: '🌧️', freeze: '🌡️', heat: '🌡️' };
     var _envDedSeen = {};
     for (var _edI = 0; _edI < deductions.length; _edI++) {
       if (deductions[_edI] && deductions[_edI].icon) _envDedSeen[deductions[_edI].icon] = true;
@@ -4181,7 +4181,7 @@ function atDeriveAdvisories(draft) {
         var serviceAdvisories = [
           { icon: result.weatherIcon || '⚠️', title: (result.weatherTooltip || '').split('\n')[0] || 'Weather advisory', sub: result.advice || 'See full weather card for details.', severity: wxSev },
           { icon: '👕', title: result.clothing || 'Standard layers', sub: result.clothingReason || 'standard conditions', severity: 'med' },
-          { icon: '🌡', title: _tempTitle, sub: result.sleepTxt || 'Comfortable', severity: 'med' },
+          { icon: '🌡️', title: _tempTitle, sub: result.sleepTxt || 'Comfortable', severity: 'med' },
         ];
         return serviceAdvisories;
       }
@@ -4195,7 +4195,7 @@ function atDeriveAdvisories(draft) {
   if (intensity === 'high') {
     out.push({ icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.', severity: 'high' });
   } else if (intensity === 'low') {
-    out.push({ icon: '🌤', title: 'Mild conditions expected', sub: 'Comfortable exertion window. Watch UV at altitude.', severity: 'low' });
+    out.push({ icon: '🌤️', title: 'Mild conditions expected', sub: 'Comfortable exertion window. Watch UV at altitude.', severity: 'low' });
   } else {
     out.push({ icon: '🌬️', title: 'Moderate winds forecast', sub: '20–28 km/h expected. Plan for exposed ridge crossings.', severity: 'med' });
   }

@@ -372,7 +372,7 @@
       + '<div class="ep-scrub-tooltip" role="status"></div>'
       + '<div class="ep-scrub-stats">'
         + '<span class="s-ico">📍</span><span data-ep-km>0.0 km</span>'
-        + '<span class="s-ico">⛰️</span><span data-ep-remaining>+0 / −0 m</span>'
+        + '<span class="s-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span data-ep-remaining>+0 / −0 m</span>'
         + '<span class="s-ico">⚠️</span><span data-ep-spike class="ep-spike-clear">No steep pitch ahead</span>'
       + '</div>'
     + '</div>';

@@ -94,7 +94,7 @@ function _apiKeysBuildHtml(props) {
         +   '<div class="api-cfg-field">'
         +     '<div class="api-cfg-input-wrap is-' + message.tone + '">'
         +       '<input id="api-cfg-input-' + _apiKeysEscape(info.keyName) + '" type="password" class="api-cfg-input" data-api-config-input="' + _apiKeysEscape(info.keyName) + '" data-current-value="" placeholder="' + _apiKeysEscape(maskedTail) + '" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="' + _apiKeysEscape(info.displayName) + ' API key" />'
-        +       '<button type="button" class="api-cfg-visibility" data-api-config-visibility="' + _apiKeysEscape(info.keyName) + '" aria-label="Toggle API key visibility" title="Toggle API key visibility">👁️</button>'
+        +       '<button type="button" class="api-cfg-visibility" data-api-config-visibility="' + _apiKeysEscape(info.keyName) + '" aria-label="Toggle API key visibility" title="Toggle API key visibility">' + ((window.UL_ICONS || {}).svgEye || '') + '</button>'
         +     '</div>'
         +     '<div class="api-cfg-validation ' + message.tone + '" data-api-config-validation="' + _apiKeysEscape(info.keyName) + '" aria-live="polite">' + message.text + '</div>'
         +     '<div class="api-cfg-hint">Expected format: ' + _apiKeysEscape(info.validation.formatLabel) + '</div>'
@@ -293,7 +293,9 @@ function _apiKeysMount(slotEl, props) {
       if (!input) return;
       var visible = input.type === 'password';
       input.type = visible ? 'text' : 'password';
-      button.textContent = visible ? '🙈' : '👁️';
+      // Eye-off when the value is hidden, eye when it is revealed — inline SVG
+      // from the registry, never a font glyph (see UiKit UL_ICONS).
+      button.innerHTML = (visible ? (window.UL_ICONS || {}).svgEyeOff : (window.UL_ICONS || {}).svgEye) || '';
     });
   });
 

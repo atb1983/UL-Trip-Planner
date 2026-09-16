@@ -101,7 +101,7 @@
     '<style>' + FULL_CSS + '</style>' +
     '<div class="at-insp-panel trf-body" data-panel-name="trip-route" id="at-insp-trip-route" role="region" aria-labelledby="at-insp-trip-route-title">' +
       '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon" aria-hidden="true">🗺️</span>' +
+        '<span class="at-insp-panel-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span>' +
         '<span class="at-insp-panel-title" id="at-insp-trip-route-title">' + _t('widget.tripRouteFull.title', 'Trip Route') + '</span>' +
         '<span class="at-insp-panel-badge" data-bind="trf-badge">--</span>' +
       '</div>' +
@@ -122,7 +122,7 @@
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
       '</div>' +
       '<div class="trf-empty" data-bind="trf-empty">' +
-        '<div class="trf-empty-ico" aria-hidden="true">🗺️</div>' +
+        '<div class="trf-empty-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>' +
         '<div class="trf-empty-title">' + _t('widget.tripRoute.emptyTitle', 'No route loaded for this trip') + '</div>' +
         '<div class="trf-empty-desc">' + _t('widget.tripRoute.emptyDesc', 'Add a saved route or pick start & destination in the Trip Designer to see the map here.') + '</div>' +
       '</div>' +

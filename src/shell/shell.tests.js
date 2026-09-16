@@ -4522,6 +4522,178 @@ async function runTests() {
       'CSS hides .rail-sheet-full when [hidden] is set (display:inline-flex would otherwise win)');
   });
 
+  // ─── 26c. The panel leave guard runs BEFORE the sheet navigates ─────
+  // A panel that can lose work while it is being left exposes an optional
+  // beforeShellNav(intent, proceed) hook (MapPanel's unsaved-route guard).
+  // The slot must ASK before it animates or tears anything down: the retired
+  // guard intercepted goBack()/close(), so the back animation played, the
+  // discard dialog appeared, and the sheet slid back in — a back navigation
+  // the app took and then undid (user report).
+  await tester.group('InspectorSlot: panel leave guard runs before the back animation / close', async (t) => {
+    function mkEl(tag) {
+      const el = {
+        tagName: tag, _attrs: {}, _classes: new Set(), children: [], _listeners: {},
+        set className(v) {
+          this._className = String(v || '');
+          this._classes.clear();
+          const self = this;
+          this._className.split(/\s+/).forEach(function (c) { if (c) self._classes.add(c); });
+        },
+        get className() { return Array.from(this._classes).join(' '); },
+        parentNode: null,
+        set innerHTML(v) {
+          this._html = v;
+          this.children = [];
+          if (typeof v === 'string') {
+            const tagMatches = v.match(/<[a-z0-9-]+[^>]*>/gi) || [];
+            for (const tg of tagMatches) {
+              const child = makeEl('div');
+              const clsMatch = tg.match(/class=["']([^"']+)["']/i);
+              if (clsMatch) clsMatch[1].split(/\s+/).forEach(c => child.classList.add(c));
+              const attrMatches = tg.match(/([a-z0-9-]+)=["']([^"']*)["']/gi) || [];
+              for (const a of attrMatches) {
+                const parts = a.split('=');
+                child.setAttribute(parts[0].trim(), parts[1].replace(/["']/g, ''));
+              }
+              this.children.push(child);
+            }
+          }
+        },
+        get innerHTML() { return this._html || ''; },
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return this._attrs[k] != null ? this._attrs[k] : null; },
+        classList: {
+          add: function (c) { this._owner._classes.add(c); },
+          remove: function (c) { this._owner._classes.delete(c); },
+          contains: function (c) { return this._owner._classes.has(c); },
+          toggle: function (c) { if (this._owner._classes.has(c)) this._owner._classes.delete(c); else this._owner._classes.add(c); }
+        },
+        appendChild: function (n) { n.parentNode = this; this.children.push(n); return n; },
+        removeChild: function (n) { this.children = this.children.filter(function (ch) { return ch !== n; }); if (n) n.parentNode = null; return n; },
+        click: function () { (this._listeners['click'] || []).forEach(function (fn) { fn({ preventDefault: function () {} }); }); },
+        addEventListener: function (ev, fn) { (this._listeners[ev] = this._listeners[ev] || []).push(fn); },
+        querySelector: function (sel) { return this._find(sel, false); },
+        querySelectorAll: function (sel) { return this._find(sel, true); },
+        _matches: function (sel) {
+          const clean = sel.replace(/:[a-z-]+/gi, '');
+          if (clean.indexOf('.') === 0) return this._classes.has(clean.slice(1));
+          if (clean.indexOf('[') === 0) { const k = clean.slice(1, -1).split('=')[0]; return this._attrs[k] != null; }
+          return this.tagName && this.tagName.toLowerCase() === clean.toLowerCase();
+        },
+        _find: function (sel, all) {
+          const out = [];
+          const walk = (node) => {
+            for (const ch of node.children || []) {
+              if (ch._matches && ch._matches(sel)) { if (all) out.push(ch); else return ch; }
+              const r = walk(ch); if (!all && r) return r;
+            }
+            return all ? out : null;
+          };
+          return walk(this);
+        }
+      };
+      return el;
+    }
+    function makeEl(tag) { const el = mkEl(tag); el.classList._owner = el; return el; }
+
+    const inspEl = makeEl('div');
+    inspEl.setAttribute('id', 'shell-inspector');
+    const doc = {
+      getElementById: function (id) { return id === 'shell-inspector' ? inspEl : null; },
+      createElement: function (tag) { return makeEl(tag); },
+      addEventListener: function () {},
+      removeEventListener: function () {},
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; }
+    };
+    const sb = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+    const i = new InspectorSlot('shell-inspector');
+    const sheetPanel = function () { return inspEl.querySelector('.rail-sheet-panel'); };
+
+    // A panel that guards its way out: it answers only when the test says so.
+    let unmounts = 0;
+    const asked = [];
+    let pending = null;
+    const guarded = {
+      mount: function (el) { el.innerHTML = 'guarded body'; },
+      unmount: function () { unmounts++; },
+      beforeShellNav: function (intent, proceed) { asked.push(intent); pending = proceed; }
+    };
+    const plain = { mount: function (el) { el.innerHTML = 'plain'; }, unmount: function () {} };
+    i.registerPanel('routes', plain);
+    i.registerPanel('guarded', guarded);
+
+    i.mountPanel('routes');
+    i.mountPanel('guarded', null, { push: true });  // drill-in → Back is possible
+    t.assert(i.canGoBack() === true, 'precondition: the guarded panel is a drill-in over routes');
+
+    // Back — the guard is asked FIRST, and nothing moves while it waits.
+    i.backWithAnimation();
+    t.assert(asked.length === 1 && asked[0] === 'back',
+      'the back button asks the panel before it navigates');
+    t.assert(sheetPanel() && sheetPanel().classList.contains('sheet-back-nav') === false,
+      'the sheet does NOT slide out while the guard is still asking (no back-then-ask)');
+    t.assert(i.activePanelId === 'guarded', 'the panel stays mounted while the guard is still asking');
+    t.assert(i.canGoBack() === true, 'the stack is untouched while the guard is still asking');
+    // The user confirms: the animation plays, then the navigation lands.
+    pending();
+    t.assert(sheetPanel() && sheetPanel().classList.contains('sheet-back-nav') === true,
+      'confirming starts the back animation (proceed runs the navigation)');
+    await new Promise(function (r) { setTimeout(r, 340); });  // wait out the 0.3s slide
+    t.assert(i.activePanelId === 'routes', 'the previous panel is restored once the animation finishes');
+    t.assert(sheetPanel() && sheetPanel().classList.contains('sheet-back-nav') === false,
+      'the slide-out class is removed again after the swap');
+
+    // Dismissal (✕ / ESC) — same ordering, and nothing is torn down early.
+    i.mountPanel('routes');
+    i.mountPanel('guarded', null, { push: true });
+    const unmountsBefore = unmounts;
+    i.close();
+    t.assert(asked[asked.length - 1] === 'close', 'dismissal asks the panel before it closes the sheet');
+    t.assert(i.isOpen === true && i.activePanelId === 'guarded',
+      'the sheet stays open and mounted while the guard is still asking');
+    t.assert(unmounts === unmountsBefore, 'the panel is not unmounted before the answer');
+    pending();
+    t.assert(i.isOpen === false && i.activePanelId === null,
+      'confirming closes the sheet (the panel is unmounted)');
+    t.assert(unmounts === unmountsBefore + 1, 'the panel unmounts exactly once, after the answer');
+
+    // A hook-less panel keeps the old synchronous navigation.
+    i.registerPanel('discovery', plain);
+    i.mountPanel('routes');
+    i.mountPanel('discovery', null, { push: true });
+    t.assert(i.goBack() === true, 'a hook-less panel still navigates synchronously (return value intact)');
+    t.assert(i.activePanelId === 'routes', 'and the restore still happened');
+
+    // A throwing guard must never trap the user inside the sheet.
+    let boomUnmounts = 0;
+    i.registerPanel('boom', {
+      mount: function (el) { el.innerHTML = 'boom'; },
+      unmount: function () { boomUnmounts++; },
+      beforeShellNav: function () { throw new Error('guard exploded'); }
+    });
+    i.mountPanel('boom');
+    i.close();
+    t.assert(i.isOpen === false && boomUnmounts === 1,
+      'a throwing guard proceeds instead of trapping the user in the sheet');
+
+    // One-shot: a guard calling proceed twice must not navigate twice.
+    let secondUnmounts = 0;
+    let doubleProceed = null;
+    i.registerPanel('twice', {
+      mount: function (el) { el.innerHTML = 'twice'; },
+      unmount: function () { secondUnmounts++; },
+      beforeShellNav: function (intent, proceed) { doubleProceed = proceed; }
+    });
+    i.mountPanel('twice');
+    i.close();
+    doubleProceed();
+    doubleProceed();
+    t.assert(secondUnmounts === 1, 'proceed() is one-shot (a guard answering twice cannot close twice)');
+  });
+
   // ─── 27. P5.1 + P5.2 static source check: panel adapters ───────────
   await tester.group('P5.1 + P5.2 static source check: panel adapters follow conventions', (t) => {
     const ppSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'PreferencesPanel.mjs'), 'utf8');

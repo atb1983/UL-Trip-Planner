@@ -876,6 +876,10 @@
 /* ── Shared UI-kit primitives (src/utils/UiKit.html) ─────────────────
   * SINGLE SOURCE OF TRUTH for badge + icon-span styling. */
  .ul-ico { display: inline-flex; align-items: center; line-height: 1; flex-shrink: 0; }
+ /* Inline-SVG chrome icons (UL_ICONS.svg* in src/utils/UiKit.html). Sized in
+    `em` on purpose: the icon follows whatever font-size its container sets —
+    the same way the emoji it replaced did — so the swap cannot shift a layout. */
+ .ul-ico > svg.ul-ico-svg { width: 1em; height: 1em; display: block; }
  .at-badge {
    display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700;
    color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.06);

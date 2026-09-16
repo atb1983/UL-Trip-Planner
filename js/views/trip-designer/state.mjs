@@ -7,7 +7,7 @@
 globalThis.TD_HERO_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
     ? window.TripSummaryChips.CHIP_TEMPLATE
     : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>' +
-      '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>' +
+      '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt"></span></span>';
@@ -123,7 +123,7 @@ globalThis.WHERE_TEMPLATE = `
            the details (start → end point · stops · km). -->
       <div class="td-route-bar" id="td-route-bar">
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
-          <span class="td-route-ico" aria-hidden="true">🗺️</span>
+          <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
           <!-- Two labels, one visible: the full call-to-action while the chain
                is still empty, and a quiet link once the user has committed a
                starting point (tdRefreshRouteBarMode sets .td-route-bar--manual)
@@ -142,7 +142,7 @@ globalThis.WHERE_TEMPLATE = `
                separate sibling control (no nested-interactive violation). -->
           <div class="td-route-applied-row">
             <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
-              <span class="td-route-ico" aria-hidden="true">🗺️</span>
+              <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
               <span class="td-route-name" id="td-route-name"></span>
               <span class="td-route-meta" id="td-route-meta"></span>
               <span class="td-route-check">✓ Route</span>
@@ -318,7 +318,7 @@ globalThis.WHAT_TEMPLATE = `
         <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
       </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
-        <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
+        <div class="ai" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
       </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="high">
         <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
@@ -484,7 +484,7 @@ globalThis.SUMMARY_TEMPLATE = `
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="activity" tabindex="0" role="button" aria-label="Edit activity">
-      <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
+      <span class="sr-l"><span class="sr-ico">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
       <span class="sr-status" data-bind="insp-sum-activity">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
@@ -558,7 +558,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            tdWireEnvRefresh. -->
       <span class="td-env-demo-badge" id="td-env-demo-badge" hidden></span>
       <span class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" hidden>Stale</span>
-      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">🌤️</button>
+      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">${(window.UL_ICONS || {}).svgCloudSun || ''}️</button>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>
@@ -663,7 +663,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <!-- Condition banner (user request: show the data the weather
            service actually provides, color-graded) -->
       <div class="td-env-wx-banner" id="td-env-wx-banner">
-        <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">🌡️</span>
+        <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgThermometer || ''}</span>
         <span class="td-env-wx-main">
           <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
@@ -683,14 +683,14 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            min/max, UV and clouds tiles are removed). -->
       <div class="td-env-wx-tiles">
         <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">🌬️</span>
+          <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}️</span>
           <span class="td-env-wx-tile-body">
             <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
             <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
           </span>
         </div>
         <div class="td-env-wx-tile">
-          <span class="td-env-wx-tile-ico" aria-hidden="true">🌧️</span>
+          <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudRain || ''}️</span>
           <span class="td-env-wx-tile-body">
             <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
             <span class="td-env-wx-tile-val" data-bind="env-rain">—</span>
@@ -731,7 +731,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          Shows precipitation, temperature spikes, or wind alerts when
          the hourly forecast indicates a change coming soon. -->
     <div class="td-nowcast" id="td-nowcast" hidden>
-      <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">🌤️</div>
+      <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}️</div>
       <div class="td-nowcast-copy">
         <span class="td-nowcast-msg" data-bind="nowcast-msg">No significant changes expected in the next hour</span>
         <span class="td-nowcast-detail" data-bind="nowcast-detail"></span>
@@ -892,7 +892,7 @@ globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
 globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
 <aside class="td-picker-panel td-route-picker-panel td-route-picker-card" id="td-route-picker" role="dialog" aria-label="Saved routes" hidden>
   <header class="td-picker-head">
-    <span class="td-picker-title"><span aria-hidden="true">🗺️</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
+    <span class="td-picker-title"><span aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
     <button type="button" class="td-route-picker-back" id="td-route-picker-back" aria-label="Close saved routes" data-i18n-aria-label="designer.routePicker.backAria">✕</button>
   </header>
   <div class="td-picker-body td-route-picker-body">

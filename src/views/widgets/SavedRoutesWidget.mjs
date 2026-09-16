@@ -183,7 +183,7 @@
     // registry hides every other direct child in mini mode — the empty
     // state was blank when collapsed because it shipped no preview at all).
     var miniPreview = '<div class="widget-mini-preview sr-mini-preview">' +
-      '<div class="sr-mp-ico" aria-hidden="true">🗺️</div>' +
+      '<div class="sr-mp-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>' +
       '<div><div class="sr-mp-count">0 routes</div>' +
       '<div class="sr-mp-sub">Create your first route</div></div>' +
     '</div>';
@@ -205,7 +205,7 @@
     var h = window.BaseWidget.header('🗺️', 'Routes', null, { titleId: 'saved-routes-widget-title', i18nKey: 'widget.title.savedRoutes' });
 
     var miniPreview = '<div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview">' +
-      '<div class="sr-mp-ico" aria-hidden="true">🗺️</div>' +
+      '<div class="sr-mp-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>' +
       '<div><div class="sr-mp-count" data-bind="sr-mp-count">0 routes</div>' +
       '<div class="sr-mp-sub" data-bind="sr-mp-sub">--</div></div>' +
     '</div>';

@@ -1581,7 +1581,7 @@
             '<td class="clp-fav-td-actions">' +
               '<button type="button" class="clp-fav-row-btn clp-fav-btn-home" title="Set as home location" aria-label="Set ' + _esc(name) + ' as home location" data-fav-lat="' + (lat || '') + '" data-fav-lon="' + (lon || '') + '">🏠</button>' +
               '<button type="button" class="clp-fav-row-btn clp-fav-btn-plan" title="Plan trip from here" aria-label="Plan trip from ' + _esc(name) + '" data-fav-lat="' + (lat || '') + '" data-fav-lon="' + (lon || '') + '" data-fav-name="' + _esc(name) + '">🚀</button>' +
-              '<button type="button" class="clp-fav-row-btn clp-fav-btn-del" title="Delete favourite" aria-label="Delete ' + _esc(name) + '" data-fav-name="' + _esc(name) + '">🗑️</button>' +
+              '<button type="button" class="clp-fav-row-btn clp-fav-btn-del" title="Delete favourite" aria-label="Delete ' + _esc(name) + '" data-fav-name="' + _esc(name) + '">' + ((window.UL_ICONS || {}).svgTrash || '') + '</button>' +
             '</td>' +
           '</tr>'
         );
@@ -4139,7 +4139,7 @@ window.globalOpenAccountDialog = function(type) {
       '</div>';
     globalShowSharedModal({
       id: 'smc-developer-tools',
-      icon: '🛠',
+      icon: '🛠️',
       title: 'DEVELOPER TOOLS',
       bodyHtml: html
     });

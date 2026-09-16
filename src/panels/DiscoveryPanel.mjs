@@ -975,7 +975,7 @@
           '<button type="button" class="panel-btn panel-btn-ghost disc-detail-more-btn" id="disc-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="' + _discT('panel.discovery.moreOptions', 'More options') + '">⋯</button>' +
           '<div class="disc-detail-menu" id="disc-detail-menu" role="menu" hidden>' +
             '<div class="disc-menu-group-label">' + _discT('panel.discovery.menuRouting', 'Routing & Map') + '</div>' +
-            '<button type="button" class="disc-menu-item disc-create-route-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🗺️</span> ' + _discT('panel.discovery.createRoute', 'Create route') + '</button>' +
+            '<button type="button" class="disc-menu-item disc-create-route-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _discT('panel.discovery.createRoute', 'Create route') + '</button>' +
             '<button type="button" class="disc-menu-item disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🌍</span> ' + _discT('panel.discovery.openOnMap', 'Open on map') + '</button>' +
             '<div class="disc-menu-divider"></div>' +
             '<div class="disc-menu-group-label">' + _discT('panel.discovery.menuLocation', 'Location') + '</div>' +
@@ -1059,8 +1059,9 @@
               // User request: the map must be dismissed ON TOP of the item
               // detail, so closing it (✕/ESC) returns to Discovery → item
               // detail instead of the base list / a closed inspector. MapPanel
-              // hooks the inspector's close() one-shot and calls this to
-              // rebuild the panel + detail subpanel.
+              // runs this for a 'close' dismissal (its beforeShellNav leave
+              // guard, after the unsaved-changes prompt) to rebuild the panel
+              // + detail subpanel.
               onMapClosed: function () {
                 var insp = window.globalRightInspector;
                 if (!insp || typeof insp.open !== 'function' || typeof insp.mountPanel !== 'function') return;

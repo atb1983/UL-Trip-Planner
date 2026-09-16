@@ -25,6 +25,13 @@
 
 'use strict';
 
+  // The SHARED Details-and-Elevation strip (js/route-details.mjs) — the very
+  // component the Map panel mounts on its map column. Imported by name (this
+  // file is a real ESM module, findings P3): the route preview shows the same
+  // cells + profile instead of a second implementation, and no window bridge
+  // is involved (AGENTS §4.6).
+  import { mountRouteDetails as _rdMount, statsFromRoute as _rdStatsFromRoute } from '/js/route-details.mjs';
+
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
      ═══════════════════════════════════════════════════════════════ */
@@ -129,6 +136,9 @@
   var STORAGE_KEY = 'td_saved_routes';
   var SIDEBAR_KEY = 'td_sr_sidebar_collapsed';
   var DETAIL_KEY = 'td_sr_detail_collapsed';
+  // Disclosure of the preview's shared Details strip (js/route-details.mjs).
+  // Same panel-local convention as the two keys above (td_sr_*).
+  var DETAILS_KEY = 'td_sr_details_collapsed';
 
   var ACTIVITY_EMOJI = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_EMOJI) || { hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶' };
   var ACTIVITY_LABELS = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_LABELS) || { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' };
@@ -328,6 +338,9 @@
   var _drawInitTimer = null;
   var _previewMapInit = false; // track whether Leaflet was initialized for route preview map
   var _previewMapTimer = null;
+  // Handle for the shared Details strip mounted on the route preview
+  // (js/route-details.mjs); destroyed on every re-render + on unmount.
+  var _detailsHandle = null;
   var _view = 'condensed';    // 'condensed' (recent-routes list) | 'full' (sidebar + map editor)
   var _sheetObserver = null;  // MutationObserver on .rail-sheet-wrapper.fullscreen
   var _viewObserverTimer = null;
@@ -566,6 +579,24 @@
     } catch (_) {}
   }
 
+  // The preview Details strip's disclosure (js/route-details.mjs). The strip
+  // owns the toggling and reports the USER's change through `onToggle`, so this
+  // panel only remembers it — no second header handler competing with it.
+  function _loadDetailsState() {
+    try {
+      var raw = window.localStorage.getItem(DETAILS_KEY);
+      // Map-panel parity: the strip starts COLLAPSED (a slim bar under the
+      // map), so a preview stays a preview until the user asks for the cells.
+      return raw == null ? true : raw === 'true';
+    } catch (_) { return true; }
+  }
+
+  function _saveDetailsState(collapsed) {
+    try {
+      window.localStorage.setItem(DETAILS_KEY, String(collapsed));
+    } catch (_) {}
+  }
+
   /** Refresh the sidebar rail badge counter for saved routes. */
   function _refreshSidebarBadge() {
     // Phase 1 (reactive badge system): announce on the app event bus —
@@ -593,7 +624,7 @@
     if (_hasSheetHead()) return '';
     var total = routes ? routes.length : 0;
     return '<div class="sr-header">' +
-      '<h2><span aria-hidden="true">🗺️</span> ' + _t('panel.savedRoutes.title', 'Routes') +
+      '<h2><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _t('panel.savedRoutes.title', 'Routes') +
       '<span class="subtitle">' + (total === 1 ? '1 route' : total + ' routes') + '</span>' +
       '</h2>' +
       '</div>';
@@ -638,7 +669,7 @@
       '<div class="sr-empty-icons">' +
       '<span class="sr-empty-icon-side" aria-hidden="true">🌍</span>' +
       '<span class="sr-empty-icon-main" aria-hidden="true">📭</span>' +
-      '<span class="sr-empty-icon-side" aria-hidden="true">⛰️</span>' +
+      '<span class="sr-empty-icon-side" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>' +
       '</div>' +
       '<div class="sr-empty-title">' + _t('panel.savedRoutes.empty', 'No routes yet') + '</div>' +
       '<div class="sr-empty-desc">' + _t('panel.savedRoutes.emptyDesc', 'Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!') + '</div>' +
@@ -883,6 +914,16 @@
       '</div></div>';
   }
 
+  /** Host for the SHARED Details-and-Elevation strip on the route preview.
+   *  A sibling of the map, full width directly beneath it: the canonical
+   *  `.mp-details` block is built as the bottom bar of a map column (top
+   *  border + dark blurred card), so the preview reads exactly like the Map
+   *  panel's map column instead of growing a second stats/elevation design.
+   *  Emptied markup collapses in CSS (`:empty`). */
+  function _routeDetailsHostHtml() {
+    return '<div class="sr-map-details" id="sr-map-details"></div>';
+  }
+
   // ── Elevation chart SVG ──
   function _buildElevationChart(route) {
     var wps = route && route.waypoints ? route.waypoints : [];
@@ -1073,7 +1114,7 @@
       '<div class="sr-stats' + (statsEstimated ? ' is-estimated' : '') + '">' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.distance', 'Distance') + '</span></div><div class="sr-stat-val accent">' + dist + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.duration', 'Duration') + '</span><span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
-      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.ascent', 'Ascent') + '</span></div><div class="sr-stat-val green">' + ascent + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.ascent', 'Ascent') + '</span></div><div class="sr-stat-val green">' + ascent + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.descent', 'Descent') + '</span></div><div class="sr-stat-val pink">' + descent + '</div></div>' +
       // Estimates caveat (user request): a route with NO calculated line reports
       // a straight-line distance and derived duration/elevation, and the four
@@ -1343,6 +1384,9 @@
       html += _buildDrawMode();
     } else if (selectedRoute) {
       html += _buildRouteMap(selectedRoute);
+      // The shared strip sits between the map and the detail: the map's own
+      // bottom bar (js/route-details.mjs), wired by _wireRouteDetails.
+      html += _routeDetailsHostHtml();
       html += _buildDetail(selectedRoute);
     } else {
       html += '<div class="sr-empty"><div class="sr-empty-content">' +
@@ -1873,7 +1917,83 @@
       if (_srSel && _routeHasMapData(_srSel)) {
         _wirePreviewMap(_srSel);
       }
+      // The shared strip does not need a drawable map: a route with stats but
+      // no line geometry still reports them (and its honest empty profile state).
+      if (_srSel) _wireRouteDetails(_srSel);
     }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     ROUTE PREVIEW — SHARED DETAILS STRIP
+     ═══════════════════════════════════════════════════════════════ */
+
+  /** Does this record carry ANY real elevation — a 3D route profile or at least
+   *  one per-waypoint elevation? Drives the preview strip's honesty guard below
+   *  and mirrors the detail row's own rule (which renders '--' for a 0 ascent
+   *  only when nothing was ever measured). */
+  function _routeHasElevationData(route) {
+    var wps = (route && route.waypoints) || [];
+    for (var i = 0; i < wps.length; i++) {
+      if (wps[i] && typeof wps[i].elev === 'number' && isFinite(wps[i].elev)) return true;
+    }
+    var coords = route && route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (coords && coords.length >= 2 && coords[0] && coords[0].length >= 3) return true;
+    if (typeof route.ascent === 'number' && route.ascent > 0) return true;
+    if (typeof route.descent === 'number' && route.descent > 0) return true;
+    return false;
+  }
+
+  /** Mount the SHARED Details-and-Elevation strip for the selected route
+   *  (js/route-details.mjs — the component the Map panel mounts too).
+   *
+   *  The host is rebuilt by every _render, so the previous handle is destroyed
+   *  first (its listeners die with the old DOM). Numbers come from the same
+   *  canonical stats the detail row reads (`statsFromRoute`), and the profile
+   *  from the route's own 3D geometry / per-waypoint elevation — a route with
+   *  neither keeps the component's honest empty state rather than a drawn
+   *  zero. `onToggle` persists the disclosure under the panel's `td_sr_*`
+   *  convention. */
+  function _wireRouteDetails(route) {
+    _destroyRouteDetails();
+    if (!route || !_slotEl || typeof _rdMount !== 'function') return;
+    var host = _slotEl.querySelector('#sr-map-details');
+    if (!host) return;
+    var feat = route.routeFeature;
+    var coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)
+      && feat.geometry.coordinates.length >= 2) ? feat.geometry.coordinates : null;
+    var stats = (typeof _rdStatsFromRoute === 'function') ? _rdStatsFromRoute(route) : null;
+    // Honesty guard: a record with no elevation ANYWHERE reports no elevation —
+    // the component's resting placeholders — instead of a modelled `0 m`
+    // (`saveRoute` stores 0 for an unknown ascent, and a descent cannot be
+    // modelled from distance at all). The detail row beside it says the same
+    // thing with its own '--'.
+    if (stats && !_routeHasElevationData(route)) {
+      stats.ascentM = null;
+      stats.descentM = null;
+      stats.ascentEstimated = false;
+      stats.descentEstimated = false;
+    }
+    _detailsHandle = _rdMount(host, {
+      // No title row: the detail header above already names the route, and an
+      // editable input here would read as a rename prompt.
+      titleField: false,
+      collapsed: _loadDetailsState(),
+      stats: stats,
+      coords: coords,
+      waypoints: route.waypoints,
+      t: _t,
+      esc: _esc,
+      onToggle: _saveDetailsState
+    });
+  }
+
+  /** Release the shared strip's listeners (re-render, route switch, unmount). */
+  function _destroyRouteDetails() {
+    if (_detailsHandle && typeof _detailsHandle.destroy === 'function') {
+      try { _detailsHandle.destroy(); } catch (_) { /* best-effort */ }
+    }
+    _detailsHandle = null;
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -2549,6 +2669,9 @@
     // is a no-op when the modal isn't inside this slot.
     _drawMapInit = false;
     _previewMapInit = false;
+    // The shared Details strip (js/route-details.mjs) is rebuilt below, so drop
+    // the previous handle and its listeners before the DOM it points at is gone.
+    _destroyRouteDetails();
     if (window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
       window.mapLeaflet.rescueMapModal(_slotEl);
     }
@@ -2581,6 +2704,8 @@
     // Drop the shared cache action bound to the torn-down detail CTA; a
     // reopened panel rebinds to its own button.
     _detailCacheAction = null;
+    // Release the shared Details strip (js/route-details.mjs) with the panel.
+    _destroyRouteDetails();
     // Reset inline flex styles on the sheet body
     if (_slotEl && _slotEl.style) {
       _slotEl.style.display = '';

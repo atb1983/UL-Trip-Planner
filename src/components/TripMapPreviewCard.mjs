@@ -318,7 +318,7 @@
          placeholder reads as a live preview waiting for input, not a
          broken tile. refresh toggles it. -->
     <div class="td-map-empty" id="td-canvas-map-empty" data-bind="canvas-map-empty">
-      <span class="td-map-empty-ico" aria-hidden="true">🗺️</span>
+      <span class="td-map-empty-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
       <span class="td-map-empty-title" data-i18n="designer.canvas.map.empty.title">No trip map yet</span>
       <span class="td-map-empty-desc" data-i18n="designer.canvas.map.empty.desc">Set an origin to watch your route take shape.</span>
       <span class="td-map-empty-list" aria-hidden="true">

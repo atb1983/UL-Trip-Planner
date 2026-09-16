@@ -620,7 +620,7 @@
       chip.classList.toggle('is-hidden', !next);
       chip.setAttribute('aria-pressed', next ? 'true' : 'false');
       var eye = chip.querySelector('.pref-surface-eye');
-      if (eye) eye.textContent = '\ud83d\udc41'; // glyph constant — .is-hidden CSS draws the slash
+      if (eye) eye.textContent = '\ud83d\udc41\uFE0F'; // glyph constant — .is-hidden CSS draws the slash
       var label = chip.getAttribute('data-surface-label') || key;
       chip.title = (next ? 'Visible — click to hide' : 'Hidden — click to show') + ' ' + label;
     });
@@ -695,7 +695,7 @@
       var visible = !tab.hidden;
       // The glyph stays a single eye — the hidden state is drawn by the
       // .is-hidden CSS slash + red tint (better than the 🙈 monkey face).
-      var eye = '\ud83d\udc41';
+      var eye = '\ud83d\udc41\uFE0F';
       var stateCls = visible ? '' : ' is-hidden';
       var label = _esc(tab.label || tab.id);
       if (tab.pinned) {
@@ -1562,7 +1562,7 @@
             <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
           <button type="button" class="pref-dev-btn pref-dev-btn--factory" data-dev-action="factory" data-i18n-aria-label="preferences.developer.factoryReset" aria-label="Factory Reset">
-            <span class="pref-dev-icon" aria-hidden="true">🗑️</span>
+            <span class="pref-dev-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></span>
             <span class="pref-dev-label" data-i18n="preferences.developer.factoryReset">Factory Reset</span>
             <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
@@ -2954,7 +2954,9 @@
         if (!input) return;
         const isPassword = input.type === 'password';
         input.type = isPassword ? 'text' : 'password';
-        btn.textContent = isPassword ? '🙈' : '👁️';
+        // Inline SVG from the shared registry (never a font glyph): eye-off while
+        // the value is hidden, eye once it is revealed.
+        btn.innerHTML = (isPassword ? (window.UL_ICONS || {}).svgEyeOff : (window.UL_ICONS || {}).svgEye) || '';
       });
     });
 

@@ -137,9 +137,12 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
 // Page-context warm/check helpers must open the REAL tile cache by name.
 // The version lives here (imported by src/sw.js) so the SW and the page
 // can never drift.
+// The version is bumped when the SHAPE of what the worker stores changes, so
+// activate's sweep purges entries the current worker cannot serve correctly
+// (e.g. the tile entries written before the sw.js response-rebuild fix).
 t('TILE_CACHE name is exported and versioned (shared with the SW)', () => {
-  assert.strictEqual(OC.CACHE_VERSION, '2026-08-18');
-  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-08-18');
+  assert.strictEqual(OC.CACHE_VERSION, '2026-09-15');
+  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-09-15');
   assert.strictEqual(OC.TILE_CACHE.indexOf('td-tiles-'), 0);
 });
 
@@ -179,8 +182,20 @@ t('src/sw.js tile cacheFirst verifies real images (no opaque caching)', () => {
     'sw.js validates the tile content-type via the tested isImageContentType helper');
   assert.ok(swSrc.indexOf("res.type === 'opaque'") === -1,
     'sw.js no longer caches opaque/unverifiable tile responses (ORB poisoning fix)');
-  assert.ok(swSrc.indexOf('cache.put(request, res.clone())') !== -1,
+  assert.ok(/putQuietly\(cache, request, fresh\.clone\(\)\)/.test(swSrc),
     'sw.js still stores verified tiles for the offline map');
+  // The verified tile is REBUILT (`new Response()`, type 'default') before it
+  // is returned or stored: every tile request is a no-cors <img>, and a `cors`
+  // response may not answer one — the browser failed the request and logged
+  // "A ServiceWorker intercepted the request and encountered an unexpected
+  // error" (see src/sw.tests.js for the behavioural coverage).
+  assert.ok(/new Response\(await res\.arrayBuffer\(\)/.test(swSrc),
+    'sw.js rebuilds the tile response so it is valid for a no-cors request');
+  assert.ok(/function putQuietly\(cache, request, response\)/.test(swSrc)
+    && /write\.catch\(\(\) => \{\}\)/.test(swSrc),
+    'cache writes cannot reject into the fetch event (quota must not fail a tile)');
+  assert.ok(/function settleWithResponse\(strategy, req\)/.test(swSrc),
+    'a rejected strategy still settles the request (never a dead fetch event)');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

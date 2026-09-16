@@ -113,7 +113,14 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('SavedRoutesPanel.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    // Exactly ONE import: the shared Details-and-Elevation strip
+    // (js/route-details.mjs) — the same component the Map panel mounts, taken
+    // by name instead of a second copy or a window bridge (AGENTS §4.6). Any
+    // OTHER import is still a regression.
+    const imports = mjsSrc.match(/^\s*import\s+.*$/gm) || [];
+    t.assert(imports.length === 1, 'exactly one import statement (got ' + imports.length + ')');
+    t.assert(String(imports[0] || '').trim() === "import { mountRouteDetails as _rdMount, statsFromRoute as _rdStatsFromRoute } from '/js/route-details.mjs';",
+      'it is the shared route-details strip seam (the Map panel\'s own component)');
     t.assert(/window\.SavedRoutesPanel\s*=/.test(mjsSrc), 'window contract exported');
     t.assert(/saveRoute:\s*saveRoute/.test(mjsSrc), 'saveRoute exposed on API');
     t.assert(/PluginEventBus\.emit\('saved-routes', 'data:updated'/.test(mjsSrc), 'emits data:updated after save');
@@ -1543,6 +1550,61 @@ async function runTests() {
       'preview role wording reads wp.type, with position as the legacy fallback');
     t.assert(/marker\.on\('click', function \(\) \{\s*var self = this;\s*group\.eachLayer\(function \(layer\) \{\s*if \(layer !== self/.test(mjsSrc),
       'tapping a preview marker closes the other labels (one visible at a time)');
+  });
+
+  // ── The route preview uses the SHARED Details strip (user request) ────
+  await tester.group('SavedRoutesPanel: route preview mounts the SHARED Details strip', (t) => {
+    // "the shareable mp-details — we need to use it here: the route preview"
+    // The preview renders the SAME component the Map panel mounts
+    // (js/route-details.mjs) instead of a second stats/elevation design. The
+    // panel-side contract: host element, one mount per render, canonical stats
+    // in, disclosure persisted, handle released on re-render + unmount.
+    t.assert(/function _routeDetailsHostHtml\(\) \{\s*return '<div class="sr-map-details" id="sr-map-details"><\/div>';/.test(mjsSrc),
+      'the preview renders a Details-strip host under the map');
+    t.assert(/html \+= _buildRouteMap\(selectedRoute\);\n\s*\/\/ The shared strip sits between the map and the detail[\s\S]{0,160}?html \+= _routeDetailsHostHtml\(\);\n\s*html \+= _buildDetail\(selectedRoute\);/m.test(mjsSrc),
+      'the host sits between the map and the detail body (the map column\'s bottom bar)');
+    t.assert(/if \(_srSel\) _wireRouteDetails\(_srSel\);/.test(mjsSrc),
+      'it is wired from the same post-render pass that wires the preview map');
+    // Mounted through the SHARED builder, with the route's own canonical data.
+    t.assert(/_detailsHandle = _rdMount\(host, \{/.test(mjsSrc),
+      'the strip is mounted through the shared mountRouteDetails (no panel-local markup)');
+    t.assert(/titleField: false,/.test(mjsSrc),
+      'no title input on a preview — the detail header already names the route');
+    t.assert(/var stats = \(typeof _rdStatsFromRoute === 'function'\) \? _rdStatsFromRoute\(route\) : null;/.test(mjsSrc)
+      && /stats: stats,/.test(mjsSrc),
+      'the cells are fed the canonical route stats (one stat model, shared with the detail row)');
+    // …and a record with no elevation anywhere shows the component's
+    // placeholders, never a modelled 0 m (the detail row renders '--' for it).
+    t.assert(/function _routeHasElevationData\(route\)/.test(mjsSrc)
+      && /if \(stats && !_routeHasElevationData\(route\)\) \{\s*stats\.ascentM = null;\s*stats\.descentM = null;/.test(mjsSrc),
+      'an unknown-elevation record is passed to the strip as unknown (not 0 m)');
+    t.assert(/coords: coords,[\s\S]{0,60}?waypoints: route\.waypoints,/.test(mjsSrc),
+      'the profile gets the route\'s own geometry + waypoints (never a fabricated line)');
+    t.assert(/onToggle: _saveDetailsState/.test(mjsSrc),
+      'the user\'s disclosure is persisted through the component\'s onToggle seam');
+    // Persistence follows the panel's own td_sr_* convention, and the strip
+    // starts collapsed (Map-panel parity) so a preview stays a preview.
+    t.assert(/DETAILS_KEY = 'td_sr_details_collapsed'/.test(mjsSrc)
+      && /function _loadDetailsState\(\)/.test(mjsSrc) && /function _saveDetailsState\(collapsed\)/.test(mjsSrc),
+      'the disclosure persists under td_sr_details_collapsed (panel convention)');
+    t.assert(/var raw = window\.localStorage\.getItem\(DETAILS_KEY\);\s*\/\/[\s\S]{0,220}?return raw == null \? true : raw === 'true';/.test(mjsSrc),
+      'an unset preference means COLLAPSED (raw == null → true), never an expanded surprise');
+    // Release: the host is rebuilt by every render, so the handle must die with it.
+    t.assert(/function _destroyRouteDetails\(\)[\s\S]{0,260}?_detailsHandle\.destroy\(\)/.test(mjsSrc),
+      'a destroy helper releases the shared strip\'s listeners');
+    t.assert(/function _wireRouteDetails\(route\) \{\s*_destroyRouteDetails\(\);/.test(mjsSrc),
+      'each route switch destroys the previous handle before mounting the next');
+    t.assert(/_destroyRouteDetails\(\);\n\s*if \(window\.mapLeaflet && typeof window\.mapLeaflet\.rescueMapModal/.test(mjsSrc),
+      'a re-render releases it before innerHTML wipes the DOM it points at');
+    t.assert(/function unmount\(\) \{[\s\S]{0,400}?_destroyRouteDetails\(\);/.test(mjsSrc),
+      'unmount releases it too (no listener leak into the next panel)');
+    // The panel must not grow its own copy of the strip's vocabulary.
+    t.assert(!/mp-preview-stats|mp-elevation-chart|mp-details-header/.test(mjsSrc),
+      'no panel-local copy of the strip markup (only the shared builder emits it)');
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-map-details \{[\s\S]{0,160}?flex: 0 0 auto;/.test(cssSrc)
+      && /\.sr-map-details:empty \{ display: none; \}/.test(cssSrc),
+      'the host holds its place in the column and vanishes when empty');
   });
 
   return tester.report();

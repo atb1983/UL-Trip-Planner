@@ -606,7 +606,7 @@
         var prof = slotEl.querySelector('#wf-alp-profile');
         if (!prof) return;
         var hidden = prof.hasAttribute ? prof.hasAttribute('hidden') : prof.getAttribute('hidden') != null;
-        if (hidden) { if (prof.removeAttribute) prof.removeAttribute('hidden'); toggle.setAttribute('aria-expanded', 'true'); toggle.textContent = '🗜 Hide Mountain Profile'; }
+        if (hidden) { if (prof.removeAttribute) prof.removeAttribute('hidden'); toggle.setAttribute('aria-expanded', 'true'); toggle.textContent = '🗜️ Hide Mountain Profile'; }
         else { if (prof.setAttribute) prof.setAttribute('hidden', ''); toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = '🏔️ Show Mountain Profile'; }
       });
     }
@@ -808,7 +808,7 @@
       '</div>' +
       '<div class="wf-scrub-hud" id="wf-scrub-hud" aria-live="polite">' +
         '<span>🕒 <strong id="wf-sh-time">' + hm12(day.hours[day.hottest.hour] ? day.hours[day.hottest.hour].time : '') + '</strong></span>' +
-        '<span>🌡️ <strong id="wf-sh-temp">' + Math.round(day.hottest.temp) + '°C</strong></span>' +
+        '<span>' + ((window.UL_ICONS || {}).svgThermometer || '') + ' <strong id="wf-sh-temp">' + Math.round(day.hottest.temp) + '°C</strong></span>' +
         '<span>💧 Rain: <strong id="wf-sh-rain">' + day.hottest.rain + ' mm/h</strong></span>' +
         '<span>💨 Gusts: <strong id="wf-sh-gust">' + day.hottest.gust + ' km/h</strong></span>' +
         '<span class="wf-status" id="wf-sh-status">ON TRAIL</span>' +
@@ -949,7 +949,7 @@
     var tlHtml = _wfTimelineHtml(tlDays, draft);
 
     // Assemble using BaseWidget chrome for consistent styling
-var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null, {
+var headerHtml = window.BaseWidget.header('\uD83C\uDF21\uFE0F', 'Weather Detail', null, {
   metaHtml: '<span class="w-meta" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName) + '</span>',
   i18nKey: 'widget.title.weatherDetail'
 });
@@ -1046,7 +1046,7 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
   var TEMPLATE = '' +
     '<div class="at-insp-panel" id="at-insp-weather">' +
       '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon">\uD83C\uDF21</span>' +
+        '<span class="at-insp-panel-icon">' + ((window.UL_ICONS || {}).svgThermometer || '') + '\uFE0F</span>' +
         '<span class="at-insp-panel-title">Weather Detail</span>' +
         '<span class="at-insp-panel-badge">Conditions</span>' +
       '</div>' +

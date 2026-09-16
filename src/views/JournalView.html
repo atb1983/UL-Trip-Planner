@@ -1884,9 +1884,9 @@
         </div>
         <div class="row-score" style="color:${scoreColor}">${score}</div>
         <div class="row-actions">
-          <button onclick="window.globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">👁️</button>
+          <button onclick="window.globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">${(window.UL_ICONS || {}).svgEye || ''}</button>
           <button onclick="window.globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
-          <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
+          <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">${(window.UL_ICONS || {}).svgTrash || ''}</button>
         </div>`;
       return row;
     }
@@ -1919,8 +1919,8 @@
         isCompact: true, // History gallery: narrower, information-dense card
         showShuffle: false,
         actionButtonsHtml: `
-        <button onclick="window.globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
-        <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
+        <button onclick="window.globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">${(window.UL_ICONS || {}).svgEye || ''}</button>
+        <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">${(window.UL_ICONS || {}).svgTrash || ''}</button>
         <button onclick="window.globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📝</button>
       `,
         isPastLog: true // Indicate this is a past log

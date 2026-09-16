@@ -179,7 +179,7 @@
         // spelling out exactly what it does. The section keeps an
         // accessible label so screen readers announce the group.
         + '<div class="panel-overflow-section" role="group" aria-label="' + S.t('widget.gallery.visibility', 'Visibility') + '"><div class="panel-overflow-section-label">' + S.t('widget.gallery.visibility', 'Visibility') + ' \u00b7 ' + S.t('widget.gallery.visibilityScope', 'Dashboard + Active Trip') + '</div>'
-        + '<button class="panel-overflow-action wg-vis-action" id="wg-show-all" role="menuitem" title="' + S.t('widget.gallery.showAllHint', 'Enable every widget on the Dashboard and in the Active Trip') + '">\ud83d\udc41 ' + S.t('widget.gallery.showAll', 'Show all') + '</button>'
+        + '<button class="panel-overflow-action wg-vis-action" id="wg-show-all" role="menuitem" title="' + S.t('widget.gallery.showAllHint', 'Enable every widget on the Dashboard and in the Active Trip') + '">\ud83d\udc41\uFE0F ' + S.t('widget.gallery.showAll', 'Show all') + '</button>'
         + '<button class="panel-overflow-action wg-vis-action" id="wg-hide-all" role="menuitem" title="' + S.t('widget.gallery.hideAllHint', 'Hide every widget from the Dashboard and the Active Trip') + '">\ud83d\ude48 ' + S.t('widget.gallery.hideAll', 'Hide all') + '</button>'
         + '</div>'
         + '<div class="panel-overflow-divider"></div>'

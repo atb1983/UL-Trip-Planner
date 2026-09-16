@@ -13,7 +13,20 @@
  * window.mapLeaflet (buildGpx / downloadTextFile / renderPdfMapImage).
  *
  * API:
+ *   RouteExporter.buildRouteSheet(route, opts)  — the route-details document
+ *     ({ filename, mime, text }; opts.now pins the date for tests; null when the
+ *     route has neither stops nor steps). The ONE definition of what "export
+ *     route details" means, shared by every caller.
+ *   RouteExporter.exportRouteSheet(route, opts) — build + download it, with the
+ *     outcome toasted. Returns true when bytes were handed over.
  *   RouteExporter.start(route, opts)  — open the export dialog for a route
+ *
+ * Dialog: the summary names whether the route CARRIES route details — the
+ *   turn-by-turn directions of a calculated route and its elevation profile
+ *   (rows are textual in both states, so the answer reads before a format is
+ *   picked) — plus a note naming which formats print them. The image format
+ *   renders that same sheet (map + numbers + elevation profile + directions)
+ *   rather than the bare map it used to export.
  *
  *   opts: { container,         // element to mount the overlay into (positioned
  *                              //   ancestor; defaults to document.body)
@@ -29,7 +42,10 @@
  *   KML  — local KML 2.2 builder (LineString + numbered Placemarks)
  *   KMZ  — minimal ZIP (STORE) wrapping the KML document
  *   PDF  — delegated to opts.onPdf (the app's existing print-window report)
- *   JPG  — map snapshot via mapLeaflet.renderPdfMapImage → PNG → canvas → JPEG
+ *   JPG  — the route SHEET as one image: map (mapLeaflet.renderPdfMapImage) +
+ *          headline numbers + elevation profile + turn-by-turn directions,
+ *          painted to a canvas and written as JPEG. Falls back to the bare map
+ *          PNG when there is no sheet content or the canvas is unavailable.
  */
 
 (function () {
@@ -109,6 +125,33 @@
     return '<div class="sr-export-stats">' + rows + '</div>';
   }
 
+  // "In this export" block (user request: say whether the route HAS route
+  // details — a calculated route — and the elevation profile). Two rows, each
+  // textual in both states (never colour-only), so the answer is readable
+  // before the format is picked. The rows describe the ROUTE; the note says
+  // which formats carry them.
+  function _includeRow(kind, ico, label, value, on) {
+    return '<div class="sr-export-include ' + (on ? 'is-on' : 'is-off') + '" data-include="' + kind + '">' +
+      '<span class="sr-export-include-ico" aria-hidden="true">' + ico + '</span>' +
+      '<span class="sr-export-include-lbl">' + _esc(label) + '</span>' +
+      '<span class="sr-export-include-val">' + _esc(value) + '</span></div>';
+  }
+  function _buildIncludesHtml(f) {
+    var d = _routeDetails(f.route);
+    var stepsVal = d.hasSteps
+      ? String(d.stepCount) + ' ' + _t('panel.savedRoutes.exportStepsUnit', 'steps')
+      : _t('panel.savedRoutes.exportNoDirections', 'Not on this route');
+    var elevVal = d.hasProfile
+      ? d.profile.min + '–' + d.profile.max + ' m'
+      : _t('panel.savedRoutes.exportNoElevation', 'No elevation data');
+    return '<div class="sr-export-includes">' +
+      '<div class="sr-export-includes-title">' + _esc(_t('panel.savedRoutes.exportIncludes', 'In this export')) + '</div>' +
+      _includeRow('directions', '🧭', _t('panel.savedRoutes.turnByTurn', 'Turn-by-turn directions'), stepsVal, d.hasSteps) +
+      _includeRow('elevation', '⛰️', _t('panel.savedRoutes.elevation', 'Elevation profile'), elevVal, d.hasProfile) +
+      '<p class="sr-export-include-note">' + _esc(_t('panel.savedRoutes.exportIncludeNote', 'PDF and JPG print them; GPX, KML and KMZ embed them in the file.')) + '</p>' +
+      '</div>';
+  }
+
   // Format chips — GPX · KML · KMZ · PDF · JPG.
   var FORMATS = ['gpx', 'kml', 'kmz', 'pdf', 'jpg'];
   function _formatLabel(fmt) {
@@ -140,6 +183,7 @@
       '<div class="sr-export-card-title">' + _esc(_t('panel.savedRoutes.exportRoute', 'Export Route')) + '</div>' +
       '<div class="sr-export-card-sub">' + _esc(_t('panel.savedRoutes.exportSummary', 'This is what will be exported:')) + '</div>' +
       _buildStatsHtml(f.route) +
+      _buildIncludesHtml(f) +
       _buildFormatsHtml(f) +
       '<div class="sr-export-actions">' +
       '<button type="button" class="ul-cta ul-cta--ghost" id="sr-export-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
@@ -274,6 +318,490 @@
       }
     }
     return out;
+  }
+
+  /** What a route carries beyond its stops — the "route details" a user gets
+   *  from a calculated route, in the two forms an export can print:
+   *  turn-by-turn directions (ORS steps) and an elevation profile. One
+   *  descriptor for the dialog copy and the image export, so the dialog can
+   *  never promise a section the file will not have. */
+  function _routeDetails(route) {
+    var steps = _routeSteps(route);
+    var profile = (typeof UH.routeElevationProfile === 'function')
+      ? UH.routeElevationProfile(route) : null;
+    return {
+      steps: steps,
+      hasSteps: steps.length > 0,
+      stepCount: steps.length,
+      profile: profile,
+      hasProfile: !!(profile && profile.points && profile.points.length >= 2)
+    };
+  }
+
+  // ── Route sheet: the Route Details document ────────────────────────
+  // ONE builder for the turn-by-turn document, exposed on this shared surface
+  // (user request: the Route Details page exports its details, and the method
+  // is shareable). It lives HERE rather than inside the panel that first needed
+  // it so every caller holding a route object — the Map panel's Route Details
+  // page, Saved Routes, the Active Trip view — writes the same sheet from the
+  // same code. Numbers come from the shared stats aggregator
+  // (RouteUiHelpers.computeRouteStats), the steps from the normalizer the GPX
+  // export already uses, and the copy from the dictionary, so an exported sheet
+  // and the screen it came from cannot disagree.
+  var SHEET_CREATOR = 'UL Trip Planner';   // same creator string the GPX carries
+
+  function _stats(route) {
+    if (typeof UH.computeRouteStats === 'function') return UH.computeRouteStats(route);
+    // Minimal fallback for a host that has not loaded the helpers: the route's
+    // own numbers, and nothing fabricated.
+    return {
+      dist: (route && typeof route.distance === 'number' && isFinite(route.distance)) ? route.distance : null,
+      ascent: (route && typeof route.ascent === 'number' && isFinite(route.ascent)) ? route.ascent : null,
+      descent: (route && typeof route.descent === 'number' && isFinite(route.descent)) ? route.descent : null,
+      duration: (route && typeof route.duration === 'number' && isFinite(route.duration)) ? route.duration : null,
+      count: ((route && route.waypoints) || []).length
+    };
+  }
+
+  /** '800 m' / '1.2 km' for a step's distance in METRES. */
+  function _fmtStepDist(metres) {
+    if (typeof metres !== 'number' || !isFinite(metres) || metres < 0) return '';
+    return _fmtDist(metres / 1000);
+  }
+
+  /** Elevation with the direction it happened in — descent reads "-310 m",
+   *  never the "+310 m" the ascent formatter would print. */
+  function _fmtElevSigned(metres, downhill) {
+    var v = _fmtElev(metres);
+    if (!downhill) return v;
+    return (v.charAt(0) === '+' ? '-' + v.slice(1) : v);
+  }
+
+  /** ISO day (YYYY-MM-DD): sortable and unambiguous in every locale a shared
+   *  sheet may be read in. `opts.now` (Date or ms) makes it testable. */
+  function _sheetDate(now) {
+    var d = (now instanceof Date) ? now : new Date(now == null ? Date.now() : now);
+    if (!d || isNaN(d.getTime())) return '';
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+
+  function _transportLabel(mode) {
+    if (!mode) return '';
+    return (UH.TRANSPORT_LABELS && UH.TRANSPORT_LABELS[mode]) || '';
+  }
+
+  /** One stop line: "2. Camp Spring (Water source) — 40.50110, -3.50220".
+   *  An unnamed stop shows its coordinates, so the line is never empty. */
+  function _sheetStopLine(wp, index) {
+    var name = String((wp && wp.name) || '').trim();
+    var type = _pointTypeLabel(wp);
+    var coords = '';
+    if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+      coords = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
+    }
+    var head = String(index) + '. ';
+    if (name) head += name + (type ? ' (' + type + ')' : '');
+    if (name && coords) head += ' — ';
+    return head + coords;
+  }
+
+  /**
+   * Build the route sheet (pure — no download, no toast). Returns
+   * { filename, mime, text } and is the ONE definition of what "route details"
+   * exports: header (name · activity · transport · date), summary (distance,
+   * duration, ascent, descent, stops), the stops with their coordinates, every
+   * ORS turn-by-turn step, and the creator line.
+   * opts: { now } — injectable clock (defaults to today).
+   * Returns null when the route carries neither stops nor steps — there is
+   * nothing honest to write down, and an empty sheet is worse than no file
+   * (same posture as buildGpx returning null for an empty route).
+   */
+  function buildRouteSheet(route, opts) {
+    opts = opts || {};
+    route = route || {};
+    var stats = _stats(route);
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    var steps = _routeSteps(route);
+    if (!wps.length && !steps.length) return null;
+    var lines = [];
+
+    lines.push(String(route.name || '').trim() || _t('panel.savedRoutes.importedRoute', 'Route'));
+    var meta = [];
+    var activity = _activityLabel(route);
+    if (activity) meta.push(activity);
+    var transport = _transportLabel(route.transportMode);
+    // The activity word is usually the same thing (hiking / Foot-hiking) — only
+    // name the transport when it adds information.
+    if (transport && transport !== activity) meta.push(transport);
+    if (meta.length) lines.push(meta.join(' · '));
+    var stamp = _sheetDate(opts.now);
+    if (stamp) lines.push(stamp);
+
+    lines.push('');
+    lines.push(_t('routeSheet.summary', 'Summary').toUpperCase());
+    lines.push(_t('panel.savedRoutes.distance', 'Distance') + ': ' + _fmtDist(stats.dist));
+    var est = (typeof UH.routeStatsAreEstimated === 'function' && UH.routeStatsAreEstimated(route))
+      ? ' (' + _t('panel.savedRoutes.estimated', 'est.') + ')' : '';
+    lines.push(_t('panel.savedRoutes.duration', 'Duration') + ': ' + _fmtDur(stats.duration) + est);
+    if (stats.ascent != null) lines.push(_t('panel.savedRoutes.ascent', 'Ascent') + ': ' + _fmtElevSigned(stats.ascent, false));
+    if (stats.descent != null) lines.push(_t('panel.savedRoutes.descent', 'Descent') + ': ' + _fmtElevSigned(stats.descent, true));
+    lines.push(_t('routeSheet.stops', 'Stops') + ': ' + wps.length);
+
+    if (wps.length) {
+      lines.push('');
+      lines.push(_t('panel.map.tabStops', 'Stops').toUpperCase());
+      for (var i = 0; i < wps.length; i++) lines.push(_sheetStopLine(wps[i], i + 1));
+    }
+    if (steps.length) {
+      lines.push('');
+      lines.push(_t('routeSheet.directions', 'Directions').toUpperCase());
+      for (var s = 0; s < steps.length; s++) {
+        var dist = _fmtStepDist(steps[s].distance);
+        lines.push((s + 1) + '. ' + steps[s].instruction + (dist ? ' — ' + dist : ''));
+      }
+    }
+
+    lines.push('');
+    lines.push(SHEET_CREATOR);
+    return {
+      filename: _filename({ route: route }, 'txt'),
+      mime: 'text/plain;charset=utf-8',
+      text: lines.join('\n') + '\n'
+    };
+  }
+
+  /** Build the sheet and hand it to the user as a download. The shared map
+   *  downloader when the host has one (ONE download implementation for maps,
+   *  routes and sheets), else the local Blob path. Toasts the outcome — the
+   *  caller only has to say WHEN, not what. Returns true when bytes were
+   *  handed over. */
+  function exportRouteSheet(route, opts) {
+    var sheet = buildRouteSheet(route, opts);
+    if (!sheet || !sheet.text) {
+      _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+      return false;
+    }
+    var ok = false;
+    var m = ml();
+    if (m && typeof m.downloadTextFile === 'function') {
+      try {
+        m.downloadTextFile({ filename: sheet.filename, text: sheet.text, mime: sheet.mime });
+        ok = true;
+      } catch (_) { ok = false; }
+    }
+    if (!ok) ok = _downloadBlob(sheet.filename, sheet.text, sheet.mime);
+    if (ok) _toast('📤 ' + _t('routeSheet.exported', 'Route details exported'), 'success');
+    else _toast(_t('routeSheet.failed', 'Could not export the route details'), 'warn');
+    return ok;
+  }
+
+  // ── Image sheet: the route page as one picture ──────────────────────
+  // The image export used to be the map alone, which left out what most users
+  // export a route FOR (user request: the PDF/image carry the calculated
+  // route's details + the elevation profile). It now renders the same sheet the
+  // text/PDF export prints — map, headline numbers, elevation profile,
+  // turn-by-turn directions, creator line — onto one canvas.
+  var SHEET = {
+    width: 1000,   // px — readable at 100% and in a chat window
+    pad: 48,
+    mapH: 400,
+    dirLine: 26    // one wrapped directions line
+  };
+
+  /**
+   * The image export's CONTENT (pure — no canvas, no download). Same posture as
+   * buildRouteSheet: the ONE definition of what the picture contains, so it can
+   * be asserted without a browser and cannot drift from the file.
+   * opts: { now, maxDirections (default 60), width }
+   * Returns null when the route carries neither stops nor steps.
+   */
+  function buildImageSheet(route, opts) {
+    opts = opts || {};
+    route = route || {};
+    var details = _routeDetails(route);
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (!wps.length && !details.hasSteps) return null;
+    var width = (typeof opts.width === 'number' && opts.width > 0)
+      ? Math.round(opts.width) : SHEET.width;
+    var maxSteps = (typeof opts.maxDirections === 'number' && opts.maxDirections > 0)
+      ? Math.floor(opts.maxDirections) : 60;
+    var stats = _stats(route);
+    var profile = null;
+    if (details.hasProfile && details.profile.distance > 0) {
+      var pts = details.profile.points;
+      var series = [];
+      for (var i = 0; i < pts.length; i++) {
+        series.push({ x: pts[i].dist / details.profile.distance, elev: pts[i].elev });
+      }
+      profile = {
+        source: details.profile.source,
+        min: details.profile.min,
+        max: details.profile.max,
+        distance: details.profile.distance,
+        points: series
+      };
+    }
+    var directions = [];
+    for (var s = 0; s < details.steps.length && s < maxSteps; s++) {
+      directions.push({
+        n: s + 1,
+        text: details.steps[s].instruction,
+        dist: _fmtStepDist(details.steps[s].distance)
+      });
+    }
+    var meta = [];
+    var activity = _activityLabel(route);
+    if (activity) meta.push(activity);
+    var transport = _transportLabel(route.transportMode);
+    if (transport && transport !== activity) meta.push(transport);
+    var stamp = _sheetDate(opts.now);
+    if (stamp) meta.push(stamp);
+    var est = (typeof UH.routeStatsAreEstimated === 'function' && UH.routeStatsAreEstimated(route))
+      ? ' (' + _t('panel.savedRoutes.estimated', 'est.') + ')' : '';
+    var statRows = [
+      { label: _t('panel.savedRoutes.distance', 'Distance'), value: _fmtDist(stats.dist) },
+      { label: _t('panel.savedRoutes.duration', 'Duration'), value: _fmtDur(stats.duration) + est },
+      { label: _t('panel.savedRoutes.ascent', 'Ascent'), value: stats.ascent != null ? _fmtElevSigned(stats.ascent, false) : '--' },
+      { label: _t('panel.savedRoutes.descent', 'Descent'), value: stats.descent != null ? _fmtElevSigned(stats.descent, true) : '--' },
+      { label: _t('panel.savedRoutes.waypoints', 'Waypoints'), value: String(wps.length) }
+    ];
+    return {
+      filename: _filename({ route: route }, 'jpg'),
+      width: width,
+      title: String(route.name || '').trim() || _t('panel.savedRoutes.importedRoute', 'Route'),
+      meta: meta.join(' · '),
+      stats: statRows,
+      profile: profile,
+      directions: directions,
+      truncated: Math.max(0, details.steps.length - maxSteps),
+      truncatedLabel: '+' + Math.max(0, details.steps.length - maxSteps) + ' '
+        + _t('panel.savedRoutes.exportMoreSteps', 'more steps'),
+      creator: SHEET_CREATOR,
+      date: stamp
+    };
+  }
+
+  function _canvasFont(weight, size) {
+    return weight + ' ' + size + "px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  }
+
+  /** Greedy word wrap against a real measuring context. */
+  function _wrapCanvasText(ctx, text, maxW) {
+    var words = String(text == null ? '' : text).split(/\s+/);
+    var lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var word = words[i];
+      if (!word) continue;
+      var next = cur ? cur + ' ' + word : word;
+      if (cur && ctx.measureText(next).width > maxW) { lines.push(cur); cur = word; }
+      else cur = next;
+    }
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+
+  /**
+   * Paint an image sheet onto a canvas. Exposed for tests (the layout is only
+   * checkable by driving the real painter with a stub 2D context). Sizes the
+   * canvas itself from the measured content, so no section is cut off and no
+   * blank tail ships. Returns true when a sheet was drawn.
+   */
+  function _paintImageSheet(plan, mapImage, canvas) {
+    if (!plan || !canvas || typeof canvas.getContext !== 'function') return false;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    var W = plan.width || SHEET.width, pad = SHEET.pad, contentW = W - pad * 2;
+    var mapH = mapImage ? SHEET.mapH : 0;
+    var distColW = 120;
+    // Measure the directions first — their wrapped line count decides the height.
+    var lines = [];
+    ctx.font = _canvasFont('400', 17);
+    for (var i = 0; i < plan.directions.length; i++) {
+      var d = plan.directions[i];
+      var wrapped = _wrapCanvasText(ctx, d.text, contentW - distColW - 16);
+      for (var l = 0; l < wrapped.length; l++) {
+        lines.push({
+          text: (l === 0 ? d.n + '. ' + wrapped[l] : '     ' + wrapped[l]),
+          dist: l === 0 ? d.dist : ''
+        });
+      }
+    }
+    if (plan.truncated > 0) lines.push({ text: plan.truncatedLabel, dist: '' });
+
+    // ── Layout (one pass; drawing reuses it) ──
+    var y = mapH + 40;
+    var layout = { mapH: mapH };
+    layout.titleY = y + 30; y = layout.titleY + 18;
+    layout.metaY = plan.meta ? y + 16 : 0;
+    if (plan.meta) y = layout.metaY + 10;
+    layout.statsY = y + 26; y = layout.statsY + 22;
+    layout.ruleY = y + 8;
+    if (plan.profile) {
+      layout.elevTitleY = layout.ruleY + 44;
+      layout.profileBox = { x: pad, y: layout.elevTitleY + 18, w: contentW, h: 190 };
+      y = layout.profileBox.y + layout.profileBox.h + 34;
+    }
+    if (lines.length) {
+      layout.dirTitleY = plan.profile ? y + 14 : layout.ruleY + 44;
+      layout.dirY = layout.dirTitleY + 26;
+      y = layout.dirY + lines.length * SHEET.dirLine;
+    }
+    layout.footY = y + 26;
+    layout.height = layout.footY + 40;
+
+    // Sizing the canvas resets the context, so every style below is set after it.
+    canvas.width = W;
+    canvas.height = Math.round(layout.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, canvas.height);
+    if (mapImage) {
+      ctx.fillStyle = '#e8edf2';
+      ctx.fillRect(0, 0, W, mapH);
+      var iw = mapImage.naturalWidth || mapImage.width || 0;
+      var ih = mapImage.naturalHeight || mapImage.height || 0;
+      if (iw > 0 && ih > 0) {
+        var scale = Math.min(W / iw, mapH / ih);
+        var dw = iw * scale, dh = ih * scale;
+        try { ctx.drawImage(mapImage, (W - dw) / 2, (mapH - dh) / 2, dw, dh); } catch (_) { /* band stays neutral */ }
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = _canvasFont('800', 34);
+    ctx.fillText(plan.title, pad, layout.titleY);
+    if (plan.meta) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('400', 16);
+      ctx.fillText(plan.meta, pad, layout.metaY);
+    }
+    var cols = plan.stats.length || 1;
+    var colW = contentW / cols;
+    for (var s = 0; s < plan.stats.length; s++) {
+      var sx = pad + s * colW;
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 11);
+      ctx.fillText(String(plan.stats[s].label).toUpperCase(), sx, layout.statsY - 24);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 24);
+      ctx.fillText(String(plan.stats[s].value), sx, layout.statsY);
+    }
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, layout.ruleY);
+    ctx.lineTo(W - pad, layout.ruleY);
+    ctx.stroke();
+
+    if (plan.profile) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 20);
+      ctx.fillText(_t('panel.savedRoutes.elevation', 'Elevation profile'), pad, layout.elevTitleY);
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 14);
+      ctx.textAlign = 'right';
+      ctx.fillText(plan.profile.min + '–' + plan.profile.max + ' m', W - pad, layout.elevTitleY);
+      ctx.textAlign = 'left';
+      var box = layout.profileBox;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+      var innerX = box.x + 12, innerY = box.y + 26, innerW = box.w - 24, innerH = box.h - 46;
+      var range = (plan.profile.max - plan.profile.min) || 1;
+      var chart = [];
+      for (var p = 0; p < plan.profile.points.length; p++) {
+        var pt = plan.profile.points[p];
+        var px = Math.max(0, Math.min(1, pt.x));
+        chart.push({
+          x: innerX + px * innerW,
+          y: innerY + (1 - (pt.elev - plan.profile.min) / range) * innerH
+        });
+      }
+      if (chart.length >= 2) {
+        // Area first (a fresh path), then the line on top of it.
+        ctx.beginPath();
+        ctx.moveTo(chart[0].x, chart[0].y);
+        for (var c1 = 1; c1 < chart.length; c1++) ctx.lineTo(chart[c1].x, chart[c1].y);
+        ctx.lineTo(chart[chart.length - 1].x, innerY + innerH);
+        ctx.lineTo(chart[0].x, innerY + innerH);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(6,182,212,0.16)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(chart[0].x, chart[0].y);
+        for (var c2 = 1; c2 < chart.length; c2++) ctx.lineTo(chart[c2].x, chart[c2].y);
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#64748b';
+      ctx.font = _canvasFont('700', 12);
+      ctx.fillText(plan.profile.max + ' m', innerX, box.y + 18);
+      ctx.textAlign = 'right';
+      ctx.fillText(_fmtDist(plan.profile.distance), innerX + innerW, box.y + 18);
+      ctx.fillText(plan.profile.min + ' m', innerX + innerW, box.y + box.h - 8);
+      ctx.textAlign = 'left';
+    }
+
+    if (lines.length) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = _canvasFont('800', 20);
+      ctx.fillText(_t('panel.savedRoutes.turnByTurn', 'Turn-by-turn directions'), pad, layout.dirTitleY);
+      for (var li = 0; li < lines.length; li++) {
+        var ly = layout.dirY + li * SHEET.dirLine;
+        ctx.fillStyle = '#334155';
+        ctx.font = _canvasFont('400', 17);
+        ctx.fillText(lines[li].text, pad, ly);
+        if (lines[li].dist) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = _canvasFont('700', 15);
+          ctx.textAlign = 'right';
+          ctx.fillText(lines[li].dist, W - pad, ly);
+          ctx.textAlign = 'left';
+        }
+      }
+    }
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = _canvasFont('400', 13);
+    ctx.fillText(plan.creator + (plan.date ? ' · ' + plan.date : ''), pad, layout.footY);
+    return true;
+  }
+
+  /** Decode the map PNG, paint the sheet onto a canvas, hand the canvas back.
+   *  cb(null) on ANY failure (no canvas, undecodable image, offline) — the
+   *  caller degrades instead of shipping half a page. */
+  function _composeImageSheet(plan, pngDataUrl, cb) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function'
+      || typeof Image === 'undefined') { cb(null); return; }
+    var canvas = document.createElement('canvas');
+    if (!canvas || typeof canvas.getContext !== 'function') { cb(null); return; }
+    var settled = false;
+    var timer = null;
+    var finish = function (out) {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      cb(out);
+    };
+    if (typeof setTimeout === 'function') timer = setTimeout(function () { finish(null); }, 3500);
+    var img = new Image();
+    img.onload = function () {
+      try { finish(_paintImageSheet(plan, img, canvas) ? canvas : null); }
+      catch (_) { finish(null); }
+    };
+    img.onerror = function () { finish(null); };
+    try { img.src = pngDataUrl; } catch (_) { finish(null); }
+  }
+
+  /** The map-only image, used only when there is no sheet to compose. */
+  function _downloadMapPng(f, pngDataUrl) {
+    if (typeof pngDataUrl !== 'string' || pngDataUrl.indexOf('data:image/png;base64,') !== 0) return false;
+    try {
+      return _downloadBlob(_filename(f, 'png'), _b64ToBlob(pngDataUrl.split(',')[1], 'image/png'), 'image/png');
+    } catch (_) { return false; }
   }
 
   function _buildGpx(f) {
@@ -465,26 +993,26 @@
     // Snapshot the REAL route geometry when available (F1), else the waypoints.
     var pts = _routeTrack(f.route);
     if (pts.length < 2) { _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn'); return false; }
+    var plan = buildImageSheet(f.route, { now: f._opts && f._opts.now });
     m.renderPdfMapImage(pts, { scale: 2 }).then(function (pngDataUrl) {
-      if (!pngDataUrl || typeof document === 'undefined' || !document.createElement('canvas')) {
-        _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn');
+      if (!pngDataUrl) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+      // No sheet content (nothing but a line): ship the bare map as a PNG rather
+      // than inventing a page around it.
+      if (!plan) {
+        if (_downloadMapPng(f, pngDataUrl)) _toast('📤 ' + _t('panel.savedRoutes.exported', 'Route exported'), 'success');
+        else _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn');
         return;
       }
-      try {
-        var img = new Image();
-        img.onload = function () {
-          try {
-            var canvas = document.createElement('canvas');
-            canvas.width = img.width; canvas.height = img.height;
-            var ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('no ctx');
-            ctx.drawImage(img, 0, 0);
-            var jpeg = canvas.toDataURL('image/jpeg', 0.92);
-            _downloadBlob(_filename(f, 'jpg'), _b64ToBlob(jpeg.split(',')[1], 'image/jpeg'), 'image/jpeg');
-          } catch (_) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); }
-        };
-        img.src = pngDataUrl;
-      } catch (_) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); }
+      if (typeof document === 'undefined' || !document.createElement) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+      _composeImageSheet(plan, pngDataUrl, function (canvas) {
+        if (!canvas) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); return; }
+        try {
+          var jpeg = canvas.toDataURL('image/jpeg', 0.92);
+          var ok = _downloadBlob(plan.filename, _b64ToBlob(jpeg.split(',')[1], 'image/jpeg'), 'image/jpeg');
+          _toast(ok ? '📤 ' + _t('panel.savedRoutes.exported', 'Route exported')
+            : _t('panel.savedRoutes.mapPreview', 'Map preview not available'), ok ? 'success' : 'warn');
+        } catch (_) { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); }
+      });
     }).catch(function () { _toast(_t('panel.savedRoutes.mapPreview', 'Map preview not available'), 'warn'); });
     return true;
   }
@@ -547,6 +1075,19 @@
     buildGpxDocument: buildGpxDocument,
     buildKmlDocument: buildKmlDocument,
     buildKmzBytes: function (route) { return _buildKmzBytes({ route: route }); },
+    // Route-details sheet (turn-by-turn document). `buildRouteSheet` is the
+    // pure definition and `exportRouteSheet` the download — exported together
+    // so any surface can produce the document (or its text) without holding a
+    // copy of the format. Both take the canonical route object:
+    //   { name, activity, transportMode, distance, duration, ascent, descent,
+    //     waypoints: [{ lat, lon, name, pointType, … }], routeFeature }
+    buildRouteSheet: buildRouteSheet,
+    exportRouteSheet: exportRouteSheet,
+    // Image sheet: the picture the JPG format writes (plan = pure content,
+    // painter = the drawing pass, exposed so the sheet's content is testable
+    // without a real canvas — same posture as mapLeaflet's exported internals).
+    buildImageSheet: buildImageSheet,
+    _paintImageSheet: _paintImageSheet,
     _routeTrack: _routeTrack
   };
 

@@ -196,8 +196,22 @@ export class InspectorSlot {
     }
   }
 
-  /** Close the inspector (removes .inspector-open class). No-op if missing. */
+  /**
+   * Close the inspector (removes .inspector-open class). No-op if missing.
+   * Guarded by the active panel's `beforeShellNav` hook: a panel holding
+   * unsaved work (the Map with draft waypoints) asks first, and while it does
+   * the sheet stays exactly as it was — nothing is torn down before the user
+   * answers.
+   */
   close() {
+    this._withLeaveGuard('close', () => this._closeNow());
+  }
+
+  /**
+   * Unguarded close body — the actual teardown. Only the guarded entry point
+   * (close) may call this.
+   */
+  _closeNow() {
     this.isOpen = false;
     // Closing the inspector resets navigation history.
     this._navStack = [];
@@ -701,6 +715,47 @@ export class InspectorSlot {
   }
 
   /**
+   * Run a navigation action now, or only once the active panel allows it.
+   *
+   * A panel that can lose work while it is being left exposes an optional
+   * `beforeShellNav(intent, proceed)` hook (MapPanel's unsaved-route guard):
+   * the slot hands it a one-shot `proceed` and does NOTHING until the user
+   * has answered the panel's own confirmation. The guard therefore runs
+   * BEFORE any chrome state changes or animation — playing the sheet's
+   * back-nav slide and only then asking "discard changes?" read as a back
+   * navigation the app took and then undid (user report), and a cancelled
+   * guard animated the sheet away and back for nothing.
+   *
+   * Panels with no hook (and every stubbed panel in tests) run the action
+   * immediately and synchronously, so callers keep their old behaviour.
+   *
+   * @param {'back'|'close'} intent — what is about to happen to the sheet
+   * @param {Function} action — the unguarded navigation step
+   * @returns {boolean} — true when `action` ran synchronously
+   */
+  _withLeaveGuard(intent, action) {
+    const panel = this._activePanelId ? this._panels.get(this._activePanelId) : null;
+    const guard = (panel && typeof panel.beforeShellNav === 'function') ? panel.beforeShellNav : null;
+    if (!guard) {
+      action();
+      return true;
+    }
+    let ran = false;
+    const proceed = () => {
+      if (ran) return;  // one-shot: a guard calling back twice must not navigate twice
+      ran = true;
+      action();
+    };
+    try {
+      guard(intent, proceed);
+    } catch (_) {
+      // A throwing guard must never trap the user inside the sheet.
+      proceed();
+    }
+    return ran;
+  }
+
+  /**
    * Back-button click path: slide the sheet out right (back-nav cue), then
    * restore the previous panel and slide back in. Falls back to a plain
    * goBack() when there's nothing to animate (reduced motion, no panel).
@@ -714,25 +769,47 @@ export class InspectorSlot {
       this.goBack();
       return;
     }
-    const self = this;
-    panel.classList.add('sheet-back-nav');
-    // Wait out the 0.3s slide (matches the .rail-sheet-panel transition)
-    // so the content swap happens off-screen, then slide the restored
-    // panel back in by removing the class.
-    setTimeout(function () {
-      self.goBack();
-      panel.classList.remove('sheet-back-nav');
-    }, 300);
+    // The leave guard runs BEFORE the slide (see _withLeaveGuard): the sheet
+    // holds still until the active panel's guard says the user may leave.
+    this._withLeaveGuard('back', () => {
+      const self = this;
+      panel.classList.add('sheet-back-nav');
+      // Wait out the 0.3s slide (matches the .rail-sheet-panel transition)
+      // so the content swap happens off-screen, then slide the restored
+      // panel back in by removing the class.
+      setTimeout(function () {
+        try {
+          self._goBackNow();
+        } finally {
+          panel.classList.remove('sheet-back-nav');
+        }
+      }, 300);
+    });
   }
 
   /**
    * Restore the previously-mounted panel (LIFO navigation stack).
    * Optional extraProps are merged over the remembered props (e.g.
    * { routeId } after a save) so the restored panel can re-select context.
+   * Guarded by the active panel's `beforeShellNav` hook — a panel holding
+   * unsaved work answers first, and false is returned while it waits.
+   * @param {object} [extraProps]
+   * @returns {boolean} — false if there's nothing to go back to (or the
+   *   active panel's guard is still asking the user)
+   */
+  goBack(extraProps) {
+    let restored = false;
+    const ran = this._withLeaveGuard('back', () => { restored = this._goBackNow(extraProps); });
+    return ran ? restored : false;
+  }
+
+  /**
+   * Unguarded goBack body — the actual stack pop + re-mount. Only the guarded
+   * entry points (goBack, backWithAnimation) may call this.
    * @param {object} [extraProps]
    * @returns {boolean} — false if there's nothing to go back to
    */
-  goBack(extraProps) {
+  _goBackNow(extraProps) {
     const c = this.container;
     if (!c) return false;
     const prev = this._navStack.pop();

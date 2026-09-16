@@ -52,9 +52,11 @@ const ROUTE_FEATURE = {
   type: 'Feature',
   geometry: {
     type: 'LineString',
+    // 3D: a real ORS profile response, so the strip paints an actual chart
+    // (a 2D feature is the "elevation is a gap" case, checked separately below).
     coordinates: [
-      [3.0, 40.0], [3.02, 40.02], [3.04, 40.04], [3.06, 40.05], [3.08, 40.07],
-      [3.10, 40.09], [3.12, 40.10], [3.14, 40.12], [3.16, 40.14], [3.18, 40.16],
+      [3.0, 40.0, 520], [3.02, 40.02, 545], [3.04, 40.04, 570], [3.06, 40.05, 610], [3.08, 40.07, 660],
+      [3.10, 40.09, 700], [3.12, 40.10, 672], [3.14, 40.12, 640], [3.16, 40.14, 600], [3.18, 40.16, 560],
     ],
   },
   properties: {
@@ -129,6 +131,7 @@ function startServer() {
 
 async function launchAny() {
   const attempts = [
+    {},  // the Playwright-bundled Chromium (this checkout runs on macOS)
     { channel: 'msedge' }, { channel: 'chrome' },
     { executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' },
     { executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' },
@@ -186,6 +189,36 @@ if (process.argv.includes('--serve')) {
       return true;
     }, ROUTE_FEATURE);
     if (!mounted) { console.log('  mount failed'); failures++; continue; }
+
+    // The Details strip is the SHARED component now (js/route-details.mjs): does
+    // the panel still paint it — cells + profile — through the component's own
+    // handle, in a real browser with the shipping CSS?
+    // The strip paints on the panel's own (async) route path — let it settle
+    // before reading, or a real chart reads as "NONE".
+    await page.waitForTimeout(250);
+    const strip = await page.evaluate(() => {
+      const cell = (id) => { const el = document.getElementById(id); return el ? el.textContent.trim() : '<missing>'; };
+      const chart = document.getElementById('mp-elevation-chart');
+      const svg = chart && chart.querySelector('#mp-elev-svg');
+      const root = document.getElementById('mp-details');
+      const toggle = document.getElementById('mp-details-collapse-btn');
+      return {
+        dist: cell('mp-preview-dist'), dur: cell('mp-preview-dur'),
+        asc: cell('mp-preview-elev'), desc: cell('mp-preview-desc'),
+        svg: !!svg, pathLen: svg && svg.querySelector('path') ? String(svg.querySelector('path').getAttribute('d') || '').length : 0,
+        empty: !!document.getElementById('mp-elevation-empty'),
+        collapsed: root ? root.classList.contains('collapsed') : null,
+        aria: toggle ? toggle.getAttribute('aria-expanded') : null,
+      };
+    });
+    const painted = strip.dist !== '--' && /\d/.test(strip.dist)
+      && strip.svg && strip.pathLen > 50 && strip.collapsed === true && strip.aria === 'false'
+      && /^\+\d/.test(strip.asc) && /^\d/.test(strip.desc);
+    console.log('  strip: dist=' + strip.dist + ' dur=' + strip.dur + ' asc=' + strip.asc + ' desc=' + strip.desc
+      + ' | profile=' + (strip.svg ? 'svg(' + strip.pathLen + ')' : 'NONE')
+      + ' | collapsed=' + strip.collapsed + ' aria-expanded=' + strip.aria
+      + (painted ? '' : '   ← STRIP NOT PAINTED'));
+    if (!painted) failures++;
 
     // Open the page the way the user does: the sidebar's "see details" link.
     const opened = await page.evaluate(() => {
@@ -301,8 +334,50 @@ if (process.argv.includes('--serve')) {
     if (report.steps.some((s) => s.scrollWidth > s.w + 1)) failures++;
   }
 
+  // ── The elevation GAP case: a routed response with no profile (2D geometry,
+  // no summary ascent) must keep the strip's resting placeholders. Found here:
+  // the panel handed the shared component a 0, which the component (correctly)
+  // printed as a measured `+0 m` over 25 km.
+  {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.goto(`http://127.0.0.1:${port}/__page.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__panelReady === true, { timeout: 8000 });
+    const gap = await page.evaluate(() => {
+      const host = document.getElementById('host');
+      host.innerHTML = '';
+      const slot = document.createElement('div');
+      host.appendChild(slot);
+      window.MapPanel.mount(slot, {
+        newRoute: false, routeId: 'sr-gap', routeName: 'No profile', transportMode: 'walk',
+        routeFeature: {
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: [[3.0, 40.0], [3.1, 40.1], [3.2, 40.2]] },
+          properties: { summary: { distance: 25000, duration: 18000 }, segments: [] },
+        },
+        waypoints: [
+          { lat: 40.0, lon: 3.0, name: 'Start' },
+          { lat: 40.1, lon: 3.1, name: 'Mid' },
+          { lat: 40.2, lon: 3.2, name: 'Finish' },
+        ],
+      });
+      const t = (id) => { const el = document.getElementById(id); return el ? el.textContent.trim() : '<missing>'; };
+      const chart = document.getElementById('mp-elevation-chart');
+      return {
+        dist: t('mp-preview-dist'), dur: t('mp-preview-dur'), asc: t('mp-preview-elev'), desc: t('mp-preview-desc'),
+        svg: !!(chart && chart.querySelector('#mp-elev-svg')),
+        empty: !!document.getElementById('mp-elevation-empty'),
+      };
+    });
+    const honest = /\d/.test(gap.dist) && gap.asc === '+-- m' && gap.desc === '-- m'
+      && !/0 m$/.test(gap.asc) && gap.empty === true;
+    console.log('\nGAP CASE (2D routed profile)' + '\n  dist=' + gap.dist + ' dur=' + gap.dur
+      + ' asc=' + gap.asc + ' desc=' + gap.desc + ' | empty-state=' + gap.empty + ' svg=' + gap.svg
+      + (honest ? '   ✓ placeholder kept, no fabricated +0 m' : '   ← FABRICATED ELEVATION'));
+    if (!honest) failures++;
+  }
+
   await browser.close();
   server.close();
-  console.log('\n' + (failures === 0 ? 'No horizontal overflow at any phone width.' : failures + ' overflow finding(s).'));
+  console.log('\n' + (failures === 0 ? 'Panel strip paints (cells + profile) and the elevation gap stays a placeholder.' : failures + ' finding(s).'));
   process.exit(failures === 0 ? 0 : 1);
 })();

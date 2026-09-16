@@ -48,7 +48,7 @@ function _packBuildSaved(hasCustom, name, intensity) {
       '<span class="act-cfg-custom-pill-name" id="actpack-saved-name">' + _packEscapeHtml(name) + '</span>' +
       '<span class="act-cfg-custom-pill-int act-cfg-custom-pill-int--' + intensity + '">' + meta.label + '</span>' +
       '<button type="button" class="act-cfg-custom-pill-edit" id="actpack-begin-edit" aria-label="Edit custom activity" title="Edit custom activity">✏️</button>' +
-      '<button type="button" class="act-cfg-custom-pill-del" id="actpack-remove-btn" aria-label="Remove custom activity" title="Remove custom activity">🗑️</button>' +
+      '<button type="button" class="act-cfg-custom-pill-del" id="actpack-remove-btn" aria-label="Remove custom activity" title="Remove custom activity">' + ((window.UL_ICONS || {}).svgTrash || '') + '</button>' +
     '</div>';
 }
 

@@ -1081,7 +1081,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               '<span class="fc-hc-time">' + _esc(hTime) + '</span>' +
               '<span class="fc-hc-ico" aria-hidden="true">' + _conditionIcon(hCond, 16) + '</span>' +
               '<span class="fc-hc-temp">' + _esc(hTemp) + '</span>' +
-              '<span class="fc-hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">🌧️</span>' + _esc(hRain) + '</span>' +
+              '<span class="fc-hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '️</span>' + _esc(hRain) + '</span>' +
               '<span class="fc-hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>' + _esc(hWind) + '</span>' +
             '</div>';
           }

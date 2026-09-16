@@ -355,7 +355,7 @@ var HERO_TEMPLATE = `
                  shared AT pairing pass (atSyncChipPairs) to sync visibility. -->
             <span class="trip-chip" data-chip="location" hidden data-i18n-title="dashboard.tooltip.tripLocation"><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
             <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
-              <span class="trip-chip highlight" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+              <span class="trip-chip highlight" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
               <!-- Intensity sits inside the activity-dist pair (user request):
                    activity · intensity · distance read as one unit. Driven by
                    the shared atHydrateHeroStat / atSyncChipPairs seams. -->
@@ -383,7 +383,7 @@ var HERO_TEMPLATE = `
                  All start hidden; the active-trip branch reveals the ones with
                  real values. (TODO: these live INSIDE #dashboard-trip-chips so
                  they ride the same hover-reveal group as the summary chips.) -->
-            <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+            <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
             <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
             <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
           </div>
@@ -398,7 +398,7 @@ var HERO_TEMPLATE = `
                a static sibling (it is guidance copy, not a stat). -->
           <div class="dashboard-stat-chips" id="dashboard-stat-chips" hidden>
             <span class="trip-chip dashboard-chip dashboard-dist-chip" data-i18n-title="dashboard.tooltip.totalKm">
-              <span class="emoji" aria-hidden="true">🏔️</span>
+              <span class="emoji" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span>
               <span class="num" data-bind="total-km">0</span>
               <span data-i18n="dashboard.hero.chip.tracker"></span>
             </span>

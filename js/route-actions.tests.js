@@ -249,6 +249,67 @@ async function runTests() {
       'the panel only forwards trigger presses to the shared module');
   });
 
+  // User request: the PDF export of a CALCULATED route has to carry its route
+  // details (the turn-by-turn steps) and an elevation profile. The profile was
+  // plotted from stop elevations only, and a routed trip's stops carry none —
+  // so the report printed "no elevation data" while the app drew a full chart.
+  await tester.group('the printed report carries a calculated route: details + profile', (t) => {
+    const { actions } = loadRouteActions({ routes: [sampleRoute()] });
+    const calc = sampleRoute();
+    calc.routeFeature = {
+      geometry: { coordinates: [
+        [-3.0, 40.0, 300], [-3.05, 40.05, 520], [-3.1, 40.1, 380], [-3.2, 40.2, 410]
+      ] },
+      properties: { segments: [{ steps: [
+        { instruction: 'Head north along the ridge', distance: 800, type: 11 },
+        { instruction: 'Arrive at Camp Spring', distance: 0, type: 10 }
+      ] }, { steps: [
+        { instruction: 'Follow the river down', distance: 2400, type: 6 }
+      ] }] }
+    };
+    // The harness has no dictionary, so these read the i18n KEYS the report
+    // asks for; the dict entries themselves are pinned below.
+    const html = actions.buildPdfHtml(calc, null);
+    t.assert(/panel\.map\.routeDetails/.test(html) && /<ol class="steps">/.test(html),
+      'the report has its directions section');
+    t.assert(/Head north along the ridge/.test(html) && /Arrive at Camp Spring/.test(html)
+      && /Follow the river down/.test(html),
+      '...listing every step of every segment, in order, from the ORS response');
+    t.assert(/2\.4 km/.test(html), '...with each step\'s own distance');
+
+    const elev = actions.buildPdfElevSvg(calc);
+    const firstPath = (elev.match(/d="([^"]+)"/) || [])[1] || '';
+    const xs = (firstPath.match(/[ML] ([0-9.]+) /g) || [])
+      .slice(0, 4)
+      .map((m) => parseFloat(m.replace(/[ML] /, '')));
+    t.assert(/<svg/.test(elev) && firstPath.indexOf('M ') === 0,
+      'the elevation profile is drawn as a real polyline');
+    t.assert(/520 m/.test(elev) && /300 m/.test(elev),
+      '...from the calculated route\'s own elevations, min and max labelled');
+    t.assert(!/noElevationData|No elevation data/.test(elev),
+      'a routed trip no longer prints "no elevation data" (its stops have none, its line does)');
+    t.assert(xs.length === 4 && xs.every((x, i) => i === 0 || x >= xs[i - 1]),
+      'x is cumulative distance, never backwards — so the climbs sit where they happened');
+
+    t.assert(/panel\.savedRoutes\.noElevationData/.test(actions.buildPdfElevSvg(sampleRoute())),
+      'a hand-drawn route with no elevations says so instead of drawing a fake line');
+    const stopElevs = sampleRoute();
+    stopElevs.waypoints = [
+      { lat: 40.0, lon: -3.0, elev: 200 },
+      { lat: 40.1, lon: -3.1, elev: 260 }
+    ];
+    t.assert(/panel\.savedRoutes\.elevationFromStops/.test(actions.buildPdfElevSvg(stopElevs)),
+      'a stop-only profile is labelled as such, so the report never over-claims precision');
+
+    // The copy those keys resolve to exists in both languages.
+    const dict = fs.readFileSync(path.join(ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
+    ['panel.map.routeDetails', 'panel.savedRoutes.elevation', 'panel.savedRoutes.noElevationData',
+      'panel.savedRoutes.elevationFromStops', 'panel.savedRoutes.turnByTurn'].forEach((key) => {
+      const hits = dict.split("'" + key + "':").length - 1;
+      t.assert(hits === 2, key + ' is defined in EN and ES (' + hits + ')');
+    });
+  });
+
   return tester.report();
 }
 

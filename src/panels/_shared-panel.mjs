@@ -1181,7 +1181,7 @@
 
     var cards = [];
     if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">📏</span><div class="trip-detail-stat-v">' + _fmtUnitDist(km) + '</div><div class="trip-detail-stat-l">Distance</div></div>');
-    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⛰️</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + _fmtUnitElev(elev) + '</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
+    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + _fmtUnitElev(elev) + '</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
     if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⏱️</span><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + Math.round(hrs) + ' hrs</div><div class="trip-detail-stat-l">Duration</div></div>');
     if (bw !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">🎒</span><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">Base Weight</div></div>');
     if (cards.length) {

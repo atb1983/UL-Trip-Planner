@@ -60,7 +60,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -101,6 +101,54 @@ async function runTests() {
   // route assembler turned a designer `cycle` into the 'walk' default — a
   // cycling trip was routed on foot. This is the one mapping every surface
   // consults, so it is pinned here.
+  // ── One elevation-profile series: the chart, the PDF and the image ──────
+  // A calculated route's polyline carries the elevation; its STOPS usually do
+  // not. The profile used to be plotted from stop elevations only, so a routed
+  // trip printed "no elevation data" while the app drew a full chart.
+  await tester.group('routeElevationProfile — one series, geometry first, never invented', (t) => {
+    const { win, exports: h } = loadHelpers();
+    const calculated = {
+      distance: 3.4,
+      waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 40.03, lon: -3.0 }],
+      routeFeature: { geometry: { coordinates: [
+        [-3.0, 40.0, 300], [-3.0, 40.01, 340], [-3.0, 40.02, 310], [-3.0, 40.03, 330]
+      ] } }
+    };
+    const p = h.routeElevationProfile(calculated);
+    t.assert(p && p.source === 'geometry', 'a calculated route profiles its own polyline');
+    t.assert(p.points.length === 4 && p.points[0].elev === 300 && p.points[3].elev === 330
+      && p.points[0].dist === 0,
+      'one profile point per vertex, cumulative distance starting at 0');
+    t.assert(p.points[1].dist > 0 && p.points[1].dist < p.points[3].dist
+      && Math.abs(p.points[3].dist - p.distance) < 0.001,
+      '...x is distance along the route, not the point index');
+    t.assert(p.min === 300 && p.max === 340, 'the range is the real min/max');
+    t.assert(p.ascent === 60 && p.descent === 30,
+      'ascent/descent are the deltas of the SAME series (chart and stats agree)');
+
+    const stops = { waypoints: [
+      { lat: 40.0, lon: -3.0, elev: 100 },
+      { lat: 40.01, lon: -3.0, elev: 160 },
+      { lat: 40.02, lon: -3.0, elev: 120 }
+    ] };
+    const wp = h.routeElevationProfile(stops);
+    t.assert(wp && wp.source === 'waypoints' && wp.min === 100 && wp.max === 160
+      && wp.ascent === 60 && wp.descent === 40,
+      'with no geometry the stops are profiled, and labelled as their source');
+
+    const partial = { waypoints: [{ lat: 40.0, lon: -3.0, elev: 100 }, { lat: 40.01, lon: -3.0 }] };
+    t.assert(h.routeElevationProfile(partial) === null,
+      'a partly-elevationed stop list is refused (the gap would have to be invented)');
+    t.assert(h.routeElevationProfile({ waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] }) === null,
+      'a hand-drawn route with no elevations has no profile to print');
+    t.assert(h.routeElevationProfile({ routeFeature: { geometry: { coordinates: [[-3, 40, 100], [-3, 41]] } } }) === null,
+      'geometry whose vertices lack elevation is not a profile either');
+    t.assert(h.routeElevationProfile(null) === null && h.routeElevationProfile({}) === null,
+      'and nothing at all never throws');
+    t.assert(typeof win.RouteUiHelpers.routeElevationProfile === 'function',
+      'the classic bridge exposes it too (the exporter reads the bridge, the PDF imports it)');
+  });
+
   await tester.group('RT-2: activity → transport profile covers both vocabularies', (t) => {
     const { exports: h } = loadHelpers();
     // Route vocabulary (saved routes + imports).

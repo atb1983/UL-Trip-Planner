@@ -229,7 +229,9 @@ async function runTests() {
       'live D0-space day pills label 1-based (first day = Day 1) without renaming keys');
     // User request: nutrition joins the hydration plan — the summary drawer
     // carries a Nutrition row alongside the Hydration Log.
-    t.assert(slot._innerHTML.indexOf('🍽 Nutrition') !== -1,
+    // 🍽 carries its U+FE0F selector (text-default codepoint; see
+    // `npm run audit:emoji-presentation`).
+    t.assert(slot._innerHTML.indexOf('🍽️ Nutrition') !== -1,
       'companion summary renders the Nutrition row');
     t.assert(slot._innerHTML.indexOf('Morale & Sleep') !== -1, 'renders Morale & Sleep section');
     t.assert(slot._innerHTML.indexOf('Movement & Trail') !== -1, 'renders Movement & Trail section');

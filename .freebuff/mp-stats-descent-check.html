@@ -1,0 +1,85 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>glyph probe</title></head>
+<body style="background:#0b1220;color:#e2e8f0;font:14px sans-serif">
+<canvas id="c" width="80" height="64"></canvas>
+<div id="out" style="font:12px monospace;white-space:pre"></div>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d', { willReadFrequently: true });
+
+function probe(ch, stack) {
+  ctx.clearRect(0, 0, 80, 64);
+  ctx.font = '32px ' + stack;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(ch, 6, 44);
+  const d = ctx.getImageData(0, 0, 80, 64).data;
+  let ink = 0, colored = 0;
+  const buckets = new Set();
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] > 0) {
+      ink++;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 24) colored++;
+      buckets.add((r >> 4) + ',' + (g >> 4) + ',' + (b >> 4));
+    }
+  }
+  return { ink, colored, buckets: buckets.size };
+}
+
+// DOM width probe: same character in two stacks.
+const meas = document.createElement('span');
+meas.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-size:32px';
+document.body.appendChild(meas);
+function domWidth(ch, stack) {
+  meas.style.fontFamily = stack;
+  meas.textContent = ch;
+  return Math.round(meas.getBoundingClientRect().width * 10) / 10;
+}
+
+window.__probe = function () {
+  const chars = [
+    ['WASTEBASKET bare', '\u{1F5D1}'],
+    ['WASTEBASKET +VS16', '\u{1F5D1}\uFE0F'],
+    ['LABEL +VS16', '\u{1F3F7}\uFE0F'],
+    ['MAP +VS16', '\u{1F5FA}\uFE0F'],
+    ['FRAME +VS16', '\u{1F5BC}\uFE0F'],
+    ['PRINTER +VS16', '\u{1F5A8}\uFE0F'],
+    ['RULER (control)', '\u{1F4CF}'],
+    ['MOUNTAIN +VS16', '\u26F0\uFE0F'],
+    ['SKIER +VS16', '\u26F7\uFE0F'],
+    ['WHITE CHECK (control)', '\u2705'],
+    ['UNASSIGNED (tofu control)', '\u{10FFFD}'],
+  ];
+  const stacks = [
+    ['sans-serif', 'sans-serif'],
+    ['app toast stack', "'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif"],
+    ['Apple Color Emoji', "'Apple Color Emoji', sans-serif"],
+    ['system-ui', 'system-ui'],
+    ['Noto Color Emoji', "'Noto Color Emoji', sans-serif"],
+    ['Segoe UI Emoji', "'Segoe UI Emoji', sans-serif"],
+  ];
+  const lines = [];
+  const dom = [];
+  for (const [name, ch] of chars) {
+    const row = [name.padEnd(26)];
+    for (const [sname, stack] of stacks) {
+      const r = probe(ch, stack);
+      row.push(sname.slice(0, 12).padEnd(13) + 'ink=' + String(r.ink).padStart(3) +
+        ' col=' + String(r.colored).padStart(3) + ' buckets=' + r.buckets);
+    }
+    lines.push(row.join(' | '));
+    dom.push(name.padEnd(26) + ' w[sans=' + domWidth(ch, 'sans-serif') +
+      ' emojiFont=' + domWidth(ch, "'Apple Color Emoji'") +
+      ' toast=' + domWidth(ch, "'Inter', system-ui, sans-serif") + ']');
+  }
+  const uni = [];
+  if (navigator.userAgent) uni.push('UA: ' + navigator.userAgent);
+  if (document.fonts) {
+    for (const f of ['Apple Color Emoji', 'Inter', 'Sora', 'Noto Color Emoji']) {
+      uni.push('document.fonts.check("32px \\"' + f + '\\"", "\u{1F5D1}\uFE0F"): ' + document.fonts.check('32px "' + f + '"', '\u{1F5D1}\uFE0F'));
+    }
+  }
+  return { lines, dom, uni };
+};
+</script>
+</body></html>

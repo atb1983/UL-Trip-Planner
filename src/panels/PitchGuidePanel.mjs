@@ -1249,7 +1249,7 @@ function _pgBuildHtml() {
   var surfKey = _activeSurface;
   var envHtml = '' +
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.terrain', 'Terrain & Surface') + '</div>' +
-      '<div id="pgEnvTerrain" class="pg-env-val"><span>🏔️</span> ' + _pgEsc(_pgSurfT(surfKey, 'terrain', surface.env.terrain)) + '</div>' +
+      '<div id="pgEnvTerrain" class="pg-env-val"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgEsc(_pgSurfT(surfKey, 'terrain', surface.env.terrain)) + '</div>' +
       '<div id="pgEnvTerrainSub" class="pg-env-sub">' + _pgEsc(_pgSurfT(surfKey, 'terrainSub', surface.env.terrainSub)) + '</div></div>' +
     '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.water', 'Water Proximity') + '</div>' +
       '<div id="pgEnvWater" class="pg-env-val"><span>💧</span> ' + _pgEsc(_pgSurfT(surfKey, 'water', surface.env.water)) + '</div>' +
@@ -1297,7 +1297,7 @@ function _pgBuildHtml() {
       '</div>' +
       '<div class="pg-overflow">' +
         '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnLayerOverflow" aria-haspopup="true" aria-expanded="false">' +
-          '<span aria-hidden="true">🗺️</span> ' + _pgT('widget.pitch.layers', 'Layers') + ' ▾' +
+          '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _pgT('widget.pitch.layers', 'Layers') + ' ▾' +
         '</button>' +
         '<div class="pg-overflow-dropdown pg-overflow-down" id="pgLayersDropdown">' +
           '<button type="button" class="pg-overflow-item' + (_showWindlines ? ' active' : '') + '" id="pgToggleWind"><span>💨</span> ' + _pgT('widget.pitch.layer.wind', 'Windlines') + '</button>' +
@@ -1319,7 +1319,7 @@ function _pgBuildHtml() {
   var timeMenu = '' +
     '<div class="pg-overflow pg-time-overflow">' +
       '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnTimeOverflow" aria-haspopup="true" aria-expanded="false">' +
-        '<span aria-hidden="true" id="pgTimeMenuIco">🏕️</span> ' + _pgT('widget.pitch.timeMenu', 'Time of day') + ' ▾' +
+        '<span aria-hidden="true" id="pgTimeMenuIco">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _pgT('widget.pitch.timeMenu', 'Time of day') + ' ▾' +
       '</button>' +
       '<div class="pg-overflow-dropdown pg-overflow-down" id="pgTimeDropdown">' +
         timeSpecs.map(timePresetItem).join('') +
@@ -1331,8 +1331,8 @@ function _pgBuildHtml() {
     '<button type="button" class="pg-overflow-item" id="pgAimSunset"><span>🌇</span> ' + _pgT('widget.pitch.aimSunset', 'Aim Door at Sunset') + '</button>' +
     '<div class="pg-overflow-sep"></div>' +
     '<button type="button" class="pg-overflow-item" data-pg-preset="storm"><span>⛈️</span> ' + _pgT('widget.pitch.preset.storm', 'Storm Pitch (Low Taper)') + '</button>' +
-    '<button type="button" class="pg-overflow-item" data-pg-preset="vent"><span>🌬️</span> ' + _pgT('widget.pitch.preset.vent', 'High Airflow Breezeway') + '</button>' +
-    '<button type="button" class="pg-overflow-item" data-pg-preset="scenic"><span>🏔️</span> ' + _pgT('widget.pitch.preset.scenic', 'Scenic Valley View') + '</button>' +
+    '<button type="button" class="pg-overflow-item" data-pg-preset="vent"><span>' + ((window.UL_ICONS || {}).svgWind || '') + '️</span> ' + _pgT('widget.pitch.preset.vent', 'High Airflow Breezeway') + '</button>' +
+    '<button type="button" class="pg-overflow-item" data-pg-preset="scenic"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgT('widget.pitch.preset.scenic', 'Scenic Valley View') + '</button>' +
     '<button type="button" class="pg-overflow-item" data-pg-preset="perpendicular"><span>⚠️</span> ' + _pgT('widget.pitch.preset.perp', 'Crosswind Warning Check') + '</button>';
 
   return '' +
@@ -1354,7 +1354,7 @@ function _pgBuildHtml() {
 
         // Time of day bar
         '<div class="pg-time-bar">' +
-          '<div class="pg-time-badge"><span id="pgTimeIcon">🏕️</span><span id="pgTimeText">20:00 (Camp Pitch)</span></div>' +
+          '<div class="pg-time-badge"><span id="pgTimeIcon">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span><span id="pgTimeText">20:00 (Camp Pitch)</span></div>' +
           '<input type="range" id="pgTimeSlider" class="time-slider" min="0" max="24" step="0.5" value="' + _activeTimeOfDay + '" aria-label="' + _pgT('widget.pitch.timeAria', 'Time of day') + '">' +
           timeMenu +
         '</div>' +

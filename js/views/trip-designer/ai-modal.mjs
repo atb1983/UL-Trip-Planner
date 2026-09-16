@@ -37,10 +37,10 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
   '<div class="ai-smc-body-desc">Pick a mood and we will set up a trip suited to it.</div>' +
   '<div class="ai-smc-opt-grid">' +
     '<button type="button" class="ai-smc-option" data-preset="weekend-relax">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">🏖️</span>A relaxing weekend' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBeach || '') + '</span>A relaxing weekend' +
     '</button>' +
     '<button type="button" class="ai-smc-option" data-preset="peak-challenge">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">⛰️</span>A challenging peak' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>A challenging peak' +
     '</button>' +
     '<button type="button" class="ai-smc-option" data-preset="scenic-views">' +
       '<span class="ai-smc-option-emoji" aria-hidden="true">🌄</span>Something with great views' +
