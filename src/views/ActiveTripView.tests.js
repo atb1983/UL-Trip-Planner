@@ -12646,6 +12646,36 @@ tester.group('Group 40c — triggers list hides weather conditions when the weat
     'weather plugin off → NO weather conditions trigger in the list (got "' + off + '")');
 });
 
+// ─── Group 40d: the triggers list reads an overnight plan as overnight ──────
+tester.group('Group 40d — triggers list reads an overnight plan as an overnight trip', function () {
+  // User report: a trip planned with the 🌙 Overnight When chip was listed as
+  // "⚡ Quick trip — no pitch guide". An overnight plan stores a FRACTIONAL
+  // durationDays (the distance from its start to tomorrow's sunrise), so the
+  // `days >= 1` test filed it as a sub-day loop; the SHAPE travels alongside
+  // the length as durationSource (designer) / tripType (app-wide alias).
+  function labelsFor(draftExtra) {
+    const win = makeDefaultSandboxWindow();
+    const sb = runOrchestratorInSandbox(win);
+    const draft = Object.assign({
+      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T20:00',
+      crew: 'solo', durationDays: 0.5
+    }, draftExtra);
+    sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    return sb.atBuildTripTriggers().map(function (it) { return it.icon + ' ' + it.label; }).join('|');
+  }
+  const overnight = labelsFor({ durationSource: 'overnight' });
+  tester.assert(overnight.indexOf('Overnight trip') !== -1,
+    'durationSource overnight → overnight trigger present (got "' + overnight + '")');
+  tester.assert(overnight.indexOf('Quick trip') === -1,
+    'durationSource overnight → NO quick-trip trigger (got "' + overnight + '")');
+  const alias = labelsFor({ tripType: 'overnight' });
+  tester.assert(alias.indexOf('Overnight trip') !== -1 && alias.indexOf('Quick trip') === -1,
+    'tripType overnight is recognised as the same shape (got "' + alias + '")');
+  const quick = labelsFor({ durationSource: '' });
+  tester.assert(quick.indexOf('Quick trip — no pitch guide') !== -1,
+    'a shapeless sub-day plan is still listed as a quick trip (got "' + quick + '")');
+});
+
 // ─── Group 39: tdTrailLaunched persists across reloads ───────────────
 tester.group('Group 39 — tdTrailLaunched persists: reload resumes on the Journal step', function () {
   function makeReloadSandbox(seedTrailLaunched) {

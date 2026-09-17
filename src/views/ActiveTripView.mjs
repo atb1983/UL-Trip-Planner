@@ -689,6 +689,10 @@ function _atIsOvernightTrip(draft) {
   if (!draft) return false;
   if (draft.isOvernight || draft.stayOvernight || draft.overnight) return true;
   if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+  // The designer's own spelling of the shape (it stores the overnight plan as
+  // a FRACTIONAL durationDays — the distance to tomorrow's sunrise — so the
+  // length can never answer this).
+  if (draft.durationSource === 'overnight') return true;
   if (typeof draft.nights === 'number' && draft.nights > 0) return true;
   if (typeof draft.durationDays === 'number' && draft.durationDays > 1) return true;
   if (typeof draft.durationHours === 'number' && draft.durationHours >= 18) return true;
@@ -3339,7 +3343,11 @@ function atBuildTripTriggers() {
   if (inten) out.push({ icon: '⚡', label: (AT_INTENSITY_LABELS[inten] || 'Medium') + ' intensity' });
   var days = (typeof draft.durationDays === 'number') ? draft.durationDays : null;
   if (days != null) {
-    if (days >= 1) {
+    // The SHAPE, not the number (user report: an overnight plan was listed as
+    // "⚡ Quick trip — no pitch guide"). An overnight plan stores a fractional
+    // length — the distance to tomorrow's sunrise — so `days >= 1` filed it as
+    // a sub-day loop; _atIsOvernightTrip reads the shape.
+    if (days >= 1 || _atIsOvernightTrip(draft)) {
       out.push({ icon: '⛺', label: 'Overnight trip' + (atIsPluginEnabled('pitch') ? ' — Pitch Guide active' : '') });
     } else {
       out.push({ icon: '⚡', label: 'Quick trip — no pitch guide' });
@@ -9594,6 +9602,15 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
         crew: draft.crew,
         startDate: draft.startDate,
         durationDays: draft.durationDays,
+        // The trip's SHAPE rides with the length. An overnight plan stores a
+        // FRACTIONAL durationDays (the distance to tomorrow's sunrise), so
+        // without this the chip read those hours through the quick-trip lens
+        // — "⚡ Quick Trip · 14h" for a trip that camps (user report). Both
+        // spellings are honoured: the designer's durationSource and the
+        // app-wide tripType/duration vocabulary the other overnight readers
+        // use (see _atIsOvernightTrip).
+        durationSource: (draft.durationSource === 'overnight' || draft.tripType === 'overnight'
+          || draft.duration === 'overnight') ? 'overnight' : draft.durationSource,
         activityIcon: activityEmoji,
         // User request: the AT hero duration chip carries the trip type
         // ('⛺ 2-Day Trip · 2d') with the designer's td-rng-type green

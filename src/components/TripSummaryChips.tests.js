@@ -346,6 +346,45 @@ tester.group('Group 4-D — crew chip reads localized copy (EN + ES keys)', func
   sandbox.window.globalT = prevT;
 });
 
+// ─── Group 4-E: an overnight plan is a SHAPE, not a length ─────────────────
+tester.group('Group 4-E — overnight durationSource beats the sub-day length ladder', function () {
+  // A real overnight draft: 20:00 today → tomorrow's sunrise ≈ 0.5d, and that
+  // FRACTION is what the designer stores. Read as a number alone it said
+  // "⚡ Quick Trip · 12h" for a trip that camps (user report).
+  const overnight = TSC.buildChipList({
+    startDate: '2026-09-17T20:00', durationDays: 0.5, durationType: true, durationSource: 'overnight'
+  });
+  const dur = overnight.filter(function (c) { return c.key === 'duration'; })[0];
+  tester.assert(!!dur, 'an overnight plan still renders a duration chip');
+  tester.assertEq(dur.icon, '🌙', 'the overnight chip wears the moon');
+  tester.assertEq(dur.label, 'Overnight · 12h', 'shape label + stored length, never "Quick Trip"');
+  tester.assertEq(dur.typeClass, true, 'keeps the designer type-chip treatment');
+
+  // The SAME numbers without the shape stay a quick trip — the fix is the
+  // shape winning, not the ladder being rewritten.
+  const quick = TSC.buildChipList({ startDate: '2026-09-17T20:00', durationDays: 0.5, durationType: true });
+  const qdur = quick.filter(function (c) { return c.key === 'duration'; })[0];
+  tester.assertEq(qdur.icon, '⚡', 'a shapeless sub-day plan is still a quick trip');
+  tester.assertEq(qdur.label, 'Quick Trip · 12h', 'quick-trip copy unchanged');
+
+  // The shape wins over a MULTI-day length too: below 1 is the common case,
+  // not the definition.
+  const long = TSC.buildChipList({ durationDays: 2, durationType: true, durationSource: 'overnight' });
+  tester.assertEq(long.filter(function (c) { return c.key === 'duration'; })[0].label,
+    'Overnight · 2d', 'the shape wins for a multi-day overnight plan as well');
+
+  // Spanish through the shell's globalT bridge — the label is dictionary copy,
+  // not a hardcoded English string.
+  const prevT = sandbox.window.globalT;
+  sandbox.window.globalT = function (key) {
+    return key === 'designer.when.duration.overnight' ? 'Pernocta' : '';
+  };
+  const es = TSC.buildChipList({ durationDays: 0.5, durationType: true, durationSource: 'overnight' });
+  tester.assertEq(es.filter(function (c) { return c.key === 'duration'; })[0].label,
+    'Pernocta · 12h', 'the overnight label resolves through the shared dictionary');
+  sandbox.window.globalT = prevT;
+});
+
 // ─── Group 5: node reuse (in-place flash targets keep working) ───────────────
 
 tester.group('Group 5 — syncChips reuses existing nodes (no recreation)', function () {
