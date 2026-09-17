@@ -133,7 +133,9 @@ function opaqueResponse(body) {
 
 /**
  * Load the real sw.js. `fetchPlan` decides what the mocked fetch does per call:
- *   { cors: 'image' | 'html' | 'notok' | 'throw', plain: 'ok' | 'throw' }
+ *   { cors: 'image' | 'html' | 'notok' | 'throw', plain: 'ok' | 'throw',
+ *     shellModule: 'ok' | 'html' | '404' | 'throw',
+ *     document: 'shell' | 'json' | 'notok' | 'throw' }
  * Every fetch is recorded so the tests can assert what was requested.
  */
 function loadSw(overrides) {
@@ -198,6 +200,16 @@ function loadSw(overrides) {
         return corsTypedResponse(PNG_BYTES, 'image/png');
       }
       if (plan.plain === 'throw') throw new TypeError('Failed to fetch');
+      // The shell DOCUMENT (the worker's scope root) — fetched plain at install,
+      // or as the navigation itself. Simulated AFTER the plain-throw switch, so a
+      // test that takes the network down still takes it down here.
+      if (url === ORIGIN + '/' || url === ORIGIN + '/index.html') {
+        const kind = plan.document || 'shell';
+        if (kind === 'throw') throw new TypeError('Failed to fetch');
+        if (kind === 'notok') return corsTypedResponse('<html>500</html>', 'text/html; charset=utf-8', 500);
+        if (kind === 'json') return corsTypedResponse('{"ok":true}', 'application/json');
+        return corsTypedResponse('<html><body>shell</body></html>', 'text/html; charset=utf-8');
+      }
       return opaqueResponse(PNG_BYTES);
     },
     self: {
@@ -546,6 +558,60 @@ function bodyText(res) {
       'activate retries, so a transient install-time failure heals in the same generation');
   });
 
+  console.log('\n5b. Shell document: the FIRST offline boot needs no prior navigation');
+  // The page that registers the worker was never controlled by it, so a
+  // navigation response is only stored once the user navigates again while
+  // controlled. The first-ever offline reload therefore found an EMPTY shell
+  // cache and met the minimal offline page — even with every module it needs
+  // already cached. The document is now precached at install, next to them.
+  const shellCacheName = (sw) => 'td-shell-' + sw.sandbox.CACHE_VERSION;
+  const ROOT = ORIGIN + '/';
+
+  await t('outside dev, install precaches the shell document itself', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    const docCalls = sw.calls.filter((c) => c.url === ROOT);
+    assert.strictEqual(docCalls.length, 1, 'install asks the scope root for the document');
+    assert.strictEqual(docCalls[0].cacheMode, 'no-store',
+      '...without leaving the marker in the HTTP cache');
+    assert.strictEqual(docCalls[0].mode, 'same-origin',
+      '...as a same-origin request, so the session that serves the shell is carried');
+    assert.ok(sw.caches._entries(shellCacheName(sw)).has(ROOT),
+      'the document is pinned under the URL a boot actually navigates to');
+  });
+
+  await t('the first offline boot is served by that document, with no navigation behind it', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    // The network is gone AND the user has never navigated while controlled.
+    sw.plan.plain = 'throw';
+    sw.plan.document = 'throw';
+    const body = await bodyText(await dispatch(sw, navigateRequest(ROOT)).response);
+    assert.strictEqual(body, '<html><body>shell</body></html>',
+      'the precached document answers, so the first offline run boots the app');
+    assert.ok(!/You&#39;re offline|You're offline/.test(body),
+      '...instead of the minimal offline page');
+  });
+
+  await t('a non-HTML answer at the scope root is never pinned as the boot page', async () => {
+    const json = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', document: 'json' } });
+    await fireLifecycle(json, 'install');
+    assert.strictEqual(json.caches._entries(shellCacheName(json)).size, 0,
+      "a JSON body answered for '/' must not become the offline boot page");
+    const notok = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', document: 'notok' } });
+    await fireLifecycle(notok, 'install');
+    assert.strictEqual(notok.caches._entries(shellCacheName(notok)).size, 0,
+      '...neither may an error status (the next online navigation fills it)');
+  });
+
+  await t('behind a dev server the document stays the dev server\u2019s', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'js', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    assert.strictEqual(sw.calls.filter((c) => c.url === ROOT).length, 0,
+      'the live dev shell is never fetched, let alone cached (a stale dev shell is the trap)');
+    assert.strictEqual(sw.caches._entries(shellCacheName(sw)).size, 0, '...so the shell cache stays empty');
+  });
+
   console.log('\n6. Source contracts: the decision stays measured, never guessed');
 
   await t('the dev-vs-production decision is measured, and the default stays off', () => {
@@ -566,6 +632,15 @@ function bodyText(res) {
       'the classifier only opens up for an explicit true (fail-safe)');
     assert.ok(/SHELL_MODULE_PATHS/.test(SW_SRC) && /precacheShellModules\(\)/.test(SW_SRC),
       'install precaches the classifier\u2019s own list (never a second copy)');
+    assert.ok(/if \(shellModuleCaching\) \{[\s\S]{0,600}precacheShellModules\(\);[\s\S]{0,600}precacheShellDocument\(\);/.test(SW_SRC),
+      'the ONE decision point precaches the document next to the root-level modules');
+    assert.ok(/const SHELL_DOCUMENT_PATH = '\.\/';/.test(SW_SRC),
+      'the document URL is the worker\u2019s own scope root, never a hardcoded /index.html');
+    assert.ok(SW_SRC.indexOf("new Request(url, { cache: 'no-store', mode: 'same-origin' })") !== -1
+      && /isHtmlContentType\(res\.headers\.get\('content-type'\)\)/.test(SW_SRC),
+      'the document is fetched no-store and verified as HTML before it is cached');
+    assert.ok(SW_SRC.indexOf('precacheShellDocument') < SW_SRC.indexOf('async function resolveShellModuleMode('),
+      'the document precache is defined before the decision point that calls it');
     assert.ok(SW_SRC.indexOf('console.log') === -1,
       'no bare console.log in the worker (audit:console is a blocking gate)');
   });

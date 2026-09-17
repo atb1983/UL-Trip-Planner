@@ -8,6 +8,7 @@
  * writes — so the Spanish reset labels were unreachable.
  */
 import { resolveText } from '../../i18n-bridge.mjs';
+import { readForecast } from '../../offline-readiness.mjs';
 
 globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state, opts) {
   if (!canvasEl) return;
@@ -294,7 +295,15 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // AND (via the method's forwardForceRefresh policy) flips the positional
   // forceRefresh arg the server reads, so the server's own weather cache is
   // bypassed too — a refresh always means a real API call.
-  window.cachedRpc('getCurrentWeather', locPayload, 'live', false, { ttl: 900, forceRefresh: !!forceRefresh })
+  // No explicit ttl: the DECLARED policy for the weather reads (6h) is what
+  // keeps the forecast available offline. A 900s override here used to write
+  // the SAME AppCache entry every surface reads, so 15 minutes after a designer
+  // fetch the entry lost its purge race and `cachedRpc`'s offline fallback
+  // (AppCache.peek) had nothing left to serve — the trip's own forecast fell
+  // out of the device copy hours before its policy said it should. Planning
+  // freshness is unaffected: the ↻ Refresh action force-refreshes through this
+  // path (forwardForceRefresh also bypasses the server cache).
+  window.cachedRpc('getCurrentWeather', locPayload, 'live', false, { forceRefresh: !!forceRefresh })
     .then(function (res) {
       if (res && typeof res === 'object' && !res.error) {
         tdSetRealForecastCells(inspRoot, res);
@@ -303,7 +312,21 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
         if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
         // Store for use by the Environment Preview card.
         window.__tdLastWeatherData = res;
-        if (res && typeof res === 'object') res._fetchedAt = Date.now();
+        if (res && typeof res === 'object') {
+          res._fetchedAt = Date.now();
+          // Honest age: a cache hit or the offline fallback resolves through
+          // this same handler, and stamping the wall clock made a 5h-old
+          // payload read "Updated just now" (user request: the card must be
+          // able to say the forecast is outdated). The store entry's own ts is
+          // the truth; a fresh network answer was just written with ts ≈ now,
+          // so anything appreciably older came from the device copy.
+          try {
+            var storeRead = readForecast(locPayload);
+            if (storeRead && typeof storeRead.ts === 'number' && storeRead.ts < Date.now() - 1000) {
+              res._storeTs = storeRead.ts;
+            }
+          } catch (_) { /* age enrichment is best-effort */ }
+        }
         // Update throttling bookkeeping.
         window.__tdForecastOrigin = locKey;
         window.__tdForecastFetchTime = now;

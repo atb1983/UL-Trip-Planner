@@ -1226,6 +1226,21 @@ drawn (`#mp-poi-hidden-status`, `role="status"`), the tab badge keeps counting t
 the tab never looks empty from outside, and its icon is inline SVG (`ICO_EYE_OFF`, the shape of the
 app's `UL_ICONS.svgEyeOff`) because panel chrome never rides a platform font.
 
+**The same way back from the Route stops tab.** A route whose every point is a TAGGED PLACE (water,
+camp, a custom type) has no routing stops at all: `isRoutingWaypoint` files them all under the POIs
+tab, so the Stops list is empty BY DESIGN. While the markers are on that is self-explanatory (the
+places are one tab away, with the tab badge saying so); with the markers OFF it was a dead end — the
+Stops tab empty and the POIs tab hiding its rows too. `#mp-stops-places-note` therefore stands where
+the stop rows would be, and reuses the explainer's copy and button (`panel.map.poisHiddenTitle` /
+`panel.map.poisHiddenShow`, plus `panel.map.stopsPlacesHiddenDesc` for the route-specific reason).
+Its visibility comes from `_syncStopsPlacesNote`, called by BOTH entry points that can change the
+answer — `_syncPoiHiddenNote` (so the markers switch and the POIs-tab button drive it) and
+`_renderWaypointList` (so a point retyped into a stop, a re-tag or a route load does) — and it is
+shown only when `!_poisVisible && _routeHasNoStops()`, never in a read-only mount. The button calls
+the SAME `_setPoisVisible(true)` applier as the chip and the POIs-tab explainer, then activates the
+POIs tab and focuses its first row, because this tab has no rows to reveal. Like its twin it is a
+SIBLING of the list it stands in for and is announced through its own `role="status"` region.
+
 **Two lifetimes share the tab, deliberately.** The POIs tab also lists route stops tagged
 with a POI category, which keep their existing (route-scoped) behaviour: they stay
 `routing:false` route annotations, they are saved with and discarded with the route, and
@@ -1712,3 +1727,63 @@ and the badge still counts the two places — then pressing it brings the rows, 
 box back, leaves the chip in step, persists `true`, and lands focus on the first restored row
 ("Sierra spring"). Hiding them again brings the explainer back with no reload. Screenshot:
 `.freebuff/map-pois-hidden-note.png`.
+
+---
+
+# Addendum v24 — one route surface: the Active Trip panel stops restating the route (2026-09-16)
+
+**The rule.** The Briefing **Route Map card** (`BriefingPanel` `.br-card--route` — geometry through
+`RouteUiHelpers.projectRouteSvg`, figures through `_brRouteSummary`) is the ONE place a route's
+**geometry, total distance and route duration** render. The **Active Trip panel**
+(`ActiveTripFullWidget`) states TRIP STATE only.
+
+**What was removed from the AT panel.**
+
+1. Its own **“Route Map & Leg 1 Itinerary” card** — `_atfRouteMapSvg` (the second polyline), its
+   `.atf-map-wrap` / `.atf-map-badge` / `.atf-map-empty` / `.atf-route-line` rules, its empty state,
+   and the `📍 <distance> · n waypoints` badge. v10-a had already collapsed its *math* into the shared
+   projection; v24 removes the second **surface**.
+2. The route distance in the Trip Status chips → `📍 n stops` (the panel's own itinerary count).
+3. The progress line's `… km total · … km done` → `… km done`.
+4. The Next Waypoint card's cumulative `… total` chip.
+
+**Why it was wrong, not just redundant.** The two surfaces read different sources and could show the
+same trip two different ways: the card prints `_brRouteSummary` (the canonical applied-route / chain
+summary — 160 km in the browser probe) while the panel's badge printed the applied route's or the
+draft's 46.1 km. Two numbers, one route, both on screen.
+
+**Progress is not a summary (the rule's boundary).** The Route Progress card still prints a distance,
+and it is the distance **covered**: `_legDistances[lastCheckedWaypoint]` — the cumulative figure for
+the waypoint the user last checked in at, which equals the route total once every waypoint is done —
+and nothing at all before the first check-in (“0.0 km done” is noise). It used to print `routeDist`
+plus `routeDist - _legDistances[current]` labelled “done”: the route **total**, and then the distance
+still **ahead**, as the distance covered. Per-leg figures in the itinerary/timeline rows and the
+trip length in days stay — they are the panel's own answers.
+
+**Two defects fixed on the way.** (a) With no coordinates the equal-leg fallback divided by
+`_totalWps`, leaving the DESTINATION at (n-1)/n of the route (2/3 for three waypoints) and every
+leg label short by the same ratio; it divides by `_totalWps - 1` now. (b) The draft-distance
+fallback ran only when **no** route was applied, so a route saved without a distance blanked every
+leg while the designer already knew the number; it now runs whenever no numeric route distance
+exists.
+
+**The endpoints followed (v24-b).** The same rule applies to the route's ENDS: the card prints
+`🅰️ origin → 🏁 destination`, so the AT panel stopped restating them — the pre-deploy sub
+(`Until departure · 🏁 <destination>`), the `🏁 <end>` fallback chip it pushed when no other chip
+rendered, and the completed-trip sub are all gone. The status card now states trip STATE in every
+phase (`Until departure` / `On trail · Next: <waypoint>` / `Trip complete`, plus the stop count and
+the covered distance); the sub node is omitted when a phase has nothing left to say. The
+`destLabel`/`originLabel` plumbing went with it, including the unused `originLabel` parameter that
+was threaded through `_atfConditionsCardHtml` / `_wireAtfCondViewToggle` but never read.
+
+**Coverage.** `ActiveTripFullWidget.tests.js` 247 → 263: the card/geometry/badge absence (markup
+**and** comment-stripped source, so a doc comment naming a retired helper cannot keep it green),
+the stop-count chips, RT-3 re-aimed at the itinerary's own unit-formatted figures, RT-4 re-aimed at
+the coerced string distance, and a new *“distance covered, never the route total”* group (none /
+partial / complete check-ins). Browser proof: `.freebuff/at-route-dedupe-verify.cjs` (Playwright,
+built app) — 18/18: the briefing card still draws geometry + `46.1 km` + `Full map →` and still
+states the ends (`🅰️My Location🏁Madrid`), the AT panel shows `📍 3 stops`, `1.4 km done`, no
+`total`, no polyline, no badge, and its status card reads `On trail · Next: Penon del Moral` with no
+endpoint anywhere in the sub or the chips. Phase coverage is pinned in
+`ActiveTripFullWidget.tests.js` (273): pre-deploy, a bare pre-deploy with no chips at all (the old
+endpoint fallback), active and complete.

@@ -54,6 +54,16 @@ globalThis.tdPrefillHomeWeather = function tdPrefillHomeWeather(state) {
     if (window.AppCache && typeof window.AppCache.get === 'function') {
       var cached = window.AppCache.get('getCurrentWeather', locPayload);
       if (cached && typeof cached === 'object' && typeof cached.temp === 'number') {
+        // Honest age: this payload is the DEVICE copy, so stamp when it was
+        // stored. Without it the caller marked it fetched-now and a 5h-old
+        // forecast read "Cached · updated just now" (the readiness card would
+        // then contradict the Conditions card sitting right above it).
+        try {
+          var entry = window.AppCache.peek && window.AppCache.peek('getCurrentWeather', locPayload);
+          if (entry && typeof entry.ts === 'number' && entry.ts < Date.now() - 1000) {
+            cached._storeTs = entry.ts;
+          }
+        } catch (_) { /* age enrichment is best-effort */ }
         return cached;
       }
     }

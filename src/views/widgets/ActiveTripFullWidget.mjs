@@ -431,9 +431,6 @@ function _injectActiveTripStyles() {
     '.atf-info-box { background:rgba(8, 14, 28, 0.95); border:1px solid rgba(6, 182, 212, 0.35); border-radius:10px; padding:10px 12px; font-size:11px; color:#cbd5e1; line-height:1.5; display:none; margin-top:8px; }' +
 
     // Route & Waypoints
-    '.atf-map-wrap { position:relative; height:130px; border-radius:10px; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.08); background:#080e1c; margin-bottom:8px; }' +
-    '.atf-map-svg { width:100%; height:100%; }' +
-    '.atf-map-badge { position:absolute; top:8px; right:8px; background:rgba(15, 23, 42, 0.72); border:1px solid rgba(255, 255, 255, 0.15); border-radius:6px; padding:2px 7px; font-size:9.5px; font-family:var(--font-mono, monospace); color:#6ee7b7; backdrop-filter:blur(8px); }' +
     '.atf-wp-row { display:flex; align-items:center; justify-content:space-between; padding:7px 9px; background:rgba(255, 255, 255, 0.04); border:1px solid rgba(255, 255, 255, 0.04); border-radius:8px; font-size:11px; margin-bottom:5px; }' +
     '.atf-wp-left { display:flex; align-items:center; gap:8px; }' +
     '.atf-wp-elev { font-family:var(--font-mono, monospace); font-size:10.5px; color:#06b6d4; font-weight:700; }' +
@@ -617,11 +614,8 @@ function _injectActiveTripStyles() {
     '.atf-cond-ack { width:100%; margin:8px 0 0; padding:7px 10px; border-radius:8px; font-size:11px; font-weight:800; letter-spacing:0.3px; color:#fecaca; background:rgba(239, 68, 68, 0.16); border:1px solid rgba(248, 113, 113, 0.45); cursor:pointer; transition:filter 0.15s ease, transform 0.15s ease; box-sizing:border-box; }' +
     '.atf-cond-ack:hover { filter:brightness(1.15); }' +
 
-    // Route preview: real-geometry polyline (normalized waypoint coords) or
-    // an honest empty state — never a canned bezier.
-    '.atf-route-line { fill:none; stroke:#06b6d4; stroke-width:1; stroke-linecap:round; stroke-linejoin:round; }' +
-    '.atf-map-empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:0 20px; text-align:center; font-size:10.5px; line-height:1.45; color:var(--text-tertiary, #64748b); }' +
-    '.atf-map-empty .ico { font-size:20px; line-height:1; }' +
+    // (No route-preview rules here — this panel draws no route geometry at
+    // all; see the routeStopsLabel comment below.)
 
     // My Notes mirror inside the briefing pane (card chrome ships from
     // ActiveTripView.html .at-brief-notes — only the gap is neutralized).
@@ -834,33 +828,11 @@ function _atfWeatherAdvisories() {
   } catch (_) { return []; }
 }
 
-// Real route geometry → normalized 100×100 polyline SVG. The projection is
-// the SHARED RouteUiHelpers.projectRouteSvg (the same math TripMapPreviewCard,
-// the Saved Routes thumbnails and the PDF export draw), so one route renders
-// one shape everywhere. Empty when <2 coordinate waypoints exist. This card
-// keeps its own dot policy (every waypoint, start/mid/end colours) on top of
-// the shared geometry.
-function _atfRouteMapSvg(geoPts) {
-  try {
-    if (!Array.isArray(geoPts) || geoPts.length < 2) return '';
-    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
-    var proj = (RU && typeof RU.projectRouteSvg === 'function')
-      ? RU.projectRouteSvg(geoPts, { width: 100, height: 100, pad: 10, aspect: 'stretch' })
-      : null;
-    if (!proj || proj.empty) return '';
-    var dots = '';
-    for (var gj = 0; gj < proj.dots.length; gj++) {
-      var dt = proj.dots[gj];
-      var r = (dt.isFirst || dt.isLast) ? 3 : 1.8;
-      var fill = dt.isFirst ? '#10b981' : (dt.isLast ? '#a855f7' : '#38bdf8');
-      var q = geoPts[dt.i] || geoPts[gj] || null;
-      dots += '<circle cx="' + dt.x.toFixed(2) + '" cy="' + dt.y.toFixed(2) + '" r="' + r + '" fill="' + fill + '" stroke="rgba(255,255,255,0.9)" stroke-width="0.5">'
-        + (q && q.name ? '<title>' + _esc(q.name) + '</title>' : '') + '</circle>';
-    }
-    return '<svg class="atf-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
-      + '<path class="atf-route-line" d="' + proj.pathD + '"/>' + dots + '</svg>';
-  } catch (_) { return ''; }
-}
+// (The widget's own route-geometry preview was REMOVED — user request: the
+// Briefing Route Map card is the single place route geometry renders. Its
+// projection helper went with it; `RouteUiHelpers.projectRouteSvg` stays the
+// shared math for the surfaces that still draw a route: TripMapPreviewCard,
+// the Saved Routes thumbnails and the export sheets.)
 
 // Local clock label ("HH:MM") from an epoch-seconds or ms value.
 function _atfClock(ms, secs) {
@@ -1183,7 +1155,7 @@ function _atfDayWindRain(day) {
 
 // Conditions + trip-window hazard card. Skipped (returns '') when no weather
 // payload is available so the empty surfaces keep their honest states.
-function _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx) {
+function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
   try {
     if (!wData || typeof wData !== 'object') return '';
     var cur = (wData.current && typeof wData.current === 'object') ? wData.current : null;
@@ -1609,7 +1581,7 @@ function _wireAtfCardToggles(slotEl) {
 // Conditions card view toggle: Live (trip-window hourly) ⇄ All (full-day
 // hourly). Persists to localStorage and re-renders the conditions card in
 // place so the rest of the panel stays put.
-function _wireAtfCondViewToggle(slotEl, draft, state, originLabel) {
+function _wireAtfCondViewToggle(slotEl, draft, state) {
   try {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var btns = slotEl.querySelectorAll('.atf-cond-toggle button');
@@ -1626,9 +1598,9 @@ function _wireAtfCondViewToggle(slotEl, draft, state, originLabel) {
         });
         if (condSlot) {
           try {
-            condSlot.innerHTML = _atfConditionsCardHtml(draft, _getWeather(), state, originLabel) || '';
+            condSlot.innerHTML = _atfConditionsCardHtml(draft, _getWeather(), state) || '';
             _wireAtfCardToggle(condSlot, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
-            _wireAtfCondViewToggle(condSlot, draft, state, originLabel);
+            _wireAtfCondViewToggle(condSlot, draft, state);
           } catch (_) {}
         }
       });
@@ -1750,33 +1722,34 @@ function mountActiveTripFull(slotEl, props) {
       });
     }
     routeDist = (typeof route.distance === 'number') ? route.distance : null;
-  } else if (draft && draft.distance != null && draft.distance !== '') {
-    // RT-4: the draft distance has been stored as a STRING (the designer's
-    // distance field is user-entered text). A strict `typeof === 'number'`
-    // check silently dropped it — the badge fell back to the origin pin,
-    // the distance label vanished and every leg/progress distance went with
-    // it. Coerce once; a genuinely non-numeric value still yields no distance.
+  }
+  // Draft fallback — ALSO when a route is applied but carries no numeric
+  // distance (the old `else if` only ran with no route at all, so a route
+  // saved without a distance left every leg and the progress figure empty
+  // while the designer already knew the number).
+  // RT-4: the draft distance is stored as a STRING (the designer's distance
+  // field is user-entered text). A strict `typeof === 'number'` check
+  // silently dropped it. Coerce once; a genuinely non-numeric value still
+  // yields no distance. Nothing here renders a route total — the Briefing
+  // Route Map card owns that figure; this one feeds the per-leg maths and the
+  // distance-covered progress line only.
+  if (routeDist == null && draft && draft.distance != null && draft.distance !== '') {
     var _draftKm = (typeof draft.distance === 'number') ? draft.distance : parseFloat(draft.distance);
     if (isFinite(_draftKm)) routeDist = _draftKm;
   }
-  // Real drawn geometry (saved-route lat/lon) for the preview polyline —
-  // the same normalized projection TripMapPreviewCard draws for its SVG
-  // fallback. Without coordinates the map area shows an honest hint
-  // instead of the old canned bezier that never changed (user request).
-  var routeGeoPts = [];
-  for (var rgi = 0; rgi < routeWps.length; rgi++) {
-    var rgw = routeWps[rgi];
-    if (rgw && typeof rgw.lat === 'number' && typeof rgw.lon === 'number') {
-      routeGeoPts.push({ lat: rgw.lat, lon: rgw.lon, name: rgw.name });
-    }
-  }
-  var routeMapSvgHtml = _atfRouteMapSvg(routeGeoPts);
-  var routeMapFallbackHtml = routeMapSvgHtml
-    ? ''
-    : '<div class="atf-map-empty"><span class="ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span><span>' + _esc(_t('widget.activeTrip.map.noCoords', 'Route has no drawn coordinates yet — the waypoint list shows the itinerary.')) + '</span></div>';
-  var routeBadge = routeDist != null
-    ? '📍 ' + _fmtKm(routeDist) + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
-    : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
+  // Stop COUNT — never a distance and never geometry (user request: "keep the
+  // Briefing Route Map card as the single place route geometry and distance
+  // render, and strip the restated route facts out of the Active Trip panel").
+  // This panel used to draw its OWN route preview (an SVG polyline, a fallback
+  // empty state and a `📍 46.1 km · n waypoints` badge) beside the card, which
+  // showed the user the same route twice — and the two could disagree, because
+  // the card reads the draft's distance while the badge read the applied
+  // route's. The count stays: how many stops the itinerary lists is this
+  // panel's own answer, and its rows carry their own leg distances.
+  var routeStopsLabel = routeWps.length
+    ? _t(routeWps.length === 1 ? 'designer.route.waypointsOne' : 'designer.route.waypointsMany', '{n} waypoints')
+      .replace('{n}', String(routeWps.length))
+    : '';
 
   // ── Active-leg companion: check-in progress + next waypoint ────────
   // Route-scoped bucket: the shared rule (RouteUiHelpers) so the AT hero band
@@ -1827,11 +1800,28 @@ function mountActiveTripFull(slotEl, props) {
     var _cum = 0;
     for (var _di = 0; _di < _totalWps; _di++) {
       if (_di > 0) _cum += _segDists[_di];
-      _legDistances.push(_totalHav > 0 ? (_cum / _totalHav) * routeDist : (_di > 0 ? routeDist / _totalWps * _di : 0));
+      // No coordinates: the route's legs are equal, and there are
+      // `_totalWps - 1` of them — so waypoint k sits at k/(n-1) of the route.
+      // (Dividing by `_totalWps` left the DESTINATION at 2/3 of the route on
+      // a 3-waypoint trip and every per-leg label short by the same ratio.)
+      _legDistances.push(_totalHav > 0 ? (_cum / _totalHav) * routeDist : (_di > 0 ? routeDist / (_totalWps - 1) * _di : 0));
     }
   } else {
     for (var _ei = 0; _ei < _totalWps; _ei++) _legDistances.push(null);
   }
+  // Distance covered so far — the ONE distance figure this panel prints, and
+  // it is progress, not a route summary (user request: the Briefing Route Map
+  // card owns the route's geometry and its total). `_legDistances[k]` is the
+  // cumulative distance to waypoint k, so the distance covered is the figure
+  // for the last waypoint the user checked in at — which is the route total
+  // once every waypoint is done. Nothing is shown before the first check-in
+  // ("0.0 km done" is noise). The previous line printed the route's TOTAL and
+  // offered `routeDist - _legDistances[_currentWpIdx]` as "done", which is the
+  // distance still AHEAD to the waypoint being walked to.
+  var _tripDoneKm = (routeDist != null && _checkedCount > 0 && _legDistances.length >= _checkedCount
+      && _legDistances[_checkedCount - 1] != null)
+    ? _legDistances[_checkedCount - 1]
+    : null;
 
   // ── Trip-status summary (user request) ─────────────────────────────
   // Pre-deploy: countdown to startDate + itinerary meta chips. Active:
@@ -1840,16 +1830,13 @@ function mountActiveTripFull(slotEl, props) {
   var startsInSecs = state === 'pre-deploy' ? _getStartsInSecs(draft) : null;
   var elapsedSecs = state === 'active' ? _getElapsedSecs() : null;
   var hydr = _getHydrationSummary(draft);
-  var destLabel = '';
-  var originLabel = '';
-  try {
-    if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
-      destLabel = window.tdFormatLocation((draft && (draft.destination || draft.name || draft.title)) || '', '');
-      originLabel = window.tdFormatLocation((draft && draft.origin) || '', '');
-    }
-  } catch (_) {}
-  if (!destLabel && draft) destLabel = String(draft.destination || draft.name || draft.title || '').trim();
-  if (!originLabel && draft) originLabel = String(draft.origin || '').trim();
+  // (No destination/origin labels here — user request: the Briefing Route Map
+  // card is the only place a route's endpoints appear. The status card used to
+  // open with 'Until departure · 🏁 <destination>', fall back to a '🏁 <end>'
+  // chip when no other chip rendered, and subtitle a completed trip with the
+  // destination — three restatements of what the card already says. What stays
+  // is trip STATE: the countdown, the next waypoint, the check-in counter, the
+  // stop count, hydration and gear.)
   var actLabel = _activityLabel(draft && draft.activity);
   var durLabel = '';
   try {
@@ -1858,7 +1845,16 @@ function mountActiveTripFull(slotEl, props) {
       durLabel = window.tdFormatDuration(draft.durationDays);
     }
   } catch (_) {}
-  var distLabel = routeDist != null ? _fmtKm(routeDist) : '';
+  // Trip Status chips speak in TRIP STATE, never in a route summary (user
+  // request: the Briefing Route Map card is the single place route geometry
+  // and distance render). The chip used to read `📍 46.1 km`, repeating the
+  // card's own number — and the two could disagree, because this panel reads
+  // the applied route / the draft while the card reads RouteUiHelpers'
+  // canonical summary. The stop COUNT stays: how many waypoints the itinerary
+  // lists is this panel's own answer.
+  var stopsChip = routeWps.length
+    ? '📍 ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops')
+    : '';
   // "Next waypoint": the first real stop after the start (waypoint[0] is
   // the trailhead); single-waypoint routes fall back to that one stop.
   var nextWp = null;
@@ -1880,26 +1876,24 @@ function mountActiveTripFull(slotEl, props) {
       statusSub += ' · ' + _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
       if (elevDiffStr) statusSub += ' (' + elevDiffStr + ')';
     }
-    if (distLabel) statusChips.push('📍 ' + distLabel + (routeWps.length ? ' · ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops') : ''));
+    if (stopsChip) statusChips.push(stopsChip);
     if (hydrationOn && hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
     if (hydrationOn && hydr && hydr.kcal) statusChips.push('🍎 ' + hydr.kcal.toLocaleString() + ' ' + _t('widget.activeTrip.status.kcal', 'kcal'));
     if (hydrationOn && hydr && hydr.electrolytes) statusChips.push('🧂 ' + hydr.electrolytes + ' ' + _t('widget.activeTrip.status.tabs', 'tabs'));
-    if (!statusChips.length && (destLabel || originLabel)) statusChips.push('🏁 ' + (destLabel || originLabel));
   } else if (state === 'complete') {
     statusBig = '🏁 ' + _t('widget.activeTrip.status.tripComplete', 'Trip complete');
-    statusSub = destLabel || originLabel;
-    if (distLabel) statusChips.push('📍 ' + distLabel + (routeWps.length ? ' · ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops') : ''));
+    // No sub line: "Trip complete" says it, and the destination belongs to the
+    // Briefing card (the sub node is omitted when this is empty).
+    if (stopsChip) statusChips.push(stopsChip);
     if (durLabel) statusChips.push('⏱ ' + durLabel);
     if (hydrationOn && hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
   } else {
     var startTxt = startsInSecs != null ? _fmtCountdown(startsInSecs) : '';
     statusBig = '⏳ ' + (startTxt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart'));
     statusSub = _t('widget.activeTrip.status.startsIn', 'Until departure');
-    if (destLabel) statusSub += ' · 🏁 ' + destLabel;
-    else if (originLabel) statusSub += ' · 🏁 ' + originLabel;
     if (actLabel) statusChips.push('🥾 ' + actLabel);
     if (durLabel) statusChips.push('⏱ ' + durLabel);
-    if (distLabel) statusChips.push('📍 ' + distLabel);
+    if (stopsChip) statusChips.push(stopsChip);
     if (gear.total > 0) statusChips.push('🎒 ' + gear.pct + '% ' + _t('widget.activeTrip.status.packed', 'packed'));
   }
   var statusChipsHtml = statusChips.map(function (c) {
@@ -1946,7 +1940,7 @@ function mountActiveTripFull(slotEl, props) {
     if (typeof slotEl !== 'undefined' && slotEl && slotEl.__atfBriefDay != null) briefDayIdx = slotEl.__atfBriefDay;
   } catch (_) {}
   var briefDayPillsHtml = _atfBriefDayPillsHtml((wData && wData.days) || [], draft, briefDayIdx);
-  var condCardHtml = _atfConditionsCardHtml(draft, wData, state, originLabel, briefDayIdx);
+  var condCardHtml = _atfConditionsCardHtml(draft, wData, state, briefDayIdx);
   var condCompactHtml = _atfConditionsCompactHtml(draft, wData, state);
 
   // Gear tab → real item groups with weights + packed state. The wiring's
@@ -2243,25 +2237,15 @@ function mountActiveTripFull(slotEl, props) {
             '<div class="atf-info-box" id="atf-pillar-info-box"></div>' +
           '</div>' : '') +
 
-          // Route Map Mini Preview Card (real route / neutral empty state).
-          // Item 23: hidden entirely when the In-App Map plugin is disabled —
-          // the static SVG preview is map-plugin-owned surface (same gate as
-          // the Route & Waypoints tab + the ActiveTripView Trip Map card).
-          (tabRouteOn ? (
-          '<div class="atf-card" style="--atf-acc:#06b6d4;">' +
-            '<div class="atf-card-head">' +
-              '<span class="atf-card-title"><span class="atf-chip">🌍</span> Route Map &amp; Leg 1 Itinerary</span>' +
-              (tabRouteOn ? '<span class="atf-card-action" data-jump-tab="route">' + (routeWps.length ? 'Waypoints (' + routeWps.length + ') →' : 'Details →') + '</span>' : '') +
-            '</div>' +
-            '<div class="atf-map-wrap">' +
-              (routeMapSvgHtml || routeMapFallbackHtml) +
-              '<div class="atf-map-badge">' + _esc(routeBadge) + '</div>' +
-            '</div>' +
-            (routeWps.length === 0
-              ? '<div style="font-size:10.5px; color:#94a3b8; margin-top:6px; line-height:1.5;">No saved route applied — add waypoints in the Trip Designer to see the full itinerary here.</div>'
-              : '') +
-          '</div>'
-          ) : '') +
+          // NO route-map card here, deliberately (user request). The route's
+          // GEOMETRY and its TOTAL distance render in exactly ONE place — the
+          // Briefing Route Map card (`br-card--route` in BriefingPanel) — so this
+          // column no longer draws a second SVG preview with its own distance
+          // badge. Nothing is left unreachable by its removal: the itinerary is
+          // this widget's own 🌍 Route & Waypoints tab (one tap in the tab strip
+          // above, and the Next Waypoint card jumps there), and the full map is
+          // the rail's Route Map tab — the same destination the card's own
+          // "Full map →" action opens.
           // Quick Log card (user request): the journal quick-log tab pane
           // became a card in the Briefing column, directly above My Notes —
           // the completion ring + moments + add-moment input stay live
@@ -2375,7 +2359,7 @@ function mountActiveTripFull(slotEl, props) {
               '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
                 '<div style="height:100%; width:' + _progressPct + '%; background:linear-gradient(90deg,#06b6d4,' + (_progressPct === 100 ? '#10b981' : '#06b6d4') + '); border-radius:99px; transition:width 0.3s ease;"></div>' +
               '</div>' +
-              (routeDist != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + _fmtKm(routeDist) + ' total' + (_legDistances[_currentWpIdx] != null ? ' · ' + _fmtKm(routeDist - _legDistances[_currentWpIdx]) + ' done' : '') + '</div>' : '') +
+              (_tripDoneKm != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + _fmtKm(_tripDoneKm) + ' done</div>' : '') +
             '</div>' +
 
             // Next waypoint card
@@ -2384,7 +2368,6 @@ function mountActiveTripFull(slotEl, props) {
               var _nwpDist = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
                 ? _legDistances[_currentWpIdx] - _legDistances[_currentWpIdx - 1]
                 : null;
-              var _nwpCumDist = _legDistances[_currentWpIdx];
               var _prevElev = _currentWpIdx > 0 && routeWps[_currentWpIdx - 1] && routeWps[_currentWpIdx - 1].elev != null ? routeWps[_currentWpIdx - 1].elev : null;
               var _nwpElevDiff = (_nwp.elev != null && _prevElev != null) ? Math.round(_nwp.elev - _prevElev) : null;
               var _isLast = _currentWpIdx === _totalWps - 1;
@@ -2400,7 +2383,11 @@ function mountActiveTripFull(slotEl, props) {
                 '</div>' +
                 '<div style="display:flex; gap:12px; flex-wrap:wrap;">' +
                   (_nwpDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> to go</div>' : '') +
-                  (_nwpCumDist != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpCumDist) + '</span> total</div>' : '') +
+                  // (The cumulative "24.2 km total" chip is GONE — user
+                  // request: a "total" beside the route's own total on the
+                  // Briefing card read as a second, conflicting distance. The
+                  // leg length above and the trip-status "km done" carry the
+                  // progress this card is for.)
                   (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> elev</div>' : '') +
                   (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> elev</div>' : '') +
                 '</div>' +
@@ -2457,7 +2444,7 @@ function mountActiveTripFull(slotEl, props) {
             '<div style="display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px;">' +
               '<span style="font-size:15px;">' + ((window.UL_ICONS || {}).svgMap || '') + '</span>' +
               '<div>' +
-                '<div style="font-size:11px; font-weight:700; color:#fff;">' + _esc(routeBadge) + '</div>' +
+                (routeStopsLabel ? '<div style="font-size:11px; font-weight:700; color:#fff;">' + _esc(routeStopsLabel) + '</div>' : '') +
                 '<div style="font-size:9.5px; color:#94a3b8; margin-top:1px;">' +
                   (state === 'complete' ? 'Trip complete' : 'Full route itinerary') +
                 '</div>' +
@@ -2498,7 +2485,7 @@ function mountActiveTripFull(slotEl, props) {
   // Trip Status + Conditions cards: canonical ▾/▸ collapse (persisted).
   _wireAtfCardToggles(slotEl);
   // Conditions card view toggle: Live ⇄ All hourly modes.
-  _wireAtfCondViewToggle(slotEl, draft, state, originLabel);
+  _wireAtfCondViewToggle(slotEl, draft, state);
 
   // ── Wiring Interactions ──────────────────────────────────────────────────
 
@@ -3271,7 +3258,7 @@ function mountActiveTripFull(slotEl, props) {
       var wxListener = function () {
         try {
           if (!condSlot || typeof condSlot.innerHTML === 'undefined') return;
-          var fresh = _atfConditionsCardHtml(draft, _getWeather(), state, originLabel);
+          var fresh = _atfConditionsCardHtml(draft, _getWeather(), state);
           condSlot.innerHTML = fresh || '';
           // The re-rendered card needs its collapse toggle rewired (and the
           // persisted collapsed state re-applied) — innerHTML drops listeners.

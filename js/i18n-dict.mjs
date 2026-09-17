@@ -3548,6 +3548,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.poisHiddenTitle': 'Map markers are off',
     'panel.map.poisHiddenDesc': 'You hid your places on an earlier visit — the Map markers switch is remembered on this device, so they stay off the map and out of this list. Turn it back on to see them again.',
     'panel.map.poisHiddenShow': 'Show my places',
+    // …and the SAME way back from the Stops tab: a route whose points are all
+    // saved places has no routing stops, so that list is empty by design — the
+    // note says why (its title and its button are the two keys above, and the
+    // button restores the markers and opens the tab that holds the rows).
+    'panel.map.stopsPlacesHiddenDesc': 'Every point on this route is a saved place, so the stops list is empty while your places are hidden.',
     'panel.map.noPois': 'No points of interest yet',
     // The tab holds two kinds of row: this account's SAVED places (durable,
     // added with Add POI) and route stops tagged with a POI category (kept with
@@ -8684,6 +8689,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.poisHiddenTitle': 'Los marcadores del mapa están apagados',
     'panel.map.poisHiddenDesc': 'Ocultaste tus lugares en una visita anterior: el interruptor Marcadores en el mapa se recuerda en este dispositivo, así que siguen fuera del mapa y de esta lista. Vuelve a activarlo para verlos de nuevo.',
     'panel.map.poisHiddenShow': 'Mostrar mis lugares',
+    'panel.map.stopsPlacesHiddenDesc': 'Todos los puntos de esta ruta son lugares guardados, así que la lista de paradas está vacía mientras tus lugares están ocultos.',
     'panel.map.noPois': 'Todavía no hay puntos de interés',
     'panel.map.noPoisDesc': 'Toca el mapa y pulsa Añadir punto de interés para guardar un lugar, o etiqueta una parada con el menú ⋮.',
     'panel.map.editRouteStops': '✏️ Editar paradas',

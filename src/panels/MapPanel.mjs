@@ -839,6 +839,39 @@ import {
     if (note) note.hidden = _poisVisible;
     var status = root.querySelector('#mp-poi-hidden-status');
     if (status) status.textContent = _poisVisible ? '' : _t('panel.map.poisHiddenTitle', 'Map markers are off');
+    // …and the Stops tab's twin, which answers to the same switch AND to the
+    // route's own composition (see _syncStopsPlacesNote).
+    _syncStopsPlacesNote(root);
+  }
+
+  /** True when the route holds points but NOT ONE routing stop: every point is a
+   *  tagged place (a POI type or a custom label) or carries the legacy
+   *  `routing:false` mark, so `_isRoutingWaypoint` files them all under the POIs
+   *  tab and this tab's list is empty BY DESIGN — not because the route is. */
+  function _routeHasNoStops() {
+    var wps = _panelState.waypoints || [];
+    if (!wps.length) return false;
+    for (var i = 0; i < wps.length; i++) {
+      if (_isRoutingWaypoint(wps[i])) return false;
+    }
+    return true;
+  }
+
+  /** The Stops tab's copy of the hidden-markers explainer (see the markup
+   *  comment): shown from the SAME state the pins follow (`_poisVisible`) plus
+   *  the route's own composition, so this note, the POIs tab's note and the
+   *  markers can never disagree — and silent in a route that HAS routing stops,
+   *  where the list speaks for itself. Never in a read-only mount, which
+   *  renders no sidebar lists (and no way back either). */
+  function _syncStopsPlacesNote(rootEl) {
+    var root = rootEl || _slotEl;
+    if (!root || !root.querySelector) return;
+    var note = root.querySelector('#mp-stops-places-note');
+    if (!note) return;
+    var show = !_readOnlyMode && !_poisVisible && _routeHasNoStops();
+    note.hidden = !show;
+    var status = root.querySelector('#mp-stops-places-status');
+    if (status) status.textContent = show ? _t('panel.map.poisHiddenTitle', 'Map markers are off') : '';
   }
 
   /** Apply the POI visibility choice to the LIVE DOM, remember it, and repaint
@@ -1614,6 +1647,25 @@ import {
       + '<div class="mp-tabpanel" id="mp-tabpanel-stops" role="tabpanel" aria-labelledby="mp-tab-stops"'
       + (_sidebarTab === 'stops' ? '' : ' hidden') + '>'
       + '<div class="mp-route-stops" id="mp-route-stops"></div>'
+      // A route whose every point is a TAGGED PLACE (water, camp, a custom type)
+      // has no routing stops at all — _isRoutingWaypoint files them all under the
+      // POIs tab — so this tab renders an empty list with nothing on screen
+      // saying why. That is harmless while the places are on the map (their rows
+      // are one tab away) and a dead end once the markers are switched off,
+      // because then the POIs tab hides its rows too (user report). This note
+      // stands where the list would, names the switch and carries the SAME way
+      // back the POIs tab's explainer does. A SIBLING of #mp-route-stops (which
+      // _renderWaypointList rewrites wholesale) so no list render can drop it;
+      // _syncStopsPlacesNote shows it from the same two facts the list uses.
+      + '<div class="mp-poi-hidden-note" id="mp-stops-places-note" hidden>'
+      + '<span class="mp-poi-hidden-ico" aria-hidden="true">' + ICO_EYE_OFF + '</span>'
+      + '<div class="mp-poi-hidden-title" data-i18n="panel.map.poisHiddenTitle">Map markers are off</div>'
+      + '<div class="mp-poi-hidden-desc" data-i18n="panel.map.stopsPlacesHiddenDesc">Every point on this route is a saved place, so the stops list is empty while your places are hidden.</div>'
+      + '<button type="button" class="mp-poi-hidden-show" id="mp-stops-places-show" data-i18n="panel.map.poisHiddenShow">Show my places</button>'
+      + '</div>'
+      // Announced like the POIs tab's note: a screen-reader user meets the same
+      // empty list, and the button inside it is only found by exploring.
+      + '<span class="sr-only" id="mp-stops-places-status" role="status" aria-live="polite"></span>'
       // Reorder feedback for assistive tech: the drag is invisible to a screen
       // reader, so every committed move is announced here (the focused handle
       // also moves to the stop's new row, so the next ↑/↓ continues from there).
@@ -2745,6 +2797,10 @@ import {
       routeStopsEl.innerHTML = routeH;
       _applyI18n(routeStopsEl);
     }
+    // The Stops tab's stand-in is re-derived with the rows: the route's
+    // composition changes without the markers ever being touched (a point
+    // retyped into a place, a stop re-tagged, a route loaded).
+    _syncStopsPlacesNote();
     // Render POIs — the GLOBAL library first, then route-scoped tagged stops.
     var globalPois = _panelState.pois;
     var poiH = '';
@@ -4900,6 +4956,24 @@ import {
         var list = slotEl.querySelector('#mp-poi-list');
         var firstRow = (list && typeof list.querySelector === 'function') ? list.querySelector('.mp-poi') : null;
         var target = firstRow || slotEl.querySelector('#mp-toggle-pois');
+        if (target && typeof target.focus === 'function') target.focus();
+      });
+    }
+
+    // The Stops tab's explainer leads back through the SAME applier the chip and
+    // the POIs tab's explainer use, and then lands the user where the rows are:
+    // this tab has no rows to reveal, so the place that just came back IS the
+    // destination. Focus follows the fix — the first restored row, else the tab
+    // itself, never <body>.
+    var stopsPlacesBtn = slotEl.querySelector('#mp-stops-places-show');
+    if (stopsPlacesBtn) {
+      stopsPlacesBtn.addEventListener('click', function (e) {
+        if (e.stopPropagation) e.stopPropagation();
+        _setPoisVisible(true, slotEl);
+        _activateSidebarTab('pois');
+        var list = slotEl.querySelector('#mp-poi-list');
+        var firstRow = (list && typeof list.querySelector === 'function') ? list.querySelector('.mp-poi') : null;
+        var target = firstRow || slotEl.querySelector('#mp-tab-pois');
         if (target && typeof target.focus === 'function') target.focus();
       });
     }

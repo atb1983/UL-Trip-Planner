@@ -274,27 +274,12 @@ globalThis.WHERE_TEMPLATE = `
       </div><!-- /td-route-chain -->
       <div class="td-stops-hint" data-i18n="designer.where.stopsHint">Stops go between start and end point.</div>
 
-      <!-- Offline-map cache readiness (offline-map §12.5): a dismissible
-           banner under the route bar warning when the trip's map area is
-           NOT cached for offline use, with a direct Download map action.
-           States: checking / ready / partial / missing / error (set by
-           tdRefreshCacheReadiness). Hidden by default. -->
-      <div class="td-cache-readiness" id="td-cache-readiness" hidden>
-        <div class="td-cache-readiness-inner">
-          <span class="td-cache-readiness-ico" data-bind="td-cache-readiness-ico" aria-hidden="true">⚠️</span>
-          <span class="td-cache-readiness-text" data-bind="td-cache-readiness-text">
-            Map not available offline — <strong data-bind="td-cache-readiness-est">200 tiles (~8 MB)</strong>.
-          </span>
-          <!-- Download + ✕ are flex SIBLINGS of the text span (the CSS
-               styles them as flex items — margin-left/flex:none). They must
-               stay outside the span: tdRefreshCacheReadiness replaces the
-               span's text via textContent, which would destroy any child
-               controls (the old markup nested the button inside the span,
-               so the Download action was wiped on the first refresh). -->
-          <button type="button" class="td-cache-readiness-action" id="td-cache-readiness-action" data-i18n="designer.where.cacheDownload">Download map</button>
-          <button type="button" class="td-cache-readiness-close" id="td-cache-readiness-close" data-i18n-aria-label="designer.where.cacheDismiss" aria-label="Dismiss map cache notice">✕</button>
-        </div>
-      </div>
+      <!-- The offline-map cache notice used to sit here, under the route bar.
+           It MOVED into the Offline & freshness card's map row (user request:
+           the offline story belongs in one section, not scattered between the
+           Where form and the side preview). It keeps its #td-cache-readiness
+           ids, its Download action, and its dismiss latch — see
+           OFFLINE_READINESS_TEMPLATE. -->
 
       <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
       <input type="hidden" id="td-origin" data-field="origin">
@@ -790,6 +775,90 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
 // the env card on other surfaces (briefing). Same bindings + ids as the old
 // inline block so the render pipeline (tdRefreshEnvironmentPreview) and the
 // CSS night selectors keep working unchanged.
+/* Offline & freshness (user request): the trip's availability answer in ONE
+ * place — "will I have this with no signal, and is it still current?" —
+ * instead of a freshness row in the Conditions card, a dismissible banner
+ * under the route bar, and a plugin capability badge in Preferences.
+ *
+ * Every state is MEASURED by js/offline-readiness.mjs (the AppCache store
+ * entry for the trip's forecast location, the REAL service-worker tile
+ * coverage, local-first storage counts) and painted by tdRenderOfflineReadiness;
+ * the module returns state keys + numbers only, so all copy stays in the i18n
+ * dictionary. The map row CARRIES the former Where banner (#td-cache-readiness
+ * and its action/close ids) so the download flow, its progress labels and its
+ * dismiss latch keep working unchanged. */
+globalThis.OFFLINE_READINESS_TEMPLATE = `
+<div class="td-insp-card td-canvas-off-card" id="td-canvas-offline">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">📶</span>
+      <span class="title" data-i18n="designer.offline.title">Offline & freshness</span>
+    </div>
+    <span class="td-off-verdict" id="td-off-verdict" data-bind="td-off-verdict" data-level="unknown">—</span>
+  </div>
+  <div class="td-off-body" id="td-off-body">
+    <!-- Verdict lead: one sentence naming exactly what needs a signal, so a
+         user can leave the house without decoding three rows. aria-live so a
+         re-check announces the change. -->
+    <p class="td-off-lead" id="td-off-lead" data-bind="td-off-lead" role="status" aria-live="polite"></p>
+    <ul class="td-off-rows" id="td-off-rows">
+      <li class="td-off-row" data-off-row="forecast">
+        <span class="td-off-ico" aria-hidden="true">📡</span>
+        <span class="td-off-col">
+          <span class="td-off-name" data-i18n="designer.offline.row.forecast">Weather forecast</span>
+          <span class="td-off-sub" data-bind="td-off-forecast-sub">—</span>
+        </span>
+        <span class="td-off-state" data-bind="td-off-forecast-state" data-state="unknown">—</span>
+      </li>
+      <li class="td-off-row" data-off-row="map">
+        <!-- Inline SVG, not a glyph: the map pictograph is text-default, so a
+             text font cannot draw it and the platform answers with a box. -->
+        <span class="td-off-ico td-off-ico-svg" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
+        <span class="td-off-col">
+          <span class="td-off-name" data-i18n="designer.offline.row.map">Map area</span>
+          <span class="td-off-sub" data-bind="td-off-map-sub">—</span>
+        </span>
+        <span class="td-off-state" data-bind="td-off-map-state" data-state="unknown">—</span>
+        <!-- Tile-cache notice (relocated from the Where section). States:
+             checking / ready(hidden) / partial / missing / error, set by
+             tdRefreshCacheReadiness. Download + ✕ are flex SIBLINGS of the
+             text span: the sentence is written via textContent and would
+             destroy any control nested inside it. -->
+        <div class="td-cache-readiness" id="td-cache-readiness" hidden>
+          <div class="td-cache-readiness-inner">
+            <span class="td-cache-readiness-ico" data-bind="td-cache-readiness-ico" aria-hidden="true">⚠️</span>
+            <!-- The sentence is THREE flat siblings (prefix / estimate / suffix)
+                 around one non-wrapping wrapper, never a parent whose
+                 textContent gets reassigned: writing textContent detaches
+                 every child, which is how the old nested markup lost its own
+                 Download control and how the estimate node vanished after the
+                 first paint. Each piece is written on its own node now. -->
+            <span class="td-cache-readiness-msg">
+              <span class="td-cache-readiness-text" data-bind="td-cache-readiness-text">Map not available offline — </span>
+              <strong class="td-cache-readiness-est" data-bind="td-cache-readiness-est">—</strong>
+              <span class="td-cache-readiness-suffix" data-bind="td-cache-readiness-suffix"></span>
+            </span>
+            <button type="button" class="td-cache-readiness-action" id="td-cache-readiness-action" data-i18n="designer.where.cacheDownload">Download map</button>
+            <button type="button" class="td-cache-readiness-close" id="td-cache-readiness-close" data-i18n-aria-label="designer.where.cacheDismiss" aria-label="Dismiss map cache notice">✕</button>
+          </div>
+        </div>
+      </li>
+      <li class="td-off-row" data-off-row="data">
+        <span class="td-off-ico" aria-hidden="true">📦</span>
+        <span class="td-off-col">
+          <span class="td-off-name" data-i18n="designer.offline.row.data">Trip data</span>
+          <span class="td-off-sub" data-bind="td-off-data-sub">—</span>
+        </span>
+        <span class="td-off-state" data-bind="td-off-data-state" data-state="unknown">—</span>
+      </li>
+    </ul>
+    <div class="td-off-foot">
+      <span class="td-off-checked" data-bind="td-off-checked"></span>
+      <button type="button" class="td-off-recheck" id="td-off-recheck" data-i18n="designer.offline.recheck">Re-check</button>
+    </div>
+  </div>
+</div>
+`;
 globalThis.SUN_PREVIEW_TEMPLATE = `
 <div class="td-insp-card td-canvas-sun-card" id="td-env-sun-card">
   <!-- Canonical collapsible header (user request: "td-env-sun-card needs
@@ -975,6 +1044,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
            (user request). The PICKER itself is a right-panel drawer. */
         SUMMARY_TEMPLATE +
         ENVIRONMENT_PREVIEW_TEMPLATE +
+        OFFLINE_READINESS_TEMPLATE +
         SUN_PREVIEW_TEMPLATE +
         LUNAR_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +

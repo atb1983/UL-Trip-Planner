@@ -22,7 +22,7 @@
  * showNotification so they work even when the tab is backgrounded.
  */
 
-import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, SHELL_MODULE_PATHS } from '/js/offline-cache.mjs';
+import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, isHtmlContentType, SHELL_MODULE_PATHS } from '/js/offline-cache.mjs';
 
 // Version + tile cache name come from the shared module so page-context
 // warm/check helpers can open the REAL tile cache by name (offline-map
@@ -30,6 +30,14 @@ import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, SHELL_MODUL
 // source of truth for the version.
 const SHELL_CACHE = 'td-shell-' + CACHE_VERSION;
 const STATIC_CACHE = 'td-static-' + CACHE_VERSION;
+
+/** The shell DOCUMENT: the worker's own scope root, resolved against the
+ *  worker's URL so it stays correct if the app is ever served from a subpath.
+ *  This is the URL an offline boot navigates to, and it is cached at install
+ *  (see precacheShellDocument) — a navigation response is otherwise only
+ *  stored once a CONTROLLED navigation happens, and the very first visit is
+ *  served by a page this worker never saw, because that page registered it. */
+const SHELL_DOCUMENT_PATH = './';
 
 // ── Shell modules: cache the shipped /src/ entries, but never in dev ────
 // The shell emits `<script type="module" src="src/utils/Config.mjs">` VERBATIM
@@ -99,6 +107,29 @@ async function precacheShellModules() {
   }
 }
 
+/** Store the shell DOCUMENT so the FIRST offline boot works, with no prior
+ *  navigation to learn it from: the page that registered this worker was never
+ *  controlled by it, so SHELL_CACHE used to be empty until the user happened to
+ *  navigate again online — and an offline reload met the minimal "You're
+ *  offline" page even with every module it needs already cached.
+ *
+ *  Verified like every other cached answer (`isHtmlContentType`): '/' is
+ *  session-gated, so a JSON/plain body answered for it must never become the
+ *  offline boot page. Bounded and quiet — install must not fail or hang
+ *  because the document was unreachable, and the next online navigation fills
+ *  the cache the normal way. */
+async function precacheShellDocument() {
+  const cache = await openCache(SHELL_CACHE);
+  if (!cache) return;
+  try {
+    const url = shellModuleUrl(SHELL_DOCUMENT_PATH);
+    const res = await fetch(new Request(url, { cache: 'no-store', mode: 'same-origin' }));
+    if (res && res.ok && isHtmlContentType(res.headers.get('content-type'))) {
+      putQuietly(cache, url, res.clone());
+    }
+  } catch (_) { /* leave it to the next online navigation (shell is network-first) */ }
+}
+
 /** Resolve (once) whether the shell modules may be cached here. Called from
  *  install (the normal path) and activate (the retry), so the decision and the
  *  precache it triggers live in one place. */
@@ -108,7 +139,14 @@ async function resolveShellModuleMode() {
   if (dev === null) return false; // unknown → keep them out of the cache
   shellModuleCaching = !dev;
   shellModuleModeKnown = true;
-  if (shellModuleCaching) await precacheShellModules();
+  if (shellModuleCaching) {
+    await precacheShellModules();
+    // …and the document itself. Not a dev-server URL, but the SAME measured
+    // question decides it: behind Vite the shell is a live transform, and
+    // pinning that into the cache is the stale-dev-shell trap the module
+    // bypass exists to avoid.
+    await precacheShellDocument();
+  }
   return shellModuleCaching;
 }
 
