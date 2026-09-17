@@ -712,7 +712,7 @@ async function runTests() {
     t.assert(!/destLabel|originLabel/.test(mjsSrc),
       'the widget has no destination/origin label plumbing left');
     t.assert(/function _atfConditionsCardHtml\(draft, wData, state, briefDayIdx\)/.test(mjsSrc)
-      && /function _wireAtfCondViewToggle\(slotEl, draft, state\)/.test(mjsSrc),
+      && /_wireAtfCardToggle\(slotEl, '\[data-atf-card="conditions"\]'/.test(mjsSrc),
       'the conditions card no longer threads an endpoint label');
   });
 
@@ -1639,6 +1639,11 @@ async function runTests() {
     };
     const renderCalls = { count: 0 };
     sb.sandbox.window.atRenderBriefingNotesInto = function () { renderCalls.count++; };
+    // The strip's floor is "two hours still ahead today" — with a cell at
+    // now+60min, the window only empties in the last hour before midnight
+    // (when there is genuinely nothing left of today to show). Skewed system
+    // clocks must not turn that into a red gate.
+    const hoursLeftForStrip = new Date().getHours() < 23;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     slot._els['.atf-notes-host'] = { innerHTML: '' };
@@ -1650,12 +1655,69 @@ async function runTests() {
       'live card shows real sunrise + sunset chips');
     t.assert(html.indexOf('light left') !== -1 || html.indexOf('Dark') !== -1,
       'live card shows daylight remaining (countdown or dark state)');
-    t.assert(html.indexOf('atf-hstrip') !== -1 && html.indexOf('atf-hcell') !== -1,
-      'live card shows the hourly trip-window strip');
-    t.assert(html.indexOf('Trip window · hourly') !== -1,
-      'strip is labelled as the trip window');
+    if (hoursLeftForStrip) {
+      t.assert(html.indexOf('atf-hstrip') !== -1 && html.indexOf('atf-hcell') !== -1,
+        'live card shows the hourly strip');
+      t.assert(html.indexOf('Live · hourly') !== -1,
+        'strip is labelled as the live hourly row');
+      // The window runs from NOW to the LOCAL END OF TODAY (user request) — not
+      // to the 6h loop's planned end, which used to cut the strip off after two
+      // cells. The end is printed beside the label, so it is asserted directly.
+      t.assert(html.indexOf('→ 23:59') !== -1,
+        'the strip runs to the end of the day (now → 23:59)');
+    } else {
+      t.assert(html.indexOf('atf-hstrip') === -1,
+        'in the last hour of the day there is nothing left of TODAY to strip');
+    }
+    // ONE live reading: the Live / All segmented control is gone, not hidden
+    // — and so are its wiring, its CSS and its persisted key (a leftover
+    // read of td_atf_cond_view would resurrect the second view).
+    t.assert(html.indexOf('data-atf-cond-view') === -1 && html.indexOf('atf-cond-toggle') === -1,
+      'the conditions card carries no Live / All toggle');
+    t.assert(mjsSrc.indexOf('td_atf_cond_view') === -1
+      && mjsSrc.indexOf('_wireAtfCondViewToggle') === -1
+      && mjsSrc.indexOf('atf-cond-toggle') === -1,
+      'the toggle, its wiring and its stored view mode are removed from the source');
+    t.assert(mjsSrc.indexOf('_atfLiveHourlyHtml(draft, wData)') !== -1,
+      'the strip builder takes no view mode (one live row, no second branch)');
     t.assert(html.indexOf('atf-notes-host') !== -1 && renderCalls.count === 1,
       'My Notes mirror hosts the ACTIVE briefing pane + renders through the seam');
+  });
+
+  await tester.group('live window runs to the end of TODAY, not to the planned sub-day end', (t) => {
+    // The headline behaviour change (user request): the Live card shows the
+    // now condition and keeps going to the end of the day. It used to stop at
+    // a sub-day trip's planned end — a 2.5h loop therefore showed two cells
+    // and nothing else — and it vanished entirely once that window passed.
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const fn = sb.sandbox._atfLiveWindowHours;
+    t.assert(typeof fn === 'function', 'the live window helper is reachable');
+
+    const now = new Date();
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 0).getTime();
+    // Last minute of the day: "the rest of today" is genuinely empty, so the
+    // time-relative expectations below cannot hold. The card's own no-hours
+    // branch (asserted in the live-conditions group) is what applies then.
+    if (endOfDay - now.getTime() < 60000) {
+      t.assert(true, 'skipped inside the last minute of the day (nothing left of today)');
+      return;
+    }
+
+    const quick = fn({ startDate: new Date(now.getTime() - 30 * 60000).toISOString(), durationDays: 0.1 });
+    t.assert(!!quick && quick.endMs === endOfDay,
+      'a 2.4h trip is not truncated at its planned end — the window ends tonight');
+    t.assert(!!quick && quick.startMs <= now.getTime(),
+      '...and it starts at the trip\u2019s own start (past hours are filtered per cell)');
+
+    const multi = fn({ startDate: new Date(now.getTime() - 30 * 3600000).toISOString(), durationDays: 3 });
+    t.assert(!!multi && multi.endMs === endOfDay,
+      'a multi-day trip still on trail reads the rest of today');
+
+    t.assert(fn({ startDate: new Date(now.getTime() + 26 * 3600000).toISOString(), durationDays: 1 }) === null,
+      'a trip that has not begun (starts tomorrow) invents no hours');
+    t.assert(fn({}) === null && fn(null) === null,
+      'no start date \u2192 no live window');
   });
 
   await tester.group('completed trip: conditions recap card + My Notes host render (weather no longer hidden)', (t) => {
