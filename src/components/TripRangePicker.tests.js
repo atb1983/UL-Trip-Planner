@@ -321,7 +321,13 @@ async function runTests() {
     t.assert(html.indexOf('id="trng-markers"') !== -1 && html.indexOf('id="trng-day-labels"') !== -1,
       'day markers + labels present');
     t.assert((html.match(/data-row="start"/g) || []).length === 5, '5 start presets');
-    t.assert((html.match(/data-row="duration"/g) || []).length === 5, '5 duration presets');
+    // 6 duration presets: Custom · Quick · Day trip · Overnight · 2-Day ·
+    // 3-day (user request: OVERNIGHT sits before the 2-Day chip).
+    t.assert((html.match(/data-row="duration"/g) || []).length === 6, '6 duration presets');
+    t.assert(html.indexOf('data-key="overnight"') !== -1 && html.indexOf('>Overnight<') !== -1,
+      'the duration row offers Overnight');
+    t.assert(html.indexOf('data-key="overnight"') < html.indexOf('data-key="weekend"'),
+      'and it sits before the 2-Day preset');
     t.assert(html.indexOf('id="trng-toggle"') !== -1, 'Quick select toggle present');
     // Collapsed-by-default contract: aria-expanded=false and the preset rows
     // + divider ship with the hidden attribute so Quick select stays closed
@@ -464,6 +470,63 @@ async function runTests() {
     const daySpan = (new Date(apiDay.getValue().endDate).getTime() - new Date(apiDay.getValue().startDate).getTime()) / 86400000;
     t.assert(daySpan > 1 && daySpan < 2,
       'morning start: 2-Day preset is the natural start-day + 1 sunset (got ' + daySpan.toFixed(2) + 'd)');
+  });
+
+  // User request: an OVERNIGHT duration preset — "we go back as soon as
+  // sunrise next day". Its end is anchored to the NEXT day's sunrise (not to
+  // a fixed number of days), and the shape travels out as durationKey so a
+  // caller can keep meaning "overnight" after the pick.
+  await tester.group('overnight preset ends at the next day\u2019s sunrise', (t) => {
+    const sb = buildSandbox('', {
+      Date: fixedClockDate('2026-06-15T18:00:00'),
+      sunTimes: { sunrise: '06:15', sunset: '20:30' },
+    });
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    sb.doc._html = w.globalGetTripRangePickerHtml({
+      prefix: 'on', label: 'Start & End', sunTimes: { sunrise: '06:15', sunset: '20:30' },
+    });
+    const api = w.globalInitTripRangePicker('on', {}, { sunTimes: { sunrise: '06:15', sunset: '20:30' } });
+    const durBtns = sb.doc.querySelectorAll('#on-root .trng-preset[data-row="duration"]');
+    const click = (key) => durBtns.filter((n) => n.getAttribute('data-key') === key)[0]._clickHandlers.click[0]({});
+
+    click('overnight');
+    const val = api.getValue();
+    const end = new Date(val.endDate);
+    const start = new Date(val.startDate);
+    t.assert(end.getDate() === start.getDate() + 1,
+      'the overnight end lands on the NEXT calendar day (' + val.endDate + ')');
+    t.assert(end.getHours() === 6 && end.getMinutes() === 15,
+      '...at that day\'s sunrise, not at a sunset or a fixed 24h offset (' + end.getHours() + ':' + end.getMinutes() + ')');
+    t.assert(val.durationKey === 'overnight',
+      'the pick reports its SHAPE (durationKey) alongside the length');
+    t.assert((new Date(val.startDate).getTime() - start.getTime()) === 0
+      && val.startDate !== val.endDate, 'the range API returns a real start→end pair');
+
+    // A different preset (or a hand drag) stops the range MEANING overnight.
+    click('daytrip');
+    t.assert(api.getValue().durationKey !== 'overnight', 'picking another duration drops the overnight shape');
+    click('overnight');
+    t.assert(api.getValue().durationKey === 'overnight', 'and it comes back when re-picked');
+
+    // A LATE start (after sunrise) rolls to the FOLLOWING sunrise instead of
+    // producing an end that is already in the past.
+    const sbLate = buildSandbox('', {
+      Date: fixedClockDate('2026-06-15T23:30:00'),
+      sunTimes: { sunrise: '06:15', sunset: '20:30' },
+    });
+    vm.runInContext(SRC, sbLate.sandbox);
+    const wLate = sbLate.sandbox.window;
+    sbLate.doc._html = wLate.globalGetTripRangePickerHtml({
+      prefix: 'lt', label: 'Start & End', sunTimes: { sunrise: '06:15', sunset: '20:30' },
+    });
+    const apiLate = wLate.globalInitTripRangePicker('lt', {}, { sunTimes: { sunrise: '06:15', sunset: '20:30' } });
+    const lateBtns = sbLate.doc.querySelectorAll('#lt-root .trng-preset[data-row="duration"]');
+    lateBtns.filter((n) => n.getAttribute('data-key') === 'overnight')[0]._clickHandlers.click[0]({});
+    const lateVal = apiLate.getValue();
+    t.assert((new Date(lateVal.endDate).getTime() - new Date(lateVal.startDate).getTime()) > 0,
+      'a start after that sunrise still gets a FUTURE end (' + lateVal.startDate + ' → ' + lateVal.endDate + ')');
   });
 
   // Regression (user report): only ONE preset may stay highlighted per row

@@ -498,9 +498,11 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('widget-mini-preview') !== -1, 'mini preview still present when collapsed');
   });
 
-  await tester.group('10. Descent stat + transport mode chip', (t) => {
+  await tester.group('10. Descent stat + transport mode cell in the two-row strip', (t) => {
     // User request: the route stats strip must include descent, and the
-    // saved-route transport mode should be visible.
+    // saved-route transport mode should be visible; then (user request) the
+    // strip and the mode are CONDENSED into two rows — one 3-column grid of
+    // five figures plus the mode as its sixth cell.
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountTripRouteWidget(slot, {
@@ -509,14 +511,31 @@ const tester = new SimpleTester();
     const html = slot.innerHTML;
     t.assert(html.indexOf('420') !== -1 && html.indexOf('Descent') !== -1,
       'descent stat rendered from route.descent (420 m)');
-    t.assert(html.indexOf('tr-mode') !== -1 && html.indexOf('Bike') !== -1 && html.indexOf('🚴') !== -1,
-      'transport-mode chip shows the saved mode (Bike 🚴)');
-    t.assert(html.indexOf('Transport mode') !== -1, 'mode chip carries an accessible title');
-    // Unknown mode → chip omitted entirely (never a dead chip).
+    t.assert(html.indexOf('tr-stat--mode') !== -1 && html.indexOf('Bike') !== -1 && html.indexOf('🚴') !== -1,
+      'transport mode renders as a stats cell (Bike 🚴)');
+    t.assert(html.indexOf('Transport mode') !== -1, 'the mode cell carries an accessible title');
+    // The retired standalone pill row must not come back: it was the third
+    // stacked row the two-row contract removes.
+    t.assert(html.indexOf('class="tr-mode"') === -1, 'no standalone tr-mode pill row in the markup');
+    t.assert(!/\.tr-mode\s*\{/.test(html), 'no .tr-mode CSS rule survives');
+    // Two rows exactly: a 3-column grid holding six cells (5 stats + mode).
+    t.assert(/\.tr-stats\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\);gap:6px\}/.test(html),
+      'the strip is a fixed 3-column grid (2 rows, no wrap growth)');
+    // NOTE: match the MARKUP class attribute — the inlined stylesheet carries
+    // `.tr-stats` / `.tr-stat--mode` selectors too, so a bare class name would
+    // match CSS text that precedes the body.
+    const statsIdx = html.indexOf('class="tr-stats"');
+    const modeIdx = html.indexOf('class="tr-stat tr-stat--mode"');
+    const wpRowIdx = html.indexOf('class="tr-wp-row"');
+    t.assert(statsIdx !== -1 && wpRowIdx !== -1 && modeIdx > statsIdx && modeIdx < wpRowIdx,
+      'the mode cell sits between the strip opening and the waypoint row (one block, not a second row)');
+    t.assert(html.indexOf('>Mode</div>') !== -1 || html.indexOf('Mode</div>') !== -1,
+      'the mode cell is labelled (widget.tripRoute.mode)');
+    // Unknown mode → cell omitted entirely (never a dead cell).
     const slot2 = createMockElement('div');
     sandbox.mountTripRouteWidget(slot2, { routeData: Object.assign({}, ROUTE_DATA, { transportMode: 'hoverboard' }) });
-    t.assert(slot2.innerHTML.indexOf('class="tr-mode"') === -1,
-      'unrecognized transport mode renders no chip (CSS rule still present, element omitted)');
+    t.assert(slot2.innerHTML.indexOf('class="tr-stat tr-stat--mode"') === -1,
+      'unrecognized transport mode renders no cell (element omitted)');
   });
 
   await tester.group('11. Start-only mode — a bare start point is not an empty state', (t) => {

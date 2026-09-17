@@ -819,7 +819,7 @@ import {
    *  to narrow, and a live input over an empty area would be a dead control.
    *  Mirrors how the type chips hide themselves while `!_poisVisible`. */
   function _syncPoiSearchVisibility() {
-    var wrap = _slotEl ? _slotEl.querySelector('#mp-poi-search-wrap') : null;
+    var wrap = _slotEl ? _slotEl.querySelector('.mp-poi-search') : null;
     if (wrap) wrap.hidden = !_poisVisible;
   }
 
@@ -1100,8 +1100,14 @@ import {
   // overflow the viewport bottom.
   function _wpRepositionPopover(popover) {
     var ownerBtn = popover._mpOwnerBtn;
-    if (!ownerBtn) return;
-    var btnRect = ownerBtn.getBoundingClientRect();
+    // The anchor is usually the button that opened the popover, but a MAP CLICK
+    // has no button: the type chooser for a right-click "Add as POI" anchors on
+    // the click POINT (`_mpAnchorRect`), so it opens where the user is looking
+    // instead of at a sidebar control that may be scrolled or collapsed away.
+    var btnRect = popover._mpAnchorRect
+      || (ownerBtn && typeof ownerBtn.getBoundingClientRect === 'function'
+        ? ownerBtn.getBoundingClientRect() : null);
+    if (!btnRect) return;
     var popoverH = popover.offsetHeight || 180;
     var popoverW = popover.offsetWidth || 170;
     var gap = 4;
@@ -1487,6 +1493,14 @@ import {
     h += '<div class="mp-header">'
       + '<div class="mp-header-title">'
       + '<span aria-hidden="true">🌍</span> <span data-i18n="panel.map.title">MAP</span>'
+      // A viewer announces itself with an ELEMENT, not a CSS ::after: this is
+      // copy, so it exists in both locales (a pseudo-element could only ever
+      // say "VIEW ONLY"). It matters more now that every condensed card
+      // expands into a read-only canvas — this marker is the only thing that
+      // tells the user the map they just opened cannot draft or edit.
+      + (_readOnlyMode
+        ? ' <span class="mp-viewonly" data-i18n="panel.map.viewOnly">· VIEW ONLY</span>'
+        : '')
       + '<span class="mp-header-sub"><span class="mp-header-sub-label" data-i18n="panel.map.homeBase">Home base</span> ' + _escM(_friendlyName(_geocodedName || home.name)) + '</span>'
       + '</div>'
       + '<div class="mp-header-toolbar">'
@@ -1600,16 +1614,18 @@ import {
 
       // Sidebar
       + '<div class="mp-sidebar" id="mp-sidebar">'
-      // Collapse control (user request). It lives INSIDE the sidebar so it
-      // stays visible in the rail it creates, and it is panel chrome with an
-      // accessible name rather than a decorative grip. The chevron always ships
-      // as `›` (collapse = shrink to the right); the collapsed state rotates it
-      // via CSS, exactly like the details disclosure.
-      + '<div class="mp-sidebar-head">'
-      + '<button type="button" class="panel-icon-btn-sm mp-sidebar-toggle" id="mp-sidebar-toggle" aria-expanded="' + (_sidebarCollapsed ? 'false' : 'true') + '" aria-controls="mp-sidebar-content" aria-label="'
+      // Collapse grip (user request): a slim VERTICAL bar on the sidebar's inner
+      // edge, in the same control family as the Saved Routes rail grip
+      // (.sr-sidebar-toggle) so a collapsing column looks the same wherever the
+      // user meets one. It is taller than any header row, so the affordance
+      // reads from anywhere in the column instead of hiding in one small
+      // chevron, and it fills the 44px rail it creates (a collapsed column whose
+      // only control is a 28px dot was the complaint). The `›` / `‹` glyph is
+      // drawn in CSS ::before, so the button carries no text: its accessible
+      // name is the aria-label below, which the panel swaps with the state.
+      + '<button type="button" class="mp-sidebar-grip" id="mp-sidebar-toggle" aria-expanded="' + (_sidebarCollapsed ? 'false' : 'true') + '" aria-controls="mp-sidebar-content" aria-label="'
       + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '" title="'
-      + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '">›</button>'
-      + '</div>'
+      + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '"></button>'
       + '<div class="mp-sidebar-content" id="mp-sidebar-content">'
 
       // ── Normal view (search + the two list tabs) ──
@@ -1712,7 +1728,7 @@ import {
       // list, so a search there would be a control over nothing (the same reason
       // the type chips stay hidden in that mode).
       + (_readOnlyMode ? '' :
-        '<div class="mp-poi-search" id="mp-poi-search-wrap">'
+        '<div class="mp-poi-search">'
       + '<span class="mp-poi-search-ico" aria-hidden="true">' + ICO_SEARCH + '</span>'
       + '<input type="search" id="mp-poi-search" class="mp-poi-search-input" autocomplete="off" autocorrect="off" spellcheck="false"'
       + ' aria-label="' + _escM(_t('panel.map.poiSearchAria', 'Search points of interest by name')) + '"'
@@ -1755,23 +1771,6 @@ import {
       + '<span class="mp-add-hint" id="mp-add-poi-hint" hidden></span>'
       + '</div>'
       + '</div>'
-
-      // "See route details" — the calculated route's ONLY sidebar entry point
-      // (user request): the turn-by-turn list lives on its own full-height page
-      // below, so the column is not spent on a collapsed block. Hidden until a
-      // route with steps actually exists (_renderRouteDetails owns the flag).
-      + '<button type="button" class="mp-details-link" id="mp-route-details-link" hidden>'
-      + '<span class="mp-details-link-ico" aria-hidden="true">📋</span>'
-      + '<span class="mp-details-link-body">'
-      + '<span class="mp-details-link-label" data-i18n="panel.map.routeDetails">Route Details</span>'
-      // What is behind the link (user request: est. time, distance, steps) — a
-      // second line filled by _renderRouteDetailsMeta from the same ORS summary
-      // the stats row reads, so the entry point advertises the route the page
-      // below actually lists.
-      + '<span class="mp-details-link-meta" id="mp-route-details-meta"></span>'
-      + '</span>'
-      + '<span class="mp-details-link-arrow" aria-hidden="true">→</span>'
-      + '</button>'
 
       + '</div>' // .mp-sidebar-normal
 
@@ -1830,6 +1829,27 @@ import {
 
       // Sidebar footer — conditional actions
       + '<div class="mp-sidebar-footer" id="mp-sidebar-footer">'
+      // "See route details" — the calculated route's ONLY sidebar entry point
+      // (user request): the turn-by-turn list lives on its own full-height page
+      // below, so the column is not spent on a collapsed block. Hidden until a
+      // route with steps actually exists (_renderRouteDetails owns the flag).
+      // It sits at the BOTTOM of the column (user request) — the last thing
+      // under the scrollable lists, in the footer that the pinned actions
+      // already own — so it is always in the same place however long the stop /
+      // POI lists grow, instead of scrolling away with them. The footer hides
+      // itself on the route page, which takes this link off screen with it.
+      + '<button type="button" class="mp-details-link" id="mp-route-details-link" hidden>'
+      + '<span class="mp-details-link-ico" aria-hidden="true">📋</span>'
+      + '<span class="mp-details-link-body">'
+      + '<span class="mp-details-link-label" data-i18n="panel.map.routeDetails">Route Details</span>'
+      // What is behind the link (user request: est. time, distance, steps) — a
+      // second line filled by _renderRouteDetailsMeta from the same ORS summary
+      // the stats row reads, so the entry point advertises the route the page
+      // below actually lists.
+      + '<span class="mp-details-link-meta" id="mp-route-details-meta"></span>'
+      + '</span>'
+      + '<span class="mp-details-link-arrow" aria-hidden="true">→</span>'
+      + '</button>'
       // Footer CTAs ride the canonical .ul-cta system (AGENTS §5.1; the note in
       // _buttons.css lists .mp-calc-route-btn as one of the classes it replaced).
       // The mp-* classes are now only hooks + layout: they must not re-declare
@@ -2216,11 +2236,17 @@ import {
    *  add-flow's differences (surface label, aftermath). */
   function _openPoiTypePicker(anchorEl, target, opts) {
     opts = opts || {};
-    if (!anchorEl || !target || _readOnlyMode) return false;
+    // A point anchor (a map click) is as good as a button: `anchorRect` says
+    // where the chooser goes when there is no control to hang it on.
+    if ((!anchorEl && !opts.anchorRect) || !target || _readOnlyMode) return false;
     var current = typeof target.get === 'function' ? target.get() : null;
     if (!current) return false;
-    // A second tap on the SAME icon closes it (the icon is a toggle).
-    var wasThisAnchor = _poiTypeAnchor === anchorEl;
+    // A second tap on the SAME icon closes it (the icon is a toggle). Requires a
+    // REAL anchor: a point anchor (the map menu) has no element, and a closed
+    // picker leaves `_poiTypeAnchor` null — so a null-vs-null comparison would
+    // read the first map-menu open as "the same anchor again" and close it on
+    // the spot (caught by the no-sidebar-button test).
+    var wasThisAnchor = !!anchorEl && _poiTypeAnchor === anchorEl;
     _closePoiTypePopover(false);
     if (wasThisAnchor) return false;
     var pop = document.createElement('div');
@@ -2231,10 +2257,11 @@ import {
     // The shared repositioner anchors on this; the popover itself is moved to
     // <body> so the sidebar's scroll/clipping cannot cut the picker off.
     pop._mpOwnerBtn = anchorEl;
+    if (opts.anchorRect) pop._mpAnchorRect = opts.anchorRect;
     document.body.appendChild(pop);
     _poiTypePopover = pop;
     _poiTypeAnchor = anchorEl;
-    if (anchorEl.setAttribute) anchorEl.setAttribute('aria-expanded', 'true');
+    if (anchorEl && anchorEl.setAttribute) anchorEl.setAttribute('aria-expanded', 'true');
     _wpRepositionPopover(pop);
     // Capture phase, so a click that another handler swallows still dismisses.
     if (typeof document.addEventListener === 'function') {
@@ -2285,8 +2312,8 @@ import {
    *  untyped and needing a second trip through its own menu. The picker is the
    *  commit step, so dismissing it (outside click, Escape, a second press)
    *  creates nothing and leaves the draft armed for another try. */
-  function _openNewPoiTypePicker(anchorEl) {
-    if (!anchorEl || _readOnlyMode) return false;
+  function _openNewPoiTypePicker(anchorEl, anchorRect) {
+    if ((!anchorEl && !anchorRect) || _readOnlyMode) return false;
     if (!(_pendingWaypoint && typeof _pendingWaypoint.lat === 'number')) return false;
     var target = {
       // Nothing is assigned yet: the grid opens on None and the choice is what
@@ -2296,6 +2323,7 @@ import {
     };
     return _openPoiTypePicker(anchorEl, target, {
       label: _t('panel.map.choosePoiType', 'POI type'),
+      anchorRect: anchorRect || null,
       afterApply: function () {
         _clearPendingWaypoint();
         _renderWaypointList();
@@ -2664,16 +2692,32 @@ import {
 
   function _renderWaypointList() {
     if (_readOnlyMode) return;
-    // Clean up any orphaned popovers lingering in document.body from previous renders
-    // (the POI type picker is one of these: it lives in <body> to escape the
-    // sidebar's clipping, so a render must take it down with the rows it acted on).
-    _closePoiTypePopover(false);
-    var orphans = document.querySelectorAll('.mp-wp-ctx-popover');
-    for (var o = 0; o < orphans.length; o++) {
-      if (orphans[o].parentNode === document.body) orphans[o].remove();
-    }
     var routeStopsEl = _slotEl ? _slotEl.querySelector('#mp-route-stops') : null;
     var poiListEl = _slotEl ? _slotEl.querySelector('#mp-poi-list') : null;
+    // Clean up any orphaned popovers lingering in document.body from previous
+    // renders (the POI type picker is one of these: it lives in <body> to escape
+    // the sidebar's clipping). A chooser goes down when THIS render destroys what
+    // it hangs on — a ROW's own icon — and stays when it hangs on something this
+    // render does not touch: the map click that opened the add flow, or the
+    // footer's Add-POI button. Closing those unconditionally made the chooser
+    // vanish out from under the user the moment an unrelated repaint landed (a
+    // keystroke in the POI search box, a store refresh), so the type the user
+    // was asked to choose was never actually choosable.
+    if (_poiTypePopover) {
+      var pickerAnchor = _poiTypeAnchor;
+      var anchorInLists = !!(pickerAnchor
+        && ((routeStopsEl && routeStopsEl.contains && routeStopsEl.contains(pickerAnchor))
+          || (poiListEl && poiListEl.contains && poiListEl.contains(pickerAnchor))));
+      var orphaned = !pickerAnchor && !_poiTypePopover._mpAnchorRect;
+      if (anchorInLists || orphaned) _closePoiTypePopover(false);
+    }
+    var orphans = document.querySelectorAll('.mp-wp-ctx-popover');
+    for (var o = 0; o < orphans.length; o++) {
+      // The picker is one of these nodes: the sweep takes the ones whose owner is
+      // gone, and must not delete a chooser that just outlived this render.
+      if (orphans[o] === _poiTypePopover) continue;
+      if (orphans[o].parentNode === document.body) orphans[o].remove();
+    }
     if (!routeStopsEl && !poiListEl) return;
     var wps = _panelState.waypoints;
     // Split into routing waypoints and POIs
@@ -3278,6 +3322,8 @@ import {
     // bare-map right-click handler re-shows it.
     var addBtn = popover.querySelector('[data-ctx-action="add-waypoint"]');
     if (addBtn) addBtn.style.display = 'none';
+    var addPoiBtn = popover.querySelector('[data-ctx-action="add-poi"]');
+    if (addPoiBtn) addPoiBtn.style.display = 'none';
     // Show the "Edit type" item (first in the menu, above Copy Coordinates).
     // Hidden by the bare-map right-click handler; user request.
     var editTypeBtn = popover.querySelector('[data-ctx-action="edit-waypoint-type"]');
@@ -3329,6 +3375,8 @@ import {
     // which menu is open.
     var addBtn = popover.querySelector('[data-ctx-action="add-waypoint"]');
     if (addBtn) addBtn.style.display = 'none';
+    var addPoiBtn = popover.querySelector('[data-ctx-action="add-poi"]');
+    if (addPoiBtn) addPoiBtn.style.display = 'none';
     var editTypeBtn = popover.querySelector('[data-ctx-action="edit-waypoint-type"]');
     if (editTypeBtn) editTypeBtn.style.display = '';
     var delBtn = popover.querySelector('[data-ctx-action="delete-waypoint"]');
@@ -3820,6 +3868,47 @@ import {
 
   var _sheetObserver = null;
   var _sheetRefitTimer = null;  // late fallback for the sheet transition refit
+  // ── Leaving the condensed card is a VIEWER transition (user request) ──
+  /** The condensed card is a PREVIEW of a location / route, never an editing
+   *  surface — so EVERY way it expands opens the map READ-ONLY. The flag is set
+   *  BEFORE the full render, because every reader of it (the `.mp-readonly-mode`
+   *  root class, the sidebar gate, `map-readonly` on the map host) is read at
+   *  render time. The three affordances all route here: the card's own "Open Full
+   *  Map Canvas" CTA and a press on the thumbnail go through
+   *  _expandCondensedCard(); the sheet's own ⛶ fullscreen button is caught by
+   *  _observeSheetFullscreen's class transition (the class IS the trigger, so one
+   *  rule covers it without a second listener).
+   *
+   *  The editable canvas is still one press away and never needs this path: the
+   *  rail's Map tool and Saved Routes → New/Edit route mount the panel with
+   *  view='full' (and no readOnly) directly, and every later mount re-reads
+   *  `readOnly` from its props — so this flag is per-EXPANSION, not sticky. */
+  function _viewerOnExpand() {
+    if (_panelState.view === 'full') return;   // nothing to expand
+    _readOnlyMode = true;
+  }
+
+  /** Expand the condensed card into the full canvas.
+   *  With a rail sheet available it flips the wrapper's fullscreen class and
+   *  lets _observeSheetFullscreen do the view switch + the post-animation refit
+   *  exactly once (the same mechanism the sheet's own expand button uses). A
+   *  bare slot with no sheet has no observer to do that, so it switches in
+   *  place — which is also the case where the old handler silently did nothing
+   *  (a CTA that could not work at all). */
+  function _expandCondensedCard() {
+    if (!_slotEl || _panelState.view === 'full') return;
+    _viewerOnExpand();
+    var wrapper = _slotEl.closest ? _slotEl.closest('.rail-sheet-wrapper') : null;
+    if (wrapper && wrapper.classList) {
+      if (!wrapper.classList.contains('fullscreen')) {
+        wrapper.classList.add('fullscreen');
+        return;
+      }
+    }
+    _panelState.view = 'full';
+    _rerender();
+  }
+
   function _observeSheetFullscreen() {
     // Disconnect previous observer if any
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} }
@@ -3858,7 +3947,11 @@ import {
         if (mutations[m].attributeName === 'class') {
           var isNowFullscreen = wrapper.classList.contains('fullscreen');
           if (isNowFullscreen && _panelState.view !== 'full') {
-            // Sheet expanded → switch to full embedded view
+            // Sheet expanded → switch to full embedded view. Expanding a
+            // CONDENSED card is a viewer transition (see _viewerOnExpand):
+            // this is the path the sheet's own ⛶ button takes, and it must
+            // agree with the card's CTA and the thumbnail press.
+            _viewerOnExpand();
             _mapInitialized = false;
             if (window.MapService && typeof window.MapService.close === 'function') {
               try { window.MapService.close(); } catch (_) {}
@@ -3896,7 +3989,10 @@ import {
       window.mapLeaflet.rescueMapModal(_slotEl);
     }
     var isFull = _panelState.view === 'full';
-    _slotEl.innerHTML = isFull ? _buildFullHtml(home) : ('<div class="sheet-condensed"><div class="mp-condensed">' + _buildCondensedHtml(home) + '</div></div>');
+    // _buildCondensedHtml OWNS the `.mp-condensed` root (getContent() returns it
+    // verbatim), so the sheet wrapper must not add a second one: nested copies
+    // applied the card's padding + gap twice, inset and spacing doubled.
+    _slotEl.innerHTML = isFull ? _buildFullHtml(home) : ('<div class="sheet-condensed">' + _buildCondensedHtml(home) + '</div>');
     _applyI18n(_slotEl);
     // User request: when the full map renders inside an inspector rail sheet
     // that has a .rail-sheet-head, move the map's toolbar header INTO that
@@ -4330,12 +4426,52 @@ import {
     if (!isFull) {
       // ── Condensed view events ──
 
-      // Open Full Map → toggle the sheet's fullscreen class (same as clicking the ⛶ Full screen button).
-      // The MutationObserver picks up the class change and switches to the full embedded view.
+      // Open Full Map → expand the card as a VIEWER (the sheet's fullscreen
+      // class is flipped by _expandCondensedCard, and the MutationObserver
+      // picks up the class change to switch views).
       _onAll(slotEl, '#mp-open-full-btn', function () {
-        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-        if (wrapper) { wrapper.classList.toggle('fullscreen'); }
+        _expandCondensedCard();
       });
+
+      // A press INSIDE the thumbnail expands too (user request: "clicking on
+      // the map or on the open full map"). The compact host is deliberately
+      // `pointer-events: none` in editable mode — an inert 180px thumbnail
+      // whose card already lights up on hover — so the press lands on the
+      // condensed card: this handler only expands when it landed inside the
+      // preview's box, which leaves the hero and the rest of the card inert.
+      // The CTA stays the KEYBOARD path (a press on inert pixels is not a
+      // focus target), and the listener rides a node this render created, so it
+      // cannot accumulate across re-renders.
+      //
+      // A READ-ONLY card is the one case where the thumbnail itself is live
+      // (.mp-readonly-mode #map-inline-container.map-readonly gets
+      // `pointer-events: auto`), so a PAN over it also ends in a click — and a
+      // press that travelled is a map drag, not an expansion. The pointer
+      // travel between press and release is what tells them apart.
+      var condCard = slotEl.querySelector('.mp-condensed');
+      var condPreview = slotEl.querySelector('#map-inline-container');
+      if (condCard && condPreview && condCard.addEventListener) {
+        var _pressX = null;
+        var _pressY = null;
+        condCard.addEventListener('pointerdown', function (ev) {
+          if (!ev) return;
+          _pressX = ev.clientX;
+          _pressY = ev.clientY;
+        });
+        condCard.addEventListener('click', function (ev) {
+          if (!ev || ev.defaultPrevented) return;
+          var moved = _pressX != null && _pressY != null
+            && (Math.abs(ev.clientX - _pressX) > 6 || Math.abs(ev.clientY - _pressY) > 6);
+          _pressX = null;
+          _pressY = null;
+          if (moved) return;   // a drag over a live preview pans it
+          var r = condPreview.getBoundingClientRect ? condPreview.getBoundingClientRect() : null;
+          if (!r || !r.width || !r.height) return;
+          if (ev.clientX < r.left || ev.clientX > r.right
+              || ev.clientY < r.top || ev.clientY > r.bottom) return;
+          _expandCondensedCard();
+        });
+      }
 
       return;
     }
@@ -4635,26 +4771,54 @@ import {
     // for the whole app. This panel only supplies its own target, the
     // saved-route cache hint, and the More-popover item lifecycle; the warm,
     // the real SW-cache read and the toggle/deletes all live in that module.
+    // What the offline item covers. When this panel is editing a SAVED route
+    // whose stops are unchanged, the area is the RECORD's — the same object,
+    // geometry and window the Saved Routes badge/detail CTA read — so the two
+    // surfaces answer "is this route's map stored?" with one tile set instead
+    // of two (user report: Map view said "Cached (partial)" for a route the
+    // Saved Routes list called fully cached, because the panel measured a live
+    // geometry the record has no copy of). An unsaved edit — a moved/added stop
+    // — changes the stop signature, and the panel goes back to reading its own
+    // live draft, because then the area on screen genuinely IS a different one.
     function _cacheTargetForMap() {
       var wps = _panelState.waypoints;
       if (!Array.isArray(wps) || wps.length < 2) return null;   // nothing to cache
-      return {
-        waypoints: wps,
-        feature: _routeFeature || null,
-        tileId: _panelState.activeTileId || 'osm'
-      };
+      var liveFeature = _routeFeature || null;
+      var rec = _savedRouteRecord();
+      if (rec) {
+        var sig = _stopSignature(wps);
+        if (sig && sig === _stopSignature(rec.waypoints)) {
+          return {
+            waypoints: wps,
+            // The record's saved geometry wins when it has one (that is the
+            // area its offline copy was measured against); falling back to the
+            // live polyline keeps a route whose record predates geometry from
+            // caching the stops' bbox only.
+            feature: (rec.routeFeature && rec.routeFeature.geometry) ? rec.routeFeature : liveFeature,
+            tileId: _panelState.activeTileId || 'osm'
+          };
+        }
+      }
+      return { waypoints: wps, feature: liveFeature, tileId: _panelState.activeTileId || 'osm' };
     }
     // Persist the tile/zoom we just warmed onto the SAVED route record (F10),
     // so Saved Routes checks the same basemap instead of the 'osm' default —
     // otherwise a non-OSM download from the Map panel reads "missing" there.
-    function _persistMapCacheHint() {
+    // The hint records the window the warm ACTUALLY used (outcome.opts), not
+    // the panel's live guesses: detection is only correct if it replays what
+    // was warmed, and the two differ whenever a download runs against a
+    // record's own window.
+    function _persistMapCacheHint(usedOpts) {
       if (!_editRouteId) return;  // only a saved route can carry the hint
       var SRP = (typeof window !== 'undefined' && window.SavedRoutesPanel) || null;
       if (!SRP || typeof SRP.updateRouteCacheInfo !== 'function') return;
+      var o = usedOpts || {};
       try {
         SRP.updateRouteCacheInfo(_editRouteId, {
-          tileId: _panelState.activeTileId || 'osm',
-          zoomMin: 12, zoomMax: 16, at: Date.now()
+          tileId: o.tileId || _panelState.activeTileId || 'osm',
+          zoomMin: o.minZoom != null ? o.minZoom : 12,
+          zoomMax: o.maxZoom != null ? o.maxZoom : 16,
+          at: Date.now()
         });
       } catch (_) { /* hint only — never block the toast */ }
     }
@@ -4687,7 +4851,7 @@ import {
         // download that REALLY stored tiles, so a failed warm never leaves a
         // Saved Routes record claiming an offline copy it does not have.
         onSettled: function (target, outcome) {
-          if (outcome && outcome.kind === 'download' && outcome.ok) _persistMapCacheHint();
+          if (outcome && outcome.kind === 'download' && outcome.ok) _persistMapCacheHint(outcome.opts);
         },
         t: _t,
         toast: _toast
@@ -5322,21 +5486,71 @@ import {
     }
 
     // Save & plan trip — secondary action in edit mode: persists the edited
-    // route, then opens the trip-designer flow with it (user request).
+    // route, then opens the trip designer WITH that route applied (user
+    // request).
     var planBtn = slotEl.querySelector('#mp-save-plan-btn');
     if (planBtn) {
       planBtn.addEventListener('click', function () {
         var _savedId = _persistRoute();
         if (_savedId === null) return;
         _toast(_t('panel.map.savedPlan', 'Route saved — planning your trip…'), 'success');
-        // Open the trip designer directly (mode flip) — the route is
-        // persisted; the designer's route picker can load it by id.
-        if (typeof window !== 'undefined' && typeof window.globalStartFreshTrip === 'function') {
-          window.globalStartFreshTrip();
-        } else if (typeof window !== 'undefined' && typeof window.globalConfirmStartFreshTrip === 'function') {
-          window.globalConfirmStartFreshTrip();
-        }
+        _planTripWithRoute(_savedId);
       });
+    }
+  }
+
+  // The record handed to the designer by id — the route that was just saved.
+  function _routeById(id) {
+    if (id == null || typeof window === 'undefined' || !window.SavedRoutesPanel
+      || typeof window.SavedRoutesPanel.getRoutes !== 'function') return null;
+    try {
+      var routes = window.SavedRoutesPanel.getRoutes() || [];
+      for (var i = 0; i < routes.length; i++) {
+        if (String(routes[i].id) === String(id)) return routes[i] || null;
+      }
+    } catch (_) { /* store unavailable — the designer opens without it */ }
+    return null;
+  }
+
+  // Open the trip designer with a saved route APPLIED (user report: pressing
+  // "Update & plan trip" flipped the shell to the designer and the route was
+  // not loaded there — the old handler called globalStartFreshTrip(), which
+  // only mounts the designer and never hands it anything). This mirrors the
+  // SavedRoutes "Plan Trip" sequence exactly, the one path already proven to
+  // open the trip WITH the route:
+  //   1. close the inspector overlay (this panel is stacked; flipping the mode
+  //      underneath it leaves the user staring at the same full panel),
+  //   2. flip the shell into 'designing',
+  //   3. mount the designer DEFERRED with `{ route }` as an explicit mount
+  //      prop, because the shell needs the mode flip to land before the canvas
+  //      can be mounted.
+  // The shared create-trip gate runs first, so an active trip is never
+  // silently discarded.
+  function _planTripWithRoute(savedId) {
+    var planRoute = _routeById(savedId);
+    var go = function () {
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+          window.globalRightInspector.close();
+        }
+      } catch (_) { /* best-effort */ }
+      if (typeof window !== 'undefined' && window.globalShellMode
+        && typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('designing'); } catch (_) {}
+      }
+      setTimeout(function () {
+        var canvas = document.getElementById('shell-canvas');
+        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+          try {
+            window.globalMountTripDesignerView(canvas, planRoute ? { route: planRoute } : {});
+          } catch (_) {}
+        }
+      }, 50);
+    };
+    if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
+      window.globalConfirmTripCreation(go);
+    } else {
+      go();
     }
   }
 
@@ -6504,24 +6718,40 @@ import {
     _evaluateElevationVisibility();
   }
 
-  // Look up the stored saved route being edited (by _editRouteId) so the map
-  // can surface its real stats instead of a straight-line estimate. Reads the
-  // SAME store the SavedRoutes preview populates, so both views agree. Returns
-  // null when not editing a known route (fresh draw).
-  function _savedRouteStats() {
+  // The stored saved route this panel is editing (by _editRouteId), or null.
+  // Reads the SAME store the SavedRoutes list reads, so both views agree, and
+  // it is the ONE lookup every "does this panel know the record?" question
+  // goes through (stats fallback, offline-map area, plan-trip handoff).
+  function _savedRouteRecord() {
     if (!_editRouteId) return null;
     if (typeof window === 'undefined' || !window.SavedRoutesPanel
       || typeof window.SavedRoutesPanel.getRoutes !== 'function') return null;
     try {
       var routes = window.SavedRoutesPanel.getRoutes() || [];
       for (var r = 0; r < routes.length; r++) {
-        if (String(routes[r].id) === String(_editRouteId)) {
-          var rt = routes[r];
-          if (rt && rt.distance != null) return rt;  // has stored stats
-        }
+        if (String(routes[r].id) === String(_editRouteId)) return routes[r] || null;
       }
-    } catch (_) { /* store unavailable — fall through to estimate */ }
+    } catch (_) { /* store unavailable — the caller falls back */ }
     return null;
+  }
+
+  // Look up the stored saved route being edited so the map can surface its real
+  // stats instead of a straight-line estimate. Returns null when not editing a
+  // known route (fresh draw) or when the record carries no stored stats.
+  function _savedRouteStats() {
+    var rt = _savedRouteRecord();
+    return (rt && rt.distance != null) ? rt : null;
+  }
+
+  // Cheap identity of a waypoint set — the same shape OfflineMapAction uses for
+  // its change detection, so "the stops did not change" means the same thing on
+  // both sides of the offline-map question. '' when there is nothing to compare.
+  function _stopSignature(list) {
+    if (!Array.isArray(list) || list.length < 2) return '';
+    var a = list[0], b = list[list.length - 1];
+    if (!a || !b || typeof a.lat !== 'number' || typeof b.lat !== 'number') return '';
+    return list.length + ':' + a.lat.toFixed(3) + ',' + a.lon.toFixed(3)
+      + ':' + b.lat.toFixed(3) + ',' + b.lon.toFixed(3);
   }
 
   // ── Elevation strip visibility (user request): ALWAYS visible (collapsed)
@@ -6740,6 +6970,24 @@ import {
       }
       _scheduleAutoRoute();
       _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
+    },
+    /** Public hook for MapView's right-click "Add as POI". Arms the pending
+     *  waypoint at the given coordinates and opens the POI type picker directly,
+     *  skipping the intermediate left-click step. The picker is the commit step:
+     *  choosing a type creates the POI via _createDraftPoi, dismissing it leaves
+     *  the draft armed for another try. */
+    addPoiFromMap: function (lat, lon, opts) {
+      if (typeof lat !== 'number' || typeof lon !== 'number') return;
+      if (_readOnlyMode || _panelState.view === 'condensed') return;
+      _pendingWaypoint = { lat: lat, lon: lon };
+      _placePendingMarker(lat, lon);
+      _updateAddWpBtn();
+      // Anchor the chooser on the CLICK POINT when MapView hands one over: the
+      // menu item is pressed on the map, so the type grid must open there. The
+      // sidebar button stays the fallback (and the keyboard path's anchor) — it
+      // is not required for the picker to open at all.
+      var anchor = _slotEl && _slotEl.querySelector ? _slotEl.querySelector('#mp-add-poi-btn') : null;
+      _openNewPoiTypePicker(anchor, (opts && opts.anchorRect) || null);
     },
     /**
      * Move a routing stop to another position in the routing sequence (array

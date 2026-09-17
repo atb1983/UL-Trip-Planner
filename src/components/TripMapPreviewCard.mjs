@@ -49,12 +49,17 @@
  *
  * Route action bar (below the map, part of TEMPLATE): the route's summary
  * (distance · duration · stops — "Straight line" + the shared haversine for a
- * manual trip's own chain), then calculate / download-or-Cached / save. The
- * download action is a TOGGLE over the REAL SW tile cache, delegated to the
- * shared window.OfflineMapAction controller (src/components/OfflineMapAction.mjs,
- * included before this card; same 12–16 zoom range + active basemap the Map
- * panel and Saved Routes use). calculate / save call the host's handlers;
- * download needs no host support. Nothing is persisted by the card.
+ * manual trip's own chain), then calculate / save. Both call the host's
+ * handlers. Nothing is persisted by the card.
+ *
+ * The bar used to carry a third action — ⬇️ Download map / 💾 Cached — over the
+ * REAL SW tile cache. It was RETIRED (user request): the Trip Designer's
+ * Offline & freshness card is now the ONE place that reports and manages the
+ * trip's map area (same #td-cache-readiness flow, same shared
+ * window.OfflineMapAction controller), so the same button here said the same
+ * thing twice and could disagree with it (this card priced the ROUTE's bbox,
+ * the Offline card prices the TRIP's). Do not re-add a second download
+ * surface to this card.
  *
  * Styling note: the card's CSS (.td-canvas-map-card, .td-insp-map,
  * .td-map-empty, .td-canvas-leaflet-host, .td-canvas-route-details …) lives
@@ -213,46 +218,49 @@
     return parts.join(' · ');
   }
 
-  /** The cacheable target for this card: the points the preview draws, plus
-   *  the route's REAL geometry when there is one (a polyline bows outside the
-   *  bbox of its stops, so warming from waypoints alone misses tiles). */
-  function cardCacheTarget(mapCard) {
-    var pts = (mapCard && mapCard._tdCachePts) || [];
-    if (!Array.isArray(pts) || pts.length < 2) return null;
-    var route = (mapCard && mapCard._tdCacheRoute) || null;
-    return {
-      waypoints: pts,
-      routeFeature: (route && route.routeFeature) || null,
-      feature: (route && route.feature) || null
-    };
-  }
-
-  /** The card's offline-map action — the SHARED OfflineMapAction controller
-   *  over the mapLeaflet tile-cache seam (window.OfflineMapAction, included
-   *  before this card). Created once per card; a host without the module (a
-   *  view sandbox inlining only the card) or without the seam gets a HIDDEN
-   *  action rather than a dead one. */
-  function offlineActionFor(mapCard) {
-    if (mapCard._tdOfflineAction) return mapCard._tdOfflineAction;
-    var button = mapCard.querySelector('[data-bind="canvas-map-cache"]');
-    if (!button) return null;
-    var OMA = (typeof window !== 'undefined' && window.OfflineMapAction) || null;
-    if (!OMA || typeof OMA.create !== 'function') { button.hidden = true; return null; }
-    mapCard._tdOfflineAction = OMA.create({
-      button: button,
-      label: mapCard.querySelector('[data-bind="canvas-map-cache-label"]'),
-      hint: mapCard.querySelector('[data-bind="canvas-map-cache-hint"]'),
-      getTarget: function () { return cardCacheTarget(mapCard); },
-      t: resolveText,
-      toast: function (msg, level) {
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            window.globalShowToast(msg, level || 'info');
-          }
-        } catch (_) { /* toast is best-effort */ }
+  /**
+   * The points the private preview map should DRAW: the route's real LINE
+   * when it has one, else its stops.
+   *
+   * A saved route carries a calculated line in `routeFeature.geometry` (the
+   * ORS polyline) — and, for a route the designer calculated by hand, in its
+   * literal GPX. Drawing the preview from `waypoints` alone therefore turned
+   * every calculated route back into a straight line between its stops, which
+   * is what the user reported ("it shows a straight line"). Read the same
+   * geometry the stats/export surfaces read (RouteUiHelpers.
+   * hasRouteLineGeometry's shape), in the same order, so the preview can never
+   * draw a shape the route's own distance doesn't describe.
+   *
+   * `maxPoints` decimates uniformly for the SVG fallback only: a router
+   * polyline can carry thousands of vertices and the thumbnail is 100×100
+   * units — the shape survives, the DOM attribute does not grow a megabyte.
+   * Leaflet gets every point (a vector polyline handles it).
+   */
+  function routeLinePoints(route, pts, maxPoints) {
+    var line = null;
+    var coords = route && route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates;
+    if (!Array.isArray(coords) && route && route.feature && route.feature.geometry) {
+      coords = route.feature.geometry.coordinates;
+    }
+    if (Array.isArray(coords) && coords.length >= 2) {
+      line = [];
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (!Array.isArray(c) || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+        if (!isFinite(c[0]) || !isFinite(c[1])) continue;
+        line.push({ lat: c[1], lon: c[0] });
       }
-    });
-    return mapCard._tdOfflineAction;
+      if (line.length < 2) line = null;
+    }
+    if (!line) return Array.isArray(pts) ? pts : [];
+    var cap = (typeof maxPoints === 'number' && maxPoints > 1) ? maxPoints : 0;
+    if (!cap || line.length <= cap) return line;
+    var thinned = [];
+    for (var k = 0; k < cap; k++) {
+      thinned.push(line[Math.round((k * (line.length - 1)) / (cap - 1))]);
+    }
+    return thinned;
   }
 
   // The card's real-map host markup — the CANONICAL preview host with a
@@ -362,24 +370,18 @@
        Calculate: routes the trip's own chain through the shared MapRouter
        seam (the same one MapView/MapPanel use) and applies the result inline
        (no library write). Save: the explicit opt-in to the Saved Routes
-       library. Map: downloads this route's map area for offline use, and
-       flips to a 💾 indicator when the REAL SW tile cache already covers it
-       (clicking the indicator deletes it — same toggle contract as the Map
-       panel and Saved Routes). All three toggle in refresh(); the host
-       supplies the handlers via the 4th refresh arg, and the map button
-       works without them through the shared mapLeaflet cache seam. -->
+       library. Both toggle in refresh() and both need the host's handlers
+       (4th refresh arg) — a button that cannot do anything stays hidden.
+
+       There is deliberately NO download/Cached button here any more (user
+       request): the Trip Designer's Offline & freshness card owns the trip's
+       offline map area, and two surfaces pricing the same cache disagreed
+       (this one measured the route's bbox, that one the trip's). -->
   <div class="td-canvas-map-actions" id="td-canvas-map-actions">
     <span class="td-cma-stats" data-bind="canvas-map-stats" role="status"
       aria-label="Route summary">—</span>
     <span class="td-cma-btns">
       <button type="button" class="td-cma-btn td-cma-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
-      <!-- Offline-map cost, painted by the shared OfflineMapAction controller
-           (data-cache-hint): "~7.4 MB", or "~60% · ~35 MB" when the warm
-           only stores part of the area (a share, not a tile count — the
-           counts ran the button wide) while the button would
-           download, empty + hidden once the area is stored. -->
-      <span class="td-cma-est" data-bind="canvas-map-cache-hint" hidden></span>
-      <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="canvas-map-cache" hidden><span data-bind="canvas-map-cache-label">⬇️ Download map</span></button>
       <button type="button" class="td-cma-btn td-cma-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span></button>
     </span>
   </div>
@@ -459,6 +461,11 @@
     // chain (a straight line between the picked points, which is all the
     // designer knows for a manual trip).
     var chainRoute = route && routePts.length >= 2 ? route : (chainFromTrip ? { waypoints: routePts } : null);
+    // What the surfaces PLOT: the route's real line when it carries one (see
+    // routeLinePoints), else its stops. A trip's own chain has no geometry to
+    // prefer, so it keeps its straight line — and the bar says so.
+    var linePts = chainFromTrip ? routePts : routeLinePoints(route, routePts);
+    if (linePts.length < 2) linePts = routePts;
     // Tap-to-open affordance (user request — no ⛶ button): the whole map
     // surface becomes keyboard-focusable + labelled only when a route with
     // real coordinates is applied (opens the read-only MapPanel drill-in).
@@ -518,8 +525,11 @@
         // per surface. The bridge loads before this card in index-shell.html,
         // exactly like computeRouteStats / orderedTripPoints.
         var RUproj = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+        // Same projection (RouteUiHelpers.projectRouteSvg) over the route's
+        // LINE, decimated to what a 100×100 thumbnail can actually show.
         var proj = (RUproj && typeof RUproj.projectRouteSvg === 'function')
-          ? RUproj.projectRouteSvg(routePts, { width: 100, height: 100, pad: 10, aspect: 'stretch' })
+          ? RUproj.projectRouteSvg(routeLinePoints(chainFromTrip ? null : route, routePts, 160),
+              { width: 100, height: 100, pad: 10, aspect: 'stretch' })
           : null;
         if (proj && !proj.empty) {
           if (routeLine) routeLine.setAttribute('d', proj.pathD);
@@ -601,13 +611,6 @@
     });
     if (calcBtn) calcBtn.hidden = !visible.canCalculate;
     if (saveBtn) saveBtn.hidden = !visible.canSave;
-    // The download action caches exactly what the preview draws (route
-    // geometry when there is one, else the trip's own chain); the shared
-    // controller re-reads the real SW cache state for it (throttled).
-    mapCard._tdCachePts = routePts.slice();
-    mapCard._tdCacheRoute = chainFromTrip ? null : (route || null);
-    var offline = offlineActionFor(mapCard);
-    if (offline) offline.refresh();
   }
 
   // ─── Calculate a real route for the trip's own chain ────────────────────
@@ -835,17 +838,6 @@
         if (typeof h.onExpand === 'function') h.onExpand();
       });
     }
-    var cache = mapCard.querySelector('[data-bind="canvas-map-cache"]');
-    if (cache && !cache._tdWired) {
-      cache._tdWired = true;
-      cache.addEventListener('click', function (e) {
-        if (e && typeof e.preventDefault === 'function') e.preventDefault();
-        // The map surface is tap-to-open; a button press must not drill in.
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        var action = offlineActionFor(mapCard);
-        if (action) action.toggle();
-      });
-    }
     // Collapse/expand toggle — canonical chevron + .collapsed pattern
     var toggle = mapCard.querySelector('.td-canvas-map-toggle');
     if (toggle && !toggle._tdWired) {
@@ -975,7 +967,16 @@
     // surface has booted yet.
     var ml = (typeof window !== 'undefined') && window.mapLeaflet;
     if (!ml || typeof ml.renderMiniRouteMap !== 'function') return false;
-    return ml.renderMiniRouteMap({ host: host, points: routePts, fitPadding: [24, 24] });
+    // Draw the route's real LINE when it has one: a calculated route's
+    // geometry lives in routeFeature (or the literal GPX a designer
+    // calculation wrote), and plotting only the stops turned every routed trip
+    // back into a straight line between them (user report).
+    var linePts = routeLinePoints(route, routePts);
+    return ml.renderMiniRouteMap({
+      host: host,
+      points: linePts.length >= 2 ? linePts : routePts,
+      fitPadding: [24, 24]
+    });
   }
 
   window.TripMapPreviewCard = {

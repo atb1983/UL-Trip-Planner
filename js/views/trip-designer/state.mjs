@@ -368,6 +368,12 @@ globalThis.WHEN_TEMPLATE = `
           <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.duration">🪄</button>
           <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
+          <!-- Overnight (user request): back as soon as the NEXT day's sun is
+               up — a night out that ends at sunrise, not at a fixed day
+               count. Its duration is therefore computed from the chosen
+               start (see tdOvernightDays), so the chip carries a segment key
+               rather than a days value. -->
+          <button type="button" class="td-when-chip" data-duration-days="overnight" aria-pressed="false" data-i18n="designer.when.duration.overnight">🌙 Overnight</button>
           <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ 2-Day</button>
           <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
         </div>
@@ -377,7 +383,11 @@ globalThis.WHEN_TEMPLATE = `
            CUSTOM chips: one control sets BOTH start AND duration. -->
       <div class="td-when-range-row">
         <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
-          <span class="td-when-range-ico" data-i18n="designer.when.custom">CUSTOM</span>
+          <!-- No fixed CUSTOM prefix label (user request: "we are showing
+               custom twice"): it claimed "custom" for EVERY start, including
+               one taken from a quick chip, while the value already carries an
+               ✨ Custom chip whenever the plan really was fine-tuned in the
+               picker. One claim, and it is the true one. -->
           <span class="td-when-range-val" id="td-range-val">Start &amp; End</span>
           <span class="td-pill-chevron" aria-hidden="true">▾</span>
         </button>
@@ -578,20 +588,27 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </span>
     </div>
 
-    <!-- Freshness + location card (v2, one component): a compact panel —
-         status line (dot + freshness text + refresh) on top, the location
-         tag + forecast-location chips row (route order) beneath it. The
-         whole card is tinted by the freshness state class (green cached /
-         amber stale / neutral none). Both legacy IDs are preserved on the
-         same element for the render + wire seams. -->
+    <!-- Location bar (was "Freshness + location"): the forecast-location
+         line on top (which place the numbers below describe + the refresh),
+         the location chips row beneath it.
+
+         The freshness/cache half is GONE from this bar (user request): it
+         reported a second, differently-measured cache story next to the
+         Offline & freshness card ("Cached · Updated 2h ago", plus a green /
+         amber tint on the whole bar) — the card is the ONE owner of that
+         answer now, and the header keeps its own Stale badge. So no status
+         dot, no label, no age, no state tint here: a bar that says nothing
+         about freshness cannot contradict the card that measures it.
+         Both legacy IDs are preserved for the render + wire seams. -->
     <div class="td-env-loc-row" id="td-env-loc-row" hidden>
       <div class="td-env-status-row">
-        <span class="td-env-fresh-dot" aria-hidden="true"></span>
         <span class="td-env-fresh-text" data-bind="env-fresh-text">—</span>
-        <!-- Color-graded trip-window temp range (user request): the
+        <!-- Color-graded trip-window temperature range (user request): the
              min/max are accented (cool blue min / warm-to-red max) in
              their own span so the status line never ellipsizes them away.
-             Filled by tdEnvRenderFreshness (innerHTML of safe numbers). -->
+             Filled by tdEnvRenderFreshness (innerHTML of safe numbers). It
+             is also what entitles the line to exist: the location plus the
+             temps it describes. -->
         <span class="td-env-fresh-temps" data-bind="env-fresh-temps" hidden></span>
         <button type="button" class="td-env-refresh" id="td-env-refresh-btn" aria-label="Refresh forecast" title="Refresh forecast">↻</button>
       </div>
@@ -1044,10 +1061,14 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
            (user request). The PICKER itself is a right-panel drawer. */
         SUMMARY_TEMPLATE +
         ENVIRONMENT_PREVIEW_TEMPLATE +
-        OFFLINE_READINESS_TEMPLATE +
         SUN_PREVIEW_TEMPLATE +
         LUNAR_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
+        /* Offline & freshness sits LAST in the column (user request): it is
+           the trip's closing verdict — "is all of this on the device?" — so
+           it reads after the cards it is judging (summary, conditions, sun,
+           lunar, map) instead of interrupting them. */
+        OFFLINE_READINESS_TEMPLATE +
       '</aside>' +
       '<button type="button" class="td-side-expand-tab" id="td-side-expand-tab" aria-label="Expand sidebar" title="Expand sidebar" hidden><span class="td-side-expand-arrow" aria-hidden="true">‹</span> Preview</button>' +
     '</div>' +

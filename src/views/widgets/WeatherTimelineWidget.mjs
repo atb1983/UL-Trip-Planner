@@ -47,24 +47,28 @@ var WT_CSS = ''
   + '.mn-stage:hover .mn-scrub{opacity:0.9;}'
   + '.mn-readout{position:absolute;top:5px;right:6px;font-family:var(--font-mono,monospace);font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);background:rgba(0,0,0,0.72);padding:2px 7px;border-radius:99px;z-index:5;pointer-events:none;}'
   + '.mn-readout[hidden]{display:none;}'
-  + '.mn-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}'
-  + '.mn-stats[hidden]{display:none!important;}'
+  // Stats row — the widget's own `wt-` namespace (it is not part of the mini
+  // chart's `mn-` vocabulary: the class name said "mini" for a row that is a
+  // full-width strip of trip figures, and it was the only `mn-stats` in the
+  // app). The visibility switch below is its partner.
+  + '.wt-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}'
+  + '.wt-stats[hidden]{display:none!important;}'
   // Stats-row visibility switch (header action, persisted) — mirrors the
   // Forecast trend toggle pattern. The base .widget-action-btn is the
   // canonical round header icon button; these overrides only add the off
   // state + neutralize the legacy _forms.css button margin leak.
   + '.wt-stats-toggle{margin:0;padding:0;box-sizing:border-box;min-width:24px;min-height:24px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}'
   + '.wt-stats-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
-  + '.mn-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:7px;background:rgba(255,255,255,0.02);min-width:0;}'
-  + '.mn-stat i{font-style:normal;font-size:12px;line-height:1;}'
-  + '.mn-stat b{font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
+  + '.wt-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:7px;background:rgba(255,255,255,0.02);min-width:0;}'
+  + '.wt-stat i{font-style:normal;font-size:12px;line-height:1;}'
+  + '.wt-stat b{font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
   // Labels can be two words ("RECOMMENDED DEPART") so they may wrap
   // across two short lines instead of overflowing the stat cell.
-  + '.mn-stat em{font-style:normal;font-size:7.5px;font-weight:750;text-transform:uppercase;letter-spacing:0.2px;line-height:1.25;text-align:center;white-space:normal;color:var(--text-tertiary,#64748b);}'
-  + '.mn-stat.mn-camp em{color:var(--purple,#a855f7);}'
-  + '.mn-stat.mn-return em{color:var(--success,#10b981);}'
-  + '.mn-stat.mn-cold em{color:var(--ice,#38bdf8);}'
-  + '.mn-stat.mn-hot em{color:var(--warning,#f59e0b);}'
+  + '.wt-stat em{font-style:normal;font-size:7.5px;font-weight:750;text-transform:uppercase;letter-spacing:0.2px;line-height:1.25;text-align:center;white-space:normal;color:var(--text-tertiary,#64748b);}'
+  + '.wt-stat.wt-camp em{color:var(--purple,#a855f7);}'
+  + '.wt-stat.wt-return em{color:var(--success,#10b981);}'
+  + '.wt-stat.wt-cold em{color:var(--ice,#38bdf8);}'
+  + '.wt-stat.wt-hot em{color:var(--warning,#f59e0b);}'
   // ── Next-events pager (user request) — compact rows between the stats
   // and the widget edge, with ▲/▼ arrows to scroll through the day's
   // timeline events. Legacy `button` reset keeps the arrows content-sized.
@@ -125,7 +129,7 @@ var WT_CSS = ''
   + '.wt-haz-chip.show{display:inline-flex;}'
   + '.wt-haz-chip.yellow{color:var(--warning,#f59e0b);background:var(--warning-soft,rgba(245,158,11,0.12));border-color:var(--warning-border,rgba(245,158,11,0.35));}'
   + '.wt-haz-chip.red{color:var(--critical,#ef4444);background:var(--critical-soft,rgba(239,68,68,0.12));border-color:var(--critical-border,rgba(239,68,68,0.35));box-shadow:0 0 12px rgba(239,68,68,0.25);}'
-  + '@media (max-width:480px){.mn-stats{grid-template-columns:repeat(2,1fr);}}'
+  + '@media (max-width:480px){.wt-stats{grid-template-columns:repeat(2,1fr);}}'
   + '@media (prefers-reduced-motion:reduce){.mn-scrub,.mn-band{transition:none!important;}}';
 
 /**
@@ -1319,11 +1323,11 @@ function _renderMiniBody(d, tabsHtml) {
     +   '<div class="mn-scrub" id="wt-mn-scrub"></div>'
     +   '<div class="mn-readout" id="wt-mn-readout" hidden></div>'
     + '</div>'
-    + '<div class="mn-stats">'
-    +   '<span class="mn-stat"><i aria-hidden="true">🚀</i><b>' + _esc(d.departTime) + '</b><em>' + _esc(_t('weatherTimeline.recommendedDepart', 'Recommended depart')) + '</em></span>'
-    +   '<span class="mn-stat ' + (d.quickTrip ? 'mn-return' : 'mn-camp') + '"><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endTime) + '</b><em>' + _esc(_t(d.quickTrip ? 'weatherTimeline.recommendedReturn' : 'weatherTimeline.recommendedCamp', d.quickTrip ? 'Recommended return' : 'Recommended camp')) + '</em></span>'
-    +   '<span class="mn-stat mn-cold"><i aria-hidden="true">🥶</i><b>' + _esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
-    +   '<span class="mn-stat mn-hot"><i aria-hidden="true">☀️</i><b>' + _esc(d.hottest.temp) + '</b><em>Hottest</em></span>'
+    + '<div class="wt-stats">'
+    +   '<span class="wt-stat"><i aria-hidden="true">🚀</i><b>' + _esc(d.departTime) + '</b><em>' + _esc(_t('weatherTimeline.recommendedDepart', 'Recommended depart')) + '</em></span>'
+    +   '<span class="wt-stat ' + (d.quickTrip ? 'wt-return' : 'wt-camp') + '"><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endTime) + '</b><em>' + _esc(_t(d.quickTrip ? 'weatherTimeline.recommendedReturn' : 'weatherTimeline.recommendedCamp', d.quickTrip ? 'Recommended return' : 'Recommended camp')) + '</em></span>'
+    +   '<span class="wt-stat wt-cold"><i aria-hidden="true">🥶</i><b>' + _esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
+    +   '<span class="wt-stat wt-hot"><i aria-hidden="true">☀️</i><b>' + _esc(d.hottest.temp) + '</b><em>Hottest</em></span>'
     + '</div>'
     // Day tabs (multi-day trips only) sit BELOW the stats row, centered
     // (user request): D1 · Fri / D2 · Sat switch the mini between trip days.
@@ -1355,7 +1359,7 @@ function _applyStatsVisibility(slotEl) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var vis = _wtStatsVisible();
     var btn = slotEl.querySelector('.wt-stats-toggle');
-    var row = slotEl.querySelector('.mn-stats');
+    var row = slotEl.querySelector('.wt-stats');
     if (btn) btn.setAttribute('aria-checked', vis ? 'true' : 'false');
     if (row) row.hidden = !vis;
     // Page size follows the stats visibility: repaint the next-events pager
@@ -1504,7 +1508,7 @@ function mountWeatherTimelineWidget(slotEl, props) {
 }
 
 // ── Pager page size ──────────────────────────────────────────────────
-// The next-events pager shows 3 rows by default; when the .mn-stats row is
+// The next-events pager shows 3 rows by default; when the .wt-stats row is
 // hidden (header toggle), the freed space shows 6 rows instead (user
 // request). Reads the same persisted td_wt_stats_visible key the stats
 // toggle writes, so the page size stays in sync with the hidden row.

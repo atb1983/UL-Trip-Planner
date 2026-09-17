@@ -83,6 +83,28 @@ function _topbarT(key, enVal) {
 function _computeSunTimes(lat, lon, optDate) {
   try {
     var d = (optDate instanceof Date && !isNaN(optDate)) ? optDate : new Date();
+    // ONE calculator: TripTimeAdvisor.sunTimesFor holds the place-aware math
+    // this pill used to inline (declination + hour angle, then the longitude and
+    // zone-offset corrections that turn it into a clock reading). The copy below
+    // stays as the fallback for a shell where the advisor has not loaded yet —
+    // the same fallback pair the designer's tdComputeSunTimes keeps.
+    var shared = (typeof window !== 'undefined' && window.TripTimeAdvisor
+      && typeof window.TripTimeAdvisor.sunTimesFor === 'function')
+      ? window.TripTimeAdvisor.sunTimesFor(lat, lon, d)
+      : null;
+    if (shared) {
+      if (shared.sunrise == null || shared.sunset == null) {
+        return { sunrise: null, sunset: null, polarDay: !!shared.polarDay, polarNight: !!shared.polarNight };
+      }
+      var fmtMins = function (mins) {
+        var hrs = Math.floor(mins / 60) % 24;
+        var m = mins % 60;
+        var ampm = hrs >= 12 ? 'PM' : 'AM';
+        var h12 = hrs % 12 || 12;
+        return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+      };
+      return { sunrise: fmtMins(shared.sunrise), sunset: fmtMins(shared.sunset) };
+    }
     var rad = Math.PI / 180;
     var dayOfYear = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
         typeof window.TripTimeAdvisor.dayOfYear === 'function')

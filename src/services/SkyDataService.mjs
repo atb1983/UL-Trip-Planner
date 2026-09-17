@@ -304,10 +304,19 @@ function readSkyData(t) {
   // Uses the shared computeSunTimesForDate helper (single source of truth
   // for astronomical math — also used by tdComputeSunTimes in the TD).
   var userLat = (home && home.lat != null) ? home.lat : 40.0;
+  // The longitude travels with the latitude: without it the helper can only
+  // answer in solar/UTC time, which is the wrong clock by up to an hour per 15°
+  // (user report: the card said 05:55/18:05 where the topbar pill said
+  // 08:10/20:20 for the same place and day).
+  var userLon = (home && home.lon != null) ? home.lon : null;
   if (out.sunrise === '—' || out.sunset === '—') {
-    var sunFallback = computeSunTimesForDate(userLat, new Date());
-    if (out.sunrise === '—') out.sunrise = formatTimeFromHours(sunFallback.sunrise / 60);
-    if (out.sunset === '—') out.sunset = formatTimeFromHours(sunFallback.sunset / 60);
+    var sunFallback = computeSunTimesForDate(userLat, new Date(), userLon);
+    if (out.sunrise === '—' && sunFallback.sunrise != null) {
+      out.sunrise = formatTimeFromHours(sunFallback.sunrise / 60);
+    }
+    if (out.sunset === '—' && sunFallback.sunset != null) {
+      out.sunset = formatTimeFromHours(sunFallback.sunset / 60);
+    }
   }
 
   // Derived fields from sunrise/sunset.
@@ -391,10 +400,19 @@ function readSkyData(t) {
 }
 
 /**
- * Compute sunrise/sunset minutes-of-day for a given latitude and date using
- * astronomical declination math.  Returns { sunrise, sunset } where each
- * value is minutes since midnight (e.g. 390 = 6:30 AM).
+ * Compute sunrise/sunset minutes-of-day for a PLACE (latitude + longitude) and
+ * a date, in LOCAL clock time. Returns { sunrise, sunset, polarDay, polarNight },
+ * where the times are minutes since midnight (e.g. 390 = 6:30 AM) or null in the
+ * polar cases.
  *
+ * `lon` and `tzOffsetHours` are what make this a clock reading rather than a
+ * solar one: noon at a longitude is 12:00 LOCAL SOLAR time, so the longitude
+ * shifts it into the zone and the offset converts it to the user's clock. The
+ * offset defaults to the device's; pass a place's own offset when the trip is
+ * in another zone. Omitting `lon` falls back to zone-noon (12:00 local).
+ *
+ * Delegates to TripTimeAdvisor.sunTimesFor (the canonical implementation) and
+ * keeps an inline copy for a shell that has not loaded the advisor.
  * Shared by SkyDataService.readSkyData() (today) and the Trip Designer's
  * tdComputeSunTimes() (trip start date) so both surfaces always agree.
  *
@@ -402,20 +420,45 @@ function readSkyData(t) {
  * @param {Date}   date the date to compute for
  * @returns {{ sunrise: number, sunset: number }}
  */
-function computeSunTimesForDate(lat, date) {
+function computeSunTimesForDate(lat, date, lon, tzOffsetHours) {
+  // The canonical PLACE-aware math lives in TripTimeAdvisor.sunTimesFor: it is
+  // reachable through the window bridge in the browser and by require() in Node
+  // tests. Delegating keeps one implementation — the previous local fallback
+  // omitted the longitude/zone conversion entirely, so it returned UTC/solar
+  // time (05:55 / 18:05 for a place whose clock reads 08:10 / 20:20).
+  try {
+    var advisor = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+    if (advisor && typeof advisor.sunTimesFor === 'function') {
+      return advisor.sunTimesFor(lat, lon, date, tzOffsetHours);
+    }
+  } catch (_) { /* fall through to the inline copy */ }
+  // Inline copy (same NOAA declination + hour angle, same two corrections) for
+  // a shell that has not loaded the advisor yet.
+  // Realm-safe (a vm/iframe Date is not `instanceof` this realm's Date).
+  var d = (date && typeof date.getTime === 'function' && !isNaN(date.getTime())) ? date : new Date();
   var doy = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
       typeof window.TripTimeAdvisor.dayOfYear === 'function')
-    ? window.TripTimeAdvisor.dayOfYear(date)
-    : Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
-  var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * (Math.PI / 180);
-  var latRad = (lat || 40.0) * (Math.PI / 180);
+    ? window.TripTimeAdvisor.dayOfYear(d)
+    : Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+  var rad = Math.PI / 180;
+  var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * rad;
+  var latRad = ((typeof lat === 'number' && isFinite(lat)) ? lat : 40.0) * rad;
+  var lonDeg = (typeof lon === 'number' && isFinite(lon)) ? lon : 0;
   var cosH = -Math.tan(latRad) * Math.tan(declination);
-  cosH = Math.max(-1, Math.min(1, cosH));
+  if (cosH < -1) return { sunrise: null, sunset: null, polarDay: true, polarNight: false };
+  if (cosH > 1) return { sunrise: null, sunset: null, polarDay: false, polarNight: true };
   var hourAngle = Math.acos(cosH) * (180 / Math.PI);
   var dlHrs = (2 * hourAngle) / 15;
+  var tz = (typeof tzOffsetHours === 'number' && isFinite(tzOffsetHours))
+    ? tzOffsetHours
+    : -d.getTimezoneOffset() / 60;
+  var shift = tz - lonDeg / 15;
+  var wrap = function (mins) { return ((mins % 1440) + 1440) % 1440; };
   return {
-    sunrise: Math.round((12 - dlHrs / 2) * 60),
-    sunset: Math.round((12 + dlHrs / 2) * 60)
+    sunrise: wrap(Math.floor((12 - dlHrs / 2 + shift) * 60)),
+    sunset: wrap(Math.floor((12 + dlHrs / 2 + shift) * 60)),
+    polarDay: false,
+    polarNight: false
   };
 }
 

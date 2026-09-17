@@ -73,6 +73,50 @@ group('civilTwilightWindow: endpoints + overrides', (t) => {
   assert(t, win2.duskMinutes > win2.sunsetMinutes, 'dusk after sunset when auto-computed');
 });
 
+// ── sunTimesFor: a CLOCK reading, not a solar one ─────────────────
+// User report: the Trip Designer's Environment card and the Skyline widget said
+// 05:55 / 18:05 for a place whose topbar pill said 08:10 / 20:20. The shared
+// helper returned the solar/UTC answer because nothing shifted it into the
+// location's meridian and the user's zone.
+group('sunTimesFor: local-clock sunrise/sunset for a place', (t) => {
+  const d = new Date(2026, 8, 17);                       // 17 Sep 2026
+  const cest = TripTimeAdvisor.sunTimesFor(38.98, -3.93, d, 2);
+  assert(t, Math.abs(cest.sunrise - (8 * 60 + 10)) <= 15,
+    'sunrise is the LOCAL clock reading (≈08:10, got ' + cest.sunrise + ')');
+  assert(t, Math.abs(cest.sunset - (20 * 60 + 20)) <= 15,
+    'sunset is the LOCAL clock reading (≈20:20, got ' + cest.sunset + ')');
+
+  const utc = TripTimeAdvisor.sunTimesFor(38.98, -3.93, d, 0);
+  assert(t, Math.abs((cest.sunset - utc.sunset) - 120) <= 2,
+    'the zone offset shifts the pair by whole hours');
+  assert(t, utc.sunset < 19 * 60, '...so the uncorrected answer is the ~2h-early value users reported');
+
+  const noLon = TripTimeAdvisor.sunTimesFor(38.98, null, d, 2);
+  assert(t, noLon.sunset > utc.sunset && noLon.sunset < cest.sunset,
+    'without a longitude it lands between solar and meridian-corrected');
+  const east = TripTimeAdvisor.sunTimesFor(38.98, 20, d, 2);
+  assert(t, east.sunset < cest.sunset,
+    'a place ~24° east reads an earlier clock sunset (the longitude term at work)');
+
+  const polarDay = TripTimeAdvisor.sunTimesFor(70, 20, new Date(2026, 5, 21), 2);
+  assert(t, polarDay.polarDay === true && polarDay.sunrise === null && polarDay.sunset === null,
+    'midnight sun is FLAGGED rather than reported as a wrapped 00:xx');
+  const polarNight = TripTimeAdvisor.sunTimesFor(-70, -70, new Date(2026, 5, 21), -3);
+  assert(t, polarNight.polarNight === true && polarNight.sunrise === null, 'polar night is flagged too');
+
+  const inferred = TripTimeAdvisor.sunTimesFor(40, undefined, d);
+  assert(t, typeof inferred.sunset === 'number' && inferred.sunrise >= 0,
+    'longitude and zone offset are both optional');
+  const wrapped = TripTimeAdvisor.sunTimesFor(0, -170, d, 12);
+  assert(t, wrapped.sunrise >= 0 && wrapped.sunrise < 1440 && wrapped.sunset < 1440,
+    'a reading that runs past midnight wraps into one day instead of going negative');
+  // A cross-realm Date (a vm sandbox here, an iframe in the app) must be
+  // HONOURED: `instanceof Date` is false for it and silently used today.
+  const crossRealm = TripTimeAdvisor.sunTimesFor(38.98, -3.93, new Date(2026, 11, 21), 1);
+  assert(t, crossRealm.sunset < 18 * 60,
+    'the requested DATE is used (winter solstice sets before 18:00), not today');
+});
+
 // ── civilTwilightCountdown phases ─────────────────────────────────
 group('civilTwilightCountdown: phases at fixed times', (t) => {
   // 10:00 → full day, dusk 36-40 min after 19:30.

@@ -50,24 +50,46 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
      + '.sky-chart:hover .sky-sun-curve{stroke-width:2.6;filter:drop-shadow(0 0 3px rgba(251,191,36,0.5));}'
      + '.sky-chart:hover .sky-moon-curve{stroke-width:2.0;filter:drop-shadow(0 0 3px rgba(167,139,250,0.5));}';
 
-  // ── Client-side sun-times approximation (matches inspirationWidget.js) ──
+  // ── Sun times for a PLACE — the canonical calculator, no local math ──
+  // This used to be a noon-anchored approximation (sunrise = 12:00 − hour
+  // angle) that ignored the longitude and the zone offset, so the chart drew
+  // a solar-time day: the widget said 5:55 AM / 6:05 PM (with a 12:00 PM
+  // solar noon) while the topbar pill said 8:10 / 20:20 for the same place and
+  // day (user report). The row's times come from SkyDataService.readSkyData()
+  // and this pair is the chart's fallback + band source, so the two could
+  // disagree on ONE card. Both now read the same canonical place-aware math.
+  // Only the degenerate polar answers stay local: they are the chart's
+  // "no rise/set today" contract, not a clock reading.
   function _approxSunTimes(lat, date) {
-    var safeLat = (typeof lat === 'number' && !isNaN(lat)) ? lat : 40;
-    var start = Date.UTC(date.getFullYear(), 0, 0);
-    var diff = date.getTime() - start;
-    var d = Math.floor(diff / 86400000);
-    var deltaDeg = 23.45 * Math.sin((2 * Math.PI / 365) * (284 + d));
-    var phi = safeLat * Math.PI / 180;
-    var delta = deltaDeg * Math.PI / 180;
-    var cosH = -Math.tan(phi) * Math.tan(delta);
-    if (cosH > 1) return { sunriseMinutes: 12 * 60, sunsetMinutes: 12 * 60 + 1 };
-    if (cosH < -1) return { sunriseMinutes: 0, sunsetMinutes: 24 * 60 - 1 };
-    var H = (Math.acos(cosH) * 180 / Math.PI) / 15;
-    var noonMinutes = 12 * 60;
-    return {
-      sunriseMinutes: Math.max(0, Math.min(24 * 60, Math.round(noonMinutes - H * 60))),
-      sunsetMinutes: Math.max(0, Math.min(24 * 60, Math.round(noonMinutes + H * 60)))
-    };
+    var placeLat = (typeof lat === 'number' && isFinite(lat)) ? lat : 40;
+    var placeLon = null;
+    var svc = SkyDataService || ((typeof window !== 'undefined') ? window.SkyDataService : null);
+    try {
+      if (svc && typeof svc.readHomeLocation === 'function') {
+        var home = svc.readHomeLocation();
+        if (home && typeof home.lat === 'number' && isFinite(home.lat)) {
+          placeLat = home.lat;
+          if (typeof home.lon === 'number' && isFinite(home.lon)) placeLon = home.lon;
+        }
+      }
+    } catch (_) { /* no home location — the latitude hint stands */ }
+    var sun = null;
+    try {
+      if (svc && typeof svc.computeSunTimesForDate === 'function') {
+        sun = svc.computeSunTimesForDate(placeLat, date, placeLon);
+      }
+    } catch (_) { sun = null; }
+    if ((!sun || sun.sunrise == null || sun.sunset == null)
+        && typeof window !== 'undefined' && window.TripTimeAdvisor
+        && typeof window.TripTimeAdvisor.sunTimesFor === 'function') {
+      try { sun = window.TripTimeAdvisor.sunTimesFor(placeLat, placeLon, date); } catch (_) { sun = null; }
+    }
+    if (sun && sun.polarDay) return { sunriseMinutes: 0, sunsetMinutes: 24 * 60 - 1 };
+    if (sun && sun.polarNight) return { sunriseMinutes: 12 * 60, sunsetMinutes: 12 * 60 + 1 };
+    if (sun && sun.sunrise != null && sun.sunset != null) {
+      return { sunriseMinutes: sun.sunrise, sunsetMinutes: sun.sunset };
+    }
+    return { sunriseMinutes: 12 * 60, sunsetMinutes: 12 * 60 + 1 };
   }
 
   function _fmtMinutes(totalMins) {

@@ -107,7 +107,14 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var startMs = startD.getTime();
   var durDays = Number(days);
   var endISO;
-  if (durDays < 1) {
+  if (state.durationSource === 'overnight') {
+    // OVERNIGHT (user request): the trip ends as soon as the NEXT day's sun is
+    // up, so the end is anchored to tomorrow's sunrise — not to the stored
+    // fractional duration (which is only the distance to that moment, kept so
+    // every other surface can size the trip). Same calculator the topbar and
+    // the Conditions card read, so the pill cannot disagree with them.
+    endISO = tdOvernightEndDate(startD);
+  } else if (durDays < 1) {
     endISO = new Date(startMs + durDays * 86400000);
   } else if (durDays <= 1 || Math.round(durDays) === 1) {
     var sun = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(startD) : null;
@@ -133,7 +140,13 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var endStr = pad(endISO.getMonth() + 1) + '/' + pad(endISO.getDate())
     + ' ' + pad(endISO.getHours()) + ':' + pad(endISO.getMinutes());
   var durStr = tdFormatDuration(days);
-  var typeLabel = tdDurationLabel(days);
+  var isOvernight = state.durationSource === 'overnight';
+  // Overnight is a SHAPE, not a length: the stored fraction (e.g. 0.6d) would
+  // otherwise read as "Quick Trip", so the trip-type label comes from the
+  // segment and the ⚡/🥾/⛺ icon ladder is skipped for 🌙.
+  var typeLabel = isOvernight
+    ? tdI18nText('designer.when.duration.overnight', 'Overnight')
+    : tdDurationLabel(days);
   var rel = tdRelativeStartCompact(start);
   // Structured label (user request): the pill reads as color-coded segments
   // — a 📅 start block (bright day + accent time), a 🏁 end block (same
@@ -147,13 +160,18 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var endDay = endParts[0];
   var endTime = endParts.length > 1 ? endParts[1] : '';
   // Trip-type icon mirrors the duration chips (⚡ quick / 🥾 day / ⛺ weekend
-  // / 🏔️ multi-day / 🧭 extended).
-  var typeIco = days < 1 ? '\u26A1' : days <= 1 ? '\u{1F97E}' : days <= 2 ? '\u26FA' : days <= 4 ? '\u{1F3D4}\uFE0F' : '\u{1F9ED}';
+  // / 🏔️ multi-day / 🧭 extended), with 🌙 for an overnight plan.
+  var typeIco = isOvernight ? '\u{1F319}'
+    : days < 1 ? '\u26A1' : days <= 1 ? '\u{1F97E}' : days <= 2 ? '\u26FA' : days <= 4 ? '\u{1F3D4}\uFE0F' : '\u{1F9ED}';
   // User request: a start fine-tuned through the 📐 range picker is a
   // CUSTOM plan — prefix the structured value with an ✨ Custom chip so it
-  // reads distinctly from the quick-start chips.
+  // reads distinctly from the quick-start chips. This chip is now the ONLY
+  // "custom" claim on the pill: the retired static CUSTOM label sat beside it
+  // and said the same word twice (see the template note). Its text resolves
+  // through the dictionary (it used to be a hardcoded English string next to
+  // a translated sibling).
   var customPrefix = state.startSource === 'custom'
-    ? '<span class="td-rng-chip td-rng-custom">\u2728 Custom</span>'
+    ? '<span class="td-rng-chip td-rng-custom">\u2728 ' + tdEscapeHtml(tdI18nText('designer.when.custom', 'Custom')) + '</span>'
     : '';
   pillVal.innerHTML =
     customPrefix
@@ -277,11 +295,14 @@ globalThis.tdSyncWhenChips = function tdSyncWhenChips(canvasEl) {
   // Otherwise a numeric preset match presses exactly that one chip — never
   // two at once.
   var fromRec = state.durationSource === 'recommended';
+  var fromOvernight = state.durationSource === 'overnight';
   for (var d = 0; d < durButtons.length; d++) {
     var cv = durButtons[d].getAttribute('data-duration-days');
-    var isPresetMatch = (cv !== 'recommended' && String(dur) === cv && !fromRec);
+    var isPresetMatch = (cv !== 'recommended' && cv !== 'overnight'
+      && !fromRec && !fromOvernight && String(dur) === cv);
     var isRecMatch = (cv === 'recommended' && fromRec && dur === recDurInfo.days);
-    durButtons[d].setAttribute('aria-pressed', (isPresetMatch || isRecMatch) ? 'true' : 'false');
+    var isOvernightMatch = (cv === 'overnight' && fromOvernight);
+    durButtons[d].setAttribute('aria-pressed', (isPresetMatch || isRecMatch || isOvernightMatch) ? 'true' : 'false');
   }
 
   // 🛡️ Recommended chips also show their concrete recommended value on the
@@ -300,6 +321,9 @@ globalThis.tdRangeValueFromState = function tdRangeValueFromState(state) {
   if (state && typeof state.durationDays === 'number') {
     value.durationDays = state.durationDays;
   }
+  // Carry the SHAPE too, so reopening the picker on an overnight plan shows
+  // 🌙 Overnight pressed (the stored fraction alone matches no preset).
+  if (state && state.durationSource === 'overnight') value.durationKey = 'overnight';
   return value;
 };
 
@@ -397,9 +421,11 @@ globalThis.tdApplyInlineRange = function tdApplyInlineRange(canvasEl, range) {
   // Recommended intent flags so the chips re-derive from the concrete
   // values only. The pick marks the plan as a CUSTOM start (the 📐 range
   // pill then carries an ✨ Custom prefix chip; quick chips / presets do
-  // not).
+  // not). Its duration row can also pick OVERNIGHT, which is a SHAPE rather
+  // than a fixed length — carried across as durationSource so the pill, the
+  // chips and the end time keep agreeing with the picker.
   state.startSource = 'custom';
-  state.durationSource = '';
+  state.durationSource = (range.durationKey === 'overnight') ? 'overnight' : '';
   if (range.startDate) {
     // Past-start guard (user request): the range-picker timeline starts at
     // today-midnight, so it can offer earlier-today starts. Clamp to the
@@ -485,6 +511,16 @@ globalThis.tdWireWhen = function tdWireWhen(canvasEl) {
       btn.addEventListener('click', function () {
         tdCloseInlineRangePicker(canvasEl);
         var raw = btn.getAttribute('data-duration-days');
+        if (raw === 'overnight') {
+          // 🌙 Overnight: back at tomorrow's sunrise. The stored length is the
+          // distance to that moment (so the countdown/envelope stay honest)
+          // and the 'overnight' source is what makes it a SHAPE everywhere
+          // else — chips, pill label, end time.
+          tdSetDuration(canvasEl, tdOvernightDays(tdGetState()), 'overnight');
+          tdRefreshWhenSummary(canvasEl);
+          tdHideRecommendedTip(canvasEl);
+          return;
+        }
         var days = raw === 'recommended'
           ? tdRecommendedDurationInfo(tdGetState()).days
           : parseFloat(raw);
@@ -518,6 +554,40 @@ globalThis.tdWireWhen = function tdWireWhen(canvasEl) {
   tdWireRangePicker(canvasEl);
 };
 
+/**
+ * OVERNIGHT (user request) — the moment such a plan ends: the NEXT day's
+ * sunrise, in local time. Read from the ONE canonical sun calculator
+ * (TripTimeAdvisor.sunTimesFor via tdComputeSunTimes), the same seam the
+ * topbar pill and the Conditions card use, so "back at sunrise" cannot mean
+ * three different clock times.
+ */
+globalThis.tdOvernightEndDate = function tdOvernightEndDate(fromDate) {
+  var base = (fromDate instanceof Date) ? fromDate : new Date(fromDate);
+  if (isNaN(base.getTime())) base = new Date();
+  var nextDay = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
+  var sun = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(nextDay) : null;
+  // No calculator (partial boot) → a plain 07:00 default; never NaN.
+  var riseMin = (sun && typeof sun.sunrise === 'number' && isFinite(sun.sunrise))
+    ? sun.sunrise : 7 * 60;
+  return new Date(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate(),
+    Math.floor(riseMin / 60), Math.round(riseMin % 60), 0, 0);
+};
+
+/**
+ * The stored LENGTH of an overnight plan: the fractional days from the trip's
+ * start to that sunrise (2 dp). Stored as a duration so every existing surface
+ * (hero countdown, envelope, gear advice, the summary bar) keeps working off
+ * one number; the trip's SHAPE travels separately as
+ * state.durationSource === 'overnight'.
+ */
+globalThis.tdOvernightDays = function tdOvernightDays(state) {
+  var start = (state && state.startDate) ? new Date(state.startDate) : new Date();
+  if (isNaN(start.getTime())) start = new Date();
+  var end = tdOvernightEndDate(start);
+  var days = (end.getTime() - start.getTime()) / 86400000;
+  return Math.max(DURATION_MIN, Math.round(days * 100) / 100);
+};
+
 globalThis.tdSetDuration = function tdSetDuration(canvasEl, days, source) {
   const state = tdGetState();
   state.durationSource = source || '';
@@ -530,10 +600,15 @@ globalThis.tdSetDuration = function tdSetDuration(canvasEl, days, source) {
   var chips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
   for (var c = 0; c < chips.length; c++) {
     var chipDays = chips[c].getAttribute('data-duration-days');
-    // Recommended click → only the 🛡️ chip presses; any other source →
-    // exact preset match. (The source param keeps this direct loop from
+    // Recommended click → only the 🛡️ chip presses; an overnight plan → only
+    // the 🌙 chip (its stored length is a fractional number that matches no
+    // preset, so a value match would press nothing at all); any other source
+    // → exact preset match. (The source param keeps this direct loop from
     // clobbering the store-emit sync result.)
-    var pressed = (source === 'recommended') ? chipDays === 'recommended' : String(days) === chipDays;
+    var pressed;
+    if (source === 'recommended') pressed = chipDays === 'recommended';
+    else if (source === 'overnight') pressed = chipDays === 'overnight';
+    else pressed = chipDays !== 'overnight' && String(days) === chipDays;
     chips[c].setAttribute('aria-pressed', pressed ? 'true' : 'false');
   }
   const pct = Math.max(0, (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100);
@@ -554,7 +629,11 @@ globalThis.tdSetDuration = function tdSetDuration(canvasEl, days, source) {
   tdScheduleInspectorRefresh(canvasEl);
 };
 
-globalThis.tdDurationLabel = function tdDurationLabel(days) {
+globalThis.tdDurationLabel = function tdDurationLabel(days, source) {
+  // An overnight plan is a SHAPE, not a length: its stored fraction (the
+  // distance to tomorrow's sunrise) would otherwise be labelled off the quick
+  // / day / multi-day ladder.
+  if (source === 'overnight') return tdResolveBadgeText('designer.when.duration.overnight', 'Overnight');
   if (days < 1) return tdResolveBadgeText('designer.when.duration.quick', 'Quick Trip');
   if (days <= 1) return tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip');
   if (days <= 2) return tdResolveBadgeText('designer.when.duration.2day', '2-Day Trip');

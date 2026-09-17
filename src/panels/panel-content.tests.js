@@ -10688,12 +10688,13 @@ async function runTests() {
       'read-only surface still renders the full briefing content');
   });
 
-  // ─── BriefingPanel: the at-side-briefing surface hides plugin-owned ────
-  // cards when their plugin is disabled (user request): a Route Map without
-  // the In-App Map plugin is a dead card — same rule as the gear-derived
-  // cards. It renders only when BOTH the map plugin is on AND a destination
-  // is set.
-  await tester.group('BriefingPanel: Route Map card gated on the map plugin', (t) => {
+  // ─── BriefingPanel: the Route Map card is RETIRED ─────────────────────
+  // The Active Trip workspace's route surface is the Focus-grid Trip Route
+  // widget (live map, geometry, the route's own stats), so the briefing's
+  // static second preview of the same route is gone — with it the map-plugin
+  // gate and the "Full map →" action that pointed at a map already on screen.
+  // Pinned as an INVERSE contract so no draft state can bring the card back.
+  await tester.group('BriefingPanel: no Route Map card in any draft state', (t) => {
     const makeWin = (lsState) => {
       const store = Object.assign({}, lsState || {});
       return {
@@ -10710,25 +10711,29 @@ async function runTests() {
       startDate: new Date(Date.now() + 86400000).toISOString(),
       durationDays: 1,
     });
-    // Map plugin on + destination → card renders with the Full map action.
+    // Map plugin on + destination → the route card must NOT render.
     const winOn = loadPanel('BriefingPanel.mjs', makeWin({ td_shell_designer_draft: draft }), ['NotificationsConfigPanel.mjs']);
     const htmlOn = winOn.BriefingPanel.getContent();
-    t.assert(htmlOn.indexOf('br-card--route') !== -1,
-      'Route Map card renders when the map plugin is enabled and a destination is set');
-    t.assert(htmlOn.indexOf('Full map') !== -1,
-      'Full map action present when the map plugin is on');
-    // Map plugin off → the card is omitted entirely (no dead card).
+    t.assert(htmlOn.indexOf('br-card--route') === -1,
+      'no Route Map card with the map plugin enabled and a destination set');
+    t.assert(htmlOn.indexOf('Full map') === -1,
+      'no Full map action in the briefing');
+    t.assert(htmlOn.indexOf('br-route-mini') === -1 && htmlOn.indexOf('br-route-svg') === -1,
+      'no route mini-map markup survives the retirement');
+    t.assert(htmlOn.indexOf('data-conditions-preview') !== -1,
+      'the Conditions Preview marker still renders (the card that replaced Start Conditions)');
+    // Map plugin off → same shape: the removal is not a plugin gate.
     const winOff = loadPanel('BriefingPanel.mjs', makeWin({ td_shell_designer_draft: draft, plugin_map: 'false' }), ['NotificationsConfigPanel.mjs']);
     const htmlOff = winOff.BriefingPanel.getContent();
     t.assert(htmlOff.indexOf('br-card--route') === -1,
-      'Route Map card hidden when the map plugin is disabled');
+      'no Route Map card with the map plugin disabled either');
     t.assert(htmlOff.indexOf('Full map') === -1,
-      'Full map action hidden with the map plugin off');
-    // No destination → no card even with the map plugin on.
+      'no Full map action with the map plugin off');
+    // No destination → still no card (and no empty route shell either).
     const winNoDest = loadPanel('BriefingPanel.mjs', makeWin({ td_shell_designer_draft: JSON.stringify({ origin: 'Madrid' }) }), ['NotificationsConfigPanel.mjs']);
     const htmlNoDest = winNoDest.BriefingPanel.getContent();
     t.assert(htmlNoDest.indexOf('br-card--route') === -1,
-      'Route Map card hidden when no destination is set');
+      'no Route Map card when no destination is set');
   });
 
   await tester.group('widget chrome — meta badge + actions group at the right edge', (t) => {

@@ -61,17 +61,24 @@
     // check-in). Cyan, the colour every other surface gives the current
     // waypoint (the Waypoint Check-In widget's current row, the AT hero band).
     + '.tr-marker.tr-marker--active{box-shadow:0 0 0 4px rgba(6,182,212,0.35)}'
-    // Stats strip — 5 chips (descent added: user request).
-    + '.tr-stats{display:flex;gap:6px;flex-wrap:wrap}'
-    + '.tr-stat{flex:1;min-width:64px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center}'
+    // Stats strip — 5 chips + the transport-mode chip in a FIXED 3-column grid,
+    // i.e. exactly two rows (user request: condense tr-stats + tr-mode into 2
+    // rows). A grid, not a flex-wrap, because wrap is what let the strip grow a
+    // third row on a narrow rail; the cells share one width rule so the mode
+    // chip lines up with the figures around it.
+    + '.tr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}'
+    + '.tr-stat{min-width:0;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center}'
     + '.tr-stat-val{font-family:Sora,sans-serif;font-weight:850;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.tr-stat-val.accent{color:var(--accent,#06b6d4)}'
     + '.tr-stat-val.green{color:var(--success,#10b981)}'
     + '.tr-stat-val.pink{color:#f472b6}'
     + '.tr-stat-lbl{font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    // Transport-mode chip + start-only badge — a compact meta row between
-    // the stats strip and the waypoint pills.
-    + '.tr-mode{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:750;letter-spacing:0.3px;text-transform:uppercase}'
+    // Transport mode — the grid's sixth cell (last cell of row 2). Same tile as
+    // the figures; the value carries the glyph + label and is allowed to
+    // ellipsize rather than push the grid (a long mode name must never widen a
+    // column and reflow the whole strip).
+    + '.tr-stat--mode{border-color:rgba(255,255,255,0.09);background:rgba(255,255,255,0.04)}'
+    + '.tr-stat-mode-val{display:block;font-size:10.5px;font-weight:750;color:var(--text-secondary,#94a3b8);letter-spacing:0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.tr-startonly{display:flex;flex-direction:column;gap:2px;padding:8px 4px 2px;text-align:left}'
     + '.tr-startonly-lbl{font-size:9px;font-weight:800;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px}'
     + '.tr-startonly-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc)}'
@@ -542,13 +549,20 @@
 
   // ── Rendering ──────────────────────────────────────────────────────
 
-  function _statsStripHtml(stats) {
+  // Stats strip — FIVE figures plus the transport mode in TWO rows (user
+  // request: "condense tr-stats and tr-mode into 2 rows"). One grid does it:
+  // three cells per row, the mode occupying the sixth cell, so the card cannot
+  // grow a third row as the values widen. The mode used to be its own pill row
+  // between the strip and the waypoint pills — three stacked rows for what is
+  // one block of trip facts.
+  function _statsStripHtml(stats, modeHtml) {
     return '<div class="tr-stats">'
       + '<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val">' + _esc(_fmtDur(stats.duration)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val">' + stats.count + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>'
+      + (modeHtml || '')
       + '</div>';
   }
 
@@ -645,7 +659,10 @@
     for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length, state);
     var mode = _modeMeta(data.transportMode);
     var modeHtml = mode.label
-      ? '<span class="tr-mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">' + _esc(mode.emoji) + ' ' + _esc(mode.label) + '</span>'
+      ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
+        + '<div class="tr-stat-val tr-stat-mode-val">' + _esc(mode.emoji) + ' ' + _esc(mode.label) + '</div>'
+        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Mode')) + '</div>'
+        + '</div>'
       : '';
     var startOnlyHtml = '';
     // Start-only mode (user request): an active trip has at least a start
@@ -671,8 +688,7 @@
       + _mapPreviewHostHtml()
       + mapPlaceholder
       + '</div>'
-      + _statsStripHtml(stats)
-      + modeHtml
+      + _statsStripHtml(stats, modeHtml)
       + startOnlyHtml
       + _hereRowHtml(data, stats, state)
       + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'

@@ -90,6 +90,56 @@ var TripTimeAdvisor = (function () {
     return (Math.floor(raw / 60) % 1440);
   }
 
+  // ── True sun times for a PLACE (not just a date) ────────────────────
+  /**
+   * Sunrise/sunset for a latitude, longitude and date, as minutes from LOCAL
+   * midnight. NOAA declination + hour angle, then the two corrections that turn
+   * the solar answer into a clock reading:
+   *   - the sun's solar noon at a given longitude is 12:00 LOCAL SOLAR time, so
+   *     the longitude term shifts it into the zone (15° west = one hour later);
+   *   - the zone offset converts that into the clock the user is reading.
+   * Without both terms the result is UTC/solar time — which is how the Trip
+   * Designer's Environment card and the Skyline widget came to report
+   * 05:55/18:05 while the topbar weather pill (which applied them inline) said
+   * 08:10/20:20 for the same place and day (user report).
+   *
+   * `tzOffsetHours` defaults to the device offset for `date`; pass the place's
+   * known offset (e.g. a weather provider's `timezone_offset`) when planning
+   * somewhere in another zone. Returns minutes, nulls in polar cases, and the
+   * polarDay/polarNight flags so callers do not read a wrapped 0:00 as dawn.
+   */
+  function sunTimesFor(lat, lon, date, tzOffsetHours) {
+    // Realm-safe date check: `instanceof Date` is false for a Date built in
+    // another realm (a vm sandbox in the tests, an iframe in the app), which
+    // silently substituted TODAY for the requested day.
+    var d = (date && typeof date.getTime === 'function' && !isNaN(date.getTime())) ? date : new Date();
+    var latDeg = (typeof lat === 'number' && isFinite(lat)) ? lat : 40;
+    var lonDeg = (typeof lon === 'number' && isFinite(lon)) ? lon : 0;
+    var rad = Math.PI / 180;
+    var doy = _dayOfYear(d);
+    var decl = -23.45 * Math.cos(rad * 360 / 365 * (doy + 10));
+    var cosHA = -Math.tan(latDeg * rad) * Math.tan(decl * rad);
+    if (cosHA < -1) return { sunrise: null, sunset: null, polarDay: true, polarNight: false };
+    if (cosHA > 1) return { sunrise: null, sunset: null, polarDay: false, polarNight: true };
+    var haHours = (Math.acos(cosHA) / rad) / 15;
+    var tz = (typeof tzOffsetHours === 'number' && isFinite(tzOffsetHours))
+      ? tzOffsetHours
+      : -d.getTimezoneOffset() / 60;
+    var shift = tz - lonDeg / 15;
+    return {
+      sunrise: _wrapMinutes(Math.floor((12 - haHours + shift) * 60)),
+      sunset: _wrapMinutes(Math.floor((12 + haHours + shift) * 60)),
+      polarDay: false,
+      polarNight: false
+    };
+  }
+
+  /** Minutes since midnight, wrapped into one day (a 25:40 sunset is 1:40 the
+   *  next morning, not a negative reading). */
+  function _wrapMinutes(mins) {
+    return ((mins % 1440) + 1440) % 1440;
+  }
+
   // ── Sun times (deterministic sine-wave approximation) ──────────────
 
   function computeSunTimes(date) {
@@ -325,6 +375,7 @@ var TripTimeAdvisor = (function () {
 
   return {
     computeSunTimes: computeSunTimes,
+    sunTimesFor: sunTimesFor,
     formatTime: _fmtTime,
     formatTime12: _fmtTime12,
     formatTimeFromHours: TimeFormat.formatHours,

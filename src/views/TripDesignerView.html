@@ -661,14 +661,10 @@
     margin-bottom: 8px;
   }
   .td-env-loc-row[hidden] { display: none; }
-  .td-env-loc-row.cached {
-    background: rgba(16,185,129,0.08);
-    border-color: rgba(16,185,129,0.18);
-  }
-  .td-env-loc-row.stale {
-    background: rgba(245,158,11,0.08);
-    border-color: rgba(245,158,11,0.18);
-  }
+  /* No .cached / .stale tints (user request: "we no longer need the cache info
+     here"): the bar states the forecast LOCATION, and the tint was the visual
+     half of a cache claim the Offline & freshness card now owns alone — a
+     green bar with nothing to explain it was worse than no tint. */
   /* Empty-state guidance now lives INSIDE the freshness bar (user
      request): flatten its box so it reads as one merged panel — no extra
      outer box or margin inside the bar; a hairline separator keeps the
@@ -691,20 +687,6 @@
     font-weight: 700;
     letter-spacing: 0.4px;
     color: var(--td-text-secondary, #94a3b8);
-  }
-  .td-env-loc-row.cached .td-env-status-row {
-    color: #34d399;
-  }
-  .td-env-loc-row.stale .td-env-status-row {
-    color: #fbbf24;
-  }
-  .td-env-fresh-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 6px currentColor;
-    flex-shrink: 0;
   }
   .td-env-fresh-text {
     flex: 1;
@@ -1997,10 +1979,14 @@
     position: relative;
   }
   /* ── Sidebar collapse toggle ─────────────────────────────── */
+  /* Justified RIGHT (user request): the control sits at the sidebar's outer
+     right edge, mirroring where the column ends — the expand tab that
+     replaces it is also pinned right, so collapse/expand stay in place
+     instead of jumping across the workspace. */
   .td-side-collapse-btn {
     position: absolute;
     top: 0;
-    left: -16px;
+    right: -16px;
     width: 28px;
     height: 28px;
     border-radius: 8px;
@@ -7703,21 +7689,6 @@
       outline: 2px solid var(--td-accent, #06b6d4);
       outline-offset: 2px;
     }
-    .td-when-range-pill .td-when-range-ico {
-      flex-shrink: 0;
-      font-size: 8.5px;
-      font-weight: 850;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      padding: 3px 6px;
-      border-radius: 6px;
-      /* Token color-mixes only (no hardcoded brand washes — the designer
-         surface re-tints with html[data-color-tint]). */
-      background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
-      border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 42%, transparent);
-      color: color-mix(in srgb, var(--td-accent, #06b6d4) 82%, var(--td-text-primary, #f8fafc));
-      line-height: 1;
-    }
     .td-when-range-pill .td-when-range-val {
       flex: 1;
       text-align: left;
@@ -9668,12 +9639,12 @@
     'designer.when.startLabel': { en: 'Trip Start Date & Time', es: 'Fecha y hora de inicio' },
     'designer.when.durationLabel': { en: 'Trip Duration', es: 'Duración del viaje' },
     'designer.when.range': { en: 'Range', es: 'Rango' },
-    'designer.when.custom': { en: 'CUSTOM', es: 'PERSONALIZADO' },
+    'designer.when.custom': { en: 'Custom', es: 'Personalizado' },
     'designer.when.duration.daytrip': { en: 'Day Trip', es: 'Excursión de día' },
     'designer.when.duration.2day': { en: '2-Day Trip', es: 'Viaje de 2 días' },
     'designer.when.duration.multiday': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
     'designer.when.duration.extended': { en: 'Extended Trek', es: 'Travesía larga' },
-    'designer.when.duration.overnight': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
+    'designer.when.duration.overnight': { en: 'Overnight', es: 'Pernocta' },
     // 🛡️ Recommended chips — safest departure/duration (sunrise-aware +
     // weather-aware). Placeholders ({time}/{sunrise}/{sunset}/{buffer}/
     // {temp}/{hours}/{label}) are substituted in JS at runtime.

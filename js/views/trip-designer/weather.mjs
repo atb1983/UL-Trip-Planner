@@ -263,37 +263,46 @@ globalThis.tdRefreshRecommendedWithWeather = function tdRefreshRecommendedWithWe
 };
 
 globalThis.tdComputeSunTimes = function tdComputeSunTimes(date) {
-  // Delegate to SkyDataService's canonical astronomical declination math
-  // (single source of truth — shared with the dashboard SkylineWidget).
+  // ONE calculator: TripTimeAdvisor.sunTimesFor holds the place-aware math
+  // (declination + hour angle, then the longitude and zone-offset corrections
+  // that turn the solar answer into a clock reading). SkyDataService delegates
+  // to it too, so the designer's Environment card and the dashboard's Skyline
+  // widget can never disagree.
+  //
+  // The HOME LOCATION — both numbers, not just the latitude — is what makes the
+  // result a clock reading: without the longitude the meridian correction is
+  // missing, and the card reported a solar-time day (user report: 05:55/18:05
+  // where the topbar pill said 08:10/20:20 for the same place).
+  var home = null;
+  try {
+    if (typeof window !== 'undefined' && window.SkyDataService && typeof window.SkyDataService.readHomeLocation === 'function') {
+      home = window.SkyDataService.readHomeLocation();
+    }
+  } catch (_) { home = null; }
+  var lat = (home && home.lat != null) ? home.lat : 40.0;
+  var lon = (home && home.lon != null) ? home.lon : null;
   try {
     if (typeof window !== 'undefined' && window.SkyDataService && typeof window.SkyDataService.computeSunTimesForDate === 'function') {
-      var home = (typeof window.SkyDataService.readHomeLocation === 'function') ? window.SkyDataService.readHomeLocation() : null;
-      var lat = (home && home.lat != null) ? home.lat : 40.0;
-      return window.SkyDataService.computeSunTimesForDate(lat, date);
+      return window.SkyDataService.computeSunTimesForDate(lat, date, lon);
     }
   } catch (_) {}
+  // Advisor-direct fallback: the same canonical math, resolved here because
+  // SkyDataService has not loaded yet.
+  try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor
+        && typeof window.TripTimeAdvisor.sunTimesFor === 'function') {
+      return window.TripTimeAdvisor.sunTimesFor(lat, lon, date);
+    }
+  } catch (_) {}
+  // Neither canonical seam is reachable (a partial boot): the date-only sine
+  // model is an approximation, but it is still a LOCAL clock reading, which is
+  // strictly better than a fabricated pair.
   try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor && typeof window.TripTimeAdvisor.computeSunTimes === 'function') {
       return window.TripTimeAdvisor.computeSunTimes(date);
     }
   } catch (_) {}
-  // Last-resort: same declination math inline (cannot reach SkyDataService).
-  try {
-    var doyStart = new Date(date.getFullYear(), 0, 0);
-    var doy = Math.floor((date - doyStart) / 86400000);
-    var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * (Math.PI / 180);
-    var latRad = 40.0 * (Math.PI / 180);
-    var cosH = -Math.tan(latRad) * Math.tan(declination);
-    cosH = Math.max(-1, Math.min(1, cosH));
-    var hourAngle = Math.acos(cosH) * (180 / Math.PI);
-    var dlHrs = (2 * hourAngle) / 15;
-    return {
-      sunrise: Math.round((12 - dlHrs / 2) * 60),
-      sunset: Math.round((12 + dlHrs / 2) * 60)
-    };
-  } catch (_) {
-    return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
-  }
+  return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
 };
 
 // Moon phase + illumination for a date (night-time sun-path card): used to

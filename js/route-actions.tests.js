@@ -99,7 +99,7 @@ function loadRouteActions(opts) {
     },
     addEventListener: (type, fn) => { if (docHandlers[type]) docHandlers[type].push(fn); },
     removeEventListener: () => {},
-    getElementById: () => null
+    getElementById: (id) => (id === 'shell-canvas' ? (win._canvas || null) : null)
   };
   const win = {
     innerWidth: 1200,
@@ -111,9 +111,12 @@ function loadRouteActions(opts) {
       removeItem(k) { delete this._data[k]; }
     },
     globalT: (k, fb) => fb || k,
-    globalShowToast: () => {},
+    globalShowToast: (m, l) => { (win._toasts = win._toasts || []).push({ m, l }); },
     globalShowConfirmDialogV2: () => true
   };
+  // Journey hooks (the shared route → designer flow). Supplied per test so a
+  // group can observe the exact sequence the real app runs.
+  Object.assign(win, opts.win || {});
   win.localStorage.setItem(ROUTE_KEY, JSON.stringify(opts.routes || []));
 
   const sb = {
@@ -308,6 +311,61 @@ async function runTests() {
       const hits = dict.split("'" + key + "':").length - 1;
       t.assert(hits === 2, key + ' is defined in EN and ES (' + hits + ')');
     });
+  });
+
+  // User request: the row menu's 🧭 Use in a Trip must perform the SAME action
+  // as the detail view's 🧭 Plan Trip — both open the designer WITH the route.
+  // The journey used to live in the panel (Use in a Trip only flipped the
+  // shell mode, so the trip opened with no route); it is now this module's,
+  // and the two entry points are driven here against a fake DOM.
+  await tester.group('the shared route \u2192 designer journey (Use in a Trip == Plan Trip)', async (t) => {
+    const calls = [];
+    const canvas = { id: 'shell-canvas' };
+    const hooks = {
+      _canvas: canvas,
+      globalShellMode: { set: (m) => calls.push(['mode', m]) },
+      globalRightInspector: { close: () => calls.push(['closeInspector']) },
+      globalMountTripDesignerView: (c, props) => calls.push(['mount', c === canvas, props]),
+      globalConfirmTripCreation: (fn) => { calls.push(['gate']); fn(); },
+    };
+    const { actions } = loadRouteActions({ routes: [sampleRoute()], win: hooks });
+    t.assert(actions && typeof actions.planTripWithRoute === 'function',
+      'the journey is exposed on the shared action API');
+
+    actions.useInTrip('sr-1');
+    await new Promise((r) => setTimeout(r, 90));
+    const order = calls.map((c) => c[0]).join(' > ');
+    t.assert(calls[0] && calls[0][0] === 'gate',
+      'the shared create-trip gate runs first (an active trip is never silently dropped)');
+    t.assert(calls[1] && calls[1][0] === 'closeInspector',
+      'then the stacked inspector overlay is closed (' + order + ')');
+    t.assert(calls[2] && calls[2][0] === 'mode' && calls[2][1] === 'designing',
+      'then the shell flips into designing (' + order + ')');
+    const mount = calls.filter((c) => c[0] === 'mount').pop();
+    t.assert(!!mount, 'and the designer is mounted on the next tick');
+    t.assert(mount[1] === true, 'into the live #shell-canvas element');
+    t.assert(mount[2] && mount[2].route && mount[2].route.id === 'sr-1',
+      'the route rides along as an explicit mount prop (the whole point)');
+
+    // A route that no longer exists must warn and change nothing — the old
+    // behaviour (flip the mode, mount an empty designer) is what shipped the
+    // "the route is missing" report.
+    const goneCalls = [];
+    const gone = loadRouteActions({
+      routes: [sampleRoute()],
+      win: Object.assign({}, hooks, {
+        globalShellMode: { set: (m) => goneCalls.push(['mode', m]) },
+        globalMountTripDesignerView: () => goneCalls.push(['mount']),
+      }),
+    });
+    gone.actions.useInTrip('sr-does-not-exist');
+    await new Promise((r) => setTimeout(r, 90));
+    t.assert(goneCalls.length === 0, 'an unknown route mounts nothing');
+    const warn = (gone.win._toasts || []).filter((x) => x.l === 'warn');
+    // The sandbox's globalT returns the KEY (no dictionary loaded), so accept
+    // either the resolved copy or the key it stands for.
+    t.assert(warn.length === 1 && /routeUnavailable|no longer available/.test(warn[0].m),
+      '...and says why ("This route is no longer available")');
   });
 
   return tester.report();

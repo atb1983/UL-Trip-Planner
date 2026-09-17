@@ -98,7 +98,7 @@ function createMockElement(tag) {
       if (selector === '.mn-next-up') return this._mnNextUp || (this._mnNextUp = createMockElement('button'));
       if (selector === '.mn-next-down') return this._mnNextDown || (this._mnNextDown = createMockElement('button'));
       if (selector === '.wt-stats-toggle') return this._wtStatsToggle || (this._wtStatsToggle = createMockElement('button'));
-      if (selector === '.mn-stats') return this._mnStats || (this._mnStats = createMockElement('div'));
+      if (selector === '.wt-stats') return this._mnStats || (this._mnStats = createMockElement('div'));
       if (selector === '.wt-mn-tabs') return this._mnTabs || (this._mnTabs = createMockElement('div'));
       if (selector === '[data-gp-action="demo-api-keys"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
@@ -194,7 +194,11 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('Timeline'), 'Rendered Timeline title in header');
     t.assert(slot.innerHTML.includes('wt-mini-body'), 'Included mini body (sparkline + stats)');
     t.assert(slot.innerHTML.includes('mn-stage'), 'Included sparkline stage');
-    t.assert(slot.innerHTML.includes('mn-stats'), 'Included stat row');
+    // The stats row carries the widget's own `wt-` namespace (user request:
+    // the `mn-stats` class is gone — it borrowed the mini chart's `mn-`
+    // vocabulary for a full-width strip of trip figures).
+    t.assert(slot.innerHTML.includes('class="wt-stats"'), 'Included stat row (wt-stats)');
+    t.assert(slot.innerHTML.indexOf('mn-stats') === -1, 'the retired mn-stats class is gone');
     t.assert(slot.innerHTML.includes('widget-mini-preview'), 'Included collapsed mini-preview state');
     t.assert(slot.innerHTML.includes('wt-mn-dot-cold') && slot.innerHTML.includes('wt-mn-dot-hot'),
       'Included cold/hot curve dots');
@@ -211,7 +215,7 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('18:15'), 'Stat row shows camp time 18:15');
     t.assert(slot.innerHTML.includes('-1.8°C'), 'Stat row shows coldest -1.8°C');
     t.assert(slot.innerHTML.includes('21.4°C'), 'Stat row shows hottest 21.4°C');
-    t.assert(slot.innerHTML.includes('mn-camp'), 'Camp stat uses the purple mn-camp class');
+    t.assert(slot.innerHTML.includes('wt-stat wt-camp'), 'Camp stat uses the purple wt-camp class');
     // Hazard chip: day 1 has 3 hazards (rain 85%, gusts 48, freeze).
     t.assert(slot.innerHTML.includes('wt-haz-chip show'), 'Hazard chip rendered for day 1');
     t.assert(/⚠️\s*3/.test(slot.innerHTML.replace(/<[^>]+>/g, ' ')), 'Hazard chip carries count 3');
@@ -268,7 +272,7 @@ const tester = new SimpleTester();
   });
 
   await tester.group('5b. Next-events pager — rows render, past depart re-pins', (t) => {
-    // User request: a component below .mn-stats shows the next 2-3 events
+    // User request: a component below .wt-stats shows the next 2-3 events
     // with ▲/▼ pager arrows. On TODAY's label, past events are dropped and
     // a past depart re-pins to "Depart now" (never recommend the past).
     // Deterministic: the sandbox Date is frozen to 2026-08-21 09:40 (Fri),
@@ -362,9 +366,9 @@ const tester = new SimpleTester();
     const canonicalCss = fs.readFileSync(path.join(__dirname, '..', '..', 'styles', 'styles', '_widgets.css'), 'utf8');
     t.assert(/^\.wt-mn-tabs\s*\{/m.test(canonicalCss) && /^\.wt-mn-tab\s*\{/m.test(canonicalCss),
       'canonical .wt-mn-tabs / .wt-mn-tab rules live in shared _widgets.css');
-    // Tabs sit BELOW the stats row (multi-day only): the .mn-stats element
+    // Tabs sit BELOW the stats row (multi-day only): the .wt-stats element
     // must precede the first tab in the DOM.
-    const statsIdx = slot.innerHTML.indexOf('class="mn-stats"');
+    const statsIdx = slot.innerHTML.indexOf('class="wt-stats"');
     const firstTabIdx = slot.innerHTML.indexOf('data-wt-day="1"');
     t.assert(statsIdx !== -1 && firstTabIdx > statsIdx,
       'Day tabs render below the stats row (stats@' + statsIdx + ' tab@' + firstTabIdx + ')');
@@ -1262,7 +1266,7 @@ const tester = new SimpleTester();
   });
 
   // User request: a canonical header action (round .widget-action-btn
-  // switch, Forecast trend-toggle pattern) shows/hides the .mn-stats row,
+  // switch, Forecast trend-toggle pattern) shows/hides the .wt-stats row,
   // persisted under td_wt_stats_visible (missing key = visible).
   await tester.group('10. Stats-row visibility toggle (header action, persisted)', (t) => {
     const store = {};
@@ -1289,15 +1293,15 @@ const tester = new SimpleTester();
 
     // Click → hides the row, persists '0', flips aria-checked.
     btn.trigger('click');
-    const row = slot.querySelector('.mn-stats');
-    t.assert(!!row && row.hidden === true, 'click hides the .mn-stats row');
+    const row = slot.querySelector('.wt-stats');
+    t.assert(!!row && row.hidden === true, 'click hides the .wt-stats row');
     t.assert(store['td_wt_stats_visible'] === '0', 'click persists td_wt_stats_visible=0');
     t.assert(btn.getAttribute('aria-checked') === 'false',
       'aria-checked flips to false when hidden');
 
     // Click again → restores, persists '1'.
     btn.trigger('click');
-    t.assert(!!row && row.hidden === false, 'second click shows the .mn-stats row');
+    t.assert(!!row && row.hidden === false, 'second click shows the .wt-stats row');
     t.assert(store['td_wt_stats_visible'] === '1', 'second click persists td_wt_stats_visible=1');
     t.assert(btn.getAttribute('aria-checked') === 'true', 'aria-checked flips back to true');
 
@@ -1313,13 +1317,13 @@ const tester = new SimpleTester();
     const slot2 = createMockElement('div');
     sb2.mountWeatherTimelineWidget(slot2);
     const btn2 = slot2.querySelector('.wt-stats-toggle');
-    const row2 = slot2.querySelector('.mn-stats');
+    const row2 = slot2.querySelector('.wt-stats');
     t.assert(!!btn2 && btn2.getAttribute('aria-checked') === 'false',
       'mount with persisted hidden applies aria-checked=false');
     t.assert(!!row2 && row2.hidden === true, 'mount with persisted hidden hides the row');
   });
 
-  // User request: when the .mn-stats row is hidden (header toggle) the
+  // User request: when the .wt-stats row is hidden (header toggle) the
   // next-events pager shows 6 rows instead of the default 3, because the
   // freed vertical space can hold more timeline rows.
   await tester.group('11. Pager shows 6 rows when the stats row is hidden', (t) => {
