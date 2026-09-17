@@ -263,6 +263,48 @@ async function runTests() {
       'the distance is a real value, not the placeholder');
   });
 
+  // User report: the Duration tile read `--` for a trip whose length the tile
+  // beside it already printed. Same rule as the card's strip, one owner
+  // (RouteUiHelpers.routeDurationDisplay), so the two surfaces cannot mark a
+  // derived figure differently.
+  await tester.group('4b. Duration tile: the measured ETA, else the marked estimate', (t) => {
+    const win = runSandbox();
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const stats = RouteUiHelpers.computeRouteStats(ROUTE);
+    t.assert(slot.querySelector('[data-bind="trf-dur"]').textContent === RouteUiHelpers.fmtDuration(stats.duration),
+      'a routed duration prints unmarked');
+    // The label node is only written on the estimate path (the tile's own
+    // template markup carries the plain label), so "no marker" reads as
+    // "never re-labelled".
+    t.assert(slot.querySelector('[data-bind="trf-dur-lbl"]').textContent !== 'Duration est.',
+      'and the label carries no est. marker');
+
+    // The same trip with no routing ETA: the estimate prices it.
+    const noEta = Object.assign({}, ROUTE, { duration: null });
+    const win2 = runSandbox();
+    const slot2 = makeNode();
+    win2.mountTripRouteFull(slot2, { routeData: noEta });
+    const shown = slot2.querySelector('[data-bind="trf-dur"]').textContent;
+    t.assert(/^~\d/.test(shown),
+      'a route with no ETA prints the ~ estimate (got ' + shown + ')');
+    t.assert(slot2.querySelector('[data-bind="trf-dur-lbl"]').textContent === 'Duration est.',
+      'the tile labels it as an estimate');
+
+    // No located stops at all → the panel's own empty state, never a priced
+    // figure: the estimate is not allowed to invent a length to divide by.
+    const noLength = Object.assign({}, ROUTE, {
+      duration: null, distance: null,
+      waypoints: [{ name: 'Nowhere' }, { name: 'Elsewhere' }]
+    });
+    const win3 = runSandbox();
+    const slot3 = makeNode();
+    win3.mountTripRouteFull(slot3, { routeData: noLength });
+    const unbound = slot3.querySelector('[data-bind="trf-dur"]');
+    t.assert(!/^~/.test(String((unbound && unbound.textContent) || '')),
+      'a route with no length is never priced');
+  });
+
   await tester.group('5. Waypoint rows carry their cumulative km', (t) => {
     const win = runSandbox();
     const slot = makeNode();

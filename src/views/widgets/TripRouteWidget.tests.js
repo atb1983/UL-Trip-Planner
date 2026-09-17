@@ -882,11 +882,154 @@ const tester = new SimpleTester();
   });
 
   await tester.group('16. Canonical route line (v10 colour unification)', (t) => {
-    t.assert(/mapLeaflet\.createRoutePolyline\(latlngs/.test(widgetSrc),
-      'the Trip Route line draws through mapLeaflet.createRoutePolyline (one colour owner)');
+    t.assert(/mapLeaflet\.createRoutePolyline\(lineLatLngs/.test(widgetSrc),
+      'the Trip Route line draws through mapLeaflet.createRoutePolyline (one colour owner),'
+      + ' fed by the geometry-first line resolver');
     t.assert(widgetSrc.indexOf("color: '#10b981'") === -1
       && widgetSrc.indexOf("color:'#10b981'") === -1,
       'the private emerald route line is gone (one route colour across surfaces)');
+  });
+
+  // User report: "why we are not able to show this? this is the estimated
+  // duration" — the Duration cell read `--` for every route without a routing
+  // ETA, i.e. every manual chain, while its distance sat in the cell beside it.
+  // The cell now prints the SHARED estimate (RouteUiHelpers.routeDurationDisplay
+  // — the same rule the full panel reads), marked with `~` and "est.".
+  await tester.group('16c. Duration: the measured ETA, else the marked estimate', (t) => {
+    // The REAL shared module, bridged exactly as the shell loads it, so this
+    // pins the integration rather than a stub's opinion of it.
+    function realHelpers() {
+      const sandbox = {
+        window: { globalT: null, Units: null, localStorage: null },
+        console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+        Date, Math, isNaN, JSON, setTimeout, clearTimeout, parseFloat, parseInt, Number, isFinite
+      };
+      vm.createContext(sandbox);
+      const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+      vm.runInContext(src.replace(/^export /gm, ''), sandbox);
+      return sandbox.window.RouteUiHelpers;
+    }
+    function mountWith(routeData, helpers) {
+      const s = runSandbox({ RouteUiHelpers: helpers });
+      const slot = createMockElement('div');
+      s.sandbox.mountTripRouteWidget(slot, { routeData: routeData });
+      return slot.innerHTML;
+    }
+
+    const helpers = realHelpers();
+    const measuredHtml = mountWith(ROUTE_DATA, helpers);
+    const measuredDur = helpers.fmtDuration(ROUTE_DATA.duration);
+    t.assert(measuredHtml.indexOf(measuredDur) !== -1 && measuredHtml.indexOf('~' + measuredDur) === -1,
+      'a routed duration prints as measured, unmarked (want ' + measuredDur + ')');
+    // The cell's own class, not the stylesheet's rule (which names it too).
+    t.assert(measuredHtml.indexOf('tr-stat tr-stat--est') === -1,
+      'and the cell claims no estimate');
+
+    // The manual chain: same stops, no routing ETA, a known distance.
+    const manual = Object.assign({}, ROUTE_DATA, { duration: null, routeFeature: null });
+    const manualHtml = mountWith(manual, helpers);
+    t.assert(manualHtml.indexOf('tr-stat tr-stat--est') !== -1,
+      'a route with no ETA is priced by the estimate');
+    t.assert(/~\d+h/.test(manualHtml),
+      'and the figure carries the ~ marker (never read as measured)');
+    t.assert(manualHtml.indexOf('Duration est.') !== -1,
+      'the label says est.');
+    t.assert(/title="Estimated from this route/.test(manualHtml),
+      'and the cell explains where the number came from');
+
+    // Nothing to price (no length) keeps the honest placeholder.
+    const noLength = Object.assign({}, ROUTE_DATA, {
+      duration: null, distance: null, routeFeature: null,
+      waypoints: [{ name: 'Nowhere' }, { name: 'Elsewhere' }]
+    });
+    const noLenHtml = mountWith(noLength, helpers);
+    t.assert(noLenHtml.indexOf('tr-stat tr-stat--est') === -1 && />--</.test(noLenHtml),
+      'with no length the cell still reads -- and claims nothing');
+  });
+
+  // User report: the widget "loads the route but does not display the
+  // calculated route". The preview drew the polyline from the waypoint list
+  // alone, so a calculated route collapsed back into straight hops between
+  // its stops — and a route whose stops carried no coordinates drew nothing
+  // at all, even though the router's polyline was right there in
+  // routeFeature.geometry. The line is geometry FIRST, stops second.
+  await tester.group('16b. The map line is the CALCULATED geometry, not the stop hops', (t) => {
+    // A recording fake: the widget draws through L.polyline when the shared
+    // map bridge is absent, which is what a sandbox without mapLeaflet does.
+    function recordingLeaflet() {
+      const L = fakeLeaflet();
+      const polys = [];
+      L.polyline = function (latlngs, style) {
+        const p = {
+          _latlngs: latlngs, _style: style,
+          addTo: function () { return p; },
+          setLatLngs: function (ll) { p._latlngs = ll; return p; }
+        };
+        polys.push(p);
+        return p;
+      };
+      L._polylines = polys;
+      return L;
+    }
+    function mountWith(routeData) {
+      const L = recordingLeaflet();
+      const s = runSandbox({ L: L });
+      const slot = createMockElement('div');
+      s.sandbox.mountTripRouteWidget(slot, { routeData: routeData });
+      return L;
+    }
+
+    // A calculated route: three geometry vertices that do NOT pass through the
+    // second stop (the router went around the ridge).
+    const geo = [[-3.0, 40.0], [-3.5, 40.5], [-3.4, 40.6], [-3.2, 40.2]];
+    const L = mountWith({
+      routeId: 'r-geo', name: 'Ridge loop', transportMode: 'walk',
+      location: 'Sierra', difficulty: 'Moderate', surface: 'Trail',
+      distance: 12, ascent: 500, descent: 480, duration: 14400,
+      routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: geo } },
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead' },
+        { lat: 40.2, lon: -3.2, name: 'Camp' }
+      ]
+    });
+    t.assert(L._polylines.length >= 1, 'a calculated route always draws a line');
+    const drawn = L._polylines[L._polylines.length - 1]._latlngs;
+    t.assert(drawn.length === geo.length,
+      'the polyline carries every geometry vertex (got ' + drawn.length + ', want ' + geo.length + ')');
+    t.assert(drawn[1][0] === geo[1][1] && drawn[1][1] === geo[1][0],
+      'geometry [lon,lat] is flipped into Leaflet [lat,lon] order');
+    t.assert(!(drawn.length === 2 && drawn[1][0] === 40.2),
+      'and the line is NOT the two-stop straight hop');
+
+    // Stops with no coordinates but real geometry: the track still draws.
+    const L2 = mountWith({
+      routeId: 'r-gpx', name: 'Imported track', transportMode: 'walk',
+      location: 'Sierra', distance: 8, duration: 7200,
+      routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: geo } },
+      waypoints: [{ name: 'Trailhead' }, { name: 'Camp' }]
+    });
+    t.assert(L2._polylines.length >= 1,
+      'a located-less stop list does not suppress the calculated track');
+
+    // No geometry at all (a manual chain): the stops remain the line.
+    const L3 = mountWith({
+      routeId: null, name: 'Manual', transportMode: 'walk', location: 'Sierra',
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead' },
+        { lat: 40.2, lon: -3.2, name: 'Camp' }
+      ]
+    });
+    const drawn3 = L3._polylines[L3._polylines.length - 1]._latlngs;
+    t.assert(drawn3.length === 2, 'without geometry the waypoint hops are still the line');
+
+    // Source contract: one resolver, used by both the initial draw and the
+    // in-place update, so a route swap cannot fall back to the hops.
+    t.assert(/function _routeLineLatLngs\(/.test(widgetSrc)
+      && /_routeLineLatLngs\(data, latlngs\)/.test(widgetSrc)
+      && /function _hasRouteGeometry\(/.test(widgetSrc)
+      && /\.setLatLngs\(lineLatLngs\)/.test(widgetSrc),
+      'one line resolver + one geometry guard, and the in-place update re-uses the'
+      + ' resolved line (a route swap can never fall back to the stop hops)');
   });
 
   // User request: the whole card opens the FULL Trip Route panel (the

@@ -46,6 +46,9 @@ function loadHelpers(overrides) {
     Units: overrides.Units || null,
     localStorage: overrides.localStorage || null,
     SavedRoutesPanel: overrides.SavedRoutesPanel || null,
+    // The gradient-adjusted pace engine (js/pace-engine.mjs) is an include
+    // global; the duration estimate reads it when a route has a profile.
+    PaceEngine: overrides.PaceEngine || null,
   };
   const sandbox = {
     window: win,
@@ -60,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -785,6 +788,65 @@ async function runTests() {
     // preview card, SavedRoutesPanel all read it off window.RouteUiHelpers).
     t.assert(typeof loadHelpers().win.RouteUiHelpers.projectRouteSvg === 'function',
       'the window bridge carries projectRouteSvg');
+  });
+
+  // A route with no routing ETA used to print `--` for its Duration even when
+  // its distance and shape were both known. The estimate is the pace engine's
+  // gradient-adjusted walking time over the route's own profile, and
+  // routeDurationDisplay is the ONE place that decides whether the printed
+  // figure is measured or derived.
+  await tester.group('duration: the measured ETA wins, otherwise the shared estimate', (t) => {
+    const { exports: h } = loadHelpers();
+    const flatRoute = {
+      activity: 'hike', distance: 10,
+      waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 40.1, lon: -3.1 }]
+    };
+    const flat = h.estimateRouteDurationSec(flatRoute, null);
+    t.assert(!!flat && flat.source === 'pace', 'no profile → the flat activity pace prices the route');
+    t.assert(flat && flat.sec === Math.round((10 / 4.5) * 3600),
+      'hiking prices at 4.5 km/h (got ' + (flat && flat.sec) + 's)');
+    t.assert(flat && flat.estimated === true, 'the result is flagged as an estimate');
+
+    // With a profile AND the pace engine, the profile prices it.
+    const profRoute = {
+      activity: 'hike', distance: 10,
+      routeFeature: { geometry: { coordinates: [[-3.0, 40.0, 1000], [-3.05, 40.05, 1200], [-3.1, 40.1, 1400]] } }
+    };
+    const calls = [];
+    const eng = {
+      etaForProfile: function (pts, km, kph) {
+        calls.push({ pts: pts, km: km, kph: kph });
+        return { hours: 3, avgKph: 3.33 };
+      }
+    };
+    const withEng = loadHelpers({ PaceEngine: eng });
+    const est = withEng.exports.estimateRouteDurationSec(profRoute, null);
+    t.assert(est && est.sec === 10800 && est.source === 'profile',
+      'the pace engine prices the route profile (3h → 10800s)');
+    t.assert(calls.length === 1 && calls[0].km === 10 && calls[0].kph === 4.5
+      && calls[0].pts.length === 3 && calls[0].pts[0].elev === 1000,
+      'the engine receives the profile, the distance and the activity pace');
+
+    // No distance → nothing to price (never a fabricated zero).
+    t.assert(h.estimateRouteDurationSec({ activity: 'hike', waypoints: [] }, null) === null,
+      'a route with no length yields no estimate');
+
+    // Display provenance — the one rule every duration surface reads.
+    const measured = h.routeDurationDisplay({ activity: 'hike', distance: 10, duration: 5400 }, null);
+    t.assert(measured.text === '1h 30m' && measured.estimated === false,
+      'a routed duration prints as measured (got ' + measured.text + ')');
+    const derived = h.routeDurationDisplay(flatRoute, null);
+    t.assert(/^~/.test(derived.text) && derived.estimated === true,
+      'a derived duration carries the ~ marker (got ' + derived.text + ')');
+    const empty = h.routeDurationDisplay({ activity: 'hike' }, null);
+    t.assert(empty.text === '--' && empty.estimated === false,
+      'a route with no length prints the placeholder, unmarked (got ' + empty.text + ')');
+
+    // Bridge exposure for the classic inlined widgets (the Trip Route card and
+    // its full panel both read these off window.RouteUiHelpers).
+    t.assert(typeof loadHelpers().win.RouteUiHelpers.routeDurationDisplay === 'function'
+      && typeof loadHelpers().win.RouteUiHelpers.estimateRouteDurationSec === 'function',
+      'both duration helpers ride the window bridge');
   });
 
   await tester.group('file parses cleanly', (t) => {

@@ -114,7 +114,7 @@
           '<div class="trf-tile trf-tile--dist"><span>' + _t('widget.tripRoute.distance', 'Distance') + '</span><strong data-bind="trf-dist">--</strong></div>' +
           '<div class="trf-tile trf-tile--asc"><span>' + _t('widget.tripRoute.ascent', 'Ascent') + '</span><strong data-bind="trf-asc">--</strong></div>' +
           '<div class="trf-tile trf-tile--desc"><span>' + _t('widget.tripRoute.descent', 'Descent') + '</span><strong data-bind="trf-desc">--</strong></div>' +
-          '<div class="trf-tile"><span>' + _t('widget.tripRoute.duration', 'Duration') + '</span><strong data-bind="trf-dur">--</strong></div>' +
+          '<div class="trf-tile" id="trf-dur-tile"><span data-bind="trf-dur-lbl">' + _t('widget.tripRoute.duration', 'Duration') + '</span><strong data-bind="trf-dur">--</strong></div>' +
         '</div>' +
         // Filled by _drawMap: the host markup comes from the shared
         // mapPreviewHtml helper (one owner), so it cannot be a literal here.
@@ -345,7 +345,26 @@
     setBind(slotEl, 'trf-dist', _fmtDist(stats.dist));
     setBind(slotEl, 'trf-asc', _fmtElev(stats.ascent));
     setBind(slotEl, 'trf-desc', _fmtElev(stats.descent));
-    setBind(slotEl, 'trf-dur', _fmtDuration(stats.duration));
+    // Duration tile: the route's own ETA, else the shared ESTIMATE (~ + "est.")
+    // — a manual chain has no routing ETA, and the tile used to read `--` for a
+    // route whose length the strip beside it already printed (user report).
+    var durCell = { text: _fmtDuration(stats.duration), estimated: false };
+    try {
+      if (window.RouteUiHelpers && typeof window.RouteUiHelpers.routeDurationDisplay === 'function') {
+        var shared = window.RouteUiHelpers.routeDurationDisplay(data, stats);
+        if (shared && typeof shared.text === 'string') durCell = shared;
+      }
+    } catch (_) { /* partial boot — measured value stands */ }
+    setBind(slotEl, 'trf-dur', durCell.text);
+    if (durCell.estimated) {
+      setBind(slotEl, 'trf-dur-lbl', _t('widget.tripRoute.duration', 'Duration')
+        + ' ' + _t('widget.tripRoute.estSuffix', 'est.'));
+      var durTile = slotEl.querySelector ? slotEl.querySelector('#trf-dur-tile') : null;
+      if (durTile && typeof durTile.setAttribute === 'function') {
+        durTile.setAttribute('title', _t('widget.tripRoute.durationEstimated',
+          'Estimated from this route\u2019s distance and elevation \u2014 it carries no routing ETA'));
+      }
+    }
 
     // Waypoint rows: the card's pills carry only the name. Here each row also
     // carries its cumulative km-along-route (the shared `legs` array, so the
@@ -399,7 +418,13 @@
         label: 'Trip Route', icon: '🗺️', accent: '#10b981',
         category: 'trips', type: 'grid',
         desc: 'Full trip route — larger map, stat matrix and per-waypoint check-in state.',
-        pluginId: 'system'
+        // The Full panel is the SAME widget as the card, and the card's
+        // canonical meta (src/views/widgets/WidgetCatalogue.mjs) owns it under
+        // the In-App Map plugin. This registration said 'system', so the
+        // sheet's credit footer read "System plugin" for a Leaflet route map
+        // (user report) and the panel was gated by a different plugin than the
+        // card that opens it — two metas, one widget, contradictory ownership.
+        pluginId: 'map', tier: 'pro'
       });
     }
   }

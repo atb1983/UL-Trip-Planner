@@ -124,7 +124,14 @@
         { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
         // Trip Route (user request): Active-Trip-only surface — the trip's
         // loaded saved route / start → destination → waypoints on a mini
-        // map with waypoint pills + stats. System-owned (no plugin gate).
+        // map with waypoint pills + stats. The WIDGET is owned by the In-App
+        // Map plugin (WidgetRegistry meta pluginId: 'map', the card and its
+        // Full panel alike — a Leaflet route map without the map plugin is
+        // not a surface this app can offer), so the sheet credit reads
+        // "Map plugin" rather than "System plugin". The slot itself is not
+        // declared in the map plugin's surfaces block below because it is
+        // Active-Trip-only: the gallery lists dashboard slots, and the AT
+        // grid owns its own profiles (AT_STEP_*_SLOTS).
         { slot: 'slot-trip-route-at', span: 1, tint: 'slate-light',  label: 'Trip Route', focus: ['active'] },
       ],
       active: [
