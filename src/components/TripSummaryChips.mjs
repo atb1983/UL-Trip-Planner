@@ -26,6 +26,8 @@
  *   - CHIP_ORDER     — canonical ['location','activity','crew','start','duration']
  *   - CHIP_TEMPLATE  — static markup: one hidden .trip-chip per key
  *   - buildChipList(values) — pure: values → ordered [{key,icon,label}]
+ *   - resolveDurationSource(values) — the trip's SHAPE ('overnight') from a
+ *     raw draft, whatever spelling it carries
  *   - syncChips(container, values) — idempotent hydrate of a container
  *     holding [data-chip] nodes (reuses nodes, so in-place flash targets
  *     keep working) and hides the row when every chip is empty.
@@ -202,6 +204,57 @@
    *  the trip is, so there the tail is the only length on the pill. Testing the
    *  label for a digit got that wrong for 'Day Trip' — the one label that counts
    *  in words. */
+  /** The trip's SHAPE — 'overnight' when the plan crosses the night.
+   *
+   *  An overnight plan keeps a FRACTIONAL durationDays (the distance from its
+   *  start to tomorrow's sunrise), so it is < 1 by definition and the length
+   *  ladder below can only ever answer "Quick Trip" for it. The shape
+   *  therefore travels WITH the trip, and this function is its ONE reader:
+   *  every caller passes the raw draft fields and this decides, so no surface
+   *  can forget a spelling (user report: the Dashboard hero chip read
+   *  "⚡ Quick Trip · 14h" for an overnight plan because it passed the length
+   *  but not the shape).
+   *
+   *  Recognised spellings: the designer's own `durationSource`, plus the
+   *  app-wide aliases the other overnight readers switch on (`tripType`,
+   *  `duration`, `isOvernight`, `stayOvernight`, `overnight`).
+   *
+   *  COMPATIBILITY: a draft saved before the shape field existed carries no
+   *  marker at all, and the only answer left is the wrong one. Those are
+   *  resolved from the trip's own window (crossesMidnightIntoMorning). */
+  function resolveDurationSource(values) {
+    if (!values || typeof values !== 'object') return '';
+    if (values.durationSource === 'overnight' || values.tripType === 'overnight'
+        || values.duration === 'overnight' || values.isOvernight || values.stayOvernight
+        || values.overnight) {
+      return 'overnight';
+    }
+    if (values.durationSource) return values.durationSource;
+    return crossesMidnightIntoMorning(values) ? 'overnight' : '';
+  }
+
+  /** Does this SUB-DAY plan end in the morning of a LATER calendar day?
+   *
+   *  The overnight shape is "out this evening, back at tomorrow's sunrise", so
+   *  that is what this tests: a fractional duration (< 1 day, the only range
+   *  the length ladder gets wrong) whose end lands on a later date in the
+   *  04:00–12:00 band. The band matters — a 22:30 three-hour loop finishes at
+   *  01:30, which is late, not a camp; a 2–3h evening loop finishes the same
+   *  day and never enters here at all. */
+  function crossesMidnightIntoMorning(values) {
+    var days = (typeof values.durationDays === 'number') ? values.durationDays : parseFloat(values.durationDays);
+    if (!isFinite(days) || days <= 0 || days >= 1) return false;
+    if (!values.startDate) return false;
+    var start = new Date(values.startDate);
+    if (isNaN(start.getTime())) return false;
+    var end = new Date(start.getTime() + Math.round(days * 1440) * 60000);
+    var sameDay = end.getFullYear() === start.getFullYear()
+      && end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+    if (sameDay) return false;
+    var h = end.getHours();
+    return h >= 4 && h < 12;
+  }
+
   function formatDurationType(days, durationSource) {
     // An OVERNIGHT plan is a SHAPE, not a length. Its stored fraction is the
     // distance to tomorrow's sunrise, so it is < 1 by definition — read as a
@@ -259,7 +312,7 @@
       } else if (key === 'duration') {
         var dur = formatDuration(values.durationDays);
         if (dur && values.durationType) {
-          var type = formatDurationType(values.durationDays, values.durationSource);
+          var type = formatDurationType(values.durationDays, resolveDurationSource(values));
           // The combined chip is type + length, but the type LABEL sometimes
           // already states the length: '2-Day Trip · 2d' and 'Day Trip · 1d'
           // said the same thing twice (user report). Those two drop the
@@ -384,6 +437,9 @@
     ACTIVITY_DISPLAY: Object.assign({}, ACTIVITY_DISPLAY),
     CHIP_TEMPLATE: CHIP_TEMPLATE,
     buildChipList: buildChipList,
+    // The trip's SHAPE ('overnight' | other | '') resolved from a raw draft —
+    // the one rule every surface and the weather timeline share.
+    resolveDurationSource: resolveDurationSource,
     syncChips: syncChips,
     formatLocation: formatLocation,
     formatActivity: formatActivity,

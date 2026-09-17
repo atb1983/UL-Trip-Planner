@@ -2409,6 +2409,14 @@ function globalMountDashboardView(canvasEl, props) {
           crew: atDraft ? (atDraft.crew || '') : '',
           startDate: atDraft ? (atDraft.startDate || '') : '',
           durationDays: atDraft && typeof atDraft.durationDays === 'number' ? atDraft.durationDays : null,
+          // The trip's SHAPE, in every spelling a draft may carry it. Without
+          // it the dashboard hero chip labelled an overnight plan through the
+          // length ladder — "⚡ Quick Trip · 14h" for a trip that camps
+          // (user report). TripSummaryChips.resolveDurationSource owns the
+          // rule, so this surface never has to re-derive it.
+          durationSource: atDraft ? atDraft.durationSource : '',
+          tripType: atDraft ? atDraft.tripType : '',
+          duration: atDraft ? atDraft.duration : '',
           activityIcon: atDraft ? (atDraft.activityIcon || '') : '',
           durationType: atDraft ? (atDraft.durationType || '') : ''
         };
