@@ -759,8 +759,13 @@ async function runTests() {
     // deployed ~3h 12m ago → "03:12:00"-ish, identical wording to #ov-timer.
     t.assert(/⏱ 03:12:\d\d/.test(fullHtml),
       'active: elapsed time hero renders in HH:MM:SS (found ' + (fullHtml.match(/⏱[^<]*/) || ['none'])[0] + ')');
-    t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') !== -1,
-      'active: sub reads On trail + the next waypoint name');
+    // The next stop is stated ONCE: the merged Next Waypoint row of this same
+    // card owns it, so the hero sub carries the phase alone (user request: the
+    // active-trip panes carry one summary card, one statement of each fact).
+    t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') === -1,
+      'active: the hero sub states the phase only — the merged row owns the next stop');
+    t.assert(fullHtml.indexOf('id="atf-status-next"') !== -1 && fullHtml.indexOf('Next Waypoint') !== -1,
+      'active: the Next Waypoint row is folded into the Trip Status card');
     t.assert(fullHtml.indexOf('📍 3 stops') !== -1 && fullHtml.indexOf('📍 24.0 km') === -1,
       'active: the chip counts waypoints and never repeats the route distance');
     t.assert(fullHtml.indexOf('💧 3.4L') !== -1 && fullHtml.indexOf('🍎 1,850 kcal') !== -1
@@ -774,7 +779,192 @@ async function runTests() {
     t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && /⏱ 03:12:\d\d/.test(compactHtml),
       'active compact: status strip shows the elapsed time in HH:MM:SS');
     t.assert(compactHtml.indexOf('Next: Waterfall') !== -1,
-      'active compact: status strip shows the next waypoint');
+      'active compact: status strip keeps the one-line next waypoint (no merged row there)');
+  });
+
+  // User request: the active-trip panes carry ONE summary card. The standalone
+  // 📍 Next Waypoint card is gone; its content lives in the Trip Status card as
+  // a ruled sub-row, so a reader gets the stop, its distance and its elevation
+  // delta without scanning two cards for the same answer.
+  await tester.group('trip status: the Next Waypoint row is folded into the one summary card', (t) => {
+    function activeHtml(extra, wpOverrides) {
+      const wps = (wpOverrides || [
+        { name: 'Trailhead', distance: 0, elevation: 2000 },
+        { name: 'Waterfall', distance: 6, elevation: 2400 },
+        { name: 'Camp', distance: 12, elevation: 2100 },
+      ]);
+      const sb = buildSandbox({
+        storage: Object.assign({
+          'td_shell_designer_draft': JSON.stringify({
+            name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+            durationDays: 1, distance: 24, routeId: 'r1',
+          }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        }, extra || {}),
+      });
+      sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+      sb.sandbox.window.SavedRoutesPanel = {
+        getRoutes: function () { return [{ id: 'r1', distance: 24, waypoints: wps }]; },
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, {});
+      return { html: slot._innerHTML, slot: slot, sb: sb };
+    }
+
+    const up = activeHtml();
+    const html = up.html;
+    // Exactly one statement of the stop, and it sits INSIDE the status card
+    // (between the card's opening div and the pane's next sibling card).
+    t.assert((html.match(/Next Waypoint/g) || []).length === 1,
+      'the panel states "Next Waypoint" exactly once (no second card)');
+    const cardStart = html.indexOf('data-atf-card="status"');
+    const paneEnd = html.indexOf('data-atf-cond-slot');
+    const nextIdx = html.indexOf('id="atf-status-next"');
+    t.assert(nextIdx !== -1 && nextIdx > cardStart && (paneEnd === -1 || nextIdx < paneEnd),
+      'the row lives inside the Trip Status card, before the Conditions card');
+    t.assert(html.indexOf('>Waterfall<') !== -1 && html.indexOf('6.0 km to point') !== -1,
+      'the row names the stop and its distance in the canonical unit format');
+    t.assert(html.indexOf('+400 m') !== -1 && html.indexOf('elevation gain') !== -1,
+      'the gauge reads the elevation DELTA from the trailhead and labels it a gain');
+    // The jump to the itinerary is a real control now (it was a click-handled
+    // <span>, unreachable by keyboard).
+    t.assert(/<button[^>]*data-jump-tab="route"/.test(html)
+      && html.indexOf('All Stops (3) →') !== -1,
+      'the itinerary door is a <button> carrying the stop count');
+
+    // Downhill stop → loss wording + the sky tone class.
+    const down = activeHtml({}, [
+      { name: 'Trailhead', distance: 0, elevation: 2400 },
+      { name: 'Saddle', distance: 4, elevation: 2000 },
+    ]);
+    t.assert(down.html.indexOf('-400 m') !== -1 && down.html.indexOf('elevation loss') !== -1
+      && down.html.indexOf('atf-status-next-elev-val is-down') !== -1,
+      'a descending stop reads as a loss and takes the is-down tone');
+
+    // No trailhead elevation to subtract → the stop's own height, labelled
+    // "elevation", exactly as the retired card fell back.
+    const noBase = activeHtml({}, [
+      { name: 'Trailhead', distance: 0 },
+      { name: 'Saddle', distance: 4, elevation: 2000 },
+    ]);
+    t.assert(noBase.html.indexOf('2000 m') !== -1 && noBase.html.indexOf('>elevation<') !== -1,
+      'without a trailhead height the gauge shows the stop\u2019s own elevation');
+
+    // Imperial preference: both figures follow it (the retired card hardcoded km).
+    const impSb = buildSandbox({
+      units: 'imperial',
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 24, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    impSb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Trailhead', distance: 0, elevation: 2000 },
+          { name: 'Waterfall', distance: 6, elevation: 2400 },
+        ] }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), impSb.sandbox);
+    const impSlot = buildMockSlot();
+    impSb.sandbox.window.mountActiveTripFull(impSlot, {});
+    t.assert(impSlot._innerHTML.indexOf('3.7 mi to point') !== -1
+      && impSlot._innerHTML.indexOf('+1312 ft') !== -1,
+      'the distance and the delta both honour the m/ft preference');
+
+    // Plugin off → no Route tab → the row stays, the door to it does not.
+    const noTab = activeHtml({ plugin_map: 'false' });
+    t.assert(noTab.html.indexOf('id="atf-status-next"') !== -1
+      && noTab.html.indexOf('data-jump-tab') === -1 && noTab.html.indexOf('All Stops') === -1,
+      'without the Route tab the row renders but offers no door');
+
+    // Pre-deploy and completed trips state no "next" stop.
+    const preSb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', durationDays: 1, routeId: 'r1',
+        }),
+      },
+    });
+    preSb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Trailhead', distance: 0, elevation: 2000 },
+          { name: 'Waterfall', distance: 6, elevation: 2400 },
+        ] }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), preSb.sandbox);
+    const preSlot = buildMockSlot();
+    preSb.sandbox.window.mountActiveTripFull(preSlot, {});
+    t.assert(preSlot._innerHTML.indexOf('atf-status-next') === -1
+      && preSlot._innerHTML.indexOf('Next Waypoint') === -1,
+      'pre-deploy: no next-stop row (nothing to be next to yet)');
+
+    const doneSb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', durationDays: 1, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }),
+      },
+    });
+    doneSb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Trailhead', distance: 0, elevation: 2000 },
+          { name: 'Waterfall', distance: 6, elevation: 2400 },
+        ] }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), doneSb.sandbox);
+    const doneSlot = buildMockSlot();
+    doneSb.sandbox.window.mountActiveTripFull(doneSlot, {});
+    t.assert(doneSlot._innerHTML.indexOf('atf-status-next') === -1,
+      'complete: the recap card states no next stop');
+
+    // Wiring: the door runs the panel\u2019s own tab switch (one handler, the Route
+    // tab is clicked — never a second navigation path).
+    const wiredSb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 24, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    wiredSb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Trailhead', distance: 0, elevation: 2000 },
+          { name: 'Waterfall', distance: 6, elevation: 2400 },
+        ] }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), wiredSb.sandbox);
+    const fired = [];
+    const routeTab = { clicks: 0, click() { this.clicks++; } };
+    const slotW = buildMockSlot();
+    slotW._els['[data-jump-tab]'] = { addEventListener(type, fn) { if (type === 'click') fired.push(fn); } };
+    slotW._els['[data-atf-tab="route"]'] = routeTab;
+    wiredSb.sandbox.window.mountActiveTripFull(slotW, {});
+    t.assert(fired.length === 1, 'the row\u2019s door is wired exactly once');
+    fired[0]();
+    t.assert(routeTab.clicks === 1, 'tapping it activates the Route tab through the canonical tab switch');
+
+    // Source contract: one owner for the row, and the retired card is gone for
+    // good (a later edit must not reintroduce a second card by accident).
+    t.assert((mjsSrc.match(/data-jump-tab="route"/g) || []).length === 1,
+      'exactly one jump-to-itinerary MARKUP control exists (the wiring query is separate)');
+    t.assert(mjsSrc.indexOf('atf-status-next') !== -1
+      && !/atf-card-action[^\n]*data-jump-tab/.test(mjsSrc),
+      'the row is the merged home of the next waypoint (no card-action variant left)');
   });
 
   // User request (de-duplication): the route's TOTAL distance renders on the
