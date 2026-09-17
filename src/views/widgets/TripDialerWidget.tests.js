@@ -248,7 +248,9 @@ function buildSandbox(opts) {
     setTimeout, clearTimeout, setInterval, clearInterval,
     document: {},
     window: win,
-    Date: Date,
+    // overrides.Date pins the clock (see pinnedDate) so a countdown can be
+    // asserted at a fixed time of day.
+    Date: (opts.overrides && opts.overrides.Date) || Date,
   };
   vm.createContext(sb);
   // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the widget in
@@ -257,6 +259,26 @@ function buildSandbox(opts) {
   vm.runInContext(stripEsm(routeHelpersSrc), sb);
   try { vm.runInContext(stripEsm(gearCoreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
   return { sandbox: sb };
+}
+
+/**
+ * A Date whose "now" is pinned to `iso`: `new Date()` and Date.now() both read
+ * that instant, every other construction and Date.parse behave normally. The
+ * countdown metric is day-based, so its regressions need a fixed clock (the bug
+ * only shows in the hours before midnight).
+ */
+function pinnedDate(iso) {
+  const fixed = new Date(iso).getTime();
+  return class extends Date {
+    constructor(...args) { super(...(args.length ? args : [fixed])); }
+    static now() { return fixed; }
+  };
+}
+
+function localIso(date, hh, mm) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+    + 'T' + pad(hh) + ':' + pad(mm);
 }
 
 function minimalI18nDict() {
@@ -409,6 +431,50 @@ async function runTests() {
     var departs = slot.querySelector('[data-bind="tp-departs"]');
     t.assert(departs && departs.textContent === '5d left',
       'date-only startDate counts days from local midnight (got: ' + (departs && departs.textContent) + ')');
+  });
+
+  await tester.group('daysUntil counts CALENDAR days — tomorrow 08:00 is never "Today"', (t) => {
+    // User report: the Start Hour cell read "Today" for a trip starting
+    // tomorrow. The designer's TOMORROW chip writes tomorrow at 08:00, so
+    // picking it in the evening put the start ~12h away and the old
+    // Math.round(hours / 24) collapsed that to 0.
+    const i18n = minimalI18nDict();
+    const mountAt = (nowIso, startIso) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, Date: pinnedDate(nowIso) } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, {
+        draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: startIso },
+        span: 2,
+      });
+      const el = slot.querySelector('[data-bind="tp-departs"]');
+      return el ? el.textContent : null;
+    };
+    const today = new Date();
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const dayAfter = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 2);
+    // 21:30 is the reported window: the TOMORROW chip is ~10.5h away, so the
+    // old hour-delta rounding dropped it to 0 — and the +2 chip (34.5h) read
+    // "1d left", i.e. a whole day short.
+    const evening = localIso(today, 21, 30);
+
+    t.assert(mountAt(evening, localIso(tomorrow, 8, 0)) === '1d left',
+      '21:30 tonight → tomorrow 08:00 reads "1d left" (got: '
+      + mountAt(evening, localIso(tomorrow, 8, 0)) + ')');
+    t.assert(mountAt(evening, localIso(tomorrow, 0, 0)) === '1d left',
+      'just after midnight is still tomorrow, however close it is');
+    t.assert(mountAt(evening, tomorrow.getFullYear() + '-'
+      + String(tomorrow.getMonth() + 1).padStart(2, '0') + '-'
+      + String(tomorrow.getDate()).padStart(2, '0')) === '1d left',
+      'a date-only tomorrow still counts as one day out');
+    t.assert(mountAt(evening, localIso(dayAfter, 8, 0)) === '2d left',
+      'the +2 chip reads "2d left"');
+
+    // The contracts the old rounding was protecting must still hold.
+    t.assert(mountAt(evening, localIso(today, 21, 30)) === 'Today',
+      'a start later TODAY still reads "Today"');
+    t.assert(mountAt(localIso(today, 23, 50), localIso(today, 23, 0)) === 'Start passed',
+      'a start earlier today reads "Start passed" (the day count stays 0)');
   });
 
   await tester.group('canonical object-shaped checklist {name:true} drives packing progress', (t) => {

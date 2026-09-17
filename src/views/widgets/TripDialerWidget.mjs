@@ -760,20 +760,24 @@ function daysUntil(iso) {
     var isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(text);
     var ms = isDateOnly ? new Date(text + 'T00:00:00').getTime() : Date.parse(text);
     if (isNaN(ms)) return null;
-    // Date-only values (no time) mean "that whole day starts at local
-    // midnight", so measure from the START OF TODAY rather than Date.now().
-    // Otherwise, when the current time is past mid-day, up to a full day of
-    // fraction is lost and a start 5 calendar days out reads "4d left"
-    // instead of "5d left". Timestamp values keep measuring from Date.now().
-    var nowMs = isDateOnly ? (function () {
-      var t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime();
-    })() : Date.now();
-    var diff = ms - nowMs;
-    if (diff <= 0) return 0;
-    // Round to the nearest day WITHOUT a floor of 1: a start later today
-    // (e.g. 6h away) must read "Today" (0), not "1d left" (user request:
-    // "it says ⏰ 1d left when actually Start time passed").
-    return Math.round(diff / 86400000);
+    // CALENDAR days, in LOCAL time — the metric answers "which DAY does this
+    // trip start on?", so it must not round an hour delta. The designer's
+    // TOMORROW chip writes tomorrow at 08:00 (see js/views/trip-designer/
+    // starting.mjs): measured at 20:00 tonight that is 12 hours away, and
+    // Math.round(hours / 24) called it 0 — the Start Hour cell read "Today"
+    // for a trip that starts tomorrow (user report).
+    //
+    // Midnight-to-midnight also makes the count exact across a DST boundary,
+    // where a plain /86400000 is off by an hour and the rounding can flip the
+    // answer. A start later TODAY is still 0 ("Today", the pinned contract:
+    // "it says ⏰ 1d left when actually Start time passed"), and a past day
+    // still returns 0 — the start-passed branch owns that copy.
+    var start = new Date(ms);
+    var now = new Date();
+    var startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var days = Math.round((startDay - today) / 86400000);
+    return days > 0 ? days : 0;
   } catch (_) { return null; }
 }
 
