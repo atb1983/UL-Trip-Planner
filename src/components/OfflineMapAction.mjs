@@ -221,6 +221,11 @@
     // as "↻ Retry" instead of dropping back to a "Download map" that reads
     // like the failure never happened.
     var retryPending = false;
+    // WHY the last attempt failed, in the user's language — the toast that
+    // announced it is transient, and a bare "↻ Retry" with no reason is the
+    // report that produced this line (user: "this doesnt work"). Painted into
+    // the control's hint line, title, accessible name and data-cache-reason.
+    var retryReason = '';
     var lastSig = '';
     var lastCheckedAt = 0;
     var scanning = false;
@@ -349,20 +354,34 @@
       // The area's cost, offered only while the control downloads (a stored
       // area's click deletes, and "how big is it" is no longer the question).
       var showCost = !!estimate && !isStored && next !== 'deleting';
+      // A pending retry says WHY instead of what it would cost — the reason is
+      // the only thing that helps at that point (and the cost stays on
+      // data-cache-estimate / the title).
+      var hintText = (next === 'retry' && retryReason)
+        ? retryReason : (showCost ? estimate.short : '');
       if (hint) {
-        hint.textContent = showCost ? estimate.short : '';
-        hint.hidden = !showCost;
+        hint.textContent = hintText;
+        hint.hidden = !hintText;
       }
+      if (next === 'retry' && retryReason) button.setAttribute('data-cache-reason', retryReason);
+      else button.removeAttribute('data-cache-reason');
       if (showCost) button.setAttribute('data-cache-estimate', estimate.short);
       else button.removeAttribute('data-cache-estimate');
       // Toggle contract: once the area is stored, a click deletes it — so the
       // label, title and accessible name all describe that action.
-      button.setAttribute('title', isStored
-        ? t('panel.savedRoutes.deleteCacheTitle', 'This route\u2019s map is stored offline — click to delete it')
-        : (showCost ? estimate.title : t('panel.savedRoutes.cacheTitle', 'Download this route\u2019s map area for offline use')));
-      button.setAttribute('aria-label', isStored
+      var actionTitle = isStored
+        ? t('panel.savedRoutes.deleteCacheTitle', 'This route\u2019s map is stored offline \u2014 click to delete it')
+        : (showCost ? estimate.title : t('panel.savedRoutes.cacheTitle', 'Download this route\u2019s map area for offline use'));
+      var actionLabel = isStored
         ? t('panel.savedRoutes.deleteCacheLabel', 'Delete cached map')
-        : t('panel.savedRoutes.downloadMap', 'Download map') + (showCost ? ' \u00b7 ' + estimate.short : ''));
+        : t('panel.savedRoutes.downloadMap', 'Download map') + (showCost ? ' \u00b7 ' + estimate.short : '');
+      if (next === 'retry' && retryReason) {
+        button.setAttribute('title', retryReason + ' \u2014 ' + actionTitle);
+        button.setAttribute('aria-label', actionLabel + ' \u00b7 ' + retryReason);
+      } else {
+        button.setAttribute('title', actionTitle);
+        button.setAttribute('aria-label', actionLabel);
+      }
     }
 
     /** Repaint the cost line alone (no cache read) — for a target that moved
@@ -406,7 +425,7 @@
         if (busy || scanning) return true;                                  // one scan in flight
         if (sig === lastSig && (now - lastCheckedAt) < recheckMs) return true;
       }
-      if (sig !== lastSig) retryPending = false;   // the old failure was another area
+      if (sig !== lastSig) { retryPending = false; retryReason = ''; }   // the old failure was another area
       lastSig = sig;
       lastCheckedAt = now;
       scanning = true;
@@ -422,6 +441,7 @@
           if (retryPending) paint('retry'); else paint('missing');
         } else {
           retryPending = false;
+          retryReason = '';
           paint(state);
         }
         if (typeof o.onStateChange === 'function') {
@@ -458,28 +478,35 @@
       var coverage = (result && typeof result.coverage === 'number') ? result.coverage : null;
       var verified = (result && typeof result.verified === 'number') ? result.verified : null;
       var verifiedAll = !!(result && result.verifiedAll);
-      if (result && result.timedOut) {
-        toast(t('panel.savedRoutes.cacheTimeout', 'Map download timed out — try again'), 'error');
+      // Announce AND remember the failure: the toast is gone in seconds, but
+      // the control keeps saying "↻ Retry" — it has to say why (see
+      // retryReason / paint).
+      function fail(key, fallback, level) {
+        retryReason = t(key, fallback);
+        toast(retryReason, level);
         return false;
+      }
+      if (result && result.timedOut) {
+        return fail('panel.savedRoutes.cacheTimeout', 'Map download timed out — try again', 'error');
       }
       if (result && result.cacheUnavailable) {
-        toast(t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
-        return false;
+        return fail('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device', 'error');
       }
       if (attempted === 0 && loaded === 0 && failed === 0) {
-        toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'warn');
-        return false;
+        return fail('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection', 'warn');
       }
       if (failed > 0 && loaded === 0) {
-        toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-        return false;
+        return fail('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection', 'error');
       }
       if (verified === 0 || (verified != null && !verifiedAll && coverage === 0)) {
-        // Tiles went over the network but were NOT persisted to the real SW
-        // cache (service worker not controlling yet) — never claim "Cached".
-        toast(t('panel.savedRoutes.cacheRetryWaiting', 'Service worker not ready — try again in a moment'), 'warn');
-        return false;
+        // The tiles were fetched but the tile cache stayed EMPTY, so nothing
+        // may claim "Cached". Control by a service worker is no longer part of
+        // this verdict (the page stores the tiles itself): an empty store now
+        // means the writes were refused or the responses were not usable.
+        return fail('panel.savedRoutes.cacheRetryWaiting',
+          'The map could not be stored for offline use — try again', 'warn');
       }
+      retryReason = '';
       var capped = !!(result && result.capped);
       toast(capped
         ? t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
@@ -504,6 +531,7 @@
       if (busy) return;
       busy = true;
       retryPending = false;
+      retryReason = '';
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       paint('warming');
@@ -511,6 +539,15 @@
       // click, so the toast and the control agree.
       toast(t('panel.savedRoutes.caching', 'Caching…') + (estimate ? ' · ' + estimate.short : ''), 'info');
       var usedOpts = cacheOpts(api, tg);
+      // One failure path for the three ways a warm can die without a report
+      // (a thrown call, a rejected promise, an onError) — same copy, same
+      // remembered reason.
+      function failedHard() {
+        retryReason = t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection');
+        toast(retryReason, 'error');
+        retryPending = true;
+        settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
+      }
       var verifying = false;
       var warm;
       try {
@@ -535,23 +572,14 @@
             if (!ok) retryPending = true;
             settle({ kind: 'download', ok: ok, result: result, opts: usedOpts });
           },
-          onError: function () {
-            toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-            retryPending = true;
-            settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
-          }
+          onError: function () { failedHard(); }
         });
       } catch (_) {
-        toast(t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection'), 'error');
-        retryPending = true;
-        settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
+        failedHard();
         return;
       }
       if (warm && typeof warm.catch === 'function') {
-        warm.catch(function () {
-          retryPending = true;
-          settle({ kind: 'download', ok: false, result: null, opts: usedOpts });
-        });
+        warm.catch(function () { failedHard(); });
       }
     }
 

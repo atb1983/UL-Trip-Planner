@@ -317,7 +317,12 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
 
     // Failure outcomes (one controller each, driven through onComplete).
     const run = async (result, loaded, failed) => {
-      const h = load({ mapLeaflet: { warmRouteTiles: (r, opts) => { h.opts = opts; return Promise.resolve({}); } } });
+      const hint = makeControl();
+      const h = load({
+        mapLeaflet: { warmRouteTiles: (r, opts) => { h.opts = opts; return Promise.resolve({}); } },
+        opts: { hint: hint },
+      });
+      h.hint = hint;
       h.controller.refresh();
       await tick();
       h.controller.download();
@@ -328,6 +333,9 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     const timedOut = await run({ attempted: 1, timedOut: true }, 0, 1);
     t.assert(timedOut.toasts.some((x) => x.m === 'Map download timed out — try again' && x.l === 'error'),
       'a deadline reports a timeout, not a silent freeze');
+    t.assert(timedOut.hint.textContent === 'Map download timed out — try again'
+      && timedOut.button.getAttribute('data-cache-reason') === 'Map download timed out — try again',
+      'the ↻ Retry control says WHY it failed (hint line + data-cache-reason)');
     const unavailable = await run({ attempted: 0, cacheUnavailable: true }, 0, 0);
     t.assert(unavailable.toasts.some((x) => x.m === 'Offline maps are not available on this device'),
       'no usable service worker reports the offline-unavailable error');
@@ -335,8 +343,32 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     t.assert(allFailed.toasts.some((x) => x.m === 'Could not cache the map — check your connection' && x.l === 'error'),
       'every tile failing reports the connection error');
     const stalled = await run({ attempted: 4, cached: 0, total: 4, coverage: 0, verified: 0, verifiedAll: false }, 4, 0);
-    t.assert(stalled.toasts.some((x) => x.m === 'Service worker not ready — try again in a moment'),
-      'a warm that stored nothing reports the waiting state');
+    t.assert(stalled.toasts.some((x) => x.m === 'The map could not be stored for offline use — try again'),
+      'a warm that stored nothing reports the store failure (never "Cached")');
+    // A reasonless "↻ Retry" was the user report this pins: whatever failed
+    // has to stay readable after the toast is gone.
+    t.assert(stalled.hint.textContent === 'The map could not be stored for offline use — try again',
+      'the retry hint line carries the reason, not the area cost');
+    // The reason is cleared once an attempt genuinely stores the area — a stale
+    // warning must not survive a working download.
+    const recHint = makeControl();
+    const rec = load({
+      mapLeaflet: {
+        isRouteCached: () => Promise.resolve('cached'),
+        warmRouteTiles: (r, opts) => {
+          opts.onComplete(2, 0, { attempted: 2, cached: 2, total: 2, coverage: 100, verified: 2, verifiedAll: true });
+          return Promise.resolve({});
+        },
+      },
+      opts: { hint: recHint },
+    });
+    rec.controller.refresh();
+    await tick();
+    rec.controller.download();
+    await tick();
+    t.assert(rec.controller.state() === 'cached', 'a successful retry reaches Cached');
+    t.assert(rec.button.getAttribute('data-cache-reason') === null && recHint.textContent === '',
+      'a stored area carries no failure reason');
     const capped = await run({ attempted: 2000, cached: 900, total: 2400, coverage: 38, verified: 900, verifiedAll: false, capped: true }, 2000, 0);
     t.assert(capped.toasts.some((x) => x.m === 'Partial offline coverage' && x.l === 'warn'),
       'a capped/partial download says so');
