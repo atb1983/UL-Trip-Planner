@@ -529,6 +529,104 @@ const tester = new SimpleTester();
       'live carry still resolves the carryLabel i18n key');
   });
 
+  // ── Trip scoping (user report: "Trail POI widget refill should be reset if
+  // the user creates a new trip") ──────────────────────────────────────
+  // Both of the radar's OWN state stores outlived the trip: the intake log is
+  // keyed by day and the manual sources by category, so a brand-new trip
+  // opened with the previous trip's refills and hand-added sources on screen.
+  // Entries now carry the trip they were captured on and only the current
+  // trip's are read back — a reset in effect, without deleting anything.
+  await tester.group('11. A new trip starts the radar clean (intake + manual sources)', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ perPersonWaterRate: 0.5, foodKg: 0.8, totalWater: 4, scenario: { duration: 10 } })
+    };
+    const TRIP_A = {
+      origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-20T08:00', durationDays: 2,
+      route: { waypoints: [{ lat: 40, lon: -3, name: 'Trailhead' }, { lat: 41, lon: -4, name: 'Camp' }] }
+    };
+    const TRIP_B = {
+      origin: 'Zermatt', destination: 'Matterhorn', startDate: '2026-10-05T07:00', durationDays: 3,
+      route: { waypoints: [{ lat: 45, lon: 7, name: 'Zermatt' }, { lat: 46, lon: 8, name: 'Hut' }] }
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (20 * 60 * 1000)
+    });
+    const raw = (key) => { const v = sandbox.localStorage.getItem(key); return v ? JSON.parse(v) : null; };
+    const intakeEntry = () => {
+      const map = raw('td_water_intake_log') || {};
+      const keys = Object.keys(map);
+      return keys.length ? map[keys[0]] : null;
+    };
+
+    // ── Trip A: log 1 L and add a source by hand.
+    sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_A));
+    const slotA = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slotA);
+    slotA.querySelectorAll('[data-wr-intake-add]')
+      .find((b) => b.getAttribute('data-wr-intake-add') === '1').trigger('click');
+    slotA.querySelector('#wr-add-name').value = 'Cedar Spring';
+    slotA.querySelector('#wr-add-source-save').trigger('click');
+    const scopeA = intakeEntry() && intakeEntry().trip;
+    t.assert(!!scopeA && intakeEntry().waterL === 1,
+      'the logged litre is stamped with the trip it was consumed on');
+    // NB: the mock slot caches its control elements, so every re-wire adds a
+    // listener to the same node and one click can run a handler twice — assert
+    // on the STAMP (every entry carries this trip), not on the entry count.
+    const manualA = (raw('wr_manual_pois') || {}).water || [];
+    t.assert(manualA.length >= 1 && manualA.every((m) => m.trip === scopeA && m.name === 'Cedar Spring'),
+      'a hand-added source is stamped with the trip it was added on');
+    t.assert(/Cedar Spring/.test(slotA.querySelector('.wr-body').innerHTML),
+      'the source is listed on the trip it was added on');
+
+    // ── Trip B (a NEW trip): the radar must start clean.
+    sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_B));
+    const slotB = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slotB);
+    t.assert(slotB.innerHTML.includes('0.0 L') && !slotB.innerHTML.includes('1.0 L'),
+      'the intake log starts at 0.0 L for the new trip');
+    t.assert(!/Cedar Spring/.test(slotB.innerHTML) && !slotB.innerHTML.includes('MANUAL'),
+      'the previous trip\'s hand-added source is not listed on the new trip');
+    t.assert(slotB.innerHTML.includes('No water-supply waypoints on this route yet'),
+      'the new trip gets its own (honest) empty state');
+
+    // The ✕ on the new trip's empty log must not delete the OTHER trip's day.
+    slotB.querySelectorAll('[data-wr-intake-clear]')[0].trigger('click');
+    t.assert(!!intakeEntry() && intakeEntry().waterL === 1,
+      '"clear today\'s log" never deletes another trip\'s day entry');
+
+    // ── Back to trip A: its own state is still there (nothing was destroyed).
+    sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_A));
+    const slotA2 = createMockElement('div');
+    sandbox.mountWaterRadarWidget(slotA2);
+    t.assert(slotA2.innerHTML.includes('1.0 L'), 'returning to the trip finds its logged litre again');
+    t.assert(/Cedar Spring/.test(slotA2.innerHTML), 'and its hand-added source');
+
+    // ── Legacy data (stored before the trip field existed) is adopted by the
+    // trip that reads it first instead of disappearing on upgrade.
+    const { sandbox: sl } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (20 * 60 * 1000)
+    });
+    const day = (() => {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    })();
+    sl.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP_A));
+    sl.localStorage.setItem('td_water_intake_log', JSON.stringify({ [day]: { waterL: 2, foodG: 300 } }));
+    sl.localStorage.setItem('wr_manual_pois', JSON.stringify({ water: [{ id: 'm-legacy', name: 'Old Spring', note: '', ts: 1 }] }));
+    const slotL = createMockElement('div');
+    sl.mountWaterRadarWidget(slotL);
+    t.assert(slotL.innerHTML.includes('2.0 L'), 'an unstamped (pre-scoping) day entry is shown, not thrown away');
+    t.assert(/Old Spring/.test(slotL.innerHTML), 'an unstamped (pre-scoping) manual source is shown too');
+    const adopted = JSON.parse(sl.localStorage.getItem('td_water_intake_log'))[day];
+    t.assert(!!adopted.trip, 'reading it adopts the legacy entry onto the current trip');
+    const adoptedManual = JSON.parse(sl.localStorage.getItem('wr_manual_pois')).water[0];
+    t.assert(!!adoptedManual.trip, 'the legacy manual source is adopted the same way');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();
