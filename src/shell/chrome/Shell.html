@@ -431,6 +431,16 @@
     display: none;
   }
 
+  /* A READ-ONLY map IS the expanded canvas: ⛶ has nothing to expand, and a
+     viewer whose only chrome is Back/Close does not need a second, unrelated
+     control next to them (user request: "hide this too"). Keyed on the panel's
+     own marker class — the state the panel renders — so the EDITABLE map keeps
+     the toggle exactly as before (that expansion is how its full canvas is
+     reached). Same additive pattern as the [hidden] rule above. */
+  .rail-sheet-wrapper:has(.mp-readonly-mode) .rail-sheet-full {
+    display: none;
+  }
+
   .rail-sheet-full {
     gap: 6px;
     padding: 0 12px;

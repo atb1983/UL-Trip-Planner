@@ -2230,7 +2230,12 @@
    again. In the full canvas there is nothing left to expand, so it stays
    hidden there. */
 .mp-readonly-mode.mp-full .mp-open-full-btn,
-.mp-readonly-mode .mp-header-toolbar,
+/* A read-only ROUTE preview keeps a working toolbar (basemap picker + the ⋮
+   menu's reader actions: import, export, take it offline, plan a trip) — but a
+   bare location viewer keeps none of it, because none of those acts on the
+   point it is showing. The editing entries are gone from the markup instead
+   (see _buildFullHtml), so what is left here cannot edit anything. */
+.mp-readonly-mode:not(.mp-readonly-route-mode) .mp-header-toolbar,
 .mp-readonly-mode:not(.mp-readonly-route-mode) .mp-sidebar,
 .mp-readonly-mode:not(.mp-readonly-route-mode) .mp-details {
   display: none !important;
@@ -2262,6 +2267,24 @@
 }
 .mp-readonly-route-mode .mp-details {
   flex-direction: column;
+}
+
+/* A VIEWER's activity chip is a LABEL, not a control (see _buildFullHtml): it
+   keeps the pill's size and colour so the row reads as one set, but it carries
+   no ▾ / aria-haspopup, and it does not react to a pointer — the arrow was the
+   lie (user report: "it is not tappable but … looks like you can click on it"). */
+.mp-pill--static {
+  cursor: default;
+}
+/* Neutralize the pill's pointer feedback on the static variant — .mp-pill:hover
+   really does lift (border, text colour, transform, shadow), so the reset has to
+   answer every half of it or the label still reads as a button. */
+.mp-pill--static:hover,
+.mp-pill--static:active {
+  border-color: rgba(255,255,255,0.10);
+  color: var(--text-secondary, #94a3b8);
+  transform: none;
+  box-shadow: none;
 }
 
 /* Read-only viewers identify themselves in the title chrome with a translated

@@ -215,6 +215,7 @@ import {
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
   var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
   var _readOnlyMode = false;       // true for simple viewer mounts (e.g. Favourite locations)
+  var _viewerRouteId = null;       // saved-route id a VIEWER mount was handed (props.routeId) — the More menu's Plan-a-trip handoff, never an edit target
   var _editRouteId = null;         // saved-route id being edited (designer/SavedRoutes drill-in) — save overrides it
   var _editRouteName = '';         // saved route name preserved across an edit save (single source of truth)
   var _routeTitle = '';            // editable route title (sidebar header) — overrides the derived name on save
@@ -1528,14 +1529,22 @@ import {
       // Calculate-time route-profile default (walking-family → on foot,
       // cycling → cycle). Transport-only modes (car/bus) are chosen at
       // Calculate time, so they never clutter the header.
+      // A VIEWER gets the activity as a LABEL, not a control (user report: the
+      // pill "is not tappable but … looks like you can click on it"): switching
+      // the activity is an EDITING action (it sets the route's profile), so the
+      // popover, the aria-haspopup/expanded pair and the ▾ come off together in
+      // read-only mode. What is left still tells the user what the route is FOR.
       + '<div class="pp-relative" id="mp-activity-wrap">'
-      + '<button type="button" class="mp-pill" id="mp-activity-pill" aria-haspopup="true" aria-expanded="false" title="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '" aria-label="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '">'
-      + '<span id="mp-activity-pill-label">' + _activityPillLabel() + '</span> ▾'
-      + '</button>'
-      + '<div class="mp-transport-popover" id="mp-activity-popover" role="menu" hidden>'
-      + '<div class="mp-transport-popover-label" data-i18n="panel.map.activityLabel">Activity</div>'
-      + _activityOptionsHtml()
-      + '</div>'
+      + (_readOnlyMode
+        ? '<span class="mp-pill mp-pill--static" id="mp-activity-pill" title="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '">'
+          + '<span id="mp-activity-pill-label">' + _activityPillLabel() + '</span></span>'
+        : '<button type="button" class="mp-pill" id="mp-activity-pill" aria-haspopup="true" aria-expanded="false" title="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '" aria-label="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '">'
+          + '<span id="mp-activity-pill-label">' + _activityPillLabel() + '</span> ▾'
+          + '</button>'
+          + '<div class="mp-transport-popover" id="mp-activity-popover" role="menu" hidden>'
+          + '<div class="mp-transport-popover-label" data-i18n="panel.map.activityLabel">Activity</div>'
+          + _activityOptionsHtml()
+          + '</div>')
       + '</div>'
 
       // More (⋮) popover
@@ -1555,8 +1564,17 @@ import {
       + '<span data-cache-label>⬇️ ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
       + '<span data-cache-hint hidden></span>'
       + '</div>'
-      + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
-      + (isDevUser ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
+      // The GPS breadcrumb recorder is an EDITING/tooling surface, so it stays
+      // out of a viewer's menu (the reader actions above are what a viewer can
+      // actually do: take the route away, or park it offline).
+      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail">📍 GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>' : '')
+      + ((isDevUser && !_readOnlyMode) ? '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear">🧹 Clear trail</div>' : '')
+      // A viewer has no pinned Create/Save CTA (see .mp-actions-pin), so the way
+      // to ACT on the route it is looking at lives here — the same designer
+      // handoff Saved Routes' "Plan Trip" runs (user request: "expect import or
+      // plan trip options"). Only offered when the mount knows WHICH saved route
+      // it shows (_viewerRouteId): without an id there is nothing to hand over.
+      + ((_readOnlyMode && _viewerRouteId) ? '<div class="mp-popover-item" data-action="plan-trip" id="mp-more-plan-trip" role="menuitem" tabindex="0" data-i18n="panel.map.planTripFromRoute">🧭 Plan a trip</div>' : '')
       // Divider between the route-owning actions and the "open elsewhere"
       // links (map sidebar v2 mockup). The rule went away when the standalone
       // Export button moved into this menu, which left the items reading as
@@ -1696,14 +1714,18 @@ import {
       // A disabled button swallows its own clicks, so each one is wrapped in the
       // container that ANSWERS a click while idle — the hint the old
       // click-to-toast path delivered, without ever making the button live.
-      + '<div class="mp-add-wrap" id="mp-add-route-stop-wrap">'
+      // The ADD button is an editing affordance, so a viewer does not get one
+      // (user request: "hide the ADD POI or ADD WAYPOINT") — the tab still
+      // LISTS the route's stops, it just cannot grow them.
+      + (_readOnlyMode ? '' :
+        '<div class="mp-add-wrap" id="mp-add-route-stop-wrap">'
       + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint')) + '" data-i18n="panel.map.addRouteStop">＋ Add route stop</button>'
       // The reason it cannot be clicked, IN SIGHT (user request): a hover title
       // and a toast both require the user to already suspect something. Empty on
       // purpose — _syncAddIdleWrap writes the copy, so the visible line, the
       // accessible name and the toast can never disagree.
       + '<span class="mp-add-hint" id="mp-add-route-stop-hint" hidden></span>'
-      + '</div>'
+      + '</div>')
       + '</div>'
 
       // Panel 2 — points of interest
@@ -1766,10 +1788,11 @@ import {
       // The note is announced as well as drawn: a screen-reader user meets the
       // same empty area, and the button inside it is only found by exploring.
       + '<span class="sr-only" id="mp-poi-hidden-status" role="status" aria-live="polite"></span>'
-      + '<div class="mp-add-wrap" id="mp-add-poi-wrap">'
+      + (_readOnlyMode ? '' :
+        '<div class="mp-add-wrap" id="mp-add-poi-wrap">'
       + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Click on the map first to place a waypoint')) + '" data-i18n="panel.map.addPoi">＋ Add POI</button>'
       + '<span class="mp-add-hint" id="mp-add-poi-hint" hidden></span>'
-      + '</div>'
+      + '</div>')
       + '</div>'
 
       + '</div>' // .mp-sidebar-normal
@@ -1862,7 +1885,13 @@ import {
       // pill, and a caption stating that calculating saves nothing. The panel
       // class keeps the state hook (mp-cta-primary:disabled); the look is the
       // new modifier's, so the CTA class stays rule-free.
-      + '<div class="mp-calc-wrap" id="mp-calc-route-wrap"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>'
+      // Calculate + the Create/Save pin are the route's EDITING ends, so a
+      // viewer gets neither (user request: "hide 🚀 Create Trip from Route").
+      // The route it was handed is already drawn and already calculated; the
+      // sidebar it still gets (route mode) is there to READ the stops. A viewer
+      // that wants to act on the route uses the More menu's Plan a trip item.
+      + (_readOnlyMode ? '' :
+        '<div class="mp-calc-wrap" id="mp-calc-route-wrap"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>'
       + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>🧭 Calculate Route</button>'
       + '<p class="mp-calc-hint" id="mp-calc-route-hint" data-i18n="panel.map.calcRouteHint">Builds the route line &amp; steps from your stops. Saving is a separate step.</p>'
       + '</div>'
@@ -1870,7 +1899,7 @@ import {
       + '<div class="mp-actions-pin" id="mp-actions-pin">'
       + '<button type="button" class="ul-cta ul-cta--primary mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
       + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn" data-i18n="panel.map.updatePlanTrip">💾 Update & plan trip</button>' : '')
-      + '</div>'
+      + '</div>')
       + '</div>'
 
       + '</div>' // .mp-sidebar
@@ -2690,8 +2719,80 @@ import {
     });
   }
 
+  /**
+   * The VIEWER's Stops list.
+   *
+   * A read-only mount used to render no rows at all (`_renderWaypointList`
+   * bailed), so its Stops tab was a permanently EMPTY list standing next to a
+   * drawn route (user report: "this should work and should show the STOPS").
+   * The route's own stops are exactly what a viewer came to read, so they are
+   * listed with the same vocabulary the editor uses — role bubble, name, and
+   * the leg distance that places them along the route — and with no part of the
+   * editing surface: no drag handle, no rename affordance, no ✏️/🗑️/weather
+   * actions (those write to the route, and every one of them is guarded in
+   * read-only mode anyway). Rendering is idempotent, so whatever re-render
+   * brought us here can safely run it again.
+   */
+  function _renderReadOnlyStops() {
+    var routeStopsEl = _slotEl ? _slotEl.querySelector('#mp-route-stops') : null;
+    if (!routeStopsEl) return;
+    var wps = _panelState.waypoints || [];
+    var routing = [];
+    for (var i = 0; i < wps.length; i++) {
+      if (_isRoutingWaypoint(wps[i])) routing.push({ wp: wps[i], idx: i });
+    }
+    var countEl = _slotEl.querySelector('#mp-route-stops-count');
+    if (countEl) countEl.textContent = String(routing.length);
+    // The reorder hint belongs to the drag handles that are not rendered here.
+    var hintEl = _slotEl.querySelector('#mp-route-stops-hint');
+    if (hintEl) hintEl.hidden = true;
+    var h = '';
+    if (!routing.length) {
+      h = '<div class="mp-empty"><div class="mp-empty-ico">📍</div>'
+        + '<div class="mp-empty-title" data-i18n="panel.map.noWaypoints">No waypoints yet</div>'
+        + '<div class="mp-empty-desc" data-i18n="panel.map.noWaypointsDesc">Click the map or use search to add waypoints to your route.</div>'
+        + '</div>';
+    } else {
+      for (var r = 0; r < routing.length; r++) {
+        var rWp = routing[r].wp;
+        var rIdx = routing[r].idx;
+        var isFirst = rWp.type === 'origin';
+        var isLast = rWp.type === 'dest';
+        var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
+        var stopIcon = isFirst ? '⛳' : (isLast ? '🏁' : '📍');
+        var meta = '';
+        if (rIdx > 0) {
+          var d = _haversineKm(wps[rIdx - 1].lat, wps[rIdx - 1].lon, rWp.lat, rWp.lon);
+          var totalD = 0;
+          for (var td = 1; td <= rIdx; td++) {
+            if (td < wps.length) totalD += _haversineKm(wps[td - 1].lat, wps[td - 1].lon, wps[td].lat, wps[td].lon);
+          }
+          meta = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
+            + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' : '')
+            + '</div>';
+        }
+        // No role="button"/tabindex: the row's tap-to-centre and its reorder
+        // handle are editor gestures, and a row that cannot be pressed must not
+        // claim to be a control.
+        h += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '"'
+          + ' title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
+          + '<div class="mp-stop-bar"></div>'
+          + '<div class="mp-stop-icon">' + stopIcon + '</div>'
+          + '<div class="mp-stop-body">'
+          + '<div class="mp-stop-name">' + _escM(rWp.name || 'Waypoint') + '</div>'
+          + meta
+          + '</div>'
+          + '</div>';
+      }
+    }
+    routeStopsEl.innerHTML = h;
+    _applyI18n(routeStopsEl);
+  }
+
   function _renderWaypointList() {
-    if (_readOnlyMode) return;
+    // A VIEWER lists the route's stops it was handed — never the POI library
+    // (which it does not hold) and never an edit affordance.
+    if (_readOnlyMode) { _renderReadOnlyStops(); return; }
     var routeStopsEl = _slotEl ? _slotEl.querySelector('#mp-route-stops') : null;
     var poiListEl = _slotEl ? _slotEl.querySelector('#mp-poi-list') : null;
     // Clean up any orphaned popovers lingering in document.body from previous
@@ -3678,6 +3779,9 @@ import {
     var wasReadOnlyMode = _readOnlyMode;
     _newRouteMode = (props && props.newRoute === true);
     _readOnlyMode = !!(props && props.readOnly === true) && !_newRouteMode;
+    // Reset per mount: only the viewer branch below may claim a route id, and a
+    // later editable mount must never inherit a previous viewer's route.
+    _viewerRouteId = null;
     if (wasReadOnlyMode && !_readOnlyMode && !_newRouteMode
         && !(props && Array.isArray(props.waypoints))) {
       // A normal map mount after the Favourite viewer starts clean instead of
@@ -3711,6 +3815,10 @@ import {
       _editRouteName = '';
       _routeTitle = '';
       _routeActivity = '';
+      // Remember WHICH saved route this viewer shows, separately from the edit
+      // target above (a viewer must never save over it): the More menu's
+      // "Plan a trip" offers the same designer handoff Saved Routes runs.
+      _viewerRouteId = (props && props.routeId) ? String(props.routeId) : null;
       if (props && Array.isArray(props.waypoints)) {
         for (var ri = 0; ri < props.waypoints.length; ri++) {
           var readOnlyWp = props.waypoints[ri];
@@ -4501,6 +4609,23 @@ import {
       exportDetailsBtn.addEventListener('click', function () { _exportRouteDetails(); });
     }
 
+    // ── The READ surface — wired for BOTH modes ─────────────────────
+    // Basemap switching and the ⋮ menu's reader actions are things a VIEWER
+    // does too (user report: the tile pill "should be tappable" and the menu
+    // "should work" in view-only mode), so both are wired before the viewer
+    // return below and the editor path calls the same pair. What a viewer may
+    // NOT do stays below the return, where the guards already live.
+    _wireTilePopover(slotEl);
+    _wireMorePopover(slotEl);
+    // The two list tabs are the sidebar's only navigation, and a read-only
+    // route preview keeps its sidebar (see .mp-readonly-route-mode) precisely
+    // to read it (user report: the Stops tab "should work").
+    _wireSidebarTabs(slotEl);
+    // The Details & Elevation strip's disclosure belongs to the shared
+    // component, and a viewer must be able to fold the panel away like anyone
+    // else (user report: the header "should work (toggle/expand)").
+    _attachDetailsStrip(slotEl);
+
     // Simple viewer mounts deliberately expose no search, waypoint, route,
     // import/export, or trip-creation interactions. Leaflet still provides
     // its normal pan/zoom gestures and the supplied markers remain visible.
@@ -4508,16 +4633,19 @@ import {
 
     // ── Full view events ──
 
-    // Tile popover
-    _bindPopover(slotEl, 'mp-tile-wrap', 'mp-tile-pill', 'mp-tile-popover', '.mp-popover-item');
-    var tileItems = (_headerRoot() || slotEl).querySelectorAll('#mp-tile-popover .mp-popover-item');
-    for (var ti = 0; ti < tileItems.length; ti++) {
-      tileItems[ti].addEventListener('click', function () {
-        _selectTile(slotEl, this.getAttribute('data-tile-id'));
-      });
-      tileItems[ti].addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _selectTile(slotEl, this.getAttribute('data-tile-id')); }
-      });
+    /** Basemap picker — the pill's disclosure plus the four choices. Switching
+     *  the basemap writes nothing to the route, which is why a viewer gets it. */
+    function _wireTilePopover(slotEl) {
+      _bindPopover(slotEl, 'mp-tile-wrap', 'mp-tile-pill', 'mp-tile-popover', '.mp-popover-item');
+      var tileItems = (_headerRoot() || slotEl).querySelectorAll('#mp-tile-popover .mp-popover-item');
+      for (var ti = 0; ti < tileItems.length; ti++) {
+        tileItems[ti].addEventListener('click', function () {
+          _selectTile(slotEl, this.getAttribute('data-tile-id'));
+        });
+        tileItems[ti].addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _selectTile(slotEl, this.getAttribute('data-tile-id')); }
+        });
+      }
     }
     function _selectTile(slotEl, tid) {
       if (!tid) return;
@@ -4542,20 +4670,24 @@ import {
       }
     }
 
-    // More (⋮) popover
-    _bindPopover(slotEl, 'mp-more-wrap', 'mp-more-btn', 'mp-more-popover', '.mp-popover-item');
-    var moreItems = (_headerRoot() || slotEl).querySelectorAll('#mp-more-popover .mp-popover-item');
-    for (var mi = 0; mi < moreItems.length; mi++) {
-      moreItems[mi].addEventListener('click', function () {
-        _handleMoreAction(this.getAttribute('data-action'));
-      });
-      moreItems[mi].addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _handleMoreAction(this.getAttribute('data-action')); }
-      });
+    /** The ⋮ menu — disclosure plus one delegation to _handleMoreAction per
+     *  item. The markup decides WHICH items exist in each mode (a viewer gets
+     *  no GPS-trail tooling and gains Plan a trip), so the wiring is identical. */
+    function _wireMorePopover(slotEl) {
+      _bindPopover(slotEl, 'mp-more-wrap', 'mp-more-btn', 'mp-more-popover', '.mp-popover-item');
+      var moreItems = (_headerRoot() || slotEl).querySelectorAll('#mp-more-popover .mp-popover-item');
+      for (var mi = 0; mi < moreItems.length; mi++) {
+        moreItems[mi].addEventListener('click', function () {
+          _handleMoreAction(this.getAttribute('data-action'));
+        });
+        moreItems[mi].addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _handleMoreAction(this.getAttribute('data-action')); }
+        });
+      }
+      // Reflect the real SW-cache state on the Download-map item (async; flips
+      // to "💾 Cached" when the waypoint bbox is already stored offline).
+      _refreshDownloadMapItem();
     }
-    // Reflect the real SW-cache state on the Download-map item (async; flips
-    // to "💾 Cached" when the waypoint bbox is already stored offline).
-    _refreshDownloadMapItem();
     // ── Import helpers (shared with the guided route importer) ──
     // ONE import cap for BOTH panels (F6) — the shared importer owns the
     // number; fall back to its default when that bridge isn't up yet.
@@ -4885,6 +5017,12 @@ import {
         case 'openstreetmap':
           window.open('https://www.openstreetmap.org/?mlat=' + home.lat + '&mlon=' + home.lon + '&zoom=12', '_blank');
           break;
+        // A viewer's way to ACT on the route it is reading (the pinned
+        // Create/Save CTA does not exist there): hand the SAME saved route to
+        // the trip designer, the handoff Saved Routes' "Plan Trip" runs.
+        case 'plan-trip':
+          if (_viewerRouteId) _planTripWithRoute(_viewerRouteId);
+          break;
         // PR-TF.2 slices 2–3: GPS breadcrumb trail — record on/off + clear.
         case 'gps-trail':
           _toggleGpsTrail();
@@ -5026,6 +5164,7 @@ import {
     // profile's hover. This panel holds the handle and feeds it the map-specific
     // half: the pulsing dot on the route under the cursor, and flying to a
     // tapped profile point.
+    function _attachDetailsStrip(slotEl) {
     _routeDetailsHandle = _rdAttach(slotEl, {
       ids: _rdIds,
       t: _t,
@@ -5042,6 +5181,7 @@ import {
       // section; the button is the shortcut to the full view.
       onToggleClick: function () { _openRouteDetails(); }
     });
+    }
 
     // Clear route — the destructive action now lives ON the page (user
     // request). It always confirms first, and on confirm removes the route,
@@ -5073,6 +5213,7 @@ import {
     // the WAI-ARIA tabs pattern. The lists themselves are always present in the
     // DOM (one is [hidden]), so every querySelector the panel already does for
     // a row / count / add button keeps working on whichever tab is showing.
+    function _wireSidebarTabs(slotEl) {
     var tabStops = slotEl.querySelector('#mp-tab-stops');
     var tabPois = slotEl.querySelector('#mp-tab-pois');
     if (tabStops) tabStops.addEventListener('click', function () { _activateSidebarTab('stops', false); });
@@ -5093,6 +5234,7 @@ import {
     }
     if (tabStops) tabStops.addEventListener('keydown', function (e) { _tabKeydown(e, 'pois'); });
     if (tabPois) tabPois.addEventListener('keydown', function (e) { _tabKeydown(e, 'stops'); });
+    }
 
     // POI visibility toggle
     var togglePoisBtn = slotEl.querySelector('#mp-toggle-pois');
