@@ -986,6 +986,46 @@ async function runTests() {
     t.assert(activeTripHint.hidden === false, 'active trip → hint shown once hydrated');
   });
 
+  // Regression (user report): the dashboard hero chip row read "⚡ Quick Trip ·
+  // 14h" for an overnight plan. The dashboard handed the canonical row its
+  // LENGTH but not its SHAPE, so the shared component could only read the
+  // sub-day fraction through the quick-trip lens. The payload now carries
+  // every spelling a draft may hold; TripSummaryChips.resolveDurationSource
+  // is the one place that decides what they mean.
+  await tester.group('Dashboard hero chips: the trip SHAPE reaches the canonical chip row', (t) => {
+    const runChips = (draft) => {
+      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+      const payloads = [];
+      sb.sandbox.window.TripSummaryChips = {
+        resolveDurationSource: function () { return ''; },
+        syncChips: function (_el, values) { payloads.push(values || {}); }
+      };
+      if (draft) sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.globalMountDashboardView(sb.canvas);
+      return payloads;
+    };
+
+    const overnight = runChips({
+      origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T18:45',
+      durationDays: 0.58, durationSource: 'overnight', tripType: 'overnight'
+    });
+    t.assert(overnight.length >= 1, 'the hero hydrates the canonical chip row (got ' + overnight.length + ')');
+    const p = overnight[overnight.length - 1] || {};
+    t.assert(p.durationSource === 'overnight',
+      'the payload carries the designer spelling of the shape (got ' + p.durationSource + ')');
+    t.assert(p.tripType === 'overnight',
+      'and the app-wide alias, so the shared reader sees it either way');
+    t.assert(p.durationDays === 0.58,
+      'the stored length still rides along (got ' + p.durationDays + ')');
+
+    // A multi-day draft needs no shape: the length answers it.
+    const multi = runChips({ origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T08:00', durationDays: 3 });
+    const mp = multi[multi.length - 1] || {};
+    t.assert(mp.durationDays === 3 && !mp.durationSource && !mp.tripType,
+      'a shape-less multi-day draft passes an empty shape, never an invented one');
+  });
+
   // Regression: the capsule timer was removed from the dashboard hero
   // (user request: the active trip hero owns the capsule). The dashboard
   // no longer hydrates atHydrateHeroTimer.

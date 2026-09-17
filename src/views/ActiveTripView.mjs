@@ -9604,13 +9604,15 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
         durationDays: draft.durationDays,
         // The trip's SHAPE rides with the length. An overnight plan stores a
         // FRACTIONAL durationDays (the distance to tomorrow's sunrise), so
-        // without this the chip read those hours through the quick-trip lens
-        // — "⚡ Quick Trip · 14h" for a trip that camps (user report). Both
-        // spellings are honoured: the designer's durationSource and the
-        // app-wide tripType/duration vocabulary the other overnight readers
-        // use (see _atIsOvernightTrip).
-        durationSource: (draft.durationSource === 'overnight' || draft.tripType === 'overnight'
-          || draft.duration === 'overnight') ? 'overnight' : draft.durationSource,
+        // without it the chip read those hours through the quick-trip lens —
+        // "⚡ Quick Trip · 14h" for a trip that camps (user report). The raw
+        // spellings are handed over as they are: TripSummaryChips.
+        // resolveDurationSource is the ONE place that decides what they mean,
+        // so this surface cannot drift from the designer hero or the dashboard
+        // (see _atIsOvernightTrip for the same vocabulary elsewhere).
+        durationSource: draft.durationSource,
+        tripType: draft.tripType,
+        duration: (typeof draft.duration === 'string') ? draft.duration : undefined,
         activityIcon: activityEmoji,
         // User request: the AT hero duration chip carries the trip type
         // ('⛺ 2-Day Trip · 2d') with the designer's td-rng-type green

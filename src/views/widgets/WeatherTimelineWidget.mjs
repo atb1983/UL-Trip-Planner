@@ -861,9 +861,34 @@ function _wtRecommendedTimes(draft) {
  * overnight readers use. */
 function _wtIsOvernightPlan(draft) {
   if (!draft || typeof draft !== 'object') return false;
-  return draft.durationSource === 'overnight'
-    || draft.tripType === 'overnight'
-    || draft.duration === 'overnight';
+  // The chip row and this timeline must never disagree about the trip's shape,
+  // so the decision is delegated to the one owner (TripSummaryChips.
+  // resolveDurationSource) rather than spelled out again here.
+  try {
+    if (typeof window !== 'undefined' && window.TripSummaryChips
+        && typeof window.TripSummaryChips.resolveDurationSource === 'function') {
+      return window.TripSummaryChips.resolveDurationSource(draft) === 'overnight';
+    }
+  } catch (_) { /* fall through to the partial-boot copy below */ }
+  // Partial-boot fallback: the component include has not run yet. Same rule,
+  // including the window derivation — a draft saved before the shape field
+  // existed carries no marker, and reading its fraction as "quick" is how an
+  // overnight plan got "back at the trailhead before full dark" (user report).
+  if (draft.durationSource === 'overnight'
+      || draft.tripType === 'overnight'
+      || draft.duration === 'overnight'
+      || draft.isOvernight || draft.stayOvernight) {
+    return true;
+  }
+  var days = draft.durationDays;
+  if (typeof days !== 'number' || !isFinite(days) || days <= 0 || days >= 1) return false;
+  if (!draft.startDate) return false;
+  var start = new Date(draft.startDate);
+  if (isNaN(start.getTime())) return false;
+  var end = new Date(start.getTime() + Math.round(days * 1440) * 60000);
+  var sameDay = end.getFullYear() === start.getFullYear()
+    && end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+  return !sameDay && end.getHours() >= 4 && end.getHours() < 12;
 }
 
 function _resolveMultiDayData(props) {

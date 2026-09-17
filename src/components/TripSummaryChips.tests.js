@@ -360,12 +360,33 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
   tester.assertEq(dur.label, 'Overnight · 12h', 'shape label + stored length, never "Quick Trip"');
   tester.assertEq(dur.typeClass, true, 'keeps the designer type-chip treatment');
 
-  // The SAME numbers without the shape stay a quick trip — the fix is the
-  // shape winning, not the ladder being rewritten.
-  const quick = TSC.buildChipList({ startDate: '2026-09-17T20:00', durationDays: 0.5, durationType: true });
-  const qdur = quick.filter(function (c) { return c.key === 'duration'; })[0];
-  tester.assertEq(qdur.icon, '⚡', 'a shapeless sub-day plan is still a quick trip');
-  tester.assertEq(qdur.label, 'Quick Trip · 12h', 'quick-trip copy unchanged');
+  // The SAME numbers with NO marker: the ambiguous case, and the window is
+  // what answers it. 20:00 + 12h lands at 08:00 TOMORROW — the overnight
+  // shape — so a draft saved before the shape field existed (or written by a
+  // path that dropped it) still reads Overnight instead of "⚡ Quick Trip ·
+  // 12h". The dashboard hero chip was the surface that proved a caller could
+  // pass the length and forget the shape entirely.
+  const derived = TSC.buildChipList({ startDate: '2026-09-17T20:00', durationDays: 0.5, durationType: true });
+  const ddur = derived.filter(function (c) { return c.key === 'duration'; })[0];
+  tester.assertEq(ddur.icon, '🌙', 'a marker-less plan that crosses the night derives the overnight shape');
+  tester.assertEq(ddur.label, 'Overnight · 12h', 'the derived shape carries the same copy as the stored one');
+
+  // The derivation is narrow on purpose — a genuine evening loop is untouched:
+  // 18:45 + 2h ends the SAME day.
+  const loop = TSC.buildChipList({ startDate: '2026-09-17T18:45', durationDays: 0.1, durationType: true });
+  const ldur = loop.filter(function (c) { return c.key === 'duration'; })[0];
+  tester.assertEq(ldur.icon, '⚡', 'a same-day evening loop stays a quick trip');
+  tester.assertEq(ldur.label, 'Quick Trip · 2h', 'and keeps the quick-trip copy');
+
+  // …and a late finish is late, not a sunrise: 22:30 + 3h ends at 01:30.
+  const lateNight = TSC.buildChipList({ startDate: '2026-09-17T22:30', durationDays: 0.125, durationType: true });
+  tester.assertEq(lateNight.filter(function (c) { return c.key === 'duration'; })[0].icon, '⚡',
+    'a 01:30 finish is not the overnight shape');
+
+  // A multi-day draft needs no derivation at all (the ladder answers it).
+  const plain = TSC.buildChipList({ startDate: '2026-09-17T08:00', durationDays: 2, durationType: true });
+  tester.assertEq(plain.filter(function (c) { return c.key === 'duration'; })[0].icon, '⛺',
+    'a shapeless multi-day draft keeps the ladder label');
 
   // The shape wins over a MULTI-day length too: below 1 is the common case,
   // not the definition.
@@ -383,6 +404,30 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
   tester.assertEq(es.filter(function (c) { return c.key === 'duration'; })[0].label,
     'Pernocta · 12h', 'the overnight label resolves through the shared dictionary');
   sandbox.window.globalT = prevT;
+});
+
+// ─── Group 4-F: resolveDurationSource — the ONE shape reader ────────────────
+tester.group('Group 4-F — resolveDurationSource accepts every spelling a draft may carry', function () {
+  const spellings = ['durationSource', 'tripType', 'duration', 'isOvernight', 'stayOvernight', 'overnight'];
+  spellings.forEach(function (k) {
+    const v = {};
+    v[k] = (k === 'isOvernight' || k === 'stayOvernight' || k === 'overnight') ? true : 'overnight';
+    tester.assertEq(TSC.resolveDurationSource(v), 'overnight', '"overnight" is recognised on ' + k);
+  });
+
+  // Explicit non-overnight shapes pass through untouched rather than being
+  // flattened to '' (a future shape must not be swallowed by this reader).
+  tester.assertEq(TSC.resolveDurationSource({ durationSource: 'recommended' }), 'recommended',
+    'another explicit source survives');
+
+  // Nothing to go on: an ordinary day trip, an empty draft, junk input.
+  tester.assertEq(TSC.resolveDurationSource({ durationDays: 1 }), '', 'a day trip has no shape');
+  tester.assertEq(TSC.resolveDurationSource({}), '', 'an empty draft has no shape');
+  tester.assertEq(TSC.resolveDurationSource(null), '', 'null is handled');
+  tester.assertEq(TSC.resolveDurationSource({ durationDays: 0.5 }), '',
+    'a sub-day fraction with no start date cannot be derived — no invented shape');
+  tester.assertEq(TSC.resolveDurationSource({ startDate: '2026-09-17T20:00', durationDays: 3 }), '',
+    'a multi-day trip is not an overnight shape');
 });
 
 // ─── Group 5: node reuse (in-place flash targets keep working) ───────────────

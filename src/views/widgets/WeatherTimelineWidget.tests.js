@@ -830,14 +830,51 @@ const tester = new SimpleTester();
     t.assert(resAlias['1'] && resAlias['1'].quickTrip !== true,
       'tripType: "overnight" is recognised as the same shape');
 
-    // Same fraction WITHOUT the shape: the quick branch still wins (the fix is
-    // the shape, not the ladder being rewritten).
+    // Same fraction WITHOUT any marker: the timeline resolves the shape from
+    // the trip's own window instead of reading the fraction as "quick".
+    // 20:00 + 12h lands at 08:00 TOMORROW — a camp — so a draft saved before
+    // the shape field existed still gets the camp roster rather than "Back at
+    // the trailhead before full dark — no camping" (user report: the same
+    // overnight trip that the chip called "Quick Trip · 14h"). The chip row
+    // and this timeline share TripSummaryChips.resolveDurationSource, so they
+    // can no longer disagree.
     const { ctx: ctxQuick } = mkCtx({ durationSource: '' });
     const resQuick = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxQuick));
-    t.assert(resQuick['1'] && resQuick['1'].quickTrip === true,
-      'a shapeless sub-day draft is still one quickTrip day');
-    t.assert(resQuick['1'] && resQuick['1'].returnTime === '23:59',
-      'the quick day keeps its depart → return window (got ' + (resQuick['1'] && resQuick['1'].returnTime) + ')');
+    t.assert(resQuick['1'] && resQuick['1'].quickTrip !== true,
+      'a marker-less plan that crosses the night is not a quickTrip day either');
+    t.assert(resQuick['1'] && resQuick['1'].returnTime == null
+      && resQuick['1'] && resQuick['1'].campTime != null,
+      'it renders the camp row, not the sub-day return row');
+
+    // The derivation is narrow: a genuine sub-day loop ending the same day
+    // keeps the one quick day and its depart → return window.
+    const { ctx: ctxLoop } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T18:45', durationDays: 0.1 })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const resLoop = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxLoop));
+    t.assert(resLoop['1'] && resLoop['1'].quickTrip === true,
+      'a same-day evening loop is still one quickTrip day');
+    t.assert(resLoop['1'] && /^\d{2}:\d{2}$/.test(String(resLoop['1'].returnTime))
+      && resLoop['1'].returnTime !== '23:59',
+      'the quick day keeps its own depart → return window (got ' + (resLoop['1'] && resLoop['1'].returnTime) + ')');
+
+    // …and a late finish in the small hours is not a sunrise: 22:30 + 3h.
+    const { ctx: ctxLate } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T22:30', durationDays: 0.125 })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const resLate = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxLate));
+    t.assert(resLate['1'] && resLate['1'].quickTrip === true,
+      'a 01:30 finish stays a sub-day quick trip');
 
     // No weather data at all → the trip-range fallback must not synthesise the
     // demo quick day either.
