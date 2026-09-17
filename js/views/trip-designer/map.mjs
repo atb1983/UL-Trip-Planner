@@ -149,7 +149,13 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
       '<span class="td-route-status" data-route-status="' + escId + '"' +
         ' data-calculated="' + (hasCalc ? 'true' : 'false') + '"' +
         ' data-cached="false">' +
-        (hasCalc ? '<span class="td-route-status-item is-calc" title="Route calculated"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"></path></svg></span>' : '') +
+        // The calculated marker is the 📋 clipboard, the SAME glyph the Saved
+        // Routes row uses for the same fact (docs/saved-routes-and-map-view-
+        // architecture.md §"The calculated marker moved to the offline badge"):
+        // the two surfaces answer one question about the route's data, so the
+        // inline checkmark SVG (which read as "done") is retired here too. The
+        // 💾 offline badge that follows it is the other half of that pair.
+        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Route calculated')) + '"><span aria-hidden="true">\uD83D\uDCCB</span></span>' : '') +
         '<span class="td-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label">Cached</span></span>' +
         '<span class="td-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label">Partial</span></span>' +
       '</span>' +

@@ -163,6 +163,22 @@
     // header taps and toggled the widget while the popover stayed open.
     return target.closest('button, a, input, select, textarea, label, .wam-trigger, .wam-menu, [role="button"], [role="switch"], [role="menuitem"], .widget-collapse-toggle, [data-gp-action]');
   }
+  /**
+   * Is `node` the header itself or one of its descendants?
+   *
+   * `_headerInteractive` walks UP from the click target, so it can match an
+   * ancestor that CONTAINS the header (a whole-card `role="button"` wrapper —
+   * see the delegate below). Only a match inside `.w-h` is a real header
+   * control that must keep owning its click, so containment is what decides.
+   */
+  function _insideHeader(header, node) {
+    var n = node;
+    while (n) {
+      if (n === header) return true;
+      n = n.parentNode || n._parent || null;
+    }
+    return false;
+  }
   function _widgetStateName(widgetEl) {
     if (!widgetEl) return null;
     var slot = widgetEl.closest('[data-widget]');
@@ -226,11 +242,19 @@
     document.addEventListener('click', function (ev) {
       var target = ev && ev.target;
       if (!target || typeof target.closest !== 'function') return;
-      if (_headerInteractive(target)) return;
       var header = target.closest('.widget .w-h');
       if (!header) return;
       var widgetEl = header.closest('.widget');
       if (!widgetEl) return;
+      // An interactive control INSIDE the header (⋯ trigger, demo badge,
+      // switch, the ⋯ popover) keeps its own click. A match that merely
+      // CONTAINS the header — the whole-card `role="button"` / clickable-slot
+      // pattern (My Location, the compact cards that open their Full variant
+      // on a card tap) — is NOT a header control: honouring it swallowed
+      // every header tap, so those widgets could never collapse from their
+      // own header (user report).
+      var interactive = _headerInteractive(target);
+      if (interactive && _insideHeader(header, interactive)) return;
       // Only intercept when a WidgetRegistry exists to actually toggle.
       // Registry-less surfaces keep their legacy bubble behavior (their
       // header taps fall through to whatever the host wired) instead of

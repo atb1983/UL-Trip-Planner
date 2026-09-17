@@ -173,7 +173,10 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-stat td-route-est" data-bind="td-route-detail-est" hidden></span>
             <span class="td-route-stat" id="td-route-detail-ascent"></span>
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
-              <span class="td-route-status-item is-calc" title="Route calculated" hidden><svg class="ul-ico-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"></path></svg> <span class="td-route-status-label">Calc</span></span>
+              <!-- 📋 (not the retired checkmark SVG): the SAME calculated
+                   marker the Saved Routes row draws, with the 💾/⚠️ offline
+                   badges to its right. Label worded as the tooltip. -->
+              <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">📋</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
               <span class="td-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label">Partial</span></span>
             </span>
@@ -560,7 +563,14 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            (user request). Filled by tdEnvRenderDemoBadge; wired by
            tdWireEnvRefresh. -->
       <span class="td-env-demo-badge" id="td-env-demo-badge" hidden></span>
-      <span class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" hidden>Stale</span>
+      <!-- Stale chip (user request): amber status pill that is ALSO the
+           refresh affordance — tapping it re-runs the forced forecast
+           refresh. A real <button> (native Enter/Space + focus ring) rather
+           than a clickable span; the card's toggle header ignores clicks
+           that land on a button, so the chip never collapses the card.
+           aria-label/title reuse the ↻ button's own key so the two refresh
+           entry points can never be described differently. -->
+      <button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden>Stale</button>
       <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">${(window.UL_ICONS || {}).svgCloudSun || ''}️</button>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
