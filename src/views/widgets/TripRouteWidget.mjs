@@ -73,6 +73,10 @@
     + '.tr-stat-val.green{color:var(--success,#10b981)}'
     + '.tr-stat-val.pink{color:#f472b6}'
     + '.tr-stat-lbl{font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // An ESTIMATED figure (no routing ETA on this route) is marked at the
+    // label so the dash-underline, the ~ prefix and the tooltip all say the
+    // same thing: this number was derived, not measured.
+    + '.tr-stat--est .tr-stat-lbl{text-decoration:underline dotted;text-underline-offset:2px}'
     // Transport mode — the grid's sixth cell (last cell of row 2). Same tile as
     // the figures; the value carries the glyph + label and is allowed to
     // ellipsize rather than push the grid (a long mode name must never widen a
@@ -465,6 +469,56 @@
     return { routeId: null, routeName: '', routeFeature: null, transportMode: 'walk', waypoints: [], pendingNames: [] };
   }
 
+  /** Does this route carry a drawn track (the router's polyline)?
+   *
+   *  A CALCULATED route's shape lives in `routeFeature.geometry.coordinates`
+   *  (the ORS LineString) — the same field the map panel, the Saved Routes
+   *  preview and the exporters read. The stop list is annotation on top of it.
+   */
+  function _hasRouteGeometry(data) {
+    var feat = data && data.routeFeature;
+    var coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates))
+      ? feat.geometry.coordinates
+      : ((data && data.feature && data.feature.geometry
+          && Array.isArray(data.feature.geometry.coordinates)) ? data.feature.geometry.coordinates : null);
+    return !!coords && coords.length >= 2;
+  }
+
+  /** The latlngs the map's route line is drawn from.
+   *
+   *  Geometry FIRST, stops second. Drawing the preview from the waypoint list
+   *  alone turned every calculated route back into straight hops between its
+   *  stops — the route was loaded and the numbers were right, but the line the
+   *  user calculated was nowhere on screen (user report: "it loads the route
+   *  but it is not displaying the calculated route"). The conversion goes
+   *  through the shared map module's converter (the one the Saved Routes
+   *  preview uses) so the shapes cannot drift; a local fallback keeps the
+   *  widget working before that bridge is up.
+   */
+  function _routeLineLatLngs(data, wpLatLngs) {
+    var feat = data && data.routeFeature;
+    var coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates))
+      ? feat.geometry.coordinates
+      : ((data && data.feature && data.feature.geometry
+          && Array.isArray(data.feature.geometry.coordinates)) ? data.feature.geometry.coordinates : null);
+    if (Array.isArray(coords) && coords.length >= 2) {
+      var line = null;
+      if (typeof window !== 'undefined' && window.mapLeaflet
+          && typeof window.mapLeaflet.routeCoordsToLatLngs === 'function') {
+        try { line = window.mapLeaflet.routeCoordsToLatLngs(coords); } catch (_) { line = null; }
+      }
+      if (!Array.isArray(line)) {
+        line = [];
+        for (var i = 0; i < coords.length; i++) {
+          var c = coords[i];
+          if (c && typeof c[0] === 'number' && typeof c[1] === 'number') line.push([c[1], c[0]]);
+        }
+      }
+      if (line.length >= 2) return line;
+    }
+    return Array.isArray(wpLatLngs) ? wpLatLngs : [];
+  }
+
   // Stats: saved route carries real distance/ascent/descent/duration; the
   // trip's own start → destination fallback computes straight-line distance
   // via haversine and reports null where no data exists (never fabricated).
@@ -555,12 +609,36 @@
   // grow a third row as the values widen. The mode used to be its own pill row
   // between the strip and the waypoint pills — three stacked rows for what is
   // one block of trip facts.
-  function _statsStripHtml(stats, modeHtml) {
+  // Duration cell — the route's own routing ETA when it has one, otherwise the
+  // shared ESTIMATE (distance + elevation at the activity's pace). A manual
+  // chain has no ETA by definition, so the cell used to read `--` for a route
+  // whose length both the strip and the map already knew (user report: "why we
+  // are not able to show this? this is the estimated duration"). The estimate
+  // is marked `~` + "est." so it is never read as a measured figure.
+  // The rule itself is shared (RouteUiHelpers.routeDurationDisplay), so the
+  // card strips and the full panel cannot mark a derived figure differently.
+  function _durationCell(data, stats) {
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers
+          && typeof window.RouteUiHelpers.routeDurationDisplay === 'function') {
+        var cell = window.RouteUiHelpers.routeDurationDisplay(data, stats);
+        if (cell && typeof cell.text === 'string') return cell;
+      }
+    } catch (_) { /* partial boot — fall through to the measured-only cell */ }
+    return { text: _fmtDur(stats && stats.duration), estimated: false };
+  }
+
+  function _statsStripHtml(stats, modeHtml, data) {
+    var dur = _durationCell(data, stats);
     return '<div class="tr-stats">'
       + '<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>'
-      + '<div class="tr-stat"><div class="tr-stat-val">' + _esc(_fmtDur(stats.duration)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration')) + '</div></div>'
+      + '<div class="tr-stat' + (dur.estimated ? ' tr-stat--est' : '') + '"'
+        + (dur.estimated ? ' title="' + _esc(_t('widget.tripRoute.durationEstimated', 'Estimated from this route\u2019s distance and elevation \u2014 it carries no routing ETA')) + '"' : '') + '>'
+        + '<div class="tr-stat-val">' + _esc(dur.text) + '</div>'
+        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration'))
+          + (dur.estimated ? ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) : '') + '</div></div>'
       + '<div class="tr-stat"><div class="tr-stat-val">' + stats.count + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>'
       + (modeHtml || '')
       + '</div>';
@@ -688,7 +766,7 @@
       + _mapPreviewHostHtml()
       + mapPlaceholder
       + '</div>'
-      + _statsStripHtml(stats, modeHtml)
+      + _statsStripHtml(stats, modeHtml, data)
       + startOnlyHtml
       + _hereRowHtml(data, stats, state)
       + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'
@@ -820,7 +898,11 @@
   function _ensureMap(slotEl, data, opts) {
     opts = opts || {};
     if (!slotEl || !data || !Array.isArray(data.waypoints) || data.waypoints.length < 1) return;
-    if (!opts.startOnly && data.waypoints.length < 2) return;
+    // A route with fewer than two LOCATED stops still has a track when it was
+    // calculated: the router's polyline is the shape, the stops are just
+    // annotation (user report: the widget "loads the route but does not display
+    // the calculated route").
+    if (!opts.startOnly && data.waypoints.length < 2 && !_hasRouteGeometry(data)) return;
     var host = slotEl.querySelector('.tr-map-host');
     if (!host) return;
     var isExpanded = !(slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini');
@@ -849,12 +931,15 @@
     var wps = (data.waypoints || []).filter(function (w) {
       return w && typeof w.lat === 'number' && typeof w.lon === 'number';
     });
-    if (wps.length < 2 && !opts.startOnly) return;
+    // The LINE is the calculated route's geometry when there is one; the stop
+    // latlngs are only the fallback (and the marker anchors).
+    var latlngs = wps.map(function (w) { return [w.lat, w.lon]; });
+    var lineLatLngs = _routeLineLatLngs(data, latlngs);
+    if (wps.length < 2 && lineLatLngs.length < 2 && !opts.startOnly) return;
     var placeholder = slotEl.querySelector('.tr-map-placeholder');
     if (placeholder && placeholder.parentNode) {
       try { placeholder.parentNode.removeChild(placeholder); } catch (_) {}
     }
-    var latlngs = wps.map(function (w) { return [w.lat, w.lon]; });
     if (!host._trMap) {
       // Passive, matching every other canonical preview map: the shared
       // mapPreviewHtml box sets pointer-events:none, so pan/zoom gestures
@@ -883,10 +968,10 @@
       // emerald (v10 colour unification). Fallback keeps the widget
       // self-contained before the bridge is loaded.
       var poly = null;
-      if (wps.length >= 2) {
+      if (lineLatLngs.length >= 2) {
         poly = (window.mapLeaflet && typeof window.mapLeaflet.createRoutePolyline === 'function')
-          ? window.mapLeaflet.createRoutePolyline(latlngs, { weight: 3 })
-          : window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 });
+          ? window.mapLeaflet.createRoutePolyline(lineLatLngs, { weight: 3 })
+          : window.L.polyline(lineLatLngs, { color: '#06b6d4', weight: 3, opacity: 0.9 });
         if (poly && typeof poly.addTo === 'function') poly.addTo(map);
       }
       var markers = [];
@@ -906,13 +991,15 @@
         }(i));
         markers.push(m);
       }
-      var bounds = window.L.latLngBounds(latlngs);
+      // Framed on the LINE, not on the stops: a calculated route that bulges
+      // away from its stops must still be fully in view.
+      var bounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
       host._trMap = map;
       host._trPolyline = poly;
       host._trMarkers = markers;
       host._trBounds = bounds;
       try {
-        if (wps.length >= 2) {
+        if (lineLatLngs.length >= 2) {
           map.fitBounds(bounds, { padding: [28, 28] });
         } else {
           map.setView(latlngs[0], 15);
@@ -923,7 +1010,7 @@
       // Update in place (route swap after refresh while still expanded).
       try {
         if (host._trPolyline && typeof host._trPolyline.setLatLngs === 'function') {
-          host._trPolyline.setLatLngs(latlngs);
+          host._trPolyline.setLatLngs(lineLatLngs);
         }
         var restate = _checkinState(data);
         var rWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
@@ -935,8 +1022,8 @@
             !!(restate && restate.currentId != null && restate.currentId === rid))));
           host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats, restate), { closeButton: false });
         }
-        host._trBounds = window.L.latLngBounds(latlngs);
-        if (wps.length >= 2) {
+        host._trBounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
+        if (lineLatLngs.length >= 2) {
           host._trMap.fitBounds(host._trBounds, { padding: [28, 28] });
         } else {
           host._trMap.setView(latlngs[0], 15);

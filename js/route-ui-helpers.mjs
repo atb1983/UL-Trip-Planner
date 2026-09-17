@@ -197,6 +197,70 @@ export function routeElevationProfile(route) {
   };
 }
 
+/**
+ * The trip's duration when the route carries no routing ETA — an ESTIMATE from
+ * the route's own distance and elevation profile at its activity's pace.
+ *
+ * A manual chain (and a route the user drew by hand) has `duration: null` until
+ * a routing engine answers, so every surface printing that figure showed `--`
+ * for a route whose length and shape are both known (user report: "why are we
+ * not able to show this? this is the estimated duration").
+ *
+ * This is never a fabricated measurement: it is the pace engine's
+ * gradient-adjusted walking time (Naismith/Tobler-style, js/pace-engine.mjs)
+ * over the route's OWN profile, falling back to the activity's flat base pace
+ * when the route carries no elevations ("pace" source). Callers MUST present it
+ * as an estimate — routeStatsAreEstimated is the sibling provenance rule.
+ *
+ * Returns { sec, source, estimated: true } or null when there is no distance to
+ * price (a route with no length has no duration to estimate either).
+ */
+export function estimateRouteDurationSec(route, stats) {
+  route = route || {};
+  var st = stats || computeRouteStats(route);
+  var km = (st && typeof st.dist === 'number' && isFinite(st.dist) && st.dist > 0) ? st.dist : 0;
+  if (!km) return null;
+  var activity = route.activity || route.transportMode || '';
+  var baseKph = baseKphForActivity(activity, 4.5);
+  var profile = routeElevationProfile(route);
+  var pts = (profile && Array.isArray(profile.points) && profile.points.length >= 2)
+    ? profile.points : null;
+  var source = pts ? 'profile' : 'pace';
+  var hours = null;
+  try {
+    var PE = (typeof window !== 'undefined') ? window.PaceEngine : null;
+    if (PE && typeof PE.etaForProfile === 'function') {
+      var res = PE.etaForProfile(pts, km, baseKph);
+      if (res && typeof res.hours === 'number' && isFinite(res.hours) && res.hours > 0) hours = res.hours;
+    }
+  } catch (_) { hours = null; }
+  if (hours == null) hours = km / baseKph;
+  if (!isFinite(hours) || hours <= 0) return null;
+  return { sec: Math.round(hours * 3600), source: source, estimated: true };
+}
+
+/**
+ * The Duration figure a surface prints, with its provenance — one owner for the
+ * "is this measured or derived?" rule so the card's stat strip, the full Trip
+ * Route panel and anything else showing a duration always mark it the same way.
+ *
+ * The route's own routing ETA wins when it has one. Otherwise the shared
+ * estimate (estimateRouteDurationSec) is printed with a `~` prefix and
+ * `estimated: true`, which callers use to add the "est." label + tooltip.
+ *
+ * Returns { text, sec, estimated }. `text` is '--' when there is nothing to
+ * price (no distance) — never a fabricated zero.
+ */
+export function routeDurationDisplay(route, stats) {
+  var st = stats || computeRouteStats(route || {});
+  if (st && typeof st.duration === 'number' && isFinite(st.duration) && st.duration > 0) {
+    return { text: fmtDuration(st.duration), sec: st.duration, estimated: false };
+  }
+  var est = estimateRouteDurationSec(route || {}, st);
+  if (!est || !est.sec) return { text: fmtDuration(null), sec: null, estimated: false };
+  return { text: '~' + fmtDuration(est.sec), sec: est.sec, estimated: true };
+}
+
 /** True when every entry carries a finite numeric elevation as `elev` or as a
  *  `[lon, lat, elev]` third element (the two shapes this module reads). */
 function _everyPointHasElev(pts) {
@@ -1048,6 +1112,8 @@ if (typeof window !== 'undefined') {
     descentFromCoords: descentFromCoords,
     routeElevationProfile: routeElevationProfile,
     computeRouteStats: computeRouteStats,
+    estimateRouteDurationSec: estimateRouteDurationSec,
+    routeDurationDisplay: routeDurationDisplay,
     ROUTE_STATS_SOURCES: ROUTE_STATS_SOURCES,
     hasRouteLineGeometry: hasRouteLineGeometry,
     routeStatsSource: routeStatsSource,
