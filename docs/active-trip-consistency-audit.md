@@ -1102,6 +1102,22 @@ MapPanel with the trip's route. The widget itself is now display-only apart from
 its waypoint pills — worth knowing if a drill-in is expected from inside the
 card again.
 
+**Read-only by contract (2026-09-17).** That seam used to mount an EDITABLE
+canvas, so the sentence above was true of the retired widget footer and not of
+the rail. It is now enforced: the seam hands the MapPanel `readOnly: true` plus
+the trip's route, stamps the chain's endpoint roles, and — because a viewer takes
+its waypoints at MOUNT time (`MapPanel.insertWaypoint` is a documented no-op
+there) — resolves the trip's coordinate-less stops *before* mounting, with a
+bounded wait so the button can never go dead. A mid-trip tap therefore lands on
+the reading half only (basemap picker, ⋮ export / take-offline / plan-a-trip, the
+Stops list, Details & Elevation); the ⋮ menu's Import is withheld because its
+confirm handler assigns `_panelState.waypoints` outright.
+
+Pinned by `ActiveTripView.tests.js` (the mount props are asserted read-only, with
+the role stamping and the resolve-before-mount sequencing) and by the deployed
+rail's click test in `src/shell/shell.tests.js` (the MAP tool routes through the
+trip-aware seam and never the generic panel mount).
+
 Pinned by a negative assertion in the widget suite (the markup carries no
 `tr-open-map`, and the render path references no `openFullMap` key), so the
 footer cannot quietly come back. `TripRouteWidget` **76 passed · 0 failed**;
