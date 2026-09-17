@@ -49,3 +49,7 @@ Map view
  - ✅ DONE (trip designer): the Where-step area cache also announced "Map cached for offline use" for cacheUnavailable / nothing-stored results; it now fails closed with the new designer.where.cacheUnavailable / designer.where.cacheStoreFailed keys.
  - STILL OPEN: the Trip Route widget/card still has no "downloaded / offline read" indicator — the shared seam is window.OfflineMapAction.hydrateBadges.
  - STILL OPEN (lead, unrelated): the Map view note "Failed to load ''. A ServiceWorker intercepted the request and encountered an unexpected error." looks like an empty src="" image request reaching the worker's fetch handler.
+
+- Trip Dialer — Start Hour (2026-09-17) — user: "it says today when the start day is tomorrow"
+ - ✅ DONE: the metric rounded an HOUR delta into a DAY. The designer's TOMORROW chip writes tomorrow 08:00, which from 21:30 is ~10.5h away, so Math.round(0.44) collapsed it to 0 and the cell read "Today"; the +2 chip (34.5h) read "1d left" — a whole day short. daysUntil now counts LOCAL CALENDAR days (midnight-to-midnight), which also deletes the DST hour that could flip a day count.
+ - ✅ Contracts kept + pinned: a start later TODAY still reads "Today", a past start still reads "Start passed", and a date-only 5-days-out still reads "5d left". New group in TripDialerWidget.tests.js drives a pinned 21:30 clock over tomorrow 08:00 / tomorrow 00:00 / date-only tomorrow / +2.
