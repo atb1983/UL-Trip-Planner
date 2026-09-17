@@ -417,6 +417,14 @@ function _injectActiveTripStyles() {
     '.atf-card-title { display:flex; align-items:center; gap:6px; font-size:9px; font-weight:800; color:var(--text-secondary, #94a3b8); text-transform:uppercase; letter-spacing:0.8px; }' +
     '.atf-card-action { font-size:10px; color:var(--atf-acc, #06b6d4); cursor:pointer; font-weight:700; white-space:nowrap; margin:0; width:auto; }' +
     '.atf-card-action:hover { text-decoration:underline; }' +
+    // "Open full map" — a real BUTTON (not the text-link .atf-card-action the
+    // other heads use), because it acts rather than navigates: it gets the
+    // pill's own hit area, hover tint and a visible focus ring, and
+    // margin-left:auto keeps it beside the ▾ toggle in the head's
+    // space-between row (three children would otherwise spread apart).
+    '.atf-open-map-btn { margin:0 0 0 auto; padding:5px 10px; min-height:30px; display:inline-flex; align-items:center; gap:5px; border-radius:8px; font-size:10px; font-weight:800; letter-spacing:0.2px; white-space:nowrap; cursor:pointer; color:var(--atf-acc, #06b6d4); background:color-mix(in srgb, var(--atf-acc, #06b6d4) 14%, transparent); border:1px solid color-mix(in srgb, var(--atf-acc, #06b6d4) 38%, transparent); transition:background 0.2s ease, border-color 0.2s ease; }' +
+    '.atf-open-map-btn:hover { background:color-mix(in srgb, var(--atf-acc, #06b6d4) 24%, transparent); border-color:color-mix(in srgb, var(--atf-acc, #06b6d4) 55%, transparent); }' +
+    '.atf-open-map-btn:focus-visible { outline:2px solid var(--atf-acc, #06b6d4); outline-offset:2px; }' +
     // Icon chip matches .br-chip: an accent-tinted tile (per-card --atf-acc)
     // with a matching border + soft glow instead of a neutral grey box.
     '.atf-chip { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:7px; font-size:12px; line-height:1; flex-shrink:0; background:color-mix(in srgb, var(--atf-acc, #06b6d4) 16%, transparent); border:1px solid color-mix(in srgb, var(--atf-acc, #06b6d4) 38%, transparent); box-shadow:0 0 10px color-mix(in srgb, var(--atf-acc, #06b6d4) 22%, transparent); }' +
@@ -1578,6 +1586,81 @@ function _wireAtfCardToggles(slotEl) {
   _wireAtfCardToggle(slotEl, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
 }
 
+/**
+ * The applied route's located stops, in the ONE shape the map seams take.
+ *
+ * The map server owns normalization (`pointValidation`/`openReadOnlyLocationsMap`
+ * skip anything unusable), but a route can carry named stops with NO coordinates
+ * (a hand-typed itinerary), and the status card must not offer a map that would
+ * come up empty — hence the filter here as well.
+ */
+function _atfRouteMapPoints(route) {
+  var pts = [];
+  var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+  for (var i = 0; i < wps.length; i++) {
+    var w = wps[i];
+    if (!w) continue;
+    if (typeof w.lat !== 'number' || typeof w.lon !== 'number') continue;
+    if (isNaN(w.lat) || isNaN(w.lon)) continue;
+    pts.push({
+      lat: w.lat,
+      lon: w.lon,
+      name: w.name || w.label || ('Waypoint ' + (i + 1)),
+      // Route ROLES, so the viewer's markers read ⛳/🏁/📍 instead of three
+      // anonymous pins (the map's role rule is imported, not re-derived).
+      type: i === 0 ? 'origin' : (i === wps.length - 1 ? 'dest' : 'waypt')
+    });
+  }
+  return pts;
+}
+
+/**
+ * Open the trip's route on the canonical map in VIEW-ONLY mode (user request).
+ *
+ * The shared seam is the same one Favourites and Discovery use
+ * (`mapLeaflet.openReadOnlyLocationsMap`): it normalizes the points, mounts the
+ * MapPanel with readOnly + push on the inspector stack, and gives the viewer a
+ * Back button. The route's ID rides along so the viewer's ⋮ menu can offer its
+ * "Plan a trip" handoff — the map is where the user reads the route, not where
+ * they edit it.
+ */
+function _openAtfTripMap(draft) {
+  try {
+    if (typeof window === 'undefined') return;
+    var pts = _atfRouteMapPoints(_getRoute());
+    if (pts.length < 2) return;
+    var d = draft || {};
+    var opened = false;
+    if (window.mapLeaflet && typeof window.mapLeaflet.openReadOnlyLocationsMap === 'function') {
+      opened = !!window.mapLeaflet.openReadOnlyLocationsMap(pts, {
+        routeId: d.routeId || null,
+        routeName: d.routeName || d.name || '',
+        transportMode: d.transportMode || ''
+      });
+    }
+    if (!opened && typeof window.globalShowToast === 'function') {
+      window.globalShowToast(_t('widget.activeTrip.status.openMapFailed', 'Map unavailable right now — try again in a moment.'), 'error');
+    }
+  } catch (_) { /* the map is a read-only nicety — never break the panel */ }
+}
+
+/** Wire the status card's "Open full map" button (one control, both panes). */
+function _wireAtfOpenMap(slotEl, draft) {
+  try {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var btns = slotEl.querySelectorAll('[data-atf-open-map]');
+    if (!btns || !btns.length) return;
+    btns.forEach(function (btn) {
+      if (!btn || btn.getAttribute('data-atf-open-map-wired') !== null) return;
+      btn.setAttribute('data-atf-open-map-wired', '');
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openAtfTripMap(draft);
+      });
+    });
+  } catch (_) { /* best-effort */ }
+}
+
 // Conditions card view toggle: Live (trip-window hourly) ⇄ All (full-day
 // hourly). Persists to localStorage and re-renders the conditions card in
 // place so the rest of the panel stays put.
@@ -1913,10 +1996,31 @@ function mountActiveTripFull(slotEl, props) {
         '<span class="atf-status-bar-lbl" id="atf-status-bar-lbl">' + statusWin.pct + '% ' + _esc(_t('widget.activeTrip.status.elapsed', 'elapsed')) + '</span>' +
       '</div>'
     : '';
+  // "Open full map" (user request): the trip's own route, on the canonical
+  // READ-ONLY map canvas. Offered only when there is something to draw AND the
+  // In-App Map plugin is on — the same gate as the route tab and the Trip Map
+  // Preview host, so the button never links to a surface the plugin doesn't
+  // provide. Two located waypoints are the floor: one point is a location, not
+  // a route. The handoff itself lives in _openAtfTripMap below.
+  var statusMapPoints = _atfRouteMapPoints(route);
+  // The icon is the shared inline SVG (UL_ICONS.svgMap — the same glyph the
+  // print export and the route importer draw for a route area), never a bare
+  // 🗺 pictograph: U+1F5FA is text-default, so a text font cannot answer it and
+  // the platform substitutes a box.
+  var statusMapBtnHtml = (tabRouteOn && statusMapPoints.length >= 2)
+    ? '<button type="button" class="atf-open-map-btn" data-atf-open-map="1">'
+      + (((typeof window !== 'undefined' ? window.UL_ICONS : null) || {}).svgMap || '')
+      + ' ' + _esc(_t('widget.activeTrip.status.openMap', 'Open full map'))
+      + '</button>'
+    : '';
   var statusCardHtml =
     '<div class="atf-card" data-atf-card="status" style="--atf-acc:#06b6d4;">' +
       '<div class="atf-card-head">' +
         '<span class="atf-card-title"><span class="atf-chip">🧭</span> ' + _t('widget.activeTrip.status.title', 'Trip Status') + '</span>' +
+        // The reading door to the map sits between the title and the collapse
+        // toggle: it ACTS on the card, so it must not be inside the toggle's
+        // own control (a click there collapses instead of opening).
+        statusMapBtnHtml +
         // Canonical ▾/▸ collapse toggle (same control + contract as the
         // Briefing companion card).
         '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>' +
@@ -2483,6 +2587,7 @@ function mountActiveTripFull(slotEl, props) {
   _wireCompanionCard(slotEl);
   // Trip Status + Conditions cards: canonical ▾/▸ collapse (persisted).
   _wireAtfCardToggles(slotEl);
+  _wireAtfOpenMap(slotEl, draft);
   // Conditions card view toggle: Live ⇄ All hourly modes.
   _wireAtfCondViewToggle(slotEl, draft, state);
 

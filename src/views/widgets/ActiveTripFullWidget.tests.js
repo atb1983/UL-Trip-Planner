@@ -69,8 +69,14 @@ function buildMockSlot() {
       if (this._els && Object.prototype.hasOwnProperty.call(this._els, sel)) return this._els[sel];
       return null;
     },
-    querySelectorAll() { return []; },
+    // Registered per-selector so a test can drive a DELEGATED control the
+    // panel wires by querySelectorAll (the status card's Open-full-map button).
+    querySelectorAll(sel) {
+      if (this._all && Object.prototype.hasOwnProperty.call(this._all, sel)) return this._all[sel];
+      return [];
+    },
     _els: {},
+    _all: {},
   };
   slot._card = {
     _handlers: {},
@@ -2181,6 +2187,103 @@ async function runTests() {
       'no map wrapper / badge / line / empty-state rules or markup remain');
     t.assert(mjsSrc.indexOf('_atfConditionsCardHtml') !== -1,
       'the conditions card helper is untouched');
+  });
+
+  await tester.group('Trip Status offers "Open full map" — the route in the READ-ONLY map canvas', async (t) => {
+    // User request: a button on the Trip Status card that opens the map view in
+    // VIEW ONLY mode. One seam does the opening (mapLeaflet.openReadOnlyLocationsMap
+    // — the same call Favourites / Discovery make), so the panel owns no second
+    // map opener, and the reader canvas is the one the viewer contract already
+    // describes.
+    const route = {
+      id: 'sr-7', name: 'Sierra Loop',
+      waypoints: [
+        { name: 'Trailhead', lat: 40.0, lon: -3.0 },
+        { name: 'Camp', lat: 40.2, lon: -3.2 },
+        { name: 'Roadhead', lat: 40.4, lon: -3.4 },
+      ],
+    };
+    function mountWithRoute(storageExtra, routeOverride) {
+      const sb = buildSandbox({
+        storage: Object.assign({
+          'td_shell_designer_draft': JSON.stringify({
+            name: 'Sierra Loop', origin: 'Sierra', routeId: 'sr-7',
+            startDate: '2026-04-10T06:00', durationDays: 2,
+          }),
+        }, storageExtra || {}),
+      });
+      sb.sandbox.window.RouteUiHelpers = {
+        findSavedRoute: function (id) {
+          if (String(id) !== 'sr-7') return null;
+          const r = routeOverride === undefined ? route : routeOverride;
+          return r ? JSON.parse(JSON.stringify(r)) : null;
+        },
+      };
+      const calls = [];
+      sb.sandbox.window.mapLeaflet = {
+        openReadOnlyLocationsMap: function (pts, opts) { calls.push({ pts: pts, opts: opts }); return true; },
+      };
+      // The shared icon set, so the button's icon is the real inline SVG.
+      sb.sandbox.window.UL_ICONS = { svgMap: '<svg class="ul-ico-svg" aria-hidden="true"></svg>' };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, {});
+      return { sb: sb, slot: slot, calls: calls };
+    }
+
+    const wired = mountWithRoute();
+    t.assert(wired.slot._innerHTML.indexOf('data-atf-open-map="1"') !== -1,
+      'the Trip Status card renders the Open full map button');
+    t.assert(wired.slot._innerHTML.indexOf('atf-open-map-btn') !== -1
+      && wired.slot._innerHTML.indexOf('ul-ico-svg') !== -1,
+      'the control is a styled button (its own hit area) and draws the shared SVG icon, not a bare 🗺 glyph');
+    // The button sits in the card HEAD, between the title and the ▾ toggle:
+    // the head is the card\u2019s summary row, and the toggle must stay last (it is
+    // the control that folds the card).
+    const headIdx = wired.slot._innerHTML.indexOf('data-atf-card="status"');
+    const headSlice = wired.slot._innerHTML.slice(headIdx, headIdx + 1400);
+    t.assert(headSlice.indexOf('atf-open-map-btn') > headSlice.indexOf('atf-card-title')
+      && headSlice.indexOf('atf-open-map-btn') < headSlice.indexOf('br-card-toggle'),
+      'the button sits in the status head between the title and the collapse toggle');
+
+    // Drive the REAL delegate: register the button, fire a click.
+    const fired = [];
+    const btn = {
+      _attrs: {},
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      addEventListener(type, fn) { if (type === 'click') fired.push(fn); },
+    };
+    const driven = mountWithRoute();
+    driven.slot._all['[data-atf-open-map]'] = [btn];
+    driven.sb.sandbox.window.mountActiveTripFull(driven.slot, {});
+    t.assert(fired.length === 1, 'the button is wired exactly once (one delegated handler)');
+    fired[0]({ stopPropagation: function () {} });
+    t.assert(driven.calls.length === 1, 'clicking it opens the map through the shared read-only seam');
+    t.assert(driven.calls[0].opts && driven.calls[0].opts.readOnly === undefined
+      && driven.calls[0].opts.routeId === 'sr-7',
+      'it hands the route ID along (the viewer\u2019s ⋮ menu can then offer Plan a trip)');
+    t.assert(driven.calls[0].pts.length === 3
+      && driven.calls[0].pts[0].type === 'origin'
+      && driven.calls[0].pts[1].type === 'waypt'
+      && driven.calls[0].pts[2].type === 'dest',
+      'the stops keep their ROUTE roles (⛳ / 📍 / 🏁 markers, not three anonymous pins)');
+
+    // Plugin off → no button (never link to a surface the plugin doesn't have).
+    const off = mountWithRoute({ plugin_map: 'false' });
+    t.assert(off.slot._innerHTML.indexOf('data-atf-open-map') === -1,
+      'the In-App Map plugin off removes the button (and its tab)');
+
+    // A route with fewer than two LOCATED stops is not a route: no button.
+    const thin = mountWithRoute({}, { id: 'sr-7', name: 'Notes only', waypoints: [{ name: 'A', lat: 40.0, lon: -3.0 }, { name: 'B' }] });
+    t.assert(thin.slot._innerHTML.indexOf('data-atf-open-map') === -1,
+      'a stop with no coordinates does not count — two located stops are the floor');
+
+    // One opener only: the status card never mounts a map of its own (the
+    // panel does open other surfaces directly — journal, profile — so this
+    // pins the MAP path, not mountPanel in general).
+    t.assert(!/mountPanel\('map'/.test(mjsSrc) && !/openReadOnlyLocationsMap\(/.test(mjsSrc.split('_openAtfTripMap')[0]),
+      'the card never mounts the map panel itself — the shared seam is the one opener');
   });
 
   return tester.report();
