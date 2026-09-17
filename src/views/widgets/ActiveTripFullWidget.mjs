@@ -529,6 +529,22 @@ function _injectActiveTripStyles() {
     '.atf-status-bar-lbl { font-size:9.5px; font-weight:700; color:var(--text-muted, #94a3b8); font-family:var(--font-mono, monospace); }' +
     '@media (prefers-reduced-motion:reduce){ .atf-status-bar-fill { transition:none; } }' +
     '.atf-status-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.28); color:#a5f3fc; font-size:10px; font-weight:750; }' +
+    // Next Waypoint, merged into the status card: a ruled sub-row so it reads
+    // as the same card's detail, not a second card (user request).
+    '.atf-status-next { margin-top:10px; padding-top:9px; border-top:1px solid rgba(255, 255, 255, 0.08); }' +
+    '.atf-status-next-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; }' +
+    '.atf-status-next-lbl { display:inline-flex; align-items:center; gap:5px; font-size:9px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-tertiary, #64748b); }' +
+    '.atf-status-next-link { margin:0; width:auto; padding:3px 8px; border-radius:6px; border:1px solid rgba(6, 182, 212, 0.35); background:rgba(6, 182, 212, 0.1); color:#67e8f9; font-size:10px; font-weight:800; cursor:pointer; white-space:nowrap; }' +
+    '.atf-status-next-link:hover { filter:brightness(1.15); }' +
+    '.atf-status-next-link:focus-visible { outline:2px solid #22d3ee; outline-offset:2px; }' +
+    '.atf-status-next-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }' +
+    '.atf-status-next-id { min-width:0; }' +
+    '.atf-status-next-name { font-size:13.5px; font-weight:800; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }' +
+    '.atf-status-next-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); margin-top:2px; }' +
+    '.atf-status-next-elev { text-align:right; flex-shrink:0; }' +
+    '.atf-status-next-elev-val { font-family:var(--font-display, "Sora", sans-serif); font-size:14.5px; font-weight:850; color:#6ee7b7; }' +
+    '.atf-status-next-elev-val.is-down { color:#38bdf8; }' +
+    '.atf-status-next-elev-lbl { font-size:9px; color:var(--text-secondary, #94a3b8); font-weight:700; text-transform:uppercase; letter-spacing:0.4px; }' +
     // Compact card status strip (one glanceable line under the head).
     '.atf-status--compact { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:1px solid rgba(6, 182, 212, 0.28); border-radius:10px; background:rgba(6, 182, 212, 0.08); margin-bottom:10px; }' +
     '.atf-status-hero-sm { font-family:var(--font-mono, monospace); font-weight:850; font-size:12px; color:#a5f3fc; display:flex; align-items:center; gap:6px; white-space:nowrap; }' +
@@ -1896,18 +1912,26 @@ function mountActiveTripFull(slotEl, props) {
 
   var baseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
   var elevDiff = (nextWp && nextWp.elev != null && baseElev != null) ? Math.round(nextWp.elev - baseElev) : null;
-  var elevDiffStr = elevDiff != null ? (elevDiff >= 0 ? '+' + elevDiff + ' m' : elevDiff + ' m') : '';
+  // Elevation deltas honour the m/ft preference (same seam as every other
+  // elevation label in this widget — RT-3). Without the bridge this is
+  // `+400 m` / `-300 m`, exactly what the hardcoded version printed.
+  var elevDiffStr = elevDiff != null ? (elevDiff >= 0 ? '+' : '-') + _fmtElev(Math.abs(elevDiff)) : '';
 
   var statusBig = '';
   var statusSub = '';
+  // The inline "Next: <waypoint>" clause belongs to the COMPACT strip alone:
+  // that strip is one line with no room for the merged Next Waypoint row, while
+  // the full card prints the very same name a few pixels below the hero — and
+  // one card must not state one fact twice (user request: one summary card).
+  var statusSubNext = '';
   var statusChips = [];
   if (state === 'active') {
     var liveTxt = elapsedSecs != null ? _fmtClock(elapsedSecs) : '';
     statusBig = '⏱ ' + (liveTxt || _t('widget.activeTrip.status.liveNow', 'Live'));
     statusSub = _t('widget.activeTrip.status.onTrail', 'On trail');
     if (nextWp) {
-      statusSub += ' · ' + _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
-      if (elevDiffStr) statusSub += ' (' + elevDiffStr + ')';
+      statusSubNext = _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
+      if (elevDiffStr) statusSubNext += ' (' + elevDiffStr + ')';
     }
     if (stopsChip) statusChips.push(stopsChip);
     if (hydrationOn && hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
@@ -1932,6 +1956,47 @@ function mountActiveTripFull(slotEl, props) {
   var statusChipsHtml = statusChips.map(function (c) {
     return '<span class="atf-status-chip">' + _esc(c) + '</span>';
   }).join('');
+
+  // ── Next Waypoint — FOLDED INTO this card (user request: the active-trip
+  // panes carry ONE summary card, not two). On trail only: pre-deploy has no
+  // "next" to state, and the completed card is the trip-day recap. The gauge
+  // shows the elevation DELTA to that stop (an absolute height means little
+  // while walking), falling back to the stop's own height when the trailhead
+  // carries none to subtract from.
+  var statusNextHtml = (state === 'active' && nextWp)
+    ? '<div class="atf-status-next" id="atf-status-next">' +
+        '<div class="atf-status-next-hd">' +
+          '<span class="atf-status-next-lbl"><span class="atf-chip">📍</span>' +
+            _esc(_t('widget.activeTrip.status.nextWaypoint', 'Next Waypoint')) + '</span>' +
+          // The door to the itinerary is a real control (it used to be a
+          // click-handled <span>, unreachable by keyboard); offered only when
+          // the Route tab actually exists.
+          (tabRouteOn ? '<button type="button" class="atf-status-next-link" data-jump-tab="route">' +
+            _esc(_t('widget.activeTrip.status.allStops', 'All Stops')) + ' (' + routeWps.length + ') →</button>' : '') +
+        '</div>' +
+        '<div class="atf-status-next-row">' +
+          '<div class="atf-status-next-id">' +
+            '<div class="atf-status-next-name">' + _esc(nextWp.name) + '</div>' +
+            '<div class="atf-status-next-sub">' +
+              (nextWp.dist != null
+                ? _esc(_fmtKm(nextWp.dist)) + ' ' + _esc(_t('widget.activeTrip.status.toPoint', 'to point'))
+                : _esc(_t('widget.activeTrip.status.nextTrailTarget', 'Next trail target'))) +
+            '</div>' +
+          '</div>' +
+          '<div class="atf-status-next-elev">' +
+            '<div class="atf-status-next-elev-val' + (elevDiff != null && elevDiff < 0 ? ' is-down' : '') + '">' +
+              _esc(elevDiffStr || (nextWp.elev != null ? _fmtElev(nextWp.elev) : '—')) + '</div>' +
+            '<div class="atf-status-next-elev-lbl">' +
+              _esc(elevDiff != null
+                ? (elevDiff >= 0 ? _t('widget.activeTrip.status.elevGain', 'elevation gain') : _t('widget.activeTrip.status.elevLoss', 'elevation loss'))
+                : _t('widget.activeTrip.status.elevation', 'elevation')) + '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    : '';
+  // The compact Focus strip still gets the one-line clause (it renders no
+  // merged row), so the Focus card never loses the next stop.
+  var statusSubCompact = (statusSubNext ? (statusSub + ' · ' + statusSubNext) : statusSub);
   // Planned return + window progress (user request) — live trips only; the
   // pre-deploy card already carries the countdown + duration chips.
   var statusWin = (state === 'active' || state === 'complete') ? _atfWindowProgress(draft, state) : null;
@@ -1981,6 +2046,7 @@ function mountActiveTripFull(slotEl, props) {
         statusWindowHtml +
       '</div>' +
       (statusChipsHtml ? '<div class="atf-status-chips" id="atf-status-chips">' + statusChipsHtml + '</div>' : '') +
+      statusNextHtml +
     '</div>';
 
   // State-aware badge + Conditions card (module helpers above).
@@ -2143,7 +2209,7 @@ function mountActiveTripFull(slotEl, props) {
           // next waypoint at a glance on the Focus card.
           '<div class="atf-status atf-status--compact">' +
             '<span class="atf-status-hero-sm">' + _esc(statusBig) + '</span>' +
-            (statusSub ? '<span class="atf-status-sub-sm">' + _esc(statusSub) + '</span>' : '') +
+            (statusSubCompact ? '<span class="atf-status-sub-sm">' + _esc(statusSubCompact) + '</span>' : '') +
           '</div>' +
           (wxEnabled ? condCompactHtml : '') +
           (state !== 'active' ? '<div class="atf-card" style="--atf-acc:#10b981;">' +
@@ -2250,31 +2316,9 @@ function mountActiveTripFull(slotEl, props) {
           // radar, top blocker and departs/crew/gear telemetry.
           (companionCardHtml ? '<div class="atf-companion-host">' + companionCardHtml + '</div>' : '') +
 
-          // Active trail: Next Waypoint Card with elevation remaining (+/- meters)
-          (state === 'active' && nextWp ? (
-            '<div class="atf-card" style="--atf-acc:#10b981;">' +
-              '<div class="atf-card-head">' +
-                '<span class="atf-card-title"><span class="atf-chip">📍</span> Next Waypoint</span>' +
-                (tabRouteOn ? '<span class="atf-card-action" data-jump-tab="route">All Stops (' + routeWps.length + ') →</span>' : '') +
-              '</div>' +
-              '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-                '<div>' +
-                  '<div style="font-size:13.5px; font-weight:800; color:#fff;">' + _esc(nextWp.name) + '</div>' +
-                  '<div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">' +
-                    (nextWp.dist != null ? nextWp.dist.toFixed(1) + ' km to point' : 'Next trail target') +
-                  '</div>' +
-                '</div>' +
-                '<div style="text-align:right; flex-shrink:0;">' +
-                  '<div style="font-family:var(--font-display,\'Sora\',sans-serif); font-size:14.5px; font-weight:850; color:' + (elevDiff != null && elevDiff < 0 ? '#38bdf8' : '#6ee7b7') + ';">' +
-                    (elevDiffStr || (nextWp.elev != null ? Math.round(nextWp.elev) + ' m' : '—')) +
-                  '</div>' +
-                  '<div style="font-size:9px; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:0.4px;">' +
-                    (elevDiff != null ? (elevDiff >= 0 ? 'elevation gain' : 'elevation loss') : 'elevation') +
-                  '</div>' +
-                '</div>' +
-              '</div>' +
-            '</div>'
-          ) : '') +
+          // NOTE: no separate "Next Waypoint" card here (user request) — it is
+          // folded into the Trip Status card at the top of this pane, so the
+          // active-trip panes carry ONE summary card instead of two.
 
           // Go / No-Go Radar (real values)
           (state !== 'active' ? '<div class="atf-card" style="--atf-acc:#10b981;">' +
@@ -2297,8 +2341,8 @@ function mountActiveTripFull(slotEl, props) {
           // Leaflet preview + stats) — so this column draws no SVG preview with
           // its own distance badge. Nothing is left unreachable by its removal:
           // the itinerary is this widget's own 🌍 Route & Waypoints tab (one tap
-          // in the tab strip above, and the Next Waypoint card jumps there), and
-          // the full map is the rail's Map panel.
+          // in the tab strip above, and the status card's Next Waypoint row jumps
+          // there), and the full map is the rail's Map panel.
           // Quick Log card (user request): the journal quick-log tab pane
           // became a card in the Briefing column, directly above My Notes —
           // the completion ring + moments + add-moment input stay live
