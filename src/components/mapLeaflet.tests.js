@@ -888,7 +888,12 @@ function run() {
 
     function loadWarm(hOpts) {
       hOpts = hOpts || {};
-      const imgs = [];
+      // One record per tile request the warm makes, in order: the URL, the
+      // options it was made with, and a `settle()` the test drives. The page
+      // now stores each tile ITSELF (fetch → verify it is a real image →
+      // cache.put), so "this tile landed" is exactly "the test settled its
+      // fetch" — which is what keeps the staggered-drain regression honest.
+      const fetches = [];
       const document = {
         head: { appendChild() {} },
         body: { contains: () => true, appendChild() {}, removeChild() {} },
@@ -906,6 +911,9 @@ function run() {
       const caches = {
         open: () => Promise.resolve({
           match: (url) => Promise.resolve(cacheStore[url] ? { ok: true } : undefined),
+          // The warm writes here (the page IS the writer now), so a tile the
+          // test settled shows up as real coverage on the next scan.
+          put: (url) => { cacheStore[url] = true; return Promise.resolve(); },
           delete: (url) => Promise.resolve(!!cacheStore[url]).then((had) => { delete cacheStore[url]; return had; })
         })
       };
@@ -921,45 +929,60 @@ function run() {
         console: { log() {}, warn() {}, error() {} },
         localStorage: { getItem: () => null, setItem() {} }
       };
-      const sandbox = { window, document, caches, console, setTimeout, clearTimeout };
-      // hOpts.navigator lets a test drive the SW-control gate (a worker that
-      // never activates must fail closed, not hang the warm).
-      if (hOpts.navigator) sandbox.navigator = hOpts.navigator;
+      const sandbox = {
+        window, document, caches, console, setTimeout, clearTimeout, Response: Response,
+        // A service worker existing is what makes an offline map possible; it
+        // does NOT have to be controlling this document (see the warm's
+        // persistence gate).
+        navigator: hOpts.navigator || { serviceWorker: {} }
+      };
+      // The tile transport. hOpts.fetch replaces it: a never-settling promise
+      // is a hung socket, and a non-image answer is the HTML page a tile host
+      // returns for an over-zoom — neither may be stored or claimed.
+      sandbox.fetch = hOpts.fetch || ((url, opts) => new Promise((resolve) => {
+        fetches.push({
+          url: url,
+          opts: opts,
+          settle: () => resolve(new Response(new Uint8Array([1, 2, 3]), {
+            status: 200, headers: { 'Content-Type': 'image/png' }
+          }))
+        });
+      }));
       vm.createContext(sandbox);
       vm.runInContext(mapStack.source(), sandbox);
-      return { mapLeaflet: window.mapLeaflet, imgs, cacheStore };
+      return { mapLeaflet: window.mapLeaflet, fetches: fetches, cacheStore: cacheStore };
     }
 
-    // Fire every pending <img> preload until the warm settles. The preloads
-    // are only created after the coverage scan resolves (microtasks), so a
+    // Settle every pending tile fetch until the warm resolves. The requests are
+    // only issued after the coverage scan resolves (microtasks), so a
     // synchronous drain sees an empty list and the awaited warm would never
-    // settle — the old drainImgs left the whole offline block hanging (node
-    // exited before t.report(), so those assertions silently never ran).
-    async function drainWarm(imgs, promise) {
+    // settle — the old drain left the whole offline block hanging (node exited
+    // before t.report(), so those assertions silently never ran).
+    async function drainWarm(fetches, promise) {
       let settled = false;
       promise.then(() => { settled = true; }, () => { settled = true; });
       let guard = 0;
       while (!settled && guard++ < 4000) {
         await new Promise((r) => setTimeout(r, 0));
-        imgs.filter((i) => i.onload && !i._fired).forEach((i) => { i._fired = true; i.onload(); });
+        fetches.forEach((f) => { if (!f._done) { f._done = true; f.settle(); } });
       }
       return promise;
     }
 
-    // Fire ONE pending preload per tick. The all-in-one-tick drain above
-    // masks a shared-state bug in the warmer: batch siblings that share a
-    // `done` flag still all get their onload called, so the test sees
-    // completion even though only the first sibling released its slot.
-    // Staggered firing is what a real network does, and it is the mode that
-    // exposes the leak (user report: hung on “Caching… N/N” near the end).
-    async function drainWarmStaggered(imgs, promise) {
+    // Settle ONE pending tile per tick. The all-in-one-tick drain above masks a
+    // shared-state bug in the warmer: batch siblings that share a `done` flag
+    // all still complete, so the test sees the warm end even though only the
+    // first sibling released its slot. Staggered settles are what a real
+    // network does, and it is the mode that exposes the leak (user report: hung
+    // on “Caching… N/N” near the end).
+    async function drainWarmStaggered(fetches, promise) {
       let settled = false;
       promise.then(() => { settled = true; }, () => { settled = true; });
       let guard = 0;
       while (!settled && guard++ < 4000) {
         await new Promise((r) => setTimeout(r, 0));
-        const next = imgs.filter((i) => i.onload && !i._fired)[0];
-        if (next) { next._fired = true; next.onload(); }
+        const next = fetches.filter((f) => !f._done)[0];
+        if (next) { next._done = true; next.settle(); }
       }
       return promise;
     }
@@ -1062,45 +1085,53 @@ function run() {
         'coverage names the exact missing tile (got ' + cov3.missingUrls[0] + ')');
       t.assert(new Set(cov3.missingUrls).size === cov3.missingUrls.length,
         'coverage lists each missing tile at most once');
-      // warmTilesForBbox: skips already-cached, preloads the rest via <img>.
+      // warmTilesForBbox: skips already-cached, fetches + STORES the rest.
       const missing = cov3.missingUrls.slice();
-      // Start the warm (schedules the <img> preloads), fire them, then await
-      // resolution — the promise only settles once onComplete fires via onload.
-      const preloadsBefore = h.imgs.length;
+      // Start the warm (it issues the tile fetches after the coverage scan),
+      // settle them, then await — the promise only settles once onComplete has
+      // fired and the real cache has been re-read.
+      const fetchesBefore = h.fetches.length;
       const warmP = ml.warmTilesForBbox(small, {
         tileId: 'osm', minZoom: 12, maxZoom: 12,
         onComplete: () => {}
       });
-      const warmRes = await drainWarm(h.imgs, warmP);
+      const warmRes = await drainWarm(h.fetches, warmP);
       t.assert(warmRes.attempted === missing.length && warmRes.skipped > 0,
-        'warm skips already-cached tiles and preloads only the missing ones');
-      const srcs = h.imgs.map((i) => i.src);
+        'warm skips already-cached tiles and fetches only the missing ones');
+      const srcs = h.fetches.map((f) => f.url);
       t.assert(missing.every((u) => srcs.indexOf(u) !== -1),
-        'every missing tile got an <img> preload');
+        'every missing tile was fetched');
       // Non-circular check: the tiles this warm actually requested must equal
       // the tiles that are really absent from the cache (not the corrupted
       // list the scan used to hand over).
-      const preloadedNow = h.imgs.slice(preloadsBefore).map((i) => i.src);
-      const realMissing = osmUrls.filter((u) => !h.cacheStore[u]);
-      t.assert(preloadedNow.length === realMissing.length
-        && realMissing.every((u) => preloadedNow.indexOf(u) !== -1),
-        'the warm preloads exactly the tiles that are really missing ('
-        + preloadedNow.length + '/' + realMissing.length + ')');
+      const fetchedNow = h.fetches.slice(fetchesBefore).map((f) => f.url);
+      // Compared against the pre-warm snapshot: the page STORES what it fetches
+      // now, so reading the cache back here would only agree with itself. The
+      // independent half is the last assertion — the warm's own writes are the
+      // tiles that were absent, and nothing else.
+      t.assert(fetchedNow.length === missing.length
+        && missing.every((u) => fetchedNow.indexOf(u) !== -1),
+        'the warm fetches exactly the tiles that were really missing ('
+        + fetchedNow.length + '/' + missing.length + ')');
+      t.assert(osmUrls.every((u) => !!h.cacheStore[u]),
+        'the warm stored every tile of the bbox in the real cache');
       // OSM tile policy REQUIRES a valid HTTP Referer (no-referrer requests
-      // get blocked: "Access blocked — referer is required…"). The preloads
-      // send 'origin' — still privacy-preserving (no full URL/query) but
-      // policy-compliant.
-      t.assert(h.imgs.every((i) => i.referrerPolicy === 'origin'),
-        'preload imgs carry origin referer (privacy + OSM policy)');
+      // get blocked: "Access blocked — referer is required…"). The tile
+      // fetches send 'origin' — still privacy-preserving (no full URL/query)
+      // but policy-compliant — and ask for a READABLE response, which is what
+      // lets the page verify the tile before storing it.
+      t.assert(h.fetches.every((f) => f.opts && f.opts.referrerPolicy === 'origin'
+        && f.opts.mode === 'cors'),
+        'tile fetches carry origin referer (privacy + OSM policy) in cors mode');
       // Persistence gate (§ review): warm must report the REAL stored count
-      // from the SW cache — `loaded` only proves a network fetch, and without
-      // SW interception nothing is persisted (the "Cached but gone on restart"
-      // bug). The warm promise must surface `verified`/`verifiedAll` reflecting
-      // actual cache writes, and resolve only after the preloads settle.
+      // from the tile cache — `loaded` only proves a network fetch, and a fetch
+      // alone persists nothing (the "Cached but gone on restart" bug). The warm
+      // promise must surface `verified`/`verifiedAll` from actual cache writes,
+      // and resolve only after every tile settled.
       const warmP2 = ml.warmTilesForBbox(small, {
         tileId: 'osm', minZoom: 12, maxZoom: 12, onComplete: () => {}
       });
-      const warmRes2 = await drainWarm(h.imgs, warmP2);
+      const warmRes2 = await drainWarm(h.fetches, warmP2);
       t.assert(typeof warmRes2.verified === 'number' && warmRes2.verified >= 0
         && warmRes2.verified <= warmRes2.total,
         'warm result reports verified count from the real cache (got ' + warmRes2.verified + '/' + warmRes2.total + ')');
@@ -1141,12 +1172,16 @@ function run() {
         && covProgress[covProgress.length - 1][1] === osmUrls.length,
         'checkCacheCoverage reports scan progress through to the last tile');
       const warmPhases = [];
+      // Fresh area: the phase assertions need tiles that are really missing.
+      // A warm now STORES what it fetches, so a second pass over the same bbox
+      // has nothing left to fetch and can only report the verification phase.
+      Object.keys(h.cacheStore).forEach((u) => { delete h.cacheStore[u]; });
       const warmP3 = ml.warmTilesForBbox(small, {
         tileId: 'osm', minZoom: 12, maxZoom: 12,
         onProgress: (done, total, phase) => { warmPhases.push(phase); },
         onComplete: () => {}
       });
-      await drainWarm(h.imgs, warmP3);
+      await drainWarm(h.fetches, warmP3);
       t.assert(warmPhases.indexOf('warming') !== -1 && warmPhases.indexOf('verifying') !== -1,
         'warm reports both a warming phase and a verifying phase (got ' + JSON.stringify(warmPhases.slice(0, 6)) + ')');
 
@@ -1169,11 +1204,11 @@ function run() {
         timeoutMs: 2000,
         onComplete: () => {}
       });
-      const staggeredRes = await drainWarmStaggered(h.imgs, warmStaggered);
+      const staggeredRes = await drainWarmStaggered(h.fetches, warmStaggered);
       t.assert(staggeredRes.timedOut !== true,
         'staggered warm settles every tile instead of timing out (timedOut=' + staggeredRes.timedOut + ')');
       t.assert(staggeredRes.attempted === drainUrls.length,
-        'every queued tile is accounted for when preloads settle one per tick ('
+        'every queued tile is accounted for when tile fetches settle one per tick ('
         + staggeredRes.attempted + '/' + drainUrls.length + ')');
 
       // warmRouteTiles rejects (with onError) on a route without waypoints.
@@ -1247,38 +1282,62 @@ function run() {
       const empty = await ml.renderPdfMapImage([], {});
       t.assert(empty === null, 'renderPdfMapImage resolves null for no points');
 
-      // ── Warm-deadline regressions (user report: "download map, caching…
-      // is stuck — no error is shown") ─────────────────────────────────────
-      // `navigator.serviceWorker.ready` never settles when no worker can
-      // activate (blocked registration, storage disabled, worker script
-      // failure). The warm must fail closed with `cacheUnavailable` after a
-      // bounded wait instead of leaving the button on “Caching…” forever.
-      const dead = loadWarm({
+      // ── Persistence-gate regression (user report: the Download-map CTA sat
+      // on “↻ Retry” and never stored anything) ─────────────────────────────
+      // A worker that EXISTS but does not control this document is the normal
+      // state on a first load and right after a deploy. The warm used to bail
+      // out with `cacheUnavailable` there — and since a tile was only ever
+      // stored as a side effect of a worker intercepting an <img> preload,
+      // nothing was written either. The page stores the tiles itself now, so
+      // this case must STORE, report the REAL stored count, and merely report
+      // that it was not controlled.
+      const uncontrolled = loadWarm({
         navigator: { serviceWorker: { controller: null, ready: new Promise(() => {}) } }
       });
       let deadCompletes = 0;
-      const deadRes = await dead.mapLeaflet.warmTilesForBbox(small, {
-        tileId: 'osm', minZoom: 12, maxZoom: 12, swReadyTimeoutMs: 30,
+      const deadRes = await drainWarm(uncontrolled.fetches, uncontrolled.mapLeaflet.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12,
         onComplete: () => { deadCompletes++; }
-      });
-      t.assert(deadRes.cacheUnavailable === true && deadCompletes === 1,
-        'a never-activating service worker fails closed with cacheUnavailable (no hang)');
+      }));
+      t.assert(deadRes.cacheUnavailable !== true && deadRes.swControlled === false,
+        'no controlling worker is not an error (control is not the store gate)');
+      t.assert(deadRes.cached > 0 && deadRes.verified === deadRes.cached && deadCompletes === 1,
+        'the page stores the tiles itself and reports the REAL stored count ('
+        + deadRes.verified + ' verified)');
+      t.assert(uncontrolled.mapLeaflet
+        .tilesForBbox(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 })
+        .every((u) => !!uncontrolled.cacheStore[u]),
+        'every tile of the warmed bbox is really in the tile cache');
 
-      // A tile <img> that never fires load/error (hung socket, dead proxy)
-      // counts as failed after the per-tile ceiling instead of freezing the
-      // whole download.
-      const stalled = loadWarm();
+      // A tile fetch that never settles (hung socket, dead proxy) counts as
+      // failed after the per-tile ceiling instead of freezing the download.
+      const stalled = loadWarm({ fetch: () => new Promise(() => {}) });
       const stalledRes = await stalled.mapLeaflet.warmTilesForBbox(small, {
         tileId: 'osm', minZoom: 12, maxZoom: 12, concurrency: 4, tileTimeoutMs: 30,
         onComplete: () => {}
       });
       t.assert(stalledRes.attempted > 0 && stalledRes.failed === stalledRes.attempted,
-        'stalled tile preloads are counted as failed (got ' + stalledRes.failed + '/' + stalledRes.attempted + ')');
+        'stalled tile fetches are counted as failed (got ' + stalledRes.failed + '/' + stalledRes.attempted + ')');
+
+      // A tile host that answers an over-zoom or a rate limit with an HTML page
+      // must never be stored: the cache would then hold an error page under a
+      // tile URL, and Chrome's OpaqueResponseBlocking refuses it on every later
+      // load. Verification is what makes that unrepresentable.
+      const wrongType = loadWarm({
+        fetch: () => Promise.resolve(new Response('<html>rate limited</html>', {
+          status: 200, headers: { 'Content-Type': 'text/html' }
+        }))
+      });
+      const wrongTypeRes = await wrongType.mapLeaflet.warmTilesForBbox(small, {
+        tileId: 'osm', minZoom: 12, maxZoom: 12, onComplete: () => {}
+      });
+      t.assert(wrongTypeRes.failed === wrongTypeRes.attempted && wrongTypeRes.verified === 0,
+        'a non-image answer is never stored and cannot verify coverage');
 
       // The overall watchdog always settles the warm exactly once with
       // `timedOut`, so every caller can leave the in-flight state and show a
       // real error.
-      const slow = loadWarm();
+      const slow = loadWarm({ fetch: () => new Promise(() => {}) });
       let slowCompletes = 0;
       const slowRes = await slow.mapLeaflet.warmTilesForBbox(small, {
         tileId: 'osm', minZoom: 12, maxZoom: 12, timeoutMs: 40, tileTimeoutMs: 5000,
@@ -1286,8 +1345,9 @@ function run() {
       });
       t.assert(slowRes.timedOut === true && slowCompletes === 1,
         'the overall deadline settles the warm once with timedOut');
-      // And nothing fires a second onComplete after the watchdog settled.
-      slow.imgs.forEach((i) => { if (i.onload) i.onload(); });
+      // And a tile that lands AFTER the deadline never double-reports.
+      slow.fetches.forEach((f) => { f._done = true; f.settle(); });
+      await new Promise((r) => setTimeout(r, 0));
       t.assert(slowCompletes === 1, 'post-deadline tile events never double-report onComplete');
     }
 

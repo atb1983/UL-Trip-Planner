@@ -28,9 +28,10 @@ const surface = mapSurface();
 // ═══ Offline tile warming & coverage (offline-map proposal) ══════════
 // Pure, unit-testable helpers: bbox → tile URL expansion (with {s}
 // subdomain enumeration, §0.2), real-cache coverage checks (cache truth,
-// not metadata, §0.5), and <img>-preload warming (the SW's cacheFirst
-// stores the opaque response — §0.3 fix). Exposed via window.mapLeaflet
-// so SavedRoutesPanel and the trip designer share one implementation.
+// not metadata, §0.5), and verified page-side warming (fetch → image check →
+// cache.put into the SAME cache the worker reads — §0.3). Exposed via the
+// window.mapLeaflet bridge so SavedRoutesPanel and the trip designer share one
+// implementation.
 function _tileSubdomains(template) {
   if (template.indexOf('{s}') === -1) return [template];
   // Leaflet's default subdomains for {s} templates (OSM/OpenTopoMap).
@@ -142,6 +143,33 @@ function _tileCacheName() {
     }
   } catch (_) { /* best-effort */ }
   return null;
+}
+
+// Is a response's content type a real image? Prefers the ONE predicate the
+// service worker itself applies (window.OfflineCache.isImageContentType, from
+// js/offline-cache.mjs — already loaded by the shell's module block before this
+// seam), with the identical literal rule as the fallback for a host where the
+// bridge isn't there yet. Both halves matter: storing an HTML error page (a
+// tile host answers over-zoom / rate-limit with one) poisons the cache and
+// Chrome's OpaqueResponseBlocking then refuses it on every later load.
+function isImageTile(value) {
+  try {
+    var oc = (typeof window !== 'undefined') ? window.OfflineCache : null;
+    if (oc && typeof oc.isImageContentType === 'function') return !!oc.isImageContentType(value);
+  } catch (_) { /* fall through to the literal rule */ }
+  return typeof value === 'string' && /^image\//i.test(value);
+}
+
+// May THIS PAGE store tiles itself? It needs the Cache API to write into the
+// shared tile cache, `fetch` to read the bytes, `Response` to rebuild the entry
+// in the shape a no-cors <img> can later be answered with, and a service worker
+// to serve the whole thing offline. The worker must merely EXIST: it does not
+// have to be controlling this document (see warmTilesForBbox).
+function canStoreTiles(cacheName) {
+  if (!cacheName) return false;
+  if (typeof fetch !== 'function' || typeof Response !== 'function') return false;
+  if (typeof caches === 'undefined' || typeof caches.open !== 'function') return false;
+  return (typeof navigator !== 'undefined') && !!navigator && ('serviceWorker' in navigator);
 }
 
 // Route → padded bbox. Accepts waypoints [{lat,lon}] or a GeoJSON
@@ -275,72 +303,59 @@ export function checkCacheCoverage(bbox, opts, onProgress) {
   }).catch(function () { return noCache; });
 }
 
-// Warm every missing tile for a bbox via detached <img> preloads (the
-// browser fetches them no-cors; the SW stores the opaque response — the
-// §0.3 fix — so they land in the tile cache). Skips already-cached
-// tiles (dedup, §11.2). Bounded by maxTiles (default 2000, §6).
+// Warm every missing tile for a bbox: fetch it, verify it is a real image and
+// PUT IT IN THE TILE CACHE from the page itself (§0.3 — the page and its
+// worker share one origin-wide Cache Storage). Skips already-cached tiles
+// (dedup, §11.2). Bounded by maxTiles (default 2000, §6).
 //
-// Persistence gate: an <img> preload only lands in td-tiles-* when the
-// service worker actually CONTROLS the page (its cacheFirst intercepts
-// the fetch). The SW registers on window.load and isn't controlling until
-// it activates + claims. If we preload before that, every tile loads over
-// the network but none are stored — the button would claim "Cached" and
-// the real cache would read empty on next load (§ review). So we wait for
-// a controlling SW (when one exists) before firing preloads, and then
-// re-verify REAL coverage before declaring success.
+// Persistence gate, corrected (user report: the Download-map CTA sat on
+// "↻ Retry" and never stored anything). The previous flow waited for
+// `navigator.serviceWorker.controller` and bailed out with `cacheUnavailable`
+// whenever no worker controlled the document — the normal state on a first
+// load, right after a deploy, or on any origin where registration cannot
+// happen. Meanwhile the tiles were only ever stored as a SIDE EFFECT of an
+// <img> preload the worker's cacheFirst intercepts: with no control every tile
+// loaded over the network and NOTHING was written, so the control could only
+// keep saying "not ready".
+//
+// Cache Storage is per-ORIGIN and the page shares it with its worker, so the
+// page now does exactly what the worker's cacheFirst does — CORS-fetch the
+// tile, verify the answer really is an image, rebuild it as a plain Response
+// (type 'default', the one shape that can later answer the no-cors <img> the
+// map itself issues) and put it in the same versioned cache. The worker serves
+// those entries like its own, which makes control a precondition for READING
+// them offline (hence `canStoreTiles` still fails closed with no worker at all)
+// but never for storing them.
+//
+// Everything else is unchanged: already-cached tiles are skipped (dedup,
+// §11.2), the queue is bounded by maxTiles (default 2000, §6), the per-tile and
+// whole-warm deadlines still settle the warm exactly once, and the real cache
+// is re-read before success is declared.
 export function warmTilesForBbox(bbox, opts) {
   opts = opts || {};
   var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
   var onComplete = typeof opts.onComplete === 'function' ? opts.onComplete : function () {};
   var concurrency = opts.concurrency || 8;
   var maxTiles = opts.maxTiles || 2000;
-  // Hard ceilings, all overridable so tests/exotic callers stay fast.
-  // Without them a browser that can never activate a service worker
-  // (`navigator.serviceWorker.ready` stays pending forever when
-  // registration is blocked, storage is disabled, or the worker script
-  // fails) or a tile host that never answers left the caller stuck on
-  // "Caching…" with NO error — the user-reported silent freeze.
-  var swReadyTimeoutMs = opts.swReadyTimeoutMs != null ? opts.swReadyTimeoutMs : 5000;
+  // Hard ceilings, all overridable so tests/exotic callers stay fast. Without
+  // them a tile host that never answers left the caller stuck on "Caching…"
+  // with NO error — the user-reported silent freeze.
   var tileTimeoutMs = opts.tileTimeoutMs != null ? opts.tileTimeoutMs : 20000;
   var totalTimeoutMs = opts.timeoutMs != null ? opts.timeoutMs : 120000;
-  // Wait until a service worker controls this page (or resolve true when
-  // there's no SW API / control is already established — unit tests and
-  // browsers without offline support must not hang here).
-  function ensureSwControl() {
-    if (typeof navigator === 'undefined' || !navigator.serviceWorker
-      || typeof navigator.serviceWorker.ready !== 'object') {
-      return Promise.resolve(true);
-    }
-    if (navigator.serviceWorker.controller) return Promise.resolve(true);
-    // `ready` never settles while no worker can activate (registration
-    // blocked, storage disabled, worker script failure), so race it against
-    // a deadline — the caller then fails closed with `cacheUnavailable`
-    // instead of hanging forever. A rejected registration can never grant
-    // control, so that path bails out immediately.
-    var readyRace = Promise.race([
-      Promise.resolve(navigator.serviceWorker.ready).then(function () { return 'ready'; }, function () { return 'failed'; }),
-      new Promise(function (resolveRace) { setTimeout(function () { resolveRace('timeout'); }, swReadyTimeoutMs); })
-    ]).catch(function () { return 'failed'; });
-    return readyRace.then(function (why) {
-      if (why === 'failed') return false;
-      return new Promise(function (resolveWait) {
-        var attempts = 0;
-        var maxAttempts = Math.max(1, Math.ceil(swReadyTimeoutMs / 100));
-        var poll = function () {
-          if (navigator.serviceWorker.controller) return resolveWait(true);
-          if (attempts++ >= maxAttempts) return resolveWait(false);
-          setTimeout(poll, 100);
-        };
-        poll();
-      });
-    }).catch(function () { return false; });
+  var cacheName = _tileCacheName();
+  // Diagnostic, never a gate: is a worker controlling THIS document right now?
+  // It is false on a first load and right after a deploy, and the tiles stored
+  // in that window are served the moment the worker claims.
+  var swControlled = (typeof navigator !== 'undefined' && navigator && navigator.serviceWorker)
+    ? !!navigator.serviceWorker.controller : false;
+  function noStore() {
+    var rNc = { attempted: 0, skipped: 0, failed: 0, cached: 0, total: 0,
+      cacheUnavailable: true, coverage: 0, swControlled: swControlled };
+    onComplete(0, 0, rNc);
+    return rNc;
   }
-  return ensureSwControl().then(function (controlled) {
-    if (!controlled) {
-      var rNc = { attempted: 0, skipped: 0, failed: 0, cached: 0, total: 0, cacheUnavailable: true, coverage: 0 };
-      onComplete(0, 0, rNc);
-      return rNc;
-    }
+  if (!canStoreTiles(cacheName)) return Promise.resolve(noStore());
+  return caches.open(cacheName).then(function (cache) {
     return new Promise(function (resolve, reject) {
       var loaded = 0, failedC = 0, idx = 0, active = 0;
       var settled = false;
@@ -353,7 +368,7 @@ export function warmTilesForBbox(bbox, opts) {
         console.warn('[mapLeaflet] tile warm timed out after ' + totalTimeoutMs + 'ms — '
           + (loaded + failedC) + ' settled, ' + active + ' still in flight');
         finalize({ attempted: loaded + failedC, skipped: skipped, failed: failedC, cached: 0,
-          total: covRef ? covRef.total : 0, capped: false, timedOut: true,
+          total: covRef ? covRef.total : 0, capped: false, timedOut: true, swControlled: swControlled,
           coverage: covRef && covRef.total ? Math.round((covRef.cached / covRef.total) * 100) : 0 });
       }, totalTimeoutMs);
       // Single settle point: onComplete + resolve fire exactly once (the
@@ -369,16 +384,40 @@ export function warmTilesForBbox(bbox, opts) {
         covRef = cov;
         var queue = (cov.missingUrls || []).slice(0, maxTiles);
         skipped = cov.total - queue.length;
-        var doc = (typeof document !== 'undefined') ? document : null;
-        if (!doc || typeof doc.createElement !== 'function') {
-          finalize({ attempted: 0, skipped: skipped, failed: 0, cached: 0, total: cov.total, cacheUnavailable: true, coverage: cov.cached ? Math.round((cov.cached / cov.total) * 100) : 0 });
-          return;
-        }
         function finishTile(ok) {
           if (ok) loaded++; else failedC++;
           active--;
           onProgress(loaded + failedC, queue.length, 'warming');
           pump();
+        }
+        // Verify + STORE one tile in the shared cache — the same rule the
+        // worker's cacheFirst applies (see js/offline-cache.mjs + src/sw.js):
+        // the host must answer with an image content type, because OSM answers
+        // an over-zoom or a rate-limited request with an HTML page, and caching
+        // that poisons every later load. The verified body is rebuilt as a
+        // plain Response so the entry can answer the no-cors <img> the map
+        // itself issues (a `cors` response may not).
+        function storeTile(cacheRef, url) {
+          var pending;
+          try {
+            // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
+            // valid HTTP Referer and blocks requests with none. Sending only
+            // the site origin keeps the privacy intent (no full path/query)
+            // while satisfying the policy — the same signal the default
+            // strict-origin-when-cross-origin policy sends for the interactive
+            // map's own tiles.
+            pending = fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'origin' });
+          } catch (_) { return Promise.resolve(false); }
+          return Promise.resolve(pending).then(function (res) {
+            var type = (res && res.headers && typeof res.headers.get === 'function')
+              ? res.headers.get('content-type') : null;
+            if (!res || !res.ok || !isImageTile(type)) return false;
+            return Promise.resolve(res.arrayBuffer()).then(function (buf) {
+              return cacheRef.put(url, new Response(buf, {
+                status: 200, headers: { 'Content-Type': type }
+              })).then(function () { return true; }, function () { return false; });
+            }, function () { return false; });
+          }, function () { return false; });
         }
         // One tile per call so `done`/`tileTimer` are scoped to THAT tile.
         // Declaring them in the while body with `var` hoists them to
@@ -394,37 +433,27 @@ export function warmTilesForBbox(bbox, opts) {
         // (user report: stuck almost at the end).
         function startTile(url) {
           active++;
-          var img = doc.createElement('img');
-          // 'origin' (NOT 'no-referrer'): OSM's tile usage policy requires a
-          // valid HTTP Referer, and blocks requests with none ("Access blocked
-          // — referer is required…"). Sending only the site origin keeps the
-          // privacy intent (no full path/query) while satisfying the policy —
-          // same signal the default strict-origin-when-cross-origin policy
-          // sends for the interactive map's own tiles.
-          img.referrerPolicy = 'origin';
-          // A preload that never fires load/error (hung socket, dead
-          // proxy, flaky tile host) must not hold the warm open forever —
-          // after tileTimeoutMs it counts as failed and the queue keeps
-          // moving, so the user gets an error/retry instead of a freeze.
+          // A tile that never settles (hung socket, dead proxy, flaky tile
+          // host) must not hold the warm open forever — after tileTimeoutMs it
+          // counts as failed and the queue keeps moving, so the user gets an
+          // error/retry instead of a freeze.
           var done = false;
           var tileTimer = setTimeout(function () {
             if (done) return;
             done = true;
             finishTile(false);
           }, tileTimeoutMs);
-          img.onload = function () {
+          storeTile(cache, url).then(function (ok) {
             if (done) return;
             done = true;
             clearTimeout(tileTimer);
-            finishTile(true);
-          };
-          img.onerror = function () {
+            finishTile(ok);
+          }, function () {
             if (done) return;
             done = true;
             clearTimeout(tileTimer);
             finishTile(false);
-          };
-          img.src = url;
+          });
         }
         function pump() {
           while (active < concurrency && idx < queue.length) {
@@ -433,7 +462,7 @@ export function warmTilesForBbox(bbox, opts) {
           if (idx >= queue.length && active === 0) {
             var attempted = loaded + failedC;
             var result = { attempted: attempted, skipped: skipped, failed: failedC, cached: loaded, total: cov.total,
-              capped: (cov.missingUrls || []).length > maxTiles,
+              capped: (cov.missingUrls || []).length > maxTiles, swControlled: swControlled,
               coverage: cov.total ? Math.round(((cov.cached + loaded) / cov.total) * 100) : 0 };
             // Verify the tiles actually landed in the REAL tile cache.
             // onload counts a network fetch — without SW interception the
@@ -465,6 +494,10 @@ export function warmTilesForBbox(bbox, opts) {
         reject(err);
       });
     });
+  }, function () {
+    // Cache Storage refused to open: there is no offline store on this device,
+    // so fail closed instead of reporting an area as cached.
+    return noStore();
   }).catch(function (err) {
     if (typeof opts.onError === 'function') opts.onError(err);
     throw err;

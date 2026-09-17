@@ -487,16 +487,30 @@ globalThis.tdWireCacheReadiness = function tdWireCacheReadiness(canvasEl) {
             + ' ' + done + '/' + total;
         },
       }).then(function (result) {
-        // Deadline hit — the warm always settles now, so report it and offer
-        // Retry rather than leaving the button on “Caching…” forever.
-        if (result && result.timedOut) {
+        // Fail closed, like the shared controller: a device with no tile store
+        // and a warm that stored nothing must NOT be announced as "cached".
+        // (This used to fall through to the success toast whenever no worker
+        // was controlling the document.)
+        function refused(key, fallback) {
           btn.disabled = false;
           btn.textContent = '↻ ' + tdResolveBadgeText('designer.where.cacheRetry', 'Retry');
           if (typeof window !== 'undefined' && window.globalShowToast) {
-            try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheTimeout', 'Map download timed out — try again'), 'error'); } catch (_) {}
+            try { window.globalShowToast(tdResolveBadgeText(key, fallback), 'error'); } catch (_) {}
           }
           tdRefreshCacheReadiness(canvasEl);
-          return;
+        }
+        // Deadline hit — the warm always settles now, so report it and offer
+        // Retry rather than leaving the button on “Caching…” forever.
+        if (result && result.timedOut) {
+          return refused('designer.where.cacheTimeout', 'Map download timed out — try again');
+        }
+        if (result && result.cacheUnavailable) {
+          return refused('designer.where.cacheUnavailable', 'Offline maps are not available on this device');
+        }
+        var verified = (result && typeof result.verified === 'number') ? result.verified : null;
+        if (verified === 0) {
+          return refused('designer.where.cacheStoreFailed',
+            'The map could not be stored for offline use — try again');
         }
         if (typeof window !== 'undefined' && window.globalShowToast) {
           try { window.globalShowToast(tdResolveBadgeText('designer.where.cacheDone', 'Map cached for offline use'), 'success'); } catch (_) {}
