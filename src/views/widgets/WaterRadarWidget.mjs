@@ -186,16 +186,57 @@ function _haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 // ── Data resolution ─────────────────────────────────────────────────
-function _readTripWaypoints(props) {
-  if (props && Array.isArray(props.waypoints)) return props.waypoints;
-  if (typeof window === 'undefined' || !window.localStorage) return [];
+function _readDraft(props) {
+  if (props && Array.isArray(props.waypoints)) return { waypoints: props.waypoints };
+  if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
     var raw = window.localStorage.getItem(TRIP_DRAFT_KEY);
     var draft = raw ? JSON.parse(raw) : null;
-    if (draft && draft.route && Array.isArray(draft.route.waypoints)) return draft.route.waypoints;
-    if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
-  } catch (_) { /* malformed draft — treat as no route */ }
+    return (draft && typeof draft === 'object') ? draft : null;
+  } catch (_) { return null; /* malformed draft — treat as no route */ }
+}
+
+function _draftWaypoints(draft, props) {
+  if (props && Array.isArray(props.waypoints)) return props.waypoints;
+  if (draft && draft.route && Array.isArray(draft.route.waypoints)) return draft.route.waypoints;
+  if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
   return [];
+}
+
+function _readTripWaypoints(props) {
+  return _draftWaypoints(_readDraft(props), props);
+}
+
+// ── Trip scope ──────────────────────────────────────────────────────
+// The radar's OWN state — the logged intake and the sources added by hand —
+// belongs to the TRIP it was observed on. It used to outlive the trip (the
+// intake log is keyed by day, the manual sources by category), so a brand-new
+// trip opened with the previous trip's refills and hand-added sources still on
+// screen (user report: "refill should be reset if the user creates a new
+// trip").
+//
+// Every entry now carries the scope key it was captured on, and only the
+// current trip's entries are read back. That is a RESET in effect and not in
+// fact: nothing is deleted, so returning to the previous trip finds its own
+// entries again, and an entry stored before this field existed (no scope) is
+// adopted by whichever trip reads it first — no user loses a source or a
+// logged litre on upgrade.
+//
+// The route + dates identify the trip. The deploy stamp is deliberately NOT
+// part of the key: sources added before departure must survive to the trail
+// (only the intake log is deploy-gated by its own rules).
+function _tripScope(props) {
+  var draft = _readDraft(props);
+  var wps = _draftWaypoints(draft, props);
+  var ends = '';
+  if (wps.length) {
+    var first = wps[0] || {};
+    var last = wps[wps.length - 1] || {};
+    ends = [first.name || '', first.lat, first.lon, last.name || '', last.lat, last.lon].join(',');
+  }
+  var d = draft || {};
+  return [d.startDate || '', d.durationDays || '', d.origin || '', d.destination || '',
+    wps.length, ends].join('|');
 }
 
 // ── Manual POI storage (all categories) ──────────────────────────────
@@ -209,10 +250,23 @@ function _readManualPois() {
   } catch (_) { return {}; }
 }
 
-function _readManualSources(cat) {
+// Sources of the CURRENT trip only. An entry without a scope predates the
+// trip-scoping change, so it is adopted (stamped) by the trip that reads it
+// first instead of vanishing from the widget.
+function _readManualSources(cat, props) {
   var all = _readManualPois();
-  var arr = all[cat];
-  return Array.isArray(arr) ? arr : [];
+  var arr = Array.isArray(all[cat]) ? all[cat] : [];
+  var scope = _tripScope(props);
+  var mine = [];
+  var adopted = false;
+  for (var i = 0; i < arr.length; i++) {
+    var entry = arr[i];
+    if (!entry || typeof entry !== 'object') continue;
+    if (!entry.trip) { entry.trip = scope; adopted = true; }
+    if (entry.trip === scope) mine.push(entry);
+  }
+  if (adopted) _writeManualPois(all);
+  return mine;
 }
 
 function _writeManualPois(obj) {
@@ -221,10 +275,13 @@ function _writeManualPois(obj) {
   } catch (_) { /* storage full/blocked */ }
 }
 
-function _addManualSource(cat, name, note) {
+function _addManualSource(cat, name, note, props) {
   var all = _readManualPois();
   if (!Array.isArray(all[cat])) all[cat] = [];
-  all[cat].push({ id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: name, note: note || '', ts: Date.now() });
+  all[cat].push({
+    id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+    name: name, note: note || '', ts: Date.now(), trip: _tripScope(props)
+  });
   _writeManualPois(all);
   return all[cat];
 }
@@ -368,20 +425,48 @@ function _writeIntakeLog(map) {
     }
   } catch (_) { /* storage full/blocked */ }
 }
-function _addIntake(amountL, amountG) {
+// Today's entry for the CURRENT trip.
+//
+// The log is keyed by day, so it survived across trips — a new trip opened at
+// 1.5 L of the previous one (user report). Entries now carry the trip they
+// belong to, and a day entry stamped with another trip reads as empty, which
+// resets the widget for the new trip WITHOUT deleting the old trip's day: go
+// back to that trip and its log is still there. An entry stored before this
+// field existed is adopted by the trip that reads it first, so nobody's
+// logged litre disappears on upgrade.
+function _scopedTodayEntry(map, props) {
+  var day = _todayKey();
+  if (!day) return null;
+  var entry = (map[day] && typeof map[day] === 'object') ? map[day] : null;
+  if (!entry) return null;
+  var scope = _tripScope(props);
+  if (!entry.trip) { entry.trip = scope; _writeIntakeLog(map); }
+  return entry.trip === scope ? entry : null;
+}
+function _addIntake(amountL, amountG, props) {
   var map = _readIntakeLog();
   var day = _todayKey();
   if (!day) return;
-  var entry = map[day] && typeof map[day] === 'object' ? map[day] : { waterL: 0, foodG: 0 };
+  var scope = _tripScope(props);
+  // A day belonging to another trip is REPLACED by the first entry of this
+  // one: the number on screen was for a trip the user has left, and the log
+  // only ever shows one trip's day.
+  var entry = _scopedTodayEntry(map, props) || { waterL: 0, foodG: 0 };
+  entry.trip = scope;
   entry.waterL = Math.round(((entry.waterL || 0) + (amountL || 0)) * 100) / 100;
   entry.foodG = Math.round((entry.foodG || 0) + (amountG || 0));
   map[day] = entry;
   _writeIntakeLog(map);
 }
-function _clearToday() {
+function _clearToday(props) {
   var map = _readIntakeLog();
   var day = _todayKey();
-  if (day) delete map[day];
+  var entry = day ? map[day] : null;
+  // "Clear today's log" clears the day the user is looking at — never another
+  // trip's entry for the same date.
+  if (!day || !entry || typeof entry !== 'object') return;
+  if (entry.trip && entry.trip !== _tripScope(props)) return;
+  delete map[day];
   _writeIntakeLog(map);
 }
 
@@ -413,8 +498,8 @@ function _buildCategorySources(cat, props) {
       lastReport: ''
     });
   }
-  // Add manual entries for ALL categories.
-  _readManualSources(cat).forEach(function (m) {
+  // Add manual entries for ALL categories (the current trip's only).
+  _readManualSources(cat, props).forEach(function (m) {
     sources.push({
       id: m.id,
       name: m.name,
@@ -609,7 +694,7 @@ function _renderBody(catId, props) {
 
   var intakeHtml = '';
   if ((cat === 'water' || cat === 'resupply') && _tripStarted()) {
-    intakeHtml = _renderIntakeLog(cat);
+    intakeHtml = _renderIntakeLog(cat, props);
   }
 
   var hero;
@@ -646,10 +731,8 @@ function _renderBody(catId, props) {
     + '</div>';
 }
 
-function _renderIntakeLog(cat) {
-  var map = _readIntakeLog();
-  var day = _todayKey();
-  var entry = (day && map[day] && typeof map[day] === 'object') ? map[day] : { waterL: 0, foodG: 0 };
+function _renderIntakeLog(cat, props) {
+  var entry = _scopedTodayEntry(_readIntakeLog(), props) || { waterL: 0, foodG: 0 };
   var waterL = Math.round((Number(entry.waterL) || 0) * 100) / 100;
   var foodG = Math.round(Number(entry.foodG) || 0);
   var scen = _scenarioResult();
@@ -705,13 +788,11 @@ function _wireBodyControls(slotEl, props, cat) {
     btn.addEventListener('click', function () {
       var amount = Number(btn.getAttribute('data-wr-intake-add')) || 0;
       var isWater = btn.getAttribute('data-wr-intake-cat') === 'water';
-      _addIntake(isWater ? amount : 0, isWater ? 0 : amount);
+      _addIntake(isWater ? amount : 0, isWater ? 0 : amount, props);
       _reRender(slotEl, props, cat);
       try {
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          var cur = _readIntakeLog();
-          var day = _todayKey();
-          var e = (day && cur[day]) || {};
+          var e = _scopedTodayEntry(_readIntakeLog(), props) || {};
           var qTxt = (isWater ? amount.toFixed(2) : amount) + (isWater ? ' L' : ' g');
           var totalTxt = isWater ? (Math.round((e.waterL || 0) * 100) / 100).toFixed(1) + ' L' : Math.round(e.foodG || 0) + ' g';
           var toastTxt = _t(isWater ? 'widget.waterRadar.intakeToastWater' : 'widget.waterRadar.intakeToastFood',
@@ -723,7 +804,7 @@ function _wireBodyControls(slotEl, props, cat) {
   });
   slotEl.querySelectorAll('[data-wr-intake-clear]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      _clearToday();
+      _clearToday(props);
       _reRender(slotEl, props, cat);
     });
   });
@@ -755,7 +836,7 @@ function _wireBodyControls(slotEl, props, cat) {
         }
         return;
       }
-      _addManualSource(cat, name, noteInput ? String(noteInput.value || '').trim() : '');
+      _addManualSource(cat, name, noteInput ? String(noteInput.value || '').trim() : '', props);
       _reRender(slotEl, props, cat);
     });
   }
