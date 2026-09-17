@@ -3027,10 +3027,12 @@ async function runTests() {
         fire: (type, ev) => (handlers[type] || []).forEach((fn) => fn(ev)),
       };
     }
-    for (const id of ['briefing', 'gear-checklist', 'active', 'journal', 'summary', 'preferences']) {
+    // 'map' is a TOOL tab too, and is included so its click routing (the
+    // trip-aware view-only seam, asserted below) is driven for real.
+    for (const id of ['briefing', 'gear-checklist', 'active', 'journal', 'map', 'summary', 'preferences']) {
       buttons[id] = makeBtn(id);
     }
-    const railBtns = ['briefing', 'gear-checklist', 'active', 'journal', 'summary', 'preferences'].map((id) => buttons[id]);
+    const railBtns = ['briefing', 'gear-checklist', 'active', 'journal', 'map', 'summary', 'preferences'].map((id) => buttons[id]);
     const container = buildMockContainer('shell-rail');
     const origQuery = container.querySelector.bind(container);
     const origQSA = container.querySelectorAll.bind(container);
@@ -3082,6 +3084,16 @@ async function runTests() {
       'clicking the optional Journal tool opens its full-panel owner');
     t.assert(buttons['journal'].getAttribute('aria-selected') === 'false',
       'tapping a tool (Journal) opens its panel WITHOUT keeping the button highlighted');
+    // User request: the MAP tool opens the trip's route VIEW-ONLY. The rail owns
+    // no route data and no view-mode decision — it hands the tap to the
+    // trip-aware seam (globalOpenActiveTripMap, owned by ActiveTripView) and
+    // must NOT fall through to the generic panel mount with it.
+    let mapSeamCalls = 0;
+    sb.window.globalOpenActiveTripMap = function () { mapSeamCalls++; };
+    const showLogBeforeMap = showLog.length;
+    buttons['map'].fire('click');
+    t.assert(mapSeamCalls === 1 && showLog.length === showLogBeforeMap,
+      'the MAP tool routes through the trip-aware view-only seam (never the generic panel mount)');
     // Unlocked tab still navigates (sanity that the wiring itself works).
     buttons['active'].fire('click');
     t.assert(showLog[showLog.length - 1] === 'active',

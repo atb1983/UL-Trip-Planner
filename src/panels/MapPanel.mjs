@@ -1551,7 +1551,13 @@ import {
       + '<div class="pp-relative" id="mp-more-wrap">'
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="' + _escM(_t('panel.map.moreOptions', 'More options')) + '">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
-      + '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import</div>'
+      // Import REPLACES the drawn route — its own confirm dialog says as much
+      // ("Importing a file replaces your current route and its waypoints") — so
+      // it is an EDITING entry and a viewer never gets one. It is not merely
+      // unwanted: the importer's confirm handler assigns _panelState.waypoints
+      // outright, so a viewer that could reach it would overwrite the trip
+      // route it was handed.
+      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute">📥 Import</div>')
       + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export</div>'
       // Offline map (user request): same warm/check/clear path as Saved
       // Routes, scoped to the route being edited here. Label flips to

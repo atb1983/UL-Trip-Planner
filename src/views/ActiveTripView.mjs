@@ -13372,34 +13372,31 @@ function atRoutePanelToSideInspector(panelName, options) {
   return true;
 }
 
-// Resolve a name-only trip stop to coordinates via the shared
-// LocationCoordinator (geocode RPC, Nominatim backend) and mark it on the
-// already-open full MapPanel. Inserted just BEFORE the trip's destination so
-// route order + the destination marker stay correct. Best-effort: a failed or
-// absent geocode is silently skipped (offline / service unavailable) instead
-// of blocking the map.
-function _insertResolvedTripStop(name) {
-  if (typeof window === 'undefined' || typeof name !== 'string' || !name.trim()) return;
-  var resolveFn = null;
-  if (window.LocationCoordinator && typeof window.LocationCoordinator.resolve === 'function') {
-    resolveFn = window.LocationCoordinator.resolve.bind(window.LocationCoordinator);
-  } else if (window.API && typeof window.API.rpc === 'function') {
-    resolveFn = function (n) {
-      return window.API.rpc('geocode', n).then(function (res) {
-        return (res && typeof res.lat === 'number' && typeof res.lon === 'number')
-          ? { lat: res.lat, lon: res.lon, name: res.name || n } : null;
-      });
-    };
-  }
-  if (!resolveFn) return;
-  Promise.resolve(resolveFn(name.trim())).then(function (res) {
-    if (!res || typeof res.lat !== 'number' || typeof res.lon !== 'number'
-      || !isFinite(res.lat) || !isFinite(res.lon)) return;
-    if (!window.MapPanel || typeof window.MapPanel.insertWaypoint !== 'function') return;
-    var wps = window.MapPanel.getWaypoints();
-    var at = (Array.isArray(wps) && wps.length > 0) ? wps.length - 1 : 0; // before the destination
-    window.MapPanel.insertWaypoint(at, res.lat, res.lon, res.name || name.trim());
-  }).catch(function () { /* best-effort — unresolved stops just aren't placed */ });
+// Forward-geocode ONE name-only trip stop through the shared
+// LocationCoordinator (geocode RPC, Nominatim backend). Resolves to
+// {lat,lon,name} or null — a failed / absent geocode (offline, service
+// unavailable) is silently skipped instead of blocking the map.
+function _resolveTripStopName(name) {
+  try {
+    if (typeof window === 'undefined' || typeof name !== 'string' || !name.trim()) return Promise.resolve(null);
+    var resolveFn = null;
+    if (window.LocationCoordinator && typeof window.LocationCoordinator.resolve === 'function') {
+      resolveFn = window.LocationCoordinator.resolve.bind(window.LocationCoordinator);
+    } else if (window.API && typeof window.API.rpc === 'function') {
+      resolveFn = function (n) {
+        return window.API.rpc('geocode', n).then(function (res) {
+          return (res && typeof res.lat === 'number' && typeof res.lon === 'number')
+            ? { lat: res.lat, lon: res.lon, name: res.name || n } : null;
+        });
+      };
+    }
+    if (!resolveFn) return Promise.resolve(null);
+    return Promise.resolve(resolveFn(name.trim())).then(function (res) {
+      if (!res || typeof res.lat !== 'number' || typeof res.lon !== 'number'
+        || !isFinite(res.lat) || !isFinite(res.lon)) return null;
+      return { lat: res.lat, lon: res.lon, name: res.name || name.trim() };
+    }).catch(function () { return null; });
+  } catch (_) { return Promise.resolve(null); }
 }
 
 // ── Shared trip-route assembler ─────────────────────────────────
@@ -13466,10 +13463,74 @@ function globalGetActiveTripRoute() {
     waypoints: [], pendingNames: [] };
 }
 
+// The trip's stops with positional ROUTE ROLES (⛳ first / 🏁 last / 📍 middle)
+// and any resolved name-only stops spliced in just BEFORE the destination, so
+// route order and the endpoint markers stay correct. The caller knows this IS
+// a route; a map viewer cannot derive that from the points alone (a list of
+// favourite places is not an origin → destination chain).
+function _atTripRouteWaypoints(waypoints, resolvedStops) {
+  var out = [];
+  var list = Array.isArray(waypoints) ? waypoints : [];
+  for (var i = 0; i < list.length; i++) {
+    var wp = list[i];
+    if (!wp) continue;
+    out.push(Object.assign({}, wp, {
+      type: i === 0 ? 'origin' : (i === list.length - 1 ? 'dest' : 'waypt')
+    }));
+  }
+  var extra = Array.isArray(resolvedStops) ? resolvedStops : [];
+  for (var e = 0; e < extra.length; e++) {
+    if (!extra[e]) continue;
+    var stop = Object.assign({}, extra[e], { type: 'waypt' });
+    if (out.length > 1) out.splice(out.length - 1, 0, stop);
+    else out.push(stop);
+  }
+  return out;
+}
+
+// Mount the trip's route on the canonical map as a VIEWER (read-only). One
+// place owns the props so the opener below stays a sequencing decision.
+function _mountActiveTripRouteViewer(data, resolvedStops) {
+  if (typeof window === 'undefined' || !data) return;
+  if (!window.globalRightInspector
+      || typeof window.globalRightInspector.mountPanel !== 'function') {
+    // No inspector — degrade to the generic panel routing.
+    if (typeof window.globalShowPanel === 'function') { try { window.globalShowPanel('map'); } catch (_) {} }
+    return;
+  }
+  var props = {
+    waypoints: _atTripRouteWaypoints(data.waypoints, resolvedStops),
+    // VIEW-ONLY (user request): on trail the map is something to READ — where
+    // the route goes, what is next, what the profile looks like. An editable
+    // canvas invites accidental route edits mid-trip, and the trip's own route
+    // record is not a draft. readOnly gives the viewer the whole reading half
+    // (basemap picker, ⋮ export / take-offline / plan-a-trip, the Stops list
+    // and Details & Elevation) and none of the editing surface.
+    readOnly: true,
+    transportMode: data.transportMode,
+    routeFeature: data.routeFeature
+  };
+  if (data.routeId) { props.routeId = data.routeId; props.routeName = data.routeName; }
+  try {
+    window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
+  } catch (_) { /* best-effort */ }
+}
+
+// How long the MAP button waits for the geocoder before opening the viewer
+// with the stops it already has (ms).
+var AT_MAP_RESOLVE_WAIT_MS = 4000;
+
 // Global opener for the Active Trip's Route Map — backs the MAP sidebar
-// button (user request). Opens the full MapPanel seeded with the trip's
-// route, with waypoints left editable (assembly shared with the Trip Route
-// widget via globalGetActiveTripRoute above).
+// button (user request). Opens the trip's route on the canonical map in
+// VIEW-ONLY mode (see _mountActiveTripRouteViewer for why). Route assembly is
+// shared with the Trip Route widget via globalGetActiveTripRoute above.
+//
+// A read-only panel takes its waypoints at MOUNT time (MapPanel.insertWaypoint
+// is a documented no-op in a viewer), so the trip's coordinate-less stops are
+// geocoded FIRST and merged into the list the panel is handed — resolved ones
+// ride just before the destination, exactly where the editable path used to
+// insert them. Whichever settles first wins: a slow or failed geocode must
+// never leave the MAP button dead.
 // Designer edit opener for the Trip Route widget's empty-state CTA — keeps
 // the __tdEditActivePending flag + mode flip inside this module so the
 // widget never writes shell globals itself (window-namespace gate). Same
@@ -13488,30 +13549,28 @@ function globalOpenTripDesignerEdit() {
 function globalOpenActiveTripMap() {
   if (typeof window === 'undefined') return;
   var data = globalGetActiveTripRoute();
-  var wps = data.waypoints;
-  var pendingNames = data.pendingNames;
-  var routeId = data.routeId, routeName = data.routeName, routeFeature = data.routeFeature, transportMode = data.transportMode;
+  var pending = Array.isArray(data.pendingNames) ? data.pendingNames : [];
+  if (!pending.length) { _mountActiveTripRouteViewer(data, []); return; }
 
-  if (!window.globalRightInspector
-      || typeof window.globalRightInspector.mountPanel !== 'function') {
-    // No inspector — degrade to the generic panel routing.
-    if (typeof window.globalShowPanel === 'function') { try { window.globalShowPanel('map'); } catch (_) {} }
-    return;
-  }
-
-  var props = { waypoints: wps, transportMode: transportMode, routeFeature: routeFeature };
-  if (routeId) { props.routeId = routeId; props.routeName = routeName; }
-  var mounted = false;
-  try {
-    mounted = window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true }) !== false;
-  } catch (_) { /* best-effort */ }
-  // Mark name-only stops as their coordinates resolve (inserted before the
-  // trip's destination so route order + the destination marker stay correct).
-  if (mounted) {
-    for (var pn = 0; pn < pendingNames.length; pn++) {
-      _insertResolvedTripStop(pendingNames[pn]);
-    }
-  }
+  var resolved = [];
+  var opened = false;
+  var openOnce = function () {
+    if (opened) return;
+    opened = true;
+    _mountActiveTripRouteViewer(data, resolved);
+  };
+  var timer = null;
+  if (typeof setTimeout === 'function') timer = setTimeout(openOnce, AT_MAP_RESOLVE_WAIT_MS);
+  Promise.all(pending.map(function (n) { return _resolveTripStopName(n); }))
+    .then(function (list) {
+      for (var i = 0; i < list.length; i++) { if (list[i]) resolved.push(list[i]); }
+      if (timer !== null && typeof clearTimeout === 'function') clearTimeout(timer);
+      openOnce();
+    })
+    .catch(function () {
+      if (timer !== null && typeof clearTimeout === 'function') clearTimeout(timer);
+      openOnce();
+    });
 }
 
 function globalShowPanel(panelName, options) {
