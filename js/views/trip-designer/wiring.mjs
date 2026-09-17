@@ -158,6 +158,19 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           crew: state.crew,
           startDate: state.startDate,
           durationDays: state.durationDays,
+          // The trip's SHAPE, alongside its stored length. 'overnight' means
+          // the plan crosses the night, and its durationDays is a FRACTIONAL
+          // sub-day number (the distance to tomorrow's sunrise) — every
+          // `durationDays < 1` reader downstream would otherwise file the trip
+          // as a quick evening loop (user report: the Active Trip chip said
+          // "Quick Trip · 14h" and the timeline promised "back before full
+          // dark — no camping"). Both spellings are emitted: durationSource
+          // is the designer's own shape, tripType is the alias the app-wide
+          // overnight readers already switch on (_atIsOvernightTrip,
+          // GearPackCore, PitchWidget) — without the bridge neither could see
+          // an overnight plan that started in the designer.
+          durationSource: state.durationSource || '',
+          tripType: (state.durationSource === 'overnight') ? 'overnight' : '',
           forecastSource: state.forecastSource,
           // Canonical forecast location (tdForecastLocForDraft): the WHERE
           // selection made on the Conditions card rides into the handoff so

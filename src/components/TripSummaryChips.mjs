@@ -202,7 +202,18 @@
    *  the trip is, so there the tail is the only length on the pill. Testing the
    *  label for a digit got that wrong for 'Day Trip' — the one label that counts
    *  in words. */
-  function formatDurationType(days) {
+  function formatDurationType(days, durationSource) {
+    // An OVERNIGHT plan is a SHAPE, not a length. Its stored fraction is the
+    // distance to tomorrow's sunrise, so it is < 1 by definition — read as a
+    // number alone, every overnight trip was labelled "Quick Trip · 14h"
+    // (user report: "I created a trip with the when option 'overnight' but it
+    // says Quick Trip"). The shape travels with the trip as durationSource,
+    // the same signal the designer's When pill labels through
+    // (tdDurationLabel). Checked BEFORE the length ladder, because the whole
+    // point is that the length cannot answer this question.
+    if (durationSource === 'overnight') {
+      return { icon: '🌙', label: _chipT('designer.when.duration.overnight', 'Overnight'), statesLength: false };
+    }
     if (typeof days !== 'number' || days <= 0) return null;
     if (days < 1) return { icon: '⚡', label: 'Quick Trip', statesLength: false };
     if (days <= 1) return { icon: '🥾', label: 'Day Trip', statesLength: true };
@@ -213,7 +224,9 @@
 
   /** Build the ordered chip list for the present values.
    *  values: { location, activity, customActivityName, crew, startDate,
-   *            durationDays, activityIcon?, durationType? }
+   *            durationDays, activityIcon?, durationType?, durationSource? }
+   *  `durationSource` is the trip's SHAPE ('overnight' crosses the night);
+   *  it wins over the numeric ladder, which cannot express it.
    *  When values.durationType is truthy the duration chip becomes the
    *  combined trip-type + duration chip ('⛺ 2-Day Trip · 2d', green) —
    *  the same treatment the Trip Designer's When pill uses.
@@ -246,7 +259,7 @@
       } else if (key === 'duration') {
         var dur = formatDuration(values.durationDays);
         if (dur && values.durationType) {
-          var type = formatDurationType(values.durationDays);
+          var type = formatDurationType(values.durationDays, values.durationSource);
           // The combined chip is type + length, but the type LABEL sometimes
           // already states the length: '2-Day Trip · 2d' and 'Day Trip · 1d'
           // said the same thing twice (user report). Those two drop the

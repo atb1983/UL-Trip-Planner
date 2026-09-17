@@ -393,6 +393,11 @@ globalThis.tdRefreshHeroChips = function tdRefreshHeroChips(canvasEl, state) {
       crew: state.crew,
       startDate: state.startDate,
       durationDays: state.durationDays,
+      // The trip's SHAPE, not just its stored length: an overnight plan keeps
+      // a FRACTIONAL durationDays (the distance to tomorrow's sunrise), so the
+      // length alone made the hero chip promise "⚡ Quick Trip · 14h" for a
+      // trip that camps (user report).
+      durationSource: state.durationSource === 'overnight' ? 'overnight' : '',
       durationType: true,
       rel: relLabel || undefined
     });

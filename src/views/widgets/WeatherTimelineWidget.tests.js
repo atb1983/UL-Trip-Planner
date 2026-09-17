@@ -793,6 +793,66 @@ const tester = new SimpleTester();
       'no-weather fallback also yields one quickTrip day with the draft window');
   });
 
+  // User report: "I created a trip with the when option 'overnight' but the
+  // timeline thinks it is a 2-3h trip". An overnight plan stores a FRACTIONAL
+  // durationDays (the distance from its start to tomorrow's sunrise) and
+  // travels its SHAPE as durationSource — the fraction alone must never reach
+  // the sub-day quick-trip branch.
+  await tester.group('8c. Overnight plan is NOT a quick trip (shape beats the sub-day length)', (t) => {
+    const days = [{
+      weekday: 'Sat', dateLabel: 'Aug 22',
+      hourly: Array.from({ length: 24 }, (_, i) => ({ slot: { temp: 20 - i * 0.5, rain: (i % 4) * 10, wind: 10 + i } }))
+    }];
+    const mkCtx = (extra) => runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify(Object.assign(
+            { origin: 'Mock City', startDate: '2026-08-22T20:00', durationDays: 0.5 }, extra))
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    // The overnight draft: 20:00 → tomorrow's sunrise ≈ 0.5d.
+    const { ctx } = mkCtx({ durationSource: 'overnight' });
+    const res = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx));
+    t.assert(res['1'] && res['1'].quickTrip !== true,
+      'an overnight plan is NOT marked quickTrip');
+    t.assert(res['1'] && res['1'].returnTime == null,
+      'no sub-day return row (got ' + (res['1'] && res['1'].returnTime) + ')');
+    t.assert(res['1'] && res['1'].campTime != null,
+      'the overnight plan keeps its camp row');
+    t.assert(res['1'] && res['1'].departTime === '06:00' && res['1'].campTime === '18:00',
+      'the overnight day renders the normal depart/camp window');
+
+    // The app-wide alias the other overnight readers use is honoured too.
+    const { ctx: ctxAlias } = mkCtx({ tripType: 'overnight' });
+    const resAlias = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxAlias));
+    t.assert(resAlias['1'] && resAlias['1'].quickTrip !== true,
+      'tripType: "overnight" is recognised as the same shape');
+
+    // Same fraction WITHOUT the shape: the quick branch still wins (the fix is
+    // the shape, not the ladder being rewritten).
+    const { ctx: ctxQuick } = mkCtx({ durationSource: '' });
+    const resQuick = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxQuick));
+    t.assert(resQuick['1'] && resQuick['1'].quickTrip === true,
+      'a shapeless sub-day draft is still one quickTrip day');
+    t.assert(resQuick['1'] && resQuick['1'].returnTime === '23:59',
+      'the quick day keeps its depart → return window (got ' + (resQuick['1'] && resQuick['1'].returnTime) + ')');
+
+    // No weather data at all → the trip-range fallback must not synthesise the
+    // demo quick day either.
+    const { ctx: ctxNoData } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T20:00', durationDays: 0.5, durationSource: 'overnight' })
+          : null
+      }
+    });
+    const resNoData = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxNoData));
+    t.assert(resNoData['1'] && resNoData['1'].quickTrip !== true,
+      'the no-weather overnight roster is not a quick day either');
+  });
+
   // User request: the timeline range must follow the TRIP, not today — a
   // 2-day trip starting tomorrow shows tomorrow + the day after ONLY, and
   // everything downstream (hazards/events) derives from those days.

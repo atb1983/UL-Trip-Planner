@@ -291,7 +291,7 @@ function buildMockCanvas() {
         // When-section Trip Duration chips (🪄 Recommended/0.1/1/2/3) —
         // used by tdSetDuration + tdSyncWhenChips. The ⚙️ CUSTOM chip is
         // gone.
-        const re = /data-duration-days="(recommended|0\.1|1|2|3)"/g;
+        const re = /data-duration-days="(recommended|overnight|0\.1|1|2|3)"/g;
         pushAll(re, function (m) { return 'data-duration-days="' + m[1] + '"'; });
       } else if (/^\.td-insp-summary-row\[data-field\]$/.test(selector)) {
         // Trip Summary rows (canvas-side mirror) — the progressive-
@@ -1447,6 +1447,86 @@ async function runTests() {
       .filter((n) => n.getAttribute('aria-pressed') === 'true').length;
     t.assert(pressed === 0,
       'non-preset duration leaves no duration chip pressed (got ' + pressed + ')');
+  });
+
+  // User report: a trip planned with the 🌙 Overnight When chip reached the
+  // Active Trip as "⚡ Quick Trip · 14h" and its timeline read it as a 2-3h
+  // loop. The plan stores a FRACTIONAL durationDays (the distance from its
+  // start to tomorrow's sunrise), so the SHAPE has to travel with the length:
+  // the When chip records durationSource, and the handoff draft (what every
+  // downstream surface reads) carries durationSource + the app-wide tripType
+  // alias.
+  await tester.group('overnight When chip: shape recorded in state + handoff draft', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = FUTURE_START;
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+
+    // (a) The 🌙 chip records the SHAPE, and the stored length is the
+    //     sub-day distance to sunrise — i.e. < 1 by definition.
+    const moon = sb.canvas.querySelector('[data-duration-days="overnight"]');
+    t.assert(moon !== null, 'overnight duration chip present');
+    click(moon);
+    t.assert(st.durationSource === 'overnight',
+      'overnight chip → state.durationSource = "overnight" (got ' + st.durationSource + ')');
+    t.assert(st.durationDays > 0 && st.durationDays < 1,
+      'overnight chip → fractional durationDays (got ' + st.durationDays + ')');
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    const pressed = sb.canvas.querySelectorAll('.td-when-chip[data-duration-days]')
+      .filter((n) => n.getAttribute('aria-pressed') === 'true')
+      .map((n) => n.getAttribute('data-duration-days'));
+    t.assert(pressed.length === 1 && pressed[0] === 'overnight',
+      'only the 🌙 chip reads pressed for an overnight plan (got ' + pressed.join(',') + ')');
+
+    // (b) CREATE TRIP hands the shape to the Active Trip.
+    const deploy = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    t.assert(deploy && (deploy._clickHandlers.click || []).length > 0,
+      'CREATE TRIP is wired to a click handler');
+    click(deploy);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const raw = sb.win.localStorage.getItem('td_shell_designer_draft');
+    const draft = raw ? JSON.parse(raw) : null;
+    t.assert(draft !== null, 'CREATE TRIP persisted the handoff draft');
+    t.assert(draft && draft.durationSource === 'overnight',
+      'handoff draft carries durationSource="overnight" (got ' + (draft && draft.durationSource) + ')');
+    t.assert(draft && draft.tripType === 'overnight',
+      'handoff draft carries the app-wide tripType alias (got ' + (draft && draft.tripType) + ')');
+    t.assert(draft && draft.durationDays === st.durationDays,
+      'the fractional length rides along unchanged');
+
+    // (c) A non-overnight duration does NOT stamp the shape (no regression).
+    click(sb.canvas.querySelector('[data-duration-days="2"]'));
+    t.assert(st.durationSource === '',
+      'a preset duration clears durationSource (got ' + st.durationSource + ')');
+
+    // (d) The designer hero chip row reads the same shape: tdRefreshHeroChips
+    //     delegates to the shared TripSummaryChips component, which needs the
+    //     shape alongside the length to label an overnight plan.
+    const seen = [];
+    sb.win.TripSummaryChips = {
+      syncChips: function (container, values) { seen.push(values); }
+    };
+    st.durationSource = 'overnight';
+    st.durationDays = 0.5;
+    sb.sandbox.tdRefreshHeroChips(sb.canvas, st);
+    t.assert(seen.length === 1 && seen[0].durationSource === 'overnight',
+      'hero chips get durationSource="overnight" (got ' + JSON.stringify(seen[0] && seen[0].durationSource) + ')');
+    t.assert(seen.length === 1 && seen[0].durationType === true,
+      'the hero chip stays the combined type+length pill');
+    st.durationSource = '';
+    sb.sandbox.tdRefreshHeroChips(sb.canvas, st);
+    t.assert(seen.length === 2 && seen[1].durationSource === '',
+      'a non-overnight plan sends no shape');
   });
 
   // Group 8 — Mount does NOT flip the shell mode (mode is flipped by

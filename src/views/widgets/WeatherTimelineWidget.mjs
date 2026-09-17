@@ -827,7 +827,10 @@ function _wtRecommendedTimes(draft) {
       var rec = A.recommendedDepart(draft || {}, sunTimes);
       if (rec && rec.iso) {
         out.departTime = String(rec.iso);
-        var quickDur = (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0 && draft.durationDays < 1)
+        // Same shape guard as the roster: an overnight plan asks the engine
+        // for its CAMP time, never a sub-day return (see _wtIsOvernightPlan).
+        var quickDur = (!_wtIsOvernightPlan(draft) && draft && typeof draft.durationDays === 'number'
+          && draft.durationDays > 0 && draft.durationDays < 1)
           ? draft.durationDays : 0;
         var endTxt = (quickDur > 0 && typeof A.recommendedReturn === 'function')
           ? A.recommendedReturn(draft || {}, base, sunTimes)
@@ -843,6 +846,24 @@ function _wtRecommendedTimes(draft) {
     }
   } catch (_) { /* best-effort — fall through to defaults */ }
   return out;
+}
+
+/** Is this draft an OVERNIGHT plan?
+ *
+ * An overnight plan keeps a FRACTIONAL durationDays — the distance from its
+ * start to tomorrow's sunrise — so it is < 1 by definition. Every
+ * `durationDays < 1` reader in this widget therefore classified an overnight
+ * trip as a sub-day "quick evening loop" and promised "Back at the trailhead
+ * before full dark — no camping" for a trip whose whole point is camping
+ * (user report: "the timeline thinks it is a 2-3h trip"). The shape is the
+ * only thing that can answer this, and it rides on the trip: durationSource
+ * is the designer's own field, tripType/duration the app-wide alias the other
+ * overnight readers use. */
+function _wtIsOvernightPlan(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  return draft.durationSource === 'overnight'
+    || draft.tripType === 'overnight'
+    || draft.duration === 'overnight';
 }
 
 function _resolveMultiDayData(props) {
@@ -862,7 +883,8 @@ function _resolveMultiDayData(props) {
       if (draft && draft.origin) origin = draft.origin;
     }
   } catch (_) {}
-  var quickDur = (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0 && draft.durationDays < 1)
+  var quickDur = (!_wtIsOvernightPlan(draft) && draft && typeof draft.durationDays === 'number'
+    && draft.durationDays > 0 && draft.durationDays < 1)
     ? draft.durationDays : 0;
   var isQuick = quickDur > 0;
 
