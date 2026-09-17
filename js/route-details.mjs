@@ -64,9 +64,13 @@
  *   onClickPoint(pt) — the profile was tapped at a point
  *   onProfile(series) — the painted series (or null) — for a consumer that
  *                      needs the derived min/max/total
- *   onToggle(collapsed)  — the USER expanded/collapsed the strip (not fired by
- *                      a programmatic setCollapsed), for a consumer that
- *                      persists the disclosure across renders
+*   onToggle(collapsed)  — the USER expanded/collapsed the strip (not fired by
+*                      a programmatic setCollapsed), for a consumer that
+*                      persists the disclosure across renders
+*   onToggleClick()     — replaces the chevron button's default toggle behaviour
+*                      (Map panel: open the route-details page instead of
+*                      collapsing the inline strip). The header bar still
+*                      toggles the inline section when this option is set.
  */
 
 import {
@@ -707,13 +711,20 @@ export function attachRouteDetails(root, opts) {
   }
   if (section && header) {
     on(header, 'click', toggleCollapsed);
-    if (toggle) on(toggle, 'click', function (e) {
-      // The chevron sits INSIDE the header, so its click would otherwise bubble
-      // into the header handler and toggle twice (ending where it started).
-      if (e && e.preventDefault) e.preventDefault();
-      if (e && e.stopPropagation) e.stopPropagation();
-      toggleCollapsed();
-    });
+    if (toggle) {
+      var toggleClick = (typeof o.onToggleClick === 'function')
+        ? function (e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (e && e.stopPropagation) e.stopPropagation();
+            try { o.onToggleClick(); } catch (_) { /* a consumer error must not break the strip */ }
+          }
+        : function (e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (e && e.stopPropagation) e.stopPropagation();
+            toggleCollapsed();
+          };
+      on(toggle, 'click', toggleClick);
+    }
   }
 
   var handle = {

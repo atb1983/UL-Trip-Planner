@@ -800,8 +800,17 @@
   // tooltip is per-level and dictionary-driven: it is a full phrase in each
   // language ("Easy intensity" / "Intensidad suave"), so it cannot be glued
   // together from a translated label plus a suffix, whose word order differs.
-  function _buildIntensity(difficulty) {
-    var level = Math.min(3, Math.max(1, parseInt(difficulty, 10) || 1));
+  // Defaults are activity-aware (unified activities): hiking/cycling → moderate
+  // (2), running → strenuous (3), walking/unknown → easy (1).
+  function _defaultDifficulty(activity) {
+    var a = String(activity || '').toLowerCase();
+    if (a === 'hiking' || a === 'hike' || a === 'cycling' || a === 'cycle') return 2;
+    if (a === 'running' || a === 'run') return 3;
+    return 1;
+  }
+
+  function _buildIntensity(difficulty, activity) {
+    var level = Math.min(3, Math.max(1, parseInt(difficulty, 10) || _defaultDifficulty(activity)));
     var key = level >= 3 ? 'strenuous' : (level === 2 ? 'moderate' : 'easy');
     var label = _t('panel.savedRoutes.intensity.' + key,
       key === 'strenuous' ? 'Strenuous' : (key === 'moderate' ? 'Moderate' : 'Easy'));
@@ -943,7 +952,7 @@
         '<span class="sr-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="sr-route-status-label">Cached</span></span>' +
         '<span class="sr-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="sr-route-status-label">Partial</span></span>' +
       '</span>' +
-      _buildIntensity(diff) +
+      _buildIntensity(diff, route.activity) +
       '<button type="button" class="sr-overflow-trigger" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
       '<div class="sr-course-meta">' +
@@ -959,9 +968,9 @@
       // being split apart by the badge's own `margin-left: auto`.
       '<span class="sr-meta-tail">' +
       (hasCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">📋</span></span>' : '') +
-      // Offline cache badge — populated async from the REAL SW tile cache
+      // Offline cache button — populated async from the REAL SW tile cache
       // (offline-map §0.5: cache truth, never the mapCachedAt timestamp).
-      '<span class="sr-cache-badge" data-cache-route="' + _esc(route.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
+      '<button type="button" class="sr-cache-badge" data-cache-route="' + _esc(route.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '" aria-label="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></button>' +
       '</span>' +
       '</div>' +
       _buildRoutePreview(route) +
@@ -1130,7 +1139,7 @@
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
-      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.intensityLabel', 'Intensity') + '</span>' + _buildIntensity(diff) + '</div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.intensityLabel', 'Intensity') + '</span>' + _buildIntensity(diff, route.activity) + '</div>' +
       '</div>' +
       '</div>' +
       // Route Details page (user request): full-height page that replaces the
@@ -1213,7 +1222,7 @@
             '<div class="panel-featured-cat">' + (ACTIVITY_LABELS[r.activity] || r.activity || 'Route') + '</div>' +
           '</div>' +
           '<div class="panel-featured-dist">' + (r.distance != null ? _fmtRouteDist(r.distance) : '') + '</div>' +
-          '<span class="sr-cache-badge" data-cache-route="' + _esc(r.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
+           '<span class="sr-cache-badge" data-cache-route="' + _esc(r.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '" aria-label="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
         '</div>';
       }
       html += '</div>'; // close .panel-featured
@@ -2759,7 +2768,7 @@
       name: routeData.name || 'Untitled Route',
       activity: routeData.activity || 'hiking',
       customActivityName: routeData.customActivityName || null,
-      difficulty: routeData.difficulty != null ? routeData.difficulty : 1,
+      difficulty: routeData.difficulty != null ? routeData.difficulty : _defaultDifficulty(routeData.activity),
       distance: routeData.distance || 0,
       duration: routeData.duration || 0,
       ascent: routeData.ascent || 0,

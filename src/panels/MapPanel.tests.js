@@ -2042,8 +2042,8 @@ async function runTests() {
   // transparent/font-size:0 grip, and must keep the rotation.
   t.assert(/class="panel-icon-btn-sm mp-details-collapse-btn"/.test(rdSrc)
     && !/color: transparent; font-size: 0/.test(elevCssSrc)
-    && /\.mp-details:not\(\.collapsed\) \.mp-details-collapse-btn \{[^}]*rotate\(180deg\)/.test(elevCssSrc),
-    'collapse chevron is visible (no transparent grip) and rotates to up when expanded');
+    && /\.mp-details\.collapsed \.mp-details-collapse-btn \{[^}]*rotate\(180deg\)/.test(elevCssSrc),
+    'collapse chevron is visible (no transparent grip) and rotates to up when collapsed');
   // Chevron on the RIGHT (user request: the canonical label-left / control-right
   // row). It is a SIBLING of the label wrapper — inside it, the leading edge of
   // the header would win and the chevron would sit against the title again.

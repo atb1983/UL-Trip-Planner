@@ -496,6 +496,28 @@ async function runTests() {
     t.equal(h2.isCollapsed(), false, 'a throwing onToggle still toggles the strip');
   });
 
+  await tester.group('onToggleClick replaces the chevron button behaviour', (t) => {
+    const { rd } = loadModule();
+    const host = makeEl('div');
+    const clicks = [];
+    const h = rd.mountRouteDetails(host, {
+      stats: { km: 10, durationSec: 3600, ascentM: 100, descentM: 90 },
+      collapsed: true,
+      onToggleClick: function () { clicks.push('page'); }
+    });
+    t.assert(!!h, 'the strip mounts with an onToggleClick consumer');
+    t.equal(h.isCollapsed(), true, 'it starts collapsed');
+    var btn = host.querySelector('#mp-details-collapse-btn');
+    btn.fire('click');
+    t.assert(JSON.stringify(clicks) === JSON.stringify(['page']),
+      'the chevron button calls onToggleClick instead of toggling the inline strip');
+    t.equal(h.isCollapsed(), true, 'the inline strip stays collapsed (button no longer toggles it)');
+    host.querySelector('#mp-details-header').fire('click');
+    t.equal(h.isCollapsed(), false, 'the header bar still toggles the inline strip');
+    t.assert(JSON.stringify(clicks) === JSON.stringify(['page']),
+      'onToggleClick is not fired by the header bar');
+  });
+
 
   await tester.group('the chart hooks are the consumer seam (map hover ↔ profile)', async (t) => {
     const { rd } = loadModule();
