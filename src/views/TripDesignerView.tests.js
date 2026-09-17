@@ -5069,6 +5069,111 @@ async function runTests() {
       'day-strip click re-renders with the card-render state, not the designer global');
   });
 
+  // Group 15b2c-3 — Quick Risks NAME THE DAY on a multi-day trip (user
+  // request: "if multiday trip we need to mention the day as well"). On a
+  // 3-day trip the chip used to read "Hot day up to 30°C" wherever that heat
+  // fell, which is unactionable — WHICH day runs hot is the whole point. The
+  // canonical window engine tags every weather row with the calendar day it
+  // belongs to ('Thu 17', locale-aware, so it lines up with the When pill and
+  // the day strip) and the chip renders that tag first. A single-day trip
+  // stays untagged: there is nothing to disambiguate.
+  await tester.group('Conditions Preview: Quick Risks name the day on a multi-day trip', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const t0 = todayStart.getTime();
+    const dayMs = 86400000;
+    const isoOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0') + 'T06:00';
+    };
+    // The exact tag the engine promises: the calendar day, short weekday +
+    // day-of-month, in the app's own locale (en-US without __tripDesignerLocale).
+    const labelOf = function (ms) {
+      return new Date(ms).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+    };
+    const hour = function (ms, temp, rain, wind, hh) {
+      return { time: hh + ':00', slot: { temp: temp, rain: rain, wind: wind }, dt: Math.floor(ms / 1000) };
+    };
+    // Today runs hot, tomorrow brings the storm — a 2-day trip from today.
+    const twoDaysWx = {
+      temp: 20,
+      days: [
+        { dt: Math.floor(t0 / 1000), hourly: [hour(t0, 38, 0, 10, '14')] },
+        { dt: Math.floor((t0 + dayMs) / 1000), hourly: [hour(t0 + dayMs, 22, 75, 10, '16')] },
+      ],
+    };
+    const multiState = { origin: 'Mock City', startDate: isoOf(t0), durationDays: 2 };
+
+    const rows = sb.sandbox.tdEnvWeatherRisks(multiState, twoDaysWx);
+    t.assert(Array.isArray(rows) && rows.length === 2,
+      'two-day trip: two weather rows (got ' + (Array.isArray(rows) ? rows.length : 'null') + ')');
+    t.assert(rows[0].day === labelOf(t0) && rows[1].day === labelOf(t0 + dayMs),
+      'each row names its OWN calendar day (got ' + JSON.stringify([rows[0].day, rows[1].day])
+        + ' expected ' + JSON.stringify([labelOf(t0), labelOf(t0 + dayMs)]) + ')');
+    t.assert(rows[0].day !== rows[1].day,
+      'the same hazard on two days keeps two distinct tags (never collapsed)');
+
+    // The tag survives the dedupe/severity filter the card renders from…
+    const derived = sb.sandbox.tdEnvDeriveRisks(multiState, twoDaysWx);
+    t.assert(derived.length === 2 && derived[0].day === labelOf(t0) && derived[1].day === labelOf(t0 + dayMs),
+      'tdEnvDeriveRisks carries the day through (got '
+        + JSON.stringify(derived.map(function (r) { return r.day; })) + ')');
+
+    // …and the chip renders it, FIRST (before the icon) so the day is the
+    // first thing the eye lands on.
+    const card = sb.canvas.querySelector('#td-env-risks');
+    t.assert(!!card && !!card.querySelector('#td-env-risks-list'),
+      'the env risks card + list are mounted in the canvas');
+    if (card) {
+      const list = card.querySelector('#td-env-risks-list');
+      sb.sandbox.tdEnvRenderRisks(card, multiState, twoDaysWx);
+      // The sandbox's innerHTML is a MOCK string, so the reliable "everything
+      // rendered" signal is the card's own count badge (items.length).
+      const countEl = card.querySelector('#td-env-risks-count');
+      t.assert(!!countEl && String(countEl.textContent) === '2' && countEl.hidden === false,
+        'both day-tagged rows reach the card (count badge, got '
+          + String(countEl && countEl.textContent) + ')');
+      const multiHtml = String(list.innerHTML);
+      t.assert(multiHtml.indexOf('data-day="' + labelOf(t0) + '"') !== -1
+        && multiHtml.indexOf('<span class="td-risk-day">' + labelOf(t0) + '</span>') !== -1,
+        'the chip carries + renders its day (got ' + multiHtml.slice(0, 150) + ')');
+      t.assert(multiHtml.indexOf('td-risk-day') < multiHtml.indexOf('td-risk-ico'),
+        'the day reads before the hazard icon');
+
+      // Single-day trip: no tag at all — nothing to disambiguate.
+      const oneDayWx = {
+        temp: 20,
+        days: [{ dt: Math.floor(t0 / 1000), hourly: [hour(t0, 38, 0, 10, '14')] }],
+      };
+      const oneState = { origin: 'Mock City', startDate: isoOf(t0), durationDays: 1 };
+      const single = sb.sandbox.tdEnvWeatherRisks(oneState, oneDayWx);
+      t.assert(Array.isArray(single) && single.length === 1 && single[0].day === '',
+        'single-day trip: the tag stays empty (got ' + JSON.stringify(single && single[0] && single[0].day) + ')');
+      sb.sandbox.tdEnvRenderRisks(card, oneState, oneDayWx);
+      const singleHtml = String(list.innerHTML);
+      t.assert(String((card.querySelector('#td-env-risks-count') || {}).textContent) === '1'
+        && singleHtml.indexOf('td-risk-day') === -1 && singleHtml.indexOf('data-day=') === -1,
+        'single-day trip: no day node and no day attribute on the chip (got '
+          + singleHtml.slice(0, 120) + ')');
+    }
+
+    // Static pin: the chip template emits the day node BEFORE the icon, and
+    // drops both when there is no day — so a later refactor of the chip cannot
+    // silently lose the tag the user asked for.
+    const renderersSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
+    t.assert(/\+ \(day \? ' data-day="' \+ esc\(day\) \+ '"' : ''\)/.test(renderersSrc),
+      'the chip template emits data-day only for a tagged row');
+    t.assert(/\(day \? '<span class="td-risk-day">' \+ esc\(day\) \+ '<\/span>' : ''\)\s*\+\s*'<span class="td-risk-ico"/.test(renderersSrc),
+      'the day node is emitted first, immediately before the hazard icon');
+  });
+
   // Group 15b2d — Banner temperature color grading (user request: the
   // banner temp "-8°C" never showed a color). The temp now carries
   // data-grad="temp" + a --gx value color (cold = blue, warm = amber/
@@ -10709,6 +10814,9 @@ async function runTests() {
         return (s > n || w > e) ? null : [s, w, n, e];
       },
       tilesForBbox() { return new Array(10).fill('x'); },
+      // Pricing lives in js/offline-readiness.mjs → countTilesForBbox (documented
+      // equal to tilesForBbox().length) × AVG_TILE_BYTES.
+      countTilesForBbox() { return 10; },
     };
     // Attach mapLeaflet via bracket access — a literal `window.mapLeaflet
     // =` write is a new global the repo-wide window-namespace gate blocks
@@ -10739,10 +10847,13 @@ async function runTests() {
     t.assert(Array.isArray(manualBbox) && manualBbox.length === 4,
       'tdTripCacheBbox: manual origin/dest/stops → a bbox');
 
-    // Estimate: tile count × 15 KB, tooLarge over 200 MB.
+    // Estimate: tile count × AVG_TILE_BYTES. The designer no longer owns a
+    // second formula at 15 KB/tile — it delegates to the shared pricing seam,
+    // so the readiness card and the notice beside it cannot quote different
+    // sizes for the same area (countTilesForBbox === tilesForBbox().length).
     const est = sandbox.tdCacheEstimate([40, -3, 40.1, -3]);
-    t.assert(est.count === 10 && est.kb === 150 && est.tooLarge === false,
-      'tdCacheEstimate: count × 15 KB (got ' + JSON.stringify(est) + ')');
+    t.assert(est.count === 10 && est.kb === 180 && est.tooLarge === false,
+      'tdCacheEstimate: delegates to the shared pricing (count × 18 KB) (got ' + JSON.stringify(est) + ')');
 
     // Manifest round-trip (td_trip_area_cache) through the sandbox storage.
     sandbox.tdAreaCacheWrite({ bbox: [40, -3, 40.1, -3], cachedAt: 1234 });
@@ -10756,6 +10867,185 @@ async function runTests() {
     st.destinations = [];
     t.assert(sandbox.tdTripCacheBbox(sb.canvas) === null,
       'tdTripCacheBbox: nothing placed → null (banner stays hidden)');
+  });
+
+  await tester.group('Offline & freshness card: one measured answer for the whole trip', async (t) => {
+    const offlineSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'offline.mjs'), 'utf8');
+    const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    const readinessSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'offline-readiness.mjs'), 'utf8');
+
+    // ── Static contract ───────────────────────────────────────────
+    t.assert(/globalThis\.OFFLINE_READINESS_TEMPLATE = `/.test(stateSrc),
+      'the readiness card owns a template of its own');
+    t.assert(/ENVIRONMENT_PREVIEW_TEMPLATE \+\s*OFFLINE_READINESS_TEMPLATE \+\s*SUN_PREVIEW_TEMPLATE \+/.test(stateSrc),
+      'the card sits directly AFTER Trip conditions in the side panel (user request)');
+    for (const hook of ['id="td-canvas-offline"', 'data-bind="td-off-verdict"', 'data-bind="td-off-lead"',
+      'data-bind="td-off-forecast-state"', 'data-bind="td-off-map-state"', 'data-bind="td-off-data-state"',
+      'id="td-off-recheck"', 'data-bind="td-off-checked"', 'data-off-row="forecast"', 'data-off-row="map"',
+      'data-off-row="data"']) {
+      t.assert(stateSrc.indexOf(hook) !== -1, 'card markup carries ' + hook);
+    }
+    t.assert(/designer\.offline\.title/.test(stateSrc) && /designer\.offline\.recheck/.test(stateSrc),
+      'card header + re-check carry i18n keys (no bare copy)');
+
+    // The tile-cache notice MOVED here: the Where form no longer renders it,
+    // and its ids/actions survive so the download flow is untouched.
+    const whereSlice = stateSrc.slice(stateSrc.indexOf('globalThis.WHERE_TEMPLATE'), stateSrc.indexOf('globalThis.WHAT_TEMPLATE'));
+    const offSlice = stateSrc.slice(stateSrc.indexOf('globalThis.OFFLINE_READINESS_TEMPLATE'), stateSrc.indexOf('globalThis.SUN_PREVIEW_TEMPLATE'));
+    t.assert(whereSlice.indexOf('id="td-cache-readiness"') === -1,
+      'the Where form no longer hosts the cache notice (one offline section)');
+    t.assert(/id="td-cache-readiness"/.test(offSlice) && /id="td-cache-readiness-action"/.test(offSlice),
+      'the notice (and its Download action) moved into the card map row intact');
+
+    // Every state is MEASURED, never inferred from a capability badge.
+    t.assert(/from '\.\.\/\.\.\/offline-readiness\.mjs'/.test(offlineSrc)
+      && /readForecast\(params\)/.test(offlineSrc)
+      && /readMapArea\(bbox\)/.test(offlineSrc)
+      && /readTripData\(\)/.test(offlineSrc),
+      'the card reads the measured seams (store entry / tile coverage / storage counts)');
+    t.assert(!/offlineCapability|offline-ready|isDeveloper/.test(offlineSrc),
+      'the card never infers availability from a plugin capability or a flag');
+
+    // ONE coverage read: map.mjs delegates to the card instead of probing too.
+    t.assert(/precomputed === undefined && typeof tdRenderOfflineReadiness === 'function'/.test(tdMapSrc)
+      && /tdRenderOfflineReadiness\(canvasEl, /.test(tdMapSrc),
+      'the notice painter delegates to the card (single coverage read, no disagreement)');
+    t.assert(/tdRefreshCacheReadiness\(canvasEl, area\)/.test(offlineSrc),
+      'the card hands its coverage read to the notice painter');
+
+    // Mount/unmount lifecycle.
+    t.assert(/tdWireOfflineReadiness\(canvasEl\)/.test(mjsSrc),
+      'mount wires the card (Re-check + weather/network events)');
+    t.assert(/canvasEl\._tdOfflineUnwire\(\)/.test(mjsSrc),
+      'unmount releases the card window listeners');
+
+    // i18n: every designer.offline.* key this feature uses has EN + ES.
+    const offlineKeys = ['title', 'row.forecast', 'row.map', 'row.data', 'state.saved', 'state.outdated',
+      'state.ready', 'state.partial', 'state.missing', 'state.none', 'state.checking', 'state.unknown',
+      'state.off', 'verdict.ready', 'verdict.partial', 'verdict.none', 'lead.ready', 'lead.partial',
+      'lead.none', 'forecast.live', 'forecast.saved', 'forecast.outdated', 'forecast.none', 'age.now',
+      'age.min', 'age.h', 'map.sub', 'map.none', 'map.off', 'data.sub', 'data.none', 'checked', 'recheck'];
+    for (const k of offlineKeys) {
+      const key = 'designer.offline.' + k;
+      const re = new RegExp("'" + key.replace(/\./g, '\\.') + "': \\{ en: '[^']+', es: '[^']+' \\}");
+      t.assert(re.test(htmlSrc), 'i18n key has en+es: ' + key);
+      t.assert(offlineSrc.indexOf(key) !== -1 || stateSrc.indexOf(key) !== -1,
+        'key is actually used: ' + key);
+    }
+    // The module itself must not carry copy (all strings resolve through i18n).
+    t.assert(!/lead\.partial'|Saved on this device except/.test(readinessSrc),
+      'the readiness module reports states + numbers, never user-facing copy');
+
+    // ── Behaviour: measured states drive the card ─────────────────
+    const i18n = minimalI18nDict();
+    let coverage = 'missing';
+    // A 6h-old device copy: available offline, but OUTDATED (the whole point
+    // of the card — the Conditions row said "Updated just now" instead).
+    let entry = { ts: Date.now() - 6 * 3600 * 1000, ttl: 21600, data: { temp: 18 } };
+    const appCache = { peek() { return entry; } };
+    const mapLeaflet = {
+      bboxForPoints(pts) {
+        if (!pts || !pts.length) return null;
+        let s = 90, n = -90, w = 180, e = -180;
+        pts.forEach(p => {
+          const la = Number(p.lat != null ? p.lat : p[0]);
+          const lo = Number(p.lon != null ? p.lon : (p[1] != null ? p[1] : p[0]));
+          if (!isFinite(la) || !isFinite(lo)) return;
+          if (la < s) s = la; if (la > n) n = la;
+          if (lo < w) w = lo; if (lo > e) e = lo;
+        });
+        return (s > n || w > e) ? null : [s, w, n, e];
+      },
+      countTilesForBbox() { return 40; },
+      checkCacheCoverage() { return Promise.resolve({ state: coverage }); }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // Bracket writes only — the window-namespace gate blocks literal global
+    // assignment in test sources too.
+    sb.sandbox.window['AppCache'] = appCache;
+    sb.sandbox.window['mapLeaflet'] = mapLeaflet;
+    sb.win.localStorage.setItem('td_saved_routes', JSON.stringify([{ id: 'a' }, { id: 'b' }]));
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+    const st = sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.destination = 'Toledo';
+    st.destinations = [{ lat: 40.05, lon: -3.05, name: 'stop' }];
+    st.startDate = new Date().toISOString();
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+
+    const card = sb.canvas.querySelector('#td-canvas-offline');
+    const fcChip = sb.canvas.querySelector('[data-bind="td-off-forecast-state"]');
+    const mapChip = sb.canvas.querySelector('[data-bind="td-off-map-state"]');
+    const dataChip = sb.canvas.querySelector('[data-bind="td-off-data-state"]');
+    const dataSub = sb.canvas.querySelector('[data-bind="td-off-data-sub"]');
+    const verdictChip = sb.canvas.querySelector('[data-bind="td-off-verdict"]');
+    const lead = sb.canvas.querySelector('[data-bind="td-off-lead"]');
+    t.assert(!!card, 'the mounted canvas exposes #td-canvas-offline');
+    t.assert(fcChip.getAttribute('data-state') === 'outdated' && fcChip.textContent === 'Outdated',
+      'a 6h-old device copy reads OUTDATED, not "just now" (got ' + fcChip.textContent + ')');
+    t.assert(dataChip.textContent === 'Saved' && /2 routes/.test(dataSub.textContent),
+      'trip data row counts the local-first rows (got ' + dataSub.textContent + ')');
+    t.assert(verdictChip.getAttribute('data-level') === 'partial',
+      'verdict is partial while the forecast is outdated');
+    t.assert(/except:/.test(lead.textContent) && /Outdated/.test(lead.textContent),
+      'the lead names exactly what is stale (got ' + lead.textContent + ')');
+
+    // The async coverage read settles the map row + notice.
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(mapChip.getAttribute('data-state') === 'missing' && mapChip.textContent === 'Not cached',
+      'the map row reports the REAL coverage (got ' + mapChip.textContent + ')');
+    const notice = sb.canvas.querySelector('#td-cache-readiness');
+    t.assert(notice && notice.hidden === false,
+      'missing coverage shows the relocated notice inside the card');
+    t.assert(sb.canvas.querySelector('[data-bind="td-cache-readiness-est"]') !== null,
+      'the notice keeps its live estimate node across paints (flat siblings, never a replaced parent)');
+    t.assert(/needed\./.test(sb.canvas.querySelector('[data-bind="td-cache-readiness-suffix"]').textContent),
+      'the sentence suffix is written on its own node');
+
+    // Coverage complete + no stored forecast → the reverse verdict.
+    coverage = 'cached';
+    entry = null;
+    sb.canvas.querySelector('#td-off-recheck')._clickHandlers.click[0]();
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(fcChip.getAttribute('data-state') === 'none' && /Needs signal/.test(fcChip.textContent),
+      'no stored forecast reads as needing a signal (got ' + fcChip.textContent + ')');
+    t.assert(mapChip.getAttribute('data-state') === 'ready' && mapChip.textContent === 'Ready',
+      'full coverage reads ready');
+    t.assert(notice.hidden === true, 'a cached map area hides the warning notice');
+    t.assert(/Weather forecast/.test(lead.textContent),
+      'the lead names the forecast as the missing piece (got ' + lead.textContent + ')');
+
+    // Full parity (saved + ready) can only ever come from the measurements.
+    entry = { ts: Date.now() - 10 * 60 * 1000, ttl: 21600, data: { temp: 18 } };
+    sb.canvas.querySelector('#td-off-recheck')._clickHandlers.click[0]();
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(verdictChip.getAttribute('data-level') === 'ready'
+      && verdictChip.textContent === 'Ready offline',
+      'saved forecast + full coverage is the only path to Ready offline (got ' + verdictChip.textContent + ')');
+    t.assert(/leave the signal behind/.test(lead.textContent),
+      'the ready lead states the trip can go offline');
+
+    // Map plugin off → the row says so instead of pretending to be ready.
+    const sbOff = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbOff.win.localStorage.setItem('plugin_map', 'false');
+    sbOff.sandbox.window['AppCache'] = appCache;
+    sbOff.sandbox.window['mapLeaflet'] = mapLeaflet;
+    runDesigner(sbOff);
+    sbOff.sandbox.window.globalMountTripDesignerView(sbOff.canvas);
+    sbOff.sandbox.window.__tripDesignerState.origin = 'Madrid';
+    sbOff.sandbox.window.__tripDesignerState.destinations = [{ lat: 40.05, lon: -3.05 }];
+    sbOff.sandbox.window.__tripDesignerState.startDate = new Date().toISOString();
+    sbOff.sandbox.tdRefreshCacheReadiness(sbOff.canvas);
+    const offMapChip = sbOff.canvas.querySelector('[data-bind="td-off-map-state"]');
+    t.assert(offMapChip.getAttribute('data-state') === 'off',
+      'map plugin off: the map row reports it as unavailable (got ' + offMapChip.getAttribute('data-state') + ')');
+    t.assert(sbOff.canvas.querySelector('#td-cache-readiness').hidden === true,
+      'map plugin off: the cache notice stays hidden');
   });
 
   await tester.group('TripDesignerView: restart-safe Conditions Preview weather hydration', (t) => {

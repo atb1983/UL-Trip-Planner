@@ -1,0 +1,295 @@
+/* offline.mjs — Offline & freshness card (Trip Designer side panel).
+ *
+ * The user asked for the trip's cache / offline answer to live in ONE section:
+ * "so it is clear that the trip's important info will be available or not
+ * offline, or if it is outdated". Before this card the answer was spread over
+ * the Conditions card's freshness row, a dismissible banner under the route
+ * form, and a plugin capability badge in Preferences — and none of them said
+ * whether a reload with no signal would still have the forecast.
+ *
+ * Every state on this card is MEASURED by js/offline-readiness.mjs (the
+ * AppCache store entry for the trip's own forecast location, the real service
+ * worker tile coverage, local-first storage counts). Nothing here infers
+ * availability from a plugin flag, a capability badge, or `navigator.onLine`
+ * alone. The module returns state KEYS + numbers; every string below resolves
+ * through the designer's i18n dictionary, so EN + ES stay in one place.
+ *
+ * The MAP row hosts the relocated #td-cache-readiness notice: the download CTA,
+ * its progress labels, and its dismiss latch are unchanged (map.mjs still owns
+ * them). This card just decides WHICH truth the row reports.
+ */
+
+import {
+  readForecast,
+  readTripData,
+  readMapArea,
+  estimateArea,
+  formatBytes,
+  verdict,
+  ageParts
+} from '../../offline-readiness.mjs';
+
+/** Resolve a designer i18n key with {var} interpolation. */
+function _t(key, fallback, vars) {
+  var out = (typeof tdResolveBadgeText === 'function')
+    ? tdResolveBadgeText(key, fallback)
+    : fallback;
+  if (vars) {
+    Object.keys(vars).forEach(function (k) {
+      out = String(out).split('{' + k + '}').join(String(vars[k]));
+    });
+  }
+  return out;
+}
+
+/** Human size for an area estimate — the shared formatter (see the module). */
+function _sizeLabel(bytes) {
+  return formatBytes(bytes);
+}
+
+/** HH:MM in local time, for the "Checked 14:32" stamp. */
+function _clock(ts) {
+  var d = new Date(ts);
+  var hh = String(d.getHours()).padStart(2, '0');
+  var mm = String(d.getMinutes()).padStart(2, '0');
+  return hh + ':' + mm;
+}
+
+/** Age → dictionary string via the module's unit key (never copy in the module). */
+function _ageLabel(ageMs) {
+  var parts = ageParts(ageMs);
+  if (parts.unit === 'now') return _t('designer.offline.age.now', 'just now');
+  if (parts.unit === 'min') return _t('designer.offline.age.min', '{n} min ago', { n: parts.n });
+  return _t('designer.offline.age.h', '{n}h ago', { n: parts.n });
+}
+
+/** True when this session fetched the forecast moments ago (→ "Live"). */
+function _recentlyFetched() {
+  if (typeof window === 'undefined') return false;
+  var at = window.__tdForecastFetchTime;
+  if (typeof at !== 'number') return false;
+  if (Date.now() - at > 5 * 60 * 1000) return false;
+  var cm = window.ConnectionMonitor;
+  if (cm && typeof cm.getSnapshot === 'function') {
+    try { return cm.getSnapshot().online !== false; } catch (_) { /* fall through */ }
+  }
+  return true;
+}
+
+function _setState(node, stateKey, label) {
+  if (!node) return;
+  node.setAttribute('data-state', stateKey || 'unknown');
+  node.textContent = label;
+}
+
+function _setSub(card, bind, text) {
+  var node = card.querySelector('[data-bind="' + bind + '"]');
+  if (node) node.textContent = text;
+}
+
+/** The map row's sub line is the area's size, priced by the shared seam. */
+function _mapSubText(bytes) {
+  var size = _sizeLabel(bytes);
+  return size ? _t('designer.offline.map.sub', '{est}', { est: size }) : '';
+}
+
+/** Translated row name for the verdict sentence. */
+function _rowName(key) {
+  if (key === 'forecast' || key === 'forecastStale') {
+    return _t('designer.offline.row.forecast', 'Weather forecast');
+  }
+  return _t('designer.offline.row.map', 'Map area');
+}
+
+function _missingLabel(list) {
+  return (list || []).map(function (key) {
+    if (key === 'forecastStale') return _rowName(key) + ' · ' + _t('designer.offline.state.outdated', 'Outdated');
+    if (key === 'mapPartial') return _rowName(key) + ' · ' + _t('designer.offline.state.partial', 'Partial');
+    return _rowName(key);
+  }).join(', ');
+}
+
+/**
+ * Render the whole card. `state` is the designer draft state (the same object
+ * tdResolveForecastLocation reads), so the forecast row describes the location
+ * the trip's Conditions card is showing — not the home base.
+ */
+globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var card = canvasEl.querySelector('#td-canvas-offline');
+  if (!card) return;
+  state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+
+  var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;
+
+  // ── Forecast row ────────────────────────────────────────────────────
+  // Params come from the SAME resolver the fetch uses, so the store key this
+  // reads is the key the fetch wrote (AppCache keys on the params object).
+  var params = (typeof tdResolveForecastLocation === 'function' && state)
+    ? tdResolveForecastLocation(state) : null;
+  var fc = readForecast(params);
+  var fcChip, fcSub;
+  if (fc.state === 'none') {
+    fcChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
+    fcSub = _t('designer.offline.forecast.none', 'Not saved yet — needs a connection');
+  } else {
+    var when = _ageLabel(fc.ageMs);
+    var outdated = fc.state === 'outdated';
+    fcChip = {
+      state: fc.state,
+      label: outdated
+        ? _t('designer.offline.state.outdated', 'Outdated')
+        : _t('designer.offline.state.saved', 'Saved')
+    };
+    var lead = outdated
+      ? _t('designer.offline.forecast.outdated', 'Last saved forecast — outdated')
+      : (_recentlyFetched()
+          ? _t('designer.offline.forecast.live', 'Live')
+          : _t('designer.offline.forecast.saved', 'On this device'));
+    fcSub = lead + ' · ' + when;
+  }
+  _setState(card.querySelector('[data-bind="td-off-forecast-state"]'), fcChip.state, fcChip.label);
+  _setSub(card, 'td-off-forecast-sub', fcSub);
+
+  // ── Trip data row ───────────────────────────────────────────────────
+  // Local-first by construction (routes/POIs/gear/journal live on the device),
+  // so this row is a statement of fact with measured counts — never a promise.
+  var data = readTripData();
+  _setState(card.querySelector('[data-bind="td-off-data-state"]'),
+    'saved', _t('designer.offline.state.saved', 'Saved'));
+  _setSub(card, 'td-off-data-sub', data.saved
+    ? _t('designer.offline.data.sub', '{routes} routes · {pois} saved places', {
+        routes: data.routes, pois: data.pois
+      })
+    : _t('designer.offline.data.none', 'Routes, places, gear and journal stay on this device'));
+
+  // ── Map row ─────────────────────────────────────────────────────────
+  var mapChip, mapSub;
+  var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+  if (!mapOn) {
+    mapChip = { state: 'off', label: _t('designer.offline.state.off', 'Unavailable') };
+    mapSub = _t('designer.offline.map.off', 'Map plugin is off');
+  } else if (!bbox) {
+    mapChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
+    mapSub = _t('designer.offline.map.none', 'Add a location to size the area');
+  } else {
+    mapChip = { state: 'checking', label: _t('designer.offline.state.checking', 'Checking…') };
+    mapSub = _mapSubText(estimateArea(bbox).bytes);
+  }
+  _setState(card.querySelector('[data-bind="td-off-map-state"]'), mapChip.state, mapChip.label);
+  _setSub(card, 'td-off-map-sub', mapSub);
+
+  // ── Verdict ─────────────────────────────────────────────────────────
+  // Computed from the FORECAST row we already resolved plus the map row's
+  // state; the map state arrives async, so the verdict starts from the
+  // last-known coverage and is re-rendered when the probe settles.
+  var mapState = _lastMapState || (bbox && mapOn ? 'checking' : (mapOn ? 'none' : 'off'));
+  _paintVerdict(card, fc, mapState);
+
+  // The checked stamp is written when a full pass completes (see _paintVerdict
+  // callers) — always with real numbers, never a fake "just now".
+
+  // One coverage read per render: the notice painter reuses this result.
+  if (bbox && mapOn && typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.checkCacheCoverage === 'function') {
+    var token = (canvasEl._tdOfflineToken = (canvasEl._tdOfflineToken || 0) + 1);
+    readMapArea(bbox).then(function (area) {
+      if (canvasEl._tdOfflineToken !== token) return; // a newer render won
+      _lastMapState = area.state;
+      var mapStateKey = area.state;
+      _setState(card.querySelector('[data-bind="td-off-map-state"]'), mapStateKey,
+        mapStateKey === 'ready' ? _t('designer.offline.state.ready', 'Ready')
+          : mapStateKey === 'partial' ? _t('designer.offline.state.partial', 'Partial')
+          : mapStateKey === 'missing' ? _t('designer.offline.state.missing', 'Not cached')
+          : _t('designer.offline.state.none', 'Needs signal'));
+      _setSub(card, 'td-off-map-sub', _mapSubText(area.bytes));
+      _paintVerdict(card, fc, mapStateKey);
+      if (typeof tdRefreshCacheReadiness === 'function') {
+        try { tdRefreshCacheReadiness(canvasEl, area); } catch (_) { /* notice is optional */ }
+      }
+    }).catch(function () {
+      if (canvasEl._tdOfflineToken !== token) return;
+      _lastMapState = 'unknown';
+      _setState(card.querySelector('[data-bind="td-off-map-state"]'), 'unknown',
+        _t('designer.offline.state.unknown', 'Unknown'));
+      _paintVerdict(card, fc, 'unknown');
+    });
+  } else {
+    // Nothing to probe (plugin off / no area), or the coverage seam is missing
+    // in a partial bootstrap — say "unknown" rather than leaving "Checking…"
+    // on screen forever.
+    if (bbox && mapOn) {
+      _lastMapState = 'unknown';
+      _setState(card.querySelector('[data-bind="td-off-map-state"]'), 'unknown',
+        _t('designer.offline.state.unknown', 'Unknown'));
+      _paintVerdict(card, fc, 'unknown');
+    }
+    if (typeof tdRefreshCacheReadiness === 'function') {
+      try { tdRefreshCacheReadiness(canvasEl, null); } catch (_) { /* best-effort */ }
+    }
+  }
+};
+
+// Last measured coverage, so a re-render (a state change, a weather event) can
+// paint the verdict immediately instead of flashing "checking".
+var _lastMapState = null;
+
+function _paintVerdict(card, forecastRead, mapState) {
+  var v = verdict({ forecast: { state: forecastRead.state }, map: { state: mapState } });
+  var chip = card.querySelector('[data-bind="td-off-verdict"]');
+  if (chip) {
+    chip.setAttribute('data-level', v.level);
+    chip.textContent = v.level === 'ready'
+      ? _t('designer.offline.verdict.ready', 'Ready offline')
+      : v.level === 'partial'
+        ? _t('designer.offline.verdict.partial', 'Partly ready')
+        : _t('designer.offline.verdict.none', 'Needs connection');
+  }
+  var lead = card.querySelector('[data-bind="td-off-lead"]');
+  if (lead) {
+    lead.textContent = v.level === 'ready'
+      ? _t('designer.offline.lead.ready', 'Everything this trip needs is on this device — you can leave the signal behind.')
+      : (v.level === 'partial'
+          ? _t('designer.offline.lead.partial', 'Saved on this device except: {missing}.', { missing: _missingLabel(v.missing) })
+          : _t('designer.offline.lead.none', 'Little of this trip is available offline yet: {missing}.', { missing: _missingLabel(v.missing) }));
+  }
+  var checked = card.querySelector('[data-bind="td-off-checked"]');
+  if (checked) checked.textContent = _t('designer.offline.checked', 'Checked {when}', { when: _clock(Date.now()) });
+}
+
+/**
+ * Wire the card: the Re-check action plus the events that change its answer
+ * (a new forecast, a reconnect, a reconnect from the OS). Idempotent — mount
+ * runs per canvas, and a re-mount replaces the listeners it owns.
+ */
+globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
+  if (!canvasEl) return;
+  // A fresh mount measures for real; never inherit the previous canvas's read.
+  _lastMapState = null;
+  var btn = canvasEl.querySelector('#td-off-recheck');
+  if (btn && btn.getAttribute('data-wired') === null) {
+    btn.setAttribute('data-wired', '');
+    btn.addEventListener('click', function () {
+      _lastMapState = null;
+      if (typeof tdRefreshCacheReadiness === 'function') {
+        try { tdCacheReadinessReset(); } catch (_) { /* latch is best-effort */ }
+      }
+      tdRenderOfflineReadiness(canvasEl, typeof tdGetState === 'function' ? tdGetState() : null);
+    });
+  }
+  if (canvasEl._tdOfflineUnwire) return;
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  var onEvent = function () {
+    try { tdRenderOfflineReadiness(canvasEl, typeof tdGetState === 'function' ? tdGetState() : null); } catch (_) {}
+  };
+  window.addEventListener('weather:updated', onEvent);
+  window.addEventListener('td:weather-updated', onEvent);
+  window.addEventListener('online', onEvent);
+  window.addEventListener('offline', onEvent);
+  canvasEl._tdOfflineUnwire = function () {
+    try { window.removeEventListener('weather:updated', onEvent); } catch (_) {}
+    try { window.removeEventListener('td:weather-updated', onEvent); } catch (_) {}
+    try { window.removeEventListener('online', onEvent); } catch (_) {}
+    try { window.removeEventListener('offline', onEvent); } catch (_) {}
+  };
+};

@@ -257,8 +257,8 @@ async function runTests() {
       'real gear items rendered in the pack tab');
     t.assert(html.indexOf('data-weight="450"') !== -1,
       'gear rows carry real weights for the math wiring');
-    t.assert(html.indexOf('📍 24.0 km') !== -1,
-      'route badge uses the real draft distance');
+    t.assert(html.indexOf('📍 24.0 km') === -1,
+      'the route distance is NOT restated in the status chips (the Briefing card owns it)');
   });
 
   await tester.group('briefing day pills use a class the stylesheet actually defines', (t) => {
@@ -422,34 +422,96 @@ async function runTests() {
   // Units module, so an imperial user reads miles — and the previous
   // hardcoded `.toFixed(1) + ' km'` threw on a non-numeric distance.
   await tester.group('RT-3: distance + elevation labels honour the unit preference', (t) => {
+    // The status chip no longer carries a route distance (user request), so
+    // the imperial contract is pinned on the figures the panel still renders:
+    // the ACTIVE timeline's leg distances (built from the route distance) +
+    // the itinerary's elevations. (A saved route's waypoints only carry a
+    // `distance` when the record has one — no save path writes it today — so
+    // the leg maths is the surface that always has a number.)
     const sb = buildSandbox({
       units: 'imperial',
-      storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', destination: 'Loop', activity: 'hike', startDate: '2026-08-16', distance: 24 }) },
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', destination: 'Loop', activity: 'hike', startDate: '2026-08-16', distance: 24, routeId: 'r1' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        mission_deployed_at: String(Date.now() - (2 * 3600 * 1000)),
+      },
     });
+    sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+    sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{
+          id: 'r1', name: 'Sierra Loop', distance: 24,
+          waypoints: [
+            { name: 'Trailhead', elevation: 2000 },
+            { name: 'Mid Ridge', elevation: 2400 },
+            { name: 'Road End', elevation: 1900 },
+          ],
+        }];
+      },
+    };
+    sb.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return [{ wpId: 'wp-0' }]; },
+      recordCheckin: function (l, r) { return (l || []).concat([r]); },
+      saveCheckins: function () {},
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountActiveTripFull(slot, {});
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
     const html = slot._innerHTML;
-    t.assert(html.indexOf('📍 14.9 mi') !== -1,
-      'RT-3: route badge renders miles under the imperial preference (24 km → 14.9 mi)');
-    t.assert(html.indexOf('📍 24.0 km') === -1,
+    t.assert(html.indexOf('7.5 mi') !== -1,
+      'RT-3: timeline leg distances render miles under the imperial preference (12 km → 7.5 mi)');
+    t.assert(html.indexOf('12.0 km') === -1 && html.indexOf('24.0 km') === -1,
       'RT-3: no kilometres leak into the imperial render');
+    t.assert(html.indexOf('📍 3 stops') !== -1,
+      'RT-3: the stop chip is a count, so it is unit-free');
     t.assert(!/\d+ m elev|\d+ m to go|\d+ m total/.test(html),
       'RT-3: no bare metre labels remain (all elevation/distances go through Units)');
   });
 
-  // RT-4 kill-shot: a STRING distance used to crash `routeDist.toFixed(1)`.
-  await tester.group('RT-4: a string draft distance renders instead of throwing', (t) => {
-    const sb = buildSandbox({ storage: { td_shell_designer_draft: JSON.stringify({
-      origin: 'Base', destination: 'Ridge', distance: '24.0', durationDays: 2, activity: 'hike'
-    }) } });
+  // RT-4 kill-shot: a STRING distance used to crash `routeDist.toFixed(1)`,
+  // and a strict `typeof === 'number'` check then dropped it entirely. The
+  // draft distance is still coerced once — it now feeds the per-leg maths and
+  // the distance-covered progress line (the route's TOTAL renders on the
+  // Briefing Route Map card, not here).
+  await tester.group('RT-4: a string draft distance is coerced, never thrown on', (t) => {
+    const sb = buildSandbox({ storage: {
+      td_shell_designer_draft: JSON.stringify({
+        origin: 'Base', destination: 'Ridge', distance: '24.0', durationDays: 2, activity: 'hike', routeId: 'r1',
+      }),
+      td_active_trip_confirm_state: JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      mission_deployed_at: String(Date.now() - (3600 * 1000)),
+    } });
+    sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+    sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+    // Applied route with NO numeric distance: the draft's string is the only
+    // distance the panel has (the old `else if` never ran in this case, so
+    // every leg went empty even though the designer knew the number).
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', name: 'Ridge Loop', waypoints: [
+          { name: 'Base' }, { name: 'Bluff' }, { name: 'Ridge' },
+        ] }];
+      },
+    };
+    sb.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return [{ wpId: 'wp-0' }, { wpId: 'wp-1' }]; },
+      recordCheckin: function (l, r) { return (l || []).concat([r]); },
+      saveCheckins: function () {},
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     let threw = null;
-    try { sb.sandbox.window.mountActiveTripFull(slot, {}); } catch (e) { threw = e; }
+    try { sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' }); } catch (e) { threw = e; }
     t.assert(threw === null, 'RT-4: a string distance does not throw');
-    t.assert(slot._innerHTML.indexOf('24.0 km') !== -1,
-      'RT-4: the string distance still renders as 24.0 km');
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('NaN') === -1, 'RT-4: no NaN leaks into the render');
+    t.assert(/12\.0 km done/.test(html),
+      'RT-4: the coerced string drives the distance covered (2 of 3 waypoints over 24 km)'
+      + ' (done: ' + (html.match(/[\d.]+ km done/) || ['none']).join(',') + ')');
+    t.assert(html.indexOf('24.0 km') === -1, 'RT-4: the route total is still not restated');
   });
 
   await tester.group('full widget shows honest empty states when data is absent', (t) => {
@@ -557,11 +619,13 @@ async function runTests() {
       'full: Trip Status card renders');
     t.assert(fullHtml.indexOf('⏳ 2d') !== -1,
       'full: countdown to start renders (found ' + (fullHtml.match(/⏳[^<]*/) || ['none'])[0] + ')');
-    t.assert(fullHtml.indexOf('Until departure') !== -1 && fullHtml.indexOf('🏁 Sierra Loop') !== -1,
-      'full: countdown sub reads Until departure + destination');
+    t.assert(fullHtml.indexOf('Until departure') !== -1 && fullHtml.indexOf('🏁 Sierra Loop') === -1,
+      'full: countdown sub reads Until departure only (the route’s ends belong to the Briefing Route Map card)');
     t.assert(fullHtml.indexOf('🥾 Hike') !== -1 && fullHtml.indexOf('⏱ 2d') !== -1
-      && fullHtml.indexOf('📍 24.0 km') !== -1 && fullHtml.indexOf('🎒 50% packed') !== -1,
-      'full: itinerary chips carry activity / duration / distance / packed %');
+      && fullHtml.indexOf('🎒 50% packed') !== -1,
+      'full: itinerary chips carry activity / duration / packed %');
+    t.assert(fullHtml.indexOf('📍 24.0 km') === -1,
+      'full: no route distance chip (the Briefing Route Map card owns the distance)');
 
     // Compact (Focus-card) — one glanceable strip under the head.
     const compactSlot = buildMockSlot();
@@ -569,8 +633,81 @@ async function runTests() {
     const compactHtml = compactSlot._innerHTML;
     t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && compactHtml.indexOf('⏳ 2d') !== -1,
       'compact: status strip shows the countdown');
-    t.assert(compactHtml.indexOf('🏁 Sierra Loop') !== -1,
-      'compact: status strip shows the destination');
+    t.assert(compactHtml.indexOf('🏁 Sierra Loop') === -1 && compactHtml.indexOf('🏁 Yosemite') === -1,
+      'compact: the strip names trip state, never the route ends');
+  });
+
+  // User request: the Briefing Route Map card is the only place a route's
+  // ENDPOINTS appear. The Active Trip status card used to name them three
+  // times — the pre-deploy sub ('Until departure · 🏁 dest'), a '🏁 <end>' chip
+  // when no other chip rendered, and the completed-trip sub. What is left is
+  // trip STATE in every phase; the ends are one tab away on the card.
+  await tester.group('trip status: no route endpoint in any phase (user request)', (t) => {
+    const DRAFT = JSON.stringify({
+      name: 'Sierra Loop', origin: 'Yosemite', destination: 'Sierra Loop',
+      activity: 'hike', durationDays: 2, distance: 24,
+      startDate: new Date(Date.now() + 2 * 86400000).toISOString(),
+    });
+    const htmlFor = function (state, extra) {
+      const storage = Object.assign({
+        'td_shell_designer_draft': DRAFT,
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: state }),
+        ...(state === 'active' ? { mission_deployed_at: String(Date.now() - 3600 * 1000) } : {}),
+      }, extra || {});
+      const sb = buildSandbox({ storage: storage });
+      sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+      sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: state });
+      return { full: slot._innerHTML, sb: sb, slot: slot };
+    };
+
+    // Pre-deploy: a state sub, no endpoint.
+    const pre = htmlFor('pre-deploy');
+    t.assert(pre.full.indexOf('Until departure') !== -1,
+      'pre-deploy: the sub still states the phase');
+    t.assert(pre.full.indexOf('🏁 Sierra Loop') === -1 && pre.full.indexOf('🏁 Yosemite') === -1,
+      'pre-deploy: neither the destination nor the origin is restated');
+
+    // Pre-deploy with NO chips at all (no activity/duration/stops/gear): the
+    // old fallback chip printed the endpoint — now there is no chip at all and
+    // the sub node still says the phase.
+    const bareSb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Yosemite', destination: 'Sierra Loop' }),
+    } });
+    bareSb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+    vm.runInContext(stripEsm(mjsSrc), bareSb.sandbox);
+    const bareSlot = buildMockSlot();
+    bareSb.sandbox.window.mountActiveTripFull(bareSlot, {});
+    t.assert(bareSlot._innerHTML.indexOf('atf-status-chip') === -1,
+      'bare pre-deploy: no endpoint fallback chip');
+    t.assert(bareSlot._innerHTML.indexOf('🏁') === -1,
+      'bare pre-deploy: no 🏁 pin anywhere in the status card');
+
+    // Active: the sub names the NEXT waypoint (trip state), never the end.
+    // Active: the sub states the phase (the 'Next: <waypoint>' half is pinned
+    // by the group above, which has an applied route).
+    const active = htmlFor('active');
+    t.assert(active.full.indexOf('On trail') !== -1,
+      'active: the sub still states the phase');
+    t.assert(active.full.indexOf('🏁 Sierra Loop') === -1,
+      'active: the destination is not restated');
+
+    // Complete: "Trip complete" says it; the sub line is dropped entirely.
+    const done = htmlFor('complete');
+    t.assert(done.full.indexOf('Trip complete') !== -1,
+      'complete: the phase is stated');
+    t.assert(done.full.indexOf('🏁 Sierra Loop') === -1 && done.full.indexOf('id="atf-status-sub"') === -1,
+      'complete: no destination sub — the empty node is omitted');
+
+    // Source contract: the label plumbing is gone, not merely unused, so a
+    // later edit cannot reintroduce a second endpoint surface by accident.
+    t.assert(!/destLabel|originLabel/.test(mjsSrc),
+      'the widget has no destination/origin label plumbing left');
+    t.assert(/function _atfConditionsCardHtml\(draft, wData, state, briefDayIdx\)/.test(mjsSrc)
+      && /function _wireAtfCondViewToggle\(slotEl, draft, state\)/.test(mjsSrc),
+      'the conditions card no longer threads an endpoint label');
   });
 
   await tester.group('trip status: active shows elapsed time, next waypoint, route + hydration summaries', (t) => {
@@ -618,8 +755,8 @@ async function runTests() {
       'active: elapsed time hero renders in HH:MM:SS (found ' + (fullHtml.match(/⏱[^<]*/) || ['none'])[0] + ')');
     t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') !== -1,
       'active: sub reads On trail + the next waypoint name');
-    t.assert(fullHtml.indexOf('📍 24.0 km · 3 stops') !== -1,
-      'active: route chip carries distance + waypoint count');
+    t.assert(fullHtml.indexOf('📍 3 stops') !== -1 && fullHtml.indexOf('📍 24.0 km') === -1,
+      'active: the chip counts waypoints and never repeats the route distance');
     t.assert(fullHtml.indexOf('💧 3.4L') !== -1 && fullHtml.indexOf('🍎 1,850 kcal') !== -1
       && fullHtml.indexOf('🧂 4 tabs') !== -1,
       'active: hydration chips carry water / kcal / electrolyte tabs');
@@ -632,6 +769,68 @@ async function runTests() {
       'active compact: status strip shows the elapsed time in HH:MM:SS');
     t.assert(compactHtml.indexOf('Next: Waterfall') !== -1,
       'active compact: status strip shows the next waypoint');
+  });
+
+  // User request (de-duplication): the route's TOTAL distance renders on the
+  // Briefing Route Map card only — the AT panel reports trip STATE. The Route
+  // Progress card therefore prints the distance COVERED, and that figure is
+  // the cumulative distance to the last waypoint the user checked in at (the
+  // old line printed the route's total plus `routeDist - legDistances[current]`
+  // as "done", which is the distance still AHEAD to the waypoint being
+  // walked to).
+  await tester.group('route progress: distance covered, never the route total', (t) => {
+    function progressHtml(checkedIds) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike', durationDays: 1, distance: 24, routeId: 'r1' }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+          'mission_deployed_at': String(Date.now() - (3 * 3600) * 1000),
+        },
+      });
+      sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+      sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+      sb.sandbox.window.SavedRoutesPanel = {
+        getRoutes: function () {
+          return [{ id: 'r1', name: 'Sierra Loop', distance: 24, waypoints: [
+            { name: 'Trailhead', distance: 0, elevation: 2000 },
+            { name: 'Waterfall', distance: 12, elevation: 2400 },
+            { name: 'Camp', distance: 24, elevation: 2100 },
+          ] }];
+        },
+      };
+      sb.sandbox.window.WaypointCheckins = {
+        waypointId: function (wp, i) { return (wp && wp.id) ? String(wp.id) : 'wp-' + i; },
+        loadCheckins: function () {
+          return checkedIds.map(function (id) { return { wpId: id, routeKey: 'r1' }; });
+        },
+        recordCheckin: function (list, rec) { return (list || []).concat([rec]); },
+        saveCheckins: function () {},
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return slot._innerHTML;
+    }
+
+    // Nothing checked in yet: no covered figure at all ("0.0 km done" is
+    // noise), and no route total anywhere in the panel.
+    const none = progressHtml([]);
+    t.assert(!/\d[\d.,]* km done/.test(none), 'no covered figure before the first check-in');
+    t.assert(none.indexOf('24.0 km') === -1, 'the route total is not restated');
+    t.assert(none.indexOf(' total') === -1, 'no "total" distance label anywhere in the panel');
+
+    // Two of three waypoints checked in → the cumulative distance to the last
+    // checked waypoint (24 km over 2 equal legs → 12 km covered).
+    const partial = progressHtml(['wp-0', 'wp-1']);
+    t.assert(/12\.0 km done/.test(partial),
+      'the covered figure is the cumulative distance to the last checked waypoint');
+    t.assert(partial.indexOf('24.0 km done') === -1 && partial.indexOf(' total') === -1,
+      'progress never prints the route total');
+    t.assert(partial.indexOf('2/3 waypoints') !== -1, 'the check-in counter is unchanged');
+
+    // Every waypoint checked in → the whole route, stated as covered.
+    const done = progressHtml(['wp-0', 'wp-1', 'wp-2']);
+    t.assert(/24\.0 km done/.test(done), 'a finished route reports the full distance covered');
   });
 
   await tester.group('compact launch CTA routes through globalDeployMission (pre-deploy)', (t) => {
@@ -959,25 +1158,52 @@ async function runTests() {
       'the record carries the route-scoped bucket (got ' + (saved[0] && saved[0].routeKey) + ')');
   });
 
-  await tester.group('Route Map & Leg 1 Itinerary card hidden when the Map plugin is disabled (item 23)', (t) => {
-    // Item 23: the static SVG Route Map preview card is map-plugin-owned
-    // surface — with plugin_map off, the card AND the Route & Waypoints tab
-    // disappear (same gate as the ActiveTripView Trip Map card).
-    const sbOn = buildSandbox({ storage: {} });
-    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
-    const slotOn = buildMockSlot();
-    sbOn.sandbox.window.mountActiveTripFull(slotOn, {});
-    t.assert(slotOn._innerHTML.indexOf('Route Map &amp; Leg 1 Itinerary') !== -1,
-      'map plugin ON: Route Map & Leg 1 Itinerary card rendered');
-    t.assert(slotOn._innerHTML.indexOf('data-atf-tab="route"') !== -1,
-      'map plugin ON: Route & Waypoints tab rendered');
+  await tester.group('one route surface: the AT panel draws no route map of its own (user request)', (t) => {
+    // User request: "keep the Briefing Route Map card as the single place
+    // route geometry and distance render". This panel used to draw a SECOND
+    // route preview — its own SVG polyline, its own empty state and a
+    // `📍 <distance> · n waypoints` badge — beside the briefing card, and the
+    // two could disagree (the card reads RouteUiHelpers' canonical summary,
+    // the badge read the applied route / the draft). Nothing of it may come
+    // back: only the panel's OWN itinerary tab stays.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', routeId: 'r1' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{
+          id: 'r1', name: 'Sierra Loop', distance: 12,
+          waypoints: [
+            { name: 'Trailhead', distance: 0, lat: 37.7, lon: -119.5, elevation: 2000 },
+            { name: 'Road End', distance: 12, lat: 37.76, lon: -119.45, elevation: 1900 },
+          ],
+        }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Route Map &amp; Leg 1 Itinerary') === -1,
+      'the AT panel renders no second Route Map card');
+    t.assert(html.indexOf('atf-map-wrap') === -1 && html.indexOf('atf-map-badge') === -1
+      && html.indexOf('atf-route-line') === -1 && html.indexOf('atf-map-empty') === -1,
+      'no map wrapper / distance badge / polyline / map empty state in the markup');
+    t.assert(html.indexOf('data-atf-tab="route"') !== -1,
+      'the panel keeps its own Route & Waypoints itinerary tab');
+    t.assert(html.indexOf('2 waypoints') !== -1,
+      'the itinerary head states the stop COUNT (never a distance)');
+    t.assert(html.indexOf('📍 12.0 km') === -1 && html.indexOf(' total') === -1,
+      'no route total distance is restated anywhere in the panel');
 
+    // The map plugin still owns the panel's map-facing surface: no map
+    // plugin, no itinerary tab.
     const sbOff = buildSandbox({ storage: { plugin_map: 'false' } });
     vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
     const slotOff = buildMockSlot();
     sbOff.sandbox.window.mountActiveTripFull(slotOff, {});
-    t.assert(slotOff._innerHTML.indexOf('Route Map &amp; Leg 1 Itinerary') === -1,
-      'map plugin OFF: Route Map & Leg 1 Itinerary card hidden');
     t.assert(slotOff._innerHTML.indexOf('data-atf-tab="route"') === -1,
       'map plugin OFF: Route & Waypoints tab hidden');
   });
@@ -1615,7 +1841,7 @@ async function runTests() {
       'compact START TRIP respects the hazard gate (review, not deploy)');
   });
 
-  await tester.group('route preview: real geometry polyline replaces the canned bezier; roles not position-types', (t) => {
+  await tester.group('route roles: waypoint rows mark start/mid/end, never position types', (t) => {
     const sb = buildSandbox({
       storage: {
         'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', routeId: 'r1' }),
@@ -1638,17 +1864,17 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(slot, {});
     const html = slot._innerHTML;
-    t.assert(html.indexOf('atf-route-line') !== -1 && html.indexOf('<path class="atf-route-line"') !== -1,
-      'map previews draw the real normalized waypoint polyline');
-    t.assert(html.indexOf('atf-map-empty') === -1,
-      'no empty-state hint when coordinates exist');
+    t.assert(html.indexOf('atf-route-line') === -1 && html.indexOf('<path class="atf-route-line"') === -1,
+      'the panel never draws route geometry — the Briefing card is the one route preview');
     t.assert(html.indexOf('💧') === -1,
       'no position-cycled water icons — only role markers (start/mid/end)');
     t.assert(html.indexOf('🅰️') !== -1 && html.indexOf('🏁') !== -1,
       'waypoint rows mark the real start + end roles');
+    t.assert(/📍 \d+ stops/.test(html) && !/📍 [\d.]+ (km|mi)\b/.test(html),
+      'the stop chip counts stops and never repeats the route distance');
   });
 
-  await tester.group('route preview: no coordinates → honest empty state, never a canned curve', (t) => {
+  await tester.group('route itinerary: real per-waypoint rows, and no route total restated', (t) => {
     const sb = buildSandbox({
       storage: {
         'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', routeId: 'r1' }),
@@ -1670,12 +1896,15 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountActiveTripFull(slot, {});
     const html = slot._innerHTML;
-    t.assert(html.indexOf('atf-route-line') === -1,
-      'no fake polyline drawn without real coordinates');
-    t.assert(html.indexOf('Route has no drawn coordinates yet') !== -1,
-      'map area explains why there is no preview instead of drawing a fake one');
+    t.assert(html.indexOf('atf-route-line') === -1 && html.indexOf('atf-map-empty') === -1
+      && html.indexOf('Route has no drawn coordinates yet') === -1,
+      'neither a fake curve nor a map empty state — this panel has no map area at all');
     t.assert(html.indexOf('Mid Ridge') !== -1 && html.indexOf('Road End') !== -1,
-      'the waypoint list below still shows the real itinerary');
+      'the itinerary still lists the real waypoints');
+    t.assert(html.indexOf('6.0 km') !== -1,
+      'a leg distance (the row\u2019s own figure) still renders');
+    t.assert(html.indexOf(' total') === -1 && html.indexOf('📍 12.0 km') === -1,
+      'no route total distance is restated anywhere in the panel');
   });
 
   // User request: the Active Trip inspector is the Trip Dialer's companion
@@ -1935,11 +2164,23 @@ async function runTests() {
   });
 
   // Static contract: the mockup-era canned bezier map is gone from source.
-  await tester.group('static: no canned route-map bezier remains in source', (t) => {
-    t.assert(mjsSrc.indexOf('M 30,105') === -1 && mjsSrc.indexOf('atfMapGrad') === -1,
+  await tester.group('static: the AT panel carries no route-map code at all', (t) => {
+    // Comments may (and do) explain the removal, so the assertions read the
+    // CODE only — otherwise a doc comment naming the retired helper would
+    // keep this gate green while the code came back.
+    const code = mjsSrc
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      // `[^\r\n]*` (not `.*$`) so a CRLF checkout still strips the comment.
+      .split('\n').map(function (l) { return l.replace(/\/\/[^\r\n]*/, ''); }).join('\n');
+    t.assert(code.indexOf('M 30,105') === -1 && code.indexOf('atfMapGrad') === -1,
       'hardcoded map path/gradient removed from the widget source');
-    t.assert(mjsSrc.indexOf('_atfRouteMapSvg') !== -1 && mjsSrc.indexOf('_atfConditionsCardHtml') !== -1,
-      'real-geometry + conditions helpers present');
+    t.assert(code.indexOf('_atfRouteMapSvg') === -1 && code.indexOf('projectRouteSvg') === -1,
+      'the widget\u2019s own geometry helper is gone (the Briefing card draws the one route map)');
+    t.assert(code.indexOf('atf-map-wrap') === -1 && code.indexOf('atf-map-badge') === -1
+      && code.indexOf('atf-route-line') === -1 && code.indexOf('atf-map-empty') === -1,
+      'no map wrapper / badge / line / empty-state rules or markup remain');
+    t.assert(mjsSrc.indexOf('_atfConditionsCardHtml') !== -1,
+      'the conditions card helper is untouched');
   });
 
   return tester.report();

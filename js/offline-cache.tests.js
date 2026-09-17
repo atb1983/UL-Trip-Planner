@@ -214,6 +214,7 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
   assert.strictEqual(typeof OC.isTileUrl, 'function');
   assert.strictEqual(typeof OC.isApiUrl, 'function');
   assert.strictEqual(typeof OC.isImageContentType, 'function');
+  assert.strictEqual(typeof OC.isHtmlContentType, 'function');
   assert.strictEqual(typeof OC.isShellModuleUrl, 'function');
   assert.ok(Array.isArray(OC.SHELL_MODULE_PATHS) && OC.SHELL_MODULE_PATHS.length > 0,
     'the bridge exposes the cacheable shell-module list (the worker reads it to precache)');
@@ -247,6 +248,23 @@ t('isImageContentType accepts image/* only', () => {
   assert.strictEqual(OC.isImageContentType(''), false);
   assert.strictEqual(OC.isImageContentType(null), false);
   assert.strictEqual(OC.isImageContentType(undefined), false);
+});
+
+// ── isHtmlContentType: shell-document verification ────────────────────
+// The third member of the verify-before-caching family (modules: JavaScript,
+// tiles: image/*, the shell DOCUMENT: text/html). '/' is session-gated, so a
+// JSON or plain body stored under it would become the offline boot page — the
+// first offline run is served from this entry alone (see src/sw.tests.js).
+t('isHtmlContentType accepts text/html only', () => {
+  assert.strictEqual(OC.isHtmlContentType('text/html'), true);
+  assert.strictEqual(OC.isHtmlContentType('text/html; charset=utf-8'), true);
+  assert.strictEqual(OC.isHtmlContentType('TEXT/HTML; charset=UTF-8'), true); // case-insensitive
+  assert.strictEqual(OC.isHtmlContentType('application/json'), false);
+  assert.strictEqual(OC.isHtmlContentType('text/plain'), false);
+  assert.strictEqual(OC.isHtmlContentType('text/htmlx'), false); // a prefix is not a match
+  assert.strictEqual(OC.isHtmlContentType(''), false);
+  assert.strictEqual(OC.isHtmlContentType(null), false);
+  assert.strictEqual(OC.isHtmlContentType(undefined), false);
 });
 
 // ── SW tile cacheFirst policy guard (ORB poison fix) ──────────────────

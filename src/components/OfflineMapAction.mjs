@@ -780,5 +780,8 @@
     });
   }
 
-  window.OfflineMapAction = { create: create, attach: attach, hydrateBadges: hydrateBadges };
+  // AVG_TILE_BYTES is published because it is the app's ONE pricing constant:
+  // the readiness card prices a trip area with the same number this module
+  // paints on the download CTA (js/offline-readiness.mjs → avgTileBytes()).
+  window.OfflineMapAction = { create: create, attach: attach, hydrateBadges: hydrateBadges, AVG_TILE_BYTES: AVG_TILE_BYTES };
 })();

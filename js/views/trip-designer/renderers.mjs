@@ -2,6 +2,7 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+import { fetchStamp } from '../../offline-readiness.mjs';
 globalThis.tdCrewAvatarStackHtml = function tdCrewAvatarStackHtml(state) {
   if (!state || !state.crew) return '';
   var selected = [];
@@ -548,8 +549,12 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
   var stateKey = tdEnvFreshState(state, wx);
   var loc = tdEnvSelectedLocLabel(state) || state.origin || '';
   var when = '';
-  if (wx && wx._fetchedAt) {
-    var age = Date.now() - wx._fetchedAt;
+  // Age comes from fetchStamp: the device copy's own store time wins over the
+  // fetch clock, so a store-served payload reads its real age (a 5h-old
+  // "Updated just now" was the reason this card could not be trusted).
+  var stampMs = fetchStamp(wx);
+  if (stampMs) {
+    var age = Date.now() - stampMs;
     if (age < 600000) when = tdI18nText('designer.env.fresh.updatedJustNow', 'Updated just now');
     else if (age < 3600000) {
       var mins = Math.floor(age / 60000);

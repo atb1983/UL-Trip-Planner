@@ -1,6 +1,7 @@
 /* environment.mjs — TripDesigner helpers (split from misc.mjs).
  * Functions attach to globalThis; shared state lives in ./state.mjs.
  */
+import { fetchStamp } from '../../offline-readiness.mjs';
 
 globalThis.tdEnvSelectedLocKey = function tdEnvSelectedLocKey(state) {
   return (state && state.envForecastLoc) || 'origin';
@@ -146,15 +147,19 @@ globalThis.tdEnvFreshState = function tdEnvFreshState(state, wx) {
   if (!state || !state.origin || !state.startDate) return 'none';
   var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
   if (hasReal && tdEnvHasForecastFor(state, wx)) {
-    return (typeof wx._fetchedAt === 'number' && (Date.now() - wx._fetchedAt) > 5 * 60 * 60 * 1000) ? 'stale' : 'cached';
+    // fetchStamp prefers the device copy's own store time (_storeTs) over the
+    // fetch clock — a cache-served payload must be able to read as stale.
+    var stamp = fetchStamp(wx);
+    return (typeof stamp === 'number' && (Date.now() - stamp) > 5 * 60 * 60 * 1000) ? 'stale' : 'cached';
   }
   // Demo / seasonal payload: it represents the current preview, so fresh
   // (< 5h) reads as cached, older as stale — never "no forecast". Scoped
   // to demo-marked payloads only: a real payload that merely lacks a
   // forecast for the selected location must stay 'none' (no forecast).
   if (wx && (wx.isDemo || wx.demo)) {
-    if (typeof wx._fetchedAt === 'number') {
-      return (Date.now() - wx._fetchedAt) > 5 * 60 * 60 * 1000 ? 'stale' : 'cached';
+    var demoStamp = fetchStamp(wx);
+    if (typeof demoStamp === 'number') {
+      return (Date.now() - demoStamp) > 5 * 60 * 60 * 1000 ? 'stale' : 'cached';
     }
     return 'none';
   }

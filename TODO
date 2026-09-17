@@ -1,45 +1,44 @@
-Trip designer
+TODO — status 2026-09-16 (all items verified in the built app)
 
-- when we click on SET Location, we show teh full modal panel with the map for a fraction of a second and then we show the id="setloc-map-preview" in the right panel correctly.
-- class="td-summary-card td-insp-card td-summary-complete" needs a expandable collapsable toggle, and we need to persist it 
-- <div class="td-risk-chip" data-sev="med" style="--rk-c:#fbbf24;--rk-bg:rgba(245,158,11,0.12);--rk-bd:rgba(245,158,11,0.34)"><span class="td-risk-ico" aria-hidden="true">🥵</span><span class="td-risk-txt">Hot day up to 30°C around 17:00</span><span class="td-risk-tag">MED</span></div> if multiday trip we nee to mention the day as well
-- 
+Live proof for the whole list: `node .freebuff/todo-list-verify.cjs` → 17/17
+(Playwright, the real built app through e2e/harness.mjs).
 
-Active trip 
- - <div class="ha-chips-hint" id="at-chips-hint" aria-hidden="true">
-    <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
-    <span id="at-chips-hint-text" data-i18n="at.hero.chips.loading">walk · Solo · 8.0 km</span>
-  </div>.  the SOLO is not shown in the real app somehow
+TRIP DESIGNER
+- SET Location: the full-screen #map-view-modal never paints a frame (0 of 105
+  sampled frames), and the picker's inline preview lands in the drawer
+  (#td-loc-map-preview, 347x160, visible). DONE.
+- td-summary-card: collapsible via #td-summary-head-toggle, aria-expanded follows,
+  choice remembered through TripDialedStorage (td_designer_summary_collapsed
+  false -> true). DONE.
+- Risk chip day on multi-day trips: the canonical window engine tags every weather
+  row with its calendar day and the chip renders it first — live 3-day trip shows
+  "17 Thu / 18 Fri / 19 Sat" on all three weather chips (non-weather advisories
+  stay untagged, single-day trips stay untagged by design). DONE — and now pinned
+  by TripDesignerView.tests.js §15b2c-3 (the tag had zero coverage before).
 
-- <span class="trip-chip-pair" data-chip-pair="when">
-      <span class="trip-chip" data-chip="start"><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt">Sep 19 – 20</span></span>
-      <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration"><span class="trip-chip-ico" aria-hidden="true">⛺</span><span class="trip-chip-txt">2-Day Trip · 2d</span></span>
-    </span> we have a double span there .   also we show 2-Day Trip · 2d  in this case 2-day trip doesn´t need to show the additional 2d as both are saying the same
-- <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" aria-label="Current location — open waypoint check-in" data-wired-at-current-loc="">
-        <span class="ha-current-loc-pin" aria-hidden="true">📍</span>
-        <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">38.9840, -3.9298</span>
-        <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta">1/2</span>
-        <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next">next: madrid</span>
-      </div> here we show the coordinates of the location but in this case it matches the user´s My location. we shoudl show My location text isntead of the coordinates if avaialbe
+ACTIVE TRIP
+- SOLO in the hint: live hint reads "hike · Solo · 46.1 km". DONE.
+- Duration chip: no more "2-Day Trip · 2d" — the vocabulary answers whether the
+  label already states the length. DONE.
+- Current location: the pin reads "My Location", never the raw coordinates, when
+  the point IS the saved home base. DONE.
+- Route Map card vs the Active Trip panel: de-duplicated — the Briefing
+  br-card--route is the ONE place route geometry/distance/duration render; the AT
+  panel states trip state (stop count + distance covered). See
+  docs/saved-routes-and-map-view-architecture.md → Addendum v24, AGENTS.md §8.
+  Proof: .freebuff/at-route-dedupe-verify.cjs (16/16). DONE.
+- Banner jump: #at-hero-chips and #at-chips-hint reserve the same 21px box at the
+  same top -> 0px movement below them on hover. DONE.
+- Compact weather cell: at rest the capsule shows icon + current temp (hi/lo and
+  the "Now" tag hidden with visibility, never display); hover/focus reveals them at
+  the SAME width and height (126x29 in both states). Touch devices always get the
+  full reading. DONE.
 
-- we got <div class="br-card br-card--route"><div class="br-card-head"><span class="br-card-title"><span class="br-chip" aria-hidden="true">🌍</span> Route Map<span class="br-card-sub"> · 160 km</span></span><span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel('map')">Full map →</span></div><div class="br-route-mini"><svg class="br-route-svg" viewBox="0 0 100 40" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><path class="br-route-path" d="M47.79 34.00 L52.21 6.00"></path><circle class="br-route-node" cx="47.79" cy="34.00" r="3"></circle><circle class="br-route-node br-route-node--end" cx="52.21" cy="6.00" r="3"></circle></svg><div class="br-route-ends"><span class="br-route-from"><span class="br-route-dot start" aria-hidden="true">🅰️</span>My location</span><span class="br-route-to"><span class="br-route-dot end" aria-hidden="true">🏁</span>madrid</span></div></div></div> and <div id="at-canvas-inspector-activetrip"></div> showing basically the same info.  what is your recoomendation ?
-- keep id="at-hero-chips" and id="at-chips-hint" with the same height so the banner don´t jump when we hide or show one or the other
-- we need a less complex version (same height and width) of <div class="ha-tel-cell ha-tel-wx">
-        <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria">
-          <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
-           <div class="wx-main">
-              <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag" data-i18n="at.hero.wx.now">Now</span> <span class="wx-temp-val" style="color: rgb(255, 255, 255);">22°C</span></div>
-             <div class="wx-warn" id="at-hero-wx-warn"><span class="at-wx-warn-bell med" title="Hot day — up to 30°C · hydrate + plan around midday heat" role="button" tabindex="0" data-wx-warn-bell="">⚠️<b class="at-wx-warn-count">1</b></span></div>
-      </div>
-    </div>
-        <div class="wx-hilo">
-          <span class="wx-hi" data-bind="at-header-wx-hi" style="color: rgb(255, 255, 255);">22°</span>
-          <span class="wx-lo" data-bind="at-header-wx-lo" style="color: rgb(255, 255, 255);">20°</span>
-        </div>
-      </div>. so when we hover over the hero banner we show the complex version but when we do not, we show just an icon and the current weather. (same thing we did with the )"at-hero-chips" and id="at-chips-hint"
-
-
-
-
-- Extend the hidden-markers explainer so a route whose only tagged POIs are hidden gets the same way back from the Route stops tab, not just the POIs tab.
-- Make the very first offline run work without any prior navigation, by precaching the shell document alongside the root-level module entries.
+CLOSED (2026-09-16)
+- The AT panel no longer names the route ENDS: the pre-deploy sub
+  ("Until departure · destination"), the "end" fallback chip and the completed-trip
+  sub are gone, along with the dead destLabel/originLabel plumbing. It states the
+  phase + the next waypoint; the Briefing card is the only place the ends appear.
+  Proof: .freebuff/at-route-dedupe-verify.cjs 18/18 (live: AT sub = "On trail ·
+  Next: Penon del Moral", briefing card = "My Location -> Madrid"),
+  ActiveTripFullWidget.tests.js 273/0 (all four phases pinned).

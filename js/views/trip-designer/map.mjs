@@ -2,6 +2,7 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
+import { estimateArea, formatBytes } from '../../offline-readiness.mjs';
 globalThis.tdReadSavedSuggestionRoutes = function tdReadSavedSuggestionRoutes() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -268,15 +269,16 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
 
 // Estimate the tile + storage cost for a bbox (offline-map §12.5 step 2).
 // avg ~15 KB per 256px tile at zoom 12–16.
+// Pricing delegates to the shared seam (js/offline-readiness.mjs), which uses
+// the SAME average tile size the download CTA paints (OfflineMapAction.
+// AVG_TILE_BYTES). This used to be a second formula at 15 KB/tile, so the
+// readiness card and the notice beside it could quote different sizes for the
+// same area (user request: one offline section that agrees with itself).
+// countTilesForBbox is documented as equal to tilesForBbox().length, so only
+// the price changed.
 globalThis.tdCacheEstimate = function tdCacheEstimate(bbox) {
-  if (!bbox || typeof window === 'undefined' || !window.mapLeaflet
-      || typeof window.mapLeaflet.tilesForBbox !== 'function') {
-    return { count: 0, kb: 0, tooLarge: false };
-  }
-  var urls = window.mapLeaflet.tilesForBbox(bbox, { minZoom: 12, maxZoom: 16 });
-  var count = (urls && urls.length) || 0;
-  var kb = count * 15;
-  return { count: count, kb: kb, tooLarge: kb > 200 * 1024 };
+  var est = estimateArea(bbox);
+  return { count: est.tiles, kb: Math.round(est.bytes / 1024), tooLarge: est.tooLarge };
 };
 
 // Warm the trip area + persist the manifest. Reports progress on the
@@ -323,28 +325,96 @@ globalThis.tdCacheTripArea = function tdCacheTripArea(canvasEl, opts) {
 var _tdCacheReadinessDismissed = false;
 var _tdCacheReadinessTimer = null;
 
-globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) {
-  if (!canvasEl || typeof window === 'undefined') return;
-  if (_tdCacheReadinessDismissed) return;
+/**
+ * Paint the tile-cache notice. `cov` is a coverage read ({ state }) — either
+ * this function's own probe or the Offline & freshness card's, which passes
+ * its result in so ONE read serves both the row chip and this notice.
+ */
+function _tdPaintCacheNotice(canvasEl, cov) {
   var banner = canvasEl.querySelector('#td-cache-readiness');
   if (!banner) return;
-  if (typeof tdIsPluginEnabled === 'function' && !tdIsPluginEnabled('map')) {
-    banner.hidden = true;
-    return;
-  }
+  if (_tdCacheReadinessDismissed) { banner.hidden = true; return; }
   var ico = canvasEl.querySelector('[data-bind="td-cache-readiness-ico"]');
   var text = canvasEl.querySelector('[data-bind="td-cache-readiness-text"]');
   var est = canvasEl.querySelector('[data-bind="td-cache-readiness-est"]');
   var action = canvasEl.querySelector('#td-cache-readiness-action');
   if (!ico || !text || !est) return;
+  var suffix = canvasEl.querySelector('[data-bind="td-cache-readiness-suffix"]');
+  var state = (cov && cov.state) || 'missing';
+  if (state === 'ready') state = 'cached'; // the card's vocabulary → the notice's
+  if (state === 'cached') {
+    // The card's own map row (and the route 💾 badges) carry the ready state:
+    // a warning strip would be pure noise.
+    banner.hidden = true;
+    return;
+  }
+  var estInfo = tdCacheEstimate(tdTripCacheBbox(canvasEl));
+  var estLabel = _tdCacheEstimateLabel(estInfo);
+  banner.hidden = false;
+  if (state === 'unknown') {
+    ico.textContent = '🚫';
+    _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheError', 'Could not check map cache'), '');
+    if (action) action.hidden = true;
+    return;
+  }
+  ico.textContent = '⚠️';
+  if (state === 'partial') {
+    _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing.'), estLabel);
+  } else {
+    _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed.'), estLabel);
+  }
+  if (action) {
+    action.hidden = estInfo.tooLarge;
+    action.disabled = estInfo.tooLarge;
+  }
+}
+
+/**
+ * Refresh the trip's map-cache state.
+ *
+ * With the Offline & freshness card mounted this DELEGATES to it: the card runs
+ * the one coverage read, paints its map row, and hands the result back here —
+ * so the card and the notice can never quote different coverage. Call sites
+ * (tdWireWhere, the state-change subscriber, every location apply path) are
+ * unchanged.
+ *
+ * @param {Element} canvasEl
+ * @param {object} [precomputed] — coverage from the card ({ state }), the
+ *   literal `null` for "nothing to probe" (plugin off / no area), or omitted
+ *   to probe here (partial bootstrap without the card module).
+ */
+globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl, precomputed) {
+  if (!canvasEl || typeof window === 'undefined') return;
+  var banner = canvasEl.querySelector('#td-cache-readiness');
+  if (!banner) return;
+  // Delegate BEFORE the plugin gate: the Offline & freshness card owns the
+  // decision (a map plugin that is off must still render its row as
+  // unavailable — with the gate first, the card would never render at all).
+  if (precomputed === undefined && typeof tdRenderOfflineReadiness === 'function') {
+    try { tdRenderOfflineReadiness(canvasEl, (typeof tdGetState === 'function') ? tdGetState() : null); } catch (_) { /* card fallback below */ }
+    return;
+  }
+  if (typeof tdIsPluginEnabled === 'function' && !tdIsPluginEnabled('map')) {
+    banner.hidden = true;
+    return;
+  }
+  if (precomputed === null) { banner.hidden = true; return; }
+  if (precomputed) { _tdPaintCacheNotice(canvasEl, precomputed); return; }
   // Nothing placed yet → nothing to cache → hide.
   var bbox = tdTripCacheBbox(canvasEl);
   if (!bbox) { banner.hidden = true; return; }
-  // checking state (brief).
-  banner.hidden = false;
-  ico.textContent = '⏳';
-  _tdBannerText(text, est, tdResolveBadgeText('designer.where.cacheChecking', 'Checking map cache…'), '');
-  if (action) action.hidden = true;
+  // checking state (brief), then the probe.
+  var ico = canvasEl.querySelector('[data-bind="td-cache-readiness-ico"]');
+  var text = canvasEl.querySelector('[data-bind="td-cache-readiness-text"]');
+  var est = canvasEl.querySelector('[data-bind="td-cache-readiness-est"]');
+  var action = canvasEl.querySelector('#td-cache-readiness-action');
+  if (!ico || !text || !est) return;
+  if (!_tdCacheReadinessDismissed) {
+    banner.hidden = false;
+    ico.textContent = '⏳';
+    _tdBannerText(text, est, tdResolveBadgeText('designer.where.cacheChecking', 'Checking map cache…'), '');
+    if (action) action.hidden = true;
+  }
   if (_tdCacheReadinessTimer) clearTimeout(_tdCacheReadinessTimer);
   _tdCacheReadinessTimer = setTimeout(function () {
     if (typeof tdIsPluginEnabled === 'function' && !tdIsPluginEnabled('map')) {
@@ -355,64 +425,37 @@ globalThis.tdRefreshCacheReadiness = function tdRefreshCacheReadiness(canvasEl) 
       banner.hidden = true;
       return;
     }
-    var estInfo = tdCacheEstimate(bbox);
-    var estLabel = _tdCacheEstimateLabel(estInfo);
     window.mapLeaflet.checkCacheCoverage(bbox, { minZoom: 12, maxZoom: 16 })
-      .then(function (cov) {
-        if (_tdCacheReadinessDismissed) { banner.hidden = true; return; }
-        var state = cov.state; // cached | partial | missing
-        if (state === 'cached') {
-          banner.hidden = true; // 💾 badge covers the ready state
-          return;
-        }
-        banner.hidden = false;
-        ico.textContent = '⚠️';
-        if (state === 'partial') {
-          _tdBannerText(text, est, tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing.'), estLabel);
-        } else {
-          _tdBannerText(text, est, tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed.'), estLabel);
-        }
-        if (action) {
-          action.hidden = estInfo.tooLarge;
-          action.disabled = estInfo.tooLarge;
-        }
-      })
-      .catch(function () {
-        banner.hidden = false;
-        ico.textContent = '🚫';
-        _tdBannerText(text, est, tdResolveBadgeText('designer.where.cacheError', 'Could not check map cache'), '');
-        if (action) action.hidden = true;
-      });
+      .then(function (cov) { _tdPaintCacheNotice(canvasEl, cov); })
+      .catch(function () { _tdPaintCacheNotice(canvasEl, { state: 'unknown' }); });
   }, 60);
 };
 
-// Set the banner sentence while PRESERVING the est <strong> element — a
-// wholesale `text.textContent = …` would detach the strong (and, in the
-// old markup, the Download button that lived inside the span). The
-// sentence may embed {est}, which is rendered as the live <strong> node.
-function _tdBannerText(textEl, estEl, sentence, estLabel) {
+// Set the banner sentence. The copy may embed {est}; the sentence is THREE
+// flat sibling nodes (prefix / estimate / suffix), each written on its own node.
+// A single node whose textContent is reassigned DETACHES its children — that is
+// how the old nested markup lost the Download control, and how the estimate
+// node disappeared after the first paint (the handler kept a reference to a
+// node that was no longer in the tree, so the next update found nothing).
+function _tdBannerText(textEl, estEl, suffixEl, sentence, estLabel) {
   if (!textEl) return;
   var parts = String(sentence).split('{est}');
-  textEl.textContent = '';
-  if (parts[0]) textEl.appendChild(document.createTextNode(parts[0]));
   var showEst = !!(estEl && estLabel != null && String(estLabel).length > 0);
+  textEl.textContent = parts[0] || '';
   if (estEl) {
     estEl.textContent = showEst ? String(estLabel) : '';
     estEl.hidden = !showEst;
-    if (showEst) textEl.appendChild(estEl);
   }
-  if (parts[1]) textEl.appendChild(document.createTextNode(parts[1]));
+  if (suffixEl) suffixEl.textContent = parts[1] || '';
 }
 
-// Human-readable storage estimate (offline-map §12.5).
+// Human-readable storage estimate (offline-map §12.5). Formatting is the
+// SHARED seam (js/offline-readiness.mjs → formatBytes), so this notice and the
+// readiness card's map row always print the same size for the same area.
 function _tdCacheEstimateLabel(est) {
   if (!est || est.tooLarge) return tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
-  var kb = est.kb || 0;
-  if (kb < 5 * 1024) return '~' + Math.max(1, Math.round(kb / 1024)) + ' MB';
-  if (kb < 20 * 1024) return '~' + Math.round(kb / 1024) + ' MB';
-  if (kb < 100 * 1024) return '~' + Math.round(kb / 1024) + ' MB';
-  if (kb < 200 * 1024) return '~' + Math.round(kb / 1024) + ' MB — consider zooming in';
-  return tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
+  var label = formatBytes((est.kb || 0) * 1024);
+  return label || tdResolveBadgeText('designer.where.cacheTooLarge', 'Area too large — zoom in or reduce distance');
 }
 
 // Wire the banner's Download + dismiss actions (called once from tdWireWhere).

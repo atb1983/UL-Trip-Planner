@@ -195,13 +195,20 @@
   // Designer's tdDurationLabel / type icons so every surface reads the same
   // vocabulary). When present, the duration chip renders the combined
   // '⛺ 2-Day Trip · 2d' green type chip instead of the plain '⏱ 2d' pill.
+  /** `statesLength` is the flag the caller reads to decide whether the
+   *  duration tail would be a REPEAT — a property of the LABEL, never of the
+   *  number: 'Day Trip' means one day and '2-Day Trip' two, while 'Quick Trip'
+   *  (hours), 'Multi-Day Trek' and 'Extended Trek' say nothing about how long
+   *  the trip is, so there the tail is the only length on the pill. Testing the
+   *  label for a digit got that wrong for 'Day Trip' — the one label that counts
+   *  in words. */
   function formatDurationType(days) {
     if (typeof days !== 'number' || days <= 0) return null;
-    if (days < 1) return { icon: '⚡', label: 'Quick Trip' };
-    if (days <= 1) return { icon: '🥾', label: 'Day Trip' };
-    if (days <= 2) return { icon: '⛺', label: '2-Day Trip' };
-    if (days <= 4) return { icon: '🏔️', label: 'Multi-Day Trek' };
-    return { icon: '🧭', label: 'Extended Trek' };
+    if (days < 1) return { icon: '⚡', label: 'Quick Trip', statesLength: false };
+    if (days <= 1) return { icon: '🥾', label: 'Day Trip', statesLength: true };
+    if (days <= 2) return { icon: '⛺', label: '2-Day Trip', statesLength: true };
+    if (days <= 4) return { icon: '🏔️', label: 'Multi-Day Trek', statesLength: false };
+    return { icon: '🧭', label: 'Extended Trek', statesLength: false };
   }
 
   /** Build the ordered chip list for the present values.
@@ -243,10 +250,12 @@
           // The combined chip is type + length, but the type LABEL sometimes
           // already states the length: '2-Day Trip · 2d' and 'Day Trip · 1d'
           // said the same thing twice (user report). Those two drop the
-          // redundant tail; the labels that carry no number of their own
+          // redundant tail; the labels that carry no length of their own
           // ('Quick Trip' = hours, 'Multi-Day Trek' / 'Extended Trek') keep it,
-          // because there the tail is the only length on the pill.
-          var labelAlreadyCounts = !!type && /\d/.test(type.label);
+          // because there the tail is the only length on the pill. The
+          // vocabulary answers the question itself (statesLength) instead of the
+          // caller guessing from the text.
+          var labelAlreadyCounts = !!type && type.statesLength === true;
           item = {
             key: key,
             icon: type ? type.icon : '⏱',

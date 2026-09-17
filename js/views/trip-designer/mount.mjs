@@ -24,6 +24,7 @@ import './form.mjs';
 import './starting.mjs';
 import './when.mjs';
 import './map.mjs';
+import './offline.mjs';
 import './where-route-actions.mjs';
 import './location.mjs';
 import './weather.mjs';
@@ -356,6 +357,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   tdWireHeader(canvasEl);
 
   tdWireWhere(canvasEl);
+  // Offline & freshness card: its Re-check action + the events that change its
+  // answer (new forecast, reconnect). The card re-renders on every state change
+  // through tdRefreshCacheReadiness above, which delegates to it.
+  if (typeof tdWireOfflineReadiness === 'function') {
+    try { tdWireOfflineReadiness(canvasEl); } catch (_) { /* best-effort */ }
+  }
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
   tdRenumberSections(canvasEl);
@@ -557,6 +564,12 @@ globalThis.globalUnmountTripDesignerView = function globalUnmountTripDesignerVie
   if (_tdPickerApi && typeof _tdPickerApi.destroy === 'function') {
     try { _tdPickerApi.destroy(); } catch (_) {}
     globalThis._tdPickerApi = null;
+  }
+  // Release the Offline & freshness card's window listeners (weather + network
+  // events) so they can't fire against a torn-down view.
+  if (typeof canvasEl._tdOfflineUnwire === 'function') {
+    try { canvasEl._tdOfflineUnwire(); } catch (_) {}
+    canvasEl._tdOfflineUnwire = null;
   }
   // Unsubscribe state change listener.
   if (canvasEl._tdStateUnsub) {

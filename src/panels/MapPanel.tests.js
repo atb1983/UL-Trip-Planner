@@ -20,6 +20,17 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+/**
+ * Read a source file for structural assertions.
+ *
+ * The contract regexes below are written with `\n`, and this checkout is CRLF
+ * (core.autocrlf=true) — so a `\n` pattern silently never matched and eight
+ * assertions sat red while the behavior they pin was correct (the same defect
+ * SavedRoutesPanel.tests.js and panel-content.tests.js already normalize away).
+ * Normalizing here — once, for every read — keeps the gates honest.
+ */
+const readSrc = (file, enc = 'utf8') => fs.readFileSync(file, enc).replace(/\r\n/g, '\n');
+
 // ─── SimpleTester (in-house, matches project's minimal-deps test style) ────
 
 class SimpleTester {
@@ -74,7 +85,7 @@ function extractFunction(src, name) {
 // ─── Load MapPanel into a sandbox ───
 
 function loadMapPanel(mockWindow) {
-  const src = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  const src = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   /** Every element mockDocument.createElement handed out (see below). */
   const createdEls = [];
   /** Document-level listeners, by type. The panel moves a drag onto the
@@ -181,7 +192,7 @@ function loadMapPanel(mockWindow) {
   // strips imports, so it loads the REAL module — export-stripped, in the same
   // script scope — and binds the names the import would have provided. A stub
   // here would let a wrong role model pass its own tests.
-  const helpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+  const helpersSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
   const roleShim = stripEsm(helpersSrc)
     + '\nvar _ruIsRoutingWaypoint = isRoutingWaypoint;'
     + '\nvar _ruRouteEndpoints = routeEndpoints;'
@@ -190,7 +201,7 @@ function loadMapPanel(mockWindow) {
   // by the panel too. Its own import of route-ui-helpers is satisfied by the
   // bindings above (same scope), so the REAL component runs here — a stub would
   // let a broken strip pass its own consumer's tests.
-  const detailsSrc = stripEsm(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-details.mjs'), 'utf8'));
+  const detailsSrc = stripEsm(readSrc(path.join(__dirname, '..', '..', 'js', 'route-details.mjs'), 'utf8'));
   const detailsShim = '\nvar _rdEsc = esc, _rdT = t, _rdFmtDuration = fmtDuration,'
     + ' _rdFmtDist = fmtRouteDist, _rdFmtElev = fmtRouteElev, _rdHaversine = haversineKm,'
     + ' _rdComputeRouteStats = computeRouteStats, _rdStatsAreEstimated = routeStatsAreEstimated,'
@@ -412,8 +423,8 @@ async function runTests() {
   // controls must stay visible there; only explicitly marked compact/read-only
   // containers may hide the legacy MapView chrome.
   console.log('\n1b. Full-vs-preview control visibility contract');
-  var mapViewCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
-  var mapPanelCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  var mapViewCss = readSrc(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+  var mapPanelCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(mapViewCss.indexOf('#map-inline-container #map-view-modal .leaflet-control-zoom') === -1,
     'MapView does not hide zoom controls for every inline map');
   t.assert(mapPanelCss.indexOf('#map-inline-container #map-view-modal .leaflet-control-zoom') === -1,
@@ -592,7 +603,7 @@ async function runTests() {
   // Keep this assertion next to the read-only mount contract, using the source
   // already loaded for this test section. `mpBootSrc` is declared later in the
   // file for the boot-guard group and is undefined here due to var hoisting.
-  var readOnlyRouteSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var readOnlyRouteSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(/var _isReadOnlyRouteDrillIn =/.test(readOnlyRouteSrc)
     && /_isReadOnlyRouteDrillIn/.test(readOnlyRouteSrc)
     && /_panelState\.view = 'full'/.test(readOnlyRouteSrc),
@@ -846,7 +857,7 @@ async function runTests() {
   // that warms the waypoint bbox, flips to "Cached (click to delete)" when the
   // real SW cache covers it, and requires 2+ waypoints. The panel keeps NO
   // private copy of the flow — it only declares its target + hint.
-  var dlSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var dlSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(/data-action="download-map"/.test(dlSrc)
     && /id="mp-more-dlmap"/.test(dlSrc),
     'the More menu offers a Download map item');
@@ -864,7 +875,7 @@ async function runTests() {
   t.assert(/<span data-cache-label>/.test(dlSrc) && /<span data-cache-hint hidden><\/span>/.test(dlSrc)
     && /label: '\[data-cache-label\]'/.test(dlSrc) && /hint: '\[data-cache-hint\]'/.test(dlSrc),
     'the item files the cost on its own sub-line before the click');
-  const dlCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  const dlCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/#mp-more-dlmap \{ flex-wrap: wrap; \}/.test(dlCss)
     && /#mp-more-dlmap \[data-cache-hint\]\[hidden\] \{ display: none; \}/.test(dlCss),
     'the 180px popover wraps the cost under the label instead of stretching it');
@@ -961,7 +972,7 @@ async function runTests() {
     && radarMore.indexOf('data-action="sight-lines"') === -1,
     'rain/radar/sight items removed from the More menu');
   // The toggles + helpers were removed from the source entirely.
-  var mpRadarSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var mpRadarSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(mpRadarSrc.indexOf('_toggleRadarOverlay') === -1
     && mpRadarSrc.indexOf('_toggleSightLines') === -1
     && mpRadarSrc.indexOf('RainViewer.latestFrame') === -1,
@@ -1083,7 +1094,7 @@ async function runTests() {
 
   // Source-level wiring: the handle drives ONE commit path, document listeners
   // are dropped on drop AND on unmount, and the CSS gives the bar a real grip.
-  var roSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var roSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   // The ROW starts the drag (so the advertised gesture works) while its action
   // buttons keep their own taps; only the row that actually carries a handle is
   // wired, which is what keeps the terminals out of it.
@@ -1123,7 +1134,7 @@ async function runTests() {
     'a committed reorder recalculates the now-stale route');
   t.assert(/var ok = _applyStopOrder\(order, slots\[pos\]\);[\s\S]{0,400}?_announceStopMove/.test(roSrc),
     'a committed reorder announces the move in the live region');
-  var roCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  var roCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/\.mp-stop-bar--handle \{[^}]*touch-action: none;/.test(roCss),
     'the handle claims pointermove so a touch drag does not scroll the sidebar');
   // The grip is a transparent overlay beside the 4px bar, and it is right-only:
@@ -1141,7 +1152,7 @@ async function runTests() {
     'the reorder hint is toggled by whether an intermediate stop exists');
   // i18n: the handle's label, its hint and the announcement need BOTH locales —
   // a key present in English only silently ships English to the Spanish UI.
-  var roDict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  var roDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
   ['panel.map.reorderStop', 'panel.map.reorderStopHint', 'panel.map.stopMoved'].forEach(function (k) {
     var hits = roDict.split("'" + k + "'").length - 1;
     t.equal(hits, 2, 'i18n key ' + k + ' is present in both locales');
@@ -1435,7 +1446,7 @@ async function runTests() {
     'segment distance chips still render in route stops (unrelated to the removed ETA)');
   t.assert(mapPanelCss.indexOf('mp-wp-eta') === -1,
     'the .mp-wp-eta CSS rules are gone (no dead style for a removed chip)');
-  var noEtaSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var noEtaSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(noEtaSrc.indexOf('mp-wp-eta') === -1,
     'no dead .mp-wp-eta markup remains (the transport-speed table now feeds the duration estimate, not a per-row ETA)');
 
@@ -1480,7 +1491,7 @@ async function runTests() {
   // ── 9. HTML escaping ─────────────────────────────────────────────────
   // ── 8b. Save/Update CTA contract ────────────────────────────────────
   console.log('\n8b. Save/Update CTA + secondary action');
-  var mpSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var mpSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   // Edit mode renames the CTA to "Update Route" (data-i18n + visible text).
   t.assert(/panel\.map\.updateRoute/.test(mpSrc) && /'💾 Update Route'/.test(mpSrc),
     'edit mode uses panel.map.updateRoute key + "Update Route" label');
@@ -1537,7 +1548,7 @@ async function runTests() {
   t.assert(/\* 111320[\s\S]*?Math\.cos\(wp\.lat \* Math\.PI \/ 180\)/.test(mpSrc),
     'elevation matching uses the lat/lon meter scaling (no fabricated values)');
 
-  var mpCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  var mpCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/\.mp-btn-primary--tall \{[\s\S]*?height: 36px/.test(mpCss),
     'tall CTA CSS has reduced height (36px)');
   // Canonical .ul-cta --ghost: the bespoke .mp-btn-secondary rules are
@@ -1571,7 +1582,7 @@ async function runTests() {
   // The per-waypoint ETA chip is gone (user request); the gradient pace engine
   // now only shapes the TRIP duration estimate, still gated to walking.
   console.log('\n10. Gradient-adjusted walking duration');
-  var mpSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var mpSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   t.assert(/PaceEngine\.timeAtDistance/.test(mpSrc),
     'walking duration delegates to PaceEngine.timeAtDistance');
   t.assert(/_currentTransport\(\) === 'walk' && totalDist > 0\s*&& typeof window !== 'undefined' && window\.PaceEngine/.test(mpSrc),
@@ -1584,7 +1595,7 @@ async function runTests() {
 
   // ── 11. Unified demo badge (2026-08) ───────────────────────────────
   console.log('\n11. Unified demo badge (canonical widget-style markup)');
-  var mpDemoSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var mpDemoSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   // Demo badge was removed from the MapPanel sidebar template in the v2
   // redesign (replaced by the transport dialog's missing-key explanation).
   t.assert(!/id="mp-demo-badge"/.test(mpDemoSrc),
@@ -1812,7 +1823,7 @@ async function runTests() {
   // the strip's markup/formatting assertions follow it to its home, while the
   // panel keeps asserting the delegation — that it renders and drives that
   // component rather than keeping a local copy.
-  var rdSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-details.mjs'), 'utf8');
+  var rdSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-details.mjs'), 'utf8');
 
   // ── 12c. Route head (title) + header activity picker + calc-time profile ─
   // User request (system redesign): the activity picker is the route's
@@ -1863,7 +1874,7 @@ async function runTests() {
   t.assert(/\.mp-activity-pill\s*\{[^}]*margin:\s*0/.test(mapPanelCss),
     'activity pill neutralizes the legacy button margin-top (no longer pushed low in the Details body)');
   // i18n parity (EN + ES) for the two new keys.
-  const i18nSrcRH = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  const i18nSrcRH = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
   ['activityLabel', 'routeTitlePlaceholder', 'routeByLabel'].forEach((k) => {
     const reRH = new RegExp("'panel\\.map\\." + k + "'");
     t.assert(reRH.test(i18nSrcRH) && i18nSrcRH.split(reRH).length - 1 >= 2,
@@ -1878,14 +1889,14 @@ async function runTests() {
   // source, …) plus a custom type. Stored on the waypoint and persisted via
   // saveRoute.
   console.log('\n12b. Waypoint point-type picker (icon grid + custom)');
-  var mpTypeSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
-  var i18nDict = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-  var routeImporterSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-importer.mjs'), 'utf8');
+  var mpTypeSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var i18nDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  var routeImporterSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-importer.mjs'), 'utf8');
   // The catalog is canonical in the shared route-presentation module
   // (js/route-ui-helpers.mjs → window.RouteUiHelpers) so the Map panel picker
   // and the Trip Designer's applied-route waypoint badge share ONE vocabulary;
   // the panel reads it from that bridge instead of keeping a local copy.
-  var routeHelpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+  var routeHelpersSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
   t.assert(/export const POINT_TYPES = \[[\s\S]*?key: 'landmark'[\s\S]*?key: 'water'[\s\S]*?key: 'trailhead'[\s\S]*?key: 'hazard'/.test(routeHelpersSrc),
     'shared POINT_TYPES catalog has icon-backed built-in waypoint types (landmark, water, trailhead, hazard)');
   t.assert(/window\.RouteUiHelpers = \{[\s\S]*?POINT_TYPES: POINT_TYPES/.test(routeHelpersSrc),
@@ -1982,7 +1993,7 @@ async function runTests() {
   t.assert(/'panel\.map\.elevationEmpty': 'Add at least two waypoints to see the elevation profile'/.test(i18nDict)
     && /'panel\.map\.elevationEmpty': 'Añade al menos dos puntos de ruta para ver el perfil de elevación'/.test(i18nDict),
     'elevationEmpty copy is honest in EN + ES (waypoints alone suffice after auto-fetch)');
-  const elevCssSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  const elevCssSrc = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/\.mp-elevation-empty\s*\{[^}]*justify-content: center/.test(elevCssSrc),
     'CSS defines the elevation empty-state style');
   // Details header bar: space-between (title left, chevron right) with a VISIBLE down chevron
@@ -2153,7 +2164,7 @@ async function runTests() {
     && /function _wpTogglePopover\(wrap, popover, btn, forceOpen\) \{/.test(mpTypeSrc),
     'marker click highlights the row and opens its menu (Set type first) — no new draft on top');
 
-  var mapViewSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+  var mapViewSrc = readSrc(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
   t.assert(/data-ctx-action="clear-waypoint-type"/.test(mapViewSrc)
     && /window\.MapPanel\.clearWaypointType\(ctIdx\)/.test(mapViewSrc),
     'MapView renders the clear-type item and dispatches to the panel bridge');
@@ -2222,10 +2233,10 @@ async function runTests() {
   // map into its NEW #map-inline-container instead of early-returning with a
   // stale true guard → blank map.
   console.log('\n13. Mount resets the map-boot guard (no blank map on edit drill-in)');
-  var mpBootSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var mpBootSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   // The shared-map ownership registry — the POI marker group has to be declared
   // here or scripts/audit-map-overlay-ownership.mjs (a blocking gate) fails.
-  var overlaySrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlay-ownership.mjs'), 'utf8');
+  var overlaySrc = readSrc(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlay-ownership.mjs'), 'utf8');
   t.assert(/function mount\(slotEl, props\) \{[\s\S]*?_mapInitialized = false;[\s\S]*?clearTimeout\(_initTimer\);/.test(mpBootSrc),
     'mount() resets _mapInitialized + the init timer before rendering');
   // Blank-map prevention on the edit/create drill-in (user request: sometimes
@@ -3074,7 +3085,7 @@ async function runTests() {
 
   // ── 18. Sidebar sizing and fonts (user report: broken CSS / off-canon) ──
   console.log('\n18. Sidebar sizing, canonical buttons and font tokens');
-  const stopCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  const stopCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
   // The row's text column is the one thing that must not give way. With
   // `min-width: 0` a long chip + three action buttons left it at literally 0px
   // at the sidebar's real 299px content width, so the destination stop rendered
@@ -3125,7 +3136,7 @@ async function runTests() {
   const iconBtnRule = (stopCss.match(/\.mp-icon-btn \{[^}]*\}/) || [''])[0];
   t.assert(iconBtnRule && !/width:|height:|border:|background:/.test(iconBtnRule),
     'the panel icon-button class declares no box of its own (the primitive owns it)');
-  t.assert(/\.panel-icon-btn-sm\.danger:hover/.test(fs.readFileSync(
+  t.assert(/\.panel-icon-btn-sm\.danger:hover/.test(readSrc(
     path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8')),
     'the canonical small icon button has a danger variant for the delete action');
   // The font-token trap. Neither --font-body nor --font-mono is defined by any
@@ -3167,7 +3178,7 @@ async function runTests() {
   t.assert(/ul-cta ul-cta--danger"/.test(mpBootSrc)
     && !/style="background: linear-gradient/.test(mpBootSrc),
     'the destructive CTA uses the canonical danger modifier, not an inline gradient');
-  t.assert(/\.ul-cta--danger \{/.test(fs.readFileSync(
+  t.assert(/\.ul-cta--danger \{/.test(readSrc(
     path.join(__dirname, '..', 'styles', 'styles', '_buttons.css'), 'utf8')),
     'the canonical button system defines the destructive variant');
   // .mp-cta-primary must stay rule-free: a base rule would be a second opinion
@@ -5722,6 +5733,107 @@ async function runTests() {
     < mpBootSrc.indexOf("'<div class=\"mp-poi-hidden-note\" id=\"mp-poi-hidden-note\" hidden>'"),
     'the explainer renders as a SIBLING of #mp-poi-list (a list re-render cannot drop it)');
 
+  console.log('\n29e. A route of only tagged places leads back from the Stops tab too');
+  // User request: "Extend the hidden-markers explainer so a route whose only
+  // tagged POIs are hidden gets the same way back from the Route stops tab, not
+  // just the POIs tab." Every point of such a route is a PLACE, so
+  // _isRoutingWaypoint files them all under the POIs tab and this list is empty
+  // BY DESIGN — a dead end once the markers are off, because then the POIs tab
+  // hides its rows too.
+  var PLACES_ONLY_ROUTE = [
+    { lat: 41.1, lon: -4.1, name: 'Spring', pointType: 'water' },
+    { lat: 41.3, lon: -4.3, name: 'Ridge camp', pointType: 'camp' },
+  ];
+  filterDrawn.length = 0;
+  var placesHidden = makeFilterWindow(POI_SEED, PLACES_ONLY_ROUTE, { td_map_pois_visible: false });
+  await flushMap();
+  t.assert(String(placesHidden.slot.innerHTML).indexOf('id="mp-stops-places-note"') !== -1,
+    'the explainer ships in the Stops tab markup');
+  t.equal(placesHidden.slot._els['#mp-stops-places-note'].hidden, false,
+    'a places-only route with the markers OFF paints it on the first frame');
+  t.equal(placesHidden.slot._els['#mp-stops-places-status'].textContent, 'Map markers are off',
+    '...and the Stops tab announces it in its own live region');
+  // The way back: the SAME applier the chip and the POIs explainer use, then the
+  // tab that actually holds the rows (this one has none to reveal).
+  placesHidden.slot._els['#mp-stops-places-show'].fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
+  t.equal(placesHidden.slot._els['#mp-stops-places-note'].hidden, true,
+    'its action takes the note down');
+  t.equal(placesHidden.slot._els['#mp-toggle-pois'].getAttribute('aria-pressed'), 'true',
+    '...through the one applier of the POI visibility state');
+  t.equal(placesHidden.slot._els['#mp-poi-list'].style.display, '',
+    '...revealing the rows it was standing in for');
+  t.assert(placesHidden.storage.sets.some(function (s) { return s[0] === 'td_map_pois_visible' && s[1] === true; }),
+    '...with the choice persisted under the one visibility key');
+  t.equal(placesHidden.slot._els['#mp-tab-pois'].getAttribute('aria-selected'), 'true',
+    '...and the user lands on the tab that holds them');
+  t.equal(placesHidden.slot._els['#mp-tabpanel-pois'].hidden, false,
+    '...which is the tabpanel now on screen');
+  t.assert(placesHidden.slot._els['#mp-tab-pois']._focused === true,
+    'focus lands on a real control (this harness resolves no rows, so the tab takes it)');
+  await flushMap();
+  t.assert(drawnLats().indexOf('40.1') !== -1 && drawnLats().indexOf('40.2') !== -1,
+    '...and the POI pins are back on the map');
+
+  // Silent wherever the list speaks for itself, and where nothing is hidden.
+  var stopsKept = makeFilterWindow(POI_SEED, POI_STOPS, { td_map_pois_visible: false });
+  await flushMap();
+  t.equal(stopsKept.slot._els['#mp-stops-places-note'].hidden, true,
+    'a route that HAS routing stops keeps the note out of the way');
+  var placesShown = makeFilterWindow(POI_SEED, PLACES_ONLY_ROUTE, {});
+  await flushMap();
+  t.equal(placesShown.slot._els['#mp-stops-places-note'].hidden, true,
+    'with the markers ON there is nothing hidden to explain');
+  t.equal(placesShown.slot._els['#mp-stops-places-status'].textContent, '',
+    '...and its live region stays silent');
+  var emptyRoute = makeFilterWindow(POI_SEED, [], { td_map_pois_visible: false });
+  await flushMap();
+  t.equal(emptyRoute.slot._els['#mp-stops-places-note'].hidden, true,
+    'an EMPTY route keeps its own "No waypoints yet" empty state');
+
+  // A re-render must not lose it (it is a SIBLING of #mp-route-stops, which
+  // _renderWaypointList rewrites wholesale) — and a point retyped into a stop
+  // has to take it down again, which is the same sync running from the rows.
+  var placesRerender = makeFilterWindow(POI_SEED, PLACES_ONLY_ROUTE, { td_map_pois_visible: false });
+  await flushMap();
+  placesRerender.win.MapPanel.refresh(placesRerender.slot, { newRoute: true, waypoints: PLACES_ONLY_ROUTE });
+  t.assert(String(placesRerender.slot.innerHTML).indexOf('id="mp-stops-places-note"') !== -1,
+    'a sidebar re-render keeps the note in the markup');
+  t.equal(placesRerender.slot._els['#mp-stops-places-note'].hidden, false,
+    '...still shown while the route is places-only');
+  placesRerender.win.MapPanel.refresh(placesRerender.slot, { waypoints: [{ lat: 41.1, lon: -4.1, name: 'Start' }] });
+  t.equal(placesRerender.slot._els['#mp-stops-places-note'].hidden, true,
+    '...and a route with a real stop takes it down (the same sync the rows drive)');
+
+  // Source contracts: one state source, one applier, one action, and the copy
+  // from the dictionary in both locales.
+  t.assert(/function _syncStopsPlacesNote\(rootEl\)/.test(mpBootSrc)
+    && /_syncStopsPlacesNote\(root\);/.test(mpBootSrc)
+    && /_syncStopsPlacesNote\(\);/.test(mpBootSrc),
+    'the Stops note follows the ONE applier and the row render (no third opinion)');
+  t.assert(/var show = !_readOnlyMode && !_poisVisible && _routeHasNoStops\(\);/.test(mpBootSrc),
+    'its visibility is derived from the marker state AND the route\u2019s own composition');
+  t.assert(/function _routeHasNoStops\(\)[\s\S]{0,260}?_isRoutingWaypoint\(wps\[i\]\)/.test(mpBootSrc),
+    '...through the shared membership rule, never a second copy of it');
+  t.assert(/stopsPlacesBtn\.addEventListener\('click', function \(e\) \{[\s\S]{0,200}?_setPoisVisible\(true, slotEl\);[\s\S]{0,120}?_activateSidebarTab\('pois'\);/.test(mpBootSrc),
+    'its action restores the markers through the shared applier and opens the rows\u2019 tab');
+  t.assert(mpBootSrc.indexOf("'<div class=\"mp-route-stops\" id=\"mp-route-stops\"></div>'")
+    < mpBootSrc.indexOf("'<div class=\"mp-poi-hidden-note\" id=\"mp-stops-places-note\" hidden>'"),
+    'the note renders as a SIBLING of #mp-route-stops (a list re-render cannot drop it)');
+  var stopsNoteKeys = ['panel.map.stopsPlacesHiddenDesc'];
+  var dictEsSplit = i18nDict.indexOf('\n  es: {');
+  stopsNoteKeys.forEach(function (key) {
+    t.assert(i18nDict.slice(0, dictEsSplit).indexOf("'" + key + "'") !== -1
+      && i18nDict.slice(dictEsSplit).indexOf("'" + key + "'") !== -1,
+      key + ' has BOTH an English and a Spanish value');
+  });
+  t.assert(/data-i18n="panel\.map\.stopsPlacesHiddenDesc"/.test(mpBootSrc)
+    && /data-i18n="panel\.map\.poisHiddenTitle"/.test(mpBootSrc)
+    && /data-i18n="panel\.map\.poisHiddenShow"/.test(mpBootSrc),
+    'the note takes its copy (and its button) from the dictionary, never a hardcoded string');
+  t.assert(mpBootSrc.indexOf("id=\"mp-stops-places-note\"") !== -1
+    && mpBootSrc.indexOf('class="mp-poi-hidden-note"') !== -1,
+    'it reuses the explainer\u2019s own styling primitives (no second explainer design)');
+
   console.log('\n30. The sidebar collapses to a rail — and remembers it');
   // User request: "#mp-sidebar needs to be collapsible/expandable (persist it)".
   // The rail is a layout state on the LIVE panel, so the two things worth
@@ -6436,7 +6548,7 @@ async function runTests() {
   // map-specific half (the pulsing dot on the route, flying to a tapped point).
   console.log('\n36. The Details strip is the SHARED component (js/route-details.mjs)');
   var stripWin = loadMapPanel();
-  var rdSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-details.mjs'), 'utf8');
+  var rdSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-details.mjs'), 'utf8');
   // One definition, imported — the panel renders/attaches the shared strip and
   // holds no copy of the chart painter.
   t.assert(/from '\/js\/route-details\.mjs'/.test(mpSrc)

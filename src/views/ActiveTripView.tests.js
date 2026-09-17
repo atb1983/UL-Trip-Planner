@@ -525,7 +525,12 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   // stat badge contract. Values are captured per key by the tracker.
   tester.assertContains(w['chip:location'] || '', 'Mt. Whitney, CA', 'location chip populated with the origin');
   tester.assertContains(w['chip:activity'] || '', 'Hiking', 'activity chip populated');
-  tester.assertContains(w['chip:crew'] || '', 'solo', 'crew chip populated (canonical formatter lowercases single-person)');
+  // The shared formatter owns the copy ('designer.chip.crewSolo'), and it is
+  // capitalized — the lowercase expectation here was stale (the chip has read
+  // "Solo" in the app since the shared vocabulary landed, and the collapsed
+  // hint reads the SAME formatter, which is the whole point of routing both
+  // through it).
+  tester.assertContains(w['chip:crew'] || '', 'Solo', 'crew chip populated (canonical formatter owns the copy)');
   tester.assertContains(w['chip:start'] || '', 'Aug', 'start chip populated with the formatted date');
   // The duration chip combines the trip type + length (user request).
   tester.assertContains(w['chip:duration'] || '', 'Multi-Day Trek · 4d', 'duration chip combines the trip type + length');
@@ -1527,9 +1532,11 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   // start badge, not the chip row.
   tester.assertEq(chips['start']._txt, 'Aug 14 – 15', 'start chip shows the trip date range (day + end day for a 2-day draft)');
   // User request: the AT hero duration chip combines the trip type + length
-  // ('⛺ 2-Day Trip · 2d' for a 2-day draft) with the designer's
-  // td-rng-type green treatment.
-  tester.assertEq(chips['duration']._txt, '2-Day Trip · 2d', 'duration chip combines the trip type + length (got "' + chips['duration']._txt + '")');
+  // ('⛺ 2-Day Trip' for a 2-day draft) with the designer's td-rng-type green
+  // treatment — and the length is NOT repeated when the type label already
+  // states it (user report: '2-Day Trip · 2d' said the same thing twice; see
+  // TripSummaryChips group 4-C, which pins the same rule per label).
+  tester.assertEq(chips['duration']._txt, '2-Day Trip', 'duration chip combines the trip type + length (got "' + chips['duration']._txt + '")');
   tester.assert(chips['duration'].classList && chips['duration'].classList.contains('td-rng-type'),
     'duration chip carries the td-rng-type class (green type chip)');
   tester.assert(chips['duration'].hidden === false, 'duration chip visible when durationDays set');
@@ -1598,7 +1605,7 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   sandbox2.window.atHydrateHeaderFromDraft(canvas2);
   tester.assert(pills2['distance']._hidden === true, 'no distance in draft → badge stays hidden');
   tester.assert(pills2['elevation']._hidden === true, 'no ascent in draft → elevation badge stays hidden');
-  tester.assertEq(chips2['duration']._txt, 'Day Trip · 1d', 'duration chip still hydrates from remaining draft fields (with type)');
+  tester.assertEq(chips2['duration']._txt, 'Day Trip', 'duration chip still hydrates from remaining draft fields (with type)');
 });
 
 // ─── Group 4-C: trip weather envelope chip ─────────────────────────────

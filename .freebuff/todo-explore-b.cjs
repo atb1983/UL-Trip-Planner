@@ -15,6 +15,24 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 4898;
 
+// Playwright's bundled headless shell may not be downloaded in this checkout;
+// fall back to the installed system Chrome/Edge the same way poi-e2e.cjs does.
+async function launchAny() {
+  const tries = [
+    {},
+    { channel: 'msedge' },
+    { channel: 'chrome' },
+    { executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' },
+    { executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' },
+  ];
+  let last = null;
+  for (const a of tries) {
+    try { return await chromium.launch(Object.assign({ headless: true }, a)); }
+    catch (e) { last = e; }
+  }
+  throw last;
+}
+
 function startHarness() {
   const child = spawn(process.execPath, [path.join(ROOT, 'e2e/harness.mjs')], {
     cwd: ROOT,
@@ -31,7 +49,7 @@ function startHarness() {
 
 (async () => {
   const harness = await startHarness();
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchAny();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e)));

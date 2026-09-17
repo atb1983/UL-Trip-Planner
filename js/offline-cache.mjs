@@ -170,6 +170,16 @@ function isImageContentType(value) {
   return typeof value === 'string' && /^image\//i.test(value);
 }
 
+/** Every cached answer is verified against what it claims to be before it is
+ *  pinned: an HTML body at a module URL or an image URL is a mid-deploy /
+ *  error-page answer that would outlive the glitch (the browser refuses a
+ *  module script served as text/html — `nosniff`). The SHELL DOCUMENT is the
+ *  third member of that family: '/' is session-gated, and a JSON or plain-text
+ *  body stored under it would become the offline boot page. */
+function isHtmlContentType(value) {
+  return typeof value === 'string' && /^text\/html\b/i.test(value);
+}
+
 function isTileUrl(urlStr) {
   if (!urlStr) return false;
   var host;
@@ -274,6 +284,7 @@ var OfflineCache = {
   isStaticAssetUrl: isStaticAssetUrl,
   isSameOrigin: isSameOrigin,
   isImageContentType: isImageContentType,
+  isHtmlContentType: isHtmlContentType,
   isDevServerUrl: isDevServerUrl,
   isShellModuleUrl: isShellModuleUrl,
   strategyFor: strategyFor
@@ -293,6 +304,7 @@ export {
   isStaticAssetUrl,
   isSameOrigin,
   isImageContentType,
+  isHtmlContentType,
   isDevServerUrl,
   isShellModuleUrl,
   strategyFor
