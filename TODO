@@ -1,0 +1,30 @@
+this should be our cannonical map oreview and also the behaviour when we tap on it <div class="sl-map-preview sl-map-preview-expandable visible" id="setloc-map-preview"><div class="sl-map-preview-inner" id="setloc-map-preview-inner" style="display: none;"><div class="sl-map-preview-pin">📍</div></div><div class="sl-map-preview-label" id="setloc-map-label">38.9838, -3.9305</div><div class="sl-map-preview-coords" id="setloc-map-coords">38.9838, -3.9305</div><div class="mp-cond-map map-readonly" id="map-inline-container" aria-label="Location preview"><div id="map-view-modal" class="" style="position: relative; inset: auto; z-index: auto; background: transparent; backdrop-filter: none; padding: 0px; display: flex; align-items: stretch; justify-content: stretch;">. can we apply it to <div class="sheet-condensed"><div class="mp-condensed"><div class="mp-cond-hero panel-hero-tinted panel-hero-tint--emerald"><div class="mp-cond-hero-ico" aria-hidden="true">📍</div><div class="mp-cond-hero-body"><div class="mp-cond-hero-title">38.9838, -3.9305</div><div class="mp-cond-hero-sub">38.9838, -3.9305</div></div></div><div class="mp-cond-map map-readonly" id="map-inline-container" aria-label="Location preview"><div id="map-view-modal" class="" style="position: relative; inset: auto; z-index: auto; background: transparent; backdrop-filter: none; padding: 0px; display: flex; align-items: stretch; justify-content: stretch;"> 
+  <div class="map-panel" style="max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0px;">
+    <!-- Full-page map header bar: framed modal with the map title (🗺️ MAP,
+         localized via panel.map.title) and the ✕ close button integrated on
+         the header's right edge. The JS close wiring (#map-view-close) was
+         always present but the button itself was missing from the markup —
+         Escape-only closing. The whole header is shown only in the true
+         fullscreen modal; inline embeddings (MapPanel mounts this same
+         modal in #map-inline-container) keep their own panel chrome, so the
+         header + ✕ are hidden there and the frame is dropped. -->
+    <div class="map-view-head">
+      <div class="map-view-title-wrap">
+        <span class="map-view-title-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg></span>
+        <span class="map-view-title" data-i18n="panel.map.title">MAP</span>
+      </div>
+      <div class="map-view-actions">
+        <!-- ✓ Confirm — location-picker action ({ pick: true }): delivers
+             the tapped pin (or the map center if none was tapped) and
+             closes. Hidden for every other open; disabled until a pin
+             exists (initial coords, live GPS, or a tap). -->
+        <button type="button" class="map-confirm-btn" id="map-view-confirm" aria-label="Confirm location" hidden="" disabled="" aria-disabled="true">
+          <span aria-hidden="true">✓</span> Confirm
+        </button>
+        <button type="button" class="map-close-btn" id="map-view-close" aria-label="Close map">
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+    </div>
+    <div class="map-body">
+  

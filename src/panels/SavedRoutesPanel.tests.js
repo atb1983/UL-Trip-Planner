@@ -996,15 +996,15 @@ async function runTests() {
       && !/globalConfirmTripCreation/.test(planBlock),
       'the panel keeps no private copy of the sequence');
     const shared = readSrc(path.join(__dirname, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
-    t.assert(/function _planTripWithRoute\(route\)/.test(shared)
+    t.assert(/function planTripWithRoute\(route\)/.test(shared)
       && /globalMountTripDesignerView\(canvas, route \? \{ route: route \} : \{\}\)/.test(shared),
       'the shared journey hands the route over as an explicit mount prop');
     t.assert(/globalConfirmTripCreation\(go\)/.test(shared),
       'the shared discard-active-trip gate still runs first');
-    t.assert(/planTripWithRoute: _planTripWithRoute/.test(shared),
+    t.assert(/planTripWithRoute: planTripWithRoute/.test(shared),
       'the journey is exposed to the row menu too');
     t.assert(/case 'use-trip': _useInTrip\(routeId\); break;/.test(shared)
-      && /_planTripWithRoute\(route\)/.test(shared.slice(shared.indexOf('function _useInTrip'))),
+      && /planTripWithRoute\(route\)/.test(shared.slice(shared.indexOf('function _useInTrip'))),
       'Use in a Trip runs the same journey instead of only flipping the shell mode');
   });
 
