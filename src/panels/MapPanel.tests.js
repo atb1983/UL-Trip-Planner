@@ -7076,6 +7076,14 @@ async function runTests() {
   t.assert(viewerHtml.indexOf('data-action="gps-trail"') === -1
     && viewerHtml.indexOf('data-action="gps-trail-clear"') === -1,
     '...while the DEV GPS-trail tooling stays out of a viewer\u2019s menu');
+  // Import REPLACES the route, so it is an editing entry: a viewer must not be
+  // offered it (its confirm handler assigns _panelState.waypoints outright).
+  t.assert(viewerHtml.indexOf('data-action="import-route"') === -1,
+    'no Import item in a viewer (importing would overwrite the route it is showing)');
+  t.assert(viewerHtml.indexOf('data-action="export-route"') !== -1
+    && viewerHtml.indexOf('data-action="download-map"') !== -1
+    && viewerHtml.indexOf('data-action="google-maps"') !== -1,
+    '...while Export, Download map and the open-elsewhere links stay');
 
   // Nothing that WRITES to the route is rendered at all.
   t.assert(viewerHtml.indexOf('mp-add-poi-wrap') === -1

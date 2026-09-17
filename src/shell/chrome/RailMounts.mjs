@@ -327,11 +327,11 @@ const DEPLOYED_TABS = [
   // sidebar, like the other optional tools.
   { id: 'pitch',           icon: '⛺', label: 'Pitch Guide'           },
   // Route Map tool tab — user request: a MAP button on the Active Trip
-  // sidebar. Opens the full MapPanel seeded with the trip's route (or the
-  // start → waypoints → destination chosen when the trip was created),
-  // where waypoints stay editable. Routed through the dedicated
-  // globalOpenActiveTripMap seam (see _deployedOpenTool below) so it opens
-  // as a full panel overlay instead of the AT side inspector.
+  // sidebar. Opens the trip's route (or the start → waypoints → destination
+  // chosen when the trip was created) on the full MapPanel in VIEW-ONLY mode
+  // (user request: on trail the map is read, not edited). Routed through the
+  // dedicated globalOpenActiveTripMap seam (see _deployedOpenTool below) so
+  // it opens as a full panel overlay instead of the AT side inspector.
   { id: 'map',             icon: '🗺️', label: 'Map'                  },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
@@ -375,7 +375,7 @@ const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map'];
 // click path and the roving keyboard nav so both behave identically.
 // Generic tools route through globalShowPanel (which ActiveTripView wires
 // to the AT side inspector / registered InspectorSlot panels). The MAP tool
-// opens the full MapPanel seeded with the trip's route via the dedicated
+// opens the trip's route on the VIEW-ONLY MapPanel via the dedicated
 // globalOpenActiveTripMap seam (owned by ActiveTripView); a fallback call
 // keeps the button working if that seam isn't loaded yet (early boot).
 function _deployedOpenTool(tabId) {
@@ -387,7 +387,8 @@ function _deployedOpenTool(tabId) {
       return;
     }
     // Fallback — no trip-specific seam available yet: open a plain full
-    // MapPanel (empty waypoints). The seam owns route seeding, not this.
+    // MapPanel (empty waypoints, editable). The seam owns route seeding AND
+    // the view-only decision, not this.
     if (typeof window !== 'undefined' && window.globalRightInspector
         && typeof window.globalRightInspector.mountPanel === 'function') {
       try { window.globalRightInspector.mountPanel('map', null, { push: true, fullscreen: true }); } catch (_) {}

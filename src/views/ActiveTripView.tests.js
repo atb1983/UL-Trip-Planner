@@ -10802,14 +10802,17 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
     'no routeId → the draft still reaches the card (trip chain source)');
 });
 
-// ─── Active Trip MAP sidebar button → full MapPanel with the trip route ────
+// ─── Active Trip MAP sidebar button → VIEW-ONLY map with the trip route ────
 // Backs the deployed-rail MAP tool tab (user request). globalOpenActiveTripMap
-// opens the full MapPanel seeded with the trip's route when the trip was
-// created from a saved route; otherwise it marks the trip's own
-// start → waypoints → destination chosen at creation. Waypoints stay editable.
-tester.group('globalOpenActiveTripMap opens the full MapPanel with the trip route / itinerary', () => {
+// opens the trip's route on the full MapPanel when the trip was created from a
+// saved route; otherwise it seeds the trip's own start → waypoints →
+// destination chosen at creation. VIEW-ONLY (user request): on trail the map
+// is something to read, and an editable canvas invites mid-trip route edits.
+tester.group('globalOpenActiveTripMap opens the full MapPanel read-only with the trip route / itinerary', () => {
   // (a) Trip created from a saved route → the route's waypoints load
-  //     fullscreen, editable (routeId passed back for save-override).
+  //     fullscreen, READ-ONLY (routeId passed back so the viewer's ⋮ menu can
+  //     offer its Plan-a-trip handoff).
+  const sb3Src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const win = makeDefaultSandboxWindow();
   win.__lsStore['td_shell_designer_draft'] = JSON.stringify({
     origin: 'Yosemite', originName: 'Yosemite', activity: 'hike', startDate: '2026-08-09',
@@ -10834,7 +10837,17 @@ tester.group('globalOpenActiveTripMap opens the full MapPanel with the trip rout
     && mountCalls.opts.waypoints[0].lat === 40.1 && mountCalls.opts.waypoints[2].name === 'End'
     && mountCalls.opts.transportMode === 'walk'
     && mountCalls.flags && mountCalls.flags.fullscreen === true && mountCalls.flags.push === true,
-    'route-backed trip opens the full MapPanel with the route waypoints (editable)');
+    'route-backed trip opens the full MapPanel with the route waypoints');
+  tester.assert(mountCalls.opts.readOnly === true,
+    'the MAP button opens the trip route VIEW-ONLY (read-only canvas)');
+  // Route ROLES by position: the viewer's rows and markers read ⛳ / 📍 / 🏁
+  // from `type`, which a bare waypoint list does not carry.
+  tester.assert(mountCalls.opts.waypoints[0].type === 'origin'
+    && mountCalls.opts.waypoints[1].type === 'waypt'
+    && mountCalls.opts.waypoints[2].type === 'dest',
+    '...with the trip chain\u2019s endpoint roles stamped (⛳ first / 🏁 last)');
+  tester.assert(sb.window.globalGetActiveTripRoute().waypoints[0].type === undefined,
+    'the role stamping COPIES — it never mutates the shared resolver\u2019s records');
 
   // (b) No associated route → itinerary seeded from the trip's own
   //     start → waypoints → destination (coordinates from the draft).
@@ -10879,11 +10892,26 @@ tester.group('globalOpenActiveTripMap opens the full MapPanel with the trip rout
     resolve: function (name) { geocodeNames.push(name); return Promise.resolve({ lat: 41.3, lon: 2.3, name: name }); },
   };
   sb3.window.globalOpenActiveTripMap();
-  tester.assert(mountCalls3 && mountCalls3.waypoints.length === 2
-    && mountCalls3.waypoints[0].name === 'Start' && mountCalls3.waypoints[1].name === 'End',
-    'name-only stop: origin + destination mark the map immediately (2 waypoints)');
   tester.assert(geocodeNames.indexOf('Lake Camp') !== -1,
-    'name-only stop is forwarded to the geocoder (LocationCoordinator.resolve) for later placement');
+    'name-only stop is forwarded to the geocoder (LocationCoordinator.resolve)');
+  // A read-only panel takes its waypoints at MOUNT time (insertWaypoint is a
+  // no-op in a viewer), so the opener waits for the geocode instead of opening
+  // a route with the stop missing — the mount lands on the promise.
+  tester.assert(mountCalls3 === null,
+    'the viewer does NOT open before the name-only stop resolves');
+  tester.assert(sb3Src.indexOf('Promise.all(pending.map(function (n) { return _resolveTripStopName(n); }))') !== -1
+    && sb3Src.indexOf('_mountActiveTripRouteViewer(data, resolved)') !== -1
+    && sb3Src.indexOf('setTimeout(openOnce, AT_MAP_RESOLVE_WAIT_MS)') !== -1,
+    '...it opens on whichever settles first: the geocodes, or the bounded wait (never a dead button)');
+  // The merge that hands those coordinates to the panel — same route ORDER the
+  // editable path produced: the stop rides just BEFORE the destination.
+  const merged = sb3._atTripRouteWaypoints(
+    [{ name: 'Start', lat: 41.0, lon: 2.0 }, { name: 'End', lat: 41.5, lon: 2.5 }],
+    [{ name: 'Lake Camp', lat: 41.3, lon: 2.3 }]);
+  tester.assert(merged.length === 3 && merged[1].name === 'Lake Camp'
+    && merged[2].name === 'End' && merged[2].type === 'dest'
+    && merged[1].type === 'waypt',
+    'a resolved stop is spliced before the destination and keeps the middle role');
 
   // (d) RT-2: the routing profile follows the TRIP's own activity when no
   //     saved route is attached. Before, transportMode was hardcoded 'walk',
