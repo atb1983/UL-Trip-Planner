@@ -1845,8 +1845,10 @@ pair sits in a right-aligned `.sr-meta-tail` cluster that owns `margin-left: aut
 its own up inside it — two competing auto margins on one flex line SPLIT the free space, which would
 have parked the clipboard in the middle of the row), and the tooltip became dictionary-driven
 (`panel.savedRoutes.routeCalculated`, EN + ES) instead of a hardcoded `title`. The trip designer's
-twin (`td-route-status-item is-calc` in `js/views/trip-designer/map.mjs`) still draws the checkmark
-and is deliberately untouched here.
+twin (`td-route-status-item is-calc` in `js/views/trip-designer/map.mjs` + the applied-route chip in
+`js/views/trip-designer/state.mjs`) was left on the checkmark in this change and picked up the SAME
+📋 marker afterwards (the chip's label also reads "Calculated", keyed `designer.route.calcLabel` /
+`designer.route.calcTitle` so it can never drift from the row's tooltip).
 
 **Coverage.** `SavedRoutesPanel.tests.js` 385 → 388 (footer placement + hidden state + canonical CTA,
 the grip/chevron family, the absence of `sr-detail-toggle` in markup **and** CSS, and the header-row

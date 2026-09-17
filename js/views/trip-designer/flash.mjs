@@ -690,6 +690,27 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
       }
     });
   }
+  // Header Stale chip → the SAME forced refresh (user request: "if stale we
+  // need to tint this yellow and if click it should refresh"). It delegates to
+  // the identical tdRefreshForecastForLocation(..., true) call the ↻ button
+  // makes, so the designer keeps exactly ONE refresh path. The chip must stay
+  // VISIBLE (it is status copy), so unlike the ↻ button it is DISABLED — never
+  // hidden — when there is no live forecast to refresh: demo payloads read as
+  // stale too, and a refresh there could only be a dead affordance.
+  var staleBtn = card.querySelector('#td-env-stale-badge');
+  if (staleBtn && !staleBtn._wired) {
+    staleBtn._wired = true;
+    staleBtn.disabled = !tdWeatherLive();
+    staleBtn.addEventListener('click', function (e) {
+      // The chip lives inside the card's toggle header — keep the click from
+      // also collapsing the card (the header handler also skips <button>s).
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      var state = tdGetState();
+      if (state && state.origin && typeof tdRefreshForecastForLocation === 'function') {
+        tdRefreshForecastForLocation(null, state, true);
+      }
+    });
+  }
   // Demo-data badge → canonical API-key config flow (user request: same
   // behavior as the widgets). Click OR Enter/Space opens the key config;
   // stopPropagation keeps the click from collapsing the card (the badge

@@ -120,7 +120,9 @@ function buildHarness(opts) {
   const calls = { openFull: 0, stateChanges: [] };
   let currentState = opts.initialState || 'expanded';
   // DOM tree: document > slot[data-widget] > .widget > .w-h > button
-  const slot = makeFakeEl({ attrs: { 'data-widget': 'Score' } });
+  // `slotInteractive` models the whole-card role="button" pattern the MapWidget
+  // uses (the SLOT itself is the clickable card).
+  const slot = makeFakeEl({ attrs: { 'data-widget': 'Score' }, interactive: !!opts.slotInteractive });
   const widget = makeFakeEl({ classes: ['widget'], parent: slot });
   const header = makeFakeEl({ classes: ['w-h'], parent: widget, header: true });
   const button = makeFakeEl({ classes: ['wam-trigger'], parent: header, interactive: true });
@@ -133,7 +135,11 @@ function buildHarness(opts) {
     // Mirror the real compact-widget handlers (Score/Insights/Forecast/…):
     // interactive targets keep their own tap; only card-background taps
     // open the Full panel (and stop propagation like the real handlers).
-    if (ev && ev.target && ev.target.closest && ev.target.closest(INTERACTIVE_SEL)) return;
+    // A whole-card role="button" slot is the CARD, not a control inside it —
+    // the real handlers guard on `closest('a, button, .leaflet-container')`
+    // and would never match their own slot, so the slot itself is excluded.
+    const hit = ev && ev.target && ev.target.closest && ev.target.closest(INTERACTIVE_SEL);
+    if (hit && hit !== slot) return;
     calls.openFull++;
     if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
   });
@@ -280,6 +286,43 @@ async function runTests() {
       'menu item click does NOT toggle the widget via the header delegate');
     t.assert(resItem.stopped === false,
       'menu item click is NOT swallowed (the WAM onMenuClick handler may act)');
+  });
+
+  await tester.group('whole-card role="button" widget: header tap still collapses (My Location regression)', async (t) => {
+    // The MapWidget is the one widget whose SLOT carries role="button" (the
+    // whole card opens the set-home panel on a tap) while still using the
+    // shared BaseWidget chrome. Because the delegate's interactive selector
+    // matches `[role="button"]`, `target.closest` reached that ancestor slot
+    // from EVERY header tap, so the delegate bailed out and the header never
+    // collapsed — "when tapping on the header it doesn't toggle the collapse
+    // as we do with other widget's header" (user report).
+    const h = buildHarness({ slotInteractive: true });
+    h.loadWidget();
+
+    const title = makeFakeEl({ classes: ['w-title'], parent: h.els.header });
+    const res = h.dispatchClick(title);
+    t.assert(h.calls.stateChanges.length === 1 && h.calls.stateChanges[0] === 'mini',
+      'header tap on a whole-card role="button" widget collapses it');
+    t.assert(h.calls.openFull === 0,
+      'header tap does NOT open the Full panel');
+    t.assert(res.stopped === true, 'header tap propagation was stopped');
+
+    // A role="button" control INSIDE the header (Forecast/WeatherTimeline's
+    // meta chips) still owns its own click — only the whole-card ancestor is
+    // ignored by the containment rule.
+    const meta = makeFakeEl({ classes: ['w-meta'], parent: h.els.header, interactive: true });
+    h.calls.stateChanges.length = 0;
+    const resMeta = h.dispatchClick(meta);
+    t.assert(h.calls.stateChanges.length === 0,
+      'in-header role="button" control does NOT collapse the widget');
+    t.assert(resMeta.stopped === false,
+      'in-header role="button" control click is NOT swallowed');
+
+    // The card's own role="button" does not block body taps either.
+    h.calls.stateChanges.length = 0;
+    h.dispatchClick(h.els.body);
+    t.assert(h.calls.openFull === 1, 'body tap on the whole-card widget still opens the Full panel');
+    t.assert(h.calls.stateChanges.length === 0, 'body tap does not collapse the widget');
   });
 
   await tester.group('body taps still open the full panel (unchanged behavior)', async (t) => {

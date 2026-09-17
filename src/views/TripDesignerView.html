@@ -800,7 +800,13 @@
     white-space: nowrap;
   }
   /* Header Stale chip (mockup: ic demo → stale): amber pill in the card
-     header, visible only while the payload is genuinely stale. */
+     header, visible only while the payload is genuinely stale.
+     It is a real <button> because it doubles as the refresh affordance
+     (user request: "if stale … if click it should refresh"); the pill's
+     surface/typography come from the rule above + `.td-insp-head .ic`, so
+     only the interactive affordances are added here. Size parity with the
+     sibling ↻ button is deliberate — the header is dense card chrome, and
+     this control must not out-shout the forecast button beside it. */
   .td-env-stale-badge {
     background: rgba(245,158,11,0.12);
     border-color: rgba(245,158,11,0.35);
@@ -812,6 +818,16 @@
     padding: 2px 7px;
     border-radius: 99px;
     white-space: nowrap;
+    font-family: inherit;
+  }
+  .td-env-stale-badge:not(:disabled) { cursor: pointer; }
+  .td-env-stale-badge:not(:disabled):hover {
+    background: rgba(245,158,11,0.22);
+    border-color: rgba(245,158,11,0.55);
+  }
+  .td-env-stale-badge:focus-visible {
+    outline: 2px solid #fbbf24;
+    outline-offset: 2px;
   }
   .td-env-stale-badge[hidden] { display: none; }
 
@@ -9447,6 +9463,10 @@
     'designer.route.stopsMany': { en: '{n} stops', es: '{n} paradas' },
     // Estimates marker on the applied-route chip (no calculated line yet).
     'designer.route.estimated': { en: 'Estimated — no calculated route yet', es: 'Estimado — aún sin ruta calculada' },
+    // Calculated marker on the applied-route chip — the SAME 📋 + wording
+    // the Saved Routes row uses for the same fact.
+    'designer.route.calcLabel': { en: 'Calculated', es: 'Calculada' },
+    'designer.route.calcTitle': { en: 'Route calculated', es: 'Ruta calculada' },
     // ── Collapsed-section quick peek ─────────────────────────────
     // Shown in each section header while collapsed so the user can see
     // the selected values without expanding (empty = muted "Not set").

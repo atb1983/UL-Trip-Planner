@@ -11844,6 +11844,90 @@ async function runTests() {
       'an unlocated stop does not count as a drawable point');
   });
 
+  // Group — the Conditions card's Stale chip IS the refresh affordance.
+  // TODO-list request: "trip condition if stale we need to tint this yellow and
+  // if click it should refresh (update it)". The amber tint already shipped;
+  // what was missing was a way to ACT on it, because the chip was a
+  // non-interactive <span>. It is now a real <button> that delegates to the
+  // SAME forced refresh the ↻ control makes — one refresh path, two entry
+  // points — so the two can never drift.
+  await tester.group('Conditions card: the Stale chip refreshes the forecast (one refresh path)', async (t) => {
+    // (a) Static contract: a real <button> (native Enter/Space + focus ring),
+    //     named and titled through the ↻ control's own dict key.
+    t.assert(/<button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge"[^>]*data-i18n="designer\.env\.stale\.badge"[^>]*data-i18n-aria-label="designer\.env\.refresh\.aria"[^>]*data-i18n-title="designer\.env\.refresh\.aria"/.test(mjsSrc),
+      'the Stale chip is a <button> carrying the shared refresh name/title hooks');
+
+    // (b) The wiring itself. tdWireEnvRefresh(card) resolves its controls from
+    //     the card, so hand it those two controls directly: this exercises the
+    //     REAL wiring code without standing up the whole card DOM.
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.tdGetState();
+    st.origin = 'Mock City';
+    st.startDate = '2026-08-07T12:00';
+
+    // Record the refresh calls (the chip never re-implements the fetch — it
+    // must reach the same tdRefreshForecastForLocation seam the ↻ makes).
+    const forced = [];
+    const recorder = function (canvasEl, state, force) {
+      forced.push({ canvasEl: canvasEl, force: force === true, state: state });
+    };
+    sb.sandbox.tdRefreshForecastForLocation = recorder;
+    sb.sandbox.window.tdRefreshForecastForLocation = recorder;
+
+    function fakeControl() {
+      return {
+        _clickHandlers: {},
+        _attrs: {},
+        hidden: false,
+        disabled: false,
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return this._attrs[k] !== undefined ? this._attrs[k] : null; },
+        addEventListener(type, fn) {
+          (this._clickHandlers[type] = this._clickHandlers[type] || []).push(fn);
+        },
+      };
+    }
+    const chip = fakeControl();
+    const refreshBtn = fakeControl();
+    const card = {
+      querySelector(sel) {
+        if (sel === '#td-env-stale-badge') return chip;
+        if (sel === '#td-env-refresh-btn') return refreshBtn;
+        return null;
+      },
+    };
+    sb.sandbox.tdWireEnvRefresh(card);
+    t.assert((chip._clickHandlers.click || []).length === 1,
+      'the Stale chip carries exactly one click wiring');
+    // The chip stays VISIBLE (it is status copy) but is only actionable while
+    // there is a live forecast to refresh — the SAME liveness rule that hides
+    // the ↻ button, so the two entry points gate identically.
+    t.assert(chip.disabled === !sb.sandbox.tdWeatherLive(),
+      'the chip is actionable exactly while LIVE weather exists (got disabled='
+      + chip.disabled + ' vs tdWeatherLive=' + sb.sandbox.tdWeatherLive() + ')');
+    (chip._clickHandlers.click || []).forEach(function (fn) {
+      fn({ stopPropagation: function () {} });
+    });
+    t.assert(forced.length === 1 && forced[0] && forced[0].force === true && forced[0].canvasEl === null,
+      'tapping the Stale chip runs the FORCED refresh against the CURRENT state'
+      + ' (got ' + JSON.stringify(forced) + ')');
+    t.assert(forced.length === 1 && forced[0] && forced[0].state === st,
+      'the refresh reads the live designer state, never a stale copy');
+
+    // The ↻ control makes the identical call — the chip is a second DOOR to
+    // one path, not a second path.
+    forced.length = 0;
+    (refreshBtn._clickHandlers.click || []).forEach(function (fn) { fn(); });
+    t.assert(forced.length === 1 && forced[0] && forced[0].force === true && forced[0].canvasEl === null,
+      'the ↻ control makes the same forced call for the current state (one refresh path)'
+      + ' (got ' + JSON.stringify(forced) + ')');
+    t.assert(forced.length === 1 && forced[0] && forced[0].state === st,
+      'both refresh doors read the one live designer state');
+  });
+
   return tester.report();
 }
 
