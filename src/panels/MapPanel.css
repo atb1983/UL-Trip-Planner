@@ -2129,8 +2129,8 @@
   background: rgba(255,255,255,0.06);
 }
 .mp-details-header:hover .mp-details-collapse-btn { color: var(--accent, #06b6d4); }
-/* Collapsed → chevron down; expanded → chevron up (rotate 180deg) */
-.mp-details:not(.collapsed) .mp-details-collapse-btn { transform: rotate(180deg); }
+/* Collapsed → chevron up; expanded → chevron down (rotate 180deg) */
+.mp-details.collapsed .mp-details-collapse-btn { transform: rotate(180deg); }
 /* Narrow columns: "Details and Elevation" is ~146px at 10px/800 and the
    chevron's 28px box + gap no longer fit, so the heading wraps to a second
    line instead of sliding under the control. This MUST stay after the base

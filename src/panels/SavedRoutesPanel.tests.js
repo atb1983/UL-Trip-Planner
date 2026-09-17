@@ -812,10 +812,14 @@ async function runTests() {
       && /\.sr-cache-badge\.cached \{/.test(badgeCss)
       && /\.sr-cache-badge\.partial \{/.test(badgeCss),
       'the badge class handed to the controller (and both painted states) is styled');
-    // `display` must stay off the base rule, or [hidden] would beat the UA rule
-    // and the badge would sit visible on every route that has no offline copy.
-    t.assert(!/display:/.test((badgeCss.match(/\.sr-cache-badge \{[^}]*\}/) || [''])[0]),
-      'the badge base rule leaves display to the UA so [hidden] keeps working');
+    // The badge is now a `<button>` (user request: a "downloaded button"), so
+    // the base rule must set `display: inline-flex` to center the glyph. This
+    // is safe: `[hidden] { display: none !important }` still wins, so an
+    // undownloaded route never leaks a visible button.
+    var badgeBaseRules = (badgeCss.match(/\.sr-cache-badge\s*\{[^}]+\}/g) || []);
+    var baseRule = badgeBaseRules.find(function (r) { return /margin-left:\s*auto/.test(r); }) || badgeBaseRules[0] || '';
+    t.assert(/display:\s*inline-flex/.test(baseRule),
+      'the badge base rule sets display:inline-flex (button, centered glyph)');
     t.assert(/hasDownloadMarker: function \(route\) \{ return !!\(route && route\.mapCachedAt\); \}/.test(mjsSrc),
       'only a really-downloaded route may claim offline coverage');
     // The warm's two-phase labelling (fetching, then the slow verification)
@@ -890,7 +894,7 @@ async function runTests() {
     // …and it renders inside the meta row's tail, before the badge.
     const tailOpenAt = mjs.indexOf("'<span class=\"sr-meta-tail\">'");
     const calcAt = mjs.indexOf('sr-route-status-item is-calc');
-    const badgeAt = mjs.indexOf("'<span class=\"sr-cache-badge\" data-cache-route=\"'");
+    const badgeAt = mjs.indexOf("'<button type=\"button\" class=\"sr-cache-badge\" data-cache-route=\"'");
     t.assert(tailOpenAt !== -1 && calcAt > tailOpenAt,
       'it lives in the meta row\'s right-aligned tail cluster');
     t.assert(calcAt > 0 && badgeAt > calcAt,
@@ -925,12 +929,12 @@ async function runTests() {
       'the button ships the warming progress affordance the controller animates');
     // The spinner's own display rule beats the UA [hidden] rule — without this
     // override it spins at rest (it is toggled by the hidden attribute). Same
-    // for the cost sub-line the controller hides once the area is stored.
+    // for the cost hint the controller hides once the area is stored.
     const cssSrc = readSrc(path.join(__dirname, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-cache-progress\[hidden\] \{ display: none; \}/.test(cssSrc)
-      && /#sr-cache-btn \{ flex-wrap: wrap; \}/.test(cssSrc)
+      && /#sr-cache-btn \{ gap: \d+px; \}/.test(cssSrc)
       && /#sr-cache-btn \[data-cache-hint\]\[hidden\] \{ display: none; \}/.test(cssSrc),
-      'the resting spinner + cost line are actually hidden and wrap under the label');
+      'the resting spinner + cost hint are actually hidden, and the button stays single-line');
     t.assert(/result\.coverage/.test(ctlSrc) && /result\.capped/.test(ctlSrc),
       'the shared controller reports coverage and bounded partial completion');
     // Persistence gate: never claim “Cached” unless the warm step VERIFIED the

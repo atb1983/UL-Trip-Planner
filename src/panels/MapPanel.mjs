@@ -5036,7 +5036,11 @@ import {
         var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
         if (!mi || typeof mi.flyTo !== 'function') return;
         mi.flyTo([pt.lat, pt.lon], Math.max(mi.getZoom(), 13), { duration: 0.6 });
-      }
+      },
+      // The collapse chevron opens the route-details PAGE (turn-by-turn steps),
+      // not the inline strip toggle. The header bar still toggles the inline
+      // section; the button is the shortcut to the full view.
+      onToggleClick: function () { _openRouteDetails(); }
     });
 
     // Clear route — the destructive action now lives ON the page (user

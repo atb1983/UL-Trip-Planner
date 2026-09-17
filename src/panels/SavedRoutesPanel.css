@@ -371,23 +371,42 @@
 }
 .sr-meta-tail .sr-cache-badge { margin-left: 0; }
 
-/* Offline-map badge on a route row and on the condensed detail card
+/* Offline-map button on a route row and on the condensed detail card
    (offline-map §10.1). The shared OfflineMapAction controller owns the STATE
    — it clears `hidden` and swaps the class to `.cached` / `.partial` — but the
-   look belongs to the host. This class had no rule at all, so the painted
-   💾 / ⚠️ landed as a bare inline glyph wedged against the relTime with no
-   size or spacing of its own; the trip designer's twin
-   (.td-route-row-cache-badge) was styled from the start. `display` is
-   deliberately left to the UA so `[hidden]` keeps working on first paint. */
+   look belongs to the host. Rendered as a button so it reads as interactive;
+   hydrated from the same seam as the Map panel's route badges. */
 .sr-cache-badge {
   margin-left: auto;
-  font-size: 10px;
-  line-height: 1;
-  cursor: default;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; height: 28px; padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  font-size: 10px; line-height: 1;
+  cursor: pointer;
   flex-shrink: 0;
+  transition: all 0.15s;
 }
-.sr-cache-badge.cached { color: var(--success, #10b981); }
-.sr-cache-badge.partial { color: var(--warning, #f59e0b); filter: saturate(0.7); }
+.sr-cache-badge.cached {
+  color: var(--success, #10b981);
+  border-color: rgba(16,185,129,0.25);
+  background: rgba(16,185,129,0.08);
+}
+.sr-cache-badge.partial {
+  color: var(--warning, #f59e0b);
+  filter: saturate(0.7);
+  border-color: rgba(245,158,11,0.25);
+  background: rgba(245,158,11,0.08);
+}
+.sr-cache-badge:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.20);
+}
+.sr-cache-badge:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
 .sr-route-status {
   display: inline-flex;
   align-items: center;
@@ -654,16 +673,19 @@
 }
 
 /* Offline-map cost on the detail CTA (the shared OfflineMapAction controller
-   paints [data-cache-hint]): a sub-line under the label, so the button never
-   widens the actions row it shares with Edit / Plan Trip. */
-#sr-cache-btn { flex-wrap: wrap; }
+   paints [data-cache-hint]): shown inline beside the label, separated by a
+   thin divider, so the button stays one line tall and matches the Edit/Plan
+   buttons beside it. */
+#sr-cache-btn { gap: 6px; }
 #sr-cache-btn [data-cache-hint] {
-  flex-basis: 100%;
-  margin-top: -2px;
+  flex: 0 0 auto;
   font-size: 10px;
   font-weight: 600;
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255,255,255,0.15);
+  margin-left: 2px;
 }
 #sr-cache-btn [data-cache-hint][hidden] { display: none; }
 
