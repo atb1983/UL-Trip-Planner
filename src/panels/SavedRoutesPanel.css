@@ -20,10 +20,13 @@
    flex rows like .sr-sort-row). Scoped reset per AGENTS.md guidance.
    Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar),
    .sr-filter-toggle (needs its explicit 44×44px size — a higher-specificity
-   width:auto here would collapse the ⋯ button back to the glyph's width),
-   and .sr-detail-toggle (needs its full-width collapsible bar — width:auto
-   would shrink it back to the chevron's glyph width). */
-.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle):not(.sr-import-pick-drop):not(.sr-detail-toggle) {
+   width:auto here would collapse the ⋯ button back to the glyph's width), and
+   .mp-details-collapse-btn, which is the SHARED strip's chevron
+   (js/route-details.mjs): the strip is hosted inside this .sr-root too, so the
+   same reset was silently collapsing its 28px .panel-icon-btn-sm box to ~22px
+   in this panel only (measured in Chromium) — the panel's own copy of the
+   control had no such problem, the shared one did. */
+.sr-root button:not(.sr-sidebar-toggle):not(.sr-filter-toggle):not(.sr-import-pick-drop):not(.mp-details-collapse-btn) {
   width: auto; margin-top: 0;
 }
 
@@ -101,12 +104,11 @@
 .sr-sidebar-content .sr-course-list { flex-shrink: 1; }
 
 /* ── Collapse toggles — shared visual language (consolidated) ────────
-   Both the sidebar edge grip and the route-detail bar are collapse
-   controls and share the same look: a transparent surface that reveals
-   the shared accent hover + focus glow, plus a common raised surface so the
-   two toggles look like ONE control family (sidebar grip + detail bar).
-   Only orientation/sizing stays per-toggle (see their own rules below). */
-.sr-sidebar-toggle, .sr-detail-toggle {
+   Every disclosure control in the panel is ONE family: a small, bordered
+   translucent surface that reveals the shared accent on hover plus a focus
+   glow. The sidebar edge grip and the detail title-row chevron share this
+   base; only orientation/sizing stays per-control (see their own rules). */
+.sr-sidebar-toggle {
   margin-top: 0; padding: 0; border: 1px solid rgba(255,255,255,0.10);
   background: rgba(0,0,0,0.35); overflow: visible;
   color: var(--text-tertiary, #64748b);
@@ -115,16 +117,16 @@
   border-radius: 6px;
   transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
-.sr-sidebar-toggle:hover, .sr-detail-toggle:hover {
+.sr-sidebar-toggle:hover {
   color: var(--accent, #06b6d4);
   border-color: rgba(6,182,212,0.35);
   background: rgba(6,182,212,0.10);
   text-shadow: 0 0 10px rgba(6,182,212,0.4);
 }
-.sr-sidebar-toggle:active, .sr-detail-toggle:active {
+.sr-sidebar-toggle:active {
   background: rgba(6,182,212,0.16);
 }
-.sr-sidebar-toggle:focus-visible, .sr-detail-toggle:focus-visible {
+.sr-sidebar-toggle:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
 
@@ -353,6 +355,22 @@
 }
 .sr-course-meta .meta-sep { color: var(--text-tertiary, #64748b); opacity: 0.25; font-weight: 800; }
 
+/* Right-aligned tail of the course meta row (user request): the
+   route-calculated marker and the offline badge, side by side, with the
+   clipboard immediately LEFT of the 💾. The CLUSTER owns the auto margin, not
+   the badge — two auto margins in one flex line split the free space between
+   them, which would push the clipboard into the middle of the row instead of
+   against the badge it belongs with. Used on the course rows only; the
+   condensed view's badge stays a direct child (its own auto margin is right). */
+.sr-meta-tail {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.sr-meta-tail .sr-cache-badge { margin-left: 0; }
+
 /* Offline-map badge on a route row and on the condensed detail card
    (offline-map §10.1). The shared OfflineMapAction controller owns the STATE
    — it clears `hidden` and swaps the class to `.cached` / `.partial` — but the
@@ -562,33 +580,19 @@
   display: flex; flex-direction: column;
   padding: 0;
 }
+/* No surface of its own (user request): the title/actions row sits directly on
+   the section, so the header stops painting a second, darker panel inside an
+   already-dark .sr-detail. Only the divider that separates it from the body
+   below remains. */
 .sr-detail-header {
   position: relative; z-index: 1;
-  background: color-mix(in srgb, var(--bg, #0b0f19) 88%, transparent);
   border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
 }
-/* Full-width grip-bar toggle across the top of the detail area. Only the
-   chevron (centered, pointing down when expanded, up when collapsed);
-   text removed per request. Shared surface/hover/focus live in the
-   consolidated .sr-sidebar-toggle, .sr-detail-toggle rule above. */
-.sr-detail-toggle {
-  width: 100%; height: 30px; padding: 0;
-  /* Lighter surface than the dark sidebar grip so the detail bar reads as a
-     raised, in-content control rather than a heavy black strip. */
-  background: rgba(255,255,255,0.04);
-  font-size: 12px; text-align: center;
-  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
-}
-.sr-detail-toggle:hover { background: rgba(6,182,212,0.10); }
-.sr-detail-toggle-chevron {
-  transition: transform 0.15s ease;
-  font-size: 18px; font-weight: 800; line-height: 1;
-  color: var(--text-secondary, #94a3b8);
-}
-.sr-detail-toggle:hover .sr-detail-toggle-chevron { color: var(--accent, #06b6d4); }
-.sr-detail.collapsed .sr-detail-toggle-chevron { transform: rotate(180deg); }
+/* No disclosure rule lives here any more (user request): the section is always
+   expanded, so the title-row chevron, its rotation state and the whole
+   folded-state rule are retired — with them goes the only reason this panel
+   ever put a state class on the section. */
 .sr-detail-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
-.sr-detail.collapsed .sr-detail-body { display: none; }
 /* Detail title + actions share one header row: title left, actions right. */
 .sr-detail-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -680,7 +684,7 @@
    its own ellipsizable span (a bare text node inside a flex row is never
    ellipsized). */
 .sr-stats {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 6px;
 }
 .sr-stat {
   background: rgba(255,255,255,0.03);
@@ -736,13 +740,41 @@
    Amber = caveat, not error. The icon is the only visible cue, so the full
    sentence lives on its title + accessible name. */
 .sr-stats.is-estimated {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto auto;
 }
 .sr-stats-warn {
   align-self: center; justify-self: center;
   font-size: 12px; line-height: 1;
   color: var(--warning, #f59e0b);
   cursor: help;
+}
+
+/* Route Details button in the stats row (user request). Sits in the fifth
+   grid track, always visible — the row becomes `repeat(4, minmax(0,1fr)) auto`
+   even when the route is not estimated. When estimated, the warning icon gets
+   its own sixth track so neither cell crowds the other. */
+.sr-details-link {
+  display: flex; align-items: center; gap: 4px; width: 100%;
+  min-height: 36px; margin: 0; padding: 6px 8px;
+  border: 1px solid rgba(6,182,212,0.28);
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(6,182,212,0.08);
+  color: var(--accent, #06b6d4);
+  font: 700 9px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.3px;
+  cursor: pointer; text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.sr-details-link:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.45); }
+.sr-details-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sr-details-link-ico { flex: 0 0 auto; font-size: 12px; }
+.sr-details-link-body { flex: 1 1 auto; min-width: 0; }
+.sr-details-link-label {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sr-details-link-arrow { margin-left: auto; flex: 0 0 auto; opacity: 0.8; font-size: 11px; }
+@media (max-width: 560px) {
+  .sr-details-link { min-height: 44px; }
 }
 
 /* Detail info group */
@@ -788,6 +820,66 @@
 }
 .sr-overflow-divider {
   height: 1px; margin: 3px 6px; background: rgba(255,255,255,0.10);
+}
+
+/* Route Details page (user request): full-height page inside the panel that
+   replaces the normal detail view when the stats-row "Route details" button
+   is pressed. Mirrors the Map panel's mp-route-page pattern. */
+.sr-route-page {
+  flex: 1; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 10px;
+  container-type: inline-size;
+  container-name: sr-route-page;
+}
+.sr-route-page[hidden] { display: none; }
+.sr-route-page-head {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.sr-route-page-back { font-size: 12px; }
+.sr-route-page-title {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  flex: 1 1 auto; overflow: hidden;
+  font-size: 10px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.6px; color: var(--text-primary, #f8fafc);
+}
+.sr-route-page-title > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sr-route-page-title { min-width: 96px; }
+.sr-route-page-body {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: 3px;
+  padding-right: 2px;
+}
+.sr-step-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 6px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.04);
+  border-left: 2px solid transparent;
+  font-size: 10px; font-weight: 600;
+}
+.sr-step-num {
+  flex: 0 0 auto; width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(6,182,212,0.15);
+  color: var(--accent, #06b6d4); font-size: 10px; font-weight: 800;
+}
+.sr-step-instr {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sr-step-dist {
+  flex: 0 0 auto; color: var(--text-secondary, #94a3b8);
+  font-size: 9px; font-weight: 600;
+}
+@media (max-width: 480px) {
+  .sr-route-page-head { flex-wrap: wrap; row-gap: 2px; }
+  .sr-route-page-title {
+    flex: 1 1 100%; font-size: 10px; font-weight: 700;
+    letter-spacing: 0; text-transform: none;
+  }
 }
 
 /* Per-route "⋯" trigger (course rows + detail actions) */
@@ -944,30 +1036,17 @@
   margin-bottom: 10px;
 }
 
-/* ── Create new route (pinned to sidebar bottom) ─────────────────────  
-   The button is the last child of the scrollable `.sr-course-list`, so we
-   pin it to the visible bottom with `position: sticky` (its natural spot is
-   an opaque footer that never scrolls out of view above the routes). Solid
-   background + top shadow separate it from rows scrolling beneath. */
+/* ── Create new route (sidebar footer) ───────────────────────────────
+   The button is the LAST child of .sr-sidebar-content — a sibling AFTER the
+   scrollable .sr-course-list, not a child of it — so it sits on the rail's
+   bottom edge even when the list is short. Its looks are the canonical
+   .ul-cta--solid CTA (user request: no panel-local blue, follow the app's
+   primary button); this rule only holds its place in the column. */
 .sr-create-route-btn {
-  position: sticky; bottom: 0; z-index: 1;
-  width: 100%; margin: 0; padding: 11px 12px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border-radius: var(--radius-sm, 8px);
-  border: 1px solid transparent;
-  background: var(--accent-blue, #3b82f6);
-  color: #fff; cursor: pointer;
-  font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1;
-  box-shadow: 0 -6px 14px rgba(0,0,0,0.35), 0 4px 14px rgba(59,130,246,0.35);
-  transition: all 0.15s ease;
-}
-.sr-create-route-btn:hover {
-  background: var(--accent-blue, #3b82f6);
-  filter: brightness(1.12);
-  border-color: rgba(255,255,255,0.35);
-}
-.sr-create-route-btn:focus-visible {
-  outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px;
+  flex: 0 0 auto;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
 }
 
 /* ── Empty-state drag-and-drop target ─────────────────────────── */

@@ -164,8 +164,15 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     : _t('designer.offline.data.none', 'Routes, places, gear and journal stay on this device'));
 
   // ── Map row ─────────────────────────────────────────────────────────
+  // A reading already taken for THIS area is reused, so a re-render (a state
+  // change, a weather event, a keystroke) repaints the measured answer instead
+  // of flashing "Checking…" — the old code always re-entered 'checking' and
+  // only left it when a probe settled, so a second render during a probe could
+  // park the row there for good (user report: "sometimes it gets stuck").
   var mapChip, mapSub;
   var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+  var bboxKey = bbox ? _bboxKey(bbox) : '';
+  var known = (_lastMapState && bboxKey && bboxKey === _lastBboxKey) ? _lastMapState : null;
   if (!mapOn) {
     mapChip = { state: 'off', label: _t('designer.offline.state.off', 'Unavailable') };
     mapSub = _t('designer.offline.map.off', 'Map plugin is off');
@@ -173,7 +180,9 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     mapChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
     mapSub = _t('designer.offline.map.none', 'Add a location to size the area');
   } else {
-    mapChip = { state: 'checking', label: _t('designer.offline.state.checking', 'Checking…') };
+    mapChip = known
+      ? { state: known, label: _stateLabel(known) }
+      : { state: 'checking', label: _t('designer.offline.state.checking', 'Checking…') };
     mapSub = _mapSubText(estimateArea(bbox).bytes);
   }
   _setState(card.querySelector('[data-bind="td-off-map-state"]'), mapChip.state, mapChip.label);
@@ -183,46 +192,23 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // Computed from the FORECAST row we already resolved plus the map row's
   // state; the map state arrives async, so the verdict starts from the
   // last-known coverage and is re-rendered when the probe settles.
-  var mapState = _lastMapState || (bbox && mapOn ? 'checking' : (mapOn ? 'none' : 'off'));
+  var mapState = known || (bbox && mapOn ? 'checking' : (mapOn ? 'none' : 'off'));
   _paintVerdict(card, fc, mapState);
 
   // The checked stamp is written when a full pass completes (see _paintVerdict
   // callers) — always with real numbers, never a fake "just now".
 
   // One coverage read per render: the notice painter reuses this result.
-  if (bbox && mapOn && typeof window !== 'undefined' && window.mapLeaflet
-      && typeof window.mapLeaflet.checkCacheCoverage === 'function') {
-    var token = (canvasEl._tdOfflineToken = (canvasEl._tdOfflineToken || 0) + 1);
-    readMapArea(bbox).then(function (area) {
-      if (canvasEl._tdOfflineToken !== token) return; // a newer render won
-      _lastMapState = area.state;
-      var mapStateKey = area.state;
-      _setState(card.querySelector('[data-bind="td-off-map-state"]'), mapStateKey,
-        mapStateKey === 'ready' ? _t('designer.offline.state.ready', 'Ready')
-          : mapStateKey === 'partial' ? _t('designer.offline.state.partial', 'Partial')
-          : mapStateKey === 'missing' ? _t('designer.offline.state.missing', 'Not cached')
-          : _t('designer.offline.state.none', 'Needs signal'));
-      _setSub(card, 'td-off-map-sub', _mapSubText(area.bytes));
-      _paintVerdict(card, fc, mapStateKey);
-      if (typeof tdRefreshCacheReadiness === 'function') {
-        try { tdRefreshCacheReadiness(canvasEl, area); } catch (_) { /* notice is optional */ }
-      }
-    }).catch(function () {
-      if (canvasEl._tdOfflineToken !== token) return;
-      _lastMapState = 'unknown';
-      _setState(card.querySelector('[data-bind="td-off-map-state"]'), 'unknown',
-        _t('designer.offline.state.unknown', 'Unknown'));
-      _paintVerdict(card, fc, 'unknown');
-    });
+  var hasCoverageSeam = typeof window !== 'undefined' && window.mapLeaflet
+    && typeof window.mapLeaflet.checkCacheCoverage === 'function';
+  if (bbox && mapOn && hasCoverageSeam) {
+    _probeMapArea(canvasEl, card, bbox, bboxKey, fc);
   } else {
     // Nothing to probe (plugin off / no area), or the coverage seam is missing
     // in a partial bootstrap — say "unknown" rather than leaving "Checking…"
     // on screen forever.
     if (bbox && mapOn) {
-      _lastMapState = 'unknown';
-      _setState(card.querySelector('[data-bind="td-off-map-state"]'), 'unknown',
-        _t('designer.offline.state.unknown', 'Unknown'));
-      _paintVerdict(card, fc, 'unknown');
+      _paintMapState(canvasEl, card, fc, 'unknown', bboxKey, null);
     }
     if (typeof tdRefreshCacheReadiness === 'function') {
       try { tdRefreshCacheReadiness(canvasEl, null); } catch (_) { /* best-effort */ }
@@ -230,9 +216,90 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   }
 };
 
+/** Row-chip copy for a coverage state key — the ONE mapping (the probe, the
+ *  timeout escape and the no-seam branch all read it). */
+function _stateLabel(stateKey) {
+  if (stateKey === 'ready') return _t('designer.offline.state.ready', 'Ready');
+  if (stateKey === 'partial') return _t('designer.offline.state.partial', 'Partial');
+  if (stateKey === 'missing') return _t('designer.offline.state.missing', 'Not cached');
+  if (stateKey === 'checking') return _t('designer.offline.state.checking', 'Checking…');
+  return _t('designer.offline.state.unknown', 'Unknown');
+}
+
+/** Identity of an area, so a reading is reused only for the SAME bbox (a new
+ *  location moves the bounds object, and its coverage is a different fact). */
+function _bboxKey(bbox) {
+  if (!bbox || typeof bbox !== 'object') return '';
+  var n = function (v) { return (typeof v === 'number' && isFinite(v)) ? v.toFixed(4) : '?'; };
+  return [n(bbox.south), n(bbox.west), n(bbox.north), n(bbox.east)].join(',');
+}
+
+/** Paint the measured map state on the row + the verdict, and remember it for
+ *  the next render. `area` carries the price when the probe returned one. */
+function _paintMapState(canvasEl, card, forecastRead, stateKey, bboxKey, area) {
+  _lastMapState = stateKey;
+  _lastBboxKey = bboxKey || _lastBboxKey;
+  _setState(card.querySelector('[data-bind="td-off-map-state"]'), stateKey, _stateLabel(stateKey));
+  if (area && typeof area.bytes === 'number') {
+    _setSub(card, 'td-off-map-sub', _mapSubText(area.bytes));
+  }
+  _paintVerdict(card, forecastRead, stateKey);
+  if (typeof tdRefreshCacheReadiness === 'function') {
+    try { tdRefreshCacheReadiness(canvasEl, area || null); } catch (_) { /* notice is optional */ }
+  }
+}
+
+/**
+ * Run ONE coverage read for this area.
+ *
+ * Three failure modes are closed here, all of which left the row on
+ * "Checking…" (the state the user reported as stuck):
+ *   1. the seam THROWS synchronously (checkCacheCoverage can — a missing SW /
+ *      Cache API throws inside mapLeaflet), which used to escape this whole
+ *      render function before any `.then` ran,
+ *   2. the read never settles — a promise with no outcome leaves the row
+ *      checking forever, so a timer answers "Unknown" after a bounded wait,
+ *   3. a newer render supersedes this one — its token wins and this read is
+ *      dropped instead of overwriting fresher data.
+ * "Unknown" is the honest answer in (1) and (2): the area was not measured.
+ */
+function _probeMapArea(canvasEl, card, bbox, bboxKey, forecastRead) {
+  var token = (canvasEl._tdOfflineToken = (canvasEl._tdOfflineToken || 0) + 1);
+  var settled = false;
+  var timer = null;
+  var finish = function (stateKey, area) {
+    if (settled) return;
+    settled = true;
+    if (timer) { try { clearTimeout(timer); } catch (_) {} }
+    if (canvasEl._tdOfflineToken !== token) return; // a newer render won
+    _paintMapState(canvasEl, card, forecastRead, stateKey, bboxKey, area);
+  };
+  if (typeof setTimeout === 'function') {
+    timer = setTimeout(function () { finish('unknown', null); }, MAP_PROBE_TIMEOUT_MS);
+  }
+  var probe = null;
+  try {
+    probe = readMapArea(bbox);
+  } catch (_) {
+    finish('unknown', null);
+    return;
+  }
+  Promise.resolve(probe).then(function (area) {
+    finish((area && area.state) || 'unknown', area || null);
+  }).catch(function () {
+    finish('unknown', null);
+  });
+}
+
 // Last measured coverage, so a re-render (a state change, a weather event) can
 // paint the verdict immediately instead of flashing "checking".
 var _lastMapState = null;
+// The area that reading belongs to: it is reused only for the SAME bbox, so
+// moving the trip's location re-measures instead of reporting the old area.
+var _lastBboxKey = '';
+// Bounded wait for one coverage read before the row reports "Unknown" — a
+// probe that never settles must not leave "Checking…" on screen forever.
+var MAP_PROBE_TIMEOUT_MS = 6000;
 
 function _paintVerdict(card, forecastRead, mapState) {
   var v = verdict({ forecast: { state: forecastRead.state }, map: { state: mapState } });
@@ -266,11 +333,13 @@ globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
   if (!canvasEl) return;
   // A fresh mount measures for real; never inherit the previous canvas's read.
   _lastMapState = null;
+  _lastBboxKey = '';
   var btn = canvasEl.querySelector('#td-off-recheck');
   if (btn && btn.getAttribute('data-wired') === null) {
     btn.setAttribute('data-wired', '');
     btn.addEventListener('click', function () {
       _lastMapState = null;
+      _lastBboxKey = '';
       if (typeof tdRefreshCacheReadiness === 'function') {
         try { tdCacheReadinessReset(); } catch (_) { /* latch is best-effort */ }
       }

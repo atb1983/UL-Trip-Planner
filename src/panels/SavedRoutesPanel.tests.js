@@ -113,14 +113,18 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('SavedRoutesPanel.mjs: static source check', (t) => {
-    // Exactly ONE import: the shared Details-and-Elevation strip
-    // (js/route-details.mjs) — the same component the Map panel mounts, taken
-    // by name instead of a second copy or a window bridge (AGENTS §4.6). Any
-    // OTHER import is still a regression.
+    // Exactly TWO imports, both shared seams taken by name rather than as
+    // second copies or window bridges (AGENTS §4.6): the Details-and-Elevation
+    // strip the Map panel mounts (js/route-details.mjs), and the ONE
+    // "open the designer with this route" journey (js/route-actions.mjs) that
+    // the row menu's 🧭 Use in a Trip runs too (user request: both CTAs do the
+    // same thing). Any OTHER import is still a regression.
     const imports = mjsSrc.match(/^\s*import\s+.*$/gm) || [];
-    t.assert(imports.length === 1, 'exactly one import statement (got ' + imports.length + ')');
+    t.assert(imports.length === 2, 'exactly two import statements (got ' + imports.length + ')');
     t.assert(String(imports[0] || '').trim() === "import { mountRouteDetails as _rdMount, statsFromRoute as _rdStatsFromRoute } from '/js/route-details.mjs';",
-      'it is the shared route-details strip seam (the Map panel\'s own component)');
+      'the first is the shared route-details strip seam (the Map panel\'s own component)');
+    t.assert(String(imports[1] || '').trim() === "import { planTripWithRoute as _planTripWithRoute } from '/js/route-actions.mjs';",
+      'the second is the shared plan-trip journey (the row menu\'s Use in a Trip seam)');
     t.assert(/window\.SavedRoutesPanel\s*=/.test(mjsSrc), 'window contract exported');
     t.assert(/saveRoute:\s*saveRoute/.test(mjsSrc), 'saveRoute exposed on API');
     t.assert(/PluginEventBus\.emit\('saved-routes', 'data:updated'/.test(mjsSrc), 'emits data:updated after save');
@@ -144,28 +148,41 @@ async function runTests() {
       'bottom ＋ New Route button + empty-state CTA remain as draw-mode entry points');
   });
 
-  await tester.group('SavedRoutesPanel: bottom-of-list "New Route" button', (t) => {
-    // A "New Route" button lives at the bottom of #sr-course-list so users can
-    // create a route without scrolling back to the header. It must render only
-    // when there are results and wire into draw mode via _enterDrawMode.
+  await tester.group('SavedRoutesPanel: sidebar-footer "New Route" button', (t) => {
+    // The create action is the sidebar's FOOTER (user request): the last child
+    // of .sr-sidebar-content — a sibling AFTER the scrollable #sr-course-list,
+    // never a child of it — so a short route list no longer leaves it riding
+    // up under the last row. It is hidden only while the no-results state owns
+    // the rail, and wires into draw mode via _enterDrawMode.
     t.assert(/id="sr-create-route"/.test(mjsSrc),
-      'sr-create-route button markup present at the bottom of the course list');
+      'sr-create-route button markup present');
     t.assert(/querySelector\('#sr-create-route'\)/.test(mjsSrc) &&
       /_enterDrawMode\(\)/.test(mjsSrc),
       'sr-create-route button is wired to enter draw mode');
+    // The footer must sit OUTSIDE the list render path: the builder closes
+    // #sr-course-list before emitting it, and _renderSearchList never
+    // re-creates it inside listHtml.
+    t.assert(/html \+= '<\/div>';\n    \}\n\n    \/\/ Sidebar footer[\s\S]{0,700}?id="sr-create-route"/.test(mjsSrc),
+      'the footer button is emitted after the course list closes (sibling, not child)');
+    t.assert(!/listHtml \+= '<button[^']*sr-create-route/.test(mjsSrc),
+      'a list swap never rebuilds the footer button (it stays mounted)');
+    t.assert(/footerCreate\.hidden = filtered\.length === 0;/.test(mjsSrc),
+      'the footer follows the result count instead of living in the list');
+    t.assert(/\(filtered\.length === 0 \? ' hidden' : ''\)/.test(mjsSrc),
+      'the builder ships the same hidden state on first paint');
     const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     t.assert(/\.sr-create-route-btn\s*\{/.test(cssSrc),
       'sr-create-route-btn has styling rules');
-    // The button must be pinned to the sidebar bottom (sticky footer inside
-    // the scrollable course list), not scroll away with the routes.
-    t.assert(/\.sr-create-route-btn\s*\{[\s\S]*?position: sticky; bottom: 0;/.test(cssSrc),
-      'sr-create-route-btn is sticky-pinned to the sidebar bottom');
-    // Solid blue background (user request): the New Route CTA reads as the
-    // sidebar's primary action — token-based accent-blue bg + white text,
-    // with a brightness hover instead of the old dark ghost style.
-    t.assert(/\.sr-create-route-btn\s*\{[\s\S]*?background: var\(--accent-blue, #3b82f6\);\s*color: #fff;/.test(cssSrc)
-      && /\.sr-create-route-btn:hover \{[\s\S]*?filter: brightness\(1\.12\);/.test(cssSrc),
-      'sr-create-route-btn has a solid blue background (accent-blue token) with white text');
+    // App-consistent visuals (user request): the canonical .ul-cta--solid CTA
+    // carries the look — no panel-local accent-blue background, no sticky
+    // chrome; the panel rule only holds its place in the column.
+    t.assert(/class="ul-cta ul-cta--solid sr-create-route-btn" id="sr-create-route"/.test(mjsSrc),
+      'the footer CTA uses the canonical .ul-cta--solid system');
+    t.assert(!/background: var\(--accent-blue, #3b82f6\)/.test(cssSrc)
+      && !/position: sticky/.test(cssSrc),
+      'no panel-local blue background or sticky pinning remains');
+    t.assert(/\.sr-create-route-btn \{[\s\S]*?flex: 0 0 auto;[\s\S]*?justify-content: center;/.test(cssSrc),
+      'the panel rule only positions the footer (flex item, centered label)');
   });
 
   await tester.group('SavedRoutesPanel: course sparkline is real elevation (no fabricated bars)', (t) => {
@@ -239,23 +256,32 @@ async function runTests() {
       'collapsed hover keeps the grip full-width');
   });
 
-  await tester.group('SavedRoutesPanel.css: sidebar + detail toggles share ONE style', (t) => {
+  await tester.group('SavedRoutesPanel.css: the rail grip is the panel\u2019s ONLY disclosure', (t) => {
     const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     const mjs = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
-    // Both toggles appear in the same grouped base rule (one surface family)
-    t.assert(/\.sr-sidebar-toggle, \.sr-detail-toggle \{/.test(cssSrc),
-      'both toggles share a single grouped base rule');
-    t.assert(/border: 1px solid rgba\(255,255,255,0\.10\)/.test(cssSrc)
+    // The grip keeps its own (border + dark surface + 6px radius) box.
+    t.assert(/\.sr-sidebar-toggle \{[\s\S]{0,200}?border: 1px solid rgba\(255,255,255,0\.10\)/.test(cssSrc)
       && /background: rgba\(0,0,0,0\.35\)/.test(cssSrc)
       && /border-radius: 6px/.test(cssSrc),
-      'shared base gives both a raised bordered surface');
-    t.assert(/\.sr-sidebar-toggle:hover, \.sr-detail-toggle:hover \{/.test(cssSrc)
+      'the rail grip keeps its raised bordered surface');
+    t.assert(/\.sr-sidebar-toggle:hover \{\n  color: var\(--accent, #06b6d4\);/.test(cssSrc)
       && /rgba\(6,182,212,0\.10\)/.test(cssSrc),
-      'both toggles share the same accent hover surface');
-    t.assert(/\.sr-sidebar-toggle:active, \.sr-detail-toggle:active \{/.test(cssSrc),
-      'both toggles share the same active press state');
-    t.assert(/id="sr-sidebar-toggle"/.test(mjs) && /class="sr-detail-toggle"/.test(mjs),
-      'both toggles still render (sidebar edge grip + detail bar)');
+      '...and its accent hover surface');
+    t.assert(/\.sr-sidebar-toggle:active \{/.test(cssSrc) && /\.sr-sidebar-toggle:focus-visible \{/.test(cssSrc),
+      '...and its active + focus states');
+    t.assert(/id="sr-sidebar-toggle"/.test(mjs), 'the rail grip still renders');
+    // RETIRED controls (user request: the detail section is always expanded):
+    // neither the full-width bar nor the title-row chevron that replaced it may
+    // survive in markup, wiring or CSS — including the grouped selectors that
+    // used to paint them in the grip's family.
+    t.assert(!/sr-detail-toggle/.test(mjs) && !/sr-detail-toggle/.test(cssSrc),
+      'no sr-detail-toggle markup, wiring or CSS remains');
+    t.assert(!/sr-detail-collapse/.test(mjs) && !/sr-detail-collapse/.test(cssSrc),
+      'no sr-detail-collapse markup, wiring or CSS remains');
+    t.assert(!/\.sr-sidebar-toggle, \.sr-detail-collapse-btn/.test(cssSrc),
+      'the retired chevron is not left behind in the grip\u2019s grouped rules');
+    t.assert(!/\.sr-detail\.collapsed/.test(cssSrc),
+      'the .sr-detail.collapsed fold is gone with its control');
   });
 
   await tester.group('SavedRoutesPanel.css: full-panel reskin contract', (t) => {
@@ -299,8 +325,14 @@ async function runTests() {
       'filter toggle meets the 44×44 touch target (was too squeezed to click)');
     t.assert(/\.sr-root button:not\(\.sr-sidebar-toggle\):not\(\.sr-filter-toggle\)/.test(toggleCss),
       'the width:auto button reset EXCLUDES .sr-filter-toggle (else it collapses the 44px width back to the glyph width)');
-    t.assert(/\.sr-root button:not\(\.sr-sidebar-toggle\):not\(\.sr-filter-toggle\):not\(\.sr-import-pick-drop\):not\(\.sr-detail-toggle\)/.test(toggleCss),
-      'the width:auto button reset EXCLUDES .sr-detail-toggle (else width:auto collapses its full-width bar back to the chevron width)');
+    t.assert(/\.sr-root button:not\(\.sr-sidebar-toggle\):not\(\.sr-filter-toggle\):not\(\.sr-import-pick-drop\):not\(\.mp-details-collapse-btn\)/.test(toggleCss)
+      && !/:not\(\.sr-detail-collapse-btn\)/.test(toggleCss),
+      'the width:auto button reset excludes the grip + the shared strip chevron, and no retired class is named in it');
+    // …and the SHARED strip's chevron, which is hosted inside this .sr-root too
+    // (measured at 21.8px instead of its 28×28 primitive box before the
+    // exclusion — the shared control silently degraded in this panel only).
+    t.assert(/:not\(\.mp-details-collapse-btn\)\s*\{\s*\n\s*width: auto; margin-top: 0;/.test(toggleCss),
+      'the reset also excludes the shared .mp-details-collapse-btn (the strip’s disclosure keeps its 28px box)');
     // Export overlay buttons: the RouteExporter mounts into document.body
     // (route-actions.mjs), OUTSIDE .sr-root — so the scoped button reset
     // never reaches them and the legacy global `button { margin-top:25px;
@@ -338,11 +370,17 @@ async function runTests() {
       'menu exposes ONE unified Export action (opens the shared exporter) + Use in a Trip');
     t.assert(/sr-overflow-danger/.test(routeActionsSrc),
       'delete action is danger-tinted inside the overflow menu');
-    // Detail section collapse/expand — top bar toggles .sr-detail-body, state persisted.
-    t.assert(/id="sr-detail-toggle"/.test(mjsSrc) && /sr-detail-body/.test(mjsSrc) && /sr-detail-header/.test(mjsSrc),
-      'detail section has a collapsible top bar + body');
-    t.assert(/DETAIL_KEY = 'td_sr_detail_collapsed'/.test(mjsSrc) && /_saveDetailState/.test(mjsSrc) && /_loadDetailState/.test(mjsSrc),
-      'detail collapse state persisted to localStorage');
+    // The detail section is ALWAYS expanded (user request): it renders body +
+    // header and nothing else — no disclosure, no persisted fold, and the
+    // retired preference is actively dropped on mount.
+    t.assert(/sr-detail-body/.test(mjsSrc) && /sr-detail-header/.test(mjsSrc)
+      && !/sr-detail-collapse-btn/.test(mjsSrc),
+      'the detail section renders its header + body with no disclosure control');
+    t.assert(/var RETIRED_DETAIL_KEY = 'td_sr_detail_collapsed'/.test(mjsSrc)
+      && /function _dropRetiredDetailState\(\)/.test(mjsSrc)
+      && /removeItem\(RETIRED_DETAIL_KEY\)/.test(mjsSrc)
+      && !/setItem\(RETIRED_DETAIL_KEY/.test(mjsSrc),
+      'the retired collapse preference is removed, never written');
     t.assert(/id="sr-edit-btn"/.test(mjsSrc) && /id="sr-plan-btn"/.test(mjsSrc),
       'Edit + Plan Trip remain visible top-level actions');
     t.assert(/ul-cta ul-cta--ghost/.test(mjsSrc),
@@ -352,6 +390,17 @@ async function runTests() {
       '⚡ intensity pill builder + markup present');
     t.assert(!/sr-difficulty/.test(mjsSrc) && !/_buildDifficulty/.test(mjsSrc),
       'difficulty dots removed from panel');
+    // The metric is INTENSITY, in the label AND the pill's tooltip (user
+    // report: the row said "Difficulty" while showing the intensity pill). The
+    // stored field stays `route.difficulty` — renaming a persisted key is a
+    // migration, not a copy change — and no user-facing string says the old
+    // word any more.
+    t.assert(/⚡<\/span> ' \+ _t\('panel\.savedRoutes\.intensityLabel', 'Intensity'\)/.test(mjsSrc)
+      && !/panel\.savedRoutes\.difficulty/.test(mjsSrc),
+      'the detail row is labelled Intensity through the dictionary (no Difficulty key left)');
+    t.assert(/_t\('panel\.savedRoutes\.intensityTitle\.' \+ key,/.test(mjsSrc)
+      && !/' difficulty"/.test(mjsSrc),
+      'the pill tooltip is chosen per level from the dictionary (no hardcoded “difficulty”)');
     // Row "Use →" quick-select removed per TODO.
     t.assert(!/sr-course-use/.test(mjsSrc),
       'per-row Use → quick-select button removed');
@@ -433,6 +482,23 @@ async function runTests() {
       'filter i18n key in EN + ES');
     t.assert(/'panel\.savedRoutes\.intensity\.easy': 'Easy'/.test(i18nSrc) && /'panel\.savedRoutes\.intensity\.easy': 'Suave'/.test(i18nSrc),
       'intensity.easy i18n key in EN + ES');
+    // The row label + the three whole-phrase tooltips exist in BOTH locales,
+    // and the retired key is gone from the dictionary itself.
+    t.assert(/'panel\.savedRoutes\.intensityLabel': 'Intensity'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.intensityLabel': 'Intensidad'/.test(i18nSrc),
+      'the Intensity row label exists in EN + ES');
+    ['easy', 'moderate', 'strenuous'].forEach(function (level) {
+      const pairs = {
+        easy: ['Easy intensity', 'Intensidad suave'],
+        moderate: ['Moderate intensity', 'Intensidad moderada'],
+        strenuous: ['Strenuous intensity', 'Intensidad exigente'],
+      };
+      t.assert(new RegExp("'panel\\.savedRoutes\\.intensityTitle\\." + level + "': '" + pairs[level][0] + "'").test(i18nSrc)
+        && new RegExp("'panel\\.savedRoutes\\.intensityTitle\\." + level + "': '" + pairs[level][1] + "'").test(i18nSrc),
+        'intensityTitle.' + level + ' is a whole phrase in EN + ES (no glued suffix)');
+    });
+    t.assert(!/'panel\.savedRoutes\.difficulty'/.test(i18nSrc),
+      'the retired Difficulty key is removed from the dictionary');
     t.assert(/'panel\.savedRoutes\.moreActions'/.test(i18nSrc) && /'panel\.savedRoutes\.selected'/.test(i18nSrc),
       'moreActions + selected i18n keys present');
   });
@@ -535,8 +601,8 @@ async function runTests() {
     const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     // ONE line: four equal columns that may shrink below their content width,
     // replacing the 3-up grid that wrapped Descent onto a second row.
-    t.assert(/\.sr-stats \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/.test(cssSrc),
-      'stats row is four equal shrinkable columns (one line, never 3+1)');
+    t.assert(/\.sr-stats \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) auto/.test(cssSrc),
+      'stats row has four equal shrinkable stat columns plus an auto Route Details button');
     t.assert(/\.sr-stat-label-text \{[^}]*?text-overflow: ellipsis/.test(cssSrc)
       && /\.sr-stat-val \{[^}]*?white-space: nowrap/.test(cssSrc),
       'label text and value ellipsize instead of wrapping the cell');
@@ -585,25 +651,34 @@ async function runTests() {
     // title + accessible name. One occurrence means one of them was dropped.
     t.assert((mjsSrc.match(/panel\.savedRoutes\.statsEstimatedWhy/g) || []).length === 2,
       'the icon carries both a hover title and an accessible name');
-    // It sits INSIDE the row (after the four cells, before the row closes), and
-    // the row only grows its fifth track when the route is estimated — an
-    // unestimated row keeps four equal columns and no empty track.
+    // It sits INSIDE the row (after the four stat cells + the Route Details
+    // button), and the row always has five tracks (four stats + button) — the
+    // is-estimated modifier opens a SIXTH track for the icon, so an unestimated
+    // row keeps four equal columns + the button, no empty track.
     const statsBlock = mjsSrc.slice(mjsSrc.indexOf('<div class="sr-stats'), mjsSrc.indexOf('sr-detail-group'));
     t.assert(statsBlock.indexOf('sr-stats-warn') > statsBlock.indexOf('stat-val pink')
       && statsBlock.indexOf('sr-stats-warn') !== -1,
-      'the warning icon is the stats row\'s own last cell, not a sibling row');
+      'the warning icon follows the Route Details button in the stats row');
     t.assert(/'<div class="sr-stats' \+ \(statsEstimated \? ' is-estimated' : ''\) \+ '">'/.test(mjsSrc),
-      'the fifth grid track is opened only for an estimated route');
+      'the is-estimated modifier is still gated on statsEstimated');
     // A route WITH a line keeps a clean row — the caveat must not become noise.
     t.assert(/hasRouteLineGeometry/.test(helpersSrc)
       && /return routeStatsSource\(route\) === 'estimated'/.test(helpersSrc),
       'a calculated / measured route is never labelled');
-    // CSS: the amber warning token on the icon, and the fifth track added only
-    // by the is-estimated modifier.
+    // CSS: the amber warning token on the icon, and the sixth track added only
+    // by the is-estimated modifier (the button occupies the fifth track always).
     t.assert(/\.sr-stats-warn \{[^}]*?var\(--warning, #f59e0b\)/.test(cssSrc),
       'the icon uses the warning token (a caveat, not an error)');
-    t.assert(/\.sr-stats\.is-estimated \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) auto/.test(cssSrc),
-      'the row opens a fifth (auto) track for the icon, keeping its four columns');
+    t.assert(/\.sr-stats \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) auto/.test(cssSrc),
+      'stats row always has five tracks (four stats + Route Details button)');
+    t.assert(/\.sr-stats\.is-estimated \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) auto auto/.test(cssSrc),
+      'the estimated modifier opens a sixth track for the warning icon, keeping the button');
+    // Route Details button in the stats row (user request): opens the full-height
+    // route-details page (mirrors Map panel's mp-route-details-link).
+    t.assert(/sr-details-link.*?panel\.savedRoutes\.routeDetails/s.test(mjsSrc)
+      && /sr-route-details-page/.test(mjsSrc)
+      && /_openRouteDetails/.test(mjsSrc),
+      'the stats row ships a Route Details button that opens a full-height route-details page');
     // The old note line and its copy are gone — no dead style or dead key.
     t.assert(!/\.sr-stats-note/.test(cssSrc) && !/sr-stats-note/.test(mjsSrc),
       'the separate estimates note row is fully retired');
@@ -798,6 +873,44 @@ async function runTests() {
     });
   });
 
+  await tester.group('SavedRoutesPanel: the calculated marker sits LEFT of the offline badge', (t) => {
+    // User request: the route-calculated marker joins the offline badge at the
+    // END of the course row, clipboard immediately LEFT of the 💾 — one
+    // right-aligned cluster, because both answer "what is true about this
+    // route's data". The inline checkmark it replaces is gone.
+    const mjs = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+    const css = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    // Exactly one marker in the panel, and it is NOT in the header cluster
+    // (that is where it used to sit, before the route name's right edge).
+    t.assert((mjs.match(/sr-route-status-item is-calc/g) || []).length === 1,
+      'exactly one calculated marker in the panel markup');
+    t.assert(/data-cached="false">' \+\n\s*'<span class="sr-route-status-item is-cache"/.test(mjs),
+      'the header status cluster starts with the cache chip (marker moved out)');
+    // …and it renders inside the meta row's tail, before the badge.
+    const tailOpenAt = mjs.indexOf("'<span class=\"sr-meta-tail\">'");
+    const calcAt = mjs.indexOf('sr-route-status-item is-calc');
+    const badgeAt = mjs.indexOf("'<span class=\"sr-cache-badge\" data-cache-route=\"'");
+    t.assert(tailOpenAt !== -1 && calcAt > tailOpenAt,
+      'it lives in the meta row\'s right-aligned tail cluster');
+    t.assert(calcAt > 0 && badgeAt > calcAt,
+      'it renders BEFORE the offline badge, i.e. to its left', `calc@${calcAt} badge@${badgeAt}`);
+    t.assert(/<span aria-hidden="true">📋<\/span>/.test(mjs),
+      'the marker draws the clipboard');
+    t.assert(!/M5 13l4 4L19 7/.test(mjs),
+      'the inline checkmark path is gone from the panel');
+    // The CLUSTER owns the auto margin: two competing `margin-left: auto`s would
+    // split the free space and push the clipboard into the middle of the row.
+    t.assert(/\.sr-meta-tail \{[^}]*margin-left: auto/.test(css),
+      'the tail cluster carries the auto margin (marker + badge stay adjacent)');
+    t.assert(/\.sr-meta-tail \.sr-cache-badge \{ margin-left: 0; \}/.test(css),
+      'the badge gives up its own auto margin inside the cluster');
+    // The tooltip is dictionary-driven in BOTH locales.
+    t.assert(/'panel\.savedRoutes\.routeCalculated': 'Route calculated'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.routeCalculated': 'Ruta calculada'/.test(i18nSrc),
+      'the marker tooltip has EN + ES entries');
+  });
+
   await tester.group('SavedRoutesPanel: offline map download handles unavailable/empty warming', (t) => {
     // Every failure/partial/success branch now lives in the shared controller;
     // this panel's contract is that its button binds to that flow and that a
@@ -865,20 +978,34 @@ async function runTests() {
       'the preview boot drops stale route overlays BEFORE drawing this route');
   });
 
-  await tester.group('SavedRoutesPanel: Plan Trip closes the panel and hands the route to the designer (bug: nothing happened, route missing)', (t) => {
+  await tester.group('SavedRoutesPanel: Plan Trip runs the shared route → designer journey', (t) => {
+    // The journey itself (leave the stacked inspector, flip the shell mode,
+    // mount the designer next tick WITH the route, behind the shared
+    // create-trip gate) is owned by js/route-actions.mjs so the row menu's
+    // 🧭 Use in a Trip performs the SAME action (user request). This handler
+    // resolves which route the CTA belongs to and delegates — the journey's
+    // own behaviour is driven in js/route-actions.tests.js, where the real
+    // module can be mounted against a fake DOM.
     const planBlock = mjsSrc.slice(mjsSrc.indexOf("querySelector('#sr-plan-btn')"), mjsSrc.indexOf("querySelector('#sr-draw-cancel')"));
     t.assert(planBlock.length > 0, 'Plan Trip handler is locatable');
     t.assert(/getAttribute\('data-route-id'\)/.test(planBlock) && /_findRoute\(_planId\)/.test(planBlock),
       'Plan Trip resolves the route it belongs to (the detail CTA carries its id)');
-    t.assert(/globalRightInspector\.close\(\)/.test(planBlock),
-      'Plan Trip leaves the stacked Saved Routes panel so the designer is visible');
-    t.assert(/globalMountTripDesignerView\(canvas, _planRoute \? \{ route: _planRoute \} : \{\}\)/.test(planBlock),
-      'Plan Trip hands the route over as an explicit mount prop');
-    t.assert(/globalShellMode\.set\('designing'\)/.test(planBlock)
-      && /setTimeout\(function \(\)/.test(planBlock),
-      'Plan Trip flips to designing mode and mounts the designer on the next tick');
-    t.assert(/globalConfirmTripCreation\(go\)/.test(planBlock),
+    t.assert(/_planTripWithRoute\(_planRoute\)/.test(planBlock),
+      'Plan Trip hands that route to the shared journey');
+    t.assert(!/globalMountTripDesignerView/.test(planBlock)
+      && !/globalConfirmTripCreation/.test(planBlock),
+      'the panel keeps no private copy of the sequence');
+    const shared = readSrc(path.join(__dirname, '..', '..', 'js', 'route-actions.mjs'), 'utf8');
+    t.assert(/function _planTripWithRoute\(route\)/.test(shared)
+      && /globalMountTripDesignerView\(canvas, route \? \{ route: route \} : \{\}\)/.test(shared),
+      'the shared journey hands the route over as an explicit mount prop');
+    t.assert(/globalConfirmTripCreation\(go\)/.test(shared),
       'the shared discard-active-trip gate still runs first');
+    t.assert(/planTripWithRoute: _planTripWithRoute/.test(shared),
+      'the journey is exposed to the row menu too');
+    t.assert(/case 'use-trip': _useInTrip\(routeId\); break;/.test(shared)
+      && /_planTripWithRoute\(route\)/.test(shared.slice(shared.indexOf('function _useInTrip'))),
+      'Use in a Trip runs the same journey instead of only flipping the shell mode');
   });
 
   await tester.group('Route title inline rename (user request)', (t) => {
@@ -1140,7 +1267,7 @@ async function runTests() {
       'tile loaders send an origin referer (OSM-compliant + privacy-preserving)');
   });
 
-  await tester.group('Sidebar collapse stays CSS-only (no blank map) + detail toggle matches the grip (user request)', (t) => {
+  await tester.group('Sidebar collapse stays CSS-only (no blank map) + detail chevron matches the grip (user request)', (t) => {
     const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     // 1. Collapsing the sidebar must NOT trigger a full rerender (which would
     //    rescue + re-boot the Leaflet map mid-transition and blank it). The
@@ -1156,41 +1283,34 @@ async function runTests() {
     t.assert(/\.sr-sidebar\.collapsed \{[\s\S]*?width: 42px/.test(cssSrc)
       && /\.sr-sidebar\.collapsed \.sr-sidebar-content \{ display: none; \}/.test(cssSrc),
       'collapsed sidebar is a 42px rail with hidden content + full grip');
-    // 2. The detail toggle is styled as a horizontal grip bar matching the
-    //    canonical .sr-sidebar-toggle (transparent, hover accent, focus ring,
-    //    accent chevron) rather than the old full-width chunk.
-    t.assert(/\.sr-detail-toggle \{[\s\S]*?(hover|focus)?/ .test(cssSrc)
-      && /\.sr-detail-toggle:hover \{[\s\S]*?color: var\(--accent/.test(cssSrc),
-      'detail toggle hover reveals the accent (grip-style)');
-    t.assert(/\.sr-detail-toggle:focus-visible \{[\s\S]*?outline: 2px solid var\(--accent/.test(cssSrc),
-      'detail toggle has a visible focus-ring (grip-style, keyboard operable)');
-    // Consolidated (user request): both collapse toggles share ONE base rule
-    // for the shared visual language (surface + hover-accent + focus ring),
-    // so the sidebar grip and the detail bar can't drift apart again.
-    t.assert(/\.sr-sidebar-toggle, \.sr-detail-toggle \{/.test(cssSrc),
-      'sidebar + detail toggles share a consolidated base rule');
-    t.assert(/\.sr-sidebar-toggle:hover, \.sr-detail-toggle:hover \{[\s\S]*?color: var\(--accent/.test(cssSrc),
-      'both toggles share the hover-accent rule');
-    t.assert(/\.sr-detail\.collapsed \.sr-detail-toggle-chevron \{[\s\S]*?rotate\(180deg\)/.test(cssSrc),
-      'detail chevron rotates on collapse');
-    // The horizontal grip is a chevron-only bar (label removed per request):
-    // an icon-only arrow, centered, pointing down when expanded and rotating
-    // up when collapsed. The shared base centers the chevron.
-    t.assert(!/sr-detail-toggle-label/.test(mjsSrc) && /sr-detail-toggle-chevron/.test(mjsSrc)
-      && /detail-collapse|justify-content: center/.test(cssSrc),
-      'horizontal grip is chevron-only (no label) with the chevron centered');
-    // 3. The detail toggle must ALSO stay CSS-only (mirror of the sidebar):
-    //    toggling it must NOT trigger a full panel rerender, because the old
-    //    _rerender() wiped #map-inline-container and re-booted the Leaflet
-    //    map on every collapse/expand, which repeatedly landed as a BLANK
-    //    map (map disappears the moment the detail bar is collapsed).
-    t.assert(/classList\.toggle\('collapsed', _detailCollapsed\)/.test(mjsSrc),
-      'detail collapse toggles the .collapsed class on the element (CSS-only)');
-    t.assert(/sr-detail-toggle[\s\S]{0,500}?classList\.toggle\('collapsed'/.test(mjsSrc)
-      && !/sr-detail-toggle[\s\S]{0,500}?_rerender\(\)/.test(mjsSrc),
-      'detail toggle collapses in place (no full rerender → no map wipe)');
-    t.assert(/invalidateSize\(\)/.test(mjsSrc) && /mapInstance/.test(mjsSrc),
-      'detail collapse/expand invalidates the map size after the height change');
+    // 2. The detail section has NO disclosure any more (user request): it is
+    //    always expanded. Every rule the retired control needed is gone — the
+    //    grouped grip-family selectors, its 28px box, the chevron rotation and
+    //    the whole `.sr-detail.collapsed` fold — so there is no half-removed
+    //    state that could hide the section with no way back.
+    t.assert(!/sr-detail-collapse/.test(cssSrc) && !/sr-detail-collapse/.test(mjsSrc),
+      'no detail-collapse control survives in markup or CSS');
+    t.assert(!/\.sr-detail\.collapsed/.test(cssSrc) && !/_detailCollapsed/.test(mjsSrc),
+      'the collapsed fold (class + module state) is gone');
+    // The header paints no surface of its own (user request): a second darker
+    // panel inside an already-dark .sr-detail. The divider is all that is left.
+    const detailHeaderRule = (cssSrc.match(/\.sr-detail-header \{[^}]*\}/) || [''])[0];
+    t.assert(detailHeaderRule.length > 0 && !/background/.test(detailHeaderRule),
+      'the detail header rule sets no background', detailHeaderRule);
+    t.assert(/border-bottom: 1px solid/.test(detailHeaderRule),
+      'its divider stays (it is what separates the header from the body)');
+    // 3. The section renders EXPANDED from the markup: `.sr-detail` carries no
+    //    state class, and the body follows the header directly (nothing sits
+    //    between them that could hide it).
+    t.assert(/return '<div class="sr-detail">'/.test(mjsSrc),
+      'the detail section renders with no state class at all');
+    t.assert(/class="sr-detail">' \+\s*\n\s*'<div class="sr-detail-body"/.test(mjsSrc),
+      'the body is the section\u2019s first child (nothing can fold it away)');
+    // …and the retired preference is cleaned up on mount rather than left as an
+    // orphan value nothing reads.
+    t.assert(/_dropRetiredDetailState\(\);/.test(mjsSrc)
+      && !/getItem\(RETIRED_DETAIL_KEY/.test(mjsSrc),
+      'mount drops the retired preference and never reads it');
   });
 
   await tester.group('GPX import flow creates a saved route via the shared parser (user request)', (t) => {

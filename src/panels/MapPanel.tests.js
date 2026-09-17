@@ -138,7 +138,10 @@ function loadMapPanel(mockWindow) {
       createdEls.push(el);
       return el;
     },
-    getElementById: () => null,
+    // Elements a test can hand over by id — the create-trip handoff resolves
+    // `#shell-canvas` before mounting the designer, so driving the REAL
+    // deferred mount needs that lookup to answer.
+    getElementById: (id) => (winRef && winRef.__elsById && winRef.__elsById[id]) || null,
     querySelectorAll: () => [],
     addEventListener: (t, fn) => { (docListeners[t] = docListeners[t] || []).push(fn); },
     removeEventListener: (t, fn) => {
@@ -921,10 +924,15 @@ async function runTests() {
   // the Saved Routes badge check (which reads mapCacheTileId) agrees instead of
   // checking the 'osm' default and reporting a non-OSM download missing. Only
   // a download that REALLY stored tiles records it.
-  t.assert(/function _persistMapCacheHint/.test(dlSrc)
+  t.assert(/function _persistMapCacheHint\(usedOpts\)/.test(dlSrc)
     && /updateRouteCacheInfo\(_editRouteId/.test(dlSrc)
-    && /outcome\.kind === 'download' && outcome\.ok\) _persistMapCacheHint\(\);/.test(dlSrc),
-    'F10: a SUCCESSFUL map download persists the tile hint on the saved route');
+    && /outcome\.kind === 'download' && outcome\.ok\) _persistMapCacheHint\(outcome\.opts\);/.test(dlSrc)
+    // The window recorded is the one the warm USED (tileId/zoomMin/zoomMax off
+    // the settled outcome), not the panel's live guesses: replaying a different
+    // window is how "downloaded" and "missing" disagreed before.
+    && /tileId: o\.tileId \|\| _panelState\.activeTileId \|\| 'osm'/.test(dlSrc)
+    && /zoomMin: o\.minZoom != null \? o\.minZoom : 12/.test(dlSrc),
+    'F10: a SUCCESSFUL map download persists the tile hint it ACTUALLY warmed with');
   // F5: never fabricate per-waypoint elevation from the route summary — the
   // ramp was overwritten real profiles and fed the exports invented data.
   t.assert(!/wps\[w\.\]?\.elev = w \* stepElev/.test(dlSrc)
@@ -1669,8 +1677,9 @@ async function runTests() {
   // onto #mp-sidebar itself — stays retired. Collapsing is expressed as ONE
   // class on .mp-body, which is what lets the grid track own the rail width and
   // what keeps the read-only rules (which hide the sidebar wholesale) intact.
-  t.assert(/\.mp-sidebar-toggle \{/.test(mapPanelCss) && !/\.mp-sidebar\.collapsed/.test(mapPanelCss),
-    'the collapse control exists, and the retired #mp-sidebar.collapsed mechanism does not come back');
+  t.assert(/\.mp-sidebar-grip \{/.test(mapPanelCss) && !/\.mp-sidebar\.collapsed/.test(mapPanelCss)
+    && !/\.mp-sidebar-head/.test(mapPanelCss),
+    'the collapse control exists (the edge grip), and neither the retired #mp-sidebar.collapsed mechanism nor the retired head row comes back');
   // Inner components get breathing room (user request): the outer sidebar
   // gap and the .mp-sidebar-content gap both carry the increased values.
   t.assert(/\.mp-sidebar\s*\{[^}]*gap:\s*20px/.test(mapPanelCss),
@@ -1706,8 +1715,9 @@ async function runTests() {
     'the sidebar width is owned by the body grid rather than a conflicting child width');
   t.assert((mpSrc.match(/id="mp-sidebar-toggle"/g) || []).length === 1
     && (mpSrc.match(/sidebarToggle\.addEventListener\('click'/g) || []).length === 1
-    && /mp-sidebar-head[\s\S]{0,420}?id="mp-sidebar-toggle"/.test(mpSrc),
-    'exactly one sidebar toggle, in the sidebar head, wired once — no second grip');
+    && /class="mp-sidebar-grip" id="mp-sidebar-toggle"/.test(mpSrc)
+    && !/mp-sidebar-head/.test(mpSrc),
+    'exactly one sidebar toggle — the edge grip — wired once, with no second control and no header row');
   // Context-menu items neutralise the legacy unscoped `button { margin-top:
   // 25px }` leak. The popover is moved to <body> on open, where the
   // `.mp-sidebar button { margin: 0 }` descendant reset no longer matches — so
@@ -2003,6 +2013,29 @@ async function runTests() {
     'Details header is justified space-between');
   t.assert(/\.mp-details-header h4 \{[^}]*white-space: nowrap/.test(elevCssSrc),
     'Details heading stays on one line (nowrap)');
+  // The strip's SURFACE is blue (user request: "#mp-details-body too dark").
+  // The body paints nothing of its own, so what the user sees behind it is the
+  // .mp-details rule — that is where the tint has to live, and it must stay
+  // blue-dominant rather than drifting back to near-black.
+  const detailsBase = (elevCssSrc.match(/(?:^|\n)\.mp-details \{[^}]*\}/) || [''])[0];
+  const detailsBaseBg = /background: rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(detailsBase);
+  t.assert(!!detailsBaseBg
+    && Number(detailsBaseBg[3]) > Number(detailsBaseBg[1])
+    && Number(detailsBaseBg[3]) > Number(detailsBaseBg[2]),
+    'the Details strip rides a BLUE surface (blue channel leads), not near-black',
+    detailsBaseBg ? detailsBaseBg[0] : detailsBase);
+  t.assert(!/rgba\(9,\s*10,\s*15/.test(detailsBase),
+    'the retired near-black strip background is gone', detailsBase);
+  const detailsHover = (elevCssSrc.match(/(?:^|\n)\.mp-details:hover \{([^}]*)\}/) || ['', ''])[1];
+  const hoverBg = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(detailsHover || '');
+  t.assert(!!hoverBg && Number(hoverBg[3]) > Number(hoverBg[1]),
+    '...and its hover keeps the same tint (a darker hover would undo it on the pointer)',
+    String(hoverBg && hoverBg[0]));
+  // The body itself must stay a pure layout box: a background here would sit on
+  // top of the tinted surface and could re-darken exactly what was fixed.
+  const detailsBodyRule = (elevCssSrc.match(/(?:^|\n)\.mp-details-body \{([^}]*)\}/) || ['', ''])[1];
+  t.assert(detailsBodyRule && !/background/.test(detailsBodyRule),
+    'the body paints no background of its own (it shows the tinted strip)', detailsBodyRule);
   // The chevron now takes its colour AND its 28px box from the canonical
   // .panel-icon-btn-sm primitive (it used to carry no box of its own at all —
   // measured 8x10px), so the panel rule must not re-introduce a bare
@@ -2093,9 +2126,11 @@ async function runTests() {
     'the clear-type menu item shows only when the waypoint has a type');
   // Right-clicking an EXISTING waypoint is editing it, so "Add as Waypoint"
   // is hidden for that popover (user request); the bare-map right-click
-  // handler re-shows it for empty spots.
-  t.assert(/addBtn = popover\.querySelector\('\[data-ctx-action=\"add-waypoint\"\]'\);\s*if \(addBtn\) addBtn\.style\.display = 'none';/.test(mpTypeSrc),
-    'marker right-click hides the "Add as Waypoint" item (editing, not adding)');
+  // handler re-shows it for empty spots. "Add as POI" is hidden too — you're
+  // already on a place.
+  t.assert(/addBtn = popover\.querySelector\('\[data-ctx-action=\"add-waypoint\"\]'\);\s*if \(addBtn\) addBtn\.style\.display = 'none';/.test(mpTypeSrc)
+    && /addPoiBtn = popover\.querySelector\('\[data-ctx-action=\"add-poi\"\]'\);\s*if \(addPoiBtn\) addPoiBtn\.style\.display = 'none';/.test(mpTypeSrc),
+    'marker right-click hides both "Add as Waypoint" and "Add as POI" (editing, not adding)');
   t.assert(/clearWaypointType: function \(idx\)/.test(mpTypeSrc)
     && /delete wp\.pointType;[\s\S]*?delete wp\.customPointType;/.test(mpTypeSrc)
     && /_renderWaypointMarkers\(\);\s*\}/.test(mpTypeSrc),
@@ -3172,7 +3207,7 @@ async function runTests() {
   // at all, so they rendered with the browser's default button font (Arial
   // 13.33px) and the destructive one a red gradient in an inline style.
   const footerSrc = mpBootSrc.slice(mpBootSrc.indexOf('mp-sidebar-footer'),
-    mpBootSrc.indexOf('mp-sidebar-footer') + 2200);
+    mpBootSrc.indexOf('mp-sidebar-footer') + 3600);
   t.assert((footerSrc.match(/ul-cta(?:--primary|--danger|--success|--sm)?\s+mp-/g) || []).length >= 2,
     'every remaining footer CTA rides the canonical .ul-cta system');
   t.assert(/ul-cta ul-cta--danger"/.test(mpBootSrc)
@@ -3550,17 +3585,20 @@ async function runTests() {
   t.assert(String(pageBody.innerHTML).indexOf('more steps') === -1,
     'no "+N more steps" truncation row is left on the full-height page');
 
-  // Markup contract: the link belongs to the NORMAL view, so opening the page
-  // takes it off screen with its wrapper (it is not a second control on the
-  // page) — and it must not sit inside the page slice.
+  // Markup contract: the link belongs to the FOOTER (user request: keep it at
+  // the BOTTOM of the column, under the scrollable lists), so it is never a
+  // control on the route page and it does not scroll away with the lists.
   var normalSlice = divSlice(String(pageSlot.innerHTML), 'mp-sidebar-normal');
   var pageSlice = divSlice(String(pageSlot.innerHTML), 'mp-route-details-page');
-  t.assert(typeof normalSlice === 'string' && typeof pageSlice === 'string',
-    'both sidebar views are balanced, addressable markup slices');
-  t.assert(normalSlice.indexOf('id="mp-route-details-link"') !== -1
+  var footerSlice = divSlice(String(pageSlot.innerHTML), 'mp-sidebar-footer');
+  t.assert(typeof normalSlice === 'string' && typeof pageSlice === 'string'
+    && typeof footerSlice === 'string',
+    'the sidebar views are balanced, addressable markup slices');
+  t.assert(footerSlice.indexOf('id="mp-route-details-link"') !== -1
+    && normalSlice.indexOf('id="mp-route-details-link"') === -1
     && normalSlice.indexOf('id="mp-route-details-page"') === -1
     && pageSlice.indexOf('id="mp-route-details-link"') === -1,
-    'the "See route details" link is part of the normal view the page replaced (not a control on the page)');
+    'the "See route details" link lives in the bottom footer, not the scrolling list and not on the page');
 
   pageLink.fire('click');
   t.equal(pageEl.hidden, false, 'the link opens the page');
@@ -4096,6 +4134,12 @@ async function runTests() {
   t.assert(/_ctxPoiId = id;\s*\n\s*window\._mpCtxWpIdx = POI_CTX_SENTINEL;/.test(mpBootSrc)
     && /_ctxPoiId = null;\s*\n\s*window\._mpCtxWpIdx = w;/.test(mpBootSrc),
     'opening either menu re-points the target (whichever was opened last wins)');
+  // Both context menu openers hide "Add as POI": a waypoint is already a routing
+  // stop, and a POI is already a place — neither needs another add action.
+  t.assert(/var addPoiBtn = popover\.querySelector\('\[data-ctx-action=\"add-poi\"\]'\);\s*if \(addPoiBtn\) addPoiBtn\.style\.display = 'none';/.test(mpTypeSrc)
+    && mpTypeSrc.split('function _openWaypointCtxPopover').length === 2
+    && mpTypeSrc.split('function _openPoiCtxPopover').length === 2,
+    'both waypoint and POI context menus hide the "Add as POI" item');
 
   // A POI is drawn from its own marker group: the route\u2019s rebuilds on every
   // route change, and the library must survive that (registered in
@@ -5069,6 +5113,71 @@ async function runTests() {
     'a second press closes the picker instead of stacking one');
   t.equal(addB.store.calls.add.length, 1, '...and creates nothing');
 
+  // The MAP's right-click "Add as POI" (user request: the menu offers Add as
+  // Waypoint AND Add as POI, with the type chosen): the type grid must open at
+  // the CLICK POINT, with or without the sidebar button — the menu is pressed on
+  // the map, so a control elsewhere on screen is not the anchor the user is
+  // looking at.
+  var addD = addPoiSetup(false);
+  addD.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('water')] };
+  var mapAnchor = { left: 640, right: 640, top: 300, bottom: 300, width: 0, height: 0 };
+  addD.win.MapPanel.addPoiFromMap(41.9, -4.1, { anchorRect: mapAnchor });
+  var popD = (addD.win.__createdEls || []).slice(-1)[0];
+  t.assert(!!popD && /mp-poi-type-popover/.test(String(popD.className)),
+    'the map menu opens the type picker (the item is wired to a type choice, not a bare add)');
+  t.assert(popD && popD._mpAnchorRect === mapAnchor,
+    '...anchored on the CLICK POINT the menu handed over');
+  t.assert(popD && popD.style.left === '470px' && popD.style.top === '304px',
+    '...placed against that point (default 170×180 box, right-aligned, 4px below)',
+    popD && [popD.style.left, popD.style.top]);
+  addD.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
+  t.equal(addD.store.calls.add.length, 1, '...and the chosen type creates the POI in one write');
+  t.equal((addD.store.calls.add[0] || {}).pointType, 'water',
+    '...stamped with the type the user picked at the click point');
+
+  // Without the sidebar button on screen the picker still opens (the panel
+  // collapsed to its rail, or a layout where the POI tab is elsewhere).
+  var addE = addPoiSetup(false);
+  addE.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('camp')] };
+  // (the slot's querySelector re-creates missing entries lazily, so the button
+  // has to be taken out of the lookup itself to model a panel without it)
+  var addEQuery = addE.slot.querySelector;
+  addE.slot.querySelector = function (sel) {
+    if (sel === '#mp-add-poi-btn') return null;
+    return addEQuery.call(this, sel);
+  };
+  addE.win.MapPanel.addPoiFromMap(40.5, -3.5, { anchorRect: mapAnchor });
+  var popE = (addE.win.__createdEls || []).slice(-1)[0];
+  t.assert(!!popE && /mp-poi-type-popover/.test(String(popE.className)),
+    'a missing sidebar button does NOT silence the map menu\u2019s picker');
+  t.assert(popE && !popE._mpOwnerBtn, '...it simply has no button to mark expanded');
+  addE.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
+  t.equal(addE.store.calls.add.length, 1, '...and its choice creates the POI too');
+
+  // MapView side of the same contract: the item ships an SVG (not a font glyph)
+  // and hands the click point over with the call.
+  var mapViewCtx = readSrc(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+  t.assert(/data-ctx-action="add-poi" role="menuitem">\s*\n\s*<span aria-hidden="true"><svg class="ul-ico-svg"/.test(mapViewCtx),
+    'the menu\u2019s Add-as-POI item draws inline SVG chrome (no glyph a font can box)');
+  t.assert(mapViewCtx.indexOf('M12 4.5 2.5 20h19L12 4.5z') !== -1,
+    '...the same camp geometry the panel\u2019s other pitch surfaces use');
+  t.assert(!/add-poi[\s\S]{0,220}?\u{1F3D5}/u.test(mapViewCtx), '...and no bare \u{1F3D5} is left in the item');
+  t.assert(/function _ctxAnchorRect\(\)[\s\S]{0,600}?getBoundingClientRect\(\)[\s\S]{0,300}?latLngToContainerPoint/.test(mapViewCtx),
+    'the anchor is MEASURED (container box + Leaflet container point), never guessed');
+  t.assert(/addPoiFromMap\(_ctxLat, _ctxLon, \{ anchorRect: _ctxAnchorRect\(\) \}\)/.test(mapViewCtx),
+    '...and the menu passes it with the call');
+
+  // A repaint of the ROWS must not take the map-menu chooser down with it: it
+  // hangs on the map click, not on a row (a keystroke in the POI search or the
+  // store\u2019s async refresh used to make the chooser flash away, so the type was
+  // never actually choosable). Row-anchored choosers DO still go with the rows.
+  t.assert(/if \(anchorInLists \|\| orphaned\) _closePoiTypePopover\(false\);/.test(mpBootSrc)
+    && /var anchorInLists = !!\(pickerAnchor/.test(mpBootSrc)
+    && !/function _renderWaypointList\(\) \{\n\s*if \(_readOnlyMode\) return;\n\s*\/\/[^\n]*\n\s*_closePoiTypePopover\(false\);/.test(mpBootSrc),
+    'the list render closes the type chooser only when the row it hangs on is being replaced');
+  t.assert(/for \(var o = 0; o < orphans\.length; o\+\+\) \{[\s\S]{0,340}?if \(orphans\[o\] === _poiTypePopover\) continue;/.test(mpBootSrc),
+    '...and the orphan sweep spares the chooser that outlived the render');
+
   // Unarmed button (no draft): the picker refuses to open at all — there is
   // nothing to type. The stale-render guard stays behind it.
   var addC = addPoiSetup(false);
@@ -5082,7 +5191,7 @@ async function runTests() {
   // Source contracts: one add path, one picker, and the type travels with the
   // create call instead of a follow-up write.
   t.assert(/function _openPoiTypePicker\(anchorEl, target, opts\)/.test(mpBootSrc)
-    && /function _openNewPoiTypePicker\(anchorEl\)/.test(mpBootSrc)
+    && /function _openNewPoiTypePicker\(anchorEl, anchorRect\)/.test(mpBootSrc)
     && /_openNewPoiTypePicker\(addPoiBtn\)/.test(mpBootSrc),
     'the add flow reuses the ONE picker (no second type grid in the panel)');
   t.assert(/function _createDraftPoi\(patch\)[\s\S]{0,700}?fields\.pointType = patch\.pointType;/.test(mpBootSrc),
@@ -5369,7 +5478,7 @@ async function runTests() {
 
   // The box ships in the POIs tab, accessibly named, with its clear control and
   // its live region rendered (the clear button hidden until it can do work).
-  t.assert(/id="mp-poi-search-wrap"/.test(mpBootSrc) && /id="mp-poi-search"/.test(mpBootSrc),
+  t.assert(/class="mp-poi-search"/.test(mpBootSrc) && /id="mp-poi-search"/.test(mpBootSrc),
     'the POI tab renders a name-search box');
   t.assert(/id="mp-poi-search"[\s\S]{0,400}?aria-controls="mp-poi-list"/.test(mpBootSrc)
     && /id="mp-poi-search"[\s\S]{0,400}?aria-label="/.test(mpBootSrc),
@@ -5479,7 +5588,7 @@ async function runTests() {
 
   // The map-markers master switch owns the section, so the box goes with it.
   var searchToggle = searchSetup.slot._els['#mp-toggle-pois'];
-  var searchWrap = searchSetup.slot._els['#mp-poi-search-wrap'];
+  var searchWrap = searchSetup.slot._els['.mp-poi-search'];
   t.equal(searchWrap.hidden, false, 'the box is visible while the markers are on');
   searchToggle.classList.add('on');
   searchToggle.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
@@ -5558,7 +5667,7 @@ async function runTests() {
     'a stored false paints the switch OFF in the markup itself (no flash of the wrong label)');
   t.equal(poiOff.slot._els['#mp-poi-list'].style.display, 'none',
     '...with the POI list already hidden');
-  t.equal(poiOff.slot._els['#mp-poi-search-wrap'].hidden, true,
+  t.equal(poiOff.slot._els['.mp-poi-search'].hidden, true,
     '...and the search box withdrawn with it (it narrows a list that is not shown)');
   t.equal(poiOff.storage.sets.length, 0,
     '...without re-writing the stored value on mount');
@@ -5594,7 +5703,7 @@ async function runTests() {
     '...and moving its i18n key with the label, so a later language change keeps the right one');
   t.equal(poiDefault.slot._els['#mp-poi-list'].style.display, 'none',
     '...hiding the list it governs');
-  t.equal(poiDefault.slot._els['#mp-poi-search-wrap'].hidden, true,
+  t.equal(poiDefault.slot._els['.mp-poi-search'].hidden, true,
     '...and the search box with it');
   filterDrawn.length = 0;
   poiChip.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
@@ -5880,11 +5989,13 @@ async function runTests() {
   var applier = mpBootSrc.slice(applierStart, mpBootSrc.indexOf('\n  }\n', applierStart));
   t.assert(/class="mp-body"[^>]*>/.test(collapsedHtml) && collapsedHtml.indexOf('mp-body--collapsed') === -1,
     'the sidebar opens EXPANDED by default (no stored preference)');
-  t.assert(/class="panel-icon-btn-sm mp-sidebar-toggle" id="mp-sidebar-toggle" aria-expanded="true" aria-controls="mp-sidebar-content"/.test(collapsedHtml),
-    '...with a real disclosure control in its own head row, expanded');
+  t.assert(/class="mp-sidebar-grip" id="mp-sidebar-toggle" aria-expanded="true" aria-controls="mp-sidebar-content"/.test(collapsedHtml),
+    '...with a real disclosure control on the column edge, expanded');
+  // The glyph is CSS-drawn (::before), so the button carries NO text: a glyph
+  // inside it would be read out by a screen reader on top of the aria-label.
   t.assert(/mp-sidebar-toggle"[^>]*aria-label="Collapse sidebar"/.test(collapsedHtml)
-    && />›<\/button>/.test(collapsedHtml),
-    '...whose name says what the press does (the chevron alone says nothing)');
+    && /aria-controls="mp-sidebar-content"[\s\S]{0,220}?><\/button>/.test(collapsedHtml),
+    '...whose name says what the press does, with no glyph text inside it');
 
   toggleBtn.fire('click');
   // The body node is handed out by the panel's own querySelector, so it is
@@ -5955,11 +6066,21 @@ async function runTests() {
   // control plus that 1px — and the collapsed width is identical on a phone.
   t.assert(/\.mp-body\.mp-body--collapsed \{ grid-template-columns: minmax\(0, 1fr\) 45px; \}/.test(stopCss),
     'the rail is a 44px control + its 1px separator — the touch target, not a sliver');
+  // The grip is full-height, so the touch-target question is its WIDTH: on a
+  // phone it widens (and the column's inner padding follows) instead of staying
+  // a 14px line a thumb cannot hit. Collapsed it spans the whole 44px rail.
   t.assert(stopCss.split('@media').some(function (b) {
-    return b.indexOf('(max-width: 560px)') !== -1 && /\.mp-sidebar-toggle \{ min-width: 44px; min-height: 44px; \}/.test(b);
-  }), 'collapsed on a phone, that button IS the rail, so it takes the 44×44 target');
-  t.assert(/\.mp-sidebar-head \{[\s\S]{0,120}?min-height: 28px;/.test(stopCss),
-    'the head row reserves the button its own space');
+    return b.indexOf('(max-width: 560px)') !== -1 && /\.mp-sidebar-grip \{ width: 20px; \}/.test(b)
+      && /\.mp-sidebar \{ padding-left: 26px; \}/.test(b);
+  }), 'on a phone the grip widens and the column pads clear of it');
+  t.assert(/\.mp-body--collapsed \.mp-sidebar-grip \{\s*\n\s*width: auto; right: 0; min-width: 0;/.test(stopCss),
+    'collapsed, the grip spans the rail it created (one full-height target, not a sliver)');
+  t.assert(/\.mp-sidebar-grip \{[\s\S]{0,200}?position: absolute; top: 0; bottom: 0; left: 0;/.test(stopCss)
+    && /\.mp-sidebar \{[\s\S]{0,600}?padding: 10px 10px 10px 20px;/.test(stopCss),
+    'the grip owns the column\u2019s inner edge, full height, and the content is padded clear of it');
+  t.assert(/\.mp-body--collapsed \.mp-sidebar-grip::before \{ content: '\\2039'; \}/.test(stopCss)
+    && /\.mp-sidebar-grip::before \{ content: '\\203A'; \}/.test(stopCss),
+    'both directions are drawn in CSS (› expanded, ‹ collapsed) \u2014 one control, two states');
   t.assert(/'panel\.map\.collapseSidebar': 'Collapse sidebar',/.test(i18nDict)
     && /'panel\.map\.collapseSidebar': 'Contraer barra lateral',/.test(i18nDict)
     && /'panel\.map\.expandSidebar': 'Expand sidebar',/.test(i18nDict)
@@ -6615,6 +6736,287 @@ async function runTests() {
   t.assert(stripSlot._els['#mp-details-header']._listeners.click === undefined
     || stripSlot._els['#mp-details-header']._listeners.click.length === 0,
     'unmount releases the strip\'s listeners (no leak into the next mount)');
+
+  console.log('\n37. "Update & plan trip" leaves WITH the route — and one route measures one area');
+
+  // ── (a) The create-trip handoff carries the route ────────────────────
+  // User report: pressing "Update & plan trip" saved the route, flipped the
+  // shell into the designer, and the route was NOT loaded there. The retired
+  // handler called globalStartFreshTrip(), which only mounts the designer — the
+  // route has to be handed over as a mount prop (the shape the Saved Routes
+  // "Plan Trip" path already proved).
+  var planStore = { routes: [] };
+  var planDone = { closed: 0, modes: [], gate: 0, mounts: [] };
+  var planWin = loadMapPanel({
+    SavedRoutesPanel: {
+      getRoutes: function () { return planStore.routes; },
+      // The real saveRoute returns the STORED ROUTE (the panel adopts it as
+      // its baseline), so the stub has to hand back an object, not an id.
+      saveRoute: function (r) {
+        var stored = Object.assign({ id: 'r-plan', name: 'Ridge loop' }, r);
+        planStore.routes = [stored];
+        return stored;
+      },
+      updateRouteCacheInfo: function () {}
+    },
+    globalRightInspector: { close: function () { planDone.closed++; } },
+    globalShellMode: { set: function (m) { planDone.modes.push(m); } },
+    globalMountTripDesignerView: function (canvas, props) { planDone.mounts.push(props || {}); },
+    globalConfirmTripCreation: function (fn) { planDone.gate++; fn(); },
+    globalShowToast: function () {},
+    __elsById: { 'shell-canvas': { id: 'shell-canvas' } }
+  });
+  var planSlot = createTabSlotEl();
+  planWin.MapPanel.mount(planSlot, {
+    routeId: 'r-plan',
+    routeName: 'Ridge loop',
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start' },
+      { lat: 40.05, lon: -3.05, name: 'End' }
+    ]
+  });
+  var planBtn = planSlot._els['#mp-save-plan-btn'];
+  t.assert(!!planBtn, 'edit mode ships the secondary "Update & plan trip" CTA');
+  planBtn.fire('click');
+  t.equal(planDone.gate, 1, 'it asks the shared create-trip gate first (an active trip is never silently dropped)');
+  t.equal(planDone.closed, 1, '...then leaves the inspector overlay, so the mode flip is visible');
+  t.equal(planDone.modes[0], 'designing', '...flips the shell into the designer');
+  await new Promise(function (resolve) { setTimeout(resolve, 120); });
+  t.equal(planDone.mounts.length, 1, '...and mounts the designer once the mode flip has landed');
+  t.assert(planDone.mounts[0] && planDone.mounts[0].route
+    && planDone.mounts[0].route.id === 'r-plan'
+    && planDone.mounts[0].route.waypoints.length === 2,
+    '...WITH the saved route as a mount prop (the bug: the designer opened with nothing to load)');
+
+  // ── (b) One route, one area ──────────────────────────────────────────
+  // User report: the Map view's More → Download map said "💾 Cached (partial)"
+  // for a route the Saved Routes CTA called "💾 Cached". Both read the REAL tile
+  // cache, so the disagreement was the AREA they measured: the panel measured
+  // its live geometry while Saved Routes measured the record's. A saved route
+  // whose stops have not changed now measures the record's area — one tile set,
+  // one answer.
+  var recFeature = (function () {
+    var coords = [];
+    for (var i = 0; i <= 6; i++) coords.push([-3.0 - i * 0.01, 40.0 + i * 0.01]);
+    return { geometry: { coordinates: coords }, properties: { segments: [{ steps: [] }] } };
+  })();
+  var areaRec = {
+    id: 'r-area', name: 'Bowed loop',
+    waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 40.06, lon: -3.06 }],
+    routeFeature: recFeature,
+    mapCachedAt: 1700000000000
+  };
+  var areaCapture = null;
+  function makeAreaWin() {
+    areaCapture = null;
+    return loadMapPanel({
+      SavedRoutesPanel: { getRoutes: function () { return [areaRec]; } },
+      OfflineMapAction: {
+        attach: function (opts) {
+          areaCapture = opts;
+          return { refresh: function () {}, toggle: function () {}, download: function () {},
+            deleteCached: function () {}, state: function () { return 'missing'; } };
+        }
+      },
+      globalShowToast: function () {}
+    });
+  }
+  var areaSlotA = createTabSlotEl();
+  makeAreaWin().MapPanel.mount(areaSlotA, {
+    routeId: 'r-area',
+    waypoints: areaRec.waypoints.slice()
+  });
+  t.assert(!!areaCapture && typeof areaCapture.getTarget === 'function',
+    'the offline item is bound to the shared controller');
+  var areaTargetA = areaCapture.getTarget();
+  t.assert(areaTargetA && areaTargetA.feature === areaRec.routeFeature,
+    'with the saved stops unchanged the item measures the RECORD\u2019s geometry (the Saved Routes tile set)');
+
+  var areaSlotB = createTabSlotEl();
+  makeAreaWin().MapPanel.mount(areaSlotB, {
+    routeId: 'r-area',
+    waypoints: [
+      { lat: 40.0, lon: -3.0 }, { lat: 40.03, lon: -3.03 }, { lat: 40.06, lon: -3.06 }
+    ]
+  });
+  var areaTargetB = areaCapture.getTarget();
+  t.equal(areaTargetB.waypoints.length, 3,
+    'an unsaved stop change is read as the panel\u2019s own draft (the area really did change)');
+  t.assert(areaTargetB.feature !== areaRec.routeFeature,
+    '...so the saved route\u2019s geometry is not reused for stops the user has since edited');
+  t.assert(/function _savedRouteRecord\(\)/.test(mpSrc)
+    && /function _stopSignature\(list\)/.test(mpSrc)
+    && /_stopSignature\(rec\.waypoints\)/.test(dlSrc),
+    'the record lookup and the stop comparison live in ONE named seam each');
+
+  // ── (c) The details link sits at the BOTTOM of the column ────────────
+  var footSeg = mpBootSrc.slice(mpBootSrc.indexOf('<div class="mp-sidebar-footer"'),
+    mpBootSrc.indexOf('<div class="mp-sidebar-footer"') + 3600);
+  t.assert(footSeg.indexOf('id="mp-route-details-link"') !== -1
+    && footSeg.indexOf('id="mp-route-details-link"') < footSeg.indexOf('mp-calc-route-wrap')
+    && footSeg.indexOf('id="mp-route-details-link"') < footSeg.indexOf('mp-actions-pin'),
+    'the details link is the footer\u2019s first row: below the lists, above the tool + commit CTAs');
+
+  // ── 38. The condensed card expands as a READ-ONLY viewer ────────────
+  // User request: in the right panel the condensed card is a PREVIEW, so
+  // pressing the thumbnail OR the "Open Full Map Canvas" CTA must open the map
+  // read-only. Three affordances reach the canvas (the CTA, a press inside the
+  // thumbnail, and the sheet's own ⛶ button via the wrapper's class change) and
+  // all three route through ONE viewer transition, so no path can open an
+  // editing canvas.
+  console.log('\n38. The condensed card expands as a READ-ONLY viewer');
+
+  t.assert(/function _viewerOnExpand\(\) \{\n\s*if \(_panelState\.view === 'full'\) return;[\s\S]{0,80}?_readOnlyMode = true;/.test(mpSrc),
+    'expanding a condensed card flips the panel into read-only mode (one named seam)');
+  // The flag is read at RENDER time (the root class, the sidebar gate,
+  // `map-readonly` on the host), so it must be set before the view switch.
+  t.assert(/function _expandCondensedCard\(\) \{\n\s*if \(!_slotEl \|\| _panelState\.view === 'full'\) return;\n\s*_viewerOnExpand\(\);/.test(mpSrc),
+    'the viewer flag lands BEFORE the full render (every reader reads it then)');
+  t.assert(/if \(isNowFullscreen && _panelState\.view !== 'full'\) \{[\s\S]{0,400}?_viewerOnExpand\(\);/.test(mpSrc),
+    'the sheet\u2019s own \u26f6 expand button takes the SAME viewer transition (one rule, no second listener)');
+  t.assert(/_onAll\(slotEl, '#mp-open-full-btn', function \(\) \{\n\s*_expandCondensedCard\(\);/.test(mpSrc),
+    '...and so does the card\u2019s CTA (the keyboard path \u2014 a press on inert pixels is not focusable)');
+  t.assert(/condCard\.addEventListener\('click', function \(ev\) \{[\s\S]{0,1600}?_expandCondensedCard\(\);/.test(mpSrc)
+    && /condPreview\.getBoundingClientRect \? condPreview\.getBoundingClientRect/.test(mpSrc),
+    'a press inside the thumbnail expands too, and only inside the preview\u2019s own box');
+  // A read-only card is the one case where the thumbnail is LIVE (pointer-events
+  // auto), so a pan over it ends in a click as well; the pointer travel is what
+  // separates a tap from a drag.
+  t.assert(/condCard\.addEventListener\('pointerdown', function \(ev\) \{[\s\S]{0,700}?if \(moved\) return;/.test(mpSrc),
+    'a press that TRAVELLED is a map drag, not an expansion');
+  t.assert(mpCss.indexOf('mp-readonly-mode.mp-full .mp-open-full-btn') !== -1
+    && !/\n\.mp-readonly-mode \.mp-open-full-btn\s*[,{]/.test(mpCss),
+    'the read-only CTA hide is scoped to the FULL canvas (a condensed card keeps its way back)');
+  t.assert(mpBootSrc.indexOf('mp-viewonly" data-i18n="panel.map.viewOnly"') !== -1
+    && mpCss.indexOf('.mp-viewonly {') !== -1
+    && mpCss.indexOf(".mp-header-title::after") === -1,
+    'the read-only marker is a translated ELEMENT, not a CSS ::after string');
+  t.assert(i18nDict.indexOf("'panel.map.viewOnly': '\u00b7 VIEW ONLY'") !== -1
+    && i18nDict.indexOf("'panel.map.viewOnly': '\u00b7 SOLO LECTURA'") !== -1,
+    '...and it ships in EN + ES');
+
+  // Drive the REAL handlers: a slot whose condensed card and preview accept
+  // listeners and report a laid-out box, so the press path is exercised rather
+  // than read out of the source. With no rail sheet the expand switches in
+  // place, which is also the case the old handler silently ignored.
+  function createPressableCondensedSlot() {
+    function makeEl(rect) {
+      var classes = {};
+      var listeners = {};
+      var el = {
+        style: {}, hidden: false, disabled: false, isConnected: true,
+        classList: {
+          add: function (c) { classes[c] = true; },
+          remove: function (c) { delete classes[c]; },
+          contains: function (c) { return !!classes[c]; },
+          toggle: function (c, force) {
+            var on = force === undefined ? !classes[c] : !!force;
+            if (on) classes[c] = true; else delete classes[c];
+            return on;
+          },
+        },
+        getBoundingClientRect: function () { return rect; },
+        addEventListener: function (t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+        removeEventListener: function (t, fn) {
+          var l = listeners[t] || [];
+          var i = l.indexOf(fn);
+          if (i >= 0) l.splice(i, 1);
+        },
+        fire: function (t, ev) {
+          var l = listeners[t] || [];
+          for (var i = 0; i < l.length; i++) l[i].call(el, ev || {});
+        },
+        focus: function () {}, scrollIntoView: function () {},
+        setAttribute: function () {}, getAttribute: function () { return null; },
+        querySelector: function () { return null; },
+        querySelectorAll: function () { return []; },
+      };
+      return el;
+    }
+    // The preview sits INSIDE the card, so a press on the card's hero area is
+    // outside it — exactly the distinction the handler makes.
+    var CARD = { left: 0, top: 0, right: 320, bottom: 420, width: 320, height: 420 };
+    var PREVIEW = { left: 12, top: 120, right: 308, bottom: 300, width: 296, height: 180 };
+    var els = {};
+    var slot = {
+      _innerHTML: '',
+      isConnected: true,
+      get innerHTML() { return this._innerHTML; },
+      // Fresh nodes per render, like the real DOM: a listener from the previous
+      // view must not answer for the new one.
+      set innerHTML(v) { this._innerHTML = String(v); els = {}; },
+      closest: function () { return null; },
+      querySelector: function (sel) {
+        if (sel !== '.mp-condensed' && sel !== '#map-inline-container' && sel !== '#mp-open-full-btn') return null;
+        if (!els[sel]) els[sel] = makeEl(sel === '#map-inline-container' ? PREVIEW : CARD);
+        return els[sel];
+      },
+      querySelectorAll: function (sel) {
+        if (sel === '#mp-open-full-btn') {
+          var el = this.querySelector(sel);
+          return el ? [el] : [];
+        }
+        return [];
+      },
+    };
+    return {
+      slot: slot,
+      card: function () { return slot.querySelector('.mp-condensed'); },
+      cta: function () { return slot.querySelector('#mp-open-full-btn'); },
+      isCondensed: function () { return slot._innerHTML.indexOf('mp-condensed') !== -1; },
+      isViewer: function () {
+        return slot._innerHTML.indexOf('mp-full') !== -1
+          && slot._innerHTML.indexOf('mp-readonly-mode') !== -1
+          && slot._innerHTML.indexOf('map-readonly') !== -1;
+      },
+    };
+  }
+
+  var pressWin = loadMapPanel();
+  var press = createPressableCondensedSlot();
+  pressWin.MapPanel.mount(press.slot, { lat: 40.0, lon: -3.0, name: 'Madrid' });
+  t.assert(press.isCondensed(), 'an ordinary mount lands on the condensed card');
+  t.equal((press.slot._innerHTML.match(/class="mp-condensed/g) || []).length, 1,
+    'the card has ONE .mp-condensed root (a nested pair doubled its padding + gap)');
+
+  // A press on the hero (inside the card, outside the preview) stays put.
+  press.card().fire('click', { clientX: 40, clientY: 40 });
+  t.assert(press.isCondensed(), 'a press OUTSIDE the preview does not expand the card');
+
+  // A drag over the preview is a map pan, not an expansion.
+  press.card().fire('pointerdown', { clientX: 150, clientY: 180 });
+  press.card().fire('click', { clientX: 250, clientY: 182 });
+  t.assert(press.isCondensed(), 'a press that MOVED (a pan) does not expand the card');
+
+  // A press inside the preview expands — read-only.
+  press.card().fire('pointerdown', { clientX: 150, clientY: 180 });
+  press.card().fire('click', { clientX: 152, clientY: 181 });
+  t.assert(press.isViewer(), 'a press INSIDE the preview opens the FULL canvas in read-only mode');
+  t.assert(!press.isCondensed(), '...and the condensed card is gone');
+  t.assert(press.slot._innerHTML.indexOf('mp-viewonly"') !== -1,
+    '...with the viewer marker in the header');
+  pressWin.MapPanel.unmount();
+
+  // The CTA is the keyboard path and takes the same transition (a synthetic
+  // click with no preceding press, exactly what Enter on the button sends).
+  var ctaPress = createPressableCondensedSlot();
+  pressWin.MapPanel.mount(ctaPress.slot, { lat: 40.0, lon: -3.0, name: 'Madrid' });
+  ctaPress.cta().fire('click', {});
+  t.assert(ctaPress.isViewer(), 'the CTA opens the same read-only canvas');
+  pressWin.MapPanel.unmount();
+
+  // A read-only mount whose preview is ALREADY a viewer card (no waypoints) can
+  // still expand: the hide rule must not take the CTA off the only card that
+  // has one.
+  var roPress = createPressableCondensedSlot();
+  pressWin.MapPanel.mount(roPress.slot, { lat: 40.0, lon: -3.0, name: 'Saved Place', readOnly: true });
+  t.assert(roPress.isCondensed() && roPress.slot._innerHTML.indexOf('mp-readonly-mode') !== -1,
+    'a single-location read-only viewer mounts as a read-only condensed card');
+  t.assert(roPress.slot._innerHTML.indexOf('mp-open-full-btn') !== -1,
+    '...and keeps its CTA (the hide rule is scoped to the full canvas)');
+  roPress.cta().fire('click', {});
+  t.assert(roPress.isViewer(), 'a read-only card expands into the read-only canvas');
+  pressWin.MapPanel.unmount();
 
   // ── Done ──
   const ok = t.report();

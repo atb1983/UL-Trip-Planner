@@ -300,7 +300,9 @@
   align-self: stretch;
   background: rgba(9,10,15,0.75);
   border-left: 1px solid rgba(255,255,255,0.08);
-  padding: 10px; display: flex; flex-direction: column; gap: 20px;
+  /* Left padding clears the collapse grip (see .mp-sidebar-grip): the bar owns
+     the inner 14px of the column, so content starts after it. */
+  padding: 10px 10px 10px 20px; display: flex; flex-direction: column; gap: 20px;
   backdrop-filter: blur(16px);
   position: relative;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -315,27 +317,62 @@
 /* Reset margins on form elements — user-agent defaults */
 .mp-sidebar button { margin: 0; }
 
-/* ── Sidebar collapse (user request) ────────────────────────────────
-   The toggle sits in the sidebar's own head row, so it stays reachable inside
-   the 44px rail it creates. Collapsing hands the column back to the map — which
-   is what a phone (sidebar 150-220px) or a narrow inspector rail needs — and the
-   state is remembered across sessions (td_map_sidebar_collapsed). */
-.mp-sidebar-head {
-  display: flex; justify-content: flex-end; align-items: center;
-  flex-shrink: 0; min-height: 28px;
+/* ── Sidebar collapse grip (user request) ───────────────────────────
+   A slim VERTICAL bar on the sidebar's inner (left) edge — the same control
+   family as the Saved Routes rail grip (.sr-sidebar-toggle): 1px border, 6px
+   radius, a dark translucent fill that warms to the accent on hover, and a
+   visible focus ring. Two properties matter beyond the look:
+     - it is full-height, so it is reachable from anywhere in the column
+       instead of hiding in one 28px header chevron, and
+     - it FILLS the 44px rail it creates (see the collapsed rules below), so a
+       collapsed column is one big target rather than a dot in a void.
+   `›` (collapse = shrink right) / `‹` are drawn in ::before, so the button
+   carries no text — its accessible name is the aria-label the panel sets. */
+.mp-sidebar-grip {
+  position: absolute; top: 0; bottom: 0; left: 0;
+  width: 14px; min-width: 14px; z-index: 2;
+  margin: 0; padding: 0;
+  border: 1px solid rgba(255,255,255,0.10);
+  /* The panel's own left separator IS this edge, so the grip drops its border
+     there instead of drawing a second line beside it. */
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+  background: rgba(0,0,0,0.35);
+  color: var(--text-tertiary, #64748b);
+  cursor: pointer; font-family: inherit; line-height: 1;
+  font-size: 14px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease,
+    border-color 0.2s ease, color 0.2s ease;
 }
-/* The button rides the canonical .panel-icon-btn-sm primitive; this is only the
-   panel hook plus the flip. Always drawn as `›` (collapse = shrink right), so
-   the collapsed state is the same glyph rotated — one glyph, two states. */
-.mp-sidebar-toggle { flex-shrink: 0; }
-.mp-body--collapsed .mp-sidebar-toggle { transform: rotate(180deg); }
-/* The rail: the toggle and nothing else. `display: none` (not `hidden`) keeps
+.mp-sidebar-grip::before { content: '\203A'; }
+.mp-sidebar-grip:hover {
+  width: 18px;
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.35);
+  background: rgba(6,182,212,0.10);
+  text-shadow: 0 0 10px rgba(6,182,212,0.4);
+}
+.mp-sidebar-grip:active { background: rgba(6,182,212,0.16); }
+.mp-sidebar-grip:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+}
+/* The rail: the grip and nothing else. `display: none` (not `hidden`) keeps
    this a pure layout decision — the nodes stay in the DOM, so expanding restores
    the user's tab, page and scroll position exactly as they left them. */
 .mp-body--collapsed .mp-sidebar-content,
 .mp-body--collapsed .mp-sidebar-footer { display: none; }
-.mp-body--collapsed .mp-sidebar-head { justify-content: center; }
 .mp-body--collapsed .mp-sidebar { padding: 8px 0; gap: 0; }
+/* Collapsed, the grip spans the whole rail: one full-height, 44px-wide target
+   instead of a narrow line the user has to hit again to get back. */
+.mp-body--collapsed .mp-sidebar-grip {
+  width: auto; right: 0; min-width: 0;
+  border-radius: 0; border-right: none;
+  color: var(--accent, #06b6d4);
+  box-shadow: 2px 0 12px rgba(0,0,0,0.3);
+}
+.mp-body--collapsed .mp-sidebar-grip::before { content: '\2039'; }
+.mp-body--collapsed .mp-sidebar-grip:hover { width: auto; background: rgba(6,182,212,0.14); }
 /* The second grid track owns the rail width, and `.mp-body.mp-body--collapsed`
    (two classes) outranks the responsive `.mp-body` rules at every breakpoint, so
    the rail is the same on a phone as on a desktop — the touch target, not a
@@ -2008,22 +2045,41 @@
 /* Lives inside .mp-map-col at the bottom of the map area. Full width of the
    map column, not a fixed-width sidebar. */
 .mp-details {
-  background: rgba(9,10,15,0.85);
-  border-top: 1px solid rgba(255,255,255,0.08);
+  /* Blue-tinted surface (user request: "#mp-details-body too dark"). The strip
+     used to sit on the near-black fill it carried for the map overlay, so
+     everything BELOW the blue header row (route head, preview stats, elevation
+     chart) read as a dark hole in the column. It now rides the header's own
+     family a step deeper, so the header (the control) still leads and the body
+     reads as the same surface. The body's stat tiles are translucent white
+     overlays, so they pick the tint up without a second rule. */
+  background: rgba(18, 36, 72, 0.85);
+  border-top: 1px solid rgba(96, 165, 250, 0.18);
   padding: 0; display: flex; flex-direction: column; gap: 0;
   flex-shrink: 0; width: 100%;
   position: relative;
   transition: background 0.2s ease;
   backdrop-filter: blur(16px);
 }
-.mp-details:hover { background: rgba(9,10,15,0.9); }
+.mp-details:hover { background: rgba(20, 41, 82, 0.9); }
+/* Slim disclosure bar (user request): the SAME control family as the Saved
+   Routes rail's edge grip — 1px border, 6px radius, one small uppercase label
+   and one small chevron — so both collapse controls read as one thing. Its
+   surface is deliberately BLUE-tinted rather than near-black: over the dark
+   strip it used to read as a hole in the column. Height comes from the 28px
+   .panel-icon-btn-sm chevron + 2px of padding (~30px, down from ~44px). */
 .mp-details-header {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 10px; cursor: pointer; user-select: none;
-  padding: 8px 10px; border-radius: var(--radius-sm, 8px);
-  transition: background 0.15s ease;
+  gap: 8px; cursor: pointer; user-select: none;
+  padding: 1px 3px 1px 10px; min-height: 30px;
+  border: 1px solid rgba(96, 165, 250, 0.18);
+  border-radius: 6px;
+  background: rgba(30, 58, 110, 0.55);
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
-.mp-details-header:hover { background: rgba(255,255,255,0.03); }
+.mp-details-header:hover {
+  background: rgba(37, 72, 136, 0.72);
+  border-color: rgba(6, 182, 212, 0.35);
+}
 .mp-details-header-label {
   display: flex; align-items: center; gap: 6px;
   /* The label is the flexible side of the bar: it may shrink (and wrap below)
@@ -2034,7 +2090,11 @@
   margin: 0; color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 800;
   text-transform: uppercase; letter-spacing: 0.5px;
   white-space: nowrap; /* one line wherever the map column is wide enough */
+  transition: color 0.2s ease;
 }
+/* The label warms to the shared accent with its control, exactly like the rail
+   grip's own hover — the two collapse controls must not drift apart. */
+.mp-details-header:hover h4 { color: var(--accent, #06b6d4); }
 /* Visible chevron (user request): centered bar with a down-chevron that
    flips to up when the section is expanded. The whole header bar toggles. */
 /* Details disclosure chevron. It carried no box of its own at all — measured
@@ -2055,6 +2115,20 @@
 .mp-details-collapse-btn:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 4px;
 }
+/* Inside the slim bar the chevron keeps its 28px hit area but drops the
+   primitive's own box: the BAR is the single control (like the rail grip), so
+   a second border inside it would read as two nested buttons. Scoped with
+   .mp-details-header so it outranks .panel-icon-btn-sm / :hover regardless of
+   stylesheet order. */
+.mp-details-header .mp-details-collapse-btn {
+  border-color: transparent;
+  background: transparent;
+}
+.mp-details-header .mp-details-collapse-btn:hover {
+  border-color: transparent;
+  background: rgba(255,255,255,0.06);
+}
+.mp-details-header:hover .mp-details-collapse-btn { color: var(--accent, #06b6d4); }
 /* Collapsed → chevron down; expanded → chevron up (rotate 180deg) */
 .mp-details:not(.collapsed) .mp-details-collapse-btn { transform: rotate(180deg); }
 /* Narrow columns: "Details and Elevation" is ~146px at 10px/800 and the
@@ -2149,7 +2223,13 @@
 /* ── Simple read-only viewer mode ─────────────────────────────────
    Used by Favourite locations: keep the canonical MapPanel/Leaflet
    surface, but remove route-planning chrome and editing affordances. */
-.mp-readonly-mode .mp-open-full-btn,
+/* Scoped to the FULL canvas on purpose: the read-only flag is also set when a
+   condensed preview expands as a viewer (_viewerOnExpand), so a bare
+   `.mp-readonly-mode .mp-open-full-btn` rule hid the CTA on the condensed card
+   — the only keyboard path back into the canvas once the sheet was collapsed
+   again. In the full canvas there is nothing left to expand, so it stays
+   hidden there. */
+.mp-readonly-mode.mp-full .mp-open-full-btn,
 .mp-readonly-mode .mp-header-toolbar,
 .mp-readonly-mode:not(.mp-readonly-route-mode) .mp-sidebar,
 .mp-readonly-mode:not(.mp-readonly-route-mode) .mp-details {
@@ -2184,9 +2264,10 @@
   flex-direction: column;
 }
 
-/* Read-only viewers identify themselves in the title chrome. */
-.mp-readonly-mode .mp-header-title::after {
-  content: ' · VIEW ONLY';
+/* Read-only viewers identify themselves in the title chrome with a translated
+   MARKER ELEMENT (see _buildFullHtml) — not a `::after` pseudo-element, whose
+   content string could only ever ship English. */
+.mp-viewonly {
   color: var(--accent, #06b6d4);
   font-size: 9px;
   letter-spacing: 0.8px;
@@ -2275,10 +2356,12 @@
   /* The compact icon buttons are 18-22px wide — min-height alone leaves a
      narrow tap target, so give them a full 44×44 box on mobile (AGENTS §5.2). */
   .mp-wp-ctx-btn, .mp-route-page-back, .mp-icon-btn, .mp-poi-icon-btn { min-width: 44px; min-height: 44px; }
-  /* Collapsed, this button is the rail's ONLY control — and its track is sized
-     for exactly this box, so it takes the full 44×44 touch target rather than
-     the 28px pointer size it keeps on desktop (pointing-device territory). */
-  .mp-sidebar-toggle { min-width: 44px; min-height: 44px; }
+  /* Collapsed, this grip is the rail's ONLY control — and it is full-height
+     (see .mp-sidebar-grip), so the touch target question is its WIDTH. On a
+     phone it widens to 20px and the column's inner padding follows, instead of
+     a 14px line a thumb cannot reliably hit. */
+  .mp-sidebar-grip { width: 20px; }
+  .mp-sidebar { padding-left: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

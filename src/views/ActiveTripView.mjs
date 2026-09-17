@@ -1328,6 +1328,14 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <!-- User request: Trip Prep is the highest-priority Focus widget — it
            is the FIRST slot so it shows at the top of the Focus grid. -->
       <div id="slot-trip-dialer-at" data-widget="TripDialer" data-widget-cat="planning"></div>
+      <!-- Trip Route (user request): the trip's route / start → destination →
+           waypoints card belongs in FOCUS on the Active Trip and Trail steps,
+           where the route IS the thing being followed. It lives in this grid
+           as its TEMPLATE home so the first paint (before any step layout has
+           run) already shows it here; the step lists still demote it on the
+           planning steps (weather / gear), which is why those keep it in
+           AT_STEP_SECONDARY_SLOTS. -->
+      <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
@@ -1372,11 +1380,6 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <div id="slot-lunar-at" data-widget="LunarPhase" data-widget-cat="celestial"></div>
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning"></div>
-      <!-- Trip Route widget (user request): the trip's loaded route / start →
-           destination → waypoints on a mini map with waypoint pills + stats.
-           Single grid cell (user request: "use 1 slot instead of 2" — the
-           compact card no longer spans the full secondary-grid row). -->
-      <div id="slot-trip-route-at" data-widget="TripRoute" data-widget-cat="trips"></div>
       <!-- User request: My Notes is a regular Everything Else card — it
            previously rendered in a separate #at-briefing-grid strip below
            the sections. The slot now lives in this grid so it follows the
@@ -9408,9 +9411,6 @@ function atHydrateHeaderFromDraft(canvas) {
     }
   }
   atSyncTripChips(canvas, draft, actEmoji);
-  // A reload with the map panel already open must start slim — the rail's
-  // panel router is not on that path.
-  atSyncRouteCardVariant();
   // Current-location band: the hero's PRIMARY "where am I" indicator (user
   // request — the small row-2 chip hid on hover and was easy to miss). The
   // chip stays in step underneath so the row never contradicts the band.
@@ -13075,55 +13075,8 @@ function atRunClosetDriftCheck(delayMs) {
   return null;
 }
 
-// ── Route card vs the map surface (user request: "what is your
-// recommendation?") ─────────────────────────────────────────────────────
-//
-// RECOMMENDATION, implemented: one route surface per region of the screen.
-// The briefing's Route Map card and the inspector's map both showed the route
-// at the same time — the card as a thumbnail with "My location → madrid", the
-// inspector as the live map — so the same two facts appeared twice, and the
-// card's "Full map →" pointed at something already on screen.
-//
-// The card is the GLANCE surface (distance + endpoints + the action), the map
-// is the INTERACTIVE one. While the map panel is open the card keeps its
-// header, its distance and its "Full map →" action but drops the mini map
-// graphic — the one part that duplicates the live map beside it. Nothing is
-// lost: the graphic only ever said "there is a line between these two points",
-// which the open map says better.
-//
-// Driven from the panel router (below), which the shell already calls with the
-// panel name on every rail open, plus one read of the inspector's current
-// panel at hydration time so a reload with the map already open starts slim.
-function atSetRouteCardSlim(slim) {
-  try {
-    var canvas = document.getElementById('shell-canvas');
-    if (!canvas || !canvas.classList) return;
-    canvas.classList.toggle('at-map-panel-open', !!slim);
-    var card = canvas.querySelector('.br-card--route');
-    if (card && card.classList) card.classList.toggle('br-card--route-slim', !!slim);
-    if (card && card.setAttribute) {
-      card.setAttribute('data-route-card-variant', slim ? 'slim' : 'full');
-    }
-  } catch (_) { /* chrome stub — cosmetic only */ }
-}
-
-/** Slim the route card when the inspector is ALREADY showing the map (a
- *  reload mid-session never passes through the rail's panel router). */
-function atSyncRouteCardVariant() {
-  var open = false;
-  try {
-    if (typeof window !== 'undefined' && window.globalRightInspector
-        && window.globalRightInspector.activePanelId === 'map') open = true;
-  } catch (_) { /* no inspector — the card stays full */ }
-  atSetRouteCardSlim(open);
-}
-
 function atRoutePanelToSideInspector(panelName, options) {
   if (typeof window === 'undefined') return false;
-  // One route surface per region (see atSetRouteCardSlim): the canvas Route
-  // Map card goes slim only while the MAP panel is the active one, and every
-  // other panel (including the early-return routes below) restores it.
-  atSetRouteCardSlim(panelName === 'map');
   var gearPanel = document.getElementById('at-side-gear-panel');
   var briefPanel = document.querySelector('.at-side-briefing');
   var journalPanel = document.getElementById('at-side-journal-panel');

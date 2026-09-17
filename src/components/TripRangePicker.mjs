@@ -17,8 +17,13 @@
  *
  * callbacks: { onChange(range), onConfirm(range), onCancel() }
  *   range = { startDate: 'YYYY-MM-DDTHH:MM', endDate: 'YYYY-MM-DDTHH:MM',
- *             durationDays: number }
- * opts:      { prefix, label, value: { startDate, durationDays } |
+ *             durationDays: number, durationKey: string }
+ *   durationKey names the duration preset behind the value — 'overnight' when
+ *   the pick is "back at tomorrow's sunrise" (the one shape a caller cannot
+ *   recover from the start/end pair, because an overnight plan's LENGTH
+ *   depends on its start), another preset key otherwise, and '' for a
+ *   hand-dragged / Custom range.
+ * opts:      { prefix, label, value: { startDate, durationDays, durationKey } |
  *             { startDate, endDate }, minStartDate: ISO, sunTimes:
  *             { sunrise: 'HH:MM', sunset: 'HH:MM' } }
  * api:       { getValue() → range, setValue(range), destroy() }
@@ -98,10 +103,13 @@
       { row: 'start', key: 'tomorrow', icon: '🗓️', label: 'Tomorrow' },
       { row: 'start', key: 'after-tomorrow', icon: '📅', label: '+2d' }
     ];
+    // Overnight sits before 2-Day (user request): one night out, back at the
+    // next day's sunrise — the option between a single day and a 2-day trip.
     var durPresets = [
       { row: 'duration', key: 'custom', icon: '✏️', label: 'Custom' },
       { row: 'duration', key: 'quick', icon: '🥾', label: 'Quick' },
       { row: 'duration', key: 'daytrip', icon: '🥇', label: 'Day trip', active: true },
+      { row: 'duration', key: 'overnight', icon: '🌙', label: 'Overnight' },
       { row: 'duration', key: 'weekend', icon: '🗺️', label: '2-Day' },
       { row: 'duration', key: '3day', icon: '🏔️', label: '3-day' }
     ];
@@ -180,6 +188,10 @@
     var todayMins = new Date().getHours() * 60 + new Date().getMinutes();
 
     var value = opts.value || {};
+    // Which duration BESIDE length shaped the value (see the range doc):
+    // 'overnight' survives handle drags only as long as the drag hasn't
+    // redefined the range, hence the clear in selectCustomBothRows.
+    var activeDurKey = value.durationKey || '';
     var startMins, endMins;
     if (value.startDate) {
       startMins = clamp(window._tripRangeMinutesOf(value.startDate), todayMins, TOTAL_MINS - MIN_GAP_MINS);
@@ -201,7 +213,8 @@
       return {
         startDate: startISO(),
         endDate: endISO(),
-        durationDays: window._tripRangeDurationDays(startISO(), endISO())
+        durationDays: window._tripRangeDurationDays(startISO(), endISO()),
+        durationKey: activeDurKey
       };
     }
 
@@ -261,6 +274,17 @@
       }
     }
 
+    /** Minutes-from-today-midnight of the NEXT day's sunrise for a start:
+     *  the anchor an OVERNIGHT pick promises. A start already past that
+     *  sunrise rolls to the following one, exactly like the day-trip preset's
+     *  own "floor past the promise" rule. */
+    function overnightEndFor(startM) {
+      var day = Math.floor(startM / 1440);
+      var candidate = (day + 1) * 1440 + SUNRISE;
+      if (candidate < startM + MIN_GAP_MINS) candidate = (day + 2) * 1440 + SUNRISE;
+      return clamp(candidate, startM + MIN_GAP_MINS, TOTAL_MINS);
+    }
+
     function setRange(nextStart, nextEnd, emit) {
       startMins = clamp(nextStart, todayMins, TOTAL_MINS - MIN_GAP_MINS);
       endMins = clamp(nextEnd, startMins + MIN_GAP_MINS, TOTAL_MINS);
@@ -274,6 +298,8 @@
       // (the previously active Now/Today/Tomorrow/Quick/… chip included),
       // then mark that row's Custom chip — so Now + Custom can never be
       // highlighted together, and a handle drag flips both rows to Custom.
+      // A drag is a hand-made range, so it also retires the overnight shape.
+      activeDurKey = '';
       var rows = ['start', 'duration'];
       for (var r = 0; r < rows.length; r++) {
         var rowBtns = document.querySelectorAll('#' + prefix + '-root .trng-preset[data-row="' + rows[r] + '"]');
@@ -393,8 +419,15 @@
               if (endMins <= startMins + MIN_GAP_MINS) {
                 endMins = clamp(startMins + 120, startMins + MIN_GAP_MINS, TOTAL_MINS);
               }
+              // An overnight plan must keep meaning "tomorrow's sunrise": a
+              // new start DAY moves that sunrise with it instead of leaving
+              // the old day's end time attached to the new departure.
+              if (activeDurKey === 'overnight') {
+                endMins = overnightEndFor(startMins);
+              }
               syncUI();
             } else if (row === 'duration') {
+              activeDurKey = key;
               var startDay = Math.floor(startMins / 1440);
               var candidate;
               // Each preset promises a LENGTH, and its end is anchored to a
@@ -407,6 +440,9 @@
               // starts keep the plain start-day + N calendar shape.
               var minSpanMins = key === 'weekend' ? 1440 : (key === '3day' ? 2880 : 120);
               if (key === 'quick') candidate = startMins + 180;
+              else if (key === 'overnight') {
+                candidate = overnightEndFor(startMins);
+              }
               else if (key === 'daytrip') {
                 candidate = startDay * 1440 + SUNSET;
                 if (candidate < startMins + minSpanMins) candidate = (startDay + 1) * 1440 + SUNSET;
@@ -443,6 +479,9 @@
       getValue: function () { return rangeOf(); },
       setValue: function (v) {
         v = v || {};
+        // Re-seeding with an explicit durationKey keeps the overnight shape
+        // (a caller restoring a saved pick); seeding without one clears it.
+        if (typeof v.durationKey === 'string') activeDurKey = v.durationKey;
         if (v.startDate) {
           startMins = clamp(window._tripRangeMinutesOf(v.startDate), todayMins, TOTAL_MINS - MIN_GAP_MINS);
           endMins = v.endDate

@@ -2239,13 +2239,12 @@ function mountActiveTripFull(slotEl, props) {
 
           // NO route-map card here, deliberately (user request). The route's
           // GEOMETRY and its TOTAL distance render in exactly ONE place — the
-          // Briefing Route Map card (`br-card--route` in BriefingPanel) — so this
-          // column no longer draws a second SVG preview with its own distance
-          // badge. Nothing is left unreachable by its removal: the itinerary is
-          // this widget's own 🌍 Route & Waypoints tab (one tap in the tab strip
-          // above, and the Next Waypoint card jumps there), and the full map is
-          // the rail's Route Map tab — the same destination the card's own
-          // "Full map →" action opens.
+          // Focus-grid Trip Route widget (`slot-trip-route-at`, its own live
+          // Leaflet preview + stats) — so this column draws no SVG preview with
+          // its own distance badge. Nothing is left unreachable by its removal:
+          // the itinerary is this widget's own 🌍 Route & Waypoints tab (one tap
+          // in the tab strip above, and the Next Waypoint card jumps there), and
+          // the full map is the rail's Map panel.
           // Quick Log card (user request): the journal quick-log tab pane
           // became a card in the Briefing column, directly above My Notes —
           // the completion ring + moments + add-moment input stay live

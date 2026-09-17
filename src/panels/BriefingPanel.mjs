@@ -118,158 +118,6 @@ function _brReadCoords() {
   return null;
 }
 
-// Format trip duration — delegate to the canonical tdFormatDuration (sub-24h
-// durations render as hours, e.g. 0.1 days → "2h"). Self-contained fallback
-// mirrors it so the panel works before the designer bridge loads (same
-// pattern as _brFormatLocation / tdFormatLocation).
-function _brFormatDuration(days) {
-  if (typeof window !== 'undefined' && typeof window.tdFormatDuration === 'function') {
-    return window.tdFormatDuration(days);
-  }
-  if (typeof days !== 'number' || days <= 0) return '';
-  if (days < 1) return Math.round(days * 24) + 'h';
-  return days + 'd';
-}
-
-function _brFormatLocation(value, fallback) {
-  if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
-    return window.tdFormatLocation(value, fallback);
-  }
-  if (!value) return fallback || '';
-  var s = String(value).trim();
-  if (!s) return fallback || '';
-  var coordMatch = s.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
-  if (coordMatch) {
-    var lat = parseFloat(coordMatch[1]);
-    var lon = parseFloat(coordMatch[2]);
-    if (!isNaN(lat) && !isNaN(lon)) return lat.toFixed(2) + ', ' + lon.toFixed(2);
-  }
-  return s;
-}
-
-// Simple haversine for distance display — delegates to RouteUiHelpers.
-function _brHaversineKm(lat1, lon1, lat2, lon2) {
-  try {
-    if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
-      return window.RouteUiHelpers.haversineKm(lat1, lon1, lat2, lon2);
-    }
-  } catch (_) {}
-  var R = 6371;
-  var toRad = function (deg) { return deg * Math.PI / 180; };
-  var dLat = toRad(lat2 - lat1);
-  var dLon = toRad(lon2 - lon1);
-  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-          Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-// Route distance through the canonical Units formatter (same rendering as the
-// panels / preview card), with a metric fallback for early boot / tests.
-function _brFormatDistKm(km) {
-  if (typeof km !== 'number' || !isFinite(km) || km <= 0) return '';
-  try {
-    if (typeof window !== 'undefined' && window.RouteUiHelpers
-        && typeof window.RouteUiHelpers.fmtRouteDist === 'function') {
-      return window.RouteUiHelpers.fmtRouteDist(km);
-    }
-  } catch (_) { /* bridge absent — metric fallback below */ }
-  return (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km');
-}
-
-// The Route Map card's distance/duration summary, read from the SAME sources
-// every other route surface uses: an applied saved route's canonical stats
-// (RouteUiHelpers.computeRouteStats), else the trip's own chain
-// (RouteUiHelpers.orderedTripPoints + the shared haversine). Route durations
-// are SECONDS. Unknown values stay null — never fabricated.
-function _brRouteSummary(draft) {
-  var out = { distKm: null, durationSec: null };
-  try {
-    if (typeof window === 'undefined' || !window.RouteUiHelpers) return out;
-    var RU = window.RouteUiHelpers;
-    if (draft && draft.routeId && typeof RU.findSavedRoute === 'function') {
-      var saved = RU.findSavedRoute(draft.routeId);
-      if (saved) {
-        var st = (typeof RU.computeRouteStats === 'function') ? RU.computeRouteStats(saved) : null;
-        if (st) { out.distKm = st.dist; out.durationSec = st.duration; }
-        return out;
-      }
-    }
-    if (typeof RU.orderedTripPoints === 'function') {
-      var pts = RU.orderedTripPoints(draft) || [];
-      if (pts.length >= 2) {
-        var total = 0;
-        for (var i = 1; i < pts.length; i++) {
-          total += _brHaversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
-        }
-        if (isFinite(total) && total > 0) out.distKm = total;
-      }
-    }
-  } catch (_) { /* best-effort — an unmeasurable route shows no figure */ }
-  return out;
-}
-
-// The Route Map card's drawable chain: the SAME coordinate points the other
-// route surfaces draw — the applied saved route's waypoints, else the trip's
-// own chain from the shared resolver. Coordinate-less points are dropped
-// (projectRouteSvg needs lat/lon), so a name-only trip falls back to the text
-// chain rather than drawing a fabricated shape.
-function _brRoutePoints(draft) {
-  var out = [];
-  try {
-    if (typeof window === 'undefined' || !window.RouteUiHelpers) return out;
-    var RU = window.RouteUiHelpers;
-    var raw = null;
-    if (draft && draft.routeId && typeof RU.findSavedRoute === 'function') {
-      var saved = RU.findSavedRoute(draft.routeId);
-      if (saved && Array.isArray(saved.waypoints) && saved.waypoints.length) raw = saved.waypoints;
-    }
-    if (!raw && typeof RU.orderedTripPoints === 'function') {
-      raw = RU.orderedTripPoints(draft) || [];
-    }
-    if (Array.isArray(raw)) {
-      for (var i = 0; i < raw.length; i++) {
-        var p = raw[i];
-        if (p && typeof p.lat === 'number' && isFinite(p.lat)
-            && typeof p.lon === 'number' && isFinite(p.lon)) {
-          out.push({ lat: p.lat, lon: p.lon, name: p.name || '' });
-        }
-      }
-    }
-  } catch (_) { /* best-effort — no points means the text chain stands */ }
-  return out;
-}
-
-// The Route Map card's body: with >= 2 coordinate points it draws the shared
-// mini-map shape (RouteUiHelpers.projectRouteSvg — the same projection the
-// preview card / AT Route Map card / Saved Routes thumbnails use); without
-// them it keeps the honest origin → destination text chain.
-function _brRouteMiniHtml(draft, fromTxt, toTxt) {
-  var pts = _brRoutePoints(draft);
-  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
-  var proj = (pts.length >= 2 && RU && typeof RU.projectRouteSvg === 'function')
-    ? RU.projectRouteSvg(pts, { width: 100, height: 40, pad: 6, aspect: 'meet' })
-    : null;
-  if (!proj || proj.empty) {
-    return '<div class="br-route-mini">'
-      + '<div class="br-route-from"><span class="br-route-dot start" aria-hidden="true">🅰️</span>' + _brEsc(fromTxt) + '</div>'
-      + '<div class="br-route-line"><span class="br-route-arrow" aria-hidden="true">↓</span></div>'
-      + '<div class="br-route-to"><span class="br-route-dot end" aria-hidden="true">🏁</span>' + _brEsc(toTxt) + '</div>'
-      + '</div>';
-  }
-  return '<div class="br-route-mini">'
-    + '<svg class="br-route-svg" viewBox="0 0 100 40" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
-    +   '<path class="br-route-path" d="' + proj.pathD + '"/>'
-    +   '<circle class="br-route-node" cx="' + proj.start.x.toFixed(2) + '" cy="' + proj.start.y.toFixed(2) + '" r="3"/>'
-    +   '<circle class="br-route-node br-route-node--end" cx="' + proj.end.x.toFixed(2) + '" cy="' + proj.end.y.toFixed(2) + '" r="3"/>'
-    + '</svg>'
-    + '<div class="br-route-ends">'
-    +   '<span class="br-route-from"><span class="br-route-dot start" aria-hidden="true">🅰️</span>' + _brEsc(fromTxt) + '</span>'
-    +   '<span class="br-route-to"><span class="br-route-dot end" aria-hidden="true">🏁</span>' + _brEsc(toTxt) + '</span>'
-    + '</div>'
-    + '</div>';
-}
 
 // Compute lunar phase for a given date
 function _brMoonPhase(date) {
@@ -715,9 +563,6 @@ function _brTripDialerCardHtml(draft) {
 function _brBuildOverview(draft, opts) {
   if (!draft) draft = _brReadDraft();
 
-  var originName = _brFormatLocation(draft ? draft.origin : null, _brT('briefing.routeMap.origin', 'Origin'));
-  var destName = _brFormatLocation(draft ? draft.destination : null, _brT('briefing.routeMap.destination', 'Destination'));
-
   // Parse start date
   var startDate = null;
   if (draft && draft.startDate) {
@@ -728,34 +573,6 @@ function _brBuildOverview(draft, opts) {
       }
     } catch (_) { startDate = null; }
   }
-
-  // Route summary — the applied route's distance · duration when a route is
-  // known, else the trip's own chain distance, else the trip length in days.
-  // Same canonical numbers the preview card / Trip Route widget show (user
-  // report: the card used to show only the trip length in days).
-  var routeSummary = _brRouteSummary(draft);
-  var durStr = '';
-  if (routeSummary.distKm != null) {
-    var routeDistTxt = _brFormatDistKm(routeSummary.distKm);
-    if (routeDistTxt) {
-      durStr = ' · ' + routeDistTxt;
-      if (routeSummary.durationSec != null && routeSummary.durationSec > 0
-          && typeof window !== 'undefined' && window.RouteUiHelpers
-          && typeof window.RouteUiHelpers.fmtDuration === 'function') {
-        var routeDurTxt = window.RouteUiHelpers.fmtDuration(routeSummary.durationSec);
-        if (routeDurTxt && routeDurTxt !== '--') durStr += ' · ' + routeDurTxt;
-      }
-    }
-  } else if (draft && typeof draft.durationDays === 'number') {
-    var durTxt = _brFormatDuration(draft.durationDays);
-    if (durTxt && (draft.origin || draft.destination)) durStr = ' · ' + durTxt;
-    else if (durTxt) durStr = durTxt;
-  }
-
-  var routeFrom = originName;
-  var routeTo = destName;
-
-  var mapOn = _isPluginEnabled('map');
 
   // User request (2026-08): the Quick Risks + standalone Sun cards are
   // REMOVED from the briefing — the reusable Conditions Preview component
@@ -774,13 +591,10 @@ function _brBuildOverview(draft, opts) {
   // Trip Dialer is its own toggleable plugin (fixtures/plugin-surfaces.json5
   // `tripDialer`; the AT canvas gates slot-trip-dialer-at on the same id).
   // When disabled, hide the whole Trip Prep companion card — a Trip Dialer
-  // card with the plugin off is a dead card (same rule as Route Map / Lunar).
+  // card with the plugin off is a dead card (the same rule the panel applies
+  // to every plugin-gated card).
   var tripDialerOn = _isPluginEnabled('tripDialer');
   var tripDialerHtml = !tripDialerOn ? '' : _brTripDialerCardHtml(draft);
-
-  var routeMapAction = mapOn
-    ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">' + _brEsc(_brT('briefing.routeMap.open', 'Full map →')) + '</span>'
-    : '';
 
   // The compact Start Conditions card is REMOVED — the full reusable
   // Conditions Preview component (window.ConditionsPreview bridge) renders
@@ -795,20 +609,7 @@ function _brBuildOverview(draft, opts) {
     // (the Focus grid's highest-priority widget, mirrored here).
     + tripDialerHtml
 
-    // 1) Route Map — the card IS a map surface: hidden when the map plugin
-    // is disabled (a Route Map without the map plugin is a dead card — same
-    // rule as the gear-derived cards) or when no destination is set.
-    + (mapOn && draft && draft.destination ? ''
-    + '<div class="br-card br-card--route">'
-    +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip" aria-hidden="true">🌍</span> ' + _brEsc(_brT('briefing.routeMap.title', 'Route Map')) + (durStr ? '<span class="br-card-sub">' + _brEsc(durStr) + '</span>' : '') + '</span>'
-    +     routeMapAction
-    +   '</div>'
-    +   _brRouteMiniHtml(draft, routeFrom, routeTo)
-    + '</div>'
-    : '')
-
-    // 2) Conditions Preview — swap target for the full reusable component
+    // 1) Conditions Preview — swap target for the full reusable component
     // (window.ConditionsPreview bridge replaces this marker in place on
     // mount; hidden so a bridge-less render shows nothing).
     + '<div class="br-card br-card--conditions" data-conditions-preview="1" hidden></div>'

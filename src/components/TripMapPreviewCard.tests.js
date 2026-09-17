@@ -269,23 +269,18 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
     && /designer\.canvas\.map\.saveRoute/.test(T),
     'save-to-library button present (hidden by default) + i18n hook');
   // Route action bar BELOW the map (user request): the summary readout plus
-  // the download action, each hidden until refresh decides.
-  t.assert(/id="td-canvas-map-actions">[\s\S]*?data-bind="canvas-map-stats"[\s\S]*?data-bind="canvas-map-cache"[\s\S]*?<\/div>/.test(T),
-    'route action bar groups the summary + download action');
+  // the two remaining actions, each hidden until refresh decides. The third
+  // (download / Cached) is retired — the Offline & freshness card owns the
+  // trip's offline map area now (user request); its own group pins the
+  // absence, so this one keeps the bar's shape.
+  t.assert(/id="td-canvas-map-actions">[\s\S]*?data-bind="canvas-map-stats"[\s\S]*?data-bind="canvas-map-save"[\s\S]*?<\/div>/.test(T),
+    'route action bar groups the summary + the action buttons');
   t.assert(T.indexOf('id="td-canvas-map-actions"') > T.indexOf('class="td-insp-map"'),
     'the bar renders after (below) the map');
   t.assert(/data-bind="canvas-map-stats"[^>]*role="status"/.test(T),
     'summary line is a live status region');
-  t.assert(/data-bind="canvas-map-cache"[^>]*hidden/.test(T)
-    && /data-bind="canvas-map-cache-label"/.test(T),
-    'download action present (hidden by default) with its own label node');
-  // Cost line: the shared offline-map controller prices the area here BEFORE
-  // the download starts (tile count + approximate size), so the bar shows what
-  // an offline copy costs instead of only offering it.
-  t.assert(/data-bind="canvas-map-cache-hint"[^>]*hidden/.test(T),
-    'the bar ships the hidden offline-cost node the shared controller paints');
-  t.assert(MODULE_SRC.indexOf('hint: mapCard.querySelector(\'[data-bind="canvas-map-cache-hint"]\')') !== -1,
-    'the cost node is handed to the shared controller');
+  t.assert(T.indexOf('canvas-map-cache') === -1,
+    'no download / Cached action in the bar (owned by the Offline & freshness card)');
 });
 
 tester.group('action bar — summary describes what the preview draws', (t) => {
@@ -873,7 +868,7 @@ tester.group('F11: preview map uses the shared basemap', (t) => {
   t.assert(/createBaseLayer\(window\.L, activeTileId\(\)\)/.test(MAP_LEAFLET_SRC),
     'the preview map layer comes from the shared tile config (honours the user choice)');
   t.assert(/renderMiniRouteMap: renderMiniRouteMap/.test(MAP_LEAFLET_SRC)
-    && /renderMiniRouteMap\(\{ host: host, points: routePts, fitPadding: \[24, 24\] \}\)/.test(MODULE_SRC),
+    && /renderMiniRouteMap\(\{[\s\S]{0,200}?points: linePts\.length >= 2 \? linePts : routePts/.test(MODULE_SRC),
     'the card renders its private map through the shared mapLeaflet owner');
 });
 
@@ -885,16 +880,69 @@ tester.group('v10: preview map draws the canonical route line', (t) => {
     'no private route-line colour or private Leaflet map remains on the card');
 });
 
-tester.group('action bar — download action honours the shared cache seam', (t) => {
-  // A build without the mapLeaflet cache seam must show NO download button
-  // (a dead action is worse than none).
-  const noSeam = runModule({ mapLeaflet: { buildGpx: () => '' } });
-  const t1 = buildCardTree();
-  noSeam.win.TripMapPreviewCard.refresh(t1.canvas, { origin: 'A' }, {
-    name: 'R', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }],
-  });
-  t.assert(t1.bySel['[data-bind="canvas-map-cache"]'].hidden === true,
-    'no cache seam → download action hidden');
+tester.group('preview plots the ROUTE\u2019s own geometry, not a straight line between stops', (t) => {
+  // User report: loading a route with a calculated line drew a straight line
+  // between its stops. The preview must plot routeFeature.geometry (the ORS
+  // polyline) whenever the route carries one — the same source the stats and
+  // the exporters read.
+  const calls = [];
+  const win = {
+    L: { latLngBounds: () => ({}) },
+    console: console,
+    mapLeaflet: {
+      renderMiniRouteMap(opts) { calls.push(opts); opts.host._tdLeafletMap = { fitBounds() {}, remove() {} }; return true; },
+    },
+  };
+  const sb = { window: win, document: { createElement: () => makeEl('created') }, console: console };
+  vm.createContext(sb);
+  // The card resolves its dynamic copy through the shared i18n bridge, exactly
+  // like runModule does — refresh() needs resolveText to exist, and the SVG
+  // fallback projects through RouteUiHelpers.projectRouteSvg.
+  vm.runInContext(BRIDGE_SRC, sb, { filename: 'i18n-bridge.mjs' });
+  vm.runInContext(ROUTE_HELPERS_SRC, sb, { filename: 'route-ui-helpers.mjs' });
+  vm.runInContext(MODULE_SRC, sb);
+  const { canvas, card } = buildCardTree();
+  const route = {
+    id: 'r1', name: 'Ridge Loop', activity: 'hiking',
+    waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 41.0, lon: -4.0 }],
+    routeFeature: { geometry: { coordinates: [
+      [-3.0, 40.0], [-3.02, 40.01], [-3.04, 40.03], [-3.5, 40.5], [-4.0, 41.0],
+    ] } },
+  };
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'A' }, route);
+  t.assert(calls.length === 1, 'the preview map is drawn once');
+  const pts = calls[0].points;
+  t.assert(pts.length === 5,
+    'the map is handed the route\'s calculated line, not its 2 stops (got ' + pts.length + ')');
+  t.assert(pts[1].lat === 40.01 && pts[1].lon === -3.02,
+    'the extra vertices are the geometry coordinates in [lon, lat] order');
+  t.assert(pts[0].lat === 40.0 && pts[4].lat === 41.0,
+    'the line still starts and ends at the route\'s own endpoints');
+
+  // The SVG fallback (no Leaflet) plots the SAME line, decimated to what a
+  // 100\u00d7100 thumbnail can show. A router polyline can carry thousands of
+  // vertices; the shape must survive without the DOM attribute exploding.
+  const many = [];
+  for (let i = 0; i < 900; i++) many.push([-3 - i / 900, 40 + i / 900]);
+  const thin = { id: 'r2', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }],
+    routeFeature: { geometry: { coordinates: many } } };
+  const tree2 = buildCardTree();
+  // No live map this time (no Leaflet in the host) → the SVG layer draws.
+  win.mapLeaflet.renderMiniRouteMap = () => false;
+  win.TripMapPreviewCard.refresh(tree2.canvas, { origin: 'A' }, thin);
+  const d = tree2.bySel['#td-canvas-map-route-line'].getAttribute('d') || '';
+  const segs = (d.match(/L/g) || []).length;
+  t.assert(segs > 0 && segs <= 200,
+    'a 900-vertex line is thinned for the SVG fallback, not dumped raw (' + segs + ' segments)');
+
+  // No geometry → the stops ARE the line (a hand-drawn route, or the trip's
+  // own chain), and the card still says so out loud.
+  const plain = buildCardTree();
+  win.mapLeaflet.renderMiniRouteMap = (opts) => { calls.push(opts); return true; };
+  win.TripMapPreviewCard.refresh(plain.canvas, { origin: 'A' },
+    { id: 'r3', name: 'Hand drawn', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }] });
+  t.assert(calls.length === 2 && calls[1].points.length === 2,
+    'a route with no line geometry keeps its waypoints as the drawn shape');
 });
 
 // ─── Async: the calculate / save action path ────────────────────────────────
@@ -1026,127 +1074,39 @@ tester.group('action bar — download action honours the shared cache seam', (t)
       'no host handlers → no action buttons');
   });
 
-  await tester.groupAsync('action bar — download / Cached toggle rides the shared cache seam', async (t) => {
-    const warmCalls = [];
-    const clearCalls = [];
-    const coverageCalls = [];
-    const toasts = [];
-    let cacheState = 'missing';
-    const { win } = runModule({
-      mapLeaflet: {
-        activeTileId: () => 'cycle',
-        isRouteCached: (route, opts) => { coverageCalls.push({ route, opts }); return Promise.resolve(cacheState); },
-        warmRouteTiles: (route, opts) => {
-          warmCalls.push({ route, opts });
-          cacheState = 'cached';
-          opts.onComplete(2, 0, { attempted: 2, cached: 2, total: 2, coverage: 100, verified: 2, verifiedAll: true });
-          return Promise.resolve({ attempted: 2, cached: 2, total: 2 });
-        },
-        clearRouteCache: (route, opts) => {
-          clearCalls.push({ route, opts });
-          cacheState = 'missing';
-          return Promise.resolve({ deleted: 2, total: 2 });
-        },
-      },
-      globalShowToast: (m, l) => toasts.push({ m, l }),
-    });
-    const { canvas, bySel } = buildCardTree();
-    const route = {
-      id: 'sr-1', name: 'Ridge Loop',
-      waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 41.0, lon: -4.0 }],
-    };
-    const btn = () => bySel['[data-bind="canvas-map-cache"]'];
-    const label = () => bySel['[data-bind="canvas-map-cache-label"]'].textContent;
-    const click = () => {
-      const handler = btn()._clicks.filter((c) => c.type === 'click').pop();
-      handler.fn({ preventDefault() {}, stopPropagation() {} });
-    };
 
-    win.TripMapPreviewCard.refresh(canvas, { origin: 'A' }, route);
-    await new Promise((r) => setTimeout(r, 0));
-    t.assert(btn().hidden === false, 'download action shown when the cache seam exists');
-    t.assert(label() === '⬇️ Download map', 'missing coverage reads "Download map"');
-    t.assert(btn().getAttribute('data-cache-state') === null,
-      'no cached marker while the area is not stored');
-    t.assert(coverageCalls.length === 1 && coverageCalls[0].route.waypoints.length === 2,
-      'state comes from the REAL cache coverage check for the previewed points');
-
-    click();
-    await new Promise((r) => setTimeout(r, 0));
-    t.assert(warmCalls.length === 1 && warmCalls[0].route.waypoints.length === 2,
-      'the click warms the previewed route bbox through the shared seam');
-    t.assert(warmCalls[0].opts.tileId === 'cycle'
-      && warmCalls[0].opts.minZoom === 12 && warmCalls[0].opts.maxZoom === 16,
-      'warm uses the active basemap + the shared 12\u201316 zoom range');
-    t.assert(label() === '💾 Cached' && btn().getAttribute('data-cache-state') === 'cached',
-      'verified warm flips the action to the 💾 Cached indicator');
-    t.assert(toasts.some((x) => x.m === 'Map cached for offline use' && x.l === 'success'),
-      'a successful download is announced once');
-
-    click();
-    await new Promise((r) => setTimeout(r, 0));
-    t.assert(clearCalls.length === 1 && clearCalls[0].route.waypoints.length === 2,
-      'clicking the cached indicator deletes that cached area');
-    t.assert(label() === '⬇️ Download map' && btn().getAttribute('data-cache-state') === null,
-      'deleting flips the action back to Download map');
-    t.assert(toasts.some((x) => x.m === 'Cached map deleted'), 'deletion is announced');
-
-    // Partial coverage reads as its own (still clickable-to-delete) state.
-    cacheState = 'partial';
-    win.TripMapPreviewCard.refresh(canvas, { origin: 'A' }, {
-      id: 'sr-2', name: 'Other',
-      waypoints: [{ lat: 42.0, lon: -5.0 }, { lat: 43.0, lon: -6.0 }],
-    });
-    await new Promise((r) => setTimeout(r, 0));
-    t.assert(label() === '💾 Cached (partial)', 'partial coverage says so');
-    t.assert(btn().getAttribute('data-cache-state') === 'partial',
-      'partial state is exposed for styling');
-  });
-
-  await tester.groupAsync('action bar — the offline cost is on screen before the download starts', async (t) => {
-    // No mapLeaflet override: this group runs the SHIPPING tile math (the card
-    // test sandbox loads src/components/mapLeaflet.js), so the price the bar
-    // shows is the price a download would fetch.
+  await tester.groupAsync('action bar — the retired download / Cached action', async (t) => {
+    // RETIRED (user request): this card used to carry a third action —
+    // ⬇️ Download map / 💾 Cached — over the shared SW tile cache. The Trip
+    // Designer's Offline & freshness card is now the ONE surface that reports
+    // and manages the trip's offline map area, so the same control here said
+    // the same thing twice and priced it differently (this card measured the
+    // ROUTE's bbox, that card the TRIP's). These pins keep it retired: the
+    // markup, the wiring and the module's controller are all gone, while the
+    // bar's remaining job still runs.
     const { win } = runModule();
-    const { canvas, card, bySel } = buildCardTree();
-    const btn = () => bySel['[data-bind="canvas-map-cache"]'];
-    const hint = () => bySel['[data-bind="canvas-map-cache-hint"]'];
-    win.TripMapPreviewCard.refresh(canvas, { origin: 'A' },
-      { id: 'c1', waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 40.1, lon: -3.1 }] });
+    const T = win.TripMapPreviewCard.TEMPLATE;
+    t.assert(T.indexOf('canvas-map-cache') === -1 && T.indexOf('canvas-map-cache-label') === -1,
+      'the download / Cached button is gone from the card markup');
+    t.assert(T.indexOf('canvas-map-cache-hint') === -1 && T.indexOf('td-cma-est') === -1,
+      '...and so is the offline-cost node it painted');
+    t.assert(T.indexOf('canvas-map-calc') !== -1 && T.indexOf('canvas-map-save') !== -1
+      && T.indexOf('canvas-map-stats') !== -1,
+      'calculate / save / the summary they act on all remain');
+    const src = fs.readFileSync(path.join(__dirname, 'TripMapPreviewCard.mjs'), 'utf8');
+    t.assert(!/offlineActionFor|cardCacheTarget|_tdCachePts|_tdCacheRoute/.test(src),
+      'no private cache controller is left in the card module');
+    t.assert(!/warmRouteTiles|clearRouteCache|isRouteCached/.test(src),
+      'the card no longer reads or writes the tile cache at all');
+    // The preview's own drawing shares the refresh path the retired button was
+    // wired into, so a card with a route must still render without it.
+    const tree = buildCardTree();
+    win.TripMapPreviewCard.refresh(tree.canvas, { origin: 'A' },
+      { id: 'r1', waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 41.0, lon: -4.0 }] });
     await new Promise((r) => setTimeout(r, 0));
-
-    const text = hint().textContent;
-    t.assert(btn().hidden === false, 'the download action is offered');
-    // Coverage is a share of the area, never a tile count (user request — the
-    // counts ran the button out to a width it didn't need).
-    t.assert(hint().hidden === false && /^(~\d+% · )?~[\d.]+ (KB|MB)$/.test(text),
-      'the bar prices the area before the click (' + text + ')');
-    t.assert(text.indexOf('tiles') === -1 && text.indexOf('mosaicos') === -1,
-      'no tile counts in the painted copy');
-    t.assert(btn().getAttribute('data-cache-estimate') === text,
-      'the painted cost matches the control attribute');
-
-    // The price is the shared tile math for the card's OWN target — the same
-    // URL list the warm would request, not an independent guess.
-    const pts = card._tdCachePts || [];
-    t.assert(pts.length >= 2, 'the card resolved its cache target points');
-    const bbox = win.mapLeaflet.routeBbox({ waypoints: pts });
-    const opts = { tileId: win.mapLeaflet.activeTileId(), minZoom: 12, maxZoom: 16 };
-    const expected = win.mapLeaflet.tilesForBbox(bbox, opts).length;
-    t.assert(win.mapLeaflet.countTilesForBbox(bbox, opts) === expected,
-      'the counter agrees with the URL list the warm uses');
-    // A route bbox this size already exceeds the warm's 2000-tile bound, so the
-    // copy must state the covered SHARE — the same numbers the tile math gave,
-    // expressed as a percentage.
-    const stored = Math.min(expected, 2000);
-    if (expected > stored) {
-      const pct = Math.round((stored / expected) * 100);
-      t.assert(text.indexOf('~' + pct + '%') === 0,
-        'the shown share is what a download would fetch (' + text + ' vs ~' + pct + '%)');
-    } else {
-      t.assert(/^~[\d.]+ (KB|MB)$/.test(text),
-        'an uncapped area is priced by size alone (' + text + ')');
-    }
+    t.assert(tree.bySel['#td-canvas-map-route-line'].getAttribute('d') !== null
+      || tree.host._tdLeafletMap !== null,
+      'the preview still draws the route with no download action present');
   });
 
   tester.report();

@@ -4629,14 +4629,17 @@ async function runTests() {
       'hero start time reflects the applied recommended return (got ' + (heroTime && heroTime.textContent) + ')');
   });
 
-  // Group 15b2b — Recommended-start/return pills carry the relative DAY
-  // when the window lands on a later calendar day (user request: "it is
-  // recommending time and departure but for tomorrow, we need to mention
-  // this to the user"). The recommended start rolls to TOMORROW's sunrise
-  // when it's already too late today (tdRecommendedStartInfo), so a bare
-  // "06:57" would silently point at the wrong day. Today stays suffix-free
-  // (the plain time is unambiguous); tomorrow / in-2-days / the date are
-  // appended to the pill value + mirrored in the aria-label.
+  // Group 15b2b — Recommended-start/return pills NAME THE DAY when the window
+  // lands on a later calendar day (user requests: "it is recommending time and
+  // departure but for tomorrow, we need to mention this to the user", then
+  // "if multiday and we show recommended start or duration, we need to also say
+  // the day — recommended return tomorrow at 15:38"). The recommended start
+  // rolls to TOMORROW's sunrise when it's already too late today
+  // (tdRecommendedStartInfo), so a bare "06:57" would silently point at the
+  // wrong day. Today stays prefix-free (the plain time is unambiguous); the
+  // relative day — or, further out, the date — leads the value ("tomorrow
+  // 07:20") and is mirrored in the aria-label. A MULTI-DAY trip's return also
+  // lands on the trip's own LAST day, not on the departure day.
   await tester.group('Conditions Preview: recommend pills show the relative day', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -4662,35 +4665,51 @@ async function runTests() {
     t.assert(rel(sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 2 * 86400000))) === 'in 2 days',
       'in 2 days → "in 2 days"');
 
-    // (b) Integration: start tomorrow → the depart pill value carries
-    //     " · tomorrow" after the HH:MM, and the aria-label mirrors it.
+    // (b) Integration: start tomorrow → the depart pill value leads with the
+    //     day ("tomorrow HH:MM"), and the aria-label mirrors it.
+    //     The pill label is "<day> HH:MM"; a label with no relative day is
+    //     just "HH:MM", so the helpers below split it by SHAPE.
     st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 86400000));
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const recStartIso = sb.sandbox.tdRecommendedStartInfo(st).iso;
     t.assert(dayDiff(recStartIso) === 1,
       'precondition: recommended start for a tomorrow base lands tomorrow (got diff ' + dayDiff(recStartIso) + ')');
+    const dayOf = (s) => String(s || '').replace(/\s*\d{1,2}:\d{2}.*$/, '');
+    const timeOf = (s) => { const m = /(\d{1,2}:\d{2})/.exec(String(s || '')); return m ? m[1] : ''; };
     const departPill = sb.canvas.querySelector('#td-env-pill-depart');
     const departVal = departPill && departPill.querySelector('[data-bind="env-best-depart"]');
-    t.assert(departVal && String(departVal.textContent).split(' · ')[0].length === 5 &&
-      String(departVal.textContent).indexOf(' · tomorrow') !== -1,
-      'depart pill shows HH:MM · tomorrow (got "' + (departVal && departVal.textContent) + '")');
+    t.assert(departVal && /^tomorrow \d{2}:\d{2}$/.test(String(departVal.textContent)),
+      'depart pill reads "tomorrow HH:MM" (got "' + (departVal && departVal.textContent) + '")');
+    t.assert(timeOf(departVal && departVal.textContent).length === 5,
+      '...with a real clock time, not the day word in the time slot');
     t.assert(departPill && departPill.getAttribute('aria-label').indexOf('tomorrow') !== -1,
       'depart pill aria-label mentions tomorrow (got "' + (departPill && departPill.getAttribute('aria-label')) + '")');
 
-    // (c) The return pill mirrors its own day: the recommended window
-    //     (full-day rec → departure-day sunset, short rec → later the SAME
-    //     day) ends on the DEPARTURE day, so the arrive suffix equals the
-    //     depart suffix ("tomorrow" when departing tomorrow — never a bare
-    //     time, and never a day AFTER the departure day).
+    // (c) A sub-day plan (this mount seeds 0.1d) returns the SAME day as the
+    //     departure, so both pills name that same day.
     const arrivePill = sb.canvas.querySelector('#td-env-pill-arrive');
     const arriveValC = arrivePill && arrivePill.querySelector('[data-bind="env-best-arrive"]');
     const departValC = departPill && departPill.querySelector('[data-bind="env-best-depart"]');
-    const depSuffix = departValC ? String(departValC.textContent).split(' · ')[1] || '' : '';
-    const arrSuffix = arriveValC ? String(arriveValC.textContent).split(' · ')[1] || '' : '';
-    t.assert(arriveValC && arrSuffix && arrSuffix === depSuffix,
-      'arrive pill ends on the DEPARTURE day (got "' + (arriveValC && arriveValC.textContent) + '" vs depart "' + (departValC && departValC.textContent) + '")');
-    t.assert(arrivePill && arrivePill.getAttribute('aria-label').indexOf(depSuffix) !== -1,
+    const depDay = dayOf(departValC && departValC.textContent);
+    const arrDay = dayOf(arriveValC && arriveValC.textContent);
+    t.assert(arriveValC && arrDay && arrDay === depDay,
+      'a sub-day plan returns the same day it departs (got "' + (arriveValC && arriveValC.textContent) + '" vs depart "' + (departValC && departValC.textContent) + '")');
+    t.assert(arrivePill && arrivePill.getAttribute('aria-label').indexOf(arrDay) !== -1,
       'arrive pill aria-label mirrors the return day');
+
+    // (c2) A MULTI-DAY plan returns on the trip's own LAST day and says so
+    //      (user request). The old behaviour pointed the "Recommended return"
+    //      at the DEPARTURE day's sunset, so a 2-day trip read as a day trip.
+    st.durationDays = 2;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const arrMulti = sb.canvas.querySelector('#td-env-pill-arrive').querySelector('[data-bind="env-best-arrive"]');
+    const depMulti = sb.canvas.querySelector('#td-env-pill-depart').querySelector('[data-bind="env-best-depart"]');
+    const multiDay = dayOf(arrMulti.textContent);
+    t.assert(multiDay && multiDay !== dayOf(depMulti.textContent),
+      'a 2-day plan returns on the day AFTER its departure (got "' + arrMulti.textContent + '" vs depart "' + depMulti.textContent + '")');
+    t.assert(/^(tomorrow|[A-Z][a-z]{2} \d{1,2}) \d{2}:\d{2}$/.test(String(arrMulti.textContent)),
+      '...and the value names that day (got "' + arrMulti.textContent + '")');
+    st.durationDays = 0.1;
 
     // (d) Regression (user report: "recommending me a tomorrow return even
     //     if the trip is a quick one that starts at 07:10 today"): a QUICK
@@ -4708,8 +4727,7 @@ async function runTests() {
       sb.canvas.querySelector('#td-env-pill-depart').querySelector('[data-bind="env-best-depart"]');
     const arrQ = arrValQ ? String(arrValQ.textContent) : '';
     const depQ = depValQ ? String(depValQ.textContent) : '';
-    const depQSuffix = depQ.split(' · ')[1] || '';
-    t.assert(arrQ && !/tomorrow/.test(arrQ) && (arrQ.split(' · ')[1] || '') === depQSuffix,
+    t.assert(arrQ && !/tomorrow/.test(arrQ) && dayOf(arrQ) === dayOf(depQ),
       'quick trip returns the same day as departure, never tomorrow (got "' + arrQ + '" vs depart "' + depQ + '")');
   });
 
@@ -5354,23 +5372,24 @@ async function runTests() {
     t.assert(toasts.length === 2 && /^Return set to \d{2}:\d{2}$/.test(toasts[1].msg),
       'arrive pill fires a "Return set to HH:MM" toast (got ' + (toasts[1] && toasts[1].msg) + ')');
 
-    // (c) Fallback path (no recommendation ISO stored): a display label
-    //     carrying a relative-day suffix ("06:57 · tomorrow") must still
-    //     build a VALID ISO — the suffix is stripped before composing the
-    //     time (a stale "· tomorrow" used to poison the ISO).
+    // (c) Fallback path (no recommendation ISO stored): a display label that
+    //     LEADS with the relative day ("tomorrow 06:57", user request) must
+    //     still build a VALID ISO — the time is read out of the label by
+    //     shape, so the day word can never be fed into the ISO (the old
+    //     positional split did exactly that).
     st.startDate = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 86400000)); // tomorrow
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const departPill2 = sb.canvas.querySelector('#td-env-pill-depart');
     const departVal2 = departPill2.querySelector('[data-bind="env-best-depart"]');
     const labelText = String(departVal2.textContent);
-    const cleanTime = labelText.split(' · ')[0];
+    const cleanTime = (/\d{1,2}:\d{2}/.exec(labelText) || [''])[0];
     const baseDate = String(st.startDate).split('T')[0];
-    t.assert(labelText.indexOf(' · ') !== -1,
-      'precondition: depart label carries the day suffix (got "' + labelText + '")');
+    t.assert(/^tomorrow \d{2}:\d{2}$/.test(labelText),
+      'precondition: depart label leads with the relative day (got "' + labelText + '")');
     departPill2._applyIso = null; // force the no-recommendation fallback branch
     click(departPill2);
     t.assert(st.startDate === baseDate + 'T' + cleanTime + ':00',
-      'fallback ISO strips the day suffix (got ' + st.startDate + ')');
+      'fallback ISO carries the clock time only — the day word never reaches it (got ' + st.startDate + ')');
     t.assert(toasts.length === 3 && toasts[2].msg === 'Start set to ' + cleanTime,
       'fallback toast shows the clean time (got ' + (toasts[2] && toasts[2].msg) + ')');
   });
@@ -6506,10 +6525,13 @@ async function runTests() {
       return (typeof p === 'string') ? String(p).trim().toLowerCase()
         : (p ? (p.lat + ',' + p.lon).toLowerCase() : '');
     })();
-    // The freshness banner and the location selector merged into ONE bar
-    // (user request): the merged element carries both legacy IDs — the
-    // freshness state classes land on #td-env-loc-row, and the status text
-    // lives in the [data-bind="env-fresh-text"] span inside it.
+    // The location bar (#td-env-loc-row) states WHICH place the numbers
+    // describe. The freshness/cache half — the state dot, the "Cached / Stale
+    // · Updated 2h ago" line and the green/amber tint it drove — is retired
+    // (user request: "we no longer need the cache info here"): the Offline &
+    // freshness card measures that now, and the header's own Stale badge is
+    // the only freshness signal left on this card. The pins below therefore
+    // assert the bar says NOTHING about the cache in any state.
     const fresh = sb.canvas.querySelector('#td-env-loc-row');
     const freshText = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
     const staleBadge = sb.canvas.querySelector('#td-env-stale-badge');
@@ -6520,16 +6542,14 @@ async function runTests() {
     sb.sandbox.window.__tdForecastFetchTime = Date.now();
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 60000 };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(fresh && fresh.hidden === false, 'cached: freshness banner visible');
-    t.assert(fresh.className.indexOf('cached') !== -1,
-      'cached: banner carries .td-env-fresh.cached (green) — got "' + fresh.className + '"');
+    t.assert(fresh && fresh.hidden === false, 'cached: location bar visible');
+    t.assert(fresh.className === 'td-env-loc-row td-env-fresh',
+      'cached: the bar carries no cache-state tint — got "' + fresh.className + '"');
     // The graded temp range lives in its own span now (user request:
     // accent the min/max) — assert it from the patched canvas HTML.
     const cachedHtml = sb.canvas._innerHTML || '';
-    t.assert(freshText && freshText.textContent.indexOf('Cached') === 0
-      && freshText.textContent.indexOf('Mock City') !== -1
-      && freshText.textContent.indexOf('Updated just now') !== -1,
-      'cached: text reads "Cached · Mock City · …" (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(freshText && freshText.textContent === 'Mock City',
+      'cached: the line names the location and nothing about the cache (got "' + (freshText && freshText.textContent) + '")');
     t.assert(cachedHtml.indexOf('>13°</span>') !== -1 && cachedHtml.indexOf('26°C</span>') !== -1,
       'cached: graded temps span carries the heuristic range 13°–26°C (got "' + (cachedHtml.match(/td-env-fresh-(?:min|max)[^>]*>[^<]*/g) || []).join(' ') + '")');
     t.assert(staleBadge && staleBadge.hidden !== false,
@@ -6539,11 +6559,10 @@ async function runTests() {
     //     header Stale chip appears (mockup Scenario B).
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 6 * 3600000 };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(fresh.className.indexOf('stale') !== -1,
-      'stale: banner carries .td-env-fresh.stale (amber) — got "' + fresh.className + '"');
-    t.assert(freshText && freshText.textContent.indexOf('Stale') === 0
-      && freshText.textContent.indexOf('6h ago') !== -1,
-      'stale: text reads "Stale · Mock City · Updated 6h ago · …" (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(fresh.className === 'td-env-loc-row td-env-fresh',
+      'stale: no tint on the bar either — the measured answer lives on the Offline card (got "' + fresh.className + '")');
+    t.assert(freshText && freshText.textContent === 'Mock City',
+      'stale: the line stays the location (no age, no "Stale" — the header chip carries that) (got "' + (freshText && freshText.textContent) + '")');
     t.assert(staleBadge && staleBadge.hidden === false && staleBadge.textContent === 'Stale',
       'stale: header Stale chip visible');
 
@@ -6552,11 +6571,23 @@ async function runTests() {
     sb.sandbox.window.__tdForecastOrigin = 'some-other-location-key'; // mismatch
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() - 60000 };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(fresh.className.indexOf('stale') !== -1
-      && freshText && freshText.textContent.indexOf('No forecast yet') !== -1,
-      'no forecast: amber banner reads "No forecast yet · …" (got "' + (freshText && freshText.textContent) + '")');
+    // No forecast for the selected location while NO live key / demo seam
+    // exists: the #td-env-empty strip stays hidden (the seasonal sample
+    // renders below), so the bar must carry the "No forecast yet" label
+    // itself — a bare "Mock City" beside a "—" temperature would read as a
+    // loaded card. The cache half of the old line (Cached / Stale / ages /
+    // tint) is what was retired, not the truth about the DATA.
+    const emptyStrip = sb.canvas.querySelector('#td-env-empty');
+    t.assert(fresh.className === 'td-env-loc-row td-env-fresh'
+      && freshText && freshText.textContent === 'No forecast yet \u00b7 Mock City',
+      'no forecast + hidden strip: the bar says so and names the location (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(emptyStrip && emptyStrip.hidden === true,
+      'no forecast + no live key/demo seam: the guidance strip stays hidden');
+    t.assert(freshText.textContent.indexOf('Cached') === -1
+      && freshText.textContent.indexOf('Stale') === -1,
+      'no forecast: still no cache copy on the bar');
     t.assert(staleBadge && staleBadge.hidden !== false,
-      'no forecast: Stale chip hidden (only the banner carries the amber state)');
+      'no forecast: Stale chip hidden (it flags only a genuinely old payload)');
 
     // (d) Demo mode: the banner still shows (mockup Scenario C) — demo
     //     payload with _fetchedAt → cached until 5h, then stale.
@@ -6576,10 +6607,16 @@ async function runTests() {
     sbD.sandbox.tdRefreshEnvironmentPreview(sbD.canvas, stD);
     const freshD = sbD.canvas.querySelector('#td-env-loc-row');
     const freshTextD = sbD.canvas.querySelector('[data-bind="env-fresh-text"]');
-    t.assert(freshD && freshD.hidden === false && freshD.className.indexOf('cached') !== -1,
-      'demo: freshness banner visible + cached (green)');
-    t.assert(freshTextD && freshTextD.textContent.indexOf('Demo forecast') === 0,
-      'demo: banner reads Demo forecast · Mock City (got "' + (freshTextD && freshTextD.textContent) + '")');
+    t.assert(freshD && freshD.hidden === false && freshD.className === 'td-env-loc-row td-env-fresh',
+      'demo: location bar visible with no cache tint');
+    t.assert(freshTextD && freshTextD.textContent === 'Mock City',
+      'demo: the line is the location — the demo badge on the header owns that state (got "' + (freshTextD && freshTextD.textContent) + '")');
+    // (e) Demo payload WITHOUT a stamp (tdEnvFreshState: 'none') must not
+    //     borrow the no-forecast label either — demo data is rendering.
+    sbD.sandbox.window.__tdLastWeatherData = { temp: 16, wind: 5, isDemo: true };
+    sbD.sandbox.tdRefreshEnvironmentPreview(sbD.canvas, stD);
+    t.assert(freshTextD && freshTextD.textContent === 'Mock City',
+      'demo without a stamp: still no "No forecast yet" label (got "' + (freshTextD && freshTextD.textContent) + '")');
   });
 
   // Group 15c — the 🛡️ tooltip is a body-level overlay: the When section's
@@ -8084,6 +8121,11 @@ async function runTests() {
   // the daylight REMAINING after the trip's start time (clamped at 0), not
   // the full sunrise→sunset span. Starting "now" after sunset must show 0h.
   await tester.group('Daylight reflects remaining time from trip start (after-sunset clamp)', (t) => {
+    // The env card's sun times are CLOCK readings (meridian + zone corrected),
+    // so the zone has to be pinned for the expected strings below to mean
+    // anything on a CI box in another timezone.
+    const prevTz = process.env.TZ;
+    process.env.TZ = 'Europe/Madrid';
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     // Load the canonical SkyDataService (the app shell does this app-wide)
@@ -8136,19 +8178,23 @@ async function runTests() {
       'daylight start → no darkness value');
 
     // (c) Env card (Conditions Preview) reflects remaining daylight — the
-    //     canonical SkyDataService sun times for Aug 7 (05:03/18:57) drive
-    //     the numbers, so darkness left at 21:44 is 7h 19m and the sunrise
-    //     row reads 05:03.
+    //     canonical SkyDataService sun times for Aug 7 in Europe/Madrid
+    //     (07:03/20:56, the LOCATION's clock: the helper corrects the solar
+    //     answer by the meridian and the zone offset) drive the numbers, so
+    //     darkness left at 21:44 is 9h 19m and the sunrise row reads 07:03.
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     st.startDate = '2026-08-07T21:44';
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     const envDaylight = sb.canvas.querySelector('[data-bind="env-daylight"]');
-    t.assert(envDaylight && envDaylight.textContent === '7h 19m · until sunrise',
+    t.assert(envDaylight && /· until sunrise$/.test(envDaylight.textContent || ''),
       'env card: start after sunset → moon card shows darkness left (got: ' + (envDaylight && envDaylight.textContent) + ')');
     const envSunrise = sb.canvas.querySelector('[data-bind="env-sunrise"]');
-    t.assert(envSunrise && envSunrise.textContent === '05:03',
-      'env card: sunrise still shows the day sun-up (got: ' + (envSunrise && envSunrise.textContent) + ')');
+    t.assert(envSunrise && envSunrise.textContent === '07:03',
+      'env card: sunrise is the LOCAL clock sun-up (got: ' + (envSunrise && envSunrise.textContent) + ')');
+    const envSunset = sb.canvas.querySelector('[data-bind="env-sunset"]');
+    t.assert(envSunset && envSunset.textContent === '20:56',
+      'env card: sunset is the LOCAL clock sun-down, not the solar/UTC one (got: ' + (envSunset && envSunset.textContent) + ')');
     // Label element carries data-bind (the i18n pass strips data-i18n at
     // render, so the runtime label swap keys off the bind).
     const envDaylightLabel = sb.canvas.querySelector('[data-bind="env-daylight-label"]');
@@ -8179,14 +8225,17 @@ async function runTests() {
     const subEl = sb.canvas.querySelector('[data-bind="env-daylight-sub"]');
     t.assert(subEl !== null, 'env card: daylight sub-line element exists');
     t.assert(subEl && subEl.hidden === false, 'env card: sub-line visible for a 2-day trip');
-    t.assert(subEl && subEl.textContent === '≈ 13h 54m/day',
-      'env card: sub-line reads "≈ 13h 54m/day" (got: ' + (subEl && subEl.textContent) + ')');
-    t.assert(envDaylight && envDaylight.textContent === '7h 19m · until sunrise',
+    t.assert(subEl && subEl.textContent === '≈ 13h 53m/day',
+      'env card: sub-line reads "≈ 13h 53m/day" (got: ' + (subEl && subEl.textContent) + ')');
+    t.assert(envDaylight && envDaylight.textContent === '9h 19m · until sunrise',
       'env card: main value shows darkness left on the moon card');
     st.durationDays = 0.1;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(subEl && subEl.hidden === true,
       'env card: sub-line hidden for a quick (< 1 day) trip');
+    // Hand the process's original zone back (the clock expectations above
+    // pinned Europe/Madrid on purpose).
+    if (prevTz === undefined) delete process.env.TZ; else process.env.TZ = prevTz;
 
     // (f) Night-start highlight: after-sunset start amber-glow the Sun-path
     //     card + swap the icon to a moon; daylight starts revert to sun.
@@ -8381,8 +8430,8 @@ async function runTests() {
       const fresh2 = sb.canvas.querySelector('[data-bind="env-fresh-text"]').textContent;
       const temp2 = sb.canvas.querySelector('[data-bind="env-temp-now"]');
       const empty2 = sb.canvas.querySelector('#td-env-empty');
-      t.assert(fresh2.indexOf('Cached') !== -1 && fresh2.indexOf('Yosemite') !== -1,
-        'fetched for selected loc: banner flips to Cached · Yosemite (got ' + fresh2 + ')');
+      t.assert(fresh2 === 'Yosemite',
+        'fetched for selected loc: the bar names the fetched location, with no cache claim (got ' + fresh2 + ')');
       t.assert(temp2 && temp2.textContent === '16–29°C',
         'fetched for selected loc: multi-day banner temp shows the anchored lo–hi range (got ' + (temp2 && temp2.textContent) + ')');
       t.assert(empty2 && empty2.hidden === true,
@@ -10326,9 +10375,14 @@ async function runTests() {
     const mapLeafletPreviewSrc = mapStack.source();
     t.assert(/fitBounds\(window\.L\.latLngBounds\(latlngs\), \{ padding: pad \}\)/.test(mapLeafletPreviewSrc)
       && /function renderMiniRouteMap\(opts\)/.test(mapLeafletPreviewSrc)
-      && /renderMiniRouteMap\(\{ host: host, points: routePts, fitPadding: \[24, 24\] \}\)/.test(mapCardSrc)
+      && /renderMiniRouteMap\(\{[\s\S]{0,200}?points: linePts\.length >= 2 \? linePts : routePts/.test(mapCardSrc)
       && /td-canvas-leaflet-host/.test(mapCardSrc),
-      'shared renderMiniRouteMap renders the full waypoint polyline fitted to bounds');
+      'shared renderMiniRouteMap renders the route polyline fitted to bounds');
+    // The points it is handed are the route's own LINE when it has one (user
+    // report: a calculated route previewed as a straight line between stops).
+    t.assert(/function routeLinePoints\(route, pts, maxPoints\)/.test(mapCardSrc)
+      && /routeFeature\.geometry[\s\S]{0,120}?coordinates/.test(mapCardSrc),
+      'the shared card plots routeFeature geometry instead of the straight waypoint chain');
     // Bug: the Trip Map Preview went BLANK when a coordinate origin was set
     // (no route applied). tdTryInitLeafletMap wiped the card's children and
     // created a live origin map; the map teardown then killed that map
@@ -10877,8 +10931,13 @@ async function runTests() {
     // ── Static contract ───────────────────────────────────────────
     t.assert(/globalThis\.OFFLINE_READINESS_TEMPLATE = `/.test(stateSrc),
       'the readiness card owns a template of its own');
-    t.assert(/ENVIRONMENT_PREVIEW_TEMPLATE \+\s*OFFLINE_READINESS_TEMPLATE \+\s*SUN_PREVIEW_TEMPLATE \+/.test(stateSrc),
-      'the card sits directly AFTER Trip conditions in the side panel (user request)');
+    // The card is the LAST thing in the side column (user request): it is the
+    // trip's closing verdict, so it reads after the cards it is judging
+    // (summary, conditions, sun, lunar, map) instead of interrupting them.
+    t.assert(/MAP_PREVIEW_CANVAS_PLACEHOLDER \+[\s\S]{0,220}?OFFLINE_READINESS_TEMPLATE \+\s*'<\/aside>'/.test(stateSrc),
+      'the card closes the side panel (after the map card) (user request)');
+    t.assert(stateSrc.indexOf('OFFLINE_READINESS_TEMPLATE') > stateSrc.indexOf('LUNAR_PREVIEW_TEMPLATE'),
+      'nothing is appended after it');
     for (const hook of ['id="td-canvas-offline"', 'data-bind="td-off-verdict"', 'data-bind="td-off-lead"',
       'data-bind="td-off-forecast-state"', 'data-bind="td-off-map-state"', 'data-bind="td-off-data-state"',
       'id="td-off-recheck"', 'data-bind="td-off-checked"', 'data-off-row="forecast"', 'data-off-row="map"',
@@ -10910,8 +10969,19 @@ async function runTests() {
     t.assert(/precomputed === undefined && typeof tdRenderOfflineReadiness === 'function'/.test(tdMapSrc)
       && /tdRenderOfflineReadiness\(canvasEl, /.test(tdMapSrc),
       'the notice painter delegates to the card (single coverage read, no disagreement)');
-    t.assert(/tdRefreshCacheReadiness\(canvasEl, area\)/.test(offlineSrc),
+    t.assert(/tdRefreshCacheReadiness\(canvasEl, area \|\| null\)/.test(offlineSrc),
       'the card hands its coverage read to the notice painter');
+    // A coverage read that never settles (or throws) must not park the row on
+    // "Checking…" — the reported stuck state. One owner, three guards: the
+    // probe runs inside try/catch, a bounded timer answers "Unknown", and a
+    // reading taken for the SAME area is reused instead of re-entering
+    // 'checking' on every render.
+    t.assert(/function _probeMapArea\(/.test(offlineSrc)
+      && /MAP_PROBE_TIMEOUT_MS/.test(offlineSrc)
+      && /try \{\s*probe = readMapArea\(bbox\);\s*\} catch/.test(offlineSrc),
+      'the map probe is bounded + guarded (a stuck/blocked read cannot hang the row)');
+    t.assert(/bboxKey === _lastBboxKey/.test(offlineSrc),
+      'a measured area is reused instead of flashing Checking… on every render');
 
     // Mount/unmount lifecycle.
     t.assert(/tdWireOfflineReadiness\(canvasEl\)/.test(mjsSrc),
@@ -11322,8 +11392,8 @@ async function runTests() {
     t.assert(barIdx !== -1 && emptyIdx !== -1 && chipsIdx !== -1
       && barIdx < emptyIdx && emptyIdx < chipsIdx,
       'merged bar: empty-state markup nested inside the freshness bar (bar ' + barIdx + ' < empty ' + emptyIdx + ' < chips ' + chipsIdx + ')');
-    t.assert(locRow && locRow.hidden === false && locRow.className.indexOf('stale') !== -1,
-      'merged bar: freshness bar visible + amber in the no-forecast state (got "' + (locRow && locRow.className) + '")');
+    t.assert(locRow && locRow.hidden === false && locRow.className === 'td-env-loc-row td-env-fresh',
+      'merged bar: location bar visible, no cache tint in the no-forecast state (got "' + (locRow && locRow.className) + '")');
     const freshTxt = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
     // The merged bar must NOT repeat the empty strip's message: the strip
     // owns "No forecast for this location yet / Hit Refresh…", so the
@@ -11332,10 +11402,12 @@ async function runTests() {
     t.assert(freshTxt && freshTxt.textContent.indexOf('No forecast yet') === -1
       && freshTxt.textContent.indexOf('My Location') !== -1,
       'merged bar: status line carries just the location — no duplicate No forecast yet (got "' + (freshTxt && freshTxt.textContent) + '")');
+    // The status DOT went with the cache copy it coloured (user request);
+    // the ↻ control stays — it is how the user acts on the guidance.
     const envDot = sb.canvas.querySelector('.td-env-fresh-dot');
     const envRefresh = sb.canvas.querySelector('#td-env-refresh-btn');
-    t.assert(envDot && envRefresh,
-      'merged bar: freshness dot + refresh button stay in the row (the empty strip owns the copy, not the row)');
+    t.assert(!envDot && envRefresh,
+      'merged bar: no cache-state dot left, refresh button stays in the row');
     // (b) LIVE mode after a successful fetch keyed on the RESOLVED home
     //     coords: the strip clears and real temps render.
     sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, condition: 'Clear', _fetchedAt: Date.now() };

@@ -235,7 +235,7 @@ async function runTests() {
     slot.fire('click', { type: 'click', target: targetInside(['.br-card--tripprep', '.br-card-toggle']) });
     t.assert(sb._opened.length === 3, 'the ▾ collapse toggle does not activate the card');
 
-    slot.fire('click', { type: 'click', target: targetInside(['.br-card--route']) });
+    slot.fire('click', { type: 'click', target: targetInside(['.br-card--conditions']) });
     t.assert(sb._opened.length === 3, 'clicks elsewhere in the briefing are not the card\'s business');
   });
 
@@ -286,112 +286,55 @@ async function runTests() {
       'no dict → raw keys never leak into the DOM');
   });
 
-  await tester.group('Route Map card: localized copy + canonical route stats', (t) => {
+  // The Route Map card is RETIRED (user request): the Active Trip workspace's
+  // route surface is the Focus-grid Trip Route widget, so the briefing no
+  // longer renders a second, static route preview. Pinned as an inverse
+  // contract: no draft, no bridge and no locale may resurrect the card, its
+  // mini-map, its "Full map →" action or its i18n keys.
+  await tester.group('Route Map card: retired from the briefing', (t) => {
+    const routeUi = {
+      findSavedRoute: () => ({ id: 'r1', waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -2 }] }),
+      computeRouteStats: () => ({ dist: 14.2, ascent: 820, descent: 600, duration: 5400, count: 2, legs: [] }),
+      orderedTripPoints: () => [{ lat: 40, lon: -3 }, { lat: 41, lon: -2 }],
+      projectRouteSvg: () => ({ pathD: 'M6.00 34.00 L94.00 6.00', start: { x: 6, y: 34 }, end: { x: 94, y: 6 }, empty: false }),
+      fmtRouteDist: (km) => km.toFixed(1) + ' km',
+      fmtDuration: () => '1h 30m',
+    };
+    const draft = JSON.stringify({ origin: 'Madrid', destination: 'Segovia', routeId: 'r1' });
     const dict = {
       'briefing.routeMap.title': { en: 'Route Map', es: 'Mapa de ruta' },
       'briefing.routeMap.open': { en: 'Full map →', es: 'Mapa completo →' },
-      'briefing.routeMap.origin': { en: 'Origin', es: 'Origen' },
-      'briefing.routeMap.destination': { en: 'Destination', es: 'Destino' },
     };
-    const routeUi = {
-      findSavedRoute: (id) => (id === 'r1' ? { id: 'r1', waypoints: [] } : null),
-      computeRouteStats: () => ({ dist: 14.2, ascent: 820, descent: 600, duration: 5400, count: 2, legs: [] }),
-      orderedTripPoints: () => [],
-      fmtRouteDist: (km) => km.toFixed(1) + ' km',
-      fmtDuration: (sec) => '1h 30m',
-    };
-    const draft = JSON.stringify({ origin: 'Madrid', destination: 'Segovia', routeId: 'r1' });
-
-    const esSb = buildSandbox({
-      i18nDict: dict,
-      storage: { td_locale: 'es', td_shell_designer_draft: draft },
-      winExtras: { RouteUiHelpers: routeUi },
-    });
-    const esSlot = buildMockSlot(esSb.window);
-    esSb.window.BriefingPanel.mount(esSlot, {});
-    const esHtml = esSlot._innerHTML;
-    t.assert(esHtml.indexOf('Mapa de ruta') !== -1, 'es → Route Map title localized');
-    t.assert(esHtml.indexOf('Mapa completo →') !== -1, 'es → Full map action localized');
-    t.assert(esHtml.indexOf('>Route Map<') === -1, 'es → no English title leakage');
-    // The sub reads the SAME canonical stats every route surface reads —
-    // route distance + duration (seconds), not the trip length in days.
-    t.assert(esHtml.indexOf('14.2 km') !== -1 && esHtml.indexOf('1h 30m') !== -1,
-      'the card sub shows the canonical route distance · duration');
-    t.assert(esHtml.indexOf('Madrid') !== -1 && esHtml.indexOf('Segovia') !== -1,
-      'origin + destination still render');
-
-    const enSb = buildSandbox({
+    const full = buildSandbox({
       i18nDict: dict,
       storage: { td_locale: 'en', td_shell_designer_draft: draft },
       winExtras: { RouteUiHelpers: routeUi },
     });
-    const enSlot = buildMockSlot(enSb.window);
-    enSb.window.BriefingPanel.mount(enSlot, {});
-    t.assert(enSlot._innerHTML.indexOf('Route Map') !== -1
-      && enSlot._innerHTML.indexOf('Full map →') !== -1,
-      'en → card title + action resolve from the same dict');
-    // No bridge at all → the English fallbacks, never raw keys.
-    const noBridgeSb = buildSandbox({ storage: { td_shell_designer_draft: draft } });
-    const noBridgeSlot = buildMockSlot(noBridgeSb.window);
-    noBridgeSb.window.BriefingPanel.mount(noBridgeSlot, {});
-    t.assert(noBridgeSlot._innerHTML.indexOf('Route Map') !== -1,
-      'no RouteUiHelpers → card still renders the English fallback title');
-    t.assert(noBridgeSlot._innerHTML.indexOf('briefing.routeMap') === -1,
-      'no dict → raw keys never leak into the DOM');
-  });
-
-  await tester.group('Route Map card: draws the shared mini-map shape from route coordinates', (t) => {
-    const projCalls = [];
-    const routeUi = {
-      findSavedRoute: () => ({
-        id: 'r1',
-        waypoints: [{ lat: 40, lon: -3, name: 'A' }, { lat: 41, lon: -2, name: 'B' }],
-      }),
-      computeRouteStats: () => ({ dist: 5, ascent: 100, descent: 80, duration: 1200, count: 2, legs: [] }),
-      projectRouteSvg: (pts, opts) => {
-        projCalls.push({ pts: pts, opts: opts });
-        return { pathD: 'M6.00 34.00 L94.00 6.00', start: { x: 6, y: 34 }, end: { x: 94, y: 6 }, dots: [], empty: false };
-      },
-      fmtRouteDist: (km) => km.toFixed(1) + ' km',
-      fmtDuration: () => '20m',
-    };
-    const sb = buildSandbox({
-      i18nDict: { 'briefing.routeMap.title': { en: 'Route Map' } },
-      storage: { td_shell_designer_draft: JSON.stringify({ origin: 'Madrid', destination: 'Segovia', routeId: 'r1' }) },
+    const fullSlot = buildMockSlot(full.window);
+    full.window.BriefingPanel.mount(fullSlot, {});
+    const html = fullSlot._innerHTML;
+    ['br-card--route', 'br-route-mini', 'br-route-svg', 'br-route-path', 'br-route-node',
+      'br-route-from', 'br-route-to', 'br-route-line', 'br-route-arrow'].forEach((cls) => {
+      t.assert(html.indexOf(cls) === -1, 'no ' + cls + ' markup in the briefing');
+    });
+    t.assert(html.indexOf('Route Map') === -1 && html.indexOf('Full map') === -1,
+      'neither the card title nor its Full map action renders');
+    t.assert(html.indexOf('briefing.routeMap') === -1, 'no route-card i18n key is looked up');
+    // The Spanish locale is not a back door either.
+    const es = buildSandbox({
+      i18nDict: dict,
+      storage: { td_locale: 'es', td_shell_designer_draft: draft },
       winExtras: { RouteUiHelpers: routeUi },
     });
-    const slot = buildMockSlot(sb.window);
-    sb.window.BriefingPanel.mount(slot, {});
-    const html = slot._innerHTML;
-    t.assert(projCalls.length === 1 && projCalls[0].opts.aspect === 'meet',
-      'the card projects through the shared RouteUiHelpers.projectRouteSvg (aspect meet)');
-    t.assert(projCalls[0].pts.length === 2 && projCalls[0].pts[0].lat === 40,
-      'the saved route waypoints feed the projection');
-    t.assert(html.indexOf('br-route-svg') !== -1 && html.indexOf('M6.00 34.00 L94.00 6.00') !== -1,
-      'the mini-map draws the shared polyline');
-    t.assert(html.indexOf('br-route-node') !== -1 && html.indexOf('br-route-node--end') !== -1,
-      'start + end nodes are drawn on the mini-map');
-    t.assert(html.indexOf('Madrid') !== -1 && html.indexOf('Segovia') !== -1,
-      'origin + destination still labelled under the shape');
-
-    // No coordinates → the honest text chain, never a fabricated shape.
-    const noCoords = buildSandbox({
-      storage: { td_shell_designer_draft: JSON.stringify({ origin: 'Madrid', destination: 'Segovia', routeId: 'r1' }) },
-      winExtras: {
-        RouteUiHelpers: {
-          findSavedRoute: () => ({ id: 'r1', waypoints: [] }),
-          computeRouteStats: () => ({ dist: 5, duration: 1200 }),
-          orderedTripPoints: () => [],
-          fmtRouteDist: (km) => km.toFixed(1) + ' km',
-          fmtDuration: () => '20m',
-        },
-      },
-    });
-    const noCoordsSlot = buildMockSlot(noCoords.window);
-    noCoords.window.BriefingPanel.mount(noCoordsSlot, {});
-    t.assert(noCoordsSlot._innerHTML.indexOf('br-route-svg') === -1
-      && noCoordsSlot._innerHTML.indexOf('br-route-line') !== -1,
-      'no coordinates → the text origin → destination chain (no fabricated shape)');
+    const esSlot = buildMockSlot(es.window);
+    es.window.BriefingPanel.mount(esSlot, {});
+    t.assert(esSlot._innerHTML.indexOf('Mapa de ruta') === -1
+      && esSlot._innerHTML.indexOf('Mapa completo') === -1,
+      'es → the card is absent there too');
+    // The Conditions Preview slot (the card that replaced Start Conditions)
+    // must survive the removal.
+    t.assert(html.indexOf('data-conditions-preview') !== -1,
+      'the Conditions Preview marker still renders');
   });
 
   return tester.report();

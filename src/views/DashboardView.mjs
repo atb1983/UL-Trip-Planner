@@ -285,28 +285,44 @@ function _resolveHomeLocationName() {
   return '';
 }
 
-// NOAA solar declination → sunrise/sunset minutes for `now`, then derive a
-// daylight summary. Returns { phase, daylightLeft, until } or null on failure.
+// Sunrise/sunset minutes for `now`, then derive a daylight summary. Returns
+// { phase, daylightLeft, until } or null on failure.
 // phase: 'day' | 'pre-dawn' | 'night'. Times are human "Xh Ym" strings.
+//
+// The times come from the ONE canonical calculator (TripTimeAdvisor.sunTimesFor
+// — NOAA declination + hour angle, then the longitude and zone-offset
+// corrections). The inline math below is the same formula kept only as the
+// partial-boot fallback, exactly like the topbar pill: a solar-time answer here
+// would read ~2h early, which is the bug users reported across the sky surfaces.
 function _computeDaylight(lat, lon, now) {
   try {
-    const rad = Math.PI / 180;
-    const dayOfYear = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
-        typeof window.TripTimeAdvisor.dayOfYear === 'function')
-      ? window.TripTimeAdvisor.dayOfYear(now)
-      : Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-    const decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
-    const latRad = lat * rad, declRad = decl * rad;
-    const cosHA = -Math.tan(latRad) * Math.tan(declRad);
-    let haHours;
-    if (cosHA < -1) haHours = 0;        // polar day
-    else if (cosHA > 1) haHours = 12;   // polar night
-    else haHours = Math.acos(cosHA) / rad / 15;
-    const tzOffset = -now.getTimezoneOffset() / 60;
-    const sunriseH = 12 - haHours + (tzOffset - lon / 15);
-    const sunsetH = 12 + haHours + (tzOffset - lon / 15);
-    const toMin = function (h) { let x = h; while (x < 0) x += 24; while (x >= 24) x -= 24; return Math.round(x * 60); };
-    const sr = toMin(sunriseH), ss = toMin(sunsetH);
+    let sr, ss;
+    const shared = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+        typeof window.TripTimeAdvisor.sunTimesFor === 'function')
+      ? window.TripTimeAdvisor.sunTimesFor(lat, lon, now)
+      : null;
+    if (shared && shared.sunrise != null && shared.sunset != null) {
+      sr = shared.sunrise;
+      ss = shared.sunset;
+    } else {
+      const rad = Math.PI / 180;
+      const dayOfYear = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
+          typeof window.TripTimeAdvisor.dayOfYear === 'function')
+        ? window.TripTimeAdvisor.dayOfYear(now)
+        : Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+      const decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
+      const latRad = lat * rad, declRad = decl * rad;
+      const cosHA = -Math.tan(latRad) * Math.tan(declRad);
+      let haHours;
+      if (cosHA < -1) haHours = 0;        // polar day
+      else if (cosHA > 1) haHours = 12;   // polar night
+      else haHours = Math.acos(cosHA) / rad / 15;
+      const tzOffset = -now.getTimezoneOffset() / 60;
+      const sunriseH = 12 - haHours + (tzOffset - lon / 15);
+      const sunsetH = 12 + haHours + (tzOffset - lon / 15);
+      const toMin = function (h) { let x = h; while (x < 0) x += 24; while (x >= 24) x -= 24; return Math.round(x * 60); };
+      sr = toMin(sunriseH); ss = toMin(sunsetH);
+    }
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const fmt = function (m) {
       m = Math.max(0, Math.round(m));

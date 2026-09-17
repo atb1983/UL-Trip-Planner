@@ -31,6 +31,11 @@
   // is involved (AGENTS §4.6).
   import { mountRouteDetails as _rdMount, statsFromRoute as _rdStatsFromRoute } from '/js/route-details.mjs';
 
+  // The ONE "open the trip designer with this route" journey, shared with the
+  // row menu's 🧭 Use in a Trip (js/route-actions.mjs) — user request: both
+  // CTAs must perform the same action, so neither may own a private copy.
+  import { planTripWithRoute as _planTripWithRoute } from '/js/route-actions.mjs';
+
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
      ═══════════════════════════════════════════════════════════════ */
@@ -134,7 +139,11 @@
      ═══════════════════════════════════════════════════════════════ */
   var STORAGE_KEY = 'td_saved_routes';
   var SIDEBAR_KEY = 'td_sr_sidebar_collapsed';
-  var DETAIL_KEY = 'td_sr_detail_collapsed';
+  // RETIRED (2026-09-17): the detail section's collapse preference. The section
+  // is ALWAYS expanded now, so the value no longer means anything — mount drops
+  // it instead of leaving an orphan that nothing reads (it was written by every
+  // press of the retired title-row chevron).
+  var RETIRED_DETAIL_KEY = 'td_sr_detail_collapsed';
   // Disclosure of the preview's shared Details strip (js/route-details.mjs).
   // Same panel-local convention as the two keys above (td_sr_*).
   var DETAILS_KEY = 'td_sr_details_collapsed';
@@ -149,8 +158,9 @@
      ═══════════════════════════════════════════════════════════════ */
   var _slotEl = null;
   var _sidebarCollapsed = false;
-  var _detailCollapsed = false;
   var _selectedRouteId = null;
+  var _routeDetailsOpen = false;
+  var _routeDetailsAvailable = false;
   var _searchQuery = '';
   var _sortOrder = 'recent';  // 'recent' | 'name' | 'distance'
   var _filterActivity = '';   // '' = any | 'hiking' | 'cycling' | 'running' | 'walking'
@@ -582,16 +592,11 @@
     } catch (_) {}
   }
 
-  function _loadDetailState() {
-    try {
-      return window.localStorage.getItem(DETAIL_KEY) === 'true';
-    } catch (_) { return false; }
-  }
-
-  function _saveDetailState(collapsed) {
-    try {
-      window.localStorage.setItem(DETAIL_KEY, String(collapsed));
-    } catch (_) {}
+  /** Best-effort removal of the retired detail-collapse preference (see
+   *  RETIRED_DETAIL_KEY). Never throws: a storage-denied context just keeps an
+   *  unread value, which is exactly what it was before this ran. */
+  function _dropRetiredDetailState() {
+    try { window.localStorage.removeItem(RETIRED_DETAIL_KEY); } catch (_) {}
   }
 
   // The preview Details strip's disclosure (js/route-details.mjs). The strip
@@ -610,6 +615,81 @@
     try {
       window.localStorage.setItem(DETAILS_KEY, String(collapsed));
     } catch (_) {}
+  }
+
+  // ── Route Details page (user request) ──────────────────────────────────────
+  // The stats-row "Route details" button opens a full-height page inside the
+  // panel, mirroring the Map panel's mp-route-details-page pattern. The page
+  // shows the route's turn-by-turn steps when available; otherwise the detail
+  // section stays visible and the button is hidden.
+
+  function _applyRouteDetailsView() {
+    if (!_slotEl) return;
+    var detail = _slotEl.querySelector('.sr-detail');
+    var page = _slotEl.querySelector('#sr-route-details-page');
+    var link = _slotEl.querySelector('#sr-route-details-link');
+    if (detail) detail.hidden = _routeDetailsOpen;
+    if (page) page.hidden = !_routeDetailsOpen;
+    if (link) link.hidden = !_routeDetailsAvailable || _routeDetailsOpen;
+  }
+
+  function _openRouteDetails() {
+    if (!_routeDetailsAvailable) return;
+    _routeDetailsOpen = true;
+    _applyRouteDetailsView();
+    var back = _slotEl && _slotEl.querySelector('#sr-route-details-back');
+    if (back && typeof back.focus === 'function') back.focus();
+  }
+
+  function _closeRouteDetails() {
+    _routeDetailsOpen = false;
+    _applyRouteDetailsView();
+    var link = _slotEl && _slotEl.querySelector('#sr-route-details-link');
+    if (link && !link.hidden && typeof link.focus === 'function') link.focus();
+  }
+
+  function _renderRouteDetailsPage(route) {
+    if (!_slotEl || !route) return;
+    var body = _slotEl.querySelector('#sr-route-details-body');
+    if (!body) return;
+    var segments = (route.routeFeature && route.routeFeature.properties && route.routeFeature.properties.segments) || [];
+    var allSteps = [];
+    for (var s = 0; s < segments.length; s++) {
+      var seg = segments[s];
+      if (seg.steps && seg.steps.length) {
+        for (var st = 0; st < seg.steps.length; st++) {
+          allSteps.push(seg.steps[st]);
+        }
+      }
+    }
+    if (!allSteps.length) {
+      _routeDetailsAvailable = false;
+      _applyRouteDetailsView();
+      return;
+    }
+    _routeDetailsAvailable = true;
+    _applyRouteDetailsView();
+    var h = '';
+    for (var i = 0; i < allSteps.length; i++) {
+      var step = allSteps[i];
+      var distM = step.distance || 0;
+      var distStr = distM < 1000 ? (Math.round(distM) + ' m') : ((distM / 1000).toFixed(1) + ' km');
+      var instr = String(step.instruction || 'Continue').replace(/<[^>]*>/g, '');
+      h += '<div class="sr-step-row">'
+        + '<span class="sr-step-num" aria-hidden="true">' + (i + 1) + '</span>'
+        + '<span class="sr-step-instr">' + _esc(instr) + '</span>'
+        + '<span class="sr-step-dist">' + distStr + '</span>'
+        + '</div>';
+    }
+    body.innerHTML = h;
+  }
+
+  function _clearRouteDetailsPage() {
+    _routeDetailsOpen = false;
+    _routeDetailsAvailable = false;
+    var body = _slotEl && _slotEl.querySelector('#sr-route-details-body');
+    if (body) body.innerHTML = '';
+    _applyRouteDetailsView();
   }
 
   /** Refresh the sidebar rail badge counter for saved routes. */
@@ -714,12 +794,20 @@
   }
 
   // ── Intensity pill — ⚡ graded easy / moderate / strenuous ──
+  // The stored field is still `route.difficulty` (a level 1-3; renaming a
+  // persisted key is a migration, not a copy change), but the metric the UI
+  // shows is INTENSITY — the row label and the pill's tooltip say so. The
+  // tooltip is per-level and dictionary-driven: it is a full phrase in each
+  // language ("Easy intensity" / "Intensidad suave"), so it cannot be glued
+  // together from a translated label plus a suffix, whose word order differs.
   function _buildIntensity(difficulty) {
     var level = Math.min(3, Math.max(1, parseInt(difficulty, 10) || 1));
     var key = level >= 3 ? 'strenuous' : (level === 2 ? 'moderate' : 'easy');
     var label = _t('panel.savedRoutes.intensity.' + key,
       key === 'strenuous' ? 'Strenuous' : (key === 'moderate' ? 'Moderate' : 'Easy'));
-    return '<span class="sr-intensity ' + key + '" title="' + label + ' difficulty">' +
+    var title = _t('panel.savedRoutes.intensityTitle.' + key,
+      label + ' intensity');
+    return '<span class="sr-intensity ' + key + '" title="' + _esc(title) + '">' +
       '<span class="sr-intensity-ico" aria-hidden="true">⚡</span> ' + label + '</span>';
   }
 
@@ -852,7 +940,6 @@
       '<span class="sr-route-status" data-route-status="' + _esc(route.id) + '"' +
         ' data-calculated="' + (hasCalc ? 'true' : 'false') + '"' +
         ' data-cached="false">' +
-        (hasCalc ? '<span class="sr-route-status-item is-calc" title="Route calculated"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"></path></svg></span>' : '') +
         '<span class="sr-route-status-item is-cache" title="Cached offline" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="sr-route-status-label">Cached</span></span>' +
         '<span class="sr-route-status-item is-partial" title="Partial offline coverage" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="sr-route-status-label">Partial</span></span>' +
       '</span>' +
@@ -864,9 +951,18 @@
       '<span>' + dist + '</span><span class="meta-sep">·</span>' +
       '<span>' + dur + '</span><span class="meta-sep">·</span>' +
       '<span>' + relTime + '</span>' +
+      // One right-aligned tail (user request): the route-calculated marker sits
+      // immediately LEFT of the offline badge, because both answer the same
+      // kind of question about the route's data (is there a real line? are the
+      // tiles stored?) — the clipboard replaced the old inline checkmark.
+      // The cluster owns the auto margin, so the two stay adjacent instead of
+      // being split apart by the badge's own `margin-left: auto`.
+      '<span class="sr-meta-tail">' +
+      (hasCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">📋</span></span>' : '') +
       // Offline cache badge — populated async from the REAL SW tile cache
       // (offline-map §0.5: cache truth, never the mapCachedAt timestamp).
       '<span class="sr-cache-badge" data-cache-route="' + _esc(route.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></span>' +
+      '</span>' +
       '</div>' +
       _buildRoutePreview(route) +
       _buildSparkline(route) +
@@ -972,18 +1068,11 @@
     // placeholders, and the row must say so (see the note in the markup).
     var statsEstimated = _routeStatsAreEstimated(route);
 
-    var detailCls = _detailCollapsed ? ' collapsed' : '';
-    var detailExpanded = !_detailCollapsed;
-
-    return '<div class="sr-detail' + detailCls + '">' +
-      // Collapsible top bar — toggles the whole detail section (state persisted).
-      '<div class="sr-detail-header">' +
-      '<button type="button" class="sr-detail-toggle" id="sr-detail-toggle" ' +
-      'aria-label="' + _t('panel.savedRoutes.toggleDetails', 'Toggle route details') + '" ' +
-      'aria-expanded="' + (detailExpanded ? 'true' : 'false') + '" aria-controls="sr-detail-body">' +
-      '<span class="sr-detail-toggle-chevron" aria-hidden="true">▾</span>' +
-      '</button>' +
-      '</div>' +
+    // The section has NO disclosure any more (user request): it is always
+    // expanded, with nothing to press — the retired full-width bar and the
+    // title-row chevron that replaced it are both gone, and so is the persisted
+    // collapsed state that could fold it behind the user's back.
+    return '<div class="sr-detail">' +
       '<div class="sr-detail-body" id="sr-detail-body">' +
       '<div class="sr-detail-header">' +
       '<div class="sr-detail-title" id="sr-detail-title" data-route-id="' + _esc(route.id) + '">' +
@@ -1020,15 +1109,16 @@
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.duration', 'Duration') + '</span><span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.ascent', 'Ascent') + '</span></div><div class="sr-stat-val green">' + ascent + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.descent', 'Descent') + '</span></div><div class="sr-stat-val pink">' + descent + '</div></div>' +
-      // Estimates caveat (user request): a route with NO calculated line reports
-      // a straight-line distance and derived duration/elevation, and the four
-      // cells above print those placeholders in the same confident style as a
-      // measured route. The caveat is a WARNING ICON in the row itself — the old
-      // separate note line cost 24px of the rail for one sentence. The icon is
-      // then the only cue, so the full sentence rides both title (hover) and
-      // aria-label (assistive tech) — never a colour-only or icon-only signal
-      // with no text behind it. Rule: routeStatsAreEstimated
-      // (js/route-ui-helpers.mjs).
+      // Route Details button (user request): a fifth cell in the stats row that
+      // expands/collapses the detail section below, mirroring the Map panel's
+      // mp-route-details-link behaviour.
+      '<button type="button" class="sr-details-link" id="sr-route-details-link" aria-label="' + _t('panel.savedRoutes.routeDetails', 'Route details') + '" aria-expanded="false" aria-controls="sr-detail-body">'
+      + '<span class="sr-details-link-ico" aria-hidden="true">📋</span>'
+      + '<span class="sr-details-link-body">'
+      + '<span class="sr-details-link-label" data-i18n="panel.savedRoutes.routeDetails">' + _t('panel.savedRoutes.routeDetails', 'Route details') + '</span>'
+      + '</span>'
+      + '<span class="sr-details-link-arrow" aria-hidden="true">→</span>'
+      + '</button>' +
       (statsEstimated
         ? '<span class="sr-stats-warn" role="img"'
           + ' title="' + _esc(_t('panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.')) + '"'
@@ -1040,8 +1130,21 @@
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
-      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.difficulty', 'Difficulty') + '</span>' + _buildIntensity(diff) + '</div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.intensityLabel', 'Intensity') + '</span>' + _buildIntensity(diff) + '</div>' +
       '</div>' +
+      '</div>' +
+      // Route Details page (user request): full-height page that replaces the
+      // normal detail view when the stats-row "Route details" button is pressed.
+      // Hidden until a route with available detail is selected.
+      '<div class="sr-route-page" id="sr-route-details-page" role="region" aria-labelledby="sr-route-page-title" hidden>'
+      + '<div class="sr-route-page-head">'
+      + '<button type="button" class="panel-icon-btn-sm sr-route-page-back" id="sr-route-details-back" aria-label="' + _t('panel.savedRoutes.backToDetail', 'Back to detail') + '" title="' + _t('panel.savedRoutes.backToDetail', 'Back to detail') + '">←</button>'
+      + '<span class="sr-route-page-title" id="sr-route-page-title">'
+      + '<span aria-hidden="true">📋</span> <span data-i18n="panel.savedRoutes.routeDetails">' + _t('panel.savedRoutes.routeDetails', 'Route details') + '</span>'
+      + '</span>'
+      + '</div>'
+      + '<div class="sr-route-page-body" id="sr-route-details-body"></div>'
+      + '</div>' +
       '</div>';
   }
 
@@ -1273,10 +1376,18 @@
       for (var ci = 0; ci < filtered.length; ci++) {
         html += _buildCourseItem(filtered[ci], filtered[ci].id === _selectedRouteId);
       }
-      html += '<button type="button" class="sr-create-route-btn" id="sr-create-route">' +
-        '＋ ' + _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
-      '</div>';
+      html += '</div>';
     }
+
+    // Sidebar footer (user request): the create action is the LAST child of
+    // the rail's content column — a sibling AFTER the scrollable list, never a
+    // child of it — so a short route list can no longer leave it riding up
+    // under the last row. It is the canonical .ul-cta--solid CTA (the app's
+    // primary filled button, no panel-local blue) and stays hidden while the
+    // no-results state owns the rail, whose own action is the one to press.
+    html += '<button type="button" class="ul-cta ul-cta--solid sr-create-route-btn" id="sr-create-route"' +
+      (filtered.length === 0 ? ' hidden' : '') + '>＋ ' +
+      _t('panel.savedRoutes.newRoute', 'New Route') + '</button>';
 
     html += '</div></div>'; // .sr-sidebar-content / .sr-sidebar
 
@@ -1350,8 +1461,6 @@
         for (var li = 0; li < filtered.length; li++) {
           listHtml += _buildCourseItem(filtered[li], filtered[li].id === _selectedRouteId);
         }
-        listHtml += '<button type="button" class="sr-create-route-btn" id="sr-create-route">＋ ' +
-          _t('panel.savedRoutes.newRoute', 'New Route') + '</button>';
         listEl.innerHTML = listHtml;
         var rows = listEl.querySelectorAll('.sr-course-item');
         for (var rr = 0; rr < rows.length; rr++) {
@@ -1388,10 +1497,13 @@
             });
           })(actBadges[abr]);
         }
-        var cbtn = listEl.querySelector('#sr-create-route');
-        if (cbtn) cbtn.addEventListener('click', function () { _enterDrawMode(); });
       }
     }
+    // The footer CTA lives OUTSIDE the list, so a list swap never touches it
+    // (its click handler is bound once at mount) — only its visibility has to
+    // follow the results, mirroring the `hidden` the builder ships.
+    var footerCreate = slotEl.querySelector('#sr-create-route');
+    if (footerCreate) footerCreate.hidden = filtered.length === 0;
     // Re-check the detail CTA + any offline-cache badges that now exist in
     // the refreshed list.
     _refreshCacheState(slotEl);
@@ -1425,35 +1537,32 @@
       });
     }
 
-    // ── Detail section collapse/expand (persisted) ──
-    // Toggled IN PLACE on the live .sr-detail element — never a full panel
-    // rebuild. The old _rerender() wiped #map-inline-container and re-booted
-    // the singleton Leaflet map on every toggle, which raced the sheet
-    // reveal/size change and repeatedly landed as a BLANK map. Flipping the
-    // collapsed class + aria-expanded preserves the map DOM; the map only
-    // needs an invalidateSize when collapse/expand changes its available
-    // height (ResizeObserver usually covers it, this is a belt-and-braces
-    // nudge so tiles re-layout immediately).
-    var detailToggle = slotEl.querySelector('#sr-detail-toggle');
-    if (detailToggle) {
-      detailToggle.addEventListener('click', function () {
-        _detailCollapsed = !_detailCollapsed;
-        _saveDetailState(_detailCollapsed);
-        var detailEl = slotEl.querySelector('.sr-detail');
-        if (detailEl) {
-          detailEl.classList.toggle('collapsed', _detailCollapsed);
-        }
-        detailToggle.setAttribute('aria-expanded', _detailCollapsed ? 'false' : 'true');
-        // Collapse/expand changes .sr-map's share of .sr-main — nudge Leaflet
-        // so tiles render at the new size instead of staying blurred/blank.
-        setTimeout(function () {
-          try {
-            if (window.mapLeaflet && window.mapLeaflet.mapInstance
-                && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
-              window.mapLeaflet.mapInstance.invalidateSize();
-            }
-          } catch (_) {}
-        }, 60);
+    // The detail section's collapse wiring retired with its control: there is
+    // no toggle to bind, no class to flip and no stored preference to read, so
+    // the section renders expanded and stays that way.
+
+    // Route Details link in the stats row (user request): opens the full-height
+    // route-details page inside the panel, mirroring the Map panel's
+    // mp-route-details-link behaviour.
+    var detailsLink = slotEl.querySelector('#sr-route-details-link');
+    if (detailsLink) {
+      detailsLink.addEventListener('click', function () {
+        _openRouteDetails();
+      });
+    }
+    var detailsBack = slotEl.querySelector('#sr-route-details-back');
+    if (detailsBack) {
+      detailsBack.addEventListener('click', function () {
+        _closeRouteDetails();
+      });
+      detailsBack.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); _closeRouteDetails(); }
+      });
+    }
+    var detailsPage = slotEl.querySelector('#sr-route-details-page');
+    if (detailsPage) {
+      detailsPage.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); _closeRouteDetails(); }
       });
     }
 
@@ -1729,53 +1838,21 @@
     _refreshCacheState(slotEl);
 
     // ── Plan Trip button ──
+    // The journey itself lives in ONE place — the shared route-actions module
+    // (planTripWithRoute): leave the stacked inspector overlay, flip the shell
+    // into 'designing', then mount the designer one tick later WITH the route
+    // as an explicit mount prop (without it the trip opened with the route
+    // missing — user report), all behind the shared create-trip gate. Imported
+    // by name rather than reached through a window bridge, so the CTA keeps
+    // working in a sandbox where the transitional factory isn't registered.
+    // The row menu's 🧭 Use in a Trip runs the SAME function (user request).
+    // This handler only resolves WHICH route the CTA belongs to.
     var planBtn = slotEl.querySelector('#sr-plan-btn');
     if (planBtn) {
       planBtn.addEventListener('click', function () {
-        // The route this CTA belongs to (the detail view's Plan Trip button
-        // carries its id; fall back to the current selection).
         var _planId = this.getAttribute('data-route-id') || _selectedRouteId;
         var _planRoute = _planId ? _findRoute(_planId) : null;
-        var go = function () {
-          // Leave the inspector overlay FIRST: the Saved Routes panel is a
-          // stacked panel, so flipping the shell mode underneath it left the
-          // user staring at the same full panel with nothing apparently
-          // happening (user report: "I confirm and the dialog disappears, I'm
-          // still on the saved routes panel").
-          try {
-            if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-              window.globalRightInspector.close();
-            }
-          } catch (_) { /* best-effort */ }
-          // Flip the shell into designing (trip planning) mode — the
-          // 'plan' panel isn't registered with InspectorSlot, and the
-          // welcome banner's "Plan a Trip" CTA uses globalShellMode.
-          if (typeof window !== 'undefined' && window.globalShellMode
-            && typeof window.globalShellMode.set === 'function') {
-            try { window.globalShellMode.set('designing'); } catch (_) {}
-          }
-          // Hand the route to the designer as an explicit mount prop: the
-          // designer applies it once its own form is wired, so the trip opens
-          // WITH the route. Without it the trip opened with the route missing
-          // (user report).
-          // Deferred exactly like every other create-trip caller (HistoryPanel,
-          // Discovery, Crew…): the shell needs the mode flip to land before the
-          // canvas can be mounted.
-          setTimeout(function () {
-            var canvas = document.getElementById('shell-canvas');
-            if (canvas && typeof window.globalMountTripDesignerView === 'function') {
-              try {
-                window.globalMountTripDesignerView(canvas, _planRoute ? { route: _planRoute } : {});
-              } catch (_) {}
-            }
-          }, 50);
-        };
-        // Shared create-trip gate: confirm discard of an active trip first.
-        if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
-          window.globalConfirmTripCreation(go);
-        } else {
-          go();
-        }
+        _planTripWithRoute(_planRoute);
       });
     }
 
@@ -2484,7 +2561,9 @@
     if (!slotEl) return;
     _slotEl = slotEl;
     _sidebarCollapsed = _loadSidebarState();
-    _detailCollapsed = _loadDetailState();
+    // One-time cleanup of the retired collapse preference — a user who had the
+    // section folded now simply finds it open, with no dead key left behind.
+    _dropRetiredDetailState();
 
     // Make the parent (.rail-sheet-body) a flex container so sr-root
     // with flex:1 can fill available height. Without this, height:100%
@@ -2571,6 +2650,16 @@
     // mounted inside the inspector rail sheet.
     _syncSheetHead(routes);
     bindEvents(_slotEl);
+    // Populate the route-details page (step list) after the new DOM exists.
+    var selectedRoute = null;
+    for (var sri = 0; sri < routes.length; sri++) {
+      if (routes[sri].id === _selectedRouteId) { selectedRoute = routes[sri]; break; }
+    }
+    if (selectedRoute) {
+      _renderRouteDetailsPage(selectedRoute);
+    } else {
+      _clearRouteDetailsPage();
+    }
     // Preserve any in-flight route-file import overlay (innerHTML wipe above
     // would otherwise drop the progress/preview/summary mid-flow). The shared
     // RouteImporter flow re-appends itself into the (fresh) .sr-root so a

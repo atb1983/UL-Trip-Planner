@@ -23,6 +23,51 @@ import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration
 
 export const ROUTE_STORAGE_KEY = 'td_saved_routes';
 
+/**
+ * Open the trip designer with a saved route APPLIED. The ONE implementation
+ * of that journey, shared by the row menu's 🧭 Use in a Trip and the detail
+ * view's 🧭 Plan Trip (user request: both must do the same thing — the menu
+ * entry only flipped the shell mode, so the trip opened with no route).
+ *
+ * The three steps are load-bearing, in this order:
+ *   1. close the inspector overlay — the calling panel is STACKED on it, so
+ *      flipping the shell mode underneath leaves the user staring at the
+ *      same full panel with nothing apparently happening,
+ *   2. flip the shell into 'designing',
+ *   3. mount the designer DEFERRED with `{ route }` as an explicit mount
+ *      prop, because the shell needs the mode flip to land before the canvas
+ *      exists to mount into.
+ * The shared create-trip gate runs first, so an active trip is never
+ * silently discarded.
+ */
+export function planTripWithRoute(route) {
+  var go = function () {
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector
+        && typeof window.globalRightInspector.close === 'function') {
+        window.globalRightInspector.close();
+      }
+    } catch (_) { /* best-effort */ }
+    if (typeof window !== 'undefined' && window.globalShellMode
+      && typeof window.globalShellMode.set === 'function') {
+      try { window.globalShellMode.set('designing'); } catch (_) {}
+    }
+    setTimeout(function () {
+      var canvas = (typeof document !== 'undefined')
+        ? document.getElementById('shell-canvas') : null;
+      if (canvas && typeof window !== 'undefined'
+        && typeof window.globalMountTripDesignerView === 'function') {
+        try { window.globalMountTripDesignerView(canvas, route ? { route: route } : {}); } catch (_) {}
+      }
+    }, 50);
+  };
+  if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
+    window.globalConfirmTripCreation(go);
+  } else {
+    go();
+  }
+}
+
 export function createRouteActions(host) {
   host = host || {};
 
@@ -690,12 +735,18 @@ export function createRouteActions(host) {
     });
   }
 
+  // 🧭 Use in a Trip — the row menu entry: resolve the route, then run the
+  // shared journey above (it used to only flip the shell mode, which is why
+  // the designer opened without the route the user asked for).
   function _useInTrip(id) {
-    if (typeof window !== 'undefined' && window.globalShellMode
-      && typeof window.globalShellMode.set === 'function') {
-      window.globalShellMode.set('designing');
-      _toast('🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip'), 'info');
+    var route = _findRoute(id);
+    if (!route) {
+      _toast(_t('panel.savedRoutes.routeUnavailable', 'This route is no longer available'), 'warn');
+      return false;
     }
+    _toast('🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip'), 'info');
+    planTripWithRoute(route);
+    return true;
   }
 
   // Delete a saved route after confirmation (danger action).
@@ -958,6 +1009,9 @@ export function createRouteActions(host) {
     exportPdf: _exportRoutePdf,
     exportPdfObject: _exportRoutePdfObject,
     useInTrip: _useInTrip,
+    // The shared "open the designer with this route" journey — the one owner
+    // of the sequence both the row menu and the detail CTA run.
+    planTripWithRoute: planTripWithRoute,
     remove: _deleteRoute,
     buildPdfHtml: _buildRoutePdfHtml,
     buildPdfMapSvg: _buildRoutePdfMapSvg,

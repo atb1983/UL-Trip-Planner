@@ -1444,8 +1444,9 @@ No `window.*` bridge was added for it.
    renders `--` for the same reason.
 
 **Persistence.** `td_sr_details_collapsed` (panel-local `td_sr_*` convention, same as
-`td_sr_sidebar_collapsed` / `td_sr_detail_collapsed`). **Unset means collapsed** (raw `null` → `true`),
-matching the Map panel's shipping default, so a preview stays a preview until asked.
+`td_sr_sidebar_collapsed`; the sibling `td_sr_detail_collapsed` is RETIRED — see Addendum v26, the
+detail section is always expanded and mount drops that key). **Unset means collapsed** (raw `null` →
+`true`), matching the Map panel's shipping default, so a preview stays a preview until asked.
 
 **Layout, measured in Chromium** (`.freebuff/sr-strip-check.cjs`). Collapsed (37px) costs nothing: the map
 keeps its 220px floor and the column does not scroll. Expanded, map floor + strip + detail body can exceed
@@ -1732,7 +1733,9 @@ box back, leaves the chip in step, persists `true`, and lands focus on the first
 
 # Addendum v24 — one route surface: the Active Trip panel stops restating the route (2026-09-16)
 
-**The rule.** The Briefing **Route Map card** (`BriefingPanel` `.br-card--route` — geometry through
+**The rule.** (Superseded by Addendum v30: the ONE route surface in this workspace is now the
+Focus-grid **Trip Route widget**, `slot-trip-route-at`. The Briefing Route Map card named below was
+retired.) The Briefing **Route Map card** (`BriefingPanel` `.br-card--route` — geometry through
 `RouteUiHelpers.projectRouteSvg`, figures through `_brRouteSummary`) is the ONE place a route's
 **geometry, total distance and route duration** render. The **Active Trip panel**
 (`ActiveTripFullWidget`) states TRIP STATE only.
@@ -1787,3 +1790,347 @@ states the ends (`🅰️My Location🏁Madrid`), the AT panel shows `📍 3 sto
 endpoint anywhere in the sub or the chips. Phase coverage is pinned in
 `ActiveTripFullWidget.tests.js` (273): pre-deploy, a bare pre-deploy with no chips at all (the old
 endpoint fallback), active and complete.
+
+---
+
+# Addendum v25 — the rail footer, the slim strip header, and one disclosure per section (2026-09-17)
+
+**1. ＋ New Route is the rail's footer, not a list child.** The button is now the LAST child of
+`.sr-sidebar-content` — a sibling AFTER the scrollable `#sr-course-list`, never inside it — and wears
+the canonical `.ul-cta--solid` CTA instead of a panel-local accent-blue background. The old
+`position: sticky; bottom: 0` inside the list only helped while the list overflowed: with one or two
+routes it sat directly under the last row, nowhere near the bottom of the rail, which is the defect
+the user reported. Its visibility follows the results (`hidden` while `.sr-no-results` owns the rail),
+set by the same `_renderSearchList` swap that repaints the rows, so the element itself is never
+re-created and its mount-time handler survives every keystroke.
+
+**2. The shared Details header is one control family with the rail grip.** `mp-details-header` is a
+slim bar (~32px measured in Chromium, down from ~44px): the grip's 1px border and 6px radius, the
+label warming to the shared accent on hover, and the chevron losing `.panel-icon-btn-sm`'s inner box —
+the BAR is the control, so a second border inside it read as two nested buttons. Its surface is
+**blue-tinted** (`rgba(30, 58, 110, 0.55)`) rather than near-black: over `.mp-details`' dark blurred
+card the old `rgba(10, 20, 40, 0.5)` read as a hole in the column. The chevron keeps its 28×28 hit
+area (it is the keyboard-operable control; the bar is the pointer convenience).
+
+**3. The full-width `sr-detail-toggle` bar is retired.** The detail section's disclosure is
+`.sr-detail-collapse-btn`, a 28×28 chevron in the detail **title row**, sharing the grip's surface and
+radius. Two consequences are deliberate:
+
+- **The collapsed rule changed with it.** The chevron lives inside `#sr-detail-body`, so the old
+  `.sr-detail.collapsed .sr-detail-body { display: none }` would have hidden the only control that
+  could unfold the section — a user with a persisted `td_sr_detail_collapsed=true` would have been
+  stranded. Collapsed now hides every body child **except** the header row
+  (`.sr-detail.collapsed .sr-detail-body > *:not(.sr-detail-header)`), and the header's divider is
+  dropped so it does not underline empty space. The persisted key, its fail-safe read and the
+  CSS-only in-place toggle are unchanged — the map is still never re-booted by a disclosure.
+- **The header lost its own surface too.** `.sr-detail-header` no longer paints
+  `color-mix(… var(--bg) 88% …)`; the title/actions row sits on the section it belongs to, instead of
+  being a second, darker panel inside an already-dark `.sr-detail`. Only the divider stays (and the
+  collapsed state drops that).
+- **One cluster of tests changed, not the behaviour.** The groups that pinned the “shared bar” shape
+  now pin the chevron + the header-row rule instead.
+
+**A defect the browser probe caught.** `.sr-root`'s `width: auto` button reset had been collapsing the
+**shared** strip's chevron (`.mp-details-collapse-btn`, `js/route-details.mjs`) from its 28×28 box to
+**21.8×28** inside this panel only — the strip is hosted inside `.sr-root`, and the Map panel's own
+copy of the control is not. The reset's exclusion list now names `.mp-details-collapse-btn`; measured
+byte-for-byte before and after in the same harness.
+
+**4. The calculated marker moved to the offline badge (and became a clipboard).** The
+route-calculated chip left the header cluster (`.sr-route-status`, right after the route name) for the
+course row's meta line, where it renders **immediately left of the 💾 offline badge** — the two answer
+the same kind of question about a route's data (is there a real line? are the tiles stored?), so they
+belong together. The inline checkmark SVG is gone; the marker draws `📋`. Two mechanical notes: the
+pair sits in a right-aligned `.sr-meta-tail` cluster that owns `margin-left: auto` (the badge gives
+its own up inside it — two competing auto margins on one flex line SPLIT the free space, which would
+have parked the clipboard in the middle of the row), and the tooltip became dictionary-driven
+(`panel.savedRoutes.routeCalculated`, EN + ES) instead of a hardcoded `title`. The trip designer's
+twin (`td-route-status-item is-calc` in `js/views/trip-designer/map.mjs`) still draws the checkmark
+and is deliberately untouched here.
+
+**Coverage.** `SavedRoutesPanel.tests.js` 385 → 388 (footer placement + hidden state + canonical CTA,
+the grip/chevron family, the absence of `sr-detail-toggle` in markup **and** CSS, and the header-row
+rule). Browser proof: `.freebuff/sr-rail-footer-checks.cjs` (Playwright, 44 checks) boots the REAL
+panel + the REAL shared strip with the shipping cascade (`_preamble`, `_panel-primitives`,
+`_buttons`, both panel stylesheets) at 320/375/768/1100px — a SHORT one-route list pins the footer to
+the rail's bottom edge, a search that empties the list hides it and clearing brings it back, the
+header measures 32px with a blue-dominant surface and a chromeless 28×28 chevron, and a remembered
+`collapsed=true` survives a re-mount **and** one click unfolds the section because the title row is
+still on screen. Section 8 of the same harness hands the offline badge exactly what the shared
+controller paints into it and measures the row: the clipboard is on the same line, 6px left of the
+badge, right-aligned with it, and no checkmark SVG remains. Screenshot:
+`.freebuff/sr-rail-footer-checks.png`; a self-contained DOM snapshot sits at
+`.freebuff/sr-rail-footer-preview.html`.
+
+# Addendum v25 — the Map column gets the rail grip, the details link moves to the bottom, the offline
+item measures ONE area, and "Update & plan trip" hands the route over (2026-09-17)
+
+Four user requests on the Map panel (Markers / sidebar), all in `src/panels/MapPanel.{mjs,css}`:
+
+1. **The sidebar collapse control is the rail grip family, not a header chevron.** `#mp-sidebar-toggle`
+   was a 28px `.panel-icon-btn-sm` in `.mp-sidebar-head`, so the only way to collapse the ~299px
+   column was one small dot in a row that scrolled with nothing. It is now `.mp-sidebar-grip`: a
+   14px (18px on hover) **full-height** bar absolutely positioned on the column's inner edge, wearing
+   the Saved Routes rail grip's surface verbatim (1px `rgba(255,255,255,0.10)`, `rgba(0,0,0,0.35)`
+   fill, `rgba(6,182,212,0.10)` hover + accent glow, `border-radius: 0 6px 6px 0`, `:active`
+   `rgba(6,182,212,0.16)`). The `›` / `‹` glyphs are CSS `::before` content, so the button carries
+   **no text** — its name is the stateful `aria-label`, which is also why `_setSidebarCollapsed`
+   stays attribute-only. `.mp-sidebar-head` is retired (markup + CSS); the outer column's inner
+   padding (`10px 10px 10px 20px`) clears the bar so no row ever sits under it. Collapsed, the grip
+   spans the whole 44px rail (`width: auto; left: 0; right: 0` — `width` must be `auto`: with
+   `left`+`right`+`width` all set the box is over-constrained and CSS drops `right`, which would
+   anchor it left and leave the gap on the map side) and the glyph flips to the accent `‹`. On a
+   phone it widens to 20px with the column's padding following (a 14px line is not a thumb target);
+   the retired rule was a 44×44 box for a 28px button.
+
+2. **The Route Details link is the footer's first row.** It left `#mp-sidebar-normal` (it sat at the
+   end of the scrolling content, so it moved with the stop/POI lists) and is now the first child of
+   `#mp-sidebar-footer` — below the lists, above the Calculate row and the pinned commit CTA. It is
+   a guest of the footer, so the route page (which hides the footer wholesale) still takes it off
+   screen with everything else, and no new hide logic was needed.
+
+3. **One route, one area (the "Cached (partial)" vs "Cached" disagreement).** Both surfaces read the
+   REAL SW tile cache, so a disagreement means they measured different areas: Saved Routes measures
+   the **record** (`routeFeature` → geometry, else `waypoints`, with the recorded basemap/zoom),
+   while the Map panel measured its **live** draft. `_cacheTargetForMap()` now resolves the record
+   through the new `_savedRouteRecord()` (the ONE lookup, shared with `_savedRouteStats`) and, when
+   the panel is editing that record **with an unchanged stop signature** (`_stopSignature`, the same
+   count + rounded first/last comparison the shared controller uses), returns the record's geometry
+   (falling back to the live polyline when the record predates geometry) — so both answer with one
+   tile set. An unsaved stop change — a moved/added stop — changes the signature and the panel goes
+   back to its own draft, because then the area on screen genuinely IS a different one. Separately,
+   `_persistMapCacheHint` now records the window the warm **actually used** (`outcome.opts`), not the
+   panel's live guesses: replaying a different window is the other way "downloaded" and "missing"
+   disagreed on reopen.
+
+4. **"Update & plan trip" opens the designer WITH the route.** The handler called
+   `globalStartFreshTrip()`, which only mounts the designer — the route was never handed over, so the
+   trip opened with nothing loaded (user report). It now runs `_planTripWithRoute(savedId)`:
+   the shared create-trip gate, then close the inspector overlay (this panel is stacked — flipping
+   the mode underneath it leaves the user staring at the same full panel), then flip
+   `globalShellMode` to `'designing'`, then mount the designer **deferred** with `{ route }` as an
+   explicit mount prop — the same sequence Saved Routes' "Plan Trip" already proved.
+
+**Coverage.** `MapPanel.tests.js` 1211 → 1223 with a new §37 that drives the real panel: the plan
+button persists, passes the gate, closes the inspector, flips the shell and mounts the designer with
+`{ route }` (the harness gained `__elsById` so `#shell-canvas` can answer); the offline target is the
+RECORD's geometry for unchanged stops and the panel's own draft once a stop changes.
+
+**Browser proof.** `.freebuff/map-grip-plan-footer.cjs` (Playwright, 39 checks, `ALL CHECKS PASS`) boots
+the REAL MapPanel with the REAL Leaflet core **and the real ESM seam stack** (`index.mjs`) plus the
+shipping cascade, and measures geometry: the grip is full-height, 14px, flush to the column's inner
+edge and never overlaps the search box; a press collapses to the 44px rail where the grip fills it,
+flips the glyph, hides content + footer, persists `tripdialed.storage.v1.td_map_sidebar_collapsed`
+(no bare legacy key) and survives a real reload; clearing the preference reopens the column; the
+details link is the footer's first child, below `#mp-sidebar-normal` and above the commit block; the
+captured `OfflineMapAction.attach` target carries the record's geometry; the plan-trip click runs the
+gate, closes the inspector, flips the mode and mounts the designer with `route.id === 'r-grip'`; and
+at 375px the grip widens to 20px with no horizontal overflow. Screenshot:
+`.freebuff/map-grip-plan-footer.png`.
+
+# Addendum v26 — the Saved Routes detail section is always expanded (2026-09-17)
+
+The detail card's disclosure is retired (user request). The **full-width**
+`sr-detail-toggle` bar went first (v23), replaced by a 28×28 title-row chevron because the section's
+*persisted* `collapsed` state would otherwise have stranded a user with no way back — the control
+lived inside what it hid. The title-row chevron is gone now too, and with it the state:
+
+- **Markup**: `.sr-detail` renders with no state class, the body is its first child, and the
+  title-row button is removed — nothing is left between the header and the content that could fold it.
+- **Wiring**: the click handler, the in-place `classList.toggle('collapsed', …)`, the `aria-expanded`
+  sync and the `invalidateSize` nudge (there for the height change a collapse caused) are all gone.
+  `_detailCollapsed` is no longer module state.
+- **CSS**: the control's 28px box, its chevron, the rotation rule and the whole `.sr-detail.collapsed`
+  fold are removed; the grip's grouped base/hover/active/focus rules collapse back to naming
+  `.sr-sidebar-toggle` alone, and the `.sr-root button:not(…)` width reset drops its
+  `.sr-detail-collapse-btn` clause (it keeps `.mp-details-collapse-btn` — the SHARED strip's own
+  chevron still needs that exclusion). The `panel.savedRoutes.toggleDetails` dictionary key stays:
+  `js/route-details.mjs` still labels the shared strip's disclosure with it.
+- **Persistence**: `td_sr_detail_collapsed` is **retired**, not re-interpreted. Mount calls
+  `_dropRetiredDetailState()` (best-effort `removeItem`, never a read and never a write), so a user
+  who had the section folded simply finds it open and no orphan value is left behind — proven by
+  planting `true` and re-mounting.
+
+**Coverage.** `SavedRoutesPanel.tests.js` 399 → 394 (the retired control's pins are replaced by the
+inverse ones: no `sr-detail-collapse*` in markup, wiring or CSS, no `.sr-detail.collapsed` rule, no
+`.sr-detail-toggle`, and the retired key only ever removed). Browser proof:
+`.freebuff/sr-rail-footer-checks.cjs` (Playwright, 52 checks, PASS) now asserts the section renders
+with **every** body block visible, that no disclosure element exists in the DOM, and that a planted
+`td_sr_detail_collapsed=true` cannot fold it at 320/375/768/1100px and is cleaned up by the mount.
+
+# Addendum v27 — the metric is called INTENSITY (2026-09-17)
+
+The detail card's last row was labelled **Difficulty** while rendering the graded ⚡ pill
+(`Easy` / `Moderate` / `Strenuous`) — the label named a different metric than the value (user report).
+The UI now says **Intensity** in both places that spoke: the row label (`panel.savedRoutes.intensityLabel`,
+EN + ES) and the pill's tooltip, which was a hardcoded untranslated `"<level> difficulty"` and is now
+chosen per level from the dictionary (`panel.savedRoutes.intensityTitle.{easy,moderate,strenuous}`).
+The tooltip is a **whole phrase** per language ("Easy intensity" / "Intensidad suave") rather than a
+translated label glued to a translated suffix, because that word order differs between EN and ES —
+the same rule the rest of the dictionary follows. The retired `panel.savedRoutes.difficulty` key is
+removed from both locales (nothing else referenced it; the shared strip's `toggleDetails` key stays).
+
+**The persisted field is unchanged on purpose.** A saved route still stores `difficulty` (a level 1–3),
+so no migration, no re-keyed user data and no reader change — only the copy and the key that carries
+it. `_buildIntensity` keeps its name and its fallbacks keep working without the dictionary.
+
+**Coverage.** `SavedRoutesPanel.tests.js` 394 → 401: the row label is pinned through the translator
+call, the tooltip must come from the per-level dictionary key, no hardcoded `" difficulty"` string may
+return, all six new entries are asserted in EN **and** ES, and the retired key must be absent from the
+dictionary. The Chromium harness grew section 4b, which reads the **rendered** card rather than the
+source: a row is labelled Intensity, no row says Difficulty, the pill keeps its `sr-intensity` grading,
+the tooltip ends in “intensity”, and the word “Difficulty” appears nowhere in the card's text or any
+`title` attribute.
+
+# Addendum v28 — the condensed Map card opens READ-ONLY (2026-09-17)
+
+The condensed card in the inspector is a **preview**, so the user asked that pressing the thumbnail
+(“clicking on the map”) or the `⛶ Open Full Map Canvas` CTA opens the map **read-only**. The three
+ways out of the card now route through ONE transition, `_viewerOnExpand()`, which sets
+`_readOnlyMode = true` **before** the full render (every reader of the flag — the `.mp-readonly-mode`
+root class, the sidebar gate, `map-readonly` on the host — reads it at render time):
+
+- the CTA (`#mp-open-full-btn`) calls `_expandCondensedCard()` — the **keyboard** path;
+- a press inside the thumbnail is caught by a **card-level** click handler guarded by the preview's
+own `getBoundingClientRect()` (the compact host is deliberately `pointer-events: none`, so the press
+lands on the card; the hero and the rest of the card stay inert);
+- the sheet's own `⛶` button is caught by the existing MutationObserver on the wrapper's class, so one
+rule covers it without a second listener.
+
+The editable canvas is untouched: the rail's Map tool and Saved Routes → New/Edit route mount the panel
+with `view: 'full'` and no `readOnly`, and `_readOnlyMode` is re-read from props on every mount — the
+flag is per-**expansion**, not sticky.
+
+**A drag is not a press.** A read-only card is the one case where the preview itself is live
+(`.mp-readonly-mode #map-inline-container.map-readonly { pointer-events: auto }`), so panning the
+thumbnail ends in a click too. The card records the `pointerdown` point and ignores any click whose
+pointer travelled more than 6px — otherwise a pan would throw the user into the full canvas.
+
+**The read-only marker is now copy, not CSS.** `VIEW ONLY` was a `.mp-header-title::after` content
+string, which can only ever ship English; it is now `<span class="mp-viewonly" data-i18n="panel.map.viewOnly">`
+(EN `· VIEW ONLY` / ES `· SOLO LECTURA`) styled by `.mp-viewonly`. This matters more now that every
+condensed card expands into a viewer — the marker is the only thing telling the user the map they just
+opened cannot draft or edit.
+
+**The CTA is no longer hidden on the card that owns it.** The read-only hide rule was
+`.mp-readonly-mode .mp-open-full-btn`, and `.mp-full` is the only render that has one — so a bare rule
+hid the CTA on the condensed card: a user who expanded and collapsed the sheet lost the only keyboard
+path back to the canvas, and a pre-existing single-location read-only mount could not reach the big map
+at all. It is scoped to `.mp-readonly-mode.mp-full .mp-open-full-btn`.
+
+**Fixed on the way — the card was rendered twice over.** `_render()` wrapped `_buildCondensedHtml()`
+(which owns the `.mp-condensed` root, the same markup `getContent()` returns) in a SECOND
+`.mp-condensed`, so the card's `padding: 12px` and `gap: 10px` applied twice — the exact nesting visible
+in the user's DOM dump. The sheet wrapper now carries only `.sheet-condensed`.
+
+**Coverage.** `MapPanel.tests.js` 1227 → **1247** (section 38): the four structural pins plus a
+behavioural run through the REAL handlers on a pressable slot — a press outside the preview does
+nothing, a press that travelled 100px does nothing, a still press inside opens the full canvas with
+`mp-readonly-mode` + `map-readonly` and the viewer marker, the CTA takes the same transition, and a
+read-only card keeps its CTA and expands into the viewer. `.freebuff/map-grip-plan-footer.cjs` grew
+section 7 in real Chromium: ONE `.mp-condensed` root at 12px inset, a real mouse press inside the
+thumbnail expands the rail sheet and lands read-only (sidebar + toolbar hidden, marker visible), the
+collapse returns the card **with** its CTA still hittable, a real drag pans the map (the click is
+delivered, the card stays put, the map centre moved) and the CTA opens the same canvas at phone and
+desktop widths.
+
+Unchanged pre-existing red gates: `audit:emoji-presentation` (`src/components/MapView.html:318`) and
+`audit:parse5-fragile` (`src/shell/chrome/RailMounts.mjs:447`, `src/sw.js:358`).
+
+# Addendum v29 — the map menu's “Add as POI” asks for the TYPE, at the click (2026-09-17)
+
+The right-click menu is **MapView's markup** (the panel only handles its actions), and the item's copy,
+the type chooser and the whole add path already existed — but the **built fragment** the app actually
+serves (`public/fragments/map-view.html`, mounted by `FragmentLoader.mount('map-view', …)`) predated
+the item, so the running UI showed “Add as Waypoint” only. Rebuilt; the served fragment now carries it
+(`grep -c add-poi public/fragments/map-view.html` → 4).
+
+**The type is chosen at the point the user clicked.** MapView measures the click (container box +
+Leaflet's own `latLngToContainerPoint`, never the raw lat/lon) in `_ctxAnchorRect()` and passes
+`{ anchorRect }` with `addPoiFromMap(lat, lon, opts)`; `_wpRepositionPopover` now accepts an anchor
+**point** as well as a button, so the chooser opens where the user is looking instead of hanging off the
+sidebar's Add-POI button — which may be scrolled, collapsed or (before this) **required** for the picker
+to open at all. Choosing a type remains the commit step (`_createDraftPoi` → ONE `addPoi` write carrying
+`pointType`); dismissing it still creates nothing.
+
+**Two defects the measurements found, both fixed:**
+
+1. A null anchor collided with the picker's “a second tap on the same anchor closes it” test
+   (`_poiTypeAnchor === anchorEl` with both sides null), so a map-menu chooser closed itself the moment
+   it opened. Now guarded with `!!anchorEl` — the toggle needs a real anchor element.
+2. `_renderWaypointList()` closed the chooser on **every** repaint and its orphan sweep deleted the node,
+   so a keystroke in the POI search box — or the POI store's async refresh landing — made the chooser
+   vanish before the user could answer. The render now closes it only when what it hangs on is **inside
+   the lists being replaced** (a row's own icon); the sweep spares a chooser that outlived the render.
+
+The item's icon is inline SVG (`UL_ICONS.svgCamp` geometry) instead of the bare 🏕: **`audit:emoji-presentation`
+is now GREEN** — that finding was `src/components/MapView.html:318`, the line the audit itself named. The
+menu's labels stay hardcoded English like their neighbours; a dictionary pass over the whole menu is its
+own change, not this one.
+
+**Coverage.** `MapPanel.tests.js` 1247 → **1262**: the map-anchor picker (positioned against the point),
+the no-sidebar-button path, the null-anchor toggle guard, the repaint rule in both directions, and the
+`MapView` side (SVG icon, measured anchor, anchor passed with the call). `.freebuff/map-grip-plan-footer.cjs`
+grew section 8 in real Chromium: the chooser opens at the click (right-aligned to it, inside the map,
+on None with one checked option), survives a synthetic-`input` repaint, is not covered by anything at
+its centre, writes exactly one `addPoi` stamped `pointType: 'water'` at the clicked coordinates, and a
+row-anchored chooser still closes with the rows it belongs to.
+
+---
+
+# Addendum v30 — the route card leaves the briefing, Trip Route takes Focus, one sun calculator (2026-09-17)
+
+**The route surface moved to the card that already draws it live.** The Briefing **Route Map card**
+(`BriefingPanel` `.br-card--route`) is RETIRED, together with everything that existed only to serve it:
+
+1. the card markup (including its map-plugin + destination gate) and its "Full map →" action;
+2. `_brRouteMiniHtml`, `_brRoutePoints`, `_brRouteSummary`, `_brFormatDistKm`, `_brFormatLocation`,
+   `_brHaversineKm` and `_brFormatDuration` (each had exactly one caller: the card);
+3. `.br-card--route`, `.br-route-mini`, `.br-route-svg`, `.br-route-path`, `.br-route-node*`,
+   `.br-route-ends`, `.br-route-from/-to`, `.br-route-dot*`, `.br-route-line`, `.br-route-arrow`;
+4. `atSetRouteCardSlim` / `atSyncRouteCardVariant` and their call sites in `ActiveTripView`
+   (the slim-vs-full variant switching, plus the `at-map-panel-open` canvas class);
+5. the `briefing.routeMap.*` dictionary keys (EN + ES).
+
+**Why retire rather than keep it slim.** v24 made the card the workspace's one route surface because the
+Active Trip panel was drawing a second, contradictory polyline. That reasoning did not survive the Trip
+Route widget arriving in the same workspace: the widget draws the route **live** (real Leaflet preview,
+geometry, the shared stats, waypoint pills, check-in state) where the card drew a static 100×46 SVG. The
+slim variant existed only to stop the *card* duplicating the *map panel*; with the widget in Focus the
+card duplicated *it*, and the two could disagree again.
+
+**Trip Route is now a Focus-grid card.** Its template home moved from `#ov-secondary-grid` to
+`#ov-focus-grid` (second slot, after Trip Prep), so the first paint — before any step layout has run —
+already shows it there. `AT_STEP_FOCUS_SLOTS` already listed it for the active/trail steps; the planning
+steps (`weather`, `gear`) keep it in `AT_STEP_SECONDARY_SLOTS`, so the step layout still demotes it (and
+collapses it to its mini card) exactly as before. This is what `AT_FOCUS_TEMPLATE_ORDER` always claimed.
+
+**Its stats strip is two rows, not three.** `tr-stats` + `tr-mode` were a wrap-flex strip plus a
+separate mode pill row, so the card stacked three rows of trip facts and could grow a fourth as values
+widened. Both are now ONE `grid-template-columns: repeat(3, minmax(0, 1fr))` block: five figures plus the
+transport mode as the sixth cell, i.e. exactly two rows at any width. The mode cell lost its pill
+styling (it is a tile like its neighbours) and its label is the new `widget.tripRoute.mode` key —
+"Transport mode" is the tooltip.
+
+**One sun calculator — and it was never reaching the app.** The reported `05:55 / 18:05` (designer
+Environment card, Skyline widget) against the topbar's `08:10 / 20:20` was a **solar-time answer with no
+meridian or zone correction**, produced by copies of the same math: `SkyDataService`'s inline fallback,
+the Skyline widget's own noon-anchored approximation, and the designer's `(40.0, null)` latitude-only
+call. All of them now read `TripTimeAdvisor.sunTimesFor(lat, lon, date)` — the canonical, place-aware
+calculator — and the two inline copies that remain (topbar pill, `DashboardView._computeDaylight`) are
+documented partial-boot fallbacks that keep the same corrections. The designer resolves the **home
+location's latitude AND longitude** once, from `SkyDataService.readHomeLocation()`.
+
+**The build was the other half of the bug.** `public/js/services/SkyDataService.mjs` and
+`public/js/utils/TripTimeAdvisor.mjs` were stale: the fixed source had been committed to `src/` but the
+mirrors still carried the old math, and the shell imports `/js/services/SkyDataService.mjs` — the BUILD
+copy. `npm run build` is what actually delivered the fix; `check:mirror-pairs` (which only resolves
+`.mjs`/`.js` naming pairs) does not catch a stale `public/` copy, so this is a freshness gap to watch.
+
+**Coverage.** `TripTimeAdvisor.tests.js` pins the clock reading (`38.98, -3.93`, 17 Sep 2026, tz +2 →
+≈08:10 / 20:20), the zone-shift delta, the longitude term, both polar flags and a cross-realm Date.
+`BriefingPanel.tests.js` 49/0 (the card is gone in EN and ES, no `br-route-*` markup, no
+`briefing.routeMap` lookup, the Conditions Preview marker survives). `panel-content.tests.js` pins the
+same inverse contract across map-plugin-on / -off / no-destination. The `.freebuff/map-grip-plan-footer.cjs`
+and `.freebuff/sr-rail-footer-checks.cjs` Chromium harnesses plus `.freebuff/at-route-dedupe-*` re-run
+against the built app.

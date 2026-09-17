@@ -2,7 +2,10 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
-import { fetchStamp } from '../../offline-readiness.mjs';
+// NOTE: the Conditions card's freshness line no longer reads the forecast's
+// store stamp — the Offline & freshness card owns that measurement now (see
+// tdEnvRenderFreshness), so this module imports nothing from
+// offline-readiness.mjs.
 globalThis.tdCrewAvatarStackHtml = function tdCrewAvatarStackHtml(state) {
   if (!state || !state.crew) return '';
   var selected = [];
@@ -526,44 +529,35 @@ globalThis.tdEnvRenderTripRange = function tdEnvRenderTripRange(card, state) {
 
 globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx) {
   // The freshness banner merged with the location selector into ONE bar
-  // (user request): the state classes now land on the merged #td-env-loc-row
-  // element (the legacy #td-env-fresh ID is retired with the old banner).
+  // (user request): the bar now carries the LOCATION (and the temperatures it
+  // describes) and nothing about the cache.
+  //
+  // The freshness/cache half — the state dot, the "Cached · Updated 2h ago"
+  // line and the green/amber tint it drove — is retired from this bar (user
+  // request: "we no longer need the cache info here"). The Conditions card is
+  // not the place that answers "will I have this with no signal?" any more:
+  // the designer's Offline & freshness card MEASURES that (the AppCache store
+  // entry's real age, the SW tile coverage) and owns the copy, and this bar's
+  // own second account of it could and did disagree ("Cached · Updated just
+  // now" for a payload that only lived in this tab's memory). The header keeps
+  // its own Stale badge for a genuinely old payload.
   var fresh = card.querySelector('#td-env-loc-row');
   if (!fresh) return;
   var textEl = card.querySelector('[data-bind="env-fresh-text"]');
   var badge = card.querySelector('#td-env-stale-badge');
   if (!state.origin || !state.startDate) {
     // Nothing to preview yet — the bar stays VISIBLE to carry the
-    // "Waiting for a start date" guidance (which now lives INSIDE this
-    // bar, user request), with a neutral status line.
+    // "Waiting for a start date" guidance (which lives INSIDE this bar), with
+    // a neutral location line.
     fresh.hidden = false;
     fresh.className = 'td-env-loc-row td-env-fresh';
     if (textEl) textEl.textContent = '\u2014';
     if (badge) badge.hidden = true;
     return;
   }
-  // The freshness banner is shown in every mode (live cached/stale, demo,
-  // seasonal) — the mockup renders it for all three scenarios. The state
-  // class drives the green/amber look.
   fresh.hidden = false;
   var stateKey = tdEnvFreshState(state, wx);
   var loc = tdEnvSelectedLocLabel(state) || state.origin || '';
-  var when = '';
-  // Age comes from fetchStamp: the device copy's own store time wins over the
-  // fetch clock, so a store-served payload reads its real age (a 5h-old
-  // "Updated just now" was the reason this card could not be trusted).
-  var stampMs = fetchStamp(wx);
-  if (stampMs) {
-    var age = Date.now() - stampMs;
-    if (age < 600000) when = tdI18nText('designer.env.fresh.updatedJustNow', 'Updated just now');
-    else if (age < 3600000) {
-      var mins = Math.floor(age / 60000);
-      when = tdI18nText('designer.env.fresh.updatedMin', 'Updated ' + mins + ' min ago').replace('{n}', String(mins));
-    } else {
-      var hrs = Math.floor(age / 3600000);
-      when = tdI18nText('designer.env.fresh.updatedH', 'Updated ' + hrs + 'h ago').replace('{n}', String(hrs));
-    }
-  }
   // Color-graded trip-window temp range, rendered into its own
   // [data-bind="env-fresh-temps"] span (user request): the min is cool
   // blue, the max grades warm→red, and the pair lives OUTSIDE the
@@ -674,55 +668,38 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
       + '<span class="td-env-fresh-sep" aria-hidden="true">–</span>'
       + '<span class="td-env-fresh-temp td-env-fresh-max ' + gradeTemp(hi) + '">' + hi + '°C</span>';
   }
-  var isDemoPayload = !!(wx && (wx.isDemo || wx.demo));
-  var label = '';
-  // stateKey === 'none' → no forecast for the selected location. The
-  // #td-env-empty block carries that messaging (its no-forecast variant,
-  // filled by tdRefreshEnvironmentPreview BEFORE this renderer runs), so
-  // the status line must NOT repeat "No forecast yet · My Location" —
-  // duplicate copy (user request). When the block is visible it owns the
-  // message: the line collapses to just the location (the dot + ↻ stay in
-  // the row). When it's hidden (no live key / demo seam to justify it) the
-  // bar keeps the legacy "No forecast yet" label so it never reads blank.
-  var noForecastEmptyOwns = false;
-  if (isDemoPayload) {
-    // Demo mode (no API key / weather plugin off): the refresh button is
-    // hidden (nothing to refetch) — label the demo scenario explicitly so
-    // the bar never reads as a live cache. Keep the state tint (demo
-    // payloads age like live ones), just own the copy.
-    label = tdI18nText('designer.env.fresh.demo', 'Demo forecast');
-  } else if (stateKey === 'cached') label = tdI18nText('designer.env.fresh.cached', 'Cached');
-  else if (stateKey === 'stale') label = tdI18nText('designer.env.fresh.stale', 'Stale');
-  else {
-    var envEmptyForFresh = (typeof card.querySelector === 'function')
-      ? card.querySelector('#td-env-empty') : null;
-    noForecastEmptyOwns = !!(envEmptyForFresh && envEmptyForFresh.hidden === false);
-    if (!noForecastEmptyOwns) label = tdI18nText('designer.env.fresh.noForecast', 'No forecast yet');
-  }
-  // Keep the base .td-env-loc-row class in the className — the state CSS
-  // targets .td-env-loc-row.cached/.stale (replacing the whole className
-  // with only 'td-env-fresh …' silently dropped the bar's box + tint).
-  fresh.className = 'td-env-loc-row td-env-fresh ' + (stateKey === 'cached' ? 'cached' : 'stale');
-  // Header Stale badge (mockup: ic demo → stale chip): shown only while the
-  // payload is genuinely stale, hidden for cached / no-forecast.
+  // The bar keeps ONE class set in every mode: the cache-state tint
+  // (.td-env-loc-row.cached/.stale) went with the copy it coloured.
+  fresh.className = 'td-env-loc-row td-env-fresh';
+  // Header Stale badge: the ONE place this card still flags a genuinely old
+  // payload (the bar's own "Cached / Stale / Updated 2h ago" line is gone).
   if (badge) {
     badge.hidden = stateKey !== 'stale';
     badge.textContent = tdI18nText('designer.env.stale.badge', 'Stale');
   }
+  // ONE status survives here (user request removed the cache half, not the
+  // truth about the DATA): when there is no forecast for the selected
+  // location AND the empty strip is hidden (no live key / demo seam to
+  // justify its "hit Refresh" guidance), the bar must still say so — a bare
+  // location line beside a "—" temperature reads as a loaded card.
+  // Everything about the CACHE (Cached / Stale / ages / tint) stays retired.
+  var emptyEl = (typeof card.querySelector === 'function') ? card.querySelector('#td-env-empty') : null;
+  var emptyOwns = !!(emptyEl && emptyEl.hidden === false);
+  // Demo payloads are excluded: the header's demo badge owns that state, and
+  // tdEnvFreshState reads a demo payload as cached/stale (or 'none' when it
+  // carries no stamp at all) — neither is "no forecast".
+  var isDemoPayload = !!(wx && (wx.isDemo || wx.demo));
+  var label = (stateKey === 'none' && !emptyOwns && !isDemoPayload)
+    ? tdI18nText('designer.env.fresh.noForecast', 'No forecast yet')
+    : '';
   if (textEl) {
-    // noForecastEmptyOwns → the #td-env-empty block already says "No
-    // forecast for this location yet / Hit Refresh…", so the status line
-    // carries ONLY the location — never the duplicated "No forecast yet"
-    // label, nor the other location's fetch age (user request: don't
-    // repeat the same information). Dot + ↻ stay in the row; the empty
-    // block owns the messaging. The temp range no longer rides in this
-    // text — it lives in the graded [data-bind="env-fresh-temps"] span.
-    textEl.textContent = noForecastEmptyOwns
-      ? (loc || '\u2014')
-      : [label, loc, when].filter(Boolean).join(' · ');
+    // The line names WHICH place the numbers describe — the only thing left
+    // for it to say now that freshness lives on the Offline & freshness card
+    // (the empty-state block still owns its own "no forecast" guidance).
+    textEl.textContent = label ? (label + ' \u00b7 ' + (loc || '\u2014')) : (loc || '\u2014');
   }
   // Fill the graded temp range span (safe numbers only — innerHTML is
-  // fine here; label/loc/when stay on textContent above).
+  // fine here; the location stays on textContent above).
   var tempsEl = (typeof card.querySelector === 'function')
     ? card.querySelector('[data-bind="env-fresh-temps"]') : null;
   if (tempsEl) {
@@ -824,7 +801,27 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
       }
       var dep = new Date(departIso);
       var ret = null;
-      if (effDays < 1) {
+      // Multi-day trip (user request): the return belongs to the trip's OWN
+      // LAST day, not to the departure day. A 2-day trip whose "Recommended
+      // return" pointed at TODAY's sunset read as a day trip that never
+      // happened — the pills must describe the trip the user is planning
+      // ("recommended return tomorrow at 15:38"), and how long the trip runs
+      // is the one thing the plan already states.
+      var tripDays = (state && typeof state.durationDays === 'number' && state.durationDays >= 1)
+        ? Math.round(state.durationDays) : 0;
+      if (tripDays >= 1) {
+        var lastDay = new Date(dep.getFullYear(), dep.getMonth(), dep.getDate() + (tripDays - 1));
+        var _sunLast = tdComputeSunTimes(lastDay);
+        ret = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
+          Math.floor(_sunLast.sunset / 60), _sunLast.sunset % 60, 0, 0);
+        // A last day that has already ended before the departure (a very late
+        // start on a 1-day trip) rolls to the next day rather than reporting a
+        // return in the past.
+        if (ret.getTime() <= dep.getTime()) {
+          ret = new Date(ret.getFullYear(), ret.getMonth(), ret.getDate() + 1,
+            Math.floor(_sunLast.sunset / 60), _sunLast.sunset % 60, 0, 0);
+        }
+      } else if (effDays < 1) {
         // Quick / short window: return later the SAME day (start + hours).
         ret = new Date(dep.getTime() + effDays * 86400000);
       } else {
@@ -852,13 +849,16 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     arriveLabel = fmt(ad.getHours() * 60 + ad.getMinutes());
     arriveApply = arriveIso;
   }
-  // Day context: when the recommended window lands on a later calendar day
-  // (e.g. "too late today — wait for tomorrow's sunrise") the pill value
-  // appends the relative day so the user knows which day the time is for.
+  // Day context (user request): when the recommended window lands on a later
+  // calendar day the pill value names the DAY FIRST — "tomorrow 15:38" — so a
+  // multi-day trip's recommended return reads as the day it belongs to
+  // instead of a bare clock time that looked like it happened today. The
+  // apply handler reads the time back out of this string, so the order is a
+  // contract between the two (see the HH:MM extraction there).
   var departDay = tdEnvRelativeDayLabel(departIso || (state && state.startDate));
   var arriveDay = tdEnvRelativeDayLabel(arriveIso || departIso || (state && state.startDate));
-  if (departDay) departLabel = departLabel + ' · ' + departDay;
-  if (arriveDay) arriveLabel = arriveLabel + ' · ' + arriveDay;
+  if (departDay) departLabel = departDay + ' ' + departLabel;
+  if (arriveDay) arriveLabel = arriveDay + ' ' + arriveLabel;
   var departEl = card.querySelector('#td-env-pill-depart');
   var arriveEl = card.querySelector('#td-env-pill-arrive');
   // Tapping either pill updates the trip exactly like the 🛡️ Recommended
@@ -917,7 +917,12 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
       var valEl = (typeof el.querySelector === 'function')
         ? el.querySelector('[data-bind="' + valueBind + '"]') : null;
       var timeLabel = (valEl && valEl.textContent) ? String(valEl.textContent) : '';
-      var cleanTime = timeLabel.split(' · ')[0].trim();
+      // The value can read "08:30", "tomorrow 08:30" or "in 2 days 08:30"
+      // (a relative-day prefix, see the render above), so pull the clock time
+      // out by shape rather than by position — a positional split would feed
+      // the day word into the ISO.
+      var _timeMatch = /(\d{1,2}:\d{2})/.exec(timeLabel);
+      var cleanTime = _timeMatch ? _timeMatch[1] : timeLabel.trim();
       if (!iso && s && s.startDate) {
         // Fallback build from the base trip date + a CLEAN HH:MM — the
         // display label may carry a relative-day suffix ("08:30 · tomorrow")

@@ -314,6 +314,14 @@
             <button type="button" class="map-ctx-item" data-ctx-action="add-waypoint" role="menuitem">
               <span aria-hidden="true">📍</span> Add as Waypoint
             </button>
+            <!-- Add as POI: saves the clicked point to the global place library.
+                 The icon is the SAME inline SVG as the panel's other camp/pitch
+                 surfaces (UL_ICONS.svgCamp geometry, written out because this
+                 fragment is static markup): a font glyph here asked the platform
+                 for a text-default pictograph no ordinary font carries. -->
+            <button type="button" class="map-ctx-item" data-ctx-action="add-poi" role="menuitem">
+              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path></svg></span> Add as POI
+            </button>
             <div class="map-ctx-separator" role="separator"></div>
             <button type="button" class="map-ctx-item" data-ctx-action="google-maps" role="menuitem">
               <span aria-hidden="true">🌍</span> See on Google Maps
@@ -1203,6 +1211,8 @@
         if (editTypeBtn) editTypeBtn.style.display = 'none';
         var addBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="add-waypoint"]') : null;
         if (addBtn) addBtn.style.display = (_mapIsInline || !_standaloneReadOnly) ? '' : 'none';
+        var addPoiBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="add-poi"]') : null;
+        if (addPoiBtn) addPoiBtn.style.display = (_mapIsInline || !_standaloneReadOnly) ? '' : 'none';
         if (window) window._mpCtxWpIdx = null;
         // Update coordinates display
         var coordEl = document.getElementById('map-ctx-coords');
@@ -1216,6 +1226,21 @@
           ctxPopover.classList.remove('hidden');
         }
       });
+      /** The context menu's own anchor: the POINT the menu was opened on, in
+       *  page coordinates. A chooser the menu opens (the POI type grid) hangs off
+       *  this, so it lands at the click instead of at a sidebar control the user
+       *  may not even have on screen. Measured from the container's real box plus
+       *  Leaflet's own container point — never guessed from the raw lat/lon. */
+      function _ctxAnchorRect() {
+        var container = document.getElementById('map-view-container');
+        if (!container || !mapInstance || typeof mapInstance.latLngToContainerPoint !== 'function') return null;
+        if (typeof container.getBoundingClientRect !== 'function') return null;
+        var box = container.getBoundingClientRect();
+        var pt = mapInstance.latLngToContainerPoint([_ctxLat, _ctxLon]);
+        var x = box.left + pt.x;
+        var y = box.top + pt.y;
+        return { left: x, right: x, top: y, bottom: y, width: 0, height: 0 };
+      }
       // Dismiss context popover on click outside or Escape
       document.addEventListener('click', function (ev) {
         if (ctxPopover && !ctxPopover.classList.contains('hidden')) {
@@ -1231,6 +1256,8 @@
           if (delBtn) delBtn.style.display = 'none';
           var eTypeBtn = ctxPopover.querySelector('[data-ctx-action="edit-waypoint-type"]');
           if (eTypeBtn) eTypeBtn.style.display = 'none';
+          var addPoiEscBtn = ctxPopover.querySelector('[data-ctx-action="add-poi"]');
+          if (addPoiEscBtn) addPoiEscBtn.style.display = 'none';
           if (window) window._mpCtxWpIdx = null;
         }
       });
@@ -1291,6 +1318,13 @@
               // Bridge to MapPanel waypoints list when running inline
               if (window.MapPanel && typeof window.MapPanel.addWaypoint === 'function') {
                 window.MapPanel.addWaypoint(_ctxLat, _ctxLon, name);
+              }
+            } else if (action === 'add-poi') {
+              if (!_mapIsInline && _standaloneReadOnly) return;
+              if (window.MapPanel && typeof window.MapPanel.addPoiFromMap === 'function') {
+                // The anchor travels WITH the call: the type grid must open on
+                // the point the menu was opened on (user request).
+                window.MapPanel.addPoiFromMap(_ctxLat, _ctxLon, { anchorRect: _ctxAnchorRect() });
               }
             }
           });
