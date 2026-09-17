@@ -4501,6 +4501,16 @@ async function runTests() {
     // .rail-sheet-back[hidden]).
     t.assert(/\.rail-sheet-full\[hidden\] \{[\s\S]*?display: none;/.test(shellHtml),
       'CSS hides .rail-sheet-full when [hidden] is set (display:inline-flex would otherwise win)');
+    // A VIEW-ONLY map renders its own marker class on the panel body, and the
+    // ⛶ toggle has nothing to expand there — it is the one ⛶ that survives the
+    // JS rules (a read-only drill-in from the condensed card does not push a
+    // Back button), so the state has to be read off the PANEL, not the stack
+    // (user request). An editable map still gets the toggle: it is how its
+    // full canvas is reached.
+    t.assert(/\.rail-sheet-wrapper:has\(\.mp-readonly-mode\) \.rail-sheet-full \{[\s\S]*?display: none;/.test(shellHtml),
+      'CSS hides the ⛶ toggle while a VIEW-ONLY map panel is mounted (keyed on the panel state)');
+    t.assert(!/\.rail-sheet-wrapper:has\(\.mp-readonly-mode\)[\s\S]{0,80}?\.rail-sheet-(back|close)/.test(shellHtml),
+      '...and only that one control (Back / Close stay — they are the viewer\u2019s navigation)');
   });
 
   // ─── 26c. The panel leave guard runs BEFORE the sheet navigates ─────

@@ -594,12 +594,16 @@ async function runTests() {
     'full read-only mount retains supplied Favourite locations as markers');
   t.assert(readOnlySlot._innerHTML.indexOf('mp-search') !== -1,
     'read-only markup keeps optional controls structurally available for CSS hiding');
-  // …and the CSS does hide them. The header TOOLBAR (tile / activity / ⋮) is
-  // route-planning chrome: a read-only viewer must not offer it (user
-  // request — the toolbar was still on screen in the designer's read-only
-  // drill-in).
-  t.assert(/\.mp-readonly-mode \.mp-header-toolbar[\s\S]{0,200}?display: none/.test(mapPanelCss),
-    'read-only mode hides the header toolbar (viewer keeps only the map + title)');
+  // …and the CSS does hide them. The header TOOLBAR is split by MODE now (user
+  // request): a bare location viewer keeps only the map + title, while a
+  // read-only ROUTE preview keeps the reader half of the toolbar — the basemap
+  // picker and the ⋮ menu's import / export / offline / plan-trip actions —
+  // which is the mode whose sidebar it also keeps. The editing entries are
+  // withheld in the MARKUP instead (see the read-only assertions below).
+  t.assert(/\.mp-readonly-mode:not\(\.mp-readonly-route-mode\) \.mp-header-toolbar[\s\S]{0,200}?display: none/.test(mapPanelCss),
+    'a bare read-only viewer hides the header toolbar (map + title only)');
+  t.assert(!/\.mp-readonly-mode \.mp-header-toolbar[\s\S]{0,120}?display: none/.test(mapPanelCss),
+    'a read-only ROUTE preview keeps its toolbar (the rule is scoped to non-route viewers)');
   t.assert(/\.mp-readonly-mode:not\(\.mp-readonly-route-mode\) \.mp-sidebar/.test(mapPanelCss)
     && /\.mp-readonly-route-mode \.mp-sidebar[\s\S]{0,100}?display: flex/.test(mapPanelCss),
     'read-only route previews keep the right sidebar while single-location viewers hide it');
@@ -885,8 +889,11 @@ async function runTests() {
   // ⋯ menu grouping (map sidebar v2 mockup): a divider splits the actions that
   // own the route from the "open elsewhere" links, and it needs a rule — the
   // separator class was left behind when Export moved into this menu.
+  // The window is generous on purpose: the menu gained a read-only-only entry
+  // (🧭 Plan a trip) with its rationale comment, which pushed the divider past
+  // the old 2400-char slice — the ORDER is what this pins, not the distance.
   const moreMenu = dlSrc.slice(dlSrc.indexOf('id="mp-more-popover"'),
-    dlSrc.indexOf('id="mp-more-popover"') + 2400);
+    dlSrc.indexOf('id="mp-more-popover"') + 3400);
   t.assert(/mp-popover-separator/.test(moreMenu)
     && moreMenu.indexOf('mp-popover-separator') < moreMenu.indexOf('data-action="google-maps"')
     && moreMenu.indexOf('mp-popover-separator') > moreMenu.indexOf('data-action="download-map"'),
@@ -3138,8 +3145,12 @@ async function runTests() {
     'the End chip key is retired from both locales (nothing else consumed it)');
   // Removing the chip returns that width to the name column, so the row's own
   // columns must still be ordered icon → body → actions.
-  const rowSrc = mpBootSrc.slice(mpBootSrc.indexOf('var stopCls ='),
-    mpBootSrc.indexOf('var stopCls =') + 3200);
+  // Anchored on the EDITOR row builder (var barHtml = …) rather than the first
+  // `var stopCls =` in the file: the read-only list has its own row builder now
+  // and renders no actions at all, so an anchor that can match it would measure
+  // the wrong row.
+  const rowSrc = mpBootSrc.slice(mpBootSrc.indexOf('var barHtml = (isFirst || isLast)'),
+    mpBootSrc.indexOf('var barHtml = (isFirst || isLast)') + 3200);
   t.assert(rowSrc.indexOf('class="mp-stop-actions"') > rowSrc.indexOf('class="mp-stop-body"'),
     'the stop row is ordered icon → body → actions (the chip used to sit between them)');
   // Icons on the sidebar tabs, as the mockup draws them (📍 / 🏕️). The tabs
@@ -7017,6 +7028,119 @@ async function runTests() {
   roPress.cta().fire('click', {});
   t.assert(roPress.isViewer(), 'a read-only card expands into the read-only canvas');
   pressWin.MapPanel.unmount();
+
+  // ── 39. A read-only ROUTE viewer READS — it does not edit ───────────
+  // User report on the condensed card's expanded canvas: the ⋮ menu "should
+  // work", the tile pill "should be tappable", the Details & Elevation header
+  // "should work (toggle/expand)" and the Stops tab "should work and should
+  // show the STOPS" — while ADD POI / ADD WAYPOINT and 🚀 Create Trip from
+  // Route "should be hidden". One rule answers all of them: a viewer gets the
+  // READING half of the toolbar and of the sidebar and none of the writing
+  // half, so the editing entries are withheld in the MARKUP (not merely hidden
+  // by CSS) and the reader controls are wired BEFORE the read-only early
+  // return.
+  console.log('\n39. A read-only route viewer reads — and does not edit');
+  var viewerWin = loadMapPanel({ globalIsUserDeveloper: function () { return true; } });
+  var viewerSlot = createSlotEl();
+  viewerSlot.closest = function () { return fullWrapper; };
+  viewerWin.MapPanel.mount(viewerSlot, {
+    readOnly: true, routeId: 'r9', routeName: 'Lakes loop',
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.2, lon: -3.2, name: 'Lake camp', type: 'waypt' },
+      { lat: 40.4, lon: -3.4, name: 'Roadhead', type: 'dest' }
+    ]
+  });
+  var viewerHtml = viewerSlot._innerHTML;
+  t.assert(viewerHtml.indexOf('mp-readonly-route-mode') !== -1,
+    'a read-only mount handed a route is the route-preview variant (it keeps its sidebar + toolbar)');
+
+  // The toolbar half a viewer KEEPS is the reader half.
+  t.assert(viewerHtml.indexOf('id="mp-tile-popover"') !== -1
+    && viewerHtml.indexOf('id="mp-more-popover"') !== -1,
+    'a route viewer keeps the basemap picker and the ⋮ menu in the header');
+  t.assert(viewerHtml.indexOf('mp-pill--static') !== -1
+    && viewerHtml.indexOf('id="mp-activity-popover"') === -1,
+    '...and the activity pill is a LABEL, not a control (no popover renders)');
+  // The pill's OWN slice: from its id to the next header control, so the
+  // assertions below cannot accidentally read the tile pill's own ▾.
+  var pillStart = viewerHtml.indexOf('id="mp-activity-pill"');
+  var activityPill = viewerHtml.slice(pillStart, viewerHtml.indexOf('id="mp-more-wrap"', pillStart));
+  t.assert(activityPill.indexOf('\u25be') === -1 && activityPill.indexOf('aria-haspopup') === -1,
+    '...and it drops the ▾ arrow + aria-haspopup that promised a menu it never had');
+
+  // The ⋮ menu keeps the reader actions and drops the DEV tooling.
+  t.assert(viewerHtml.indexOf('data-action="plan-trip"') !== -1
+    && viewerHtml.indexOf('panel.map.planTripFromRoute') !== -1,
+    'the ⋮ menu hands the viewed route to the trip designer (Plan a trip)');
+  t.assert(viewerHtml.indexOf('data-action="gps-trail"') === -1
+    && viewerHtml.indexOf('data-action="gps-trail-clear"') === -1,
+    '...while the DEV GPS-trail tooling stays out of a viewer\u2019s menu');
+
+  // Nothing that WRITES to the route is rendered at all.
+  t.assert(viewerHtml.indexOf('mp-add-poi-wrap') === -1
+    && viewerHtml.indexOf('mp-add-route-stop-wrap') === -1,
+    'no ADD POI / ADD WAYPOINT button exists in a viewer');
+  t.assert(viewerHtml.indexOf('mp-create-trip-btn') === -1
+    && viewerHtml.indexOf('mp-calc-route-wrap') === -1,
+    'no 🚀 Create Trip from Route / Calculate Route CTA exists in a viewer');
+
+  // The Stops tab LISTS the route the viewer was handed.
+  var viewerStops = viewerSlot.querySelector('#mp-route-stops');
+  t.assert(!!viewerStops && viewerStops._innerHTML.indexOf('Trailhead') !== -1
+    && viewerStops._innerHTML.indexOf('Lake camp') !== -1
+    && viewerStops._innerHTML.indexOf('Roadhead') !== -1,
+    'the viewer\u2019s Stops list renders the route\u2019s stops (it used to render nothing at all)');
+  t.assert(!!viewerStops && viewerStops._innerHTML.indexOf('mp-stop-actions') === -1
+    && viewerStops._innerHTML.indexOf('role="button"') === -1,
+    '...and carries no row actions and no pressable rows (reading, not editing)');
+  viewerWin.MapPanel.unmount();
+
+  // A viewer handed NO route id has nothing to hand over, so the one item
+  // keyed on that id must not appear.
+  var placeWin = loadMapPanel();
+  var placeSlot = createSlotEl();
+  placeSlot.closest = function () { return fullWrapper; };
+  placeWin.MapPanel.mount(placeSlot, { readOnly: true, waypoints: [
+    { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+    { lat: 40.1, lon: -3.1, name: 'End', type: 'dest' }
+  ] });
+  t.assert(placeSlot._innerHTML.indexOf('mp-readonly-route-mode') !== -1
+    && placeSlot._innerHTML.indexOf('data-action="plan-trip"') === -1,
+    'a viewer mounted without a routeId offers no Plan-a-trip handoff (nothing to hand over)');
+  placeWin.MapPanel.unmount();
+
+  // ...and an EDITABLE mount of the same route keeps every writing entry: the
+  // reader branch owns the flag, and it must not leak past it.
+  var afterWin = loadMapPanel();
+  var afterSlot = createSlotEl();
+  afterSlot.closest = function () { return fullWrapper; };
+  afterWin.MapPanel.mount(afterSlot, { routeId: 'r9', routeName: 'Lakes loop',
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.4, lon: -3.4, name: 'Roadhead', type: 'dest' }
+    ] });
+  t.assert(afterSlot._innerHTML.indexOf('data-action="plan-trip"') === -1
+    && afterSlot._innerHTML.indexOf('mp-create-trip-btn') !== -1
+    && afterSlot._innerHTML.indexOf('mp-add-poi-wrap') !== -1,
+    'an EDITABLE mount of the same route keeps its full editing surface (the viewer branch owns the flag)');
+  afterWin.MapPanel.unmount();
+
+  // The reader controls are wired ONCE, from the block that runs for BOTH
+  // modes: that is what makes them live in a viewer while keeping one code
+  // path (an editor-only second call is exactly the drift this guards).
+  var readBlock = mpSrc.indexOf('// ── The READ surface — wired for BOTH modes');
+  var viewerReturn = mpSrc.indexOf('// Simple viewer mounts deliberately expose no search');
+  t.assert(readBlock !== -1 && viewerReturn > readBlock,
+    'the shared READ-surface wiring sits BEFORE the read-only early return');
+  var readShared = mpSrc.slice(readBlock, viewerReturn);
+  ['_wireTilePopover(slotEl);', '_wireMorePopover(slotEl);', '_wireSidebarTabs(slotEl);', '_attachDetailsStrip(slotEl);']
+    .forEach(function (call) {
+      t.assert(readShared.indexOf(call) !== -1 && mpSrc.split(call).length === 2,
+        call + ' is invoked exactly once, from the shared block (so a viewer can reach it)');
+    });
+  t.assert(/case 'plan-trip':\n\s*if \(_viewerRouteId\) _planTripWithRoute\(_viewerRouteId\);/.test(mpSrc),
+    'the ⋮ Plan-a-trip action delegates to the SAME designer handoff Saved Routes runs');
 
   // ── Done ──
   const ok = t.report();
