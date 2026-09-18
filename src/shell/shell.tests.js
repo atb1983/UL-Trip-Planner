@@ -2263,6 +2263,119 @@ async function runTests() {
       'shell.topbar.myLocation exists in both EN and ES dict sections');
   });
 
+  // ─── 18c. Topbar sun readouts follow the footer clock's 12h/24h toggle ───
+  // User report: the weather pill printed a bare '8:12' / '8:19' for an
+  // 8:12 AM sunrise and an 8:19 PM sunset — the 12h branch of
+  // _formatSunDisplay parsed the meridiem and then dropped it, so the app's
+  // clock toggle looked like it did nothing to the topbar (and both reads
+  // were ambiguous about which end of the day they meant). Driven for real:
+  // the helper AND the write path that paints .tw-time + the tooltips.
+  await tester.group('ChromeMounts: topbar sunrise/sunset follow the td_clock_24h toggle', (t) => {
+    const shadeb = (store) => {
+      const sb = buildSandbox({
+        window: buildMockWindow({ search: '?shell=new', localStorageState: store }),
+      });
+      vm.runInContext(combined, sb);
+      // A real home base so _fillTopbarSunTimes gets past its coordinate guard.
+      sb.window.globalLocationStore = {
+        getHomeLocationFlat: () => ({ lat: 38.9838, lon: -3.9305, name: 'Ciudad Real' }),
+      };
+      return sb;
+    };
+
+    // (a) 24h — the default: zero-padded, no meridiem.
+    const sb24 = shadeb({});
+    t.assert(typeof sb24._formatSunDisplay === 'function', 'ChromeMounts exposes _formatSunDisplay');
+    t.assert(sb24._formatSunDisplay('8:12 AM') === '08:12', '24h: 8:12 AM → 08:12 (hour padded)');
+    t.assert(sb24._formatSunDisplay('8:19 PM') === '20:19', '24h: 8:19 PM → 20:19 (PM rolls to 12h clock)');
+    t.assert(sb24._formatSunDisplay('12:05 AM') === '00:05', '24h: 12:05 AM → 00:05 (midnight edge)');
+    t.assert(sb24._formatSunDisplay('12:05 PM') === '12:05', '24h: 12:05 PM → 12:05 (noon edge)');
+
+    // (b) 12h (td_clock_24h='0'): the meridiem must SURVIVE — this is the
+    //     regression, a bare '8:19' cannot say whether the sun is rising or
+    //     setting.
+    const sb12 = shadeb({ td_clock_24h: '0' });
+    t.assert(sb12._formatSunDisplay('8:12 AM') === '8:12 AM', '12h: 8:12 AM keeps its AM (was a bare 8:12)');
+    t.assert(sb12._formatSunDisplay('8:19 PM') === '8:19 PM', '12h: 8:19 PM keeps its PM (was a bare 8:19)');
+    t.assert(sb12._formatSunDisplay('13:05') === '1:05 PM', '12h: a 24h input prints as a 12h clock');
+    t.assert(sb12._formatSunDisplay('12:05 AM') === '12:05 AM', '12h: midnight prints as 12:05 AM (not 0:05)');
+    t.assert(sb12._formatSunDisplay('not a time') === 'not a time', 'an unparseable value passes through unchanged');
+
+    // (c) The canonical formatter wins when the shell has it (the documented
+    //     routing: one formatter decides the 12h/24h shape).
+    sb12.window.TripTimeAdvisor = {
+      TimeFormat: { formatHM: (h, m) => 'CANON ' + h + ':' + m },
+    };
+    t.assert(sb12._formatSunDisplay('8:12 AM') === 'CANON 8:12',
+      'TripTimeAdvisor.TimeFormat wins over the inline mirror when present');
+    sb12.window.TripTimeAdvisor = undefined;
+
+    // (d) The real write path: _fillTopbarSunTimes paints .tw-time in the
+    //     user's format and keeps the tooltip readable.
+    const pill = (() => {
+      const readout = (id) => {
+        const time = { textContent: '--:--' };
+        return {
+          id: id,
+          time: time,
+          title: '',
+          querySelector: (sel) => (sel === '.tw-time' ? time : null),
+        };
+      };
+      const sunrise = readout('#tw-sunrise');
+      const sunset = readout('#tw-sunset');
+      return {
+        sunrise: sunrise,
+        sunset: sunset,
+        querySelector(sel) {
+          if (sel === '#tw-sunrise') return sunrise;
+          if (sel === '#tw-sunset') return sunset;
+          return null;
+        },
+      };
+    })();
+    sb24._fillTopbarSunTimes(pill);
+    t.assert(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(pill.sunrise.time.textContent)
+      && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(pill.sunset.time.textContent),
+      '24h pill paints HH:MM with no meridiem (got ' + pill.sunrise.time.textContent + ' / ' + pill.sunset.time.textContent + ')');
+    t.assert(pill.sunrise.title.indexOf(pill.sunrise.time.textContent) !== -1
+      && pill.sunset.title.indexOf(pill.sunset.time.textContent) !== -1,
+      'the tooltips repeat the painted time so the readout is never ambiguous to a pointer');
+
+    // Fresh pill for the 12h run (the mock is stateful).
+    const pill12b = (() => {
+      const mk = () => {
+        const time = { textContent: '--:--' };
+        return { time: time, title: '', querySelector: (sel) => (sel === '.tw-time' ? time : null) };
+      };
+      const sunrise = mk();
+      const sunset = mk();
+      return {
+        sunrise: sunrise,
+        sunset: sunset,
+        querySelector(sel) {
+          if (sel === '#tw-sunrise') return sunrise;
+          if (sel === '#tw-sunset') return sunset;
+          return null;
+        },
+      };
+    })();
+    sb12._fillTopbarSunTimes(pill12b);
+    t.assert(/^\d{1,2}:[0-5]\d (AM|PM)$/.test(pill12b.sunrise.time.textContent)
+      && /^\d{1,2}:[0-5]\d (AM|PM)$/.test(pill12b.sunset.time.textContent),
+      '12h pill paints h:mm AM/PM (got ' + pill12b.sunrise.time.textContent + ' / ' + pill12b.sunset.time.textContent + ')');
+
+    // (e) The preference has ONE owner: the pill reads the footer clock's key
+    //     through the shared helper, and toggling the footer pill re-fills the
+    //     topbar readouts in the new format (the two chrome clocks can never
+    //     disagree).
+    const chromeSrcNow = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    t.assert(/function _formatSunDisplay[\s\S]*?_clockPrefIs24h\(\)/.test(chromeSrcNow),
+      'the inline mirror reads the shared _clockPrefIs24h() preference');
+    t.assert(chromeSrcNow.indexOf("_fillTopbarSunTimes(document.getElementById('topbar-weather'))") !== -1,
+      'the footer clock toggle re-fills the topbar sun readouts (matches them by default)');
+  });
+
   // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──
   await tester.group('globalMountTopbar: D.2 PR-N — real identity resolver + avatar img + Pro/Dev pills', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
