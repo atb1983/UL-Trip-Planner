@@ -6877,8 +6877,8 @@ async function runTests() {
   // editing canvas.
   console.log('\n38. The condensed card expands as a READ-ONLY viewer');
 
-  t.assert(/function _viewerOnExpand\(\) \{\n\s*if \(_panelState\.view === 'full'\) return;[\s\S]{0,80}?_readOnlyMode = true;/.test(mpSrc),
-    'expanding a condensed card flips the panel into read-only mode (one named seam)');
+  t.assert(/function _viewerOnExpand\(\) \{\n\s*if \(_panelState\.view === 'full'\) return;[\s\S]{0,900}?if \(_newRouteMode \|\| _editRouteId \|\| _routeLoadFromProps \|\| _hasUnsavedChanges\(\)\) return;\n\s*_readOnlyMode = true;/.test(mpSrc),
+    'expanding a condensed card flips the panel into read-only mode — unless the session has something to edit');
   // The flag is read at RENDER time (the root class, the sidebar gate,
   // `map-readonly` on the host), so it must be set before the view switch.
   t.assert(/function _expandCondensedCard\(\) \{\n\s*if \(!_slotEl \|\| _panelState\.view === 'full'\) return;\n\s*_viewerOnExpand\(\);/.test(mpSrc),
@@ -6910,7 +6910,7 @@ async function runTests() {
   // listeners and report a laid-out box, so the press path is exercised rather
   // than read out of the source. With no rail sheet the expand switches in
   // place, which is also the case the old handler silently ignored.
-  function createPressableCondensedSlot() {
+  function createPressableCondensedSlot(sheetWrapper) {
     function makeEl(rect) {
       var classes = {};
       var listeners = {};
@@ -6956,7 +6956,9 @@ async function runTests() {
       // Fresh nodes per render, like the real DOM: a listener from the previous
       // view must not answer for the new one.
       set innerHTML(v) { this._innerHTML = String(v); els = {}; },
-      closest: function () { return null; },
+      closest: function (sel) {
+        return (sheetWrapper && sel === '.rail-sheet-wrapper') ? sheetWrapper : null;
+      },
       querySelector: function (sel) {
         if (sel !== '.mp-condensed' && sel !== '#map-inline-container' && sel !== '#mp-open-full-btn') return null;
         if (!els[sel]) els[sel] = makeEl(sel === '#map-inline-container' ? PREVIEW : CARD);
@@ -7015,6 +7017,52 @@ async function runTests() {
   ctaPress.cta().fire('click', {});
   t.assert(ctaPress.isViewer(), 'the CTA opens the same read-only canvas');
   pressWin.MapPanel.unmount();
+
+  // ── A session with something to EDIT keeps its canvas ──────────────
+  // The sheet's ⛶ button does not only expand the condensed card — it COLLAPSES
+  // an editor to the inspector slot, which is how an edit drill-in reaches the
+  // condensed view in the first place. Re-expanding it must hand the user their
+  // route back (editing kit, commit CTA, leave guard), not convert the editor
+  // into a viewer. Driven through the real observer, because the wrapper's class
+  // transition IS the trigger.
+  var moCb = null;
+  var sheetWin = loadMapPanel({
+    MutationObserver: function (cb) {
+      moCb = cb;
+      return { observe: function () {}, disconnect: function () {} };
+    },
+  });
+  var sheetOn = { fullscreen: true };
+  var sheetWrapper = {
+    classList: {
+      contains: function (n) { return !!sheetOn[n]; },
+      add: function (n) { sheetOn[n] = true; },
+      remove: function (n) { delete sheetOn[n]; },
+    },
+    addEventListener: function () {}, removeEventListener: function () {},
+  };
+  var editPress = createPressableCondensedSlot(sheetWrapper);
+  sheetWin.MapPanel.mount(editPress.slot, {
+    routeId: 'r-77', routeName: 'Ridge loop', transportMode: 'walk',
+    waypoints: [{ lat: 40.0, lon: -3.0, name: 'Trailhead' }, { lat: 41.0, lon: -4.0, name: 'Camp' }],
+  });
+  t.assert(editPress.slot._innerHTML.indexOf('mp-readonly-mode') === -1
+    && editPress.slot._innerHTML.indexOf('map-readonly') === -1,
+    'an editable route drill-in opens an EDITABLE canvas (no viewer marker)');
+  // Collapse to the inspector slot (the sheet's ⛶), then expand again.
+  delete sheetOn.fullscreen;
+  moCb([{ attributeName: 'class' }]);
+  t.assert(editPress.isCondensed(), 'collapsing the editor lands on the condensed card');
+  sheetOn.fullscreen = true;
+  moCb([{ attributeName: 'class' }]);
+  t.assert(!editPress.isCondensed(), '...and the sheet expands again');
+  t.assert(editPress.slot._innerHTML.indexOf('mp-readonly-mode') === -1
+    && editPress.slot._innerHTML.indexOf('map-readonly') === -1
+    && editPress.slot._innerHTML.indexOf('mp-viewonly"') === -1,
+    '...giving the EDITOR back, not a read-only viewer (the route is still saveable)');
+  t.assert(editPress.slot._innerHTML.indexOf('mp-actions-pin') !== -1,
+    '...with the editing kit (the commit CTA) still on the canvas');
+  sheetWin.MapPanel.unmount();
 
   // A read-only mount whose preview is ALREADY a viewer card (no waypoints) can
   // still expand: the hide rule must not take the CTA off the only card that
