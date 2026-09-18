@@ -634,6 +634,31 @@ function openHazardReview(slotEl, props, dismissRule) {
   mountTripDialerWidget(slotEl, props);
 }
 
+// Open the MAP as the trip's own READ-ONLY route viewer.
+//
+// On trail the map is something to READ (user rule: "if active trip we need to
+// show the mapview in view mode only"), and the seam that owns that decision is
+// ActiveTripView's globalOpenActiveTripMap — the same one the deployed rail's
+// Map tab runs. It assembles the trip's route and mounts the canonical map
+// VIEW-ONLY. The generic full-panel map is the PRE-BOOT fallback only: it opens
+// an EMPTY EDITABLE canvas, which is the wrong surface mid-trip (an editable
+// route canvas invites accidental edits on a trip record that is not a draft).
+// Mirrors openHazardReview: prefer the AT seam, keep the generic panel behind it.
+function openOnTrailMap() {
+  if (typeof window === 'undefined') return false;
+  var deployed = false;
+  try {
+    deployed = !!(window.globalShellMode && window.globalShellMode.currentMode === 'deployed');
+  } catch (_) { deployed = false; }
+  if (deployed && typeof window.globalOpenActiveTripMap === 'function') {
+    try { window.globalOpenActiveTripMap(); return true; } catch (_) { /* fall through */ }
+  }
+  if (typeof window.globalOpenWidgetFullPanel === 'function') {
+    try { window.globalOpenWidgetFullPanel('Map'); return true; } catch (_) { /* best-effort */ }
+  }
+  return false;
+}
+
 function readGearChecklist() {
   if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
   try {
@@ -3940,9 +3965,7 @@ function mountTripDialerWidget(slotEl, props) {
   });
 
   wireById('tp-act-wn-checkin', function () {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Map');
-    }
+    openOnTrailMap();
   });
 
   wireById('tp-act-wn-finish', function () {
@@ -4152,20 +4175,14 @@ function mountTripDialerWidget(slotEl, props) {
       if (typeof window !== 'undefined' && typeof window.globalScrollToCheckIn === 'function') {
         landed = window.globalScrollToCheckIn() === true;
       }
-      if (!landed && typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('Map');
-      }
+      if (!landed) openOnTrailMap();
     } catch (_) {}
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-checkin', function () { dismissSuggestionId('waypoint_checkin'); mountTripDialerWidget(slotEl, props); });
   wireById('tp-act-behind-pace', function () {
     dismissSuggestionId('behind_pace');
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        window.globalOpenWidgetFullPanel('Map');
-      }
-    } catch (_) {}
+    try { openOnTrailMap(); } catch (_) {}
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-behind-pace', function () { dismissSuggestionId('behind_pace'); mountTripDialerWidget(slotEl, props); });

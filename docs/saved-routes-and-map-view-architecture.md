@@ -2136,3 +2136,24 @@ copy. `npm run build` is what actually delivered the fix; `check:mirror-pairs` (
 same inverse contract across map-plugin-on / -off / no-destination. The `.freebuff/map-grip-plan-footer.cjs`
 and `.freebuff/sr-rail-footer-checks.cjs` Chromium harnesses plus `.freebuff/at-route-dedupe-*` re-run
 against the built app.
+
+---
+
+## Addendum (2026-09-18) — previews open readers, and they start clean
+
+The full inventory of every surface that draws a map or a route line, the view-mode contract, and
+the cleaning contract are now one document: **`docs/map-preview-consistency-audit-2026-09.md`**.
+Read it before adding a map preview or an "open the map" action.
+
+Two rules from it apply to the surfaces this document describes:
+
+- **A preview opens a READER.** A surface that shows a thing (a place, a route, a trip) hands the
+  user the read-only MapPanel — the canonical opener is `mapLeaflet.openReadOnlyLocationsMap`,
+  which forces `readOnly: true` itself, and the AT route viewer is
+  `ActiveTripView.globalOpenActiveTripMap`. Only the drafting entries (Saved Routes → New Route,
+  Discovery/Favourites → Create route, the designer route ✎) open the editable canvas.
+- **A preview starts CLEAN.** The shared inline map already drops route/tool overlays on every open
+  (`js/components/map-leaflet/overlay-ownership.mjs`; `preference` members such as the basemap
+  deliberately survive). The panel's own working route is the other half: a mount with NO route
+  context retires a finished session's route, an interrupted draft is preserved, and a confirmed
+  discard retires it on the spot — see the audit's Contract B.

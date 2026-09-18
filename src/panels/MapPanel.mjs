@@ -158,6 +158,41 @@ import {
     });
   }
 
+  /**
+   * Retire the editable session's WORKING route.
+   *
+   * The working route is MODULE state that deliberately outlives the panel
+   * (unmount() only clears it for a viewer), so a route drawn or loaded in the
+   * create-route canvas was still there when a later mount that carries no
+   * route context took the panel over: the rail's Map tab and the dashboard
+   * "My Location" card re-drew a CLOSED route on the shared singleton map, and
+   * — since a condensed card expands as a viewer — even labelled it VIEW ONLY
+   * while its own hero called it a location preview (user report). A route the
+   * user has finished with belongs to Saved Routes, not to this panel.
+   *
+   * The user's global map PREFERENCES (basemap, precipitation, radar) are NOT
+   * part of this and are never touched: those are meant to be shared.
+   */
+  function _retireWorkingRoute() {
+    _panelState.waypoints = [];
+    _routeFeature = null;
+    _routeElevCoords = null;
+    _routeLoadFromProps = false;
+    _lastTransportMode = '';
+    _pendingWaypoint = null;
+    // The baseline becomes an EMPTY route rather than null: the panel may stay
+    // live after the leave guard runs (a cancelled navigation, a reused
+    // panel), and a null baseline would blind the unsaved-changes detector for
+    // the rest of the session — the next stop added would never be guarded.
+    _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
+    _viewerRouteId = null;
+    _editRouteId = null;
+    _editRouteName = '';
+    _routeTitle = '';
+    _routeActivity = '';
+    _clearPendingMarker();
+  }
+
   /* ═══════════════════════════════════════════════════════════════
      HOME LOCATION RESOLVER
      ═══════════════════════════════════════════════════════════════ */
@@ -224,6 +259,12 @@ import {
   var _fallbackRouteLine = null;   // dashed preview line drawn while the ORS key is missing (audit F19)
   var _routeCapNoticeShown = false; // one-time "too many route points" notice per panel session (audit F22)
   var _originalWaypoints = null;   // snapshot of waypoints when entering edit mode (for unsaved-changes guard)
+  // True when the session that just ended was LEFT WITH UNSAVED WORK.
+  // unmount() captures it because it also clears _originalWaypoints — the
+  // baseline _hasUnsavedChanges() compares against — so a later mount could no
+  // longer tell a finished session (saved / pristine / explicitly discarded)
+  // from an interrupted one. Only the former is retired on a fresh open.
+  var _leftWithUnsavedWork = false;
   var _returnToCaller = null;  // see beforeShellNav (cleared on unmount)
   var _beforeUnloadHandler = null; // stored beforeunload handler (removed on unmount)
   var _importFlow = null;          // shared RouteImporter flow ({ stage, render(), close() })
@@ -3802,6 +3843,10 @@ import {
       _routeTitle = '';
       _routeActivity = '';
     }
+    // Snapshot (and consume) the previous session's "left with unsaved work"
+    // flag before the branches below decide what this mount may keep.
+    var _prevSessionHadUnsavedWork = _leftWithUnsavedWork;
+    _leftWithUnsavedWork = false;
     if (_readOnlyMode) {
       // A viewer mount must never inherit a previous editable route from the
       // module singleton — but a route SUPPLIED by this mount (the trip map
@@ -3902,6 +3947,21 @@ import {
       // Snapshot the original waypoints so back/close can warn on unsaved edits.
       _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
     } else {
+      // A mount with NO route context at all — the rail's Map tab, the
+      // dashboard "My Location" card, any plain `mountPanel('map')` — is a
+      // "show me the map" request, not a continuation of the last session.
+      // Retire the previous session's working route so a CLOSED route is never
+      // drawn again under a preview (user report: "if we just did a route in
+      // the create route mapview, then we go to the dashboard … that route
+      // can't be shown if we are just seeing the map").
+      //
+      // An UNFINISHED draft is left alone: refresh() and a goBack() into this
+      // same session re-mount with no props, and those must keep the user's
+      // work. Only a session with nothing unsaved — a saved route, a pristine
+      // one, a discarded one (see beforeShellNav) — is retired here. A session
+      // that already UNMOUNTED reports its state through the captured flag,
+      // because unmount clears the baseline _hasUnsavedChanges() needs.
+      if (!_hasUnsavedChanges() && !_prevSessionHadUnsavedWork) _retireWorkingRoute();
       _originalWaypoints = null;
     }
     // The user's GLOBAL POI library — attached on every EDITABLE mount and
@@ -3999,6 +4059,14 @@ import {
    *  `readOnly` from its props — so this flag is per-EXPANSION, not sticky. */
   function _viewerOnExpand() {
     if (_panelState.view === 'full') return;   // nothing to expand
+    // ...but a session with something to EDIT is not a preview. The sheet's ⛶
+    // button also COLLAPSES an editor to the inspector slot (that is how the
+    // condensed view is reached from an edit drill-in), so re-expanding must
+    // hand the user their route back — the editing kit, the commit CTA and the
+    // leave guard — instead of silently converting the editor into a viewer.
+    // A fresh "New Route", an existing route being edited, or any unsaved stop
+    // change all mean "this is work in progress", never "this is a thumbnail".
+    if (_newRouteMode || _editRouteId || _routeLoadFromProps || _hasUnsavedChanges()) return;
     _readOnlyMode = true;
   }
 
@@ -4293,6 +4361,9 @@ import {
       _routeDetailsHandle = null;
     }
     _beforeUnloadHandler = null;
+    // Capture BEFORE the baseline goes: the next mount needs to know whether
+    // this session was left with work in progress (see _leftWithUnsavedWork).
+    _leftWithUnsavedWork = _hasUnsavedChanges();
     _originalWaypoints = null;
   }
 
@@ -7049,6 +7120,12 @@ import {
       if (typeof proceed !== 'function') return;
       if (_readOnlyMode) { proceed(); return; }
       _confirmLeaveEdit(function () {
+        // The user CONFIRMED the discard this dialog promised — so make it
+        // real: retire the working route instead of leaving it in module state
+        // for the next plain mount to re-draw as if it were still live. (With
+        // nothing unsaved this is the same "finished with it" cleanup the
+        // fresh-open branch of mount() runs.)
+        _retireWorkingRoute();
         // Return-to-caller (user request): a map opened as a "Create route"
         // drill-in from a Favourites/Discovery item detail re-opens that
         // detail when the sheet is DISMISSED — Back restores the pushed panel
