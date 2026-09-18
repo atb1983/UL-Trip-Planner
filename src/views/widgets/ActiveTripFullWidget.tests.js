@@ -301,6 +301,14 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('class="jfs-day-pills atf-day-pills"') !== -1,
       'the day row carries the shared layout class + its own delta class');
+    // User request: the row belongs INSIDE the Live Conditions card — it
+    // narrows that card's own readings, so a sibling row above it read like a
+    // tab-level filter.
+    var _condIdx = html.indexOf('data-atf-card="conditions"');
+    var _pillIdx = html.indexOf('atf-day-pills');
+    var _nextCard = html.indexOf('data-atf-card=', _condIdx + 1);
+    t.assert(_condIdx !== -1 && _pillIdx > _condIdx && (_nextCard === -1 || _pillIdx < _nextCard),
+      'the day row renders inside the conditions card (between its head and the next card)');
     t.assert(html.indexOf('atf-day-pill"') === -1, 'the undefined atf-day-pill class is gone');
     const pills = html.match(/jfs-pill-btn[^>]*>/g) || [];
     t.assert(pills.length === 4, 'All + one pill per trip-window day (got ' + pills.length + ')');
@@ -2441,6 +2449,56 @@ async function runTests() {
       'the conditions card helper is untouched');
   });
 
+  // User request (2026-09-18): the conditions grid must read the DAY the pills
+  // selected — its max and min, and that day's wind/rain — and never collapse
+  // onto the live reading ("Hi 16 / Lo 16" next to a 16° now).
+  await tester.group('conditions card: the grid reads the selected day (range + wind/rain)', (t) => {
+    const dayMs = (y, m, d) => Math.floor(new Date(y, m, d, 12, 0, 0).getTime() / 1000);
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const card = sb.sandbox._atfConditionsCardHtml;
+    t.assert(typeof card === 'function', 'the conditions card helper is reachable');
+
+    const draft = { startDate: '2026-08-16T08:00', durationDays: 3 };
+    const wData = {
+      current: { temp: 16, feel: 16, condition: 'Clouds', wind: 2, rain: 0 },
+      days: [
+        // Today: the provider's partial block window collapsed both ends onto
+        // the same number (the user's report), so the range must widen to the
+        // day's own peak/cold readings.
+        { dt: dayMs(2026, 7, 16), actualHigh: 16, actualLow: 16, peak: { temp: 21 }, cold: { temp: 9 },
+          start: { wind: 4, rain: 5 }, hourly: [{ slot: { wind: 11, rain: 12 } }] },
+        { dt: dayMs(2026, 7, 17), actualHigh: 24, actualLow: 11, peak: { temp: 24, wind: 22, rain: 55 }, cold: { temp: 11, wind: 6, rain: 10 },
+          start: { wind: 3, rain: 8 } },
+      ],
+    };
+    const grid = (idx) => {
+      const h = card(draft, wData, 'active', idx);
+      const i = h.indexOf('atf-cond-grid');
+      return h.slice(i, i + 460);
+    };
+    const valOf = (slice, lbl) => {
+      const re = new RegExp('>' + lbl + '</div><div class="val[^"]*"[^>]*>([^<]*)<');
+      const m = re.exec(slice);
+      return m ? m[1] : '';
+    };
+
+    const all = grid(null);
+    t.assert(valOf(all, 'Hi') === '21°C', 'D1 (All): Hi widens to the day\'s peak, not the collapsed block high (got ' + valOf(all, 'Hi') + ')');
+    t.assert(valOf(all, 'Lo') === '9°C', 'D1 (All): Lo widens to the day\'s cold slot (got ' + valOf(all, 'Lo') + ')');
+    t.assert(valOf(all, 'Hi') !== valOf(all, 'Lo'), 'the pair is never a degenerate identical range');
+
+    const d2 = grid(1);
+    t.assert(valOf(d2, 'Hi') === '24°C' && valOf(d2, 'Lo') === '11°C',
+      'D2: Hi/Lo come from the SELECTED day\'s range (got ' + valOf(d2, 'Hi') + '/' + valOf(d2, 'Lo') + ')');
+    t.assert(valOf(d2, 'Wind') === '22 km/h',
+      'D2: wind is that day\'s max, not the live reading (got ' + valOf(d2, 'Wind') + ')');
+    t.assert(valOf(d2, 'Rain') === '55%',
+      'D2: rain is that day\'s max (got ' + valOf(d2, 'Rain') + ')');
+    t.assert(valOf(all, 'Wind') === '2 km/h' && valOf(all, 'Rain') === '0%',
+      'the un-narrowed live card still reads "now" for wind/rain');
+  });
+
   await tester.group('Trip Status offers "Open full map" — the route in the READ-ONLY map canvas', async (t) => {
     // User request: a button on the Trip Status card that opens the map view in
     // VIEW ONLY mode. One seam does the opening (mapLeaflet.openReadOnlyLocationsMap
@@ -2455,7 +2513,7 @@ async function runTests() {
         { name: 'Roadhead', lat: 40.4, lon: -3.4 },
       ],
     };
-    function mountWithRoute(storageExtra, routeOverride) {
+    function mountWithRoute(storageExtra, routeOverride, globals) {
       const sb = buildSandbox({
         storage: Object.assign({
           'td_shell_designer_draft': JSON.stringify({
@@ -2477,6 +2535,7 @@ async function runTests() {
       };
       // The shared icon set, so the button's icon is the real inline SVG.
       sb.sandbox.window.UL_ICONS = { svgMap: '<svg class="ul-ico-svg" aria-hidden="true"></svg>' };
+      if (globals) Object.assign(sb.sandbox.window, globals);
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountActiveTripFull(slot, {});
@@ -2520,6 +2579,32 @@ async function runTests() {
       && driven.calls[0].pts[1].type === 'waypt'
       && driven.calls[0].pts[2].type === 'dest',
       'the stops keep their ROUTE roles (⛳ / 📍 / 🏁 markers, not three anonymous pins)');
+    // User request: the button opens the FULL modal panel, not the right rail.
+    t.assert(driven.calls[0].opts.fullscreen === true,
+      'the fallback path asks the map seam for the FULL panel (fullscreen: true)');
+
+    // When the Active Trip view is mounted, its own opener is the canonical one
+    // (route record + stop geocoding + the view-only full mount) — the widget
+    // must delegate instead of opening its own copy.
+    const delegated = [];
+    const captured = [];
+    const btn2 = {
+      _attrs: {},
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      addEventListener(type, fn) { if (type === 'click') captured.push(fn); },
+    };
+    const delegatedRun = mountWithRoute({}, undefined, {
+      globalOpenActiveTripMap: function () { delegated.push('seam'); },
+      globalGetActiveTripRoute: function () { return { routeId: 'sr-7', waypoints: [{ lat: 40, lon: -3 }] }; },
+    });
+    delegatedRun.slot._all['[data-atf-open-map]'] = [btn2];
+    delegatedRun.sb.sandbox.window.mountActiveTripFull(delegatedRun.slot, {});
+    t.assert(captured.length === 1, 'the delegated run wires the button once');
+    captured[0]({ stopPropagation: function () {} });
+    t.assert(delegated.length === 1, 'with an Active Trip route, the canonical opener is used');
+    t.assert(delegatedRun.calls.length === 0,
+      'and the widget\'s own seam call is skipped (one opener, no double mount)');
 
     // Plugin off → no button (never link to a surface the plugin doesn't have).
     const off = mountWithRoute({ plugin_map: 'false' });

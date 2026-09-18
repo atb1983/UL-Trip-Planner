@@ -739,6 +739,31 @@ function _atfCondEmoji(cur) {
   } catch (_) { return '🌤️'; }
 }
 
+// A day's temperature RANGE, widened — never invented — by the day's own
+// representative slots.
+//
+// The provider's 3-hour list starts at "now", so for today `actualHigh` and
+// `actualLow` are the extremes of the blocks STILL AHEAD: check the card late
+// in a flat day and both ends collapse onto the same number (the user report of
+// "Hi 16 / Lo 16" next to a 16° live reading). `peak.temp` / `cold.temp` are
+// real readings from that same day (the service picks them out of the same
+// block set), so max()/min() can only widen the pair to the range the day
+// actually had — never fabricate one outside it.
+function _atfDayRangeHigh(day) {
+  if (!day || typeof day !== 'object') return null;
+  var hi = _atfCondNum(day.actualHigh);
+  var pk = _atfCondNum(day.peak && day.peak.temp);
+  if (pk != null && (hi == null || pk > hi)) return pk;
+  return hi;
+}
+function _atfDayRangeLow(day) {
+  if (!day || typeof day !== 'object') return null;
+  var lo = _atfCondNum(day.actualLow);
+  var ck = _atfCondNum(day.cold && day.cold.temp);
+  if (ck != null && (lo == null || ck < lo)) return ck;
+  return lo;
+}
+
 function _atfDayLabel(ms) {
   try {
     if (!ms || isNaN(ms)) return '';
@@ -1178,7 +1203,13 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     // ONE live reading by contract (no view mode): the card shows the now
     // condition plus the hours remaining today. It carries no toggle and reads
     // no view-mode state, so there is nothing to hide or persist.
-    var live = state === 'active' && briefDayIdx == null;
+    //
+    // "Today" is the pill row's own D1 (the trip's first in-window day, which
+    // is the day the trip is running on when an active trip started today) —
+    // selecting D1 keeps the now reading instead of blanking it, while D2+ is a
+    // purely day-scoped forecast reading.
+    var day0 = briefDayIdx == null || briefDayIdx === 0;
+    var live = state === 'active' && day0;
     var recap = state === 'complete';
     // Completed-trip recap reads the TRIP day, not "now" (user request
     // 2026-09): the card summarizes the start day the mission actually ran.
@@ -1208,13 +1239,18 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     var emoji = _atfCondEmoji(cur);
     var wind = _atfCondNum(cur && cur.wind);
     var rain = _atfCondNum(cur && cur.rain);
-    var hi = _atfCondNum(startDay && startDay.actualHigh);
-    var lo = _atfCondNum(startDay && startDay.actualLow);
-    // Completed recap: wind/rain ride with the TRIP DAY's slots (start /
-    // peak / cold / hourly maxes), never the post-trip "now" reading.
-    var dayWR = (recap && startDay) ? _atfDayWindRain(startDay) : { wind: null, rain: null };
-    var windVal = recap ? (dayWR.wind != null ? _atfCondNum(dayWR.wind) : null) : wind;
-    var rainVal = recap ? (dayWR.rain != null ? _atfCondNum(dayWR.rain) : null) : rain;
+    // The range comes from the DAY the card is reading (widened by its own
+    // peak/cold slots — see _atfDayRangeHigh).
+    var hi = _atfDayRangeHigh(startDay);
+    var lo = _atfDayRangeLow(startDay);
+    // Wind/rain ride with the TRIP DAY's own slots (start / peak / cold / hourly
+    // maxes) whenever the card is day-scoped — a completed recap, or a selected
+    // day pill (user request: the grid "should show the max and min of the
+    // selected weather"). Only the un-narrowed live card reads "now".
+    var dayScoped = recap || briefDayIdx != null;
+    var dayWR = (dayScoped && startDay) ? _atfDayWindRain(startDay) : { wind: null, rain: null };
+    var windVal = dayScoped ? (dayWR.wind != null ? _atfCondNum(dayWR.wind) : null) : wind;
+    var rainVal = dayScoped ? (dayWR.rain != null ? _atfCondNum(dayWR.rain) : null) : rain;
     var dayMs = (startDay && typeof startDay.dt === 'number') ? startDay.dt * 1000 : Date.now();
 
     // Same canonical temp grading the Forecast widget + designer env card
@@ -1277,6 +1313,12 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     else if (recap) { titleKey = 'widget.activeTrip.conditions.recapTitle'; titleFb = 'Trip-Day Conditions'; }
     else { titleKey = 'widget.activeTrip.conditions.title'; titleFb = 'Conditions'; }
     var headIco = recap ? '📋' : '🌤️';
+    // The per-day pills belong to THIS card (user request): they narrow the
+    // readings below them, so rendering them as a sibling row above the card
+    // read like they filtered the whole tab. Rendered from the same canonical
+    // day list the card narrows by (`_atfBriefDayPillsHtml` → `winDays` here),
+    // so pill N and value N can never drift apart.
+    var dayPills = _atfBriefDayPillsHtml(days, draft, briefDayIdx);
     var html =    '<div class="atf-card" data-atf-card="conditions" style="--atf-acc:#38bdf8;">'
       + '<div class="atf-card-head">'
         + '<span class="atf-card-title"><span class="atf-chip">' + headIco + '</span> ' + _esc(_t(titleKey, titleFb)) + '</span>'
@@ -1287,11 +1329,14 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
           + '<span class="atf-cond-day">' + _esc(recap ? _t('widget.activeTrip.conditions.recapDay', 'Trip day') : _atfDayLabel(dayMs)) + '</span>'
           + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
         + '</span>'
-      + '</div>';
+      + '</div>'
+      + (dayPills || '');
     // Live + pre-deploy show the current reading as the hero; the
     // completed recap leads with the day summary instead (no "now" after
-    // the mission is over).
-    if (hasCur && !recap) {
+    // the mission is over), and a FUTURE day selection (D2+ on an active trip)
+    // drops it — there is no "now" to report for tomorrow.
+    var showNowHero = hasCur && !recap && (state !== 'active' || day0);
+    if (showNowHero) {
       var curGrade = atfTempGrade(temp);
       var curColor = temp != null ? atfTempColor(temp) : '';
       var feelGrade = feel != null ? atfTempGrade(feel) : '';
@@ -1611,27 +1656,43 @@ function _atfRouteMapPoints(route) {
 }
 
 /**
- * Open the trip's route on the canonical map in VIEW-ONLY mode (user request).
+ * Open the trip's route on the canonical map in VIEW-ONLY mode (user request),
+ * in the FULL map panel (user request: it used to land in the right rail).
  *
- * The shared seam is the same one Favourites and Discovery use
- * (`mapLeaflet.openReadOnlyLocationsMap`): it normalizes the points, mounts the
- * MapPanel with readOnly + push on the inspector stack, and gives the viewer a
- * Back button. The route's ID rides along so the viewer's ⋮ menu can offer its
- * "Plan a trip" handoff — the map is where the user reads the route, not where
- * they edit it.
+ * The opener is ActiveTripView's `globalOpenActiveTripMap` — the same seam the
+ * deployed rail's MAP tool and the Trip Dialer use. It owns the trip's route
+ * record, geocodes its coordinate-less stops first, and mounts the MapPanel
+ * view-only with `{ push: true, fullscreen: true }`, so Back returns to the
+ * trip and the reader gets the viewer contract rather than the editor.
+ *
+ * The fallback (no Active Trip view mounted — a preview/export harness) uses
+ * the seam Favourites and Discovery use, `openReadOnlyLocationsMap`, and asks it
+ * for the same full panel; the route's ID rides along so the viewer's ⋮ menu can
+ * offer its "Plan a trip" handoff — the map is where the user reads the route,
+ * not where they edit it.
  */
 function _openAtfTripMap(draft) {
   try {
     if (typeof window === 'undefined') return;
+    var d = draft || {};
+    if (typeof window.globalOpenActiveTripMap === 'function') {
+      var hasRoute = false;
+      try {
+        var data = (typeof window.globalGetActiveTripRoute === 'function') ? window.globalGetActiveTripRoute() : null;
+        hasRoute = !!(data && ((Array.isArray(data.waypoints) && data.waypoints.length) || data.routeId));
+      } catch (_) { hasRoute = false; }
+      if (hasRoute) { window.globalOpenActiveTripMap(); return; }
+    }
     var pts = _atfRouteMapPoints(_getRoute());
     if (pts.length < 2) return;
-    var d = draft || {};
     var opened = false;
     if (window.mapLeaflet && typeof window.mapLeaflet.openReadOnlyLocationsMap === 'function') {
       opened = !!window.mapLeaflet.openReadOnlyLocationsMap(pts, {
         routeId: d.routeId || null,
         routeName: d.routeName || d.name || '',
-        transportMode: d.transportMode || ''
+        transportMode: d.transportMode || '',
+        // The FULL panel — the shell's documented pre-mount force-expand.
+        fullscreen: true
       });
     }
     if (!opened && typeof window.globalShowToast === 'function') {
@@ -2051,15 +2112,15 @@ function mountActiveTripFull(slotEl, props) {
 
   // State-aware badge + Conditions card (module helpers above).
   var atfBadge = _atfStateBadge(state);
-  // Per-day briefing pills + narrowed conditions card (user request
-  // 2026-09): the briefing pane can be narrowed to ONE trip day via the
-  // All / D1 / D2 pill row; the Conditions card then reads that day's
-  // hi/lo/wind/rain. null = all days (previous behaviour).
+  // Per-day briefing: the briefing pane can be narrowed to ONE trip day via
+  // the All / D1 / D2 pill row; the Conditions card then reads that day's
+  // hi/lo/wind/rain. null = all days (previous behaviour). The pills render
+  // INSIDE that card now (see _atfConditionsCardHtml) — they narrow the card's
+  // own readings, and a sibling row above it read like a tab-level filter.
   var briefDayIdx = null;
   try {
     if (typeof slotEl !== 'undefined' && slotEl && slotEl.__atfBriefDay != null) briefDayIdx = slotEl.__atfBriefDay;
   } catch (_) {}
-  var briefDayPillsHtml = _atfBriefDayPillsHtml((wData && wData.days) || [], draft, briefDayIdx);
   var condCardHtml = _atfConditionsCardHtml(draft, wData, state, briefDayIdx);
   var condCompactHtml = _atfConditionsCompactHtml(draft, wData, state);
 
@@ -2301,8 +2362,6 @@ function mountActiveTripFull(slotEl, props) {
           // the tabs so a multi-day trip can be read day by day. Mirrors
           // the JournalFullWidget day pills; active pill narrows the
           // Conditions card to that day (see the pill wiring below).
-          (wxEnabled && briefDayPillsHtml ? briefDayPillsHtml : '') +
-
           // Conditions card lives in a dedicated slot so a late weather
           // fill (e.g. after an app restart, when the bridge kicks its
           // async fetch) can re-render the card in place once real data
@@ -3354,7 +3413,10 @@ function mountActiveTripFull(slotEl, props) {
       var wxListener = function () {
         try {
           if (!condSlot || typeof condSlot.innerHTML === 'undefined') return;
-          var fresh = _atfConditionsCardHtml(draft, _getWeather(), state);
+          // The selected day pill rides along, or a late fill would re-render
+          // the card back to the un-narrowed "All" reading.
+          var fresh = _atfConditionsCardHtml(draft, _getWeather(), state,
+            slotEl.__atfBriefDay != null ? slotEl.__atfBriefDay : null);
           condSlot.innerHTML = fresh || '';
           // The re-rendered card needs its collapse toggle rewired (and the
           // persisted collapsed state re-applied) — innerHTML drops listeners.
