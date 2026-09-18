@@ -2236,9 +2236,19 @@
    point it is showing. The editing entries are gone from the markup instead
    (see _buildFullHtml), so what is left here cannot edit anything. */
 .mp-readonly-mode:not(.mp-readonly-route-mode) .mp-header-toolbar,
-.mp-readonly-mode:not(.mp-readonly-route-mode) .mp-sidebar,
 .mp-readonly-mode:not(.mp-readonly-route-mode) .mp-details {
   display: none !important;
+}
+/* …but the SIDEBAR stays in EVERY viewer (user request: a viewer with no route
+   was handed the places it is drawing and had nowhere to name them). It is
+   dismissed the way it is in a route preview — folded to its 45px rail, which
+   the mount does by default (_syncSidebarCollapsedToMode) — and the grip
+   expands it to the POI list. What it must NOT do is disappear: "nothing on
+   this map has a name" was the whole complaint. Its toolbar and details strip
+   stay hidden above, and _buildFullHtml drops the Stops tab in this mode, so
+   what opens is the POIs list alone. */
+.mp-readonly-mode:not(.mp-readonly-route-mode) .mp-sidebar {
+  display: flex;
 }
 .mp-readonly-mode .mp-header {
   min-height: 44px;

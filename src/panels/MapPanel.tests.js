@@ -617,9 +617,15 @@ async function runTests() {
     'a bare read-only viewer hides the header toolbar (map + title only)');
   t.assert(!/\.mp-readonly-mode \.mp-header-toolbar[\s\S]{0,120}?display: none/.test(mapPanelCss),
     'a read-only ROUTE preview keeps its toolbar (the rule is scoped to non-route viewers)');
-  t.assert(/\.mp-readonly-mode:not\(\.mp-readonly-route-mode\) \.mp-sidebar/.test(mapPanelCss)
+  // …and EVERY viewer keeps the sidebar (user request: "the map is showing in a
+  // column because to the right we should show the sidebar … make the sidebar
+  // collapsed but the user can also expand it"). It used to be hidden for a
+  // bare location viewer, which is exactly the mount whose map draws the places
+  // it then refused to enumerate. What differs by mode is only WHERE it starts
+  // (folded to the rail in a viewer, out in an editor — _syncSidebarCollapsedToMode).
+  t.assert(/\.mp-readonly-mode:not\(\.mp-readonly-route-mode\) \.mp-sidebar \{[^}]*display: flex/.test(mapPanelCss)
     && /\.mp-readonly-route-mode \.mp-sidebar[\s\S]{0,100}?display: flex/.test(mapPanelCss),
-    'read-only route previews keep the right sidebar while single-location viewers hide it');
+    'every read-only viewer keeps the right sidebar (folded, and expandable)');
   // Keep this assertion next to the read-only mount contract, using the source
   // already loaded for this test section. `mpBootSrc` is declared later in the
   // file for the boot-guard group and is undefined here due to var hoisting.
@@ -5973,7 +5979,7 @@ async function runTests() {
   // pinning are behaviour that a re-render would break — the flip must not
   // rebuild the map — and the storage contract, including what a malformed or
   // foreign stored value does (it must NOT hide the sidebar's contents).
-  function makeSidebarWindow(storedValues) {
+  function makeSidebarWindow(storedValues, mountProps) {
     var storage = { values: storedValues || {}, sets: [] };
     var mapCalls = [];
     var instance = {
@@ -6002,7 +6008,10 @@ async function runTests() {
       },
     });
     var slot = createTabSlotEl();
-    win.MapPanel.mount(slot, { newRoute: true, waypoints: [] });
+    // The second argument lets a caller mount something other than the editor
+    // canvas (a read-only viewer) against the SAME fixtures — the rail, the
+    // storage contract and the lazy stub layer are identical either way.
+    win.MapPanel.mount(slot, mountProps || { newRoute: true, waypoints: [] });
     return { win: win, slot: slot, storage: storage, mapCalls: mapCalls };
   }
 
@@ -6074,9 +6083,18 @@ async function runTests() {
   });
 
   // Source + style contracts.
+  // The read is still through the versioned helper, and now validates THREE
+  // answers instead of two: `true` / `false` / NEVER CHOSEN. That third one is
+  // what lets the MODE pick the default (_syncSidebarCollapsedToMode) — with a
+  // boolean fallback a viewer could not tell "the user expanded it here" from
+  // "nobody has ever pressed the grip", and would open the way an editor left it.
   t.assert(/var SIDEBAR_COLLAPSED_KEY = 'td_map_sidebar_collapsed';/.test(mpBootSrc)
-    && /st\.get\(SIDEBAR_COLLAPSED_KEY, false\) === true/.test(mpBootSrc),
-    'the preference is read through the versioned storage helper and validated');
+    && /st\.get\(SIDEBAR_COLLAPSED_KEY, null\)/.test(mpBootSrc)
+    && /saved === true \|\| saved === false/.test(mpBootSrc)
+    && /_readSidebarCollapsedPref\(\) === true/.test(mpBootSrc),
+    'the preference is read through the versioned storage helper and validated (a stored choice, or none at all)');
+  t.assert(/function _syncSidebarCollapsedToMode\(\) \{[\s\S]{0,200}?_readOnlyMode === true/.test(mpBootSrc),
+    'with nothing stored the MODE picks the default (a viewer folds, an editor opens out)');
   t.assert(/function _setSidebarCollapsed\(collapsed, rootEl\)/.test(mpBootSrc),
     'one applier owns the collapsed state');
   t.assert(applierStart !== -1 && applier.indexOf('_render(') === -1 && applier.indexOf('mount(') === -1,
@@ -7210,6 +7228,187 @@ async function runTests() {
     });
   t.assert(/case 'plan-trip':\n\s*if \(_viewerRouteId\) _planTripWithRoute\(_viewerRouteId\);/.test(mpSrc),
     'the ⋮ Plan-a-trip action delegates to the SAME designer handoff Saved Routes runs');
+
+  // ── 39b. A viewer's sidebar is FOLDED — not gone ────────────────────
+  // User request: "if Mapview Viewer only are showing the map in a column
+  // because to the right we should show the sidebar. can we make the sidebar
+  // collapsed but the user can also expand it? we should show the available
+  // POIs. if route is not loaded we do not show Stops". Three facts, and each
+  // one is a different bug from the other two:
+  //
+  //   1. a bare viewer (Favourites/Discovery, a location preview) had NO
+  //      sidebar at all — its map drew places it then refused to enumerate. It
+  //      now opens folded to its 45px rail, which the grip expands on demand;
+  //   2. that sidebar's POIs tab was permanently EMPTY (a read-only mount only
+  //      ever filled the Stops list), so the places it did hold were invisible;
+  //   3. the Stops tab is a ROUTE's list — with no route there are no stops, so
+  //      the tab (and the lone-tab strip around it) is not rendered.
+  console.log('\n39b. A viewer\u2019s sidebar is folded — and its POIs are listed');
+  var VIEWER_PLACES = [
+    { lat: 40.02, lon: -3.02, name: 'Rio mirador', pointType: 'water' },
+    { lat: 40.03, lon: -3.03, name: 'Casa rural', pointType: 'camp' }
+  ];
+  var viewerFx = makeSidebarWindow({}, { readOnly: true, name: 'Saved Place', waypoints: VIEWER_PLACES });
+  var viewerHtml = String(viewerFx.slot.innerHTML);
+
+  // (1) Folded by default, and the rail's grip is what unfolds it.
+  t.assert(/class="mp-body mp-body--collapsed"/.test(viewerHtml),
+    'a viewer opens with the sidebar FOLDED to its rail (the map gets the width)');
+  t.assert(/mp-sidebar-toggle"[^>]*aria-expanded="false"[^>]*aria-label="Expand sidebar"/.test(viewerHtml),
+    '...with the grip already pointing the way out');
+  t.assert(viewerHtml.indexOf('id="mp-sidebar"') !== -1,
+    '...and the column itself still rendered (the CSS keeps it visible in every viewer)');
+  var viewerToggle = viewerFx.slot._els['#mp-sidebar-toggle'];
+  t.assert(!!viewerToggle,
+    'a viewer mounts with the fold wired (the grip is wired for BOTH modes, like the tabs)');
+  // …and that wiring lives ABOVE the viewer return: below it, a viewer's grip
+  // was a dead control on a rail that opens folded.
+  var foldWiring = mpSrc.indexOf("sidebarToggle.addEventListener('click'");
+  t.assert(foldWiring !== -1 && foldWiring < viewerReturn,
+    '...from the shared READ-surface block (a folded rail whose grip is dead cannot be expanded)');
+  viewerToggle.fire('click');
+  // The body node is resolved AFTER the press that asks for it (the stub layer
+  // is lazy — same reason the editor group below reads it last).
+  var viewerBody = viewerFx.slot._els['.mp-body'];
+  t.equal(viewerBody.classList.contains('mp-body--collapsed'), false,
+    'the grip EXPANDS the folded rail on demand (the POIs stay reachable)');
+  t.equal(viewerToggle.getAttribute('aria-expanded'), 'true',
+    '...flipping the disclosure to expanded');
+  t.assert(viewerFx.storage.sets.length === 1
+    && viewerFx.storage.sets[0][0] === 'td_map_sidebar_collapsed'
+    && viewerFx.storage.sets[0][1] === false,
+    '...and remembering the expansion (the mode only picks the STARTING point)');
+  // The stored choice still beats the mode default, in both directions.
+  var viewerStoredOpen = makeSidebarWindow({ td_map_sidebar_collapsed: false }, { readOnly: true });
+  t.assert(String(viewerStoredOpen.slot.innerHTML).indexOf('mp-body--collapsed') === -1,
+    'a stored EXPANSION keeps a viewer open (the default never overrides a real choice)');
+  var viewerStoredShut = makeSidebarWindow({ td_map_sidebar_collapsed: true }, { newRoute: true, waypoints: [] });
+  t.assert(/class="mp-body mp-body--collapsed"/.test(String(viewerStoredShut.slot.innerHTML)),
+    '...and a stored collapse still folds an editor');
+
+  // (2) The Stops tab is the ROUTE's list: no route, no Stops — and with one
+  //     list left the strip itself is chrome that says nothing.
+  t.assert(viewerHtml.indexOf('id="mp-tab-stops"') === -1
+    && viewerHtml.indexOf('id="mp-tabpanel-stops"') === -1,
+    'a viewer with no route renders NO Stops tab and no Stops panel');
+  t.assert(viewerHtml.indexOf('id="mp-tab-pois"') === -1
+    && viewerHtml.indexOf('id="mp-pois-count"') === -1,
+    '...and no lone tab (or count chip) either — the strip is gone');
+  t.assert(/id="mp-tabpanel-pois" role="region" aria-label="POIs">/.test(viewerHtml)
+    && !/id="mp-tabpanel-pois"[^>]* hidden/.test(viewerHtml),
+    '...so the POIs panel stands alone, as a region rather than a tabpanel, visible');
+  // A remembered STOPS tab must not hide the only list there is.
+  var viewerStopsTab = makeSidebarWindow({ td_map_sidebar_tab: 'stops' }, { readOnly: true, waypoints: VIEWER_PLACES });
+  t.assert(!/id="mp-tabpanel-pois"[^>]* hidden/.test(String(viewerStopsTab.slot.innerHTML)),
+    'a remembered Stops tab does not hide the only list a route-less viewer has');
+
+  // (3) The POIs tab is FILLED in a viewer — the places its map is drawing.
+  // The list node is handed out lazily (the harness creates a stub per
+  // SELECTOR QUERIED), so an unrendered list is an absent stub — read it through
+  // a guard and let the assertion carry the failure instead of a crash.
+  var viewerPois = viewerFx.slot._els['#mp-poi-list'];
+  var viewerPoisHtml = viewerPois ? viewerPois.innerHTML : '';
+  t.assert(viewerPoisHtml.indexOf('Rio mirador') !== -1
+    && viewerPoisHtml.indexOf('Casa rural') !== -1,
+    'the viewer\u2019s POIs tab LISTS the places on its map (it used to sit empty)');
+  t.assert(viewerPoisHtml.indexOf('role="button"') === -1
+    && viewerPoisHtml.indexOf('mp-poi-rename-btn') === -1
+    && viewerPoisHtml.indexOf('mp-poi-delete-btn') === -1
+    && viewerPoisHtml.indexOf('data-poi-id') === -1,
+    '...as read-only rows: no role, no \u270e/\ud83d\uddd1 actions, no POI-library ids');
+  t.equal(!!viewerPois && viewerPois.classList.contains('mp-list-empty'), false,
+    '...so the list is no longer marked empty');
+  t.assert(viewerHtml.indexOf('id="mp-poi-search"') === -1,
+    '...and no search box (a viewer holds no library to narrow)');
+  // A bare viewer with nothing to list says so — in its own words, since it has
+  // no \u22ee menu to send the user to (the editor's copy does).
+  var emptyViewerFx = makeSidebarWindow({}, { readOnly: true, waypoints: [] });
+  var emptyViewerPois = emptyViewerFx.slot._els['#mp-poi-list'];
+  var emptyViewerHtml = emptyViewerPois ? emptyViewerPois.innerHTML : '';
+  t.assert(/panel\.map\.noPoisViewerDesc/.test(emptyViewerHtml)
+    && emptyViewerHtml.indexOf('mp-empty') !== -1,
+    'an empty viewer names what it is instead of pointing at controls it does not have');
+
+  // (3b) The panels a viewer opens now hold TWO live controls inside it — the
+  //      "Map markers" switch and the explainer's way back — and both used to be
+  //      wired below the viewer return, i.e. dead exactly where the preference
+  //      they APPLY (a remembered OFF) was ignored: a viewer with the markers
+  //      switched off drew them anyway.
+  var markersOffFx = makeSidebarWindow({ td_map_pois_visible: false },
+    { readOnly: true, waypoints: VIEWER_PLACES });
+  var markersOffHtml = String(markersOffFx.slot.innerHTML);
+  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hide">Hide<\/button>/.test(markersOffHtml),
+    'a stored markers-OFF is applied in a viewer too (the switch paints OFF)');
+  var markersOffList = markersOffFx.slot._els['#mp-poi-list'];
+  t.equal(markersOffList ? markersOffList.style.display : null, 'none',
+    '...the POI list goes with it, so the pins and the rows stay one state');
+  var markersOffNote = markersOffFx.slot._els['#mp-poi-hidden-note'];
+  t.equal(markersOffNote ? markersOffNote.hidden : null, false,
+    '...and the explainer stands in the list\u2019s place (it renders in a viewer)');
+  var markersOffToggle = markersOffFx.slot._els['#mp-toggle-pois'];
+  t.assert(!!markersOffToggle, 'the viewer\u2019s markers switch is wired (not a dead widget)');
+  var pressEvent = { stopPropagation: function () {}, preventDefault: function () {} };
+  markersOffToggle.fire('click', pressEvent);
+  t.equal(markersOffToggle.getAttribute('aria-pressed'), 'true',
+    '...so the user can turn the markers back on from the sidebar');
+  t.equal(markersOffList.style.display, '', '...bringing the rows back with them');
+  // The explainer's own way back, on the same applier.
+  var wayBackFx = makeSidebarWindow({ td_map_pois_visible: false },
+    { readOnly: true, waypoints: VIEWER_PLACES });
+  var wayBackList = wayBackFx.slot._els['#mp-poi-list'];
+  t.equal(wayBackList ? wayBackList.style.display : null, 'none',
+    'the explainer fixture starts hidden');
+  var wayBackBtn = wayBackFx.slot._els['#mp-poi-hidden-show'];
+  t.assert(!!wayBackBtn, '\u2026and its \u201cShow my places\u201d button is wired for a viewer');
+  wayBackBtn.fire('click', { stopPropagation: function () {}, preventDefault: function () {} });
+  t.equal(wayBackList.style.display, '',
+    '...through the SAME applier the switch uses (one state, two controls)');
+  var toggleWiring = mpSrc.indexOf("togglePoisBtn.addEventListener('click'");
+  t.assert(toggleWiring !== -1 && toggleWiring < viewerReturn,
+    'the markers switch (and its explainer) are wired above the viewer return, like the grip');
+
+  // (4) A viewer WITH a route keeps both tabs — and the split is the editor's:
+  //     routing stops in Stops, TAGGED places in POIs.
+  var routeViewerFx = makeSidebarWindow({}, { readOnly: true, routeId: 'r9', routeName: 'Lakes loop', waypoints: [
+    { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+    { lat: 40.02, lon: -3.02, name: 'Water cache', pointType: 'water' },
+    { lat: 40.4, lon: -3.4, name: 'Roadhead', type: 'dest' }
+  ] });
+  var routeViewerHtml = String(routeViewerFx.slot.innerHTML);
+  t.assert(routeViewerHtml.indexOf('id="mp-tab-stops"') !== -1
+    && routeViewerHtml.indexOf('id="mp-tab-pois"') !== -1,
+    'a viewer WITH a route keeps both tabs (its stops are what it came to read)');
+  var routeViewerStops = routeViewerFx.slot._els['#mp-route-stops'];
+  var routeViewerPois = routeViewerFx.slot._els['#mp-poi-list'];
+  t.assert(!!routeViewerStops && routeViewerStops.innerHTML.indexOf('Trailhead') !== -1
+    && routeViewerStops.innerHTML.indexOf('Water cache') === -1,
+    '...the route\u2019s routing stops in the Stops list');
+  t.assert(!!routeViewerPois && routeViewerPois.innerHTML.indexOf('Water cache') !== -1
+    && routeViewerPois.innerHTML.indexOf('Trailhead') === -1,
+    '...and its tagged place in the POIs list (one split, both tabs)');
+  var routeViewerCount = routeViewerFx.slot._els['#mp-pois-count'];
+  t.equal(routeViewerCount ? routeViewerCount.textContent : null, '1',
+    '...with the POI badge counting exactly those');
+
+  // Source contracts for the two rules a mount cannot show: the one predicate
+  // that decides "is there a route" and the tab fallback.
+  t.assert(/function _readOnlyHasRoute\(\)/.test(mpBootSrc)
+    && /var hasReadOnlyRoute = _readOnlyMode && _readOnlyHasRoute\(\);/.test(mpBootSrc),
+    'ONE predicate answers "does this mount carry a route" (the CSS class and the Stops tab read it)');
+  t.assert(/var showStopsTab = !_readOnlyMode \|\| hasReadOnlyRoute;/.test(mpBootSrc),
+    'the Stops tab follows that predicate in a viewer and stays in an editor');
+  t.assert(/var activeTab = \(showStopsTab \|\| _sidebarTab === 'pois'\) \? _sidebarTab : 'pois';/.test(mpBootSrc),
+    'the effective tab falls back to POIs when the remembered one is not on screen');
+  t.assert(/if \(_slotEl && _slotEl\.querySelector && !_slotEl\.querySelector\('#mp-tab-' \+ next\)\) \{[\s\S]{0,60}?next = 'pois';/.test(mpBootSrc),
+    '...and a request to select a tab that is not rendered cannot hide both panels');
+  t.assert(/function _renderReadOnlyPois\(\)/.test(mpBootSrc)
+    && /if \(_readOnlyMode\) \{ _renderReadOnlyStops\(\); _renderReadOnlyPois\(\); return; \}/.test(mpBootSrc),
+    'the viewer\u2019s list render fills BOTH lists (a viewer never reaches the editor\u2019s renderer)');
+  ['panel.map.noPoisViewerDesc'].forEach(function (key) {
+    t.assert(i18nDict.slice(0, dictEsSplit).indexOf("'" + key + "'") !== -1
+      && i18nDict.slice(dictEsSplit).indexOf("'" + key + "'") !== -1,
+      key + ' has BOTH an English and a Spanish value');
+  });
 
   // ── 40. A plain mount starts CLEAN ─────────────────────────────────
   // The working route is MODULE state that deliberately outlives the panel

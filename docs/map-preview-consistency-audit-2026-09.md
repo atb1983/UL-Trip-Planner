@@ -63,10 +63,11 @@ A surface that shows a *thing* (a place, a route, a trip) hands off a **reader**
 | Saved Routes → New Route, Discovery/Favourites → Create route, the designer route ✎ | **editable** — these are drafting entries, not previews |
 
 The reader gets the *reading half* of the map: basemap picker, ⋮ (import withheld) export /
-download-for-offline / "Plan a trip", the Stops list, Details & Elevation. It gets no waypoint
-tools, no commit CTA, no drag handles, and it marks itself with an element (`· VIEW ONLY`), not a
-pseudo-element. `scripts/audit-map-overlay-ownership.mjs` and `MapPanel.tests.js` groups 38–39 pin
-the split.
+download-for-offline / "Plan a trip", the **POIs list** (always — it is what the map is drawing),
+the **Stops list only when the mount carries a route** (§5.7), Details & Elevation. It gets no
+waypoint tools, no commit CTA, no drag handles, and it marks itself with an element (`· VIEW ONLY`),
+not a pseudo-element. `scripts/audit-map-overlay-ownership.mjs` and `MapPanel.tests.js` groups 38–39
+pin the split; 39b pins the sidebar.
 
 ---
 
@@ -177,6 +178,52 @@ a link out of the app. They now use the canonical host on a private instance
 Pinned by `panel-content.tests.js` (both panels), `mapLeaflet.tests.js` (the seam's behaviour:
 private instance, in-place place swap, teardown, fail-closed, the ACTIVE basemap layer, the canonical
 pin) and `js/components/map-leaflet/{preview,index}.tests.js`.
+
+### 5.7 A viewer's sidebar is folded — and it lists the places on the map
+
+A bare viewer (Favourites / Discovery "Open on map", the Active Trip Points handoff, a private preview
+drill-in) had **no sidebar at all** — the CSS hid it for every mode except the route preview — while
+its map drew the very places it then refused to enumerate. Reported as *"the map is showing in a
+column because to the right we should show the sidebar. can we make the sidebar collapsed but the
+user can also expand it? we should show the available POIs. if route is not loaded we do not show
+Stops"*.
+
+The rule now:
+
+- **Every viewer keeps the sidebar, folded.** `.mp-readonly-mode .mp-sidebar` is `display: flex` in
+  both variants; only the *starting* state differs by mode: a viewer opens on the 45px rail, an
+  editor opens with its column out, and a stored choice (either direction) wins over both
+  (`_syncSidebarCollapsedToMode` ← `td_map_sidebar_collapsed`, whose third "never chosen" answer is
+  what lets the mode pick the default). The grip is wired in the shared READ-surface block, above the
+  viewer return — below it, a viewer's rail opened folded with a **dead** grip and the lists were
+  unreachable.
+- **The POIs tab is filled in a viewer.** A read-only mount used to fill only the Stops list, so its
+  POIs badge and list sat empty. `_renderReadOnlyPois` lists what the mount IS: a route viewer's
+  **tagged places** (the `_isRoutingWaypoint` split the editor uses, so one route reads the same in
+  both modes), and every point of a **places viewer** (no route ⇒ nothing can be a stop). Rows are
+  the editor's read-only vocabulary — icon, name, type label, coordinates in the title — with no type
+  picker, no ✏️/🗑️ and no `role="button"`; the empty state uses `panel.map.noPoisViewerDesc` instead
+  of the editor's "tag a stop with the ⋮ menu" (a viewer has no ⋮ menu).
+- **The panel's other switches are live.** The `Map markers` switch and the hidden-markers explainer's "Show my places" button are rendered inside the POIs panel, so a viewer shows them too — and both were wired below the viewer return (dead controls), with the remembered OFF preference never applied, so a viewer drew the very markers the user had switched off. Both moved into the shared READ-surface block; the switch is a reading action (a map preference, not route content), so it is available in both modes, and the explainer's button rides it.
+- **No route ⇒ no Stops.** `showStopsTab` follows the one predicate that answers "does this mount
+  carry a route" (`_readOnlyHasRoute`: ≥2 routing waypoints, or supplied geometry). With the Stops tab
+  gone a lone POIs tab would be chrome that says nothing, so the strip is skipped entirely and the
+  POIs panel becomes a `role="region"`; `_activateSidebarTab` also falls back to POIs, so a remembered
+  `stops` tab can never hide both panels.
+
+This also fixed a **data** bug the tests uncovered: the read-only mount built its waypoint records by
+hand and dropped the POI identity (`pointType` / `customPointType` / the legacy `routing` flag), which
+the editable paths had already been fixed for (`_seedWaypoint`). A saved route containing a water
+cache or a camp marker therefore opened in a viewer with that place **promoted to a routing stop** —
+in the route line, in the Stops list, and with no POI badge. The viewer branch now seeds through the
+same helper (taking only the caller's `origin`/`dest` role verbatim).
+
+Pinned by `MapPanel.tests.js` 39b (folded default, the grip's expansion + persistence, a stored
+choice in both directions, no Stops tab/panel/count in a route-less viewer, the `role="region"`
+fallback, the POI rows and their read-only shape, the empty-state copy in both locales, the markers
+switch applying a remembered OFF and turning it back on from the sidebar, its explainer's button,
+and the route viewer's Stops-vs-POIs split) and by 3 + 30 (the CSS rule and the stored-collapse
+contract).
 
 ---
 
@@ -293,6 +340,7 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 | a detail place preview draws the canonical host, privately | `panel-content.tests.js` ("Favourites + Discovery detail map previews…"), `mapLeaflet.tests.js`, `js/components/map-leaflet/preview.tests.js` |
 | condensed card expands as a viewer | `MapPanel.tests.js` 38 |
 | a viewer reads and does not edit | `MapPanel.tests.js` 39 |
+| a viewer's sidebar is folded but expandable, lists its POIs, hides Stops with no route, and keeps its markers switch live | `MapPanel.tests.js` 3, 30, 39b |
 | a plain mount starts clean; a draft survives; a discard is not resurrected | `MapPanel.tests.js` 40 |
 | on-trail Map opens the trip's route read-only | `TripDialerWidget.tests.js` (k/k2/k3), `TripDialerFullWidget.tests.js` |
 | the designer/Briefing/AT preview draws a real route (and its geometry) | `TripRouteWidget.tests.js`, `TripRouteFullWidget.tests.js`, `TripMapPreviewCard.tests.js` |
