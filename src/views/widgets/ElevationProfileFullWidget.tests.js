@@ -99,20 +99,30 @@ function buildMockSlot() {
     },
     // Stub element factory: returns a node-like object that supports setBind's
     // writes (textContent + style.display) and chartEl.innerHTML injection.
+    // Memoised per selector: the panel writes into the chart node (innerHTML)
+    // and then reads other nodes back, so re-querying must return the SAME
+    // node — otherwise the injected SVG (stop marks, legend) is unobservable.
+    _nodes: {},
     querySelector(sel) {
       const m = sel && sel.match(/data-bind="([^"]+)"/);
       if (!m) return null;
-      // The chart stub also tracks innerHTML writes via slot.innerHTML splice
-      // so SVG content injected into the chart div flows back into slot._innerHTML.
-      const node = {
-        _bindKey: m[1],
-        textContent: '',
-        style: { display: '' },
-        _innerHTML: '',
-        set innerHTML(v) { node._innerHTML = String(v); },
-        get innerHTML() { return node._innerHTML; }
-      };
-      return node;
+      if (!slot._nodes[sel]) {
+        const node = {
+          _bindKey: m[1],
+          textContent: '',
+          style: { display: '' },
+          _innerHTML: '',
+          _attrs: {},
+          addEventListener() {},
+          setAttribute(k, v) { node._attrs[k] = String(v); },
+          getAttribute(k) { return node._attrs[k] || null; },
+          querySelector() { return null; },
+          set innerHTML(v) { node._innerHTML = String(v); },
+          get innerHTML() { return node._innerHTML; }
+        };
+        slot._nodes[sel] = node;
+      }
+      return slot._nodes[sel];
     },
     querySelectorAll() { return []; },
   };
@@ -231,6 +241,61 @@ async function runTests() {
       'the dark stroke halo is kept — the fill is ink, the stroke is contrast');
     t.assert(!/class="ep-spark-peak-label"[^>]*fill=/.test(mjsSrc),
       'the label carries no inline fill attribute (the class rule is the single owner)');
+  });
+
+  await tester.group('route stops are placed ON the profile (user request)', (t) => {
+    const stopsRoute = {
+      id: 'stops-route',
+      name: 'Stops Route',
+      distance: 4,
+      routeFeature: {
+        geometry: { coordinates: [
+          [-122.5, 47.6, 100],
+          [-122.5, 47.61, 250],
+          [-122.5, 47.62, 480],
+          [-122.5, 47.63, 200],
+          [-122.5, 47.64, 50]
+        ] },
+        properties: { way_points: [0, 2, 4] }
+      },
+      waypoints: [
+        { lat: 47.6, lon: -122.5, name: 'Trailhead' },
+        { lat: 47.62, lon: -122.5, name: 'Ridge camp' },
+        { lat: 47.64, lon: -122.5, name: 'Summit' }
+      ]
+    };
+    const sb = buildSandbox({ routes: [stopsRoute] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileFull(slot);
+    const chart = slot.querySelector('[data-bind="at-insp-elev-chart"]').innerHTML;
+    t.assert((chart.match(/class="ep-stop-mark"/g) || []).length === 3,
+      'the inspector chart marks every stop (got '
+      + ((chart.match(/class="ep-stop-mark"/g) || []).length) + ')');
+    t.assert((chart.match(/class="ep-stop-tick"/g) || []).length === 3
+      && (chart.match(/class="ep-stop-dot"/g) || []).length === 3,
+      'each mark drops a tick to the baseline and dots the curve');
+    t.assert(chart.indexOf('<ol class="ep-stop-list" aria-label="Stops">') !== -1
+      && chart.indexOf('>Ridge camp<') !== -1,
+      'and the legend under the chart names them');
+    t.assert(chart.indexOf('<title>3 · Summit · 4.0 km · 50 m</title>') !== -1,
+      'each mark names itself on hover, with its position + elevation');
+
+    // The widget CSS owns the marker/legend sizing on THIS surface.
+    t.assert(/\.at-insp-elev-chart \.ep-stop-item\{/.test(slot._innerHTML)
+      && /\.at-insp-elev-chart \.ep-stop-num\{/.test(slot._innerHTML),
+      'the inspector scopes the shared legend classes to its own chart');
+
+    // No located stops → no marks (never a guessed position).
+    const noStops = Object.assign({}, stopsRoute, { waypoints: [{ name: 'somewhere' }] });
+    const sb2 = buildSandbox({ routes: [noStops] });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountElevationProfileFull(slot2);
+    const chart2 = slot2.querySelector('[data-bind="at-insp-elev-chart"]').innerHTML;
+    t.assert(chart2.indexOf('class="ep-stop-mark"') === -1
+      && chart2.indexOf('class="ep-stop-list"') === -1,
+      'stops with no coordinates place nothing');
   });
 
   await tester.group('unmountElevationProfileFull clears the slot', (t) => {

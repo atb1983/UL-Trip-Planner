@@ -63,6 +63,17 @@
     + '.ep-scrub-stats .s-ico{opacity:0.7}'
     + '.ep-scrub-stats .ep-spike-warn{color:var(--warning,#f59e0b)}'
     + '.ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
+    // Stops ON the profile (user request: identify the stop at a point). The
+    // SVG carries only a tick + a dot; the names live in the legend below,
+    // because the chart stretches SVG text/circles (preserveAspectRatio none)
+    // and a 52px box cannot carry a name.
+    + '.ep-stop-tick{stroke:rgba(167,139,250,0.85);stroke-width:1;stroke-dasharray:2 2}'
+    + '.ep-stop-dot{fill:#a78bfa;stroke:#0f172a;stroke-width:1.2}'
+    + '.ep-stop-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 6px}'
+    + '.ep-stop-item{display:inline-flex;align-items:center;gap:4px;min-height:18px;padding:1px 7px 1px 4px;border:1px solid rgba(167,139,250,0.32);border-radius:999px;background:rgba(167,139,250,0.1);max-width:100%}'
+    + '.ep-stop-num{flex:0 0 auto;width:13px;height:13px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:8px;font-weight:900;color:#0b1220;background:#a78bfa}'
+    + '.ep-stop-name{font-size:9.5px;font-weight:750;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px}'
+    + '.ep-stop-meta{font-size:8.5px;font-weight:800;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.ep-empty{text-align:center;padding:6px 0 2px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
     // The fill is load-bearing: an SVG <text> with no fill inherits the SVG
@@ -260,8 +271,12 @@
     // PR-TF.1: when the route carries distance (km) we can derive per-
     // segment grades + remaining +m/−m for the interactive scrubber.
     var totalKm = (typeof route.distance === 'number' && route.distance > 0) ? route.distance : 0;
+    // The route's stops placed on the profile (shared rule — the same one the
+    // map uses to say where a stop sits on the line), so the chart can name
+    // which elevation point belongs to which stop.
+    var stops = _stopsForRoute(route, elevPts, totalKm);
     var chartHtml = hasChart
-      ? _buildScrubChart(elevPts, totalKm)
+      ? _buildScrubChart(elevPts, totalKm, stops, _uElev)
       : '<div class="ep-chart"><div class="ep-chart-fallback">No elevation data</div></div>';
 
     var bodyHtml = '<div class="ep-body">'
@@ -299,7 +314,7 @@
           // PR-TF.1: start the cursor at the live GPS position along the route.
           var cursorKm = _gpsCursorKm(route);
           slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubChart, elevPts, totalKm,
-            { initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0 });
+            { initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0, stops: stops });
         }
       } catch (_) { /* scrubber is progressive enhancement */ }
     }
@@ -308,15 +323,37 @@
   // PR-TF.1 — interactive chart markup. Delegates to the shared builder
   // (js/elevation-profile.mjs) so the dashboard + inspector widgets render
   // identical scrubber surfaces; attachScrubber wires pointer + keyboard.
-  function _buildScrubChart(pts, totalKm) {
+  /** The route's stops placed on the profile (js/elevation-profile.mjs). Empty
+   *  when the shared seam is unavailable or nothing can be placed honestly. */
+  function _stopsForRoute(route, pts, totalKm) {
+    if (typeof window === 'undefined' || !window.ElevationProfile
+        || typeof window.ElevationProfile.stopsAlongRoute !== 'function') return [];
+    try { return window.ElevationProfile.stopsAlongRoute(route, pts, totalKm) || []; }
+    catch (_) { return []; }
+  }
+
+  function _buildScrubChart(pts, totalKm, stops, fmtElev) {
     if (typeof window !== 'undefined' && window.ElevationProfile &&
         typeof window.ElevationProfile.buildScrubChart === 'function') {
       return window.ElevationProfile.buildScrubChart(pts, totalKm, {
         width: 300, height: 64,
+        stops: stops || [],
+        stopsLabel: _t('widget.elevation.stops', 'Stops'),
+        formatElev: fmtElev,
         fallback: function () { return _buildSparkline(pts, 300, 48); }
       });
     }
     return _buildSparkline(pts, 300, 48);
+  }
+
+  /** The app-wide resolver (window.globalT) for this widget's own copy. */
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key) || fallback;
+      }
+    } catch (_) { /* dict unavailable */ }
+    return fallback;
   }
 
   function unmountElevationProfileWidget(slotEl) {

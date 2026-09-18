@@ -211,6 +211,48 @@ be the **progress pointer**:
   pure-GPS progress unreliable; a manual check-in is the user's authority, and
   it doubles as the pace source the widgets already use.
 
+**S10b — Per-day departure plan (the timeline's "when should I leave, each
+day?").** The trip-level advice answers one question once: `recommendedDepart`
+= sunrise at the *start* place on the *start* date, plus a buffer (0 for
+high-effort activity, 15 min when that day is ≥ 28 °C, else 60), with camp =
+sunset and return = the last day's sunset. That is right for a day trip and
+wrong by day 3 of a 4-day trip: the sun times belong to the trailhead, the heat
+buffer to the trailhead's weather, and nothing knows the user is behind.
+
+`js/trip-day-plan.mjs` is the ONE per-day plan (pure: the caller injects the
+clock and the sun-times function; no DOM, no sun math of its own). It decides,
+per calendar day of the trip:
+
+- **Sunrise from the day's own START point, sunset from its own END point**
+  (`lat`/`lon` and `latEnd`/`lonEnd`) — the envelope's own day-slices
+  (`tdTripEnvelopeEtaDay` over `__tdTripEnvelope.entries`) supply both, so day 3
+  is advised for day 3's place. Sun times resolve through the canonical
+  place-aware seam (`SkyDataService.computeSunTimesForDate`), then
+  `TripTimeAdvisor.sunTimesFor`, then the designer's home-place date-only
+  helper — never a second solar implementation.
+- **The day's own stretch**: hours of work = that day's km ÷ the app's walking
+  base (`PaceEngine.DEFAULT_BASE_KPH`, or a real check-in pace when one exists).
+  A stretch that cannot fit in daylight starts EARLIER than sunrise (floor
+  04:00) and says so; a start that still cannot close the gap reports
+  `dayTooLong` instead of advising an impossible one.
+- **The day's own heat** (its high, not the start day's) sets the buffer; rain
+  and wind become advisory NOTES — a daily aggregate never moves the clock.
+- **`endKind`**: `camp` mid-trip, `return` on the last day (and on a quick
+  out-and-back or an overnight trip, per its shape).
+
+**Deployed ≠ departed.** `mission_deployed_at` marks the trip LIVE;
+`td_wp_checkins` marks real movement. While a live trip has not moved, the plan
+is a **comparison** rather than a forecast: it reports the plan's own start
+against the clock and where leaving NOW lands the day's end (after dark when it
+lands past sunset) — no silent re-pin of the recommendation to "now", and the
+depart row keeps that sentence even once the row itself re-pins to "Depart now"
+(`_futureEvents`), because "the ideal window has passed" is the wrong thing to
+tell someone standing at the trailhead.
+
+Surfaces: the Weather Timeline (mini + full) renders it per day; the day roster
+stamps each day's own start/camp/return and carries the plan object so a row can
+name the day it is talking about.
+
 **S11 — Horizon advances mid-trip.** A day that was "beyond forecast" at
 deploy time comes into range. **Rule:** re-fetch the newly-in-range days on the
 normal refresh cadence (or on check-in) and fill them in; the strip drops its

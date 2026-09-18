@@ -1,0 +1,22 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 6617ec7a..9da66fd0 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -71,6 +71,8 @@ Those `public/src/**` copies are not decoration: the shell's include emits `<scr
+ 
+ Never use a generated file to "quickly patch" behavior. After editing a source HTML/style/config file, run the narrowest sync/build (`npm run sync:styles`, `npm run build:plugins`, `npm run build:theme` where applicable), then `npm run build` to verify the generated artifact. Inspect `git status`/`git diff` afterward; keep only generated changes caused by your source edit; do not clean/revert unrelated work.
+ 
++**Staleness is a gate, and it is content-based.** `npm run check:public-freshness` (in `check:all`/`check:gates`) fails when a served copy no longer matches the sources it was built from: a mirror is compared byte for byte, and every artifact the build rewrites or composes (the 5 HTML bundles, the 3 fragments, `public/styles/theme.css`, the generated `Styles.html` / plugin catalogue, the classic `ApiKeyManager.js`) is compared against `scripts/public-freshness-manifest.json` — the record `npm run build` writes (see `postbuild`, `scripts/stamp-public-freshness.mjs`) holding each artifact's input list and content hashes. The pair inventory lives in `scripts/public-freshness-map.mjs`; when adding a source→served pair, add it there. It is deliberately not an mtime comparison: `git checkout` stamps every source after `public/`, so a timestamp rule would fail a repo nobody has edited, and it can never see a stale artifact committed with its source fix. Two consequences: never hand-edit `public/` (the gate reports the artifact itself as edited), and a rebuilt artifact without a re-stamp reports STALE until `npm run stamp:public-freshness` (or any `npm run build`) records it — run the build, not the clock. An **unbuilt checkout is not a failure**: `public/` is build output and is not tracked, so a fresh clone and any job that never builds have nothing served — the gate SKIPs there (`--json` reports `skipped: 'no-served-output'`) rather than reporting 400+ MISSING artifacts, and `--require-output` is the opposite contract for a pipeline that was supposed to have built first.
++
+ ### 1.3 Include-pipeline rules
+ 
+ Source HTML uses GAS-style build-time directives (`<?!= include('src/components/Example'); ?>`) — **not** a browser import. When editing included HTML/script blocks:
+@@ -250,7 +252,7 @@ node scripts/check-inline-scripts.mjs
+ 
+ **Feature:** `npm test`, `npm run lint`, `npm run audit:uikit`, `npm run audit:emoji-presentation`, `npm run audit:dashboard-ux`, `npm run audit:server-routes`.
+ 
+-**Source/build:** `npm run validate-config -- --validate-only`, `npm run check:mirror-pairs`, `npm run audit:parse5-fragile`, `npm run build` + `check:html-orphans`/`check:html-scripts`/`audit:parse5-fragile`/`audit:mirror-pairs`/`audit:gas-style`.
++**Source/build:** `npm run validate-config -- --validate-only`, `npm run check:mirror-pairs`, `npm run check:public-freshness`, `npm run audit:parse5-fragile`, `npm run build` + `check:html-orphans`/`check:html-scripts`/`audit:parse5-fragile`/`audit:mirror-pairs`/`audit:gas-style`.
+ 
+ **Broad:** `npm run check:all` (composite). A reporter that exits zero by design is not a blocking gate — record warnings separately.
+ 

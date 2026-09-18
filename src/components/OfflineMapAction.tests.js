@@ -127,7 +127,10 @@ function load(overrides) {
       clearRouteCache: () => Promise.resolve({ deleted: 0, total: 0 }),
     }, o.mapLeaflet || {});
   }
-  const sandbox = { window: win, console: console };
+  // Diagnostics go to console.warn (see the module's diag()). The suite owns
+  // the console: a group that asserts them passes its own capture, every other
+  // group stays quiet so the summary stays readable.
+  const sandbox = { window: win, console: o.console || SILENT_CONSOLE };
   vm.createContext(sandbox);
   vm.runInContext(MODULE_SRC, sandbox, { filename: 'OfflineMapAction.mjs' });
   const controller = sandbox.window.OfflineMapAction.create(Object.assign({
@@ -139,6 +142,9 @@ function load(overrides) {
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** Swallows the module's [offline-map] diagnostics (see load()). */
+const SILENT_CONSOLE = { log() {}, error() {}, warn() {} };
 
 // ─── Groups ─────────────────────────────────────────────────────────────────
 
@@ -342,6 +348,23 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     const allFailed = await run({ attempted: 3, cached: 0, total: 3, coverage: 0, verified: 0 }, 0, 3);
     t.assert(allFailed.toasts.some((x) => x.m === 'Could not cache the map — check your connection' && x.l === 'error'),
       'every tile failing reports the connection error');
+    // An area the shared tile cache already held: nothing to fetch, everything
+    // verified. This used to be reported as a FAILURE — so the control stayed on
+    // "↻ Retry" and never recorded the marker that flips it to Cached, for a
+    // route that was in fact fully available offline (user report).
+    const alreadyStored = await run(
+      { attempted: 0, skipped: 834, cached: 834, total: 834, coverage: 100, verified: 834, verifiedAll: true, capped: false },
+      0, 0);
+    t.assert(alreadyStored.toasts.some((x) => x.m === 'Map cached for offline use' && x.l === 'success'),
+      'a warm with nothing to fetch but a fully verified cache reports success');
+    t.assert(alreadyStored.button.getAttribute('data-cache-reason') === null,
+      '...and leaves no failure reason on the control');
+    // ...but a no-op warm with NOTHING stored is still the connection error: the
+    // relaxation is about stored tiles, not about calling any empty run a win.
+    const didNothing = await run(
+      { attempted: 0, skipped: 0, cached: 0, total: 834, coverage: 0, verified: 0, verifiedAll: false }, 0, 0);
+    t.assert(didNothing.toasts.some((x) => x.m === 'Could not cache the map — check your connection'),
+      'a warm that fetched nothing AND stored nothing still reports the connection error');
     const stalled = await run({ attempted: 4, cached: 0, total: 4, coverage: 0, verified: 0, verifiedAll: false }, 4, 0);
     t.assert(stalled.toasts.some((x) => x.m === 'The map could not be stored for offline use — try again'),
       'a warm that stored nothing reports the store failure (never "Cached")');
@@ -812,6 +835,88 @@ tester.group('create() — a missing button yields a safe no-op controller', (t)
     t.assert(await h.win.OfflineMapAction.hydrateBadges({ root: makeRoot([]) }) === 0,
       'no badges → 0');
     t.assert(await h.win.OfflineMapAction.hydrateBadges({}) === 0, 'no root → 0');
+  });
+
+  await tester.groupAsync('diagnostics — the flow says what it did (console.warn only)', async (t) => {
+    // Logger's info/debug levels are SUPPRESSED once window.__APP_MODE is
+    // 'production' (the build stamps it), and bare console.log/debug are banned
+    // by audit:console — so console.warn is the ONE channel these lines can use
+    // to reach the user. Pinned behaviourally because a silent offline-map
+    // action is exactly the failure mode they exist to expose.
+    const lines = [];
+    const capture = {
+      log() {}, error() {},
+      warn(...args) { lines.push(args.filter((a) => typeof a === 'string').join(' ')); },
+    };
+
+    const ok = load({
+      console: capture,
+      mapLeaflet: {
+        activeTileId: () => 'osm',
+        isRouteCached: () => Promise.resolve('cached'),
+        warmRouteTiles: (route, opts) => {
+          opts.onComplete(2, 0, { attempted: 2, cached: 2, total: 2, coverage: 100, verified: 2, verifiedAll: true });
+          return Promise.resolve({ attempted: 2, cached: 2, total: 2 });
+        },
+      },
+    });
+    ok.controller.download();
+    await tick();
+    t.assert(lines.some((l) => l.includes('[offline-map] download start')),
+      'a download names its start (target + tile window + estimate)');
+    t.assert(lines.some((l) => l.includes('warm result')),
+      'the warm reports the loaded/failed counts and the seam result object');
+    t.assert(lines.some((l) => l.includes('download verdict: OK')),
+      'a successful download states its verdict (coverage + verified count)');
+    t.assert(lines.some((l) => l.includes('[offline-map] settled')),
+      'the settle point logs once, so a hung action is distinguishable from a finished one');
+    t.assert(lines.every((l) => l.startsWith('[offline-map] ')),
+      'every diagnostic is tagged, so one filter finds the whole flow');
+    t.assert(!lines.some((l) => /\b(lat|lon|latitude|longitude)\b/i.test(l)) && !/40\.0/.test(lines.join(' ')),
+      'no line carries the target\u2019s coordinates (AGENTS §4.5)');
+
+    // A seam that throws / rejects / calls onError: the ONE failure path.
+    const boomLines = [];
+    const boom = load({
+      console: { log() {}, error() {}, warn(...a) { boomLines.push(a.filter((x) => typeof x === 'string').join(' ')); } },
+      mapLeaflet: { activeTileId: () => 'osm', isRouteCached: () => Promise.resolve('missing'),
+        warmRouteTiles: () => Promise.reject(new Error('boom')) },
+    });
+    boom.controller.download();
+    await tick();
+    await tick();
+    t.assert(boomLines.some((l) => l.includes('download failed hard')),
+      'a rejected warm reports the hard failure instead of failing silently');
+
+    // Delete is instrumented too (an offline action that "does nothing" is
+    // usually a delete that found nothing).
+    const delLines = [];
+    const del = load({
+      console: { log() {}, error() {}, warn(...a) { delLines.push(a.filter((x) => typeof x === 'string').join(' ')); } },
+      mapLeaflet: { activeTileId: () => 'osm', isRouteCached: () => Promise.resolve('cached'),
+        warmRouteTiles: () => Promise.resolve({}),
+        clearRouteCache: () => Promise.resolve({ deleted: 0, total: 12 }) },
+      opts: {}, window: { globalShowConfirmDialogV2: (o) => o.onConfirm() },
+    });
+    del.controller.refresh();
+    await tick();
+    del.controller.deleteCached();
+    await tick();
+    t.assert(delLines.some((l) => l.includes('delete start'))
+      && delLines.some((l) => l.includes('delete done')),
+      'a delete reports its start and its deleted/total result');
+
+    // The missing-seam line is once-per-controller: hosts re-render on every
+    // form edit, so a repeating line would drown the console.
+    const seamLines = [];
+    const noSeam = load({
+      console: { log() {}, error() {}, warn(...a) { seamLines.push(a.filter((x) => typeof x === 'string').join(' ')); } },
+      mapLeaflet: null,
+    });
+    noSeam.controller.refresh(); noSeam.controller.refresh(); noSeam.controller.refresh();
+    await tick();
+    t.assert(seamLines.filter((l) => l.includes('is missing')).length === 1,
+      'the missing-seam warning is emitted once, not once per render');
   });
 
   tester.report();

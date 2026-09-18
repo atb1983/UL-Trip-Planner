@@ -453,13 +453,30 @@ async function runTests() {
     'MapView hides the compass in condensed previews');
   t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .map-compass-rose') !== -1,
     'MapPanel hides the compass in condensed previews');
-  t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') !== -1,
-    'MapView hides action controls in read-only previews');
-  t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') !== -1,
-    'MapPanel hides action controls in read-only previews');
+  t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
+    && mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+    && mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
+    'MapView keeps the locate tool in read-only previews and hides reset + measure');
+  t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
+    && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+    && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
+    'MapPanel keeps the locate tool in read-only previews and hides reset + measure');
+  // A viewer map may show the user where THEY are — that is the one map action
+  // that reveals nothing about the route and edits nothing — so 📍 locate-me
+  // stays while 🧭 reset view and 📏 measure (both editing tools) go. The three
+  // are told apart by ROLE classes, never by title/aria-label text, which the
+  // i18n pass can move.
+  t.assert(mapViewCss.indexOf('map-action-btn map-action-locate') !== -1
+    && mapViewCss.indexOf('map-action-btn map-action-reset') !== -1
+    && mapViewCss.indexOf('map-action-btn map-action-measure') !== -1,
+    'the shared map tags locate / reset / measure with role classes');
+  t.assert(mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-action-reset') !== -1
+    && mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-action-measure') !== -1
+    && mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .map-actions-ctrl') === -1,
+    'an expanded preview keeps locate and hides reset + measure too');
   // The read-only full map keeps the navigation kit: zoom +/−, the scale
-  // rule, and the north compass stay visible — only editing chrome is
-  // suppressed (map-actions-ctrl locate/fit/measure/reset + context menu).
+  // rule, and the north compass stay visible — only the editing tools
+  // (reset/measure) and the context menu are suppressed.
   t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1
     && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1,
     'read-only full map keeps zoom in/out controls (no zoom hiding rule)');
@@ -950,15 +967,46 @@ async function runTests() {
   // the Saved Routes badge check (which reads mapCacheTileId) agrees instead of
   // checking the 'osm' default and reporting a non-OSM download missing. Only
   // a download that REALLY stored tiles records it.
+  // …and it records that hint on the route THIS mount is attached to, which in
+  // a read-only viewer is the route it merely DISPLAYS (`_attachedRouteId` =
+  // edit target || `_viewerRouteId`). Recording it for the edit target alone
+  // left a viewer-warmed area unrecorded: Saved Routes and the trip designer
+  // would then measure a window nobody had warmed, and the route read as not
+  // downloaded on the surface the user had just downloaded it from.
   t.assert(/function _persistMapCacheHint\(usedOpts\)/.test(dlSrc)
-    && /updateRouteCacheInfo\(_editRouteId/.test(dlSrc)
+    && /var id = _attachedRouteId\(\);/.test(dlSrc)
+    && /SRP\.updateRouteCacheInfo\(id, \{/.test(dlSrc)
+    && /function _attachedRouteId\(\) \{[\s\S]{0,160}_editRouteId \|\| _viewerRouteId/.test(dlSrc)
     && /outcome\.kind === 'download' && outcome\.ok\) _persistMapCacheHint\(outcome\.opts\);/.test(dlSrc)
     // The window recorded is the one the warm USED (tileId/zoomMin/zoomMax off
     // the settled outcome), not the panel's live guesses: replaying a different
     // window is how "downloaded" and "missing" disagreed before.
     && /tileId: o\.tileId \|\| _panelState\.activeTileId \|\| 'osm'/.test(dlSrc)
     && /zoomMin: o\.minZoom != null \? o\.minZoom : 12/.test(dlSrc),
-    'F10: a SUCCESSFUL map download persists the tile hint it ACTUALLY warmed with');
+    'F10: a SUCCESSFUL map download persists the tile hint it ACTUALLY warmed with, for the route it belongs to');
+  // The window half of the same contract: what the panel WARMS must be what the
+  // other surfaces MEASURE. Saved Routes detects coverage with the record's
+  // persisted zooms (its own `optsFor`), so the panel reads them too instead of
+  // its old fixed 12–16 — otherwise a download here and a badge check there
+  // assess different tile sets, which is the "cached here, missing there"
+  // report. With no record (a fresh draw, a places viewer) the default stands.
+  t.assert(/function _cacheWindowFor\(rec\)/.test(dlSrc)
+    && /minZoom: \(rec && rec\.mapCacheZoomMin\) \|\| 12/.test(dlSrc)
+    && /maxZoom: \(rec && rec\.mapCacheZoomMax\) \|\| 16/.test(dlSrc)
+    && /minZoom: \(target && target\.minZoom != null\) \? target\.minZoom : 12/.test(dlSrc)
+    && /maxZoom: \(target && target\.maxZoom != null\) \? target\.maxZoom : 16/.test(dlSrc),
+    'the panel warms the window the route is MEASURED in (the persisted zooms), not a private default');
+  t.assert(/function _cacheRouteRecord\(\)/.test(dlSrc)
+    && /_routeRecordById\(_attachedRouteId\(\)\)/.test(dlSrc)
+    && (dlSrc.match(/function _routeRecordById\(id\)/g) || []).length === 1
+    && (dlSrc.match(/_routeRecordById\(/g) || []).length === 3,
+    'ONE saved-route lookup serves both the edit target and the viewer\u2019s route');
+  // The item is a ROUTE action, so it is offered wherever a route is shown —
+  // unlike Import / GPS trail, which are editing surfaces and stay withheld.
+  t.assert(!/_readOnlyMode \? '' : '[^']*data-action="download-map"/.test(dlSrc)
+    && /data-action="import-route"/.test(dlSrc)
+    && /isDevUser && !_readOnlyMode/.test(dlSrc),
+    'the viewer keeps Download map while the editing entries stay withheld');
   // F5: never fabricate per-waypoint elevation from the route summary — the
   // ramp was overwritten real profiles and fed the exports invented data.
   t.assert(!/wps\[w\.\]?\.elev = w \* stepElev/.test(dlSrc)
@@ -2042,21 +2090,43 @@ async function runTests() {
   // The strip's SURFACE is blue (user request: "#mp-details-body too dark").
   // The body paints nothing of its own, so what the user sees behind it is the
   // .mp-details rule — that is where the tint has to live, and it must stay
-  // blue-dominant rather than drifting back to near-black.
+  // blue-dominant rather than drifting back to near-black. The declaration is
+  // multi-value (an accent gradient over --glass-strong), so the tint is read
+  // from the whole `background:` declaration, never from one rgba on one line.
+  const bgDeclaration = (css, ruleRe) => {
+    const rule = (css.match(ruleRe) || [''])[0];
+    const decl = /background:\s*([^;]+);/.exec(rule);
+    return decl ? decl[1] : '';
+  };
+  const hasBlueLeadingFill = (decl) => {
+    const re = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/g;
+    let m;
+    while ((m = re.exec(decl))) {
+      if (Number(m[3]) > Number(m[1]) && Number(m[3]) > Number(m[2])) return true;
+    }
+    return false;
+  };
   const detailsBase = (elevCssSrc.match(/(?:^|\n)\.mp-details \{[^}]*\}/) || [''])[0];
-  const detailsBaseBg = /background: rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(detailsBase);
-  t.assert(!!detailsBaseBg
-    && Number(detailsBaseBg[3]) > Number(detailsBaseBg[1])
-    && Number(detailsBaseBg[3]) > Number(detailsBaseBg[2]),
+  t.assert(hasBlueLeadingFill(bgDeclaration(elevCssSrc, /(?:^|\n)\.mp-details \{[^}]*\}/)),
     'the Details strip rides a BLUE surface (blue channel leads), not near-black',
-    detailsBaseBg ? detailsBaseBg[0] : detailsBase);
+    bgDeclaration(elevCssSrc, /(?:^|\n)\.mp-details \{[^}]*\}/));
   t.assert(!/rgba\(9,\s*10,\s*15/.test(detailsBase),
     'the retired near-black strip background is gone', detailsBase);
-  const detailsHover = (elevCssSrc.match(/(?:^|\n)\.mp-details:hover \{([^}]*)\}/) || ['', ''])[1];
-  const hoverBg = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(detailsHover || '');
-  t.assert(!!hoverBg && Number(hoverBg[3]) > Number(hoverBg[1]),
+  t.assert(hasBlueLeadingFill(bgDeclaration(elevCssSrc, /(?:^|\n)\.mp-details:hover \{[^}]*\}/)),
     '...and its hover keeps the same tint (a darker hover would undo it on the pointer)',
-    String(hoverBg && hoverBg[0]));
+    bgDeclaration(elevCssSrc, /(?:^|\n)\.mp-details:hover \{[^}]*\}/));
+  // The disclosure BAR's REST fill is the app's glass token, never a solid
+  // accent plate (user report: "the bg blue doesn't match the app"): across the
+  // product the accent is the INTERACTION colour — it tints a control on hover /
+  // active — so a rest-state rgba(6,182,212) fill made this the one solid cyan
+  // surface in the app. The accent must arrive on hover, as the rail grip's pair.
+  const headerDecl = bgDeclaration(elevCssSrc, /(?:^|\n)\.mp-details-header \{[^}]*\}/);
+  t.assert(/var\(--glass/.test(headerDecl) && !/rgba\(6,\s*182,\s*212/.test(headerDecl),
+    'the Details bar REST fill is the app glass token, not a solid accent plate', headerDecl);
+  const headerHoverRule = (elevCssSrc.match(/(?:^|\n)\.mp-details-header:hover \{[^}]*\}/) || [''])[0];
+  t.assert(/background:\s*rgba\(6,\s*182,\s*212,\s*0\.10\)/.test(headerHoverRule)
+    && /border-color:\s*rgba\(6,\s*182,\s*212,\s*0\.35\)/.test(headerHoverRule),
+    '...and the rail grip accent pair (fill + border) arrives on hover', headerHoverRule);
   // The body itself must stay a pure layout box: a background here would sit on
   // top of the tinted surface and could re-darken exactly what was fixed.
   const detailsBodyRule = (elevCssSrc.match(/(?:^|\n)\.mp-details-body \{([^}]*)\}/) || ['', ''])[1];
@@ -2521,10 +2591,16 @@ async function runTests() {
   t.assert(/icon: '📏'/.test(rdSrc) && /icon: '⏱️'/.test(rdSrc) && /icon: '⛰️'/.test(rdSrc)
     && /class="mp-stat-ico" aria-hidden="true">' \+ cell\.icon/.test(rdSrc),
     'the route stats expose the SavedRoutes-style 📏 / ⏱️ / ⛰️ icons (one icon table, shared)');
+  // The lookup itself is shared now (`_routeRecordById`, called with the edit
+  // target by `_savedRouteRecord` and with the attached route by the offline-map
+  // flow) — the contract is the same: the id is matched as a string against the
+  // shared store, never against a second copy of the list.
   t.assert(/function _savedRouteStats\(\)/.test(mpBootSrc)
     && /window\.SavedRoutesPanel\.getRoutes/.test(mpBootSrc)
-    && /String\(_editRouteId\)/.test(mpBootSrc),
-    '_savedRouteStats looks the edited route up in the shared store (by id)');
+    && /function _routeRecordById\(id\)/.test(mpBootSrc)
+    && /String\(routes\[r\]\.id\) === String\(id\)/.test(mpBootSrc)
+    && /return _routeRecordById\(_editRouteId\);/.test(mpBootSrc),
+    '_savedRouteStats looks the edited route up in the shared store (by string id)');
   t.assert(/var savedStats = _savedRouteStats\(\);\s*if \(savedStats\)/.test(mpBootSrc),
     '_updateStats prefers the saved route\'s real stats before the estimate');
   t.assert(/_paintStatsRow\(\{\s*km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum\s*\}\);/.test(mpBootSrc),
@@ -3332,6 +3408,9 @@ async function runTests() {
         getBoundingClientRect: function () { return { top: 700, right: 300, bottom: 726, left: 274, width: 26, height: 26 }; },
         addEventListener: function (t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
         removeEventListener: function () {},
+        // Real elements always have blur(), and the search box clears + blurs
+        // the field after a hit (a stub without it makes that path throw).
+        blur: function () { el._focused = false; },
         fire: function (t, ev) {
           var l = listeners[t] || [];
           // `this` is the element, exactly as the DOM invokes a listener — the
@@ -5979,7 +6058,7 @@ async function runTests() {
   // pinning are behaviour that a re-render would break — the flip must not
   // rebuild the map — and the storage contract, including what a malformed or
   // foreign stored value does (it must NOT hide the sidebar's contents).
-  function makeSidebarWindow(storedValues, mountProps) {
+  function makeSidebarWindow(storedValues, mountProps, mapExtras) {
     var storage = { values: storedValues || {}, sets: [] };
     var mapCalls = [];
     var instance = {
@@ -6001,11 +6080,13 @@ async function runTests() {
         },
         set: function (k, v) { storage.sets.push([k, v]); storage.values[k] = v; },
       },
-      mapLeaflet: {
+      // `mapExtras` adds the map members a particular scenario needs (e.g.
+      // `tileOptions()` for the basemap picker) without a second fixture.
+      mapLeaflet: Object.assign({
         mapInstance: instance,
         readHomeLocation: function () { return { lat: 40, lon: -3, name: 'Home' }; },
         mapPreviewHtml: function () { return ''; },
-      },
+      }, mapExtras || {}),
     });
     var slot = createTabSlotEl();
     // The second argument lets a caller mount something other than the editor
@@ -6542,7 +6623,7 @@ async function runTests() {
   t.assert(exportHandler.indexOf('buildRouteSheet') === -1 && exportHandler.indexOf('toFixed') === -1,
     '...and formats nothing itself (no second definition of the document)');
   var exportWiringIdx = mpBootSrc.indexOf("exportDetailsBtn.addEventListener('click'");
-  var viewerReturnIdx = mpBootSrc.indexOf('// Simple viewer mounts deliberately expose no search');
+  var viewerReturnIdx = mpBootSrc.indexOf('// Simple viewer mounts deliberately expose no');
   t.assert(exportWiringIdx !== -1 && viewerReturnIdx !== -1 && exportWiringIdx < viewerReturnIdx,
     'the CTA is wired with the page navigation, before the viewer return (so viewers can export)');
   t.assert(/\.mp-route-page-foot \{[\s\S]{0,420}?display: flex; flex-direction: column; gap: 8px;/.test(stopCss),
@@ -7217,7 +7298,7 @@ async function runTests() {
   // modes: that is what makes them live in a viewer while keeping one code
   // path (an editor-only second call is exactly the drift this guards).
   var readBlock = mpSrc.indexOf('// ── The READ surface — wired for BOTH modes');
-  var viewerReturn = mpSrc.indexOf('// Simple viewer mounts deliberately expose no search');
+  var viewerReturn = mpSrc.indexOf('// Simple viewer mounts deliberately expose no');
   t.assert(readBlock !== -1 && viewerReturn > readBlock,
     'the shared READ-surface wiring sits BEFORE the read-only early return');
   var readShared = mpSrc.slice(readBlock, viewerReturn);
@@ -7409,6 +7490,93 @@ async function runTests() {
       && i18nDict.slice(dictEsSplit).indexOf("'" + key + "'") !== -1,
       key + ' has BOTH an English and a Spanish value');
   });
+
+  // ── 39c. View-only has TWO scenarios ───────────────────────────────
+  // User request: "Mapview - view only has 2 sub modes or scenarios. scenario 1)
+  // mapview, view only with loaded route — we show it as it is now. scenario 2)
+  // no route loaded, just the mapview — the activity pill should be hidden, and
+  // export or download, and the map options should be hidden too; the search
+  // should work."
+  //
+  // The split is the SAME predicate the Stops tab reads (_readOnlyHasRoute), so
+  // "this viewer holds a route" means one thing in the toolbar and in the
+  // sidebar: a route viewer gets the route's reading chrome (activity label +
+  // ⋮ menu), a bare viewer gets neither, and the basemap picker stays in both
+  // because it is a MAP option. The search box was wired BELOW the viewer
+  // return, so the box every viewer can see accepted typing and then did
+  // nothing — it is now wired with the other reading actions.
+  console.log('\n39c. View-only: a route viewer describes a route; a bare viewer does not');
+  var BARE_TILES = [
+    { id: 'osm', label: 'Street', icon: '\uD83C\uDF0D', name: 'OpenStreetMap' },
+    { id: 'topo', label: 'Topo', icon: '\u26F0\uFE0F', name: 'OpenTopoMap (Hiking)' }
+  ];
+  var bareFx = makeSidebarWindow({}, { readOnly: true, name: 'Saved Place', waypoints: VIEWER_PLACES },
+    { tileOptions: function () { return BARE_TILES.slice(); } });
+  var bareHtml = String(bareFx.slot.innerHTML);
+  t.assert(bareHtml.indexOf('id="mp-activity-pill"') === -1
+    && bareHtml.indexOf('mp-activity-wrap') === -1,
+    'a viewer with no route renders NO activity label (there is no route to be FOR)');
+  t.assert(bareHtml.indexOf('id="mp-more-wrap"') === -1
+    && bareHtml.indexOf('id="mp-more-popover"') === -1,
+    '...and no ⋮ menu — every item in it is a route action');
+  t.assert(bareHtml.indexOf('data-action="export-route"') === -1
+    && bareHtml.indexOf('data-action="download-map"') === -1
+    && bareHtml.indexOf('data-action="plan-trip"') === -1,
+    '...so Export, Download map and Plan a trip are not offered (nothing to export)');
+  t.assert(bareHtml.indexOf('id="mp-tile-pill"') !== -1
+    && bareHtml.indexOf('id="mp-tile-popover"') !== -1,
+    '...while the basemap picker STAYS (a map option, true of any map)');
+  t.assert(bareHtml.indexOf('id="mp-search"') !== -1
+    && bareHtml.indexOf('id="mp-search-go"') !== -1,
+    '...and the sidebar search renders');
+
+  // The search WORKS — in both viewer scenarios. Coordinates take the fast path
+  // (no network), so the map instance is the whole observable.
+  var bareFlies = [];
+  bareFx.win.mapLeaflet.mapInstance.flyTo = function (ll, z) { bareFlies.push([ll[0], ll[1], z]); };
+  var bareSearch = bareFx.slot._els['#mp-search'];
+  bareSearch.value = '40.4168, -3.7038';
+  bareSearch.fire('keydown', { key: 'Enter' });
+  t.equal(bareFlies.length, 1, 'Enter in a bare viewer\u2019s search box flies the map to the place');
+  t.equal(bareFlies[0][2], 13, '...at the lookup zoom');
+  bareSearch.value = '40.42, -3.70';
+  bareFx.slot._els['#mp-search-go'].fire('click');
+  t.equal(bareFlies.length, 2, '...and GO runs the SAME lookup (two gestures, one path)');
+  t.equal(bareSearch.value, '', '...clearing the field after a hit');
+  t.equal(bareSearch._focused, false, '...and giving the keyboard back to the map');
+
+  // Scenario 1 is unchanged — and its search box is live too (one rule for the
+  // box, not one per scenario).
+  t.assert(routeViewerHtml.indexOf('id="mp-activity-pill"') !== -1
+    && routeViewerHtml.indexOf('mp-pill--static') !== -1
+    && routeViewerHtml.indexOf('id="mp-more-wrap"') !== -1,
+    'a ROUTE viewer still shows the activity label and the ⋮ menu (scenario 1 unchanged)');
+  var routeFlies = [];
+  routeViewerFx.win.mapLeaflet.mapInstance.flyTo = function (ll, z) { routeFlies.push([ll[0], ll[1], z]); };
+  var routeSearch = routeViewerFx.slot._els['#mp-search'];
+  routeSearch.value = '40.4168, -3.7038';
+  routeSearch.fire('keydown', { key: 'Enter' });
+  t.equal(routeFlies.length, 1, 'the same box is live in a route viewer (one search rule for both)');
+
+  // A viewer LOOKS a place up; it does not adopt it. `_geocodedName` is the
+  // panel's own place (it seeds the header's "Home base" line and the route
+  // default title), so a lookup must not write it in a viewer — both the
+  // coordinate fast path and the Nominatim path are guarded.
+  t.assert(/var _readOnlyLookup = _readOnlyMode;/.test(mpBootSrc)
+    && /if \(!_readOnlyLookup\) _geocodedName = cName;/.test(mpBootSrc)
+    && /if \(!_readOnlyLookup\) _geocodedName = name;/.test(mpBootSrc)
+    && (mpBootSrc.match(/if \(!_readOnlyLookup\) _setHeaderSub\(/g) || []).length === 2,
+    'a viewer\u2019s lookup never adopts the result as the panel\u2019s place (both branches)');
+  // Source contracts for the two structural rules a mount cannot show: the
+  // predicate, and the ORDER the search must be wired in.
+  t.assert(/var viewerNoRoute = _readOnlyMode && !hasReadOnlyRoute;/.test(mpBootSrc),
+    'ONE predicate answers "is this a viewer with nothing but a map" (toolbar + tabs read it)');
+  var searchWiring = mpBootSrc.indexOf('_wireSearch(slotEl);');
+  t.assert(searchWiring !== -1 && searchWiring < viewerReturn,
+    'the search box is wired in the shared READ block, above the viewer return');
+  t.assert(/function _wireSearch\(slotEl\)/.test(mpBootSrc)
+    && (mpBootSrc.match(/_wireSearch\(slotEl\);/g) || []).length === 1,
+    '...once, so both modes share one search path');
 
   // ── 40. A plain mount starts CLEAN ─────────────────────────────────
   // The working route is MODULE state that deliberately outlives the panel

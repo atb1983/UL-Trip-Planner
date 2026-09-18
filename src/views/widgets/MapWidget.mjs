@@ -66,12 +66,21 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     + '.dash-map-set-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.widget-mini-preview .dash-map-preview{display:none}'
     + '[data-widget-state="mini"] .dash-map-preview{display:none!important}'
-    + '.dash-map-mini{display:flex;align-items:center;gap:10px;padding:6px 2px 4px}'
+    // The mini row is a COMPACT one-liner: the collapsed card is a fixed 84px
+    // box (padding 14/12 + overflow:hidden, see Styles.html), so header + row
+    // must fit ~58px of content. Measured with the previous 38px icon + 12px of
+    // row padding the icon bottom landed 1px inside the clip edge — any font
+    // metric difference on a real machine cut it off (user report: "the
+    // location icon appears cut off"). The chip is 28px (smaller than the two
+    // text lines it sits beside, so the TEXT drives the row height) and the row
+    // padding is 2px/0 → ~12px of slack above the clip edge.
+    + '.dash-map-mini{display:flex;align-items:center;gap:8px;padding:2px 2px 0 4px}'
     // Collapsed (mini) state — the global [data-widget-state=mini] rule
     // overrides padding to `8px 0 4px` (0 horizontal), so the mini row's
-    // text touched the card edge. Restore a right gutter and keep the icon
-    // vertically centred in the row (user request: icon offset + padding).
-    + '.widget[data-widget-state="mini"] .dash-map-mini{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:6px 2px 6px 6px}'
+    // text touched the card edge. Restore a right gutter, keep the chip
+    // vertically centred, and cap the row so it can never push the card's
+    // content past the fixed height.
+    + '.widget[data-widget-state="mini"] .dash-map-mini{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:2px 2px 0 4px;min-height:0}'
     + '.widget[data-widget-state="mini"] .dash-map-mini-ico{align-self:center;flex-shrink:0}'
     // User request: the populated map widget is tappable to open the
     // set-home panel — surface the affordance (pointer + gentle hover
@@ -79,10 +88,10 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     + '.dashboard-map-widget.dash-map-widget--clickable{cursor:pointer}'
     + '.dashboard-map-widget.dash-map-widget--clickable:hover .dash-map-preview{border-color:rgba(6,182,212,0.35);box-shadow:0 8px 28px rgba(6,182,212,0.22),inset 0 0 0 1px rgba(6,182,212,0.3)}'
     + '.dashboard-map-widget.dash-map-widget--clickable:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}'
-    + '.dash-map-mini-ico{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;box-shadow:0 4px 14px rgba(6,182,212,0.12)}'
+    + '.dash-map-mini-ico{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.3);display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;flex-shrink:0;box-shadow:0 4px 14px rgba(6,182,212,0.12)}'
     + '.dash-map-mini-body{flex:1;min-width:0}'
-    + '.dash-map-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.dash-map-mini-coords{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;letter-spacing:0.2px;margin-top:1px}'
+    + '.dash-map-mini-name{font-family:Sora,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.dash-map-mini-coords{font-size:8.5px;color:var(--text-secondary,#94a3b8);font-weight:700;letter-spacing:0.2px;margin-top:1px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     // Live GPS indicator — shown when the active-trip card tracks the
     // device's real-time position (navigator.geolocation.watchPosition).
     + '.dash-map-live{position:absolute;top:8px;right:8px;z-index:10;display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:12px;background:rgba(6,182,212,0.92);backdrop-filter:blur(4px);font-size:9px;font-weight:800;color:#f0feff;letter-spacing:0.4px;text-transform:uppercase;box-shadow:0 2px 8px rgba(0,0,0,0.3);pointer-events:none}'

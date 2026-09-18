@@ -1,0 +1,33 @@
+diff --git a/package.json b/package.json
+index fa57d9dd..182ae5eb 100644
+--- a/package.json
++++ b/package.json
+@@ -16,6 +16,8 @@
+     "check:html-scripts": "node scripts/check-inline-scripts.mjs",
+     "check:html-orphans": "node scripts/audit-html-orphans.mjs",
+     "check:mirror-pairs": "node scripts/check-mirror-pairs.mjs",
++    "check:public-freshness": "node scripts/check-public-freshness.mjs",
++    "stamp:public-freshness": "node scripts/stamp-public-freshness.mjs",
+     "check:index-shell-graph": "node scripts/check-index-shell-graph.mjs --baseline scripts/index-shell-graph-baseline.json",
+     "audit:parse5-fragile": "node scripts/check-parse5-fragile.mjs",
+     "audit:html-orphans": "node scripts/audit-html-orphans.mjs",
+@@ -48,8 +50,8 @@
+     "audit:mockup-parity:all": "node scripts/audit-mockup-parity.mjs --mockup dashboard --check-structural && node scripts/audit-mockup-parity.mjs --mockup active-trip --check-structural",
+     "audit:mockup-parity:css": "node scripts/audit-mockup-parity.mjs",
+     "audit:mockup-parity:fav": "node scripts/audit-mockup-parity.mjs --mockup dashboard --scope fav-",
+-    "check:all": "npm run audit:backup-artifacts && npm run audit:legacy-manifest && npm run audit:widget-plugins && npm run audit:console && npm run audit:secrets && npm run audit:static-surface && npm run audit:gas-style && npm run audit:roadmap-status && npm run check:index-shell-graph && npm run lint && npm run validate-config -- --validate-only && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs && npm run audit:localstorage-namespace && npm run audit:map-entrypoint && npm run audit:map-overlay-ownership && npm run audit:hidden-display && npm run audit:emoji-presentation && npm run audit:dashboard-ux && npm run audit:uikit && npm run audit:mockup-parity && npm run audit:window-namespace && npm run audit:test-coverage && node scripts/audit-server-routes.tests.js && node src/views/Landing.ux.tests.js && node src/auth/Login.ux.tests.js && npm run check:rotate",
+-    "check:gates": "npm run audit:dependencies && npm run audit:secrets && npm run audit:backup-artifacts && npm run audit:legacy-manifest && npm run audit:widget-plugins && npm run audit:console && npm run audit:static-surface && npm run audit:gas-style && npm run audit:roadmap-status && npm run audit:window-namespace:gate && npm run audit:window-namespace:gate-repo && npm run lint && npm run validate-config -- --validate-only && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs && npm run check:index-shell-graph && npm run audit:map-entrypoint && npm run audit:map-overlay-ownership && npm run audit:hidden-display",
++    "check:all": "npm run audit:backup-artifacts && npm run audit:legacy-manifest && npm run audit:widget-plugins && npm run audit:console && npm run audit:secrets && npm run audit:static-surface && npm run audit:gas-style && npm run audit:roadmap-status && npm run check:index-shell-graph && npm run lint && npm run validate-config -- --validate-only && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs && npm run check:public-freshness && npm run audit:localstorage-namespace && npm run audit:map-entrypoint && npm run audit:map-overlay-ownership && npm run audit:hidden-display && npm run audit:emoji-presentation && npm run audit:dashboard-ux && npm run audit:uikit && npm run audit:mockup-parity && npm run audit:window-namespace && npm run audit:test-coverage && node scripts/audit-server-routes.tests.js && node src/views/Landing.ux.tests.js && node src/auth/Login.ux.tests.js && npm run check:rotate",
++    "check:gates": "npm run audit:dependencies && npm run audit:secrets && npm run audit:backup-artifacts && npm run audit:legacy-manifest && npm run audit:widget-plugins && npm run audit:console && npm run audit:static-surface && npm run audit:gas-style && npm run audit:roadmap-status && npm run audit:window-namespace:gate && npm run audit:window-namespace:gate-repo && npm run lint && npm run validate-config -- --validate-only && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs && npm run check:public-freshness && npm run check:index-shell-graph && npm run audit:map-entrypoint && npm run audit:map-overlay-ownership && npm run audit:hidden-display",
+     "check:install-precommit": "bash scripts/install-precommit.sh",
+     "check:rotate": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
+     "rotate:dry-run": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
+@@ -64,7 +66,7 @@
+     "assets:all": "npm run assets:generate && npm run assets:update-sources && npm run assets:copy",
+     "gen:version": "node scripts/gen-version.mjs",
+     "prebuild": "npm run gen:version && npm run build:theme && npm run build:plugins && npm run assets:all",
+-    "postbuild": "npm run assets:update-static",
++    "postbuild": "npm run assets:update-static && npm run stamp:public-freshness",
+     "sync:esm": "node scripts/sync-esm-mirrors.mjs",
+     "validate-config": "node scripts/validate-config.mjs",
+     "prebuild:legacy": "npm run sync:esm && npm run validate-config && npm run build:plugins",

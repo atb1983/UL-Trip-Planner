@@ -453,6 +453,12 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   };
 };;
 
+/* Day NAME for a date-bearing label (recommended start / return pills). It
+ * NAMES the day — '' for today (a bare clock time is unambiguous), "tomorrow"
+ * for the next day, otherwise the short calendar date ("Sep 19") — and never
+ * a COUNTDOWN: "in 2 days 15:38" read as a duration rather than as the day the
+ * return belongs to, while a multi-day trip's recommendation is exactly that
+ * day (user request: "recommended return tomorrow at 15:38"). */
 globalThis.tdEnvRelativeDayLabel = function tdEnvRelativeDayLabel(iso) {
   if (!iso) return '';
   var d = new Date(iso);
@@ -463,7 +469,6 @@ globalThis.tdEnvRelativeDayLabel = function tdEnvRelativeDayLabel(iso) {
   var diff = Math.round((day.getTime() - today.getTime()) / 86400000);
   if (diff <= 0) return '';
   if (diff === 1) return tdI18nText('designer.env.day.tomorrow', 'tomorrow');
-  if (diff === 2) return tdI18nText('designer.env.day.inDays', 'in 2 days').replace('{n}', '2');
   var locale = (typeof window !== 'undefined' && window.__tripDesignerLocale === 'es') ? 'es-ES' : 'en-US';
   try {
     return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });

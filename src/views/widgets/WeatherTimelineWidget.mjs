@@ -26,6 +26,11 @@
 
 'use strict';
 
+// The per-day departure plan (pure: sun times are injected, no DOM). The
+// timeline is where a trip's DAYS live, so it is where the per-day advice is
+// rendered — see _wtDayPlan for what is (and is not) fed into it yet.
+import { buildDayPlan } from '/js/trip-day-plan.mjs';
+
 var WT_CSS = ''
   + '.weather-timeline-widget{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);}'
   // ── Mini body: sparkline stage + stat row ──────────────────────────
@@ -421,12 +426,20 @@ function _futureEvents(d) {
     var e = b.events[i];
     if (_timeToMin(e.time) < nowMin) {
       if (e.pin === 'depart') {
+        // A LIVE trip that has not moved keeps its OWN sentence: the row still
+        // re-pins to the current clock (a recommendation must never sit in the
+        // past), but "the ideal window has passed" would be wrong for a user
+        // who is standing at the trailhead — their window is the one they
+        // chose, and what matters is where leaving NOW ends the day (see
+        // _wtNotLeftText).
         out.push({
           time: _nowHHMM(),
           ico: e.ico,
           title: _t('weatherTimeline.departNow', 'Depart now'),
-          sub: _t('weatherTimeline.departNowSub', 'Start as soon as you are ready — the ideal window has passed.'),
-          pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val
+          sub: e.startedLate ? e.sub
+            : _t('weatherTimeline.departNowSub', 'Start as soon as you are ready — the ideal window has passed.'),
+          pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val,
+          startedLate: !!e.startedLate
         });
       }
       continue;
@@ -577,7 +590,17 @@ function buildEvents(d) {
     ev.push({ time: d.coldest.time, ico: '🥶', title: 'Coldest dip', sub: 'Freezing low near dawn — layer up before moving.', val: d.coldest.temp, cls: 'temp-cold', dot: 'cold', warn: freezeWarn, sev: freezeSev, cap: freezeWarn ? 'Freeze' : 'Low' });
     ev.push({ time: d.dawn, ico: '🌅', title: 'Dawn / sunrise', sub: 'First light. Trek window opens from here.', val: '', cls: 'empty', dot: 'cyan' });
   }
-  ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.', pill: 'start', dot: 'depart', pin: 'depart' });
+  // The day's own advice rides the depart row (see _wtPlanNoteText): a hot day,
+  // a stretch longer than daylight, "3 km behind the plan" — the sentence the
+  // user needs on the morning they are reading it. A LIVE trip that has not
+  // moved gets its own sentence instead of a generic note: it compares the
+  // start the user chose against the clock (see _wtNotLeftText).
+  var planNote = _wtPlanNoteText(d.planNotes);
+  var notLeftNote = _wtNotLeftText(d.plan);
+  var departSub = isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.';
+  if (planNote) departSub = planNote;
+  if (notLeftNote) departSub = notLeftNote;
+  ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: departSub, pill: 'start', dot: 'depart', pin: 'depart', startedLate: !!(d.plan && d.plan.notLeftYet) });
   if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
   if (showRainPeak) ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: rainWarn ? 'Peak precipitation hour — seek shelter if exposed.' : 'Wettest hour of the day — otherwise mostly dry.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
   if (!isQuick) {
@@ -589,6 +612,13 @@ function buildEvents(d) {
   if (isQuick) {
     ev.push({ time: d.returnTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark — no camping.', pill: 'return', dot: 'return', pin: 'return' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — you are already back.', val: '', cls: 'empty', dot: 'cyan' });
+  } else if (d.planEndKind === 'return') {
+    // The last day of a multi-day trip ends at the TRAILHEAD, not at a camp:
+    // the per-day plan says so (endKind 'return') and the row must say so too,
+    // or the final day advised "settle before nightfall" for a day that ends
+    // in the car park.
+    ev.push({ time: d.returnTime || d.campTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark.', pill: 'return', dot: 'return', pin: 'return' });
+    ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be back before full dark.', val: '', cls: 'empty', dot: 'cyan' });
   } else {
     ev.push({ time: d.campTime, ico: '⛺', title: 'Recommended camp', sub: 'Target camp time — settle before nightfall.', pill: 'camp', dot: 'camp', pin: 'camp' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be in camp before full dark.', val: '', cls: 'empty', dot: 'cyan' });
@@ -848,6 +878,226 @@ function _wtRecommendedTimes(draft) {
   return out;
 }
 
+/**
+ * The PER-DAY departure plan for the trip's calendar days, or null when the
+ * seam cannot answer (partial boot).
+ *
+ * `_wtRecommendedTimes` answers the trip-level question ONCE — and the day
+ * roster stamped that single answer on day 1 while every later day fell back to
+ * a generic 06:00/18:00, so a 4-day trip advised the trailhead's clock on day 4.
+ * This builds the real thing from `js/trip-day-plan.mjs`: each day gets its own
+ * DATE (sunrise moves daily) and its own HEAT (the buffer is per-day), with the
+ * place-aware sun times coming from the ONE calculator (`TripTimeAdvisor.
+ * sunTimesFor`) — which itself is realm-safe and falls back to a sane latitude
+ * when a day carries no point.
+ *
+ * The per-day POINT and STRETCH come from the trip envelope's own samples
+ * (`window.__tdTripEnvelope.entries` → `_wtDayRouteSlices`), which already
+ * spread the trip's duration evenly across the route distance — so day 2 is
+ * advised for day 2's place with day 2's km, using the SAME split the designer
+ * uses, not a second one invented here.
+ *
+ * The deployed-but-not-departed case is fed too: `mission_deployed_at` is the
+ * app's "trip started" marker and a check-in is its "actually moving" marker,
+ * so the seam can tell the three states apart instead of re-pinning every day
+ * to the current clock.
+ */
+function _wtEnvelopeEntries() {
+  try {
+    var env = (typeof window !== 'undefined') ? window.__tdTripEnvelope : null;
+    return (env && Array.isArray(env.entries) && env.entries.length) ? env.entries : null;
+  } catch (_) { return null; }
+}
+
+/**
+ * Per-day route slices from the trip envelope's samples: where the day starts,
+ * where it ends (the camp) and how far it is. Returns null when the envelope
+ * has not run (no route, offline, partial boot) — the caller then keeps the
+ * trip base, exactly as before.
+ */
+function _wtDayRouteSlices() {
+  var entries = _wtEnvelopeEntries();
+  if (!entries) return null;
+  var byDay = {};
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i] || {};
+    var day = Number(e.dayIndex);
+    var lat = Number(e.lat), lon = Number(e.lon);
+    if (!isFinite(day) || day < 0 || !isFinite(lat) || !isFinite(lon)) continue;
+    day = Math.round(day);
+    var km = Number(e.distKm);
+    (byDay[day] || (byDay[day] = [])).push({ km: isFinite(km) ? km : null, lat: lat, lon: lon });
+  }
+  var out = {};
+  var any = false;
+  for (var key in byDay) {
+    if (!byDay.hasOwnProperty(key)) continue;
+    var pts = byDay[key];
+    var lo = null, hi = null, loPt = null, hiPt = null;
+    for (var j = 0; j < pts.length; j++) {
+      if (pts[j].km == null) continue;
+      if (lo == null || pts[j].km < lo) { lo = pts[j].km; loPt = pts[j]; }
+      if (hi == null || pts[j].km > hi) { hi = pts[j].km; hiPt = pts[j]; }
+    }
+    var startPt = loPt || pts[0];
+    var endPt = hiPt || pts[pts.length - 1];
+    out[key] = {
+      lat: startPt.lat, lon: startPt.lon,
+      latEnd: endPt.lat, lonEnd: endPt.lon,
+      km: (lo != null && hi != null) ? Math.round((hi - lo) * 10) / 10 : null
+    };
+    any = true;
+  }
+  return any ? out : null;
+}
+
+/** The trip's deployment marker (`mission_deployed_at`, number or ISO string)
+ *  as ms, or null. Read the same way every other surface reads it. */
+function _wtDeployedAt() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.mission_deployed_at || window.localStorage.getItem('mission_deployed_at');
+    if (!raw) return null;
+    var t = new Date(isNaN(Number(raw)) ? raw : Number(raw)).getTime();
+    return isFinite(t) ? t : null;
+  } catch (_) { return null; }
+}
+
+/** Has anyone actually moved? A check-in is the app's movement marker. */
+function _wtHasCheckins() {
+  try {
+    var C = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!C || typeof C.loadCheckins !== 'function' || !window.localStorage) return false;
+    return C.loadCheckins(window.localStorage, null).length > 0;
+  } catch (_) { return false; }
+}
+
+function _wtDayPlan(opts) {
+  opts = opts || {};
+  if (typeof buildDayPlan !== 'function') return null;   // seam not loaded
+  var draft = opts.draft || {};
+  // Sun times for a POINT and a DATE, resolved in the order the rest of the
+  // widget resolves them: the canonical place-aware seam first
+  // (SkyDataService.computeSunTimesForDate — the same one the designer's
+  // Environment card and the Skyline widget call, and the only one present in
+  // a dashboard-only boot), then the advisor directly, then the designer's
+  // home-place date-only helper. No path here does sun math of its own.
+  var sunTimesFor = null;
+  try {
+    var S = (typeof window !== 'undefined') ? window.SkyDataService : null;
+    if (S && typeof S.computeSunTimesForDate === 'function') {
+      sunTimesFor = function (lat, lon, date) { return S.computeSunTimesForDate(lat, date, lon); };
+    }
+    var A = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+    if (!sunTimesFor && A && typeof A.sunTimesFor === 'function') sunTimesFor = A.sunTimesFor;
+    var D = (typeof window !== 'undefined') ? window.tdComputeSunTimes : null;
+    if (!sunTimesFor && typeof D === 'function') {
+      sunTimesFor = function (lat, lon, date) { return D(date); };
+    }
+  } catch (_) { sunTimesFor = null; }
+  var start = opts.start || null;
+  var baseLat = Number(draft.originLat != null ? draft.originLat
+    : (draft.originObj && draft.originObj.lat));
+  var baseLon = Number(draft.originLon != null ? draft.originLon
+    : (draft.originObj && draft.originObj.lon));
+  if (!isFinite(baseLat)) baseLat = null;
+  if (!isFinite(baseLon)) baseLon = null;
+  var count = Math.max(1, Math.round(opts.dayCount || 1));
+  var slices = _wtDayRouteSlices();
+  // The day's hours of work need a pace; the app's own walking base is the
+  // canon (PaceEngine.DEFAULT_BASE_KPH), never a locally invented speed.
+  var paceKmh = null;
+  try {
+    var PE = (typeof window !== 'undefined') ? window.PaceEngine : null;
+    if (PE && typeof PE.DEFAULT_BASE_KPH === 'number' && PE.DEFAULT_BASE_KPH > 0) {
+      paceKmh = PE.DEFAULT_BASE_KPH;
+    }
+  } catch (_) { paceKmh = null; }
+  var days = [];
+  for (var i = 0; i < count; i++) {
+    var date = start
+      ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+      : null;
+    var high = (typeof opts.highFor === 'function') ? opts.highFor(i) : null;
+    var slice = slices ? slices[i] : null;
+    days.push({
+      index: i,
+      date: date,
+      lat: slice ? slice.lat : baseLat,
+      lon: slice ? slice.lon : baseLon,
+      latEnd: slice ? slice.latEnd : null,
+      lonEnd: slice ? slice.lonEnd : null,
+      km: slice ? slice.km : null,
+      paceKmh: slice && slice.km != null ? paceKmh : null,
+      high: (typeof high === 'number' && isFinite(high)) ? high : null
+    });
+  }
+  try {
+    return buildDayPlan({
+      startDate: start,
+      durationDays: count,
+      activity: draft.activity,
+      intensity: draft.intensity,
+      quickTrip: !!opts.isQuick,
+      overnight: !!opts.overnight,
+      base: { lat: baseLat, lon: baseLon },
+      sunTimesFor: sunTimesFor,
+      now: Date.now(),
+      startedAt: _wtDeployedAt(),
+      moving: _wtHasCheckins(),
+      days: days
+    });
+  } catch (_) { return null; }
+}
+
+/** The one note a day's depart row carries (the plan's notes are ordered by
+ *  importance: daylight first, then weather, then progress). Resolved through
+ *  the app dictionary with `{v}` substitution, so EN + ES both read right.
+ *  Returns '' when there is nothing worth saying. */
+function _wtPlanNoteText(notes) {
+  if (!notes || !notes.length) return '';
+  var note = notes[0];
+  var copy = {
+    dayTooLong: ['weatherTimeline.planNote.dayTooLong', 'Day is {v} min longer than daylight — split it or plan a night out.'],
+    headlamp: ['weatherTimeline.planNote.headlamp', 'Long day: {v} min more than daylight — start before sunrise with a headlamp.'],
+    heatExtreme: ['weatherTimeline.planNote.heatExtreme', 'Heatwave ({v}°C) — be off the exposed ground by midday.'],
+    heat: ['weatherTimeline.planNote.heat', 'Hot day ({v}°C) — start early and plan shade breaks.'],
+    rain: ['weatherTimeline.planNote.rain', 'Rain likely ({v}%) — waterproofs on from the start.'],
+    wind: ['weatherTimeline.planNote.wind', 'Strong gusts ({v} km/h) — clear the ridges early.'],
+    behind: ['weatherTimeline.planNote.behind', '{v} km behind the plan — the day gets longer.'],
+    weatherUnknown: ['weatherTimeline.planNote.weatherUnknown', 'Weather beyond the forecast horizon.'],
+  }[note.code];
+  if (!copy) return '';
+  var text = _t(copy[0], copy[1]);
+  if (note.value != null) text = String(text).replace('{v}', String(note.value));
+  return String(text).replace(/\{v\}/g, '').trim();
+}
+
+/**
+ * The DEPLOYED-BUT-NOT-DEPARTED sentence (user request): "we show when the user
+ * has started the trip but it doesn't mean that the user has left yet". The
+ * trip is live and nothing has moved, so the honest line names the start the
+ * user chose, the clock, and where leaving NOW lands the day's end — after dark
+ * when it lands past sunset. Returns '' for every other state, so a moving trip
+ * (or one that never started) keeps the plain advice.
+ */
+function _wtNotLeftText(plan) {
+  if (!plan || !plan.notLeftYet || !plan.nowIso) return '';
+  var late = (typeof plan.lateMin === 'number' && plan.lateMin > 0) ? plan.lateMin : 0;
+  var vars = {
+    planned: plan.plannedStartIso || plan.startIso || '',
+    now: plan.nowIso,
+    end: plan.projectedEndIso || '',
+    late: late
+  };
+  if (late > 0) {
+    return _wtI18n('weatherTimeline.planNote.notLeftLate',
+      'Trip started, not on the trail yet — the plan’s start is {planned} and it is {now}. Leaving now ends the day at {end}, {late} min after sunset.', vars);
+  }
+  return _wtI18n('weatherTimeline.planNote.notLeft',
+    'Trip started, not on the trail yet — the plan’s start is {planned} and it is {now}. Leaving now still ends the day at {end}, in daylight.', vars);
+}
+
 /** Is this draft an OVERNIGHT plan?
  *
  * An overnight plan keeps a FRACTIONAL durationDays — the distance from its
@@ -926,6 +1176,15 @@ function _resolveMultiDayData(props) {
   if (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0) {
     tripDayCount = Math.max(1, Math.ceil(draft.durationDays));
   }
+  // Per-day advice (see _wtDayPlan). A quick out-and-back keeps the window the
+  // user picked (that IS the trip), so the plan is skipped for those.
+  var dayPlan = isQuick ? null : _wtDayPlan({
+    draft: draft,
+    start: tripStart,
+    dayCount: tripDayCount,
+    isQuick: isQuick,
+    overnight: _wtIsOvernightPlan(draft)
+  });
 
   var wData = null;
   try {
@@ -1110,14 +1369,24 @@ function _resolveMultiDayData(props) {
         // let a cycled placeholder keep a stale day number.
         label = String(label).replace(/^Day\s*\d+/i, 'Day ' + (i + 1));
       }
+      // The per-day plan wins for day 2+ on any real trip (each day's own
+      // date); the trip-level recommendation stays the fallback so a partial
+      // boot — or a day with no date — renders the placeholder window exactly
+      // as before. Only an engine that actually RESOLVED may override the
+      // placeholder times.
+      var pe = dayPlan && dayPlan.days[i];
+      var recDep = (i === 0 && rec && rec.resolved && rec.departTime) ? rec.departTime : null;
+      var recCamp = (i === 0 && rec && rec.resolved && rec.campTime) ? rec.campTime : null;
       out[i + 1] = {
         date: label,
         dawn: src.dawn, dusk: src.dusk,
-        // Only an engine that actually RESOLVED may override the placeholder
-        // window; the unresolved defaults (06:00/18:00) must never rewrite
-        // the demo day's own times.
-        departTime: (i === 0 && rec && rec.resolved && rec.departTime) ? rec.departTime : src.departTime,
-        campTime: (i === 0 && rec && rec.resolved && rec.campTime) ? rec.campTime : src.campTime,
+        departTime: (pe && pe.startIso) ? pe.startIso : (recDep || src.departTime),
+        campTime: (pe && pe.endKind === 'camp') ? pe.endIso : (pe ? null : (recCamp || src.campTime)),
+        returnTime: (pe && pe.endKind === 'return') ? pe.endIso : null,
+        planEndKind: pe ? pe.endKind : null,
+        planNotes: pe ? pe.notes : null,
+        planState: pe ? pe.state : null,
+        plan: pe || null,
         coldest: src.coldest,
         hottest: src.hottest,
         hours: src.hours
@@ -1282,13 +1551,24 @@ function _resolveMultiDayData(props) {
       var _dayDate = tripStart
         ? new Date(tripStart.getFullYear(), tripStart.getMonth(), tripStart.getDate() + dIdx)
         : null;
+      var peReal = dayPlan && dayPlan.days[dayNum - 1];
       result[dayNum] = {
         date: _dayDate
           ? 'Day ' + dayNum + ' · ' + _wtWeekdayShort(_dayDate) + ', ' + _wtDayMonth(_dayDate)
           : 'Day ' + dayNum + ' · ' + (d.weekday || 'Day ' + dayNum) + (d.dateLabel ? ', ' + d.dateLabel : ''),
         dawn: '05:42', dusk: '20:09',
-        departTime: (dayNum === 1 && wtRec && wtRec.departTime) ? wtRec.departTime : '06:00',
-        campTime: (dayNum === 1 && wtRec && wtRec.campTime) ? wtRec.campTime : '18:00',
+        // Per-day advice: this day's own sun times + this day's own heat. Day 1
+        // keeps the trip-level recommendation as its fallback, later days the
+        // 06:00/18:00 placeholder (now only a true fallback).
+        departTime: (peReal && peReal.startIso) ? peReal.startIso
+          : ((dayNum === 1 && wtRec && wtRec.departTime) ? wtRec.departTime : '06:00'),
+        campTime: (peReal && peReal.endKind === 'camp') ? peReal.endIso
+          : (peReal ? null : ((dayNum === 1 && wtRec && wtRec.campTime) ? wtRec.campTime : '18:00')),
+        returnTime: (peReal && peReal.endKind === 'return') ? peReal.endIso : null,
+        planEndKind: peReal ? peReal.endKind : null,
+        planNotes: peReal ? peReal.notes : null,
+        planState: peReal ? peReal.state : null,
+        plan: peReal || null,
         coldest: { temp: (minT !== Infinity && minT > 0 ? '+' : '') + (minT !== Infinity ? minT : '--') + '°C', time: minTime || '05:00', label: 'Dawn' },
         hottest: { temp: (maxT !== -Infinity && maxT > 0 ? '+' : '') + (maxT !== -Infinity ? maxT : '--') + '°C', time: maxTime || '14:00', label: 'Peak' },
         hours: hours
@@ -1617,7 +1897,11 @@ function _renderMiniNextRows(events, offset, dayLabel) {
     // when the event is a hazard, else the event's own dot color) so the
     // mini mirrors the full timeline's visual language (user request).
     var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.outsideTrip ? 'warn' : (e.sev === 'red' ? 'warn-red' : 'warn')) : (e.dot || 'cyan'));
-    rows += '<div class="' + cls + '" role="listitem">'
+    // The mini row shows the headline only, so a LIVE trip that has not moved
+    // carries its full sentence (the plan's start, the clock, where leaving NOW
+    // lands) as the row's tooltip rather than losing it to the compact card.
+    rows += '<div class="' + cls + '" role="listitem"'
+      + (e.startedLate ? ' title="' + _esc(e.sub) + '"' : '') + '>'
       + (lbl ? '<span class="mn-next-day">' + _esc(lbl) + '</span>' : '')
       + '<span class="mn-next-time">' + _esc(e.time) + '</span>'
       + '<span class="wtf-ev-dot-rail"><span class="' + dotCls + '"></span></span>'

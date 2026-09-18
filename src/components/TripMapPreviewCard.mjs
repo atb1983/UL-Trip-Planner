@@ -236,31 +236,16 @@
    * units — the shape survives, the DOM attribute does not grow a megabyte.
    * Leaflet gets every point (a vector polyline handles it).
    */
+  // Geometry first, stops second. The rule itself lives in the shared
+  // RouteUiHelpers.routeLinePoints now (the Trip Route card and the full panel
+  // resolve the same question there); this wrapper keeps the card's own call
+  // sites and its local fallback for a boot that has not published the bridge.
   function routeLinePoints(route, pts, maxPoints) {
-    var line = null;
-    var coords = route && route.routeFeature && route.routeFeature.geometry
-      && route.routeFeature.geometry.coordinates;
-    if (!Array.isArray(coords) && route && route.feature && route.feature.geometry) {
-      coords = route.feature.geometry.coordinates;
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    if (RU && typeof RU.routeLinePoints === 'function') {
+      try { return RU.routeLinePoints(route, pts, maxPoints); } catch (_) { /* fall through */ }
     }
-    if (Array.isArray(coords) && coords.length >= 2) {
-      line = [];
-      for (var i = 0; i < coords.length; i++) {
-        var c = coords[i];
-        if (!Array.isArray(c) || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
-        if (!isFinite(c[0]) || !isFinite(c[1])) continue;
-        line.push({ lat: c[1], lon: c[0] });
-      }
-      if (line.length < 2) line = null;
-    }
-    if (!line) return Array.isArray(pts) ? pts : [];
-    var cap = (typeof maxPoints === 'number' && maxPoints > 1) ? maxPoints : 0;
-    if (!cap || line.length <= cap) return line;
-    var thinned = [];
-    for (var k = 0; k < cap; k++) {
-      thinned.push(line[Math.round((k * (line.length - 1)) / (cap - 1))]);
-    }
-    return thinned;
+    return Array.isArray(pts) ? pts : [];
   }
 
   // The card's real-map host markup — the CANONICAL preview host with a

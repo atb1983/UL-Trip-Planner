@@ -63,7 +63,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeSteps, routeStepDistanceLabel, routeStepsHtml };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -847,6 +847,84 @@ async function runTests() {
     t.assert(typeof loadHelpers().win.RouteUiHelpers.routeDurationDisplay === 'function'
       && typeof loadHelpers().win.RouteUiHelpers.estimateRouteDurationSec === 'function',
       'both duration helpers ride the window bridge');
+  });
+
+  // ── The route LINE and the step list: one owner for both ────────────────
+  // Three surfaces used to resolve "the route's line" privately (the
+  // trip-designer card, the Trip Route card and the Trip Route full panel) and
+  // two rendered the step list privately. The full panel kept drawing the stop
+  // hops while a calculated route existed (user report), which is exactly what
+  // the shared rule prevents.
+  await tester.group('route line + step list — geometry first, one renderer', (t) => {
+    const { exports: h } = loadHelpers();
+    const geo = [[-3.10, 40.10], [-3.55, 40.45], [-3.40, 40.60], [-3.30, 40.30]];
+    const stops = [{ lat: 40.10, lon: -3.10 }, { lat: 40.30, lon: -3.30 }];
+    const routed = {
+      routeFeature: {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: geo },
+        properties: { segments: [
+          { steps: [{ instruction: 'Head <b>north</b>', distance: 640 }] },
+          { steps: [{ instruction: 'Arrive', distance: 2500 }] }
+        ] }
+      },
+      waypoints: stops
+    };
+
+    // Geometry wins over the stop chain, in GeoJSON order.
+    const line = h.routeLinePoints(routed, stops);
+    t.assert(line.length === geo.length && line[1].lat === geo[1][1] && line[1].lon === geo[1][0],
+      'geometry resolves in [lon,lat] → { lat, lon } order, every vertex intact');
+    t.assert(h.routeLineLatLngs(routed, [[0, 0]])[1][0] === geo[1][1],
+      'the Leaflet pair form flips the same way');
+    t.assert(h.routeLinePoints({ waypoints: stops }, stops) === stops,
+      'with no geometry the stop chain is the fallback (a manual trip keeps its hops)');
+
+    // Thinning keeps both ends and never invents a shape.
+    const thinned = h.routeLinePoints(routed, stops, 3);
+    t.assert(thinned.length === 3 && thinned[0].lat === line[0].lat
+      && thinned[2].lat === line[line.length - 1].lat,
+      'the cap thins the line evenly and keeps its first/last point');
+
+    // A malformed geometry is skipped, not fabricated.
+    const broken = { routeFeature: { geometry: { coordinates: [['x', 'y'], [1], null, [-3.2, 40.2], [-3.3, 40.3]] } } };
+    t.assert(h.routeLinePoints(broken, stops).length === 2,
+      'non-numeric coordinates are dropped (never a fabricated vertex)');
+    t.assert(h.routeLinePoints({ routeFeature: { geometry: { coordinates: [[0, 0]] } } }, stops) === stops,
+      'a single-point geometry is not a line, so the fallback stands');
+    t.assert(h.routeLineLatLngs(null, [[1, 2]]).length === 1
+      && h.routeLinePoints(null, null).length === 0,
+      'a missing route never throws');
+
+    // Steps: flattened across segments, in travel order.
+    t.assert(h.routeSteps(routed).length === 2
+      && h.routeSteps(routed)[0].instruction === 'Head <b>north</b>',
+      'steps flatten across segments in order');
+    t.assert(h.routeSteps({}).length === 0 && h.routeSteps(null).length === 0,
+      'a route with no calculated steps reports none');
+    t.assert(h.routeStepDistanceLabel(640) === '640 m' && h.routeStepDistanceLabel(1250) === '1.3 km',
+      'step distances use the shared m/km unit rule');
+
+    // The renderer: semantic <ol>, escaped instructions, caller-owned classes.
+    const html = h.routeStepsHtml(routed, { prefix: 'x-step' });
+    t.assert(/^<ol class="x-step-list">/.test(html) && (html.match(/class="x-step-row"/g) || []).length === 2,
+      'the list is a semantic <ol> of rows under the caller\u2019s class prefix');
+    t.assert(html.indexOf('Head north') !== -1 && html.indexOf('<b>') === -1,
+      'a provider\u2019s markup is stripped and the text escaped at one boundary');
+    t.assert(/class="x-step-dist">640 m</.test(html) && /class="x-step-dist">2.5 km</.test(html),
+      'each row carries its own distance');
+    t.assert(h.routeStepsHtml({ waypoints: stops }) === '',
+      'no steps ⇒ an empty string, so a caller never inserts an empty list');
+    t.assert(h.routeStepsHtml({ routeFeature: { properties: { segments: [{ steps: [{}] }] } } })
+      .indexOf('Continue') !== -1,
+      'a step with no instruction falls back to the shared Continue copy');
+
+    // Bridge exposure (the classic consumers — the two route widgets and the
+    // Saved Routes panel — all read these off window.RouteUiHelpers).
+    const b = loadHelpers().win.RouteUiHelpers;
+    t.assert(typeof b.routeLinePoints === 'function' && typeof b.routeLineLatLngs === 'function'
+      && typeof b.routeSteps === 'function' && typeof b.routeStepsHtml === 'function',
+      'the line + step seams ride the window bridge');
   });
 
   await tester.group('file parses cleanly', (t) => {

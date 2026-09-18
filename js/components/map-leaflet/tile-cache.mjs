@@ -24,6 +24,31 @@ import { mapSurface, provide } from './surface.mjs';
    (see surface.mjs for the missing-surface + non-clobber rules). */
 const surface = mapSurface();
 
+// ─── Diagnostics ───────────────────────────────────────────────────────────
+// Offline-map failures are otherwise INVISIBLE in the shipped app: Logger's
+// info/debug levels are suppressed once window.__APP_MODE is 'production'
+// (resolveLevel() → 'warn' — the build stamps that flag), and bare
+// console.log/debug are banned by audit:console. console.warn is the
+// sanctioned channel that still reaches the user's console, so every line
+// below is ONE warn tagged [tile-cache], emitted on a phase change only —
+// never once per tile. No line carries the user's coordinates: a warm reports
+// counts and states, and only a FAILING tile names its (public CDN) URL.
+function _diag(msg) {
+  try { console.warn('[tile-cache] ' + msg); } catch (_) { /* console is best-effort */ }
+}
+
+// A URL this seam is about to fetch must be a web URL. A `file:///` (or any
+// other non-http[s]) entry is exactly the "Content at http://… may not load or
+// link to file:///" security error, and it is reported WITH the value that
+// caused it instead of failing tile by tile with no clue where from.
+function _firstNonWebUrl(urls) {
+  if (!urls) return null;
+  for (var i = 0; i < urls.length; i++) {
+    if (!/^https?:\/\//i.test(String(urls[i]))) return urls[i];
+  }
+  return null;
+}
+
 // ─── Public API ───────────────────────────────────────────────────────
 // ═══ Offline tile warming & coverage (offline-map proposal) ══════════
 // Pure, unit-testable helpers: bbox → tile URL expansion (with {s}
@@ -384,13 +409,21 @@ export function warmTilesForBbox(bbox, opts) {
     onComplete(0, 0, rNc);
     return rNc;
   }
-  if (!canStoreTiles(cacheName)) return Promise.resolve(noStore());
+  if (!canStoreTiles(cacheName)) {
+    _diag('warm aborted — Cache Storage is not usable here (cache "' + cacheName + '")');
+    return Promise.resolve(noStore());
+  }
   return caches.open(cacheName).then(function (cache) {
     return new Promise(function (resolve, reject) {
       var loaded = 0, failedC = 0, idx = 0, active = 0;
       var settled = false;
       var skipped = 0;
       var covRef = null;
+      // How many tile failures the diagnostics below have already named (see
+      // noteFail): declared here so the watchdog's finalize() can report the
+      // remainder it did not print.
+      var _failShown = 0;
+      var _failMax = 5;
       var watchdog = setTimeout(function () {
         // Diagnostic for the tail stall: name how far the warm got so the
         // console shows why it bailed instead of silently flipping to
@@ -407,13 +440,32 @@ export function warmTilesForBbox(bbox, opts) {
         if (settled) return;
         settled = true;
         if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+        _diag('warm done ' + JSON.stringify(result)
+          + (failedC > _failShown ? ' (' + (failedC - _failShown) + ' further tile failures not shown)' : ''));
         onComplete(loaded, failedC, result);
         resolve(result);
+      }
+      // Why a tile did not land, for the first few offenders: a 404/HTML answer
+      // from the tile host (rate limiting), a refused cache.put and a dead
+      // socket all used to be an indistinguishable silent `false`.
+      function noteFail(url, why) {
+        _failShown++;
+        if (_failShown > _failMax) return;
+        _diag('tile failed (' + _failShown + '/' + _failMax + ' shown): ' + why + ' — ' + url);
       }
       checkCacheCoverage(bbox, opts).then(function (cov) {
         covRef = cov;
         var queue = (cov.missingUrls || []).slice(0, maxTiles);
         skipped = cov.total - queue.length;
+        _diag('coverage read ' + JSON.stringify({ state: cov.state, cached: cov.cached,
+          missing: (cov.missingUrls || []).length, total: cov.total, cacheUnavailable: !!cov.cacheUnavailable }));
+        var nonWeb = _firstNonWebUrl(cov.missingUrls);
+        if (nonWeb) {
+          _diag('NON-WEB TILE URL — this is the "may not load or link to file:///" cause: ' + nonWeb);
+        }
+        _diag('warm queue ' + JSON.stringify({ queued: queue.length, alreadyCached: cov.cached,
+          skipped: skipped, capped: (cov.missingUrls || []).length > maxTiles, maxTiles: maxTiles,
+          tileId: opts.tileId || activeTileId(), swControlled: swControlled }));
         function finishTile(ok) {
           if (ok) loaded++; else failedC++;
           active--;
@@ -437,17 +489,32 @@ export function warmTilesForBbox(bbox, opts) {
             // strict-origin-when-cross-origin policy sends for the interactive
             // map's own tiles.
             pending = fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'origin' });
-          } catch (_) { return Promise.resolve(false); }
+          } catch (e) {
+            noteFail(url, 'fetch threw ' + ((e && e.message) || e));
+            return Promise.resolve(false);
+          }
           return Promise.resolve(pending).then(function (res) {
             var type = (res && res.headers && typeof res.headers.get === 'function')
               ? res.headers.get('content-type') : null;
-            if (!res || !res.ok || !isImageTile(type)) return false;
+            if (!res || !res.ok || !isImageTile(type)) {
+              noteFail(url, 'not an image (status ' + (res && res.status) + ', content-type ' + type + ')');
+              return false;
+            }
             return Promise.resolve(res.arrayBuffer()).then(function (buf) {
               return cacheRef.put(url, new Response(buf, {
                 status: 200, headers: { 'Content-Type': type }
-              })).then(function () { return true; }, function () { return false; });
-            }, function () { return false; });
-          }, function () { return false; });
+              })).then(function () { return true; }, function (e) {
+                noteFail(url, 'cache.put refused ' + ((e && e.message) || e));
+                return false;
+              });
+            }, function (e) {
+              noteFail(url, 'tile body unreadable ' + ((e && e.message) || e));
+              return false;
+            });
+          }, function (e) {
+            noteFail(url, 'fetch failed ' + ((e && e.message) || e));
+            return false;
+          });
         }
         // One tile per call so `done`/`tileTimer` are scoped to THAT tile.
         // Declaring them in the while body with `var` hoists them to

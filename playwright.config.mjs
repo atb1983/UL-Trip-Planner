@@ -36,6 +36,14 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+    // Optional escape hatch for a machine whose Playwright browser cache is a
+    // different revision than the installed package expects (this checkout's
+    // cache holds chromium-1234 while `@playwright/test` 1.62.1 wants 1243, so
+    // `chromium.launch()` cannot find its binary without a download). CI leaves
+    // it unset and installs the pinned browsers, so this is inert there.
+    launchOptions: process.env.PW_CHROMIUM_PATH
+      ? { executablePath: process.env.PW_CHROMIUM_PATH }
+      : undefined,
   },
 
   projects: [
@@ -46,7 +54,15 @@ export default defineConfig({
     {
       name: 'chromium-mobile',
       testMatch: /mobile\.spec\.mjs/,
-      use: { ...devices['iPhone 13'] },
+      // The iPhone 13 profile is a WEBKIT descriptor (`defaultBrowserType:
+      // 'webkit'`), so this project launched WebKit while CI installs Chromium
+      // only — every mobile test died at `browserType.launch: Executable doesn't
+      // exist at …/webkit-2336/pw_run.sh`, in 4ms, before touching the app. The
+      // slice checks layout, the 44px touch floor and 320px overflow, none of
+      // which is engine-specific, so the project keeps the iPhone viewport /
+      // DPR / touch emulation and rides the browser the job installs — which is
+      // what its name says it does.
+      use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' },
     },
   ],
 

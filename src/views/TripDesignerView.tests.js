@@ -4830,8 +4830,14 @@ async function runTests() {
     t.assert(rel('garbage') === '', 'invalid date → no suffix');
     t.assert(rel(sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 86400000))) === 'tomorrow',
       'tomorrow → "tomorrow"');
-    t.assert(rel(sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 2 * 86400000))) === 'in 2 days',
-      'in 2 days → "in 2 days"');
+    // A date further out is named by its short CALENDAR day — never a
+    // countdown, which read as a duration instead of the day a multi-day
+    // trip's recommended return belongs to.
+    const in2 = rel(sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 2 * 86400000)));
+    t.assert(/^[A-Z][a-z]{2} \d{1,2}$/.test(in2),
+      'a further-out date → its short calendar day (got "' + in2 + '")');
+    t.assert(rel(sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 40 * 86400000))) !== 'in 40 days',
+      '...and never a countdown');
 
     // (b) Integration: start tomorrow → the depart pill value leads with the
     //     day ("tomorrow HH:MM"), and the aria-label mirrors it.
@@ -6454,9 +6460,20 @@ async function runTests() {
     const envEmpty = sb.canvas.querySelector('#td-env-empty');
     t.assert(envEmpty && envEmpty.hidden === true,
       'no-forecast strip stays hidden for the near-coords payload');
+    // The location bar names the PLACE and nothing else (user request: "we no
+    // longer need the cache info here") — the cache half (Cached / Stale /
+    // Updated 2h ago) lives on the Offline & freshness card, which MEASURES it
+    // instead of guessing, and the header keeps its own Stale badge.
     const freshText = sb.canvas.querySelector('[data-bind="env-fresh-text"]');
-    t.assert(freshText && freshText.textContent.indexOf('Cached') === 0,
-      'freshness banner reads Cached, not No forecast yet (got "' + (freshText && freshText.textContent) + '")');
+    t.assert(freshText && freshText.textContent === 'My Location',
+      'location bar names the place the numbers describe (got "' + (freshText && freshText.textContent) + '")');
+    const locRowEl = sb.canvas.querySelector('#td-env-loc-row');
+    const rowClasses = String(locRowEl && locRowEl.className).split(/\s+/);
+    t.assert(locRowEl && rowClasses.indexOf('cached') === -1 && rowClasses.indexOf('stale') === -1,
+      '...with no cache-state tint class (got "' + (locRowEl && locRowEl.className) + '")');
+    const staleBadge = sb.canvas.querySelector('#td-env-stale-badge');
+    t.assert(!staleBadge || staleBadge.hidden === true,
+      'and the header Stale badge stays reserved for a genuinely old payload');
     // Negative: a payload for a genuinely different city (Madrid, ~250 km
     // away) stays rejected — the proximity tolerance never crosses places.
     const wxOther = { temp: 27, wind: 9, humidity: 40, rain: 0, condition: 'Clear',
@@ -10548,9 +10565,15 @@ async function runTests() {
       'shared renderMiniRouteMap renders the route polyline fitted to bounds');
     // The points it is handed are the route's own LINE when it has one (user
     // report: a calculated route previewed as a straight line between stops).
+    // The rule itself now lives in ONE place — RouteUiHelpers.routeLinePoints —
+    // which the trip-designer card, the Trip Route card and the Trip Route full
+    // panel all resolve through, so the shape cannot differ per surface.
+    const routeHelpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
     t.assert(/function routeLinePoints\(route, pts, maxPoints\)/.test(mapCardSrc)
-      && /routeFeature\.geometry[\s\S]{0,120}?coordinates/.test(mapCardSrc),
-      'the shared card plots routeFeature geometry instead of the straight waypoint chain');
+      && /RU\.routeLinePoints\(route, pts, maxPoints\)/.test(mapCardSrc)
+      && /export function routeLinePoints\(route, fallbackPts, maxPoints\)/.test(routeHelpersSrc)
+      && /routeFeature\.geometry[\s\S]{0,120}?coordinates/.test(routeHelpersSrc),
+      'the card plots the route geometry through the one shared line resolver');
     // Bug: the Trip Map Preview went BLANK when a coordinate origin was set
     // (no route applied). tdTryInitLeafletMap wiped the card's children and
     // created a live origin map; the map teardown then killed that map
@@ -11104,7 +11127,17 @@ async function runTests() {
     // (summary, conditions, sun, lunar, map) instead of interrupting them.
     t.assert(/MAP_PREVIEW_CANVAS_PLACEHOLDER \+[\s\S]{0,220}?OFFLINE_READINESS_TEMPLATE \+\s*'<\/aside>'/.test(stateSrc),
       'the card closes the side panel (after the map card) (user request)');
-    t.assert(stateSrc.indexOf('OFFLINE_READINESS_TEMPLATE') > stateSrc.indexOf('LUNAR_PREVIEW_TEMPLATE'),
+    // ...and NOTHING sits between the card and the column's close: slice the
+    // composition from the card's own reference up to the aside close and
+    // require a pure tail (a card appended after it would show as another
+    // `_TEMPLATE +`). Asserted on the COMPOSITION rather than on the file's
+    // definition order, which carries no user-visible contract.
+    const cardRef = 'OFFLINE_READINESS_TEMPLATE +';
+    const cardAt = stateSrc.indexOf(cardRef);
+    const asideCloseAt = stateSrc.indexOf("'</aside>'", cardAt);
+    const cardTail = (cardAt !== -1 && asideCloseAt > cardAt)
+      ? stateSrc.slice(cardAt + cardRef.length, asideCloseAt) : null;
+    t.assert(cardTail !== null && !/_TEMPLATE \+/.test(cardTail),
       'nothing is appended after it');
     for (const hook of ['id="td-canvas-offline"', 'data-bind="td-off-verdict"', 'data-bind="td-off-lead"',
       'data-bind="td-off-forecast-state"', 'data-bind="td-off-map-state"', 'data-bind="td-off-data-state"',
@@ -11267,6 +11300,46 @@ async function runTests() {
       'saved forecast + full coverage is the only path to Ready offline (got ' + verdictChip.textContent + ')');
     t.assert(/leave the signal behind/.test(lead.textContent),
       'the ready lead states the trip can go offline');
+
+    // Guard 3 (user report: "sometimes it gets stuck"): a re-render for the
+    // SAME area repaints the measured answer instead of re-entering
+    // 'checking', so a state change / weather event / keystroke can no longer
+    // park the row on "Checking…" while a probe is in flight.
+    t.assert(mapChip.getAttribute('data-state') === 'ready',
+      'precondition: the measured area reads ready (got ' + mapChip.textContent + ')');
+    coverage = 'missing';
+    sandbox.tdRefreshCacheReadiness(sb.canvas);
+    t.assert(mapChip.getAttribute('data-state') === 'ready' && mapChip.textContent === 'Ready',
+      'a re-render of the same area repaints the measured answer (got ' + mapChip.textContent + ')');
+    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => setTimeout(r, 0));
+    t.assert(mapChip.getAttribute('data-state') === 'missing' && mapChip.textContent === 'Not cached',
+      '...and the fresh probe still wins once it settles (got ' + mapChip.textContent + ')');
+
+    // Guard 1 (same report): a coverage seam that THROWS synchronously used to
+    // escape the render before any `.then` ran, leaving the row on "Checking…"
+    // for good. It must answer "Unknown" — the area was not measured — and the
+    // verdict must never claim ready off an unmeasured area.
+    coverage = 'cached';
+    entry = { ts: Date.now(), ttl: 21600, data: { temp: 18 } };
+    const sbBoom = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbBoom.sandbox.window['AppCache'] = appCache;
+    sbBoom.sandbox.window['mapLeaflet'] = Object.assign({}, mapLeaflet, {
+      checkCacheCoverage() { throw new Error('Cache API unavailable'); }
+    });
+    runDesigner(sbBoom);
+    sbBoom.sandbox.window.globalMountTripDesignerView(sbBoom.canvas);
+    const stBoom = sbBoom.sandbox.window.__tripDesignerState;
+    stBoom.origin = 'Madrid';
+    stBoom.destinations = [{ lat: 40.05, lon: -3.05 }];
+    stBoom.startDate = new Date().toISOString();
+    sbBoom.sandbox.tdRefreshCacheReadiness(sbBoom.canvas);
+    const boomChip = sbBoom.canvas.querySelector('[data-bind="td-off-map-state"]');
+    t.assert(boomChip.getAttribute('data-state') === 'unknown' && boomChip.textContent === 'Unknown',
+      'a throwing coverage read answers Unknown, never a parked Checking… (got ' + boomChip.textContent + ')');
+    const boomVerdict = sbBoom.canvas.querySelector('[data-bind="td-off-verdict"]');
+    t.assert(boomVerdict.getAttribute('data-level') !== 'ready',
+      'and the verdict never claims ready off an unmeasured area (got ' + boomVerdict.getAttribute('data-level') + ')');
 
     // Map plugin off → the row says so instead of pretending to be ready.
     const sbOff = buildSandbox({ overrides: { i18nDict: i18n } });

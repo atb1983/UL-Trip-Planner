@@ -52,17 +52,25 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const baseSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WeatherTimelineWidget.mjs'), 'utf8')
-  .replace(/^\s*export\s*\{[\s\S]*?\}\s*;\s*$/m, '');
+// The inlined module is evaluated as a plain script, so its own ESM imports
+// must go too — `stripEsm` drops them, which is exactly the partial-boot state
+// the shared readers are written to survive (see _wtDayPlan's seam guard).
+const baseSrc = stripEsm(fs.readFileSync(path.join(WIDGET_DIR, 'WeatherTimelineWidget.mjs'), 'utf8')
+  .replace(/^\s*export\s*\{[\s\S]*?\}\s*;\s*$/m, ''));
 // The shared canonical hazard action CARD kit (user request): the timeline
 // hazard banner renders the same fcf-haz-card action cards as the forecast
 // surfaces, so this harness inlines the kit source in place of its import
 // (same pattern as ForecastWidget.tests.js).
 const hazKitSrc = stripEsm(fs.readFileSync(path.join(WIDGET_DIR, 'WeatherHazardCard.mjs'), 'utf8'));
 let fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'WeatherTimelineFullWidget.mjs'), 'utf8');
+// Each import block is matched with `[^}]*` (never `[\s\S]*?`): a non-greedy
+// any-char run can START at one import line and END at a later one's closing
+// brace, so the inliner silently ate the whole source between them the moment
+// the inlined module grew its own import line. Half-open braces keep every
+// match inside the block it names.
 fullSrc = fullSrc
-  .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'[^']+'\s*;?\s*/m, baseSrc + '\n')
-  .replace(/import\s*\{[\s\S]*?\}\s*from\s*'\/js\/widgets\/WeatherHazardCard\.mjs'\s*;?/, hazKitSrc)
+  .replace(/^import\s*\{[^}]*\}\s*from\s*'[^']+'\s*;?\s*/m, baseSrc + '\n')
+  .replace(/^import\s*\{[^}]*\}\s*from\s*'\/js\/widgets\/WeatherHazardCard\.mjs'\s*;?/m, hazKitSrc)
   .replace(/^\s*export\s*\{[\s\S]*?\}\s*;\s*$/m, '');
 
 function createMockElement(tag) {

@@ -90,6 +90,29 @@
     + '.trf-wp-state{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
+    // Check-in — the same write the Active Trip route tab performs, offered on
+    // every stop that has not been checked in yet (user request: check in from
+    // this panel too). 44px floor on the hit box, 28px visual pill.
+    + '.trf-wp-checkin{flex:0 0 auto;min-height:28px;padding:0 9px;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.42);border-radius:8px;background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
+    + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.2)}'
+    + '.trf-wp-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    // Route details — the calculated route's turn-by-turn steps, collapsed by
+    // default so the panel still reads as a route view first.
+    + '.trf-details{margin-top:12px;border:1px solid rgba(255,255,255,0.07);border-radius:11px;background:rgba(255,255,255,0.025);overflow:hidden}'
+    + '.trf-details-head{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 11px;border:0;background:transparent;color:var(--text-primary,#f8fafc);font-family:inherit;cursor:pointer;text-align:left}'
+    + '.trf-details-head:hover{background:rgba(255,255,255,0.04)}'
+    + '.trf-details-head:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
+    + '.trf-details-title{flex:1;min-width:0;font-size:11.5px;font-weight:750}'
+    + '.trf-details-count{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
+    + '.trf-details-chevron{flex:0 0 auto;font-size:10px;color:var(--text-secondary,#94a3b8);transition:transform 140ms ease}'
+    + '.trf-details-head[aria-expanded="true"] .trf-details-chevron{transform:rotate(180deg)}'
+    + '.trf-details-body{padding:2px 11px 11px}'
+    + '.trf-step-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}'
+    + '.trf-step-row{display:flex;align-items:baseline;gap:8px;font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45}'
+    + '.trf-step-num{flex:0 0 auto;width:16px;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
+    + '.trf-step-instr{flex:1;min-width:0}'
+    + '.trf-step-dist{flex:0 0 auto;font-size:9.5px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums}'
+    + '@media (prefers-reduced-motion:reduce){.trf-details-chevron{transition:none}}'
     + '.trf-empty{display:none;text-align:center;padding:22px 10px}'
     + '.trf-empty-ico{font-size:30px;margin-bottom:8px}'
     + '.trf-empty-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:4px}'
@@ -120,6 +143,19 @@
         // mapPreviewHtml helper (one owner), so it cannot be a literal here.
         '<div class="trf-map"></div>' +
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
+        // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
+        // is the shared step renderer (RouteUiHelpers.routeStepsHtml) under
+        // this panel's classes, so it reads exactly like the Saved Routes
+        // modal's list. Hidden as a whole when the route carries no steps, so
+        // the control never opens onto nothing.
+        '<div class="trf-details" data-bind="trf-details" hidden>' +
+          '<button type="button" class="trf-details-head" id="trf-details-toggle" aria-expanded="false" aria-controls="trf-details-body">' +
+            '<span class="trf-details-title">' + _t('widget.tripRouteFull.routeDetails', 'Route details') + '</span>' +
+            '<span class="trf-details-count" data-bind="trf-details-count"></span>' +
+            '<span class="trf-details-chevron" aria-hidden="true">▼</span>' +
+          '</button>' +
+          '<div class="trf-details-body" id="trf-details-body" data-bind="trf-details-body" hidden></div>' +
+        '</div>' +
       '</div>' +
       '<div class="trf-empty" data-bind="trf-empty">' +
         '<div class="trf-empty-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>' +
@@ -182,6 +218,12 @@
     var mins = Math.round((sec % 3600) / 60);
     if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
     return hrs > 0 ? hrs + 'h' : mins + 'm';
+  }
+
+  /** The shared route-UI seam (`window.RouteUiHelpers`) or null in a boot that
+   *  has not published it — looked up at USE time so a late bridge answers. */
+  function _RH() {
+    return (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   }
 
   function _wpCoords(wp) {
@@ -318,11 +360,27 @@
     var empty = slotEl.querySelector('[data-bind="trf-empty"]');
     var data = _readRoute(props);
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
-    var renderable = wps.filter(_wpCoords);
+    var stopPts = [];
+    for (var s = 0; s < wps.length; s++) {
+      var sc = _wpCoords(wps[s]);
+      if (sc) stopPts.push(sc);
+    }
+    // The LINE is the calculated route's geometry when there is one; the stop
+    // coordinates are only the fallback (and the row list's own source, so a
+    // geometry-less route keeps its hops). Same resolver the card uses
+    // (RouteUiHelpers.routeLinePoints) — plotting the stops alone drew every
+    // routed trip as straight hops between them (user report).
+    var RH = _RH();
+    var linePts = (RH && typeof RH.routeLinePoints === 'function')
+      ? RH.routeLinePoints(data, stopPts) : stopPts;
+    if (linePts.length < 2) linePts = stopPts;
+    var renderable = stopPts;
 
     // A route needs two points to be a route; one point is a trip start, which
     // the card already explains — this panel is the full view of a real track.
-    if (!data || renderable.length < 2) {
+    // A calculated track without located stops is still a track, so the
+    // geometry counts on its own.
+    if (!data || (renderable.length < 2 && linePts.length < 2)) {
       if (live) live.style.display = 'none';
       if (empty) empty.style.display = 'block';
       setBind(slotEl, 'trf-badge', '--');
@@ -338,10 +396,8 @@
     setBind(slotEl, 'trf-route', name);
     setBind(slotEl, 'trf-badge', _modeLabel(data.transportMode) || _t('widget.tripRouteFull.badge', 'Route'));
 
-    var subParts = [renderable.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints')];
-    if (state) subParts.push(state.done + '/' + state.total + ' ' + _t('widget.tripRoute.checkedIn', 'Checked in'));
-    setBind(slotEl, 'trf-sub', subParts.join(' · '));
-
+    // The progress subline is written by renderRows() below (it is the one
+    // place that knows the stop states, and it rewrites them after a check-in).
     setBind(slotEl, 'trf-dist', _fmtDist(stats.dist));
     setBind(slotEl, 'trf-asc', _fmtElev(stats.ascent));
     setBind(slotEl, 'trf-desc', _fmtElev(stats.descent));
@@ -368,38 +424,168 @@
 
     // Waypoint rows: the card's pills carry only the name. Here each row also
     // carries its cumulative km-along-route (the shared `legs` array, so the
-    // numbers match the stat strip above) and the check-in state.
+    // numbers match the stat strip above), the check-in state, and — on every
+    // stop that is not checked in yet — the check-in action itself, writing
+    // through the SAME canonical store the Active Trip route tab uses.
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    var legs = Array.isArray(stats.legs) ? stats.legs : [];
-    var rows = '';
-    for (var i = 0; i < wps.length; i++) {
-      var pid = _wpId(WC, wps[i], i);
-      var doneMark = !!(state && state.passed[pid]);
-      var isCurrent = !!(state && state.currentId != null && state.currentId === pid);
-      var cls = 'trf-wp' + (isCurrent ? ' trf-wp--current' : '') + (doneMark && !isCurrent ? ' trf-wp--done' : '');
-      var stateTxt = isCurrent
-        ? _t('widget.tripRoute.here', 'You are here')
-        : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
-      var meta = (typeof legs[i] === 'number') ? ((Math.round(legs[i] * 10) / 10) + ' km') : '';
-      if (!meta) meta = _wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates');
-      rows += '<div class="' + cls + '" role="listitem">'
-        + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
-        + '<div class="trf-wp-body">'
-          + '<div class="trf-wp-name">' + _esc((wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop')) + '</div>'
-          + (meta ? '<div class="trf-wp-meta">' + _esc(meta) + '</div>' : '')
-        + '</div>'
-        + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
-      + '</div>';
-    }
     var wpsEl = slotEl.querySelector('[data-bind="trf-wps"]');
-    if (wpsEl) wpsEl.innerHTML = rows;
+    var subEl = slotEl.querySelector('[data-bind="trf-sub"]');
+    var subBase = renderable.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints');
+    var checkInLabel = _t('widget.tripRouteFull.checkIn', 'Check in');
 
-    _drawMap(slotEl, renderable);
+    /**
+     * Rewrite the rows + the progress subline from the store's CURRENT state.
+     * Called at mount and after every check-in, so a stop the user just
+     * checked in swaps its button for the state text without a remount — which
+     * matters here, because a remount would rebuild the Leaflet preview.
+     */
+    function renderRows() {
+      var now = _checkinState(data) || state;
+      var legs = Array.isArray(stats.legs) ? stats.legs : [];
+      var rows = '';
+      for (var i = 0; i < wps.length; i++) {
+        var pid = _wpId(WC, wps[i], i);
+        var doneMark = !!(now && now.passed[pid]);
+        var isCurrent = !!(now && now.currentId != null && now.currentId === pid);
+        var cls = 'trf-wp' + (isCurrent ? ' trf-wp--current' : '') + (doneMark && !isCurrent ? ' trf-wp--done' : '');
+        var stateTxt = isCurrent
+          ? _t('widget.tripRoute.here', 'You are here')
+          : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
+        var meta = (typeof legs[i] === 'number') ? ((Math.round(legs[i] * 10) / 10) + ' km') : '';
+        if (!meta) meta = _wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates');
+        var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
+        // Word-order-safe accessible name: the visible label first, then the
+        // stop it belongs to (WCAG 2.5.3: the visible text starts the name).
+        var checkInAria = checkInLabel + ' · ' + wpName;
+        rows += '<div class="' + cls + '" role="listitem">'
+          + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
+          + '<div class="trf-wp-body">'
+            + '<div class="trf-wp-name">' + _esc(wpName) + '</div>'
+            + (meta ? '<div class="trf-wp-meta">' + _esc(meta) + '</div>' : '')
+          + '</div>'
+          + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
+          + (doneMark ? '' : '<button type="button" class="trf-wp-checkin" data-trf-wp-idx="' + i
+              + '" aria-label="' + _esc(checkInAria) + '">' + _esc(checkInLabel) + '</button>')
+        + '</div>';
+      }
+      if (wpsEl) wpsEl.innerHTML = rows;
+      if (subEl) {
+        var parts = [subBase];
+        if (now) parts.push(now.done + '/' + now.total + ' ' + _t('widget.tripRoute.checkedIn', 'Checked in'));
+        subEl.textContent = parts.join(' · ');
+      }
+    }
+
+    /**
+     * Record a check-in for one stop through the canonical store
+     * (`WaypointCheckins`), with the stop's own coordinates so the pace engine
+     * can use the record. The store announces the write, so every other reader
+     * surface re-reads instead of waiting for a remount. Returns false when the
+     * write could not happen (no store, storage blocked).
+     */
+    function checkIn(wpIdx) {
+      var wp = wps[wpIdx];
+      if (!wp || !WC || typeof WC.recordCheckin !== 'function' || typeof WC.saveCheckins !== 'function') {
+        return false;
+      }
+      var routeKey = _routeKey(data);
+      var rec = { wpId: _wpId(WC, wp, wpIdx), routeKey: routeKey, timestamp: Date.now() };
+      var coords = _wpCoords(wp);
+      if (coords) { rec.lat = coords.lat; rec.lon = coords.lon; }
+      try {
+        var existing = WC.loadCheckins(window.localStorage, routeKey) || [];
+        WC.saveCheckins(WC.recordCheckin(existing, rec), window.localStorage);
+      } catch (_) { return false; }
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('✅ ' + _t('widget.tripRoute.checkedIn', 'Checked in')
+            + ': ' + ((wp && wp.name) || _t('widget.tripRoute.stop', 'Stop')), 'success');
+        }
+      } catch (_) { /* toast is best-effort */ }
+      renderRows();
+      return true;
+    }
+    // The row handler, exposed on the slot so a host (or this panel's tests)
+    // can drive the same write the buttons drive — one code path either way.
+    slotEl._trfCheckIn = checkIn;
+    slotEl._trfRenderRows = renderRows;
+
+    renderRows();
+
+    // One delegated listener for every row (the rows are re-rendered, so a
+    // per-button binding would be dropped on the first check-in).
+    if (wpsEl && typeof wpsEl.addEventListener === 'function') {
+      wpsEl.addEventListener('click', function (e) {
+        var target = e && e.target;
+        var btn = (target && typeof target.closest === 'function')
+          ? target.closest('[data-trf-wp-idx]') : null;
+        if (!btn || typeof btn.getAttribute !== 'function') return;
+        var idx = parseInt(btn.getAttribute('data-trf-wp-idx'), 10);
+        if (!isNaN(idx)) checkIn(idx);
+      });
+    }
+
+    // A check-in made elsewhere (the Active Trip route tab, the card) rewrites
+    // these rows too — the store announces every write on `td:waypoint-checkin`.
+    if (typeof window.addEventListener === 'function') {
+      var onCheckin = function () { renderRows(); };
+      window.addEventListener('td:waypoint-checkin', onCheckin);
+      slotEl._trfCheckinListener = onCheckin;
+    }
+
+    // ── Route details: the calculated route's steps, DEFAULT COLLAPSED ──
+    // The list itself is the shared renderer (RouteUiHelpers.routeStepsHtml),
+    // so it reads exactly like the Saved Routes modal's. No steps ⇒ the whole
+    // disclosure stays hidden rather than opening onto an empty box.
+    var detailsEl = slotEl.querySelector('[data-bind="trf-details"]');
+    var stepList = (RH && typeof RH.routeStepsHtml === 'function')
+      ? RH.routeStepsHtml(data, { prefix: 'trf-step' }) : '';
+    if (detailsEl) {
+      if (!stepList) {
+        detailsEl.hidden = true;
+      } else {
+        detailsEl.hidden = false;
+        var stepsCount = (RH && typeof RH.routeSteps === 'function')
+          ? RH.routeSteps(data).length : 0;
+        setBind(slotEl, 'trf-details-count', stepsCount + ' ' + _t('panel.map.stepsUnit', 'steps'));
+        var bodyEl = slotEl.querySelector('[data-bind="trf-details-body"]');
+        var toggleEl = slotEl.querySelector('#trf-details-toggle');
+        if (bodyEl) {
+          bodyEl.innerHTML = stepList;
+          // The collapsed default is set in JS as well as in the markup, so the
+          // toggle's state is honest even if a host re-creates the body node.
+          bodyEl.hidden = true;
+        }
+        var toggleDetails = function () {
+          if (!bodyEl || !toggleEl) return false;
+          var opening = !!bodyEl.hidden;
+          bodyEl.hidden = !opening;
+          if (typeof toggleEl.setAttribute === 'function') {
+            toggleEl.setAttribute('aria-expanded', opening ? 'true' : 'false');
+          }
+          return opening;
+        };
+        if (toggleEl && typeof toggleEl.addEventListener === 'function') {
+          toggleEl.addEventListener('click', toggleDetails);
+        }
+        slotEl._trfToggleDetails = toggleDetails;
+      }
+    }
+
+    _drawMap(slotEl, linePts);
   }
 
   function unmountTripRouteFull(slotEl) {
     if (!slotEl) return;
     _teardownMap(slotEl);
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function'
+        && typeof slotEl._trfCheckinListener === 'function') {
+      try { window.removeEventListener('td:waypoint-checkin', slotEl._trfCheckinListener); } catch (_) {}
+    }
+    slotEl._trfCheckinListener = null;
+    slotEl._trfCheckIn = null;
+    slotEl._trfRenderRows = null;
+    slotEl._trfToggleDetails = null;
     slotEl.innerHTML = '';
   }
 

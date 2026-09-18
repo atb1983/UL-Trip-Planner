@@ -496,25 +496,9 @@
    *  widget working before that bridge is up.
    */
   function _routeLineLatLngs(data, wpLatLngs) {
-    var feat = data && data.routeFeature;
-    var coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates))
-      ? feat.geometry.coordinates
-      : ((data && data.feature && data.feature.geometry
-          && Array.isArray(data.feature.geometry.coordinates)) ? data.feature.geometry.coordinates : null);
-    if (Array.isArray(coords) && coords.length >= 2) {
-      var line = null;
-      if (typeof window !== 'undefined' && window.mapLeaflet
-          && typeof window.mapLeaflet.routeCoordsToLatLngs === 'function') {
-        try { line = window.mapLeaflet.routeCoordsToLatLngs(coords); } catch (_) { line = null; }
-      }
-      if (!Array.isArray(line)) {
-        line = [];
-        for (var i = 0; i < coords.length; i++) {
-          var c = coords[i];
-          if (c && typeof c[0] === 'number' && typeof c[1] === 'number') line.push([c[1], c[0]]);
-        }
-      }
-      if (line.length >= 2) return line;
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RH && typeof RH.routeLineLatLngs === 'function') {
+      try { return RH.routeLineLatLngs(data, wpLatLngs); } catch (_) { /* fall through */ }
     }
     return Array.isArray(wpLatLngs) ? wpLatLngs : [];
   }

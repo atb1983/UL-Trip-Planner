@@ -790,6 +790,79 @@ async function runTests() {
       'active compact: status strip keeps the one-line next waypoint (no merged row there)');
   });
 
+  // User report: the Next Waypoint gauge read "—" on a routed trip. A
+  // CALCULATED route stores coordinates — and a height on each geometry vertex —
+  // but no height per waypoint, so the panel's own field was empty while the
+  // Elevation Profile widget drew a full profile from the same route. The gauge
+  // now reads the shared profile seam (`ElevationProfile.stopsAlongRoute`), the
+  // ONE place that knows both shapes, and it is omitted entirely when the route
+  // carries no elevation at all (an "—" + "elevation" pair is noise, not a
+  // fact). The stop-count duplicate is gone too: the chip states it, so the
+  // itinerary door does not.
+  await tester.group('trip status: elevation reads the route profile, and no fact is stated twice', (t) => {
+    const elevationSrc = stripEsm(fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'elevation-profile.mjs'), 'utf8'));
+
+    function mountWithRoute(route, draftExtra) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify(Object.assign({
+            name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+            durationDays: 1, distance: 24, routeId: 'r1',
+          }, draftExtra || {})),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        },
+      });
+      sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+      sb.sandbox.window.SavedRoutesPanel = { getRoutes: function () { return [route]; } };
+      // The real profile seam, loaded in the same order the shell does.
+      vm.runInContext(elevationSrc, sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, {});
+      return slot._innerHTML;
+    }
+
+    // A routed trip: geometry with z-values, waypoints with NO elevation field.
+    const routed = {
+      id: 'r1', distance: 24,
+      routeFeature: { geometry: { type: 'LineString', coordinates: [
+        [-3.0, 40.0, 1200], [-3.0, 40.05, 1500], [-3.0, 40.1, 1180],
+      ] } },
+      waypoints: [
+        { name: 'Trailhead', distance: 0, lat: 40.0, lon: -3.0 },
+        { name: 'Camp', distance: 12, lat: 40.05, lon: -3.0 },
+      ],
+    };
+    const html = mountWithRoute(routed);
+    t.assert(html.indexOf('atf-status-next-elev') !== -1 && html.indexOf('+300 m') !== -1
+      && html.indexOf('elevation gain') !== -1,
+      'a routed trip reads its stop heights from the route PROFILE, not a missing waypoint field (gauge: '
+        + (html.match(/atf-status-next-elev-val[^>]*>([^<]*)</) || ['', 'none'])[1] + ')');
+    t.assert(html.indexOf('>—<') === -1,
+      'and the empty-dash gauge is gone from the card entirely');
+    t.assert(html.indexOf('All Stops (2)') === -1 && html.indexOf('All Stops →') !== -1
+      && html.indexOf('📍 2 stops') !== -1,
+      'the stop count is stated once — by the chip, not by the itinerary door');
+    t.assert(html.indexOf('Next trail target') === -1,
+      'the row no longer restates its own label as a placeholder sub');
+
+    // A route with no elevation anywhere: the gauge is omitted, not dashed.
+    const flat = {
+      id: 'r1', distance: 24,
+      waypoints: [
+        { name: 'Trailhead', distance: 0, lat: 40.0, lon: -3.0 },
+        { name: 'Camp', distance: 12, lat: 40.05, lon: -3.0 },
+      ],
+    };
+    const flatHtml = mountWithRoute(flat);
+    t.assert(flatHtml.indexOf('id="atf-status-next"') !== -1
+      && flatHtml.indexOf('atf-status-next-elev') === -1
+      && flatHtml.indexOf('>—<') === -1,
+      'no elevation on the route: the gauge is withheld, never a dash');
+    t.assert(flatHtml.indexOf('6.0 km to point') !== -1 || flatHtml.indexOf('to point') !== -1,
+      'and the distance still renders when the route carries one');
+  });
+
   // User request: the active-trip panes carry ONE summary card. The standalone
   // 📍 Next Waypoint card is gone; its content lives in the Trip Status card as
   // a ruled sub-row, so a reader gets the stop, its distance and its elevation
@@ -836,10 +909,12 @@ async function runTests() {
     t.assert(html.indexOf('+400 m') !== -1 && html.indexOf('elevation gain') !== -1,
       'the gauge reads the elevation DELTA from the trailhead and labels it a gain');
     // The jump to the itinerary is a real control now (it was a click-handled
-    // <span>, unreachable by keyboard).
+    // <span>, unreachable by keyboard). The door does NOT restate the stop
+    // count: the chip above already states it, and one card states one fact
+    // once (user request: remove duplicated info).
     t.assert(/<button[^>]*data-jump-tab="route"/.test(html)
-      && html.indexOf('All Stops (3) →') !== -1,
-      'the itinerary door is a <button> carrying the stop count');
+      && html.indexOf('All Stops →') !== -1 && html.indexOf('All Stops (3)') === -1,
+      'the itinerary door is a <button> that leaves the stop count to the chips');
 
     // Downhill stop → loss wording + the sky tone class.
     const down = activeHtml({}, [
@@ -1744,6 +1819,92 @@ async function runTests() {
     t.assert(removed >= 2, 'weather listeners removed on unmount (removed ' + removed + ')');
   });
 
+  await tester.group('the day pills keep working after the late weather re-render', (t) => {
+    // User report: the All / D1 / D2 row rendered (with the right pill active)
+    // but pressing a day did nothing. The row lives INSIDE the Live Conditions
+    // card, and the late-weather fill replaces that card's innerHTML — so the
+    // buttons on screen are fresh elements with no listeners while the ones
+    // wired at mount are detached.
+    const dayMs = (y, m, d) => Math.floor(new Date(y, m, d, 12, 0, 0).getTime() / 1000);
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Sierra', activity: 'hike',
+          startDate: '2026-08-16T08:00', durationDays: 3, distance: 24,
+        }),
+      },
+    });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 22, condition: 'Clear', rain: 0, wind: 8 },
+          days: [
+            { dt: dayMs(2026, 7, 16), peak: { temp: 18 }, cold: { temp: 6 } },
+            { dt: dayMs(2026, 7, 17), peak: { temp: 19 }, cold: { temp: 7 } },
+            { dt: dayMs(2026, 7, 18), peak: { temp: 20 }, cold: { temp: 8 } },
+          ],
+        };
+      },
+    };
+    const listeners = {};
+    sb.sandbox.window.addEventListener = function (type, fn) { listeners[type] = fn; };
+    sb.sandbox.window.removeEventListener = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // A pill stand-in that records its click handler, so the test can tell a
+    // WIRED row from a rendered-but-deaf one.
+    const clicks = [];
+    const makePill = (day) => ({
+      addEventListener(type, fn) { if (type === 'click') clicks.push({ day, fn }); },
+      getAttribute(name) { return name === 'data-atf-bday' ? day : null; },
+    });
+    const slot = buildMockSlot();
+    slot._els['[data-atf-cond-slot]'] = { innerHTML: '' };
+    slot._all['[data-atf-bday]'] = [makePill('all'), makePill('0'), makePill('1')];
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    t.assert(clicks.length === 3, 'the pills drawn at mount are wired (got ' + clicks.length + ')');
+
+    // Weather lands late and replaces the card — the DOM the user then presses.
+    clicks.length = 0;
+    slot._all['[data-atf-bday]'] = [makePill('all'), makePill('0'), makePill('1')];
+    if (typeof listeners['weather:updated'] === 'function') listeners['weather:updated']();
+    t.assert(clicks.length === 3,
+      'the re-rendered pills are wired again (got ' + clicks.length + ') — a deaf row is the bug');
+
+    // ...and pressing one still switches the day the card reads.
+    const dayOne = clicks.filter((c) => c.day === '1')[0];
+    t.assert(!!dayOne, 'the day pill for D2 is the one the test presses');
+    clicks.length = 0;
+    if (dayOne) dayOne.fn();
+    t.assert(slot.__atfBriefDay === 1, 'pressing D2 selects day index 1 (got ' + slot.__atfBriefDay + ')');
+    t.assert(clicks.length === 3,
+      '...and the panel re-renders with that day (its pills are wired for the next press)');
+    // All is the way back (null = the whole trip window).
+    const allPill = clicks.filter((c) => c.day === 'all')[0];
+    if (allPill) allPill.fn();
+    t.assert(slot.__atfBriefDay === null, 'pressing All clears the day narrowing');
+
+    // The card the day selects is the one the fill draws: the same helper the
+    // weather listener calls must mark the picked day as the active pill.
+    t.assert(typeof sb.sandbox._atfConditionsCardHtml === 'function',
+      'the conditions-card helper is reachable');
+    const cardHtml = sb.sandbox._atfConditionsCardHtml(
+      { startDate: '2026-08-16T08:00', durationDays: 3 },
+      {
+        current: { temp: 22, condition: 'Clear', wind: 8, rain: 0 },
+        days: [
+          { dt: dayMs(2026, 7, 16), peak: { temp: 18 }, cold: { temp: 6 } },
+          { dt: dayMs(2026, 7, 17), peak: { temp: 19 }, cold: { temp: 7 } },
+          { dt: dayMs(2026, 7, 18), peak: { temp: 20 }, cold: { temp: 8 } },
+        ],
+      }, 'active', 1);
+    t.assert(/jfs-pill-btn active[^>]*aria-pressed="true"[^>]*data-atf-bday="1"/.test(cardHtml),
+      'the card marks the picked day as the active, pressed pill');
+    t.assert(/jfs-pill-btn" aria-pressed="false" data-atf-bday="all"/.test(cardHtml),
+      '...and All drops out of the active state');
+  });
+
   await tester.group('pre-deploy pane hosts the My Notes mirror and calls the shared render seam', (t) => {
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }) },
@@ -2548,14 +2709,16 @@ async function runTests() {
     t.assert(wired.slot._innerHTML.indexOf('atf-open-map-btn') !== -1
       && wired.slot._innerHTML.indexOf('ul-ico-svg') !== -1,
       'the control is a styled button (its own hit area) and draws the shared SVG icon, not a bare 🗺 glyph');
-    // The button sits in the card HEAD, between the title and the ▾ toggle:
-    // the head is the card\u2019s summary row, and the toggle must stay last (it is
-    // the control that folds the card).
-    const headIdx = wired.slot._innerHTML.indexOf('data-atf-card="status"');
-    const headSlice = wired.slot._innerHTML.slice(headIdx, headIdx + 1400);
-    t.assert(headSlice.indexOf('atf-open-map-btn') > headSlice.indexOf('atf-card-title')
-      && headSlice.indexOf('atf-open-map-btn') < headSlice.indexOf('br-card-toggle'),
-      'the button sits in the status head between the title and the collapse toggle');
+    // The button is the card's FOOT action (user request): it acts on the
+    // trip, not on the head, so the head keeps only the title + the ▾ toggle
+    // (which must stay last — it is the control that folds the card).
+    const cardIdx = wired.slot._innerHTML.indexOf('data-atf-card="status"');
+    const cardSlice = wired.slot._innerHTML.slice(cardIdx, cardIdx + 3000);
+    t.assert(cardSlice.indexOf('atf-card-foot') !== -1
+      && cardSlice.indexOf('atf-open-map-btn') > cardSlice.indexOf('atf-card-foot')
+      && cardSlice.indexOf('atf-open-map-btn') > cardSlice.indexOf('atf-status-next')
+      && cardSlice.indexOf('atf-open-map-btn') > cardSlice.indexOf('br-card-toggle'),
+      'the button sits in the card footer, after the next-waypoint row');
 
     // Drive the REAL delegate: register the button, fire a click.
     const fired = [];

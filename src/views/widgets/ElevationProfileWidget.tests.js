@@ -310,6 +310,61 @@ async function runTests() {
     t.assert(/data-ep-spike/.test(slot._innerHTML), 'next-steep-pitch readout present');
   });
 
+  await tester.group('route stops are placed ON the profile (user request)', (t) => {
+    // 5 vertices, 4 km → 1 km per segment; two stops via the router's own
+    // way_points indices, so the profile agrees with the map about where each
+    // stop sits (the shared ElevationProfile.stopsAlongRoute rule).
+    const stopsRoute = {
+      id: 'stops-route',
+      name: 'Stops Route',
+      distance: 4,
+      routeFeature: {
+        geometry: { coordinates: [
+          [-122.5, 47.6, 100],
+          [-122.5, 47.61, 250],
+          [-122.5, 47.62, 480],
+          [-122.5, 47.63, 200],
+          [-122.5, 47.64, 50]
+        ] },
+        properties: { way_points: [0, 2, 4] }
+      },
+      waypoints: [
+        { lat: 47.6, lon: -122.5, name: 'Trailhead' },
+        { lat: 47.62, lon: -122.5, name: 'Ridge camp' },
+        { lat: 47.64, lon: -122.5, name: 'Summit' }
+      ]
+    };
+    const sb = buildSandbox({ routes: [stopsRoute] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileWidget(slot);
+    const html = slot._innerHTML;
+    t.assert((html.match(/class="ep-stop-mark"/g) || []).length === 3,
+      'one mark per stop (got ' + ((html.match(/class="ep-stop-mark"/g) || []).length) + ')');
+    t.assert((html.match(/class="ep-stop-tick"/g) || []).length === 3
+      && (html.match(/class="ep-stop-dot"/g) || []).length === 3,
+      'each mark drops a tick to the baseline and dots the curve');
+    t.assert(html.indexOf('<ol class="ep-stop-list" aria-label="Stops">') !== -1,
+      'the marks come with a real, labelled list of stop names');
+    t.assert(html.indexOf('>Trailhead<') !== -1 && html.indexOf('>Ridge camp<') !== -1
+      && html.indexOf('>Summit<') !== -1,
+      'every stop is named in the legend');
+    t.assert(html.indexOf('class="ep-stop-meta">2.0 km · 480 m<') !== -1,
+      'the middle stop reads its position + elevation (got 2.0 km · 480 m)');
+    t.assert(html.indexOf('<title>1 · Trailhead · 0.0 km · 100 m</title>') !== -1,
+      'and each mark names itself on hover');
+
+    // A route with no located stops (or no distance) draws none of it.
+    const noStops = Object.assign({}, stopsRoute, { waypoints: [{ name: 'somewhere' }] });
+    const sb2 = buildSandbox({ routes: [noStops] });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountElevationProfileWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('class="ep-stop-mark"') === -1
+      && slot2._innerHTML.indexOf('class="ep-stop-list"') === -1,
+      'stops with no coordinates place nothing (never a guessed position)');
+  });
+
   await tester.group('PR-TF.1 scrubber: no route distance falls back to plain sparkline', (t) => {
     // SAMPLE_ROUTE carries no `distance` → grade math is impossible, so the
     // widget must keep the static sparkline (no slider/scrubber surface).

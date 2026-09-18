@@ -56,6 +56,37 @@
   // controller keeps the indicator honest without hammering the Cache API.
   var RECHECK_MS = 30000;
 
+  // ─── Diagnostics ──────────────────────────────────────────────────────────
+  // An offline-map action is otherwise silent in the shipped app: Logger's
+  // info/debug levels are suppressed once window.__APP_MODE is 'production'
+  // (resolveLevel() → 'warn', and the build stamps that flag), while bare
+  // console.log/debug are banned by audit:console. console.warn is the
+  // sanctioned channel that still reaches the user's console, so every line
+  // here is ONE warn tagged [offline-map], emitted on a phase change or a
+  // verdict — never per tile. Logged values are the control's own ids, tile
+  // zoom bounds and counts; the target's coordinates are never printed.
+  function diag(msg, data) {
+    try {
+      if (data === undefined) console.warn('[offline-map] ' + msg);
+      else console.warn('[offline-map] ' + msg, data);
+    } catch (_) { /* console is best-effort */ }
+  }
+
+  // Same channel, but once per key: a host re-renders its control on every
+  // form edit, so the "no seam" / "no target" lines must not repeat.
+  var _diagOnceKeys = {};
+  function diagOnce(key, msg, data) {
+    if (_diagOnceKeys[key]) return;
+    _diagOnceKeys[key] = true;
+    diag(msg, data);
+  }
+
+  /** The target's non-sensitive identity for the log lines above. */
+  function targetLabel(tg) {
+    if (!tg) return null;
+    return tg.id || tg.routeId || tg.name || null;
+  }
+
   /** Fallback i18n resolver — hosts pass their own `t` (hosts that inline this
    *  module have the shared resolveText in scope); this keeps the module
    *  self-contained with English copy. */
@@ -395,6 +426,8 @@
     function refresh(force) {
       var api = cacheApi();
       var tg = target();
+      if (!api) diagOnce('no-coverage-seam',
+        'refresh: window.mapLeaflet.isRouteCached is missing — the control stays hidden');
       if (!api || !tg) {
         // No seam (a build/device without offline maps) or nothing to cache:
         // hide the control, unless the host asked for a visible one.
@@ -434,7 +467,11 @@
         // The target may have moved while the scan ran — never paint a state
         // that belongs to a different area; re-read the one on screen instead.
         if (signatureOf(target() || {}) !== sig) { refresh(true); return; }
+        var prevState = state;
         state = trusted(tg) ? normState(next) : 'missing';
+        if (state !== prevState) {
+          diag('coverage read → ' + state + (trusted(tg) ? '' : ' (no download marker on this target)'));
+        }
         if (state === 'missing') {
           // Never let a re-read silently downgrade a failed action to a plain
           // "Download map" — the area is still not stored.
@@ -455,6 +492,7 @@
 
     /** Re-read the cache state after an action settled, then tell the host. */
     function settle(outcome) {
+      diag('settled', { kind: outcome && outcome.kind, ok: !!(outcome && outcome.ok) });
       busy = false;
       button.disabled = false;
       button.removeAttribute('aria-busy');
@@ -474,6 +512,7 @@
      *  cache. The same matrix everywhere, so a failed/partial download reads
      *  identically wherever it was started. */
     function report(loaded, failed, result) {
+      diag('warm result', { loaded: loaded, failed: failed, result: result });
       var attempted = (result && typeof result.attempted === 'number') ? result.attempted : (loaded + failed);
       var coverage = (result && typeof result.coverage === 'number') ? result.coverage : null;
       var verified = (result && typeof result.verified === 'number') ? result.verified : null;
@@ -482,6 +521,7 @@
       // the control keeps saying "↻ Retry" — it has to say why (see
       // retryReason / paint).
       function fail(key, fallback, level) {
+        diag('download verdict: FAILED (' + key + ') — the control keeps saying Retry');
         retryReason = t(key, fallback);
         toast(retryReason, level);
         return false;
@@ -492,7 +532,19 @@
       if (result && result.cacheUnavailable) {
         return fail('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device', 'error');
       }
-      if (attempted === 0 && loaded === 0 && failed === 0) {
+      // "Nothing was fetched" is not "nothing was stored". The tile cache is
+      // shared with ordinary browsing, so a route the user has already panned
+      // over can be fully present before the first click: the coverage read
+      // skips every tile it still holds and the verification pass reports them
+      // as `verified` / `verifiedAll`. Only a warm that fetched nothing AND has
+      // nothing to show for it is a failure — otherwise the control offered
+      // "Download map" for an area that was already offline, called the no-op
+      // a failure, and stayed on Retry forever without ever recording the
+      // marker that would have flipped it to Cached.
+      var wanted = (result && typeof result.total === 'number') ? result.total : null;
+      var storedEnough = verifiedAll === true
+        || (verified != null && wanted != null && wanted > 0 && verified >= wanted);
+      if (attempted === 0 && loaded === 0 && failed === 0 && !storedEnough) {
         return fail('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection', 'warn');
       }
       if (failed > 0 && loaded === 0) {
@@ -508,6 +560,10 @@
       }
       retryReason = '';
       var capped = !!(result && result.capped);
+      var alreadyStored = attempted === 0 && loaded === 0 && failed === 0 && storedEnough;
+      diag('download verdict: OK' + (capped ? ' (partial — the area is bigger than maxTiles)' : '')
+        + (alreadyStored ? ' (nothing to fetch — the tile cache already held the area)' : '')
+        + ' · coverage ' + (coverage == null ? '?' : coverage + '%') + ' · stored ' + (verified == null ? '?' : verified));
       toast(capped
         ? t('panel.savedRoutes.cachePartial', 'Partial offline coverage')
         : t('panel.savedRoutes.cacheDone', 'Map cached for offline use'), capped ? 'warn' : 'success');
@@ -525,6 +581,7 @@
       }
       var api = cacheApi();
       if (!api) {
+        diag('download: no warm seam — window.mapLeaflet.warmRouteTiles is missing, nothing can be cached');
         toast(t('panel.savedRoutes.cacheUnavailable', 'Offline maps are not available on this device'), 'error');
         return;
       }
@@ -539,10 +596,13 @@
       // click, so the toast and the control agree.
       toast(t('panel.savedRoutes.caching', 'Caching…') + (estimate ? ' · ' + estimate.short : ''), 'info');
       var usedOpts = cacheOpts(api, tg);
+      diag('download start', { target: targetLabel(tg), opts: usedOpts,
+        estimate: estimate ? estimate.short : null, storedBefore: stored() });
       // One failure path for the three ways a warm can die without a report
       // (a thrown call, a rejected promise, an onError) — same copy, same
       // remembered reason.
       function failedHard() {
+        diag('download failed hard — the seam threw, its promise rejected, or it called onError');
         retryReason = t('panel.savedRoutes.cacheFailed', 'Could not cache the map — check your connection');
         toast(retryReason, 'error');
         retryPending = true;
@@ -603,8 +663,11 @@
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         paint('deleting');
+        diag('delete start', { target: targetLabel(tg), opts: usedOpts });
         Promise.resolve(api.clearRouteCache(tg, usedOpts)).then(function (res) {
           var ok = !!(res && res.deleted > 0);
+          diag('delete done', { deleted: res && res.deleted, total: res && res.total,
+            cacheUnavailable: !!(res && res.cacheUnavailable) });
           toast(ok
             ? t('panel.savedRoutes.cacheDeleted', 'Cached map deleted')
             : t('panel.savedRoutes.cacheDeleteFailed', 'Nothing cached to delete'), ok ? 'success' : 'warn');

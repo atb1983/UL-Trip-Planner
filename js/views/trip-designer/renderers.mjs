@@ -850,11 +850,12 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
     arriveApply = arriveIso;
   }
   // Day context (user request): when the recommended window lands on a later
-  // calendar day the pill value names the DAY FIRST — "tomorrow 15:38" — so a
-  // multi-day trip's recommended return reads as the day it belongs to
-  // instead of a bare clock time that looked like it happened today. The
-  // apply handler reads the time back out of this string, so the order is a
-  // contract between the two (see the HH:MM extraction there).
+  // calendar day the pill value names the DAY FIRST — "tomorrow 15:38", or its
+  // short date when that day is further out ("Sep 19 15:38") — so a multi-day
+  // trip's recommended return reads as the day it belongs to instead of a bare
+  // clock time that looked like it happened today. The apply handler reads the
+  // time back out of this string, so the order is a contract between the two
+  // (see the HH:MM extraction there).
   var departDay = tdEnvRelativeDayLabel(departIso || (state && state.startDate));
   var arriveDay = tdEnvRelativeDayLabel(arriveIso || departIso || (state && state.startDate));
   if (departDay) departLabel = departDay + ' ' + departLabel;
@@ -917,10 +918,10 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
       var valEl = (typeof el.querySelector === 'function')
         ? el.querySelector('[data-bind="' + valueBind + '"]') : null;
       var timeLabel = (valEl && valEl.textContent) ? String(valEl.textContent) : '';
-      // The value can read "08:30", "tomorrow 08:30" or "in 2 days 08:30"
-      // (a relative-day prefix, see the render above), so pull the clock time
-      // out by shape rather than by position — a positional split would feed
-      // the day word into the ISO.
+      // The value can read "08:30", "tomorrow 08:30" or "Sep 19 08:30" (a
+      // day-name prefix, see the render above), so pull the clock time out by
+      // shape rather than by position — a positional split would feed the day
+      // word into the ISO.
       var _timeMatch = /(\d{1,2}:\d{2})/.exec(timeLabel);
       var cleanTime = _timeMatch ? _timeMatch[1] : timeLabel.trim();
       if (!iso && s && s.startDate) {

@@ -163,4 +163,135 @@ check(surface.locationPinIcon(null) === null
   && surface.makeLocationMarker(null, 1, 2, { label: 'x' }) === null,
   'both pin builders decline without Leaflet (degraded env, no crash)');
 
+// ── A preview built while its host was HIDDEN must re-measure when it appears ─
+//
+// User report: a dashboard map card that was collapsed and re-expanded showed a
+// CUT-OFF map until the window was resized. Leaflet measures the container once
+// at creation and its only automatic re-measure is the browser's own `resize`
+// event — a host that is hidden when the preview mounts (display:none) therefore
+// keeps drawing into the stale box. Two owners now repair it: a per-host
+// ResizeObserver (fires on display:none → a laid-out box, no re-render needed)
+// and the per-call size check on the reuse path.
+{
+  const created = { maps: [], observers: [] };
+  function makeHost() {
+    return { hidden: true, isConnected: true, clientWidth: 0, clientHeight: 0, _tdLeafletMap: null };
+  }
+  function makeMap(host) {
+    const map = {
+      host, calls: [], view: null, _size: { x: 0, y: 0 }, removed: false,
+      getSize() { return { x: this._size.x, y: this._size.y }; },
+      setView(c, z) { this.view = { c, z }; this.calls.push('setView'); return this; },
+      invalidateSize() {
+        this.calls.push('invalidateSize');
+        this._size = { x: Number(host.clientWidth) || 0, y: Number(host.clientHeight) || 0 };
+        return this;
+      },
+      remove() { this.removed = true; },
+    };
+    created.maps.push(map);
+    return map;
+  }
+  function ResizeObserverStub(cb) {
+    this.cb = cb;
+    this.observed = null;
+    this.disconnected = false;
+    this.observe = (el) => { this.observed = el; };
+    this.disconnect = () => { this.disconnected = true; };
+    created.observers.push(this);
+  }
+  const Leaflet = {
+    map: (host) => makeMap(host),
+    tileLayer: () => ({ addTo() { return this; } }),
+    divIcon: (opts) => ({ opts }),
+    marker: () => ({
+      addTo() { return this; }, setLatLng() { return this; }, on() { return this; },
+      bindTooltip() { return this; }, getElement() { return {}; },
+    }),
+  };
+  // activeTileId() (tile-cache seam) reads the configured basemaps off the
+  // surface, so the core stub carries getConfig too.
+  const live = loadSeam('js/components/map-leaflet/preview.mjs',
+    coreWindow({
+      createBaseLayer: () => ({ addTo() { return this; } }),
+      getConfig: () => ({ tiles: [{ id: 'osm', url: 'https://tile/{z}/{x}/{y}.png', maxZoom: 19 }] }),
+    }),
+    { L: Leaflet, ResizeObserver: ResizeObserverStub });
+  const lsurface = live.mapLeaflet;
+
+  const host = makeHost();
+  check(lsurface.renderLocationPreview({ host, lat: 40.4, lon: -3.7, zoom: 12 }) === true,
+    'a hidden host still renders (Leaflet legitimately boots at zero size)');
+  const map = created.maps[0];
+  check(created.maps.length === 1 && host._tdLeafletMap === map,
+    'the instance is stored on the host (the canonical teardown handle)');
+  check(created.observers.length === 1 && created.observers[0].observed === host,
+    'the host gets ONE re-measure observer wired to it');
+  check(map.calls.indexOf('invalidateSize') === -1,
+    'a host with no laid-out box is not "stale" — nothing to re-measure yet');
+  check(map.view && map.view.c[0] === 40.4 && map.view.z === 12,
+    'the requested view is applied');
+
+  // The widget expands: the CSS `display:none` lifts, the box appears, and the
+  // observer answers — no re-render, no window resize, no timed retries.
+  host.clientWidth = 400;
+  host.clientHeight = 220;
+  created.observers[0].cb();
+  check(map.calls.indexOf('invalidateSize') !== -1,
+    'the host appearing re-measures the instance (invalidateSize)');
+  check(map.calls[map.calls.length - 1] === 'setView'
+    && map.view.c[0] === 40.4 && map.view.c[1] === -3.7 && map.view.z === 12,
+    'and the SAME view is re-applied (invalidateSize alone would re-centre on the old box)');
+
+  // Idempotence: a re-render reuses the instance and never doubles the wiring.
+  const before = map.calls.length;
+  check(lsurface.renderLocationPreview({ host, lat: 40.5, lon: -3.8, zoom: 12 }) === true
+    && created.maps.length === 1 && created.observers.length === 1,
+    'a re-render reuses the instance + the existing observer (no duplicate wiring)');
+  check(map.view.c[0] === 40.5 && map.calls.length > before,
+    'the newer place wins on the reused instance');
+
+  // The reuse path repairs a stale size even without an observer callback.
+  map._size = { x: 10, y: 10 };
+  lsurface.renderLocationPreview({ host, lat: 40.6, lon: -3.9, zoom: 13 });
+  check(map.calls.lastIndexOf('invalidateSize') > map.calls.indexOf('setView'),
+    'a reused instance whose box changed is repaired before it draws');
+
+  // A detached host (re-rendered innerHTML) is never touched.
+  const detachedCalls = map.calls.length;
+  host.isConnected = false;
+  map._size = { x: 10, y: 10 };
+  created.observers[0].cb();
+  check(map.calls.length === detachedCalls,
+    'a detached host is left alone (nothing to paint into)');
+  host.isConnected = true;
+
+  // Teardown releases the observer with the instance.
+  lsurface.destroyLocationPreview(host);
+  check(created.observers[0].disconnected === true && host._tdPreviewResizeObserver === null,
+    'destroyLocationPreview disconnects the observer (no detached host kept alive)');
+  check(map.removed === true && host._tdLeafletMap === null,
+    'destroyLocationPreview removes the instance');
+
+  // Degraded environment: no ResizeObserver → render still works, and the
+  // per-render size check is the repair path.
+  const noRoHost = makeHost();
+  noRoHost.clientWidth = 320;
+  noRoHost.clientHeight = 180;
+  const live2 = loadSeam('js/components/map-leaflet/preview.mjs',
+    coreWindow({
+      createBaseLayer: () => ({ addTo() { return this; } }),
+      getConfig: () => ({ tiles: [{ id: 'osm', url: 'https://tile/{z}/{x}/{y}.png', maxZoom: 19 }] }),
+    }),
+    { L: Leaflet });
+  check(live2.mapLeaflet.renderLocationPreview({ host: noRoHost, lat: 1, lon: 2 }) === true
+    && !noRoHost._tdPreviewResizeObserver,
+    'without ResizeObserver the preview still renders (no observer, no crash)');
+  const noRoMap = noRoHost._tdLeafletMap;
+  noRoMap._size = { x: 1, y: 1 };
+  live2.mapLeaflet.renderLocationPreview({ host: noRoHost, lat: 1, lon: 2 });
+  check(noRoMap.calls.indexOf('invalidateSize') !== -1,
+    'the per-render size check repairs the instance on the next render');
+}
+
 report('map-leaflet/preview');

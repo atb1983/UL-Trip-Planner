@@ -413,6 +413,127 @@ export function routeStatsAreEstimated(route) {
 }
 
 /**
+ * The route's real LINE as `{ lat, lon }` points — geometry FIRST, stops
+ * second, because plotting the stop list alone turns a calculated route back
+ * into straight hops between its stops.
+ *
+ * The geometry is the router's own output (`routeFeature.geometry.coordinates`,
+ * or the `feature` a designer calculation wrote), in GeoJSON `[lon, lat]`
+ * order; entries that are not finite numbers are skipped rather than
+ * fabricated. Three surfaces used to carry their own copy of this rule — the
+ * trip-designer Trip Map Preview card, the Trip Route card and the Trip Route
+ * full panel — which is how one of them kept drawing the hops while the others
+ * drew the line. They all resolve here now.
+ *
+ * opts (optional 3rd arg as a cap): maxPoints thins the line to at most that
+ * many points, evenly spaced and always including the first and last, so a
+ * 10k-point track can be handed to an SVG-shaped consumer without distortion
+ * beyond the intended simplification. Falls back to `fallbackPts` whenever
+ * there is no usable geometry (< 2 points).
+ */
+export function routeLinePoints(route, fallbackPts, maxPoints) {
+  var pts = (route && route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates)
+    || (route && route.feature && route.feature.geometry
+      && route.feature.geometry.coordinates);
+  if (Array.isArray(pts) && pts.length >= 2) {
+    var line = [];
+    for (var i = 0; i < pts.length; i++) {
+      var c = pts[i];
+      if (!Array.isArray(c) || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+      if (!isFinite(c[0]) || !isFinite(c[1])) continue;
+      line.push({ lat: c[1], lon: c[0] });
+    }
+    if (line.length >= 2) {
+      var cap = (typeof maxPoints === 'number' && maxPoints > 1) ? maxPoints : 0;
+      if (!cap || line.length <= cap) return line;
+      var thinned = [];
+      for (var k = 0; k < cap; k++) {
+        thinned.push(line[Math.round((k * (line.length - 1)) / (cap - 1))]);
+      }
+      return thinned;
+    }
+  }
+  return Array.isArray(fallbackPts) ? fallbackPts : [];
+}
+
+/**
+ * `routeLinePoints` in Leaflet's `[lat, lon]` pair form — the shape the map
+ * surfaces hand to a polyline. Leaflet itself is NOT required: the geometry is
+ * converted locally, so this answers identically before the map module loads.
+ */
+export function routeLineLatLngs(route, fallbackLatLngs) {
+  var pts = routeLinePoints(route, null, 0);
+  var out = [];
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    if (p && typeof p.lat === 'number' && typeof p.lon === 'number') out.push([p.lat, p.lon]);
+  }
+  if (out.length >= 2) return out;
+  return Array.isArray(fallbackLatLngs) ? fallbackLatLngs : [];
+}
+
+/**
+ * The route's turn-by-turn steps, flattened across segments — the router
+ * returns one `steps` array per segment, and every reader wants them in
+ * travel order. Empty when the route was never calculated, which is the
+ * honest answer the detail surfaces hide for.
+ */
+export function routeSteps(route) {
+  var segments = (route && route.routeFeature && route.routeFeature.properties
+    && route.routeFeature.properties.segments) || [];
+  var steps = [];
+  for (var s = 0; s < segments.length; s++) {
+    var seg = segments[s];
+    if (seg && seg.steps && seg.steps.length) {
+      for (var st = 0; st < seg.steps.length; st++) steps.push(seg.steps[st]);
+    }
+  }
+  return steps;
+}
+
+/** One step's distance, in the units every step list has used. */
+export function routeStepDistanceLabel(distM) {
+  var m = Number(distM) || 0;
+  return m < 1000 ? (Math.round(m) + ' m') : ((m / 1000).toFixed(1) + ' km');
+}
+
+/**
+ * The step list as HTML — the ONE step-list renderer, shared by the Saved
+ * Routes detail modal and the Trip Route full panel's collapsed "Route
+ * details" section, so the same route reads identically in both.
+ *
+ * Every instruction is escaped at this boundary: it comes from the router's
+ * JSON and may carry markup, and the tags are stripped first so a provider
+ * that decorates its text cannot leave raw markup on screen.
+ *
+ * opts:
+ *   prefix   class prefix — `<prefix>-list` / `-row` / `-num` / `-instr` /
+ *            `-dist` (default 'rsh-step'; each caller brings its own CSS)
+ *   continueLabel  copy for a step with no instruction (default 'Continue')
+ * Returns '' when the route carries no steps, so a caller can insert it
+ * without re-checking.
+ */
+export function routeStepsHtml(route, opts) {
+  opts = opts || {};
+  var steps = routeSteps(route);
+  if (!steps.length) return '';
+  var pre = opts.prefix || 'rsh-step';
+  var cont = opts.continueLabel || t('panel.savedRoutes.stepContinue', 'Continue');
+  var h = '<ol class="' + pre + '-list">';
+  for (var i = 0; i < steps.length; i++) {
+    var step = steps[i] || {};
+    var instr = String(step.instruction || cont).replace(/<[^>]*>/g, '');
+    h += '<li class="' + pre + '-row">'
+      + '<span class="' + pre + '-num" aria-hidden="true">' + (i + 1) + '</span>'
+      + '<span class="' + pre + '-instr">' + esc(instr) + '</span>'
+      + '<span class="' + pre + '-dist">' + routeStepDistanceLabel(step.distance) + '</span>'
+      + '</li>';
+  }
+  return h + '</ol>';
+}
+
+/**
  * Shared route-shape projection — the ONE lat/lon → SVG viewBox math every
  * route surface draws with: the designer/AT Trip Map Preview card, the AT
  * Full widget's Route Map card, the Saved Routes row thumbnails and the PDF
@@ -1118,6 +1239,11 @@ if (typeof window !== 'undefined') {
     hasRouteLineGeometry: hasRouteLineGeometry,
     routeStatsSource: routeStatsSource,
     routeStatsAreEstimated: routeStatsAreEstimated,
+    routeLinePoints: routeLinePoints,
+    routeLineLatLngs: routeLineLatLngs,
+    routeSteps: routeSteps,
+    routeStepDistanceLabel: routeStepDistanceLabel,
+    routeStepsHtml: routeStepsHtml,
     projectRouteSvg: projectRouteSvg,
     resolveActiveRoute: resolveActiveRoute,
     findSavedRoute: findSavedRoute,

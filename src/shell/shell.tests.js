@@ -556,6 +556,46 @@ async function runTests() {
     t.assert(i.isOpen === false, 'toggle() closes when open');
   });
 
+  // ─── 5a-2. InspectorSlot: an Escape a DIALOG owns never collapses the sheet ──
+  // Regression (found in the built app, closing the Saved Routes "Route details"
+  // modal): this keydown listener is bound lazily when the inspector opens, so a
+  // shared modal bound EARLIER (any dialog shown before the sheet) handles the
+  // same keypress first and removes itself — then step 1 found no visible dialog
+  // left and step 3 collapsed the rail sheet underneath a dialog the user was
+  // only closing. The origin still answers the question after the fact:
+  // `closest()` walks a DETACHED subtree, so the overlay that owned the keypress
+  // keeps owning it.
+  await tester.group('InspectorSlot: Escape owned by a dialog does not collapse the sheet', (t) => {
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const sb = buildSandbox({ document: buildMockDocument(containers) });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+
+    const i = new InspectorSlot('shell-inspector');
+    const wrapper = buildMockContainer('rail-sheet-wrapper');
+    wrapper.classList.add('fullscreen');
+    i.container.querySelector = (sel) => (sel === '.rail-sheet-wrapper' ? wrapper : null);
+
+    // `owner` stands in for element.closest(): the detached overlay that handled
+    // the keypress (a node), or null when the Escape belongs to the sheet.
+    const keypress = (owner) => {
+      const ev = { key: 'Escape', target: { closest: () => owner }, prevented: false };
+      ev.preventDefault = () => { ev.prevented = true; };
+      i._handleKeydown(ev);
+      return ev;
+    };
+
+    const owned = keypress({ id: 'shared-modal-overlay' });
+    t.assert(wrapper.classList.contains('fullscreen'),
+      'an Escape owned by a dialog leaves the sheet fullscreen');
+    t.assert(owned.prevented === false, 'the shell does not claim that keypress');
+
+    const plain = keypress(null);
+    t.assert(!wrapper.classList.contains('fullscreen'),
+      'an unowned Escape still collapses the fullscreen sheet');
+    t.assert(plain.prevented === true, 'the shell still claims its own Escape');
+  });
+
   // ─── 5b. InspectorSlot: onClose subscription (subscribe / fire / unsubscribe) ──
   await tester.group('InspectorSlot: onClose subscription (subscribe / fire / unsubscribe)', (t) => {
     const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
