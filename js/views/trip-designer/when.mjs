@@ -143,9 +143,11 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var isOvernight = state.durationSource === 'overnight';
   // Overnight is a SHAPE, not a length: the stored fraction (e.g. 0.6d) would
   // otherwise read as "Quick Trip", so the trip-type label comes from the
-  // segment and the ⚡/🥾/⛺ icon ladder is skipped for 🌙.
+  // segment. Its label ALREADY carries the 🌙 (the dictionary value owns the
+  // icon, since the i18n walker rewrites the chip's text from it), so the pill
+  // must not prepend a second one — see `typeIco` below.
   var typeLabel = isOvernight
-    ? tdI18nText('designer.when.duration.overnight', 'Overnight')
+    ? tdI18nText('designer.when.duration.overnight', '🌙 Overnight')
     : tdDurationLabel(days);
   var rel = tdRelativeStartCompact(start);
   // Structured label (user request): the pill reads as color-coded segments
@@ -160,8 +162,9 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var endDay = endParts[0];
   var endTime = endParts.length > 1 ? endParts[1] : '';
   // Trip-type icon mirrors the duration chips (⚡ quick / 🥾 day / ⛺ weekend
-  // / 🏔️ multi-day / 🧭 extended), with 🌙 for an overnight plan.
-  var typeIco = isOvernight ? '\u{1F319}'
+  // / 🏔️ multi-day / 🧭 extended). An overnight plan supplies its own icon
+  // inside the label, so this slot stays empty for it (a doubled 🌙 otherwise).
+  var typeIco = isOvernight ? ''
     : days < 1 ? '\u26A1' : days <= 1 ? '\u{1F97E}' : days <= 2 ? '\u26FA' : days <= 4 ? '\u{1F3D4}\uFE0F' : '\u{1F9ED}';
   // User request: a start fine-tuned through the 📐 range picker is a
   // CUSTOM plan — prefix the structured value with an ✨ Custom chip so it
@@ -190,7 +193,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
     // green tinted chip — '⛺ Weekend Trip · 1.5d' — so the pill reads as a
     // single at-a-glance segment instead of two separate tinted pills. The
     // relative ⏳ chip stays separate.
-    + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + typeIco + ' ' + tdEscapeHtml(typeLabel)
+    + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + (typeIco ? typeIco + ' ' : '') + tdEscapeHtml(typeLabel)
         + (durStr ? ' \u00B7 ' + tdEscapeHtml(durStr) : '') + '</span>'
       : (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : ''))
     + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '')
@@ -622,7 +625,9 @@ globalThis.tdSetDuration = function tdSetDuration(canvasEl, days, source) {
   // Dynamic duration label.
   const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
   if (lblEl) {
-    lblEl.textContent = tdDurationLabel(days);
+    // `source` rides along, or an overnight plan's fractional stored length
+    // reads as "Quick Trip" here while every other surface says Overnight.
+    lblEl.textContent = tdDurationLabel(days, source);
   }
   tdRefreshCompletion(canvasEl, state);
   // P3.2: debounced inspector refresh.
@@ -632,8 +637,10 @@ globalThis.tdSetDuration = function tdSetDuration(canvasEl, days, source) {
 globalThis.tdDurationLabel = function tdDurationLabel(days, source) {
   // An overnight plan is a SHAPE, not a length: its stored fraction (the
   // distance to tomorrow's sunrise) would otherwise be labelled off the quick
-  // / day / multi-day ladder.
-  if (source === 'overnight') return tdResolveBadgeText('designer.when.duration.overnight', 'Overnight');
+  // / day / multi-day ladder. Callers pass the trip's `durationSource` — the
+  // label is rendered as text (summary row, section peek, duration readout),
+  // so the 🌙 the dictionary carries is what puts an icon on an overnight trip.
+  if (source === 'overnight') return tdResolveBadgeText('designer.when.duration.overnight', '🌙 Overnight');
   if (days < 1) return tdResolveBadgeText('designer.when.duration.quick', 'Quick Trip');
   if (days <= 1) return tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip');
   if (days <= 2) return tdResolveBadgeText('designer.when.duration.2day', '2-Day Trip');

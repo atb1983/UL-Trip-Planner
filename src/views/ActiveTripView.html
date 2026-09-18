@@ -7457,19 +7457,6 @@
   #at-side-activetrip-panel .atf-footer {
     background: rgba(26, 36, 58, 0.75);
   }
-  /* ✨ Triggers pill on the Active Trip widget head (user request): the
-     same quick-list affordance the Briefing head carries, injected into
-     .atf-head by atMountActiveTripTriggers after the widget mounts. The
-     wrap's auto left margin pins it to the head's right edge (the head is
-     justify-content:space-between, so the auto margin absorbs the free
-     space) and the pill sits just LEFT of the Live status badge. */
-  #at-side-activetrip-panel .atf-head .at-triggers-wrap {
-    margin-left: auto;
-  }
-  #at-side-activetrip-panel .atf-head .at-triggers-wrap + .atf-badge {
-    margin-left: 8px;
-  }
-
   /* ── My Notes section in the Briefing side panel (user request) ─────
      A read-only mirror of the My Notes widget (td_notes): head row with
      count badge + compact emoji rows. Done rows strike through.
@@ -7688,66 +7675,6 @@
     line-height: 1.45;
     color: var(--text-tertiary, #94a3b8);
   }
-
-  /* ── Trip triggers quick list (briefing head button) ──────────────── */
-  .at-triggers-wrap {
-    position: relative;
-    flex-shrink: 0;
-    /* Inline-flex so the wrap is exactly the pill's box — the wrap sits
-       next to the Live .atf-badge in .atf-head and both must read as the
-       same height, vertically centered on the head's cross axis. */
-    display: inline-flex;
-    align-items: center;
-    /* The pop is absolute below the wrap; the panel's sticky/overflow
-       context must not clip it — the wrap stays in-flow so the head row
-       keeps its height. */
-  }
-  .at-triggers-btn {
-    margin: 0; width: auto; min-width: 0; flex-shrink: 0;
-    display: inline-flex; align-items: center; gap: 4px;
-    /* Fixed 26px box matching .atf-badge (borders included via the global
-       border-box reset) + line-height:1 so the emoji and label share the
-       badge's optical center. min-height alone let the two pills drift
-       apart once the inherited line-height made one taller. */
-    height: 26px; box-sizing: border-box; line-height: 1; padding: 0 10px;
-    border-radius: 999px;
-    background: rgba(167, 139, 250, 0.12);
-    border: 1px solid rgba(167, 139, 250, 0.35);
-    color: #c4b5fd;
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
-    cursor: pointer; transition: all 0.15s ease;
-  }
-  .at-triggers-btn:hover {
-    background: rgba(167, 139, 250, 0.2);
-    border-color: rgba(167, 139, 250, 0.55);
-  }
-  .at-triggers-btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
-  .at-triggers-pop {
-    /* Anchored to .at-triggers-wrap (the button's position:relative
-       parent) — top:100%+6px drops it right under the button. Previously
-       the containing block was the whole .at-side-briefing panel, so the
-       pop rendered below the entire panel (off-view). */
-    position: absolute; top: calc(100% + 6px); right: 0;
-    width: 260px; max-width: 70vw;
-    z-index: 120;
-    display: flex; flex-direction: column; gap: 2px;
-    padding: 6px;
-    background: color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent);
-    border: 1px solid rgba(167, 139, 250, 0.25);
-    border-radius: 10px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(12px);
-  }
-  .at-triggers-pop[hidden] { display: none; }
-  .at-triggers-item {
-    display: flex; align-items: center; gap: 8px;
-    padding: 6px 8px; border-radius: 7px;
-    font-size: 11px; font-weight: 600;
-    color: var(--text-secondary, #94a3b8);
-  }
-  .at-triggers-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #f8fafc); }
-  .at-triggers-ico { flex-shrink: 0; font-size: 13px; }
 
   /* Active Trip side panel — reskinned to share the briefing chrome (user
      request: the activetrip panel was too dark and didn't match

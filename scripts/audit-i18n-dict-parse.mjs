@@ -79,7 +79,16 @@ export const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-     charcountMax:   650_000, // raised 640K → 650K (2026-09, eighteenth pass): the
+     charcountMax:   660_000, // raised 650K → 660K (2026-09, nineteenth pass): the
+    // Trip Designer's ✨ Triggers rows (designer.triggers.*: button/title/aria,
+    // empty state, activity + intensity, the two trip-shape rows, gear/journal,
+    // weather tags, warnings, route state, EN+ES) — measured 652,629 at the
+    // raise, so the 650K cap was tripped by ~2.6K of legitimate localization
+    // right after the eighteenth pass had measured 649,874 (136 chars of
+    // headroom). Same reasoning as every prior raise: the bound exists to catch
+    // a reset or a runaway bulk insertion, not to cap copy. The headroom is
+    // deliberately ~7K this time so the next legitimate pass does not trip it.
+    // Raised 640K → 650K (2026-09, eighteenth pass): the
     // map panel's marker-type filter + point-type picker copy (panel.map.filter*,
     // panel.map.choosePoiType, panel.map.*Removed, EN+ES) — measured 640,136 at
     // the raise, so the previous 640K cap was tripped by ~136 characters of

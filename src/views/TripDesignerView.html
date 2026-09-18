@@ -5980,6 +5980,69 @@
     display: none;
   }
 
+  /* ── ✨ Triggers quick list (moved here from the Active Trip) ──────────
+     The pill rides the summary card's head right beside the required-field
+     counter, and the pop is anchored to it — the same quick-list affordance
+     the Active Trip panel used to inject into its widget head, now attached
+     to the card whose sections it summarizes. The pop is absolutely placed
+     against .td-triggers-wrap so the head keeps its height, and stacking is
+     explicit: the card is @position:relative like the env card and the pop
+     must draw over the canvas, not under the next card. */
+  .td-triggers-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .td-triggers-btn {
+    margin: 0; width: auto; min-width: 0; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 4px;
+    height: 22px; box-sizing: border-box; line-height: 1; padding: 0 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
+    color: var(--td-accent, #06b6d4);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .td-triggers-btn:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 20%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
+  }
+  .td-triggers-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-triggers-pop {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    width: 260px; max-width: 70vw;
+    z-index: 120;
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 6px;
+    background: color-mix(in srgb, var(--td-surface-2, #111a2e) 96%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(12px);
+  }
+  .td-triggers-pop[hidden] { display: none; }
+  .td-triggers-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 7px;
+    font-size: 11px; font-weight: 600;
+    color: var(--td-text-secondary, #94a3b8);
+  }
+  .td-triggers-item:hover {
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-triggers-ico { flex-shrink: 0; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) {
+    .td-triggers-btn { transition: none; }
+  }
+
   .td-insp-head {
     display: flex;
     align-items: center;
@@ -9664,7 +9727,40 @@
     'designer.when.duration.2day': { en: '2-Day Trip', es: 'Viaje de 2 días' },
     'designer.when.duration.multiday': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
     'designer.when.duration.extended': { en: 'Extended Trek', es: 'Travesía larga' },
-    'designer.when.duration.overnight': { en: 'Overnight', es: 'Pernocta' },
+    // The 🌙 belongs in the VALUE, not in the markup: `[data-i18n]` chips are
+    // rewritten to textContent, so an icon sitting in the button was silently
+    // stripped on the first i18n walk (user report: "overnight needs an
+    // icon"). This view dict OVERRIDES the bridge dict for the same key
+    // (`globalReapplyI18n` merges window.i18nDict last), so BOTH must carry
+    // it — keep js/i18n-dict.mjs in step.
+    'designer.when.duration.overnight': { en: '🌙 Overnight', es: '🌙 Pernocta' },
+
+    // ── ✨ Triggers quick list (moved from the Active Trip) ──────────
+    // The rows are built by js/views/trip-designer/triggers.mjs through
+    // tdI18nFmt, so {activity}/{n}/{tags}/{high}/{med} interpolate from the
+    // live state. Values live here (the dict this view resolves through at
+    // runtime — globalReapplyI18n merges window.i18nDict last) and are
+    // mirrored in js/i18n-dict.mjs for the bridge's own lookups.
+    'designer.triggers.btn': { en: '✨ Triggers', es: '✨ Factores' },
+    'designer.triggers.title': { en: 'What is driving this trip', es: 'Qué está impulsando este viaje' },
+    'designer.triggers.listAria': { en: 'Trip triggers', es: 'Factores del viaje' },
+    'designer.triggers.empty': { en: 'No trip data yet — triggers appear once the trip is set.', es: 'Aún no hay datos del viaje — los factores aparecen cuando el viaje esté configurado.' },
+    'designer.triggers.activity': { en: '{activity} activity', es: 'Actividad: {activity}' },
+    'designer.triggers.intensity': { en: '{level} intensity', es: 'Intensidad {level}' },
+    'designer.triggers.overnight': { en: 'Overnight trip', es: 'Pernocta' },
+    'designer.triggers.overnightPitch': { en: 'Overnight trip — Pitch Guide active', es: 'Pernocta — guía de acampada activa' },
+    'designer.triggers.quick': { en: 'Quick trip — no pitch guide', es: 'Viaje corto — sin guía de acampada' },
+    'designer.triggers.gearOn': { en: 'Gear pack on · {n} items', es: 'Equipaje activo · {n} elementos' },
+    'designer.triggers.gearOff': { en: 'Gear pack off', es: 'Equipaje desactivado' },
+    'designer.triggers.journalOn': { en: 'Journal enabled', es: 'Diario activado' },
+    'designer.triggers.journalOff': { en: 'Journal off', es: 'Diario desactivado' },
+    'designer.triggers.weather': { en: '{tags} picked up', es: 'Condiciones detectadas: {tags}' },
+    'designer.triggers.warnings': { en: '{high} high · {med} med warnings', es: '{high} avisos altos · {med} medios' },
+    'designer.triggers.routeOn': { en: 'Route loaded', es: 'Ruta cargada' },
+    'designer.triggers.routeOff': { en: 'No route loaded', es: 'Sin ruta cargada' },
+    'designer.triggers.tagCold': { en: 'Cold', es: 'Frío' },
+    'designer.triggers.tagRain': { en: 'Rain', es: 'Lluvia' },
+    'designer.triggers.tagWind': { en: 'Wind', es: 'Viento' },
     // 🛡️ Recommended chips — safest departure/duration (sunrise-aware +
     // weather-aware). Placeholders ({time}/{sunrise}/{sunset}/{buffer}/
     // {temp}/{hours}/{label}) are substituted in JS at runtime.

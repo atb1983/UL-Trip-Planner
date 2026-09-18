@@ -265,7 +265,12 @@
     // (tdDurationLabel). Checked BEFORE the length ladder, because the whole
     // point is that the length cannot answer this question.
     if (durationSource === 'overnight') {
-      return { icon: '🌙', label: _chipT('designer.when.duration.overnight', 'Overnight'), statesLength: false };
+      // The 🌙 rides IN the label: that dictionary value is what the
+      // `[data-i18n]` duration chip renders as its whole text, so the icon
+      // lives there and this slot stays empty — the same split the designer's
+      // When pill uses (`typeIco` is '' for overnight). Filling both put two
+      // moons on the chip; the fallback carries it for a key-less boot.
+      return { icon: '', label: _chipT('designer.when.duration.overnight', '🌙 Overnight'), statesLength: false };
     }
     if (typeof days !== 'number' || days <= 0) return null;
     if (days < 1) return { icon: '⚡', label: 'Quick Trip', statesLength: false };
@@ -392,6 +397,10 @@
           } else if (ico.textContent !== undefined) {
             ico.textContent = item.icon;
           }
+          // A text-only chip (the icon lives in the LABEL, e.g. the overnight
+          // 🌙) hides the slot: .trip-chip is inline-flex with a 4px gap, so
+          // an empty span still pushed the label off by a gap-width.
+          if (ico.hidden !== undefined) ico.hidden = !(item.icon || item.iconHtml);
         }
         var txt = chip.querySelector('.trip-chip-txt');
         if (txt && txt.textContent !== undefined) txt.textContent = item.label;

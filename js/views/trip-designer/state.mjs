@@ -474,6 +474,19 @@ globalThis.SUMMARY_TEMPLATE = `
       <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
     </div>
     <span class="td-summary-head-right">
+      <!-- ✨ Triggers (user request): moved here from the Active Trip's
+           widget head. It answers "what is driving this trip" while those
+           inputs are still being edited, and the pop is filled by
+           js/views/trip-designer/triggers.mjs (tdFillTriggersPop). A real
+           <button> inside the card's toggle head, so the head's own click
+           handler ignores clicks that land on it. -->
+      <span class="td-triggers-wrap">
+        <button type="button" class="td-triggers-btn" id="td-triggers-btn" aria-haspopup="true" aria-expanded="false"
+          aria-label="What is driving this trip" data-i18n-aria-label="designer.triggers.title"
+          title="What is driving this trip" data-i18n-title="designer.triggers.title"
+          data-i18n="designer.triggers.btn">✨ Triggers</button>
+        <div class="td-triggers-pop" id="td-triggers-pop" hidden role="list" aria-label="Trip triggers" data-i18n-aria-label="designer.triggers.listAria"></div>
+      </span>
       <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
@@ -571,7 +584,13 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            aria-label/title reuse the ↻ button's own key so the two refresh
            entry points can never be described differently. -->
       <button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden>Stale</button>
-      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">${(window.UL_ICONS || {}).svgCloudSun || ''}️</button>
+      <!-- Full forecast (user request): the glyph is the DETAIL-view chart,
+           not the cloud-sun — the card title beside it already wears the
+           weather identity, and the three-ray cloud blurs at this size.
+           (The old markup also kept a stray U+FE0F after the inline SVG: the
+           orphan of the emoji this button used to be, left behind by the
+           chrome→SVG migration and invisible to the presentation audit.) -->
+      <button type="button" class="ic ic-muted td-env-forecast-btn" id="td-env-forecast-btn" aria-label="Open full forecast" title="Forecast">${(window.UL_ICONS || {}).svgForecast || ''}</button>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </span>
   </div>

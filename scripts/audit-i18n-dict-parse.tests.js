@@ -87,7 +87,7 @@ test('current Phase 142 banner count matches EXPECTED.phase142Banner (1)', async
   assert.equal(banners, 1, `current banners: ${banners}; if this deviates the audit must be updated`);
 });
 
-test('current charcount is within EXPECTED range (20000 - 640000)', async () => {
+test('current charcount is within EXPECTED range', async () => {
   // 2026-08: the bound was stale at 394K while the audit script had already
   // moved to 407K (the test was not synced). Raised to 419K for the same
   // legitimate expansion as the audit's own cap (hydration i18n keys + 26
@@ -106,6 +106,10 @@ test('current charcount is within EXPECTED range (20000 - 640000)', async () => 
   // longer names), but the test was not synced, so it had been failing on a
   // clean checkout ever since. Mirror EXPECTED.charcountMax from
   // audit-i18n-dict-parse.mjs rather than hand-picking a number here.
+  // Raised 650K → 660K (2026-09, nineteenth pass): the Trip Designer's
+  // ✨ Triggers rows (designer.triggers.*, EN+ES) — and the test NAME no longer
+  // states the bound, precisely because it went stale twice while the
+  // assertion below always read EXPECTED.
   //
   // Measured on LF-normalized text (same as the audit script): the cap tracks
   // catalog size, so a CRLF checkout must not inflate the count past it.

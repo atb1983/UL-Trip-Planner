@@ -9556,107 +9556,28 @@ tester.group('Group 33-C2c — AT side panels append the owning-plugin credit fo
     'activetrip (base surface) renders NO plugin credit (got ' + activeHost._credits.length + ')');
 });
 
-// ─── Group 33-C2d: ✨ Triggers wrap rides the Active Trip widget head ──
-// User request: the at-canvas-inspector-activetrip surface was missing the
-// Briefing head's at-triggers-wrap. atMountActiveTripTriggers injects the
-// wrap into the mounted widget's .atf-head (left of the Live badge) and
-// wires the SAME trip-trigger list (atBuildTripTriggers). This panel mock
-// carries a real .atf-head so the whole inject + wire path runs.
-tester.group('Group 33-C2d — activetrip injects the ✨ Triggers wrap into the widget head', function () {
+// ─── Group 33-C2d (retired): ✨ Triggers moved to the Trip Designer ────
+// User request: move the ✨ Triggers control into the Trip Designer. The
+// Briefing-head wrap AND the widget-head injection are gone — the control now
+// lives in the designer's Trip Summary card head (js/views/trip-designer/
+// triggers.mjs + the .td-triggers-* markup/styles). This pins the retirement
+// so a second copy cannot be re-grown on the deployed surface, and pins the
+// one home the control moved to.
+tester.group('Group 33-C2d — the Active Trip no longer carries the ✨ Triggers control', function () {
   const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
-  tester.assertContains(mjsSrc, 'function atMountActiveTripTriggers()',
-    'ActiveTripView.mjs defines atMountActiveTripTriggers');
-  tester.assertContains(mjsSrc, "_atFillTriggersPop(pop)",
-    'Active Trip triggers pop hydrates through the shared _atFillTriggersPop');
-  tester.assertContains(htmlSrc, '#at-side-activetrip-panel .atf-head .at-triggers-wrap {',
-    'ActiveTripView.html styles the injected wrap inside the widget head');
-
-  const win = makeDefaultSandboxWindow();
-  win.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ activity: 'hike', intensity: 'high', durationDays: 2, origin: 'Sierra' }));
-  const headChildren = [];
-  const badge = { className: 'atf-badge', parentNode: null };
-  const head = {
-    children: headChildren,
-    _insertedBefore: null,
-    querySelector: function (sel) {
-      if (sel === '.atf-badge') return badge;
-      if (sel === '.at-triggers-wrap') return null;
-      return null;
-    },
-    insertBefore: function (node, ref) { headChildren.push(node); head._insertedBefore = ref; },
-    appendChild: function (node) { headChildren.push(node); },
-  };
-  badge.parentNode = head;
-  const activePanel = {
-    style: { display: 'none' },
-    querySelector: function (sel) { return (sel === '.atf-head') ? head : null; },
-  };
-  const created = [];
-  const docHandlers = {};
-  const doc = {
-    getElementById: function (id) {
-      if (id === 'at-canvas-inspector') return { closest: function () { return null; } };
-      if (id === 'at-canvas-inspector-activetrip') return { innerHTML: '', closest: function () { return activePanel; } };
-      if (id === 'at-side-activetrip-panel') return activePanel;
-      return null;
-    },
-    querySelector: function () { return null; },
-    createElement: function (tag) {
-      const el = {
-        _tag: tag, _attrs: {}, _text: '', _children: [], _handlers: {},
-        className: '',
-        hidden: false,
-        type: '',
-        innerHTML: '',
-        textContent: '',
-        style: {},
-        setAttribute: function (k, v) { el._attrs[k] = String(v); },
-        getAttribute: function (k) { return el._attrs[k]; },
-        appendChild: function (c) { el._children.push(c); },
-        addEventListener: function (type, fn) { (el._handlers[type] = el._handlers[type] || []).push(fn); },
-      };
-      created.push(el);
-      return el;
-    },
-    addEventListener: function (type, fn) { (docHandlers[type] = docHandlers[type] || []).push(fn); },
-    removeEventListener: function () {},
-    body: { contains: function () { return true; } },
-    head: {},
-  };
-  win.__document__ = doc;
-  const sandbox = runOrchestratorInSandbox(win);
-  sandbox.window.mountActiveTripFull = function () {};
-  sandbox.window.globalShowPanel('activetrip');
-
-  const wrap = created.filter(function (el) { return el.className === 'at-triggers-wrap'; })[0];
-  tester.assert(!!wrap, 'activetrip route injects an element with class at-triggers-wrap');
-  tester.assert(head._insertedBefore === badge && headChildren.indexOf(wrap) !== -1,
-    'the wrap is inserted into .atf-head right before the Live badge');
-  const btn = wrap && wrap._children.filter(function (c) { return c._tag === 'button'; })[0];
-  const pop = wrap && wrap._children.filter(function (c) { return c._tag === 'div' && c.className === 'at-triggers-pop'; })[0];
-  tester.assert(!!btn && btn.textContent === '✨ Triggers',
-    'the wrap carries the ✨ Triggers button (got "' + (btn && btn.textContent) + '")');
-  tester.assert(!!btn && btn._attrs['aria-haspopup'] === 'true' && btn._attrs['aria-expanded'] === 'false',
-    'button exposes aria-haspopup + collapsed aria-expanded');
-  tester.assert(!!pop && pop._attrs['role'] === 'list' && pop.hidden === true,
-    'the wrap carries a hidden role=list pop (hydrated on open)');
-  tester.assert(!!pop && pop.innerHTML.indexOf('hike activity') !== -1,
-    'pop is pre-hydrated with the SAME trip triggers as Briefing (hike activity)');
-
-  // Click the pill → the pop opens + re-hydrates (aria-expanded true).
-  if (btn && btn._handlers.click) {
-    btn._handlers.click.forEach(function (fn) {
-      fn({ stopPropagation: function () {}, preventDefault: function () {} });
-    });
-  }
-  tester.assert(pop.hidden === false && btn._attrs['aria-expanded'] === 'true',
-    'clicking the pill opens the pop and flips aria-expanded');
-  // Escape (document keydown) closes it again.
-  (docHandlers['keydown'] || []).forEach(function (fn) { fn({ key: 'Escape' }); });
-  tester.assert(pop.hidden === true && btn._attrs['aria-expanded'] === 'false',
-    'Escape closes the Active Trip triggers pop');
+  ['at-triggers-wrap', 'at-triggers-btn', 'at-triggers-pop', 'atBuildTripTriggers',
+   'atMountActiveTripTriggers', 'atWireTriggers', '_atFillTriggersPop', 'atHydrateTriggers',
+   '_atTripTriggersCleanup'].forEach(function (needle) {
+    tester.assert(mjsSrc.indexOf(needle) === -1 && htmlSrc.indexOf(needle) === -1,
+      'ActiveTripView no longer references ' + needle);
+  });
+  // …and its new home owns it (one implementation, not two).
+  const triggersSrc = fs.readFileSync(__dirname + '/../../js/views/trip-designer/triggers.mjs', 'utf8');
+  tester.assertContains(triggersSrc, 'globalThis.tdBuildTripTriggers',
+    'the Trip Designer owns the ONE trip-trigger builder');
+  tester.assertContains(fs.readFileSync(__dirname + '/TripDesignerView.html', 'utf8'), '.td-triggers-pop',
+    'the Trip Designer styles the triggers pop');
 });
 
 // ─── Group 33-C3: weather step reveals the confirm-weather CTA ────────
@@ -12646,62 +12567,6 @@ tester.group('Group 40b4 — multi-day hazards group under per-day headers', fun
   const windIdx = opts.items.indexOf(firstWind[0]);
   const rainIdx = opts.items.indexOf(firstRain[0]);
   tester.assert(windIdx < rainIdx, 'day 1 hazard lists before day 2 hazard');
-});
-
-// ─── Group 40c: triggers list hides weather conditions when the weather plugin is off ─────
-tester.group('Group 40c — triggers list hides weather conditions when the weather plugin is off', function () {
-  // User request: the ✨ Triggers popover must not mention weather/forecast
-  // data when the weather plugin is disabled — the item is gated on the
-  // same atIsPluginEnabled('weather') seam as the hero weather block.
-  function labelsWith(pluginOn) {
-    const win = makeDefaultSandboxWindow();
-    win.globalIsPluginEnabled = function (id) { return id === 'weather' ? pluginOn : true; };
-    const sb = runOrchestratorInSandbox(win);
-    sb.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
-    // A live-looking weather service is attached to window regardless of the
-    // plugin toggle (boot mirror) — the gate must still hide its trigger.
-    sb.window.WeatherInteractor = {
-      getWeatherData: function () { return { current: { temp: 2, rain: 40, wind: 30 } }; },
-    };
-    return sb.atBuildTripTriggers().map(function (it) { return it.label; }).join('|');
-  }
-  const on = labelsWith(true);
-  tester.assert(/Cold/.test(on) && /picked up/.test(on),
-    'weather plugin on → weather conditions trigger present (got "' + on + '")');
-  const off = labelsWith(false);
-  tester.assert(off.indexOf('Cold') === -1 && off.indexOf('picked up') === -1,
-    'weather plugin off → NO weather conditions trigger in the list (got "' + off + '")');
-});
-
-// ─── Group 40d: the triggers list reads an overnight plan as overnight ──────
-tester.group('Group 40d — triggers list reads an overnight plan as an overnight trip', function () {
-  // User report: a trip planned with the 🌙 Overnight When chip was listed as
-  // "⚡ Quick trip — no pitch guide". An overnight plan stores a FRACTIONAL
-  // durationDays (the distance from its start to tomorrow's sunrise), so the
-  // `days >= 1` test filed it as a sub-day loop; the SHAPE travels alongside
-  // the length as durationSource (designer) / tripType (app-wide alias).
-  function labelsFor(draftExtra) {
-    const win = makeDefaultSandboxWindow();
-    const sb = runOrchestratorInSandbox(win);
-    const draft = Object.assign({
-      origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T20:00',
-      crew: 'solo', durationDays: 0.5
-    }, draftExtra);
-    sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
-    return sb.atBuildTripTriggers().map(function (it) { return it.icon + ' ' + it.label; }).join('|');
-  }
-  const overnight = labelsFor({ durationSource: 'overnight' });
-  tester.assert(overnight.indexOf('Overnight trip') !== -1,
-    'durationSource overnight → overnight trigger present (got "' + overnight + '")');
-  tester.assert(overnight.indexOf('Quick trip') === -1,
-    'durationSource overnight → NO quick-trip trigger (got "' + overnight + '")');
-  const alias = labelsFor({ tripType: 'overnight' });
-  tester.assert(alias.indexOf('Overnight trip') !== -1 && alias.indexOf('Quick trip') === -1,
-    'tripType overnight is recognised as the same shape (got "' + alias + '")');
-  const quick = labelsFor({ durationSource: '' });
-  tester.assert(quick.indexOf('Quick trip — no pitch guide') !== -1,
-    'a shapeless sub-day plan is still listed as a quick trip (got "' + quick + '")');
 });
 
 // ─── Group 39: tdTrailLaunched persists across reloads ───────────────

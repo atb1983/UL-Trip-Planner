@@ -356,8 +356,11 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
   });
   const dur = overnight.filter(function (c) { return c.key === 'duration'; })[0];
   tester.assert(!!dur, 'an overnight plan still renders a duration chip');
-  tester.assertEq(dur.icon, '🌙', 'the overnight chip wears the moon');
-  tester.assertEq(dur.label, 'Overnight · 12h', 'shape label + stored length, never "Quick Trip"');
+  // The moon rides in the LABEL, not the icon slot: the shared dictionary
+  // value is the chip's whole text, so a second 🌙 in the slot doubled it.
+  tester.assertEq(dur.icon, '', 'the overnight chip leaves the icon slot to its label');
+  tester.assertEq(dur.label, '\u{1F319} Overnight · 12h',
+    'shape label (with the 🌙 it carries) + stored length, never "Quick Trip"');
   tester.assertEq(dur.typeClass, true, 'keeps the designer type-chip treatment');
 
   // The SAME numbers with NO marker: the ambiguous case, and the window is
@@ -368,8 +371,8 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
   // pass the length and forget the shape entirely.
   const derived = TSC.buildChipList({ startDate: '2026-09-17T20:00', durationDays: 0.5, durationType: true });
   const ddur = derived.filter(function (c) { return c.key === 'duration'; })[0];
-  tester.assertEq(ddur.icon, '🌙', 'a marker-less plan that crosses the night derives the overnight shape');
-  tester.assertEq(ddur.label, 'Overnight · 12h', 'the derived shape carries the same copy as the stored one');
+  tester.assertEq(ddur.icon, '', 'a marker-less plan that crosses the night derives the overnight shape');
+  tester.assertEq(ddur.label, '\u{1F319} Overnight · 12h', 'the derived shape carries the same copy as the stored one');
 
   // The derivation is narrow on purpose — a genuine evening loop is untouched:
   // 18:45 + 2h ends the SAME day.
@@ -392,7 +395,7 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
   // not the definition.
   const long = TSC.buildChipList({ durationDays: 2, durationType: true, durationSource: 'overnight' });
   tester.assertEq(long.filter(function (c) { return c.key === 'duration'; })[0].label,
-    'Overnight · 2d', 'the shape wins for a multi-day overnight plan as well');
+    '\u{1F319} Overnight · 2d', 'the shape wins for a multi-day overnight plan as well');
 
   // Spanish through the shell's globalT bridge — the label is dictionary copy,
   // not a hardcoded English string.
@@ -404,6 +407,28 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
   tester.assertEq(es.filter(function (c) { return c.key === 'duration'; })[0].label,
     'Pernocta · 12h', 'the overnight label resolves through the shared dictionary');
   sandbox.window.globalT = prevT;
+
+  // ── The icon must actually SURVIVE the i18n walk (user report: "overnight
+  // needs an icon"). `[data-i18n]` elements are rewritten to textContent from
+  // the dictionary, so a 🌙 shipped in the designer's chip MARKUP was stripped
+  // on the first walk: the VALUE has to carry it, in BOTH dictionaries —
+  // `globalReapplyI18n` merges window.i18nDict (the view's inline dict, which
+  // Object.assigns this key last) OVER the imported bridge dict, so the view
+  // file is the one that wins on screen.
+  const MOON = '\u{1F319}';
+  const bridgeDict = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+  const viewDict = fs.readFileSync(__dirname + '/../views/TripDesignerView.html', 'utf8');
+  tester.assert(new RegExp("'designer\\.when\\.duration\\.overnight':\\s*'" + MOON + " Overnight'").test(bridgeDict),
+    'js/i18n-dict.mjs: the overnight label carries the 🌙 (EN)');
+  tester.assert(new RegExp("'designer\\.when\\.duration\\.overnight':\\s*'" + MOON + " Pernocta'").test(bridgeDict),
+    'js/i18n-dict.mjs: the overnight label carries the 🌙 (ES)');
+  tester.assert(new RegExp("'designer\\.when\\.duration\\.overnight':\\s*\\{ en: '" + MOON + " Overnight', es: '" + MOON + " Pernocta' \\}").test(viewDict),
+    'TripDesignerView.html: the view dict (which overrides the bridge) carries the 🌙 in both locales');
+  // …and the chip's own fallback must carry it too, or a boot with no
+  // dictionary at all renders a moonless "Overnight".
+  const bare = TSC.buildChipList({ durationDays: 0.5, durationType: true, durationSource: 'overnight' });
+  tester.assertEq(bare.filter(function (c) { return c.key === 'duration'; })[0].label,
+    '🌙 Overnight · 12h', 'the key-less fallback still wears the moon');
 });
 
 // ─── Group 4-F: resolveDurationSource — the ONE shape reader ────────────────
