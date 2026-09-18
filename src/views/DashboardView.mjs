@@ -688,7 +688,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-achievements': 'Achievements',
   'slot-map': 'DashboardMap',
   'slot-celestial-outlook': 'CelestialOutlook',
-  'slot-water-radar': 'WaterRadar',
+  'slot-water-radar': 'NearbyTrails',
   'slot-weather-timeline': 'WeatherTimeline'
 };
 var DASHBOARD_SLOT_CATEGORIES = {

@@ -44,7 +44,7 @@ Purpose: map the requested trail/navigation feature set against the current code
 
 ### Water & Resupply Distance Trackers
 - **Status:** Partial / mostly implemented
-- **Evidence:** `src/views/widgets/WaterRadarWidget.mjs` is implemented with:
+- **Evidence:** `src/views/widgets/NearbyTrailsWidget.mjs` is implemented with:
   - Distance to next water source
   - Flow rate reliability
   - Purification requirements
@@ -138,8 +138,8 @@ Purpose: map the requested trail/navigation feature set against the current code
 
 ### Resupply Planning
 - **Status:** Not implemented (tracking only)
-- **Evidence:** Water radar tracks distance to water (`WaterRadarWidget.mjs`) with hardcoded `DEFAULT_WATER_SOURCES`; no resupply-town/campsite distance planner exists beyond that widget.
-- **Code references:** `src/views/widgets/WaterRadarWidget.mjs`, `src/views/TripDesignerView.html`
+- **Evidence:** Nearby Trails POIs tracks distance to water (`NearbyTrailsWidget.mjs`) from route waypoints; no resupply-town distance planner exists beyond that widget.
+- **Code references:** `src/views/widgets/NearbyTrailsWidget.mjs`, `src/views/TripDesignerView.html`
 - **Gaps:** distance/elevation to resupply towns and campsites, carry-planning math (overlaps PR-AT.2 consumables math).
 - **Related PR:** PR-TF.4 + PR-TF.13
 
@@ -249,7 +249,7 @@ Newly detected during the 2026-08 audit pass (not part of the original trail-fea
 - `js/elevation-profile.mjs`
 - `src/views/widgets/ElevationProfileWidget.mjs`
 - `src/views/widgets/ElevationProfileFullWidget.mjs`
-- `src/views/widgets/WaterRadarWidget.mjs`
+- `src/views/widgets/NearbyTrailsWidget.mjs`
 - `src/views/widgets/TripRouteWidget.mjs`
 - `src/views/widgets/AlpineConditionsWidget.mjs`
 - `src/views/widgets/HydrationTrackerWidget.mjs`
@@ -302,12 +302,12 @@ The following scoped PRs close the gaps identified above. Each PR maps to the mi
 - **Files:** new `js/sight-lines.mjs` (+ `.tests.js`) included in `index-shell.html`, `src/components/mapLeaflet.js` (+ tests), `src/panels/MapPanel.mjs` (+ tests)
 - **Validation:** ✅ `js/sight-lines.tests.js` 45 pass; `mapLeaflet.tests.js` 112 pass (9 new sight-line: two lines + dots drawn, from→to geometry, dashed, re-render replaces, clear idempotent, guards); `MapPanel.tests.js` 112 pass; eslint clean; gas-style + mirror-pairs clean
 
-### PR-TF.4: Water Radar Data Integration + Resupply/Campsite Trackers
+### PR-TF.4: Nearby Trails POIs Data Integration + Resupply/Campsite Trackers
 - **Status:** ✅ Implemented (2026-08) — incl. the live route-proximity follow-up (second pass)
-- **Scope:** Added a category tab switcher to `src/views/widgets/WaterRadarWidget.mjs` — 💧 Water / ⛺ Shelter / 🏕️ Campsite / 🏪 Resupply — each with its own POI list, hero, and status tags. Water keeps the original carry-recommendation banner; non-water categories get a clean category hero. POI data comes from `DEFAULT_POI_LISTS` unless the caller injects `props.poi` (`{ water, shelter, campsite, resupply }`). Distance badges go through the canonical `Units.formatDistance` (falls back to km).
+- **Scope:** Added a category tab switcher to `src/views/widgets/NearbyTrailsWidget.mjs` — 💧 Water / ⛺ Shelter / 🏕️ Campsite / 🏪 Resupply — each with its own POI list, hero, and status tags. Water keeps the original carry-recommendation banner; non-water categories get a clean category hero. POI data comes from route waypoints by point type unless the caller injects `props.poi` (`{ water, shelter, campsite, resupply }`). Distance badges go through the canonical `Units.formatDistance` (falls back to km).
 - **Follow-up delivered (2026-08, second pass) — real route-proximity:** when `props.poi` entries carry coordinates AND `props.route` has GeoJSON geometry, distances are **computed from the actual route** — each POI's km-along-route via the nearest polyline projection (`GpsTrail.nearestRouteKm`, the general form behind the GPS-cursor helper) — and lists are sorted by it (closest first). Entries without coords keep their supplied km; no route → lists unchanged. Never fabricates. The remaining gap is a real source *database* of POIs (community/curated) — that stays out of scope by the no-photo/no-share product stance.
-- **Files:** `src/views/widgets/WaterRadarWidget.mjs` (`_routeAwarePois`), `js/gps-trail.mjs` (`nearestRouteKm`, + tests), `src/views/widgets/WaterRadarWidget.tests.js`
-- **Validation:** ✅ `WaterRadarWidget.tests.js` 27 pass (3 new: computed km replaces stub, no-route keeps supplied km); `js/gps-trail.tests.js` 15 pass; eslint + build clean
+- **Files:** `src/views/widgets/NearbyTrailsWidget.mjs` (`_routeAwarePois`), `js/gps-trail.mjs` (`nearestRouteKm`, + tests), `src/views/widgets/NearbyTrailsWidget.tests.js`
+- **Validation:** ✅ `NearbyTrailsWidget.tests.js` 27 pass (3 new: computed km replaces stub, no-route keeps supplied km); `js/gps-trail.tests.js` 15 pass; eslint + build clean
 
 ### PR-TF.5: Photo-Geotagging Waypoints + Community Share
 - **Status: ✅ Implemented (2026-08, trimmed per product decision).** Quick notes only — **no photo uploads and no community share** (owner decision).

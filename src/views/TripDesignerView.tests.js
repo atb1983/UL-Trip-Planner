@@ -12173,10 +12173,11 @@ async function runTests() {
     // ── (a) One home, in the Trip Summary card head ──────────────────────
     // User request: move the ✨ Triggers control out of the Active Trip (where
     // it existed twice: the Briefing head wrap + the widget-head injection)
-    // and into the Trip Designer. The card head is the natural home: the rows
-    // summarize exactly the sections this card counts.
-    t.assert(/<span class="td-triggers-wrap">[\s\S]*?id="td-triggers-btn"[\s\S]*?id="td-triggers-pop"[\s\S]*?<\/span>[\s\S]{0,200}?insp-summary-counter/.test(mjsSrc),
-      'the ✨ Triggers wrap rides the summary card head, ahead of the required-field counter');
+    // and into the Trip Designer. The sticky deploy bar is the natural home:
+    // the triggers answer "what is driving this trip" alongside the Create
+    // action, and the head keeps its layout with the label + actions.
+    t.assert(/<span class="td-triggers-wrap">[\s\S]*?id="td-triggers-btn"[\s\S]*?id="td-triggers-pop"[\s\S]*?<\/span>[\s\S]{0,200}?td-sticky-actions/.test(mjsSrc),
+      'the ✨ Triggers wrap rides the sticky deploy bar, left of the Reset/pin actions');
     t.assert(/id="td-triggers-btn"[^>]*data-i18n="designer\.triggers\.btn"/.test(mjsSrc),
       'the button label is dictionary copy (designer.triggers.btn), never a hardcoded string');
     t.assert(/id="td-triggers-btn"[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/.test(mjsSrc),

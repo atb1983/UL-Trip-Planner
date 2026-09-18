@@ -170,7 +170,7 @@ migrate them, rather than repeating the expression a 56th time.
   `HydrationTrackerFullWidget:209`, `JournalWidget:324`, `PitchFullWidget:108`, `PitchWidget:169`,
   `ScoreFullWidget:96,294`, `TrailTipsWidget:69`, `TripDialerFullWidget:274,591`,
   `TripDialerWidget:2179,3558,3956,3968`, `WeatherFullWidget:72`,
-  `WeatherTimelineWidget:856,1671,1778,1819`, `WaterRadarWidget:114`,
+   `WeatherTimelineWidget:856,1671,1778,1819`, `NearbyTrailsWidget:114`,
   `WaypointCheckInWidget:61`
   (the Weather Map widgets listed here were removed entirely — see
   "The Weather Map is gone" below)
@@ -568,7 +568,7 @@ temporary page; the harness was deleted afterwards, so nothing scratch is commit
 ### Still open on this surface (not changed here)
 
 * **The tab row is the only tab bar in the app with no tab semantics.** `JournalFullWidget`,
-  `ForecastFullWidget`, `WaterRadarWidget`, `WeatherFullWidget`, `WeatherTimelineFullWidget`,
+  `ForecastFullWidget`, `NearbyTrailsWidget`, `WeatherFullWidget`, `WeatherTimelineFullWidget`,
   `GearPackWidget` and `GearOptimizerWidget` all set `role="tablist"`; this one sets nothing, so
   assistive tech reads three plain buttons with no selected state. Note the other seven set
   `role="tab"` **without** roving `tabindex`, which is its own defect — so the right fix is a shared

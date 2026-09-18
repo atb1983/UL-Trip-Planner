@@ -276,11 +276,6 @@
       <span class="emoji" aria-hidden="true">📍</span>
       <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
     </div>
-    <!-- The whole preview map is tappable (user request — no ⛶ button):
-         with an applied coordinate route, a tap / Enter / Space opens the
-         route fullscreen in the read-only MapPanel drill-in. refresh toggles
-         data-tappable + tabindex + aria-label; the hosts wire the action. -->
-    <span class="ic" data-bind="canvas-map-pill">⏳ Set origin</span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-canvas-map-body" id="td-canvas-map-body">
@@ -408,7 +403,6 @@
     // canvas / sandboxed DOM resolves it too.
     var mapCard = rootEl.querySelector('#td-canvas-map-card');
     if (!mapCard) return;
-    var pill = mapCard.querySelector('[data-bind="canvas-map-pill"]');
     var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
     var hint = mapCard.querySelector('[data-bind="canvas-map-hint"]');
     var coords = mapCard.querySelector('[data-bind="canvas-map-coords"]');
@@ -533,8 +527,6 @@
       var chainKm = chainFromTrip
         ? straightLineKm(routePts)
         : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0');
-      if (pill) pill.textContent = (chainFromTrip ? '📍 ' : '🗺️ ')
-        + (routeName.length > 16 ? routeName.substring(0, 15) + '…' : routeName);
       if (pin) pin.style.display = 'none';
       if (coords) coords.textContent = stops + ' stops' + (chainKm ? ' · ' + chainKm + ' km' : '');
       if (hint) hint.textContent = chainFromTrip
@@ -544,12 +536,10 @@
       if (routeSvg) routeSvg.hidden = true;
       if (state.origin) {
         var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
-        if (pill) pill.textContent = '📍 ' + shortOrigin;
         if (pin) pin.style.display = 'flex';
         if (coords) coords.textContent = state.origin;
         if (hint) hint.textContent = state.origin;
       } else {
-        if (pill) pill.textContent = resolveText('designer.canvas.map.pill.set', '⏳ Set origin');
         if (pin) pin.style.display = 'none';
         if (coords) coords.textContent = '—';
         if (hint) hint.textContent = resolveText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');

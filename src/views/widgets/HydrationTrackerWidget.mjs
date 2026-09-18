@@ -47,7 +47,7 @@
     // re-run (state unchanged), so the inner .widget wrapper never receives
     // the mirrored attribute — wrapper-scoped rules would hide BOTH the body
     // and the preview, leaving a blank mini card (AT mini-blank bug). Same
-    // slot-scoped pattern as TripRoute / WaterRadar / Alpine. The global
+    // slot-scoped pattern as TripRoute / NearbyTrails / Alpine. The global
     // [data-widget-state=mini] rule forces the preview into a single nowrap
     // row, so the secondary nutrition line + progress bar are hidden instead
     // of being ellipsis-clipped (user request: "justify left, only crucial

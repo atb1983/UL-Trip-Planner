@@ -2546,36 +2546,6 @@
    ]
   ],
   [
-   "wr-add-source-form",
-   [
-    {
-     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
-     "line": 736,
-     "kind": "id"
-    },
-    {
-     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
-     "line": 766,
-     "kind": "id"
-    }
-   ]
-  ],
-  [
-   "wr-add-source-toggle",
-   [
-    {
-     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
-     "line": 737,
-     "kind": "id"
-    },
-    {
-     "file": "src\\views\\widgets\\WaterRadarWidget.mjs",
-     "line": 767,
-     "kind": "id"
-    }
-   ]
-  ],
-  [
    "wtf-filters-pop",
    [
     {

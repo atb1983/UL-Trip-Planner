@@ -1,30 +1,28 @@
 /**
- * WaterRadarWidget.mjs — Trail POI Waypoint Radar widget.
+ * NearbyTrailsWidget.mjs — Nearby Trails POIs widget.
  * ========================================================
  * Belongs to the Hydration plugin and complies with BaseWidget chrome & contracts.
  *
  * Displays:
  *   - BaseWidget header with emoji, auto-translated title, and next-source meta
  *   - Collapsible mini-preview for collapsed/overview state ([data-widget-state="mini"])
- *   - On-Trail resource radar by category (water / shelter / campsite / resupply):
+ *   - On-Trail resource radar by category (water / shelter / camp / food):
  *     every entry comes from the ACTIVE route's waypoints tagged with the
  *     matching point type (💧 water, 🛖 shelter, ⛺ camp, 🍽️ food) — never
  *     fabricated sample data. Distance is km-along-route (cumulative legs).
- *   - ALL categories accept MANUAL entries (persisted to localStorage), so a
- *     source the user knows about but hasn't tagged on the map can still be
- *     tracked. Manual entries support add, edit, and remove.
- *   - Dynamic carry recommendation for the next reliable water source
+ *   - Dynamic carry recommendation for the next reliable water/food source
+ *   - Intake logging for water/food consumed today
  *
  * Mount contract:
- *   window.mountWaterRadarWidget(slotEl, props)
- *   window.unmountWaterRadarWidget(slotEl)
- *   window.refreshWaterRadarWidget(slotEl, data)
+ *   window.mountNearbyTrailsWidget(slotEl, props)
+ *   window.unmountNearbyTrailsWidget(slotEl)
+ *   window.refreshNearbyTrailsWidget(slotEl, data)
  *
  * props:
  *   { waypoints?: [{lat,lon,name,pointType,customPointType}],  // explicit list wins
  *     route?: { routeFeature? },                               // (reserved: geometry)
  *     poi?: { water?: [...], shelter?: [...], ... },           // legacy injection
- *     category?: 'water'|'shelter'|'campsite'|'resupply' }
+ *     category?: 'water'|'shelter'|'camp'|'food' }
  *
  * When props.waypoints is absent the widget resolves the ACTIVE TRIP draft
  * (localStorage 'td_shell_designer_draft' → route.waypoints), so the Active
@@ -37,7 +35,7 @@
 'use strict';
 
 var WR_CSS = ''
-  + '.water-radar-widget{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);}'
+  + '.nearby-trails-widget{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);}'
   + '.wr-mini-preview{display:none;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;font-size:11px;font-family:var(--font-mono,monospace);}'
   + '.wr-mini-capsule{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,0.04);padding:3px 8px;border-radius:var(--radius-sm,6px);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
   + '[data-widget-state="mini"] .wr-body{display:none!important;}'
@@ -74,7 +72,6 @@ var WR_CSS = ''
   + '.wr-src-meta{font-size:9.5px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:6px;}'
   + '.wr-src-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;}'
   + '.wr-dist-badge{font-family:var(--font-mono,monospace);font-size:11px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 6px;border-radius:4px;}'
-  + '.wr-manual-badge{font-family:var(--font-mono,monospace);font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.06);padding:2px 6px;border-radius:4px;}'
   + '.wr-reliability-tag{font-size:8.5px;font-weight:750;text-transform:uppercase;padding:1px 5px;border-radius:3px;}'
   + '.wr-reliability-tag.high{color:#10b981;background:rgba(16,185,129,0.15);}'
   + '.wr-reliability-tag.medium{color:#f59e0b;background:rgba(245,158,11,0.15);}'
@@ -86,45 +83,28 @@ var WR_CSS = ''
   + '.wr-poi-list{display:flex;flex-direction:column;gap:6px;}'
   + '.wr-source-card--poi{border-left:none;}'
   + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}'
-  // Manual entry form + edit/remove actions.
-  + '.wr-add-toggle{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border-radius:var(--radius-sm,6px);background:rgba(6,182,212,0.1);border:1px dashed rgba(6,182,212,0.3);color:var(--accent,#06b6d4);font-size:11px;font-weight:750;cursor:pointer;transition:all 0.15s ease;margin:0;width:auto;height:auto;}'
-  + '.wr-add-toggle:hover{background:rgba(6,182,212,0.2);border-color:var(--accent,#06b6d4);color:#fff;}'
-  + '.wr-add-form{display:flex;flex-direction:column;gap:7px;padding:9px 10px;border-radius:var(--radius-sm,6px);background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.10));}'
-  + '.wr-add-form[hidden]{display:none;}'
-  + '.wr-add-input{width:100%;box-sizing:border-box;margin:0;padding:7px 9px;border-radius:6px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:rgba(0,0,0,0.3);color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;font-family:inherit;}'
-  + '.wr-add-input::placeholder{color:var(--text-tertiary,#64748b);font-weight:500;}'
-  + '.wr-add-input:focus{outline:none;border-color:rgba(6,182,212,0.45);}'
-  + '.wr-add-actions{display:flex;gap:6px;}'
-  + '.wr-add-save,.wr-add-cancel{margin:0;width:auto;height:auto;padding:6px 12px;border-radius:6px;font-size:10.5px;font-weight:800;font-family:inherit;cursor:pointer;}'
-  + '.wr-add-save{background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.45);color:var(--accent,#06b6d4);}'
-  + '.wr-add-cancel{background:transparent;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));color:var(--text-secondary,#94a3b8);}'
-  + '.wr-add-hint{font-size:9px;color:var(--text-tertiary,#64748b);}'
-  + '.wr-src-actions{display:flex;gap:3px;flex-shrink:0;}'
-  + '.wr-src-action{margin:0;width:auto;height:auto;padding:3px 6px;border-radius:4px;background:transparent;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));color:var(--text-tertiary,#64748b);font-size:9px;font-weight:700;cursor:pointer;transition:all 0.15s ease;}'
-  + '.wr-src-action:hover{background:rgba(255,255,255,0.08);color:var(--text-secondary,#94a3b8);}'
-  + '.wr-src-action.del:hover{background:rgba(239,68,68,0.15);color:#ef4444;border-color:rgba(239,68,68,0.3);}'
-  + '.wr-src-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}';
+  + '.wr-intake-btn{margin:0;width:auto;height:auto;padding:3px 7px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#7dd3fc;font:750 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+  + '.wr-intake-btn:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
+  + '.wr-intake-btn.clear{background:transparent;border-color:rgba(255,255,255,0.12);color:var(--text-tertiary,#64748b);margin-left:auto}'
+  + '.wr-intake-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}';
 
-// Manual POI sources are persisted per category (they're the user's own
-// on-trail observations — survive refreshes and re-renders).
-var WR_MANUAL_KEY = 'wr_manual_pois';
-var TRIP_DRAFT_KEY = 'td_shell_designer_draft';
-
-// PR-TF.4 — full resource categories. The Water list stays canonical; the
-// shelter/campsite/resupply tabs map to the matching route waypoint types.
+// PR-TF.4 — resource categories aligned with RouteUiHelpers.POINT_TYPES.
+// The radar keeps the 4 actionable resource types (carry/intake logic lives
+// here); icons + labels mirror the map picker exactly so the two surfaces
+// never disagree.
 var POI_CATEGORIES = [
-  { id: 'water', label: 'Water', icon: '💧', heroLabel: 'Next Reliable Fill' },
-  { id: 'shelter', label: 'Shelter', icon: '⛺', heroLabel: 'Next Shelter' },
-  { id: 'campsite', label: 'Campsite', icon: '🏕️', heroLabel: 'Next Campable Spot' },
-  { id: 'resupply', label: 'Resupply', icon: '🏪', heroLabel: 'Next Resupply Point' }
+  { id: 'water',   label: 'Water',      icon: '💧', heroLabel: 'Next Reliable Fill' },
+  { id: 'shelter', label: 'Shelter',    icon: '🛖', heroLabel: 'Next Shelter' },
+  { id: 'camp',    label: 'Campsite',   icon: '⛺', heroLabel: 'Next Campable Spot' },
+  { id: 'food',    label: 'Food',       icon: '🍽️', heroLabel: 'Next Resupply Point' }
 ];
 
-// Route waypoint pointType (MapPanel POINT_TYPES vocabulary) → category id.
+// Route waypoint pointType (RouteUiHelpers.POINT_TYPES vocabulary) → category id.
 var CATEGORY_POINT_TYPES = {
   water: ['water'],
   shelter: ['shelter'],
-  campsite: ['camp'],
-  resupply: ['food']
+  camp: ['camp'],
+  food: ['food']
 };
 
 var POINT_TYPE_LABELS = {
@@ -237,76 +217,6 @@ function _tripScope(props) {
   var d = draft || {};
   return [d.startDate || '', d.durationDays || '', d.origin || '', d.destination || '',
     wps.length, ends].join('|');
-}
-
-// ── Manual POI storage (all categories) ──────────────────────────────
-// Shape: { water: [{id,name,note,ts}], shelter: [...], ... }
-function _readManualPois() {
-  if (typeof window === 'undefined' || !window.localStorage) return {};
-  try {
-    var raw = window.localStorage.getItem(WR_MANUAL_KEY);
-    var obj = raw ? JSON.parse(raw) : null;
-    return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
-  } catch (_) { return {}; }
-}
-
-// Sources of the CURRENT trip only. An entry without a scope predates the
-// trip-scoping change, so it is adopted (stamped) by the trip that reads it
-// first instead of vanishing from the widget.
-function _readManualSources(cat, props) {
-  var all = _readManualPois();
-  var arr = Array.isArray(all[cat]) ? all[cat] : [];
-  var scope = _tripScope(props);
-  var mine = [];
-  var adopted = false;
-  for (var i = 0; i < arr.length; i++) {
-    var entry = arr[i];
-    if (!entry || typeof entry !== 'object') continue;
-    if (!entry.trip) { entry.trip = scope; adopted = true; }
-    if (entry.trip === scope) mine.push(entry);
-  }
-  if (adopted) _writeManualPois(all);
-  return mine;
-}
-
-function _writeManualPois(obj) {
-  try {
-    if (window.localStorage) window.localStorage.setItem(WR_MANUAL_KEY, JSON.stringify(obj));
-  } catch (_) { /* storage full/blocked */ }
-}
-
-function _addManualSource(cat, name, note, props) {
-  var all = _readManualPois();
-  if (!Array.isArray(all[cat])) all[cat] = [];
-  all[cat].push({
-    id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-    name: name, note: note || '', ts: Date.now(), trip: _tripScope(props)
-  });
-  _writeManualPois(all);
-  return all[cat];
-}
-
-function _editManualSource(cat, id, name, note) {
-  var all = _readManualPois();
-  var arr = all[cat];
-  if (!Array.isArray(arr)) return;
-  for (var i = 0; i < arr.length; i++) {
-    if (arr[i] && arr[i].id === id) {
-      arr[i].name = name;
-      arr[i].note = note || '';
-      arr[i].editedAt = Date.now();
-      break;
-    }
-  }
-  _writeManualPois(all);
-}
-
-function _removeManualSource(cat, id) {
-  var all = _readManualPois();
-  var arr = all[cat];
-  if (!Array.isArray(arr)) return;
-  all[cat] = arr.filter(function (s) { return s.id !== id; });
-  _writeManualPois(all);
 }
 
 // ── Carry / hydration helpers ────────────────────────────────────────
@@ -498,19 +408,6 @@ function _buildCategorySources(cat, props) {
       lastReport: ''
     });
   }
-  // Add manual entries for ALL categories (the current trip's only).
-  _readManualSources(cat, props).forEach(function (m) {
-    sources.push({
-      id: m.id,
-      name: m.name,
-      km: null,
-      type: 'Manual entry',
-      status: 'verified',
-      flow: m.note || '',
-      lastReport: m.ts ? 'Added ' + new Date(m.ts).toLocaleDateString() : '',
-      _manual: true
-    });
-  });
   sources.sort(function (a, b) {
     var ka = a.km == null ? Infinity : Number(a.km);
     var kb = b.km == null ? Infinity : Number(b.km);
@@ -534,12 +431,12 @@ function _renderHeader(nextSrc) {
     : '<span class="w-meta">NO SOURCES TAGGED</span>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
-    return window.BaseWidget.header('📍', 'Trail POI Radar', meta, {
-      titleId: 'water-radar-title',
-      i18nKey: 'widget.title.trailPoiRadar'
+    return window.BaseWidget.header('📍', 'Nearby Trails POIs', meta, {
+      titleId: 'nearby-trails-title',
+      i18nKey: 'widget.title.nearbyTrails'
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📍</span><span class="w-title" id="water-radar-title">Trail POI Radar</span>' + meta + '</div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📍</span><span class="w-title" id="nearby-trails-title">Nearby Trails POIs</span>' + meta + '</div>';
 }
 
 function _renderMiniPreview(nextSrc) {
@@ -575,8 +472,8 @@ function _renderPoiList(cat, sources) {
     var emptyCopy = {
       water: 'No water-supply waypoints on this route yet.',
       shelter: 'No shelter waypoints on this route yet.',
-      campsite: 'No campsite waypoints on this route yet.',
-      resupply: 'No resupply waypoints on this route yet.'
+      camp: 'No campsite waypoints on this route yet.',
+      food: 'No food waypoints on this route yet.'
     }[cat] || ('No ' + cat + ' points on this route yet.');
     return '<div class="wr-empty-cat">' + emptyCopy + '</div>';
   }
@@ -586,13 +483,6 @@ function _renderPoiList(cat, sources) {
       var rel = _poiStatusLabel(src.status);
       var kmBadge = src.km != null
         ? '<span class="wr-dist-badge">+' + _fmtKm(src.km) + '</span>'
-        : '<span class="wr-manual-badge">MANUAL</span>';
-      // Manual entries get edit + remove buttons.
-      var actionsHtml = src._manual
-        ? '<div class="wr-src-actions">'
-          + '<button type="button" class="wr-src-action" data-wr-edit="' + _esc(src.id) + '" data-wr-cat="' + cat + '" aria-label="Edit ' + _esc(src.name) + '">✎</button>'
-          + '<button type="button" class="wr-src-action del" data-wr-del="' + _esc(src.id) + '" data-wr-cat="' + cat + '" aria-label="Remove ' + _esc(src.name) + '">✕</button>'
-          + '</div>'
         : '';
       return '<div class="wr-source-card wr-source-card--poi ' + src.status + '" data-wr-poi-id="' + _esc(src.id) + '">'
         + '  <div class="wr-src-left">'
@@ -602,41 +492,11 @@ function _renderPoiList(cat, sources) {
         + '    </div>'
         + '  </div>'
         + '  <div class="wr-src-right">'
-        + kmBadge
+        + (kmBadge ? kmBadge : '')
         + '    <span class="wr-reliability-tag ' + relClass + '">' + rel + '</span>'
         + '  </div>'
-        + actionsHtml
         + '</div>';
     }).join('')
-    + '</div>';
-}
-
-// Manual POI entry form (shown for all categories).
-function _renderAddForm(cat) {
-  var catMeta = POI_CATEGORIES.reduce(function (found, c) { return c.id === cat ? c : found; }, POI_CATEGORIES[0]);
-  var addLabel = _t('widget.poiRadar.addToggle', 'Add ' + catMeta.label.toLowerCase() + ' source manually');
-  return '<button type="button" class="wr-add-toggle" id="wr-add-source-toggle">'
-    + '<span aria-hidden="true">➕</span> ' + _esc(addLabel) + '</button>'
-    + '<div class="wr-add-form" id="wr-add-source-form" hidden>'
-    + '  <input type="text" class="wr-add-input" id="wr-add-name" maxlength="60" placeholder="' + _esc(catMeta.label) + ' name" aria-label="' + _esc(catMeta.label) + ' name">'
-    + '  <input type="text" class="wr-add-input" id="wr-add-note" maxlength="120" placeholder="Optional note (details…)" aria-label="Optional note">'
-    + '  <div class="wr-add-actions">'
-    + '    <button type="button" class="wr-add-save" id="wr-add-source-save">💾 Save</button>'
-    + '    <button type="button" class="wr-add-cancel" id="wr-add-source-cancel">Cancel</button>'
-    + '  </div>'
-    + '  <div class="wr-add-hint">Manual sources are saved on this device and shown alongside route-tagged waypoints.</div>'
-    + '</div>';
-}
-
-// Edit form for an existing manual entry (inline replacement).
-function _renderEditForm(cat, src) {
-  return '<div class="wr-add-form" id="wr-edit-source-form" data-wr-edit-id="' + _esc(src.id) + '">'
-    + '  <input type="text" class="wr-add-input" id="wr-edit-name" maxlength="60" value="' + _esc(src.name) + '" aria-label="Source name">'
-    + '  <input type="text" class="wr-add-input" id="wr-edit-note" maxlength="120" value="' + _esc(src.flow || '') + '" aria-label="Optional note">'
-    + '  <div class="wr-add-actions">'
-    + '    <button type="button" class="wr-add-save" id="wr-edit-save">💾 Save</button>'
-    + '    <button type="button" class="wr-add-cancel" id="wr-edit-cancel">Cancel</button>'
-    + '  </div>'
     + '</div>';
 }
 
@@ -659,13 +519,13 @@ function _renderBody(catId, props) {
         : 'No ' + _esc(cat) + ' points tagged yet. Before you leave, mark sources on the route map or add one below.');
 
   var carryTxt = '';
-  if ((cat === 'water' || cat === 'resupply') && next && typeof next.km === 'number' && next.km > 0) {
+  if ((cat === 'water' || cat === 'food') && next && typeof next.km === 'number' && next.km > 0) {
     var carry = cat === 'water' ? _carryForLeg(next.km) : _foodCarryForLeg(next.km);
     var carryUnit = cat === 'water' ? ' L' : ' kg';
     if (carry != null && carry > 0) {
       var carryKey = cat === 'water'
-        ? (started ? 'widget.waterRadar.carryLabel' : 'widget.waterRadar.carryStartLabel')
-        : (started ? 'widget.waterRadar.foodCarryLabel' : 'widget.waterRadar.carryStartLabel');
+        ? (started ? 'widget.nearbyTrails.carryLabel' : 'widget.nearbyTrails.carryStartLabel')
+        : (started ? 'widget.nearbyTrails.foodCarryLabel' : 'widget.nearbyTrails.carryStartLabel');
       var carryFallback = started
         ? (cat === 'water' ? 'Carry between fills:' : 'Carry between resupplies:')
         : 'Carry from trailhead:';
@@ -681,7 +541,7 @@ function _renderBody(catId, props) {
     var kmAhead = nextAhead.km - traveledKm;
     if (kmAhead >= 0 && kmAhead <= APPROACH_ALERT_KM) {
       alertTxt = '<div class="wr-alert" role="status"><span aria-hidden="true">⏳</span> '
-        + _esc(_t('widget.waterRadar.alertAhead', 'Refill ahead: {name} ~{km} km (from trip clock)').replace('{name}', nextAhead.name || '').replace('{km}', _fmtKm(Math.max(0.1, kmAhead))))
+        + _esc(_t('widget.nearbyTrails.alertAhead', 'Refill ahead: {name} ~{km} km (from trip clock)').replace('{name}', nextAhead.name || '').replace('{km}', _fmtKm(Math.max(0.1, kmAhead))))
         + '</div>';
       try {
         if (typeof window !== 'undefined' && window.NotificationCenter &&
@@ -693,7 +553,7 @@ function _renderBody(catId, props) {
   }
 
   var intakeHtml = '';
-  if ((cat === 'water' || cat === 'resupply') && _tripStarted()) {
+  if ((cat === 'water' || cat === 'food') && _tripStarted()) {
     intakeHtml = _renderIntakeLog(cat, props);
   }
 
@@ -727,7 +587,6 @@ function _renderBody(catId, props) {
     + hero
     + intakeHtml
     + _renderPoiList(cat, sources)
-    + _renderAddForm(cat)
     + '</div>';
 }
 
@@ -750,10 +609,10 @@ function _renderIntakeLog(cat, props) {
   var actions = steps.map(function (s) {
     return '<button type="button" class="wr-intake-btn" data-wr-intake-add="' + s.v + '" data-wr-intake-cat="' + cat + '">' + s.lbl + '</button>';
   }).join('')
-    + '<button type="button" class="wr-intake-btn clear" data-wr-intake-clear="' + cat + '" aria-label="' + _esc(_t('widget.waterRadar.intakeClear', 'Clear today\'s log')) + '">✕</button>';
+    + '<button type="button" class="wr-intake-btn clear" data-wr-intake-clear="' + cat + '" aria-label="' + _esc(_t('widget.nearbyTrails.intakeClear', 'Clear today\'s log')) + '">✕</button>';
   var lbl = isWater
-    ? _esc(_t('widget.waterRadar.intakeWater', 'Water logged today'))
-    : _esc(_t('widget.waterRadar.intakeFood', 'Food logged today'));
+    ? _esc(_t('widget.nearbyTrails.intakeWater', 'Water logged today'))
+    : _esc(_t('widget.nearbyTrails.intakeFood', 'Food logged today'));
   return '<div class="wr-intake"><div class="wr-intake-row">'
     + '<span class="wr-intake-lbl">' + lbl + '</span>'
     + '<span class="wr-intake-val">' + curTxt + (recTxt ? ' <span class="rec">/ ' + recTxt + ' rec</span>' : '') + '</span>'
@@ -795,7 +654,7 @@ function _wireBodyControls(slotEl, props, cat) {
           var e = _scopedTodayEntry(_readIntakeLog(), props) || {};
           var qTxt = (isWater ? amount.toFixed(2) : amount) + (isWater ? ' L' : ' g');
           var totalTxt = isWater ? (Math.round((e.waterL || 0) * 100) / 100).toFixed(1) + ' L' : Math.round(e.foodG || 0) + ' g';
-          var toastTxt = _t(isWater ? 'widget.waterRadar.intakeToastWater' : 'widget.waterRadar.intakeToastFood',
+          var toastTxt = _t(isWater ? 'widget.nearbyTrails.intakeToastWater' : 'widget.nearbyTrails.intakeToastFood',
             '💧 Logged {q} — today {total}').replace('{q}', qTxt).replace('{total}', totalTxt);
           window.globalShowToast(toastTxt, 'success');
         }
@@ -808,104 +667,10 @@ function _wireBodyControls(slotEl, props, cat) {
       _reRender(slotEl, props, cat);
     });
   });
-
-  // Add form toggle / save / cancel
-  var toggle = slotEl.querySelector('#wr-add-source-toggle');
-  var form = slotEl.querySelector('#wr-add-source-form');
-  if (toggle && form) {
-    toggle.addEventListener('click', function () {
-      form.hidden = !form.hidden;
-      toggle.hidden = true;
-      if (!form.hidden) {
-        var nameInput = slotEl.querySelector('#wr-add-name');
-        if (nameInput && typeof nameInput.focus === 'function') nameInput.focus();
-      }
-    });
-  }
-  var save = slotEl.querySelector('#wr-add-source-save');
-  var cancel = slotEl.querySelector('#wr-add-source-cancel');
-  if (save) {
-    save.addEventListener('click', function () {
-      var nameInput = slotEl.querySelector('#wr-add-name');
-      var noteInput = slotEl.querySelector('#wr-add-note');
-      var name = nameInput ? String(nameInput.value || '').trim() : '';
-      if (!name) {
-        if (nameInput) {
-          nameInput.focus();
-          nameInput.style.borderColor = 'var(--danger,#ef4444)';
-        }
-        return;
-      }
-      _addManualSource(cat, name, noteInput ? String(noteInput.value || '').trim() : '', props);
-      _reRender(slotEl, props, cat);
-    });
-  }
-  if (cancel) {
-    cancel.addEventListener('click', function () {
-      var formEl = slotEl.querySelector('#wr-add-source-form');
-      var toggleEl = slotEl.querySelector('#wr-add-source-toggle');
-      if (formEl) formEl.hidden = true;
-      if (toggleEl) toggleEl.hidden = false;
-    });
-  }
-
-  // Edit buttons (manual entries)
-  slotEl.querySelectorAll('[data-wr-edit]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var id = btn.getAttribute('data-wr-edit');
-      var editCat = btn.getAttribute('data-wr-cat') || cat;
-      var card = btn.closest('[data-wr-poi-id]');
-      if (!card || !id) return;
-      // Find the source data to pre-fill the form
-      var sources = _buildCategorySources(editCat, props);
-      var src = null;
-      for (var i = 0; i < sources.length; i++) {
-        if (sources[i].id === id) { src = sources[i]; break; }
-      }
-      if (!src) return;
-      // Replace the card with an edit form
-      card.insertAdjacentHTML('afterend', _renderEditForm(editCat, src));
-      card.style.display = 'none';
-      var editForm = slotEl.querySelector('#wr-edit-source-form');
-      if (editForm) {
-        var editName = editForm.querySelector('#wr-edit-name');
-        if (editName && typeof editName.focus === 'function') editName.focus();
-      }
-      // Wire edit save / cancel
-      var editSave = slotEl.querySelector('#wr-edit-save');
-      var editCancel = slotEl.querySelector('#wr-edit-cancel');
-      if (editSave) {
-        editSave.addEventListener('click', function () {
-          var newName = slotEl.querySelector('#wr-edit-name');
-          var newNote = slotEl.querySelector('#wr-edit-note');
-          var name = newName ? String(newName.value || '').trim() : '';
-          if (!name) { if (newName) newName.focus(); return; }
-          _editManualSource(editCat, id, name, newNote ? String(newNote.value || '').trim() : '');
-          _reRender(slotEl, props, editCat);
-        });
-      }
-      if (editCancel) {
-        editCancel.addEventListener('click', function () {
-          _reRender(slotEl, props, editCat);
-        });
-      }
-    });
-  });
-
-  // Remove buttons (manual entries)
-  slotEl.querySelectorAll('[data-wr-del]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var id = btn.getAttribute('data-wr-del');
-      var delCat = btn.getAttribute('data-wr-cat') || cat;
-      if (!id) return;
-      _removeManualSource(delCat, id);
-      _reRender(slotEl, props, delCat);
-    });
-  });
 }
 
 // ── Mount / Unmount ──────────────────────────────────────────────────
-function mountWaterRadarWidget(slotEl, props) {
+function mountNearbyTrailsWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   var cat = props.category || 'water';
@@ -920,11 +685,11 @@ function mountWaterRadarWidget(slotEl, props) {
   var fullHtml = '<style>' + WR_CSS + '</style>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.container === 'function') {
-    fullHtml += window.BaseWidget.container(headerHtml + miniHtml + bodyHtml, 'water-radar-widget', {
-      labelledBy: 'water-radar-title'
+    fullHtml += window.BaseWidget.container(headerHtml + miniHtml + bodyHtml, 'nearby-trails-widget', {
+      labelledBy: 'nearby-trails-title'
     });
   } else {
-    fullHtml += '<div class="widget water-radar-widget" role="region" aria-labelledby="water-radar-title">'
+    fullHtml += '<div class="widget nearby-trails-widget" role="region" aria-labelledby="nearby-trails-title">'
       + headerHtml + miniHtml + bodyHtml + '</div>';
   }
 
@@ -932,32 +697,32 @@ function mountWaterRadarWidget(slotEl, props) {
   _wireBodyControls(slotEl, props, cat);
 }
 
-function unmountWaterRadarWidget(slotEl) {
+function unmountNearbyTrailsWidget(slotEl) {
   if (!slotEl) return;
   slotEl.innerHTML = '';
 }
 
-function refreshWaterRadarWidget(slotEl, data) {
+function refreshNearbyTrailsWidget(slotEl, data) {
   if (!slotEl) return;
-  mountWaterRadarWidget(slotEl, data || {});
+  mountNearbyTrailsWidget(slotEl, data || {});
 }
 
 if (typeof window !== 'undefined') {
-  window.mountWaterRadarWidget = mountWaterRadarWidget;
-  window.unmountWaterRadarWidget = unmountWaterRadarWidget;
-  window.refreshWaterRadarWidget = refreshWaterRadarWidget;
+  window.mountNearbyTrailsWidget = mountNearbyTrailsWidget;
+  window.unmountNearbyTrailsWidget = unmountNearbyTrailsWidget;
+  window.refreshNearbyTrailsWidget = refreshNearbyTrailsWidget;
 
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-    window.WidgetRegistry.register('WaterRadar', {
-      mount: mountWaterRadarWidget,
-      unmount: unmountWaterRadarWidget,
-      refresh: refreshWaterRadarWidget
+    window.WidgetRegistry.register('NearbyTrails', {
+      mount: mountNearbyTrailsWidget,
+      unmount: unmountNearbyTrailsWidget,
+      refresh: refreshNearbyTrailsWidget
     });
   }
 }
 
 export {
-  mountWaterRadarWidget,
-  unmountWaterRadarWidget,
-  refreshWaterRadarWidget
+  mountNearbyTrailsWidget,
+  unmountNearbyTrailsWidget,
+  refreshNearbyTrailsWidget
 };

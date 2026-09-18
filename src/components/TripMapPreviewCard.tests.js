@@ -135,7 +135,6 @@ function buildCardTree() {
 
   const bySel = {
     '#td-canvas-map-card': card,
-    '[data-bind="canvas-map-pill"]': makeEl('canvas-map-pill'),
     '[data-bind="canvas-map-pin"]': makeEl('canvas-map-pin'),
     '[data-bind="canvas-map-hint"]': makeEl('canvas-map-hint'),
     '[data-bind="canvas-map-coords"]': makeEl('canvas-map-coords'),
@@ -329,8 +328,6 @@ tester.group('refresh — empty-state guidance until an origin is set', (t) => {
   win.TripMapPreviewCard.refresh(canvas, { origin: '' }, null);
   t.assert(bySel['#td-canvas-map-empty'].hidden === false,
     'empty-state visible with no origin');
-  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '⏳ Set origin',
-    'pill falls back to "⏳ Set origin"');
   t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '—',
     'coords read "—"');
   t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'none',
@@ -373,8 +370,6 @@ tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => 
   t.assert(bySel['#td-canvas-map-route-start'].getAttribute('cx') !== null
     && bySel['#td-canvas-map-route-end'].getAttribute('cx') !== null,
     'start/end dots positioned');
-  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '🗺️ Waypoint 1 → Wa…',
-    'pill shows the route name (truncated past 16 chars)');
   t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '0 stops · 1.0 km',
     'coords read stops · km');
   t.assert(mapCont.getAttribute('data-tappable') === 'true',
@@ -390,8 +385,6 @@ tester.group('refresh — route with <2 coordinate waypoints falls back to origi
   win.TripMapPreviewCard.refresh(canvas, { origin: 'Yosemite Valley' }, route);
   t.assert(bySel['#td-canvas-map-route'].hidden === true,
     'SVG layer hidden — no coordinate route');
-  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '📍 Yosemite Valley',
-    'origin pin mode restored');
   t.assert(mapCont.getAttribute('data-tappable') === 'false',
     'map surface not tappable without a coordinate route');
 });
@@ -508,8 +501,6 @@ tester.group('refresh — the trip\u2019s own points draw a chain (no saved rout
     'chain drawn through the SVG fallback layer (no tiles)');
   t.assert(/^M[\s\S]*L/.test(bySel['#td-canvas-map-route-line'].getAttribute('d') || ''),
     'polyline built from the trip points');
-  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '\uD83D\uDCCD Your trip',
-    'pill names the trip instead of borrowing a saved route name');
   t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '1 stops \u00B7 82.4 km',
     'stops = points - 2 and the km total comes from the shared haversine');
   t.assert(bySel['[data-bind="canvas-map-hint"]'].textContent === 'Straight line between your trip\u2019s points',
@@ -528,8 +519,6 @@ tester.group('refresh — the trip\u2019s own points draw a chain (no saved rout
   win2.TripMapPreviewCard.refresh(c2, { origin: 'Home' }, null);
   t.assert(b2['#td-canvas-map-route'].hidden === true,
     'a single known point draws no chain');
-  t.assert(b2['[data-bind="canvas-map-pill"]'].textContent === '\uD83D\uDCCD Home',
-    'origin pin mode kept when the chain is too short to draw');
   t.assert(m2.getAttribute('data-tappable') === 'false',
     'single point -> map surface not tappable');
 
@@ -735,8 +724,6 @@ tester.group('refresh — live-Leaflet path hides the SVG fallback layer', (t) =
   win.TripMapPreviewCard.refresh(canvas, { origin: 'A' }, route);
   t.assert(bySel['#td-canvas-map-route'].hidden === true,
     'live tile map renders — SVG fallback layer hidden');
-  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '🗺️ Ridge Loop',
-    'pill still carries the route name in live-map mode');
 });
 
 tester.group('initRouteMap — re-creates a missing host (edge case)', (t) => {

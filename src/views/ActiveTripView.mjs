@@ -946,12 +946,6 @@ var AT_HERO_TEMPLATE = `
          the row never shares a glyph). Hidden when the gearManager plugin
          is off. Hydrated by atHydrateHeroGearPacked. -->
     <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
-    <!-- Journal chip: entry count from the live journal — the SAME read as
-         the sc-journal tool chip. Shown only once the trip is journaled
-         (entries exist), hidden otherwise; also hidden when the journal
-         plugin is off. 📓 keeps the row icon-unique. Hydrated by
-         atHydrateHeroJournaled. -->
-    <span class="trip-chip ha-stat" data-stat="journal" hidden><span class="trip-chip-ico" aria-hidden="true">📓</span><span class="trip-chip-txt" data-bind="at-hero-journaled"></span></span>
     <!-- Emergency SOS chip: the contact set in the User Profile full panel
          (td_user_profile → emergencyName/emergencyPhone). Red SOS pill,
          hidden when no contact is configured. Hydrated by atHydrateHeroSos. -->
@@ -1345,7 +1339,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
       <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning"></div>
       <div id="slot-hydration-at" data-widget="HydrationTracker" data-widget-cat="activity"></div>
-      <div id="slot-water-radar-at" data-widget="WaterRadar" data-widget-cat="activity"></div>
+      <div id="slot-water-radar-at" data-widget="NearbyTrails" data-widget-cat="activity"></div>
       <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-celestial-at" data-widget="Skyline" data-widget-cat="celestial"></div>
       <div id="slot-celestial-outlook-at" data-widget="CelestialOutlook" data-widget-cat="celestial"></div>
@@ -8774,7 +8768,7 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripDialer',
-        'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
+        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'Notes', 'TripRoute',
         // Map + Elevation Profile must be in the pre-deploy profile too:
         // atApplyStepWidgetLayout arranges slot-map-at / slot-elevation-at
         // into the secondary grid on the pre-deploy steps, and mountProfile
@@ -8791,7 +8785,7 @@ function globalActiveTripOnModeChange(mode) {
         // started. The score reads live weather + packed gear, so it stays
         // meaningful on trail; only the completed/Summary recap drops it.
         'ActiveTripFull', 'GearPack', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'Score', 'TripDialer',
-        'WeatherTimeline', 'WaterRadar', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
+        'WeatherTimeline', 'NearbyTrails', 'Skyline', 'LunarPhase', 'CelestialOutlook', 'Trends', 'TrailTips', 'ElevationProfile', 'Notes', 'TripRoute'
       ]);
       // User request (2026-09): the finished trip's profile is a POST-TRIP
       // recap — the live/pre-trip planning widgets (Trip Score, Forecast,
@@ -8802,7 +8796,7 @@ function globalActiveTripOnModeChange(mode) {
       // here.
       wr.setProfile('at-complete', [
         'Debrief', 'Journal', 'GearPack', 'Notes',
-        'WaterRadar', 'CelestialOutlook',
+        'NearbyTrails', 'CelestialOutlook',
         // Map + Elevation Profile mount on the Summary step too — the
         // summary step layout arranges their slots into Everything Else
         // (AT_STEP_HIDDEN_SLOTS.summary does not hide them), and
@@ -9243,9 +9237,6 @@ function atHydrateHeaderFromDraft(canvas) {
   // Gear packed chip: packed/total from the live checklist (same read as
   // the sc-gear tool chip) — hidden when the gearManager plugin is off.
   atHydrateHeroGearPacked(canvas);
-  // Journal chip: entry count once the trip is journaled (same read as the
-  // sc-journal tool chip) — hidden while there are no entries / plugin off.
-  atHydrateHeroJournaled(canvas);
   // Emergency SOS chip: the profile's emergency contact — hidden when unset.
   atHydrateHeroSos(canvas);
   // Day + Time badge beside the trip name (Trip Designer hero reuse — the
@@ -10604,20 +10595,6 @@ function atHydrateHeroGearPacked(canvas) {
 // surfaces never disagree. Shown only once the trip is journaled (entries
 // exist); hidden while there are none (the tool chip owns the nudge) and
 // hidden when the journal plugin is off.
-function atHydrateHeroJournaled(canvas) {
-  if (!canvas) return;
-  var text = '';
-  if (atIsPluginEnabled('journal')) {
-    try {
-      // The hero STAT stays hidden until the trip is journaled; the tool
-      // chip's "No trail notes yet" nudge is its own element. So only
-      // entries produce a status line here (count + completion %).
-      if (atJournalEntryCount() > 0) text = atJournalStatusText();
-    } catch (_) {}
-  }
-  atHydrateHeroStat(canvas, 'journal', text);
-}
-
 function atFormatDate(value) {
   if (!value) return '';
   try {
@@ -13503,7 +13480,6 @@ if (typeof window !== 'undefined') {
   window.globalScrollToCheckIn = globalScrollToCheckIn;
   window.atSyncChipPairs = atSyncChipPairs;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;
-  window.atHydrateHeroJournaled = atHydrateHeroJournaled;
   window.atHydrateHeroSos = atHydrateHeroSos;
   window.atWireHeroSosChip = atWireHeroSosChip;
   window.atWireCanvasHead = atWireCanvasHead;
