@@ -11,10 +11,7 @@
     </span>.  here i think there is an extra span that shouldn´t be there
     - Show each past trip day's actual vs planned times in the weather timeline, using the check-ins as the record of what happened.
 
-- Map view - view only I see the POIs in hte map but I don´t see in the sidebar´s POI tab -> them in the This read-only map has no saved places to list.
--  Forecast widget -> <button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options"><span aria-hidden="true" class="wam-dots">⋯</span></button> it hos not justify right
-- remove all , it doesn´t do anything . also the day pills here <div class="jfs-day-pills atf-day-pills" role="group" aria-label="Trip day tabs"><button type="button" class="jfs-pill-btn active" aria-pressed="true" data-atf-bday="all">All</button><button type="button" class="jfs-pill-btn" aria-pressed="false" data-atf-bday="0">D1 · Now</button><button type="button" class="jfs-pill-btn" aria-pressed="false" data-atf-bday="1">D2 · Sat 19</button></div>. make them look like <div class="wt-mn-tabs" role="tablist" aria-label="Trekking Day"><button type="button" class="wt-mn-tab active" data-wt-day="1" role="tab" aria-selected="true"><span class="day-dot"></span> D1 · Fri</button><button type="button" class="wt-mn-tab" data-wt-day="2" role="tab" aria-selected="false"><span class="day-dot"></span> D2 · Sat</button></div>
-
+x
 
 
 
