@@ -403,3 +403,39 @@ weigh more than 0.5 kg). The labels now make that legible instead of
 contradictory, but if the product wants a single verdict, pick one quantity
 (UL convention is base pack weight) and make the other surface read it — both
 constants are already in one place, so that change is a one-liner plus copy.
+
+---
+
+## 10. Addendum (2026-09-18) — the Edit Pack modal foot is one action again
+
+**The `gw-progress-card` in the Edit Pack modal foot is gone** (user request). The foot is now the
+single `💾 Update Pack` button in *every* segment — Edit Pack, Dead Weight, Summary — rendered by
+one helper, `GearPackWidget._renderEditModalFoot(ov)`.
+
+This **supersedes G1, G2 and G3** in §5 in the most direct way possible: they were bugs *inside* a
+copy of the pack-progress card that the modal rendered under its main canvas. The card itself was a
+second copy of the confirm gate, which the pack widget's own body already carries canonically
+(`gp-confirm-btn` → `globalFinishPacking`) — reachable right behind the modal. With the card gone:
+
+- there is no second "Confirm gear packed (n/N)" readout to disagree with the body (G1);
+- there is no modal-local "Pack All" to write an empty checklist from a stale plan cache (G2);
+- the modal cannot open on a segment with the "wrong" foot, because there is only one foot (G3).
+
+Removed with it:
+
+| Removed | Why it could go |
+|---|---|
+| `_computeFootProgressCardArgs()` | only the removed card consumed its `{packedCount, totalCount, ctaIco/Lbl/Cls}` |
+| `_wireEditModalFootButtons()` | wired the removed card's Pack All / Unpack All / Summary / Confirm |
+| `_refreshEditModalAfterMutation()` | re-rendered the canvas + companion + foot after a foot-button mutation |
+| `window._gwBuildProgressCardHtml` (GearWeightWidget) | its only consumer was this foot — the bridge, its baseline entry in `scripts/window-namespace-repo-baseline.json`, and the `gp-em-foot--edit-progress` CSS all went with it |
+
+**What the user loses:** *Pack All* / *Unpack All* were reachable **only** from that card, so packing
+the whole list is now a per-row action; *Summary* was a second entry to the same pack-summary modal
+(Gear Weight's card keeps its own 🎒 Summary). **What still works:** the confirm gate
+(`data-gp-confirm`, pack widget body) and the live write-through of every row toggle, which is why
+the foot needs no commit action of its own.
+
+`GearPackWidget.tests.js` pins the new shape (the modal foot is the one Update Pack action, no
+progress card / confirm gate / Pack All, unchanged across a segment switch, the body's confirm gate
+intact, and the bridge and its wiring gone from the source).
