@@ -737,7 +737,7 @@ Guards: non-finite coordinates are skipped before the bounds math, `<2` valid po
 
 ### Still open (v10)
 
-- **`MapView.html` still draws its route line in its own `#00f2fe` theme accent** (that hex is also the legacy full-screen map's UI accent, so decoupling it is a theme decision, not a de-duplication). Raw `L.map()` scaffolding also remains in `MapView.html`, `MapWidget.mjs`, `QuickMapPanel.mjs` and `js/views/trip-designer/map.mjs` (all pre-date v10 and still share the same interaction options by hand).
+- **`MapView.html` still draws its route line in its own `#00f2fe` theme accent** (that hex is also the legacy full-screen map's UI accent, so decoupling it is a theme decision, not a de-duplication). Raw `L.map()` scaffolding also remains in `MapView.html`, `MapWidget.mjs` and `js/views/trip-designer/map.mjs` (all pre-date v10 and still share the same interaction options by hand). (`QuickMapPanel.mjs`, the fourth, was retired in `map-preview-consistency-2026-09` — see `docs/map-preview-consistency-audit-2026-09.md` §6.5.)
 - v9's open items stand: two activity vocabularies, descent never aggregated, `ActiveTripFullWidget._getRoute()` saved-route-only, `audit:window-namespace:gate-repo` (9, pre-existing), `check:parse5-fragile` (`src/shell/chrome/RailMounts.mjs:447`, pre-existing).
 
 **Verify with:** `node js/route-ui-helpers.tests.js`, `node src/components/TripMapPreviewCard.tests.js`, `node src/views/widgets/ActiveTripFullWidget.tests.js`, `node src/panels/SavedRoutesPanel.tests.js`, `node src/panels/MapPanel.tests.js`, `npm run lint`.

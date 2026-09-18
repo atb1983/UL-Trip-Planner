@@ -76,8 +76,8 @@ class SimpleTester {
     t.assert(commented.length === 1 && commented[0].name === '_mpRoute',
       'a member named only in comments is ignored (got ' + JSON.stringify(commented) + ')');
     // Private per-panel maps are a different instance and must stay out.
-    const priv = audit.scanInstanceMembers('_mapInstance._qmpPendingMarker = L.marker([0,0]);\n');
-    t.assert(priv.length === 0, 'QuickMapPanel-like private maps are not flagged as shared members');
+    const priv = audit.scanInstanceMembers('_mapInstance._pendingMarker = L.marker([0,0]);\n');
+    t.assert(priv.length === 0, 'a private per-panel map is not flagged as a shared member');
   });
 
   await tester.group('HOLDER rule: a map-attached module holder with no registry row is caught', (t) => {

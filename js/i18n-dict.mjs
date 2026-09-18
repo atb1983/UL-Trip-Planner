@@ -3625,11 +3625,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.activityLabel': 'Activity',
     'panel.map.titleLabel': 'Title',
     'panel.map.routeTitlePlaceholder': 'Route title\u2026',
-    // QuickMapPanel
-    'quickmap.title': 'Quick Map',
-    'quickmap.close': 'Close map',
-    'quickmap.youAreHere': 'You are here',
-    'quickmap.addWaypoint': '+ Add Waypoint',
     // MapPanel search
     'panel.map.searching': 'Searching…',
     'panel.map.searchError': 'Location not found',
@@ -8770,11 +8765,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.activityLabel': 'Actividad',
     'panel.map.titleLabel': 'Título',
     'panel.map.routeTitlePlaceholder': 'Título de la ruta\u2026',
-    // QuickMapPanel
-    'quickmap.title': 'Mapa Rápido',
-    'quickmap.close': 'Cerrar mapa',
-    'quickmap.youAreHere': 'Estás aquí',
-    'quickmap.addWaypoint': '+ Añadir Waypoint',
     // MapPanel search
     'panel.map.searching': 'Buscando…',
     'panel.map.searchError': 'Ubicación no encontrada',

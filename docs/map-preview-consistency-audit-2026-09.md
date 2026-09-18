@@ -3,7 +3,7 @@
 **Date:** 2026-09-18
 **Scope:** every surface that draws a map or a route line; the mode it opens the full map in; and
 what a preview is allowed to inherit from a map session that already ended
-**Status:** three defects fixed and pinned; four items remain open (two need a product decision)
+**Status:** three defects fixed and pinned, one dead surface retired; four items remain open (two need a product decision)
 
 ---
 
@@ -26,6 +26,8 @@ the next surface cannot re-introduce either.
 
 ## 2. Inventory — everything that draws a map or a route line
 
+Ten live surfaces plus one retired (row 9).
+
 | # | Surface | What it draws | How the shared map is reached | Full-map destination |
 |---|---|---|---|---|
 | 1 | `src/panels/MapPanel.mjs` | the canonical canvas — condensed card (one place) or full (route editor **or** read-only viewer) | `mapLeaflet.mapPreviewHtml` + `bootInlineMap` → the shared singleton map | itself |
@@ -36,7 +38,7 @@ the next surface cannot re-introduce either.
 | 6 | `src/components/SetLocationPicker.mjs` / `src/panels/SetLocationPanel.mjs` | the canonical location picker preview | `mapPreviewHtml` + `bootMapPreview`; ⛶ = `mapLeaflet.expandMapPreview` (legacy `#map-view-modal`, in place) | itself (a picker is an edit surface by definition) |
 | 7 | `src/panels/DiscoveryPanel.mjs`, `src/panels/FavouritesPanel.mjs` | place previews in the detail subpanels | static OSM tile (`background-image`) + the ⋯ "Open on map" | `mapLeaflet.openReadOnlyLocationsMap` (forces `readOnly: true`) |
 | 8 | `src/views/widgets/ActiveTripFullWidget.mjs` | Points card locations | `mapLeaflet.openReadOnlyLocationsMap` | read-only `MapPanel` |
-| 9 | `src/panels/QuickMapPanel.mjs` | a standalone overlay map | **its own** tile vocabulary (`TILE_IDS`/`TILE_LABELS`, local `_createTileLayer`) | itself — **no live caller** |
+| ~~9~~ | ~~`src/panels/QuickMapPanel.mjs`~~ | ~~a standalone overlay map~~ | ~~**its own** tile vocabulary (`TILE_IDS`/`TILE_LABELS`, local `_createTileLayer`)~~ | **RETIRED** — no live caller and no unique capability; see 6.5 |
 | 10 | `src/components/MapView.html` (`#map-view-modal`) | the legacy fullscreen preview modal + the shared inline map host | relocated into whichever host is current (`inlineMapModal`) | n/a (it *is* the preview surface) |
 | 11 | `js/views/trip-designer/map.mjs` | the designer's origin/destination thumbnail + the canvas drill-in | private Leaflet instance for the thumbnail; `mountPanel('map', …)` for the drill-in | read-only `MapPanel` |
 
@@ -159,9 +161,10 @@ same read-only location viewer Favourites uses.
 
 ### 6.3 Basemap-id drift (low severity)
 
-`MAP_CONFIG.tiles` owns the basemap list, but `MapPanel` and `QuickMapPanel` hardcode
-`['osm','topo','satellite','terrain']`. They agree today; a fifth configured tile would be invisible
-in both pickers. `QuickMapPanel` also doesn't persist `mp_activeTile`.
+`MAP_CONFIG.tiles` owns the basemap list, but `MapPanel` hardcodes
+`['osm','topo','satellite','terrain']` for its picker. It agrees with the config today; a fifth
+configured tile would be invisible in the picker. (The second hardcoded copy was `QuickMapPanel`'s;
+that panel is gone — see 6.5.)
 
 ### 6.4 Preview tiles that ignore the preference (low severity)
 
@@ -172,11 +175,36 @@ openstreetmap.org while the ⋯ next to it opens the canonical read-only viewer.
 `js/route-actions.mjs` `_pdfTileTemplate()` exports the PDF over `cfg.tiles[0]`, never
 `activeTileId()`.
 
-### 6.5 `QuickMapPanel` is dead weight (low severity)
+### 6.5 `QuickMapPanel` retired (`map-preview-consistency-2026-09`)
 
-`globalThis.QuickMapPanel` has no live caller — it is only included by the shell and carried in the
-i18n dictionary — yet it duplicates the map, tile and overlay vocabulary (its own `TILE_IDS`,
-`TILE_LABELS` and `_createTileLayer`).
+**Was:** `globalThis.QuickMapPanel.show({ title, lat, lon, name, points, onClose })` — a lightweight
+modal overlay map with its own tile picker. **Finding:** no live caller (only the shell include, the
+i18n dictionary and the legacy manifest carried it) and a duplicated vocabulary — its own
+`TILE_IDS`/`TILE_LABELS`/`_createTileLayer`, a **private** `L.map()` instance outside the shared
+singleton, its own marker icons, and no `mp_activeTile` persistence (so the basemap choice it made
+was invisible to every other surface).
+
+**Decision: retire, do not fold.** I checked each capability against the canonical map before
+deleting, and every one already exists in a seam a real surface uses:
+
+| `QuickMapPanel` behaviour | Canonical owner |
+|---|---|
+| view one place / a list of points on a map | `mapLeaflet.openReadOnlyLocationsMap` → read-only `MapPanel` viewer |
+| click on the map to place a point, then act on it | `MapPanel` editor draft pin (+ commit as a stop); `SetLocationPicker` for "give me the coordinates" |
+| switch basemap | `createBaseLayer(L, activeTileId())` — shared, and **persisted** |
+| close and hand a result back | `MapPanel`'s `beforeShellNav` leave guard + commit CTA |
+
+What it did *not* have — the drawing kit, the route/step/distance overlays, elevation, the offline
+tile warm and the read-only mode — was exactly what its absence of callers made moot. There was no
+unique behaviour left to fold, so folding one would have been inventing a caller for a dead surface.
+
+**Removed with it:** `src/panels/QuickMapPanel.mjs`, `src/panels/QuickMapPanel.css`, both
+`index-shell.html` includes, its `quickmap.title` / `quickmap.close` / `quickmap.youAreHere` /
+`quickmap.addWaypoint` i18n keys (EN + ES — no other surface referenced them) and its
+`src/panels/QuickMapPanel.mjs` row in `scripts/window-namespace-repo-baseline.json`. The legacy
+manifest moved its entry from `entries` to `removed`, which is now the pin: `audit:legacy-manifest`
+fails if the path reappears. Comments that named the panel as a peer consumer
+(`mapLeaflet.js`, `SavedRoutesPanel.mjs`, `audit-map-overlay-ownership.mjs`) were reworded.
 
 ---
 
@@ -185,6 +213,7 @@ i18n dictionary — yet it duplicates the map, tile and overlay vocabulary (its 
 | Contract | Where it is pinned |
 |---|---|
 | overlay ownership / open-time teardown | `scripts/audit-map-overlay-ownership.mjs` (+ `.tests.js`), `js/components/map-leaflet/overlay-ownership.mjs` |
+| a retired map surface stays retired | `docs/legacy-manifest.json` `removed[]` → `audit:legacy-manifest` (fails if the path exists again) |
 | condensed card expands as a viewer | `MapPanel.tests.js` 38 |
 | a viewer reads and does not edit | `MapPanel.tests.js` 39 |
 | a plain mount starts clean; a draft survives; a discard is not resurrected | `MapPanel.tests.js` 40 |

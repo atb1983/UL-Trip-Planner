@@ -127,19 +127,6 @@
       "phase": "R3.7"
     },
     {
-      "path": "src/panels/QuickMapPanel.mjs",
-      "disposition": "migrate",
-      "owner": "Map domain",
-      "description": "No-import GAS/include pattern; exposes global overlay fallback.",
-      "callers": [
-        "Legacy map consumers"
-      ],
-      "replacement": "Merge into MapPanel or retire as distinct surface.",
-      "risk": "medium",
-      "removalCondition": "Use cases merged into MapPanel or confirmed as distinct lightweight overlay.",
-      "phase": "R3.7"
-    },
-    {
       "path": "src/utils/UiRenderers.html",
       "disposition": "retain",
       "owner": "UI infrastructure",
@@ -526,6 +513,12 @@
       "disposition": "decomposed",
       "removedIn": "trip-designer-decomposition-2026-08",
       "note": "God file split into js/views/trip-designer/ ESM modules (state.mjs + 16 helpers; misc.mjs further split into 12). index-shell.html now imports mount.mjs; legacy include removed. Tests 1279/0."
+    },
+    {
+      "path": "src/panels/QuickMapPanel.mjs",
+      "disposition": "migrate",
+      "removedIn": "map-preview-consistency-2026-09",
+      "note": "Retired as its own surface: `globalThis.QuickMapPanel` had no live caller and it duplicated the map/tile/overlay vocabulary (its own TILE_IDS/TILE_LABELS/_createTileLayer, a private L.map instance, no mp_activeTile persistence). Every capability it offered already exists canonically — read-only single-place/route viewing via openReadOnlyLocationsMap + the MapPanel viewer, click-to-place a point via the MapPanel editor's draft pin and SetLocationPicker, and the basemap picker via createBaseLayer/activeTileId. Companion QuickMapPanel.css, the two index-shell.html includes, its `quickmap.*` i18n keys (EN+ES) and its window-namespace baseline row were removed with it. See docs/map-preview-consistency-audit-2026-09.md 6.5."
     }
   ]
 }

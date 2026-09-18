@@ -1037,9 +1037,6 @@
     "src/panels/ProfilePanel.mjs": [
       "ProfilePanel"
     ],
-    "src/panels/QuickMapPanel.mjs": [
-      "QuickMapPanel"
-    ],
     "src/panels/SavedRoutesPanel.mjs": [
       "SavedRoutesPanel"
     ],
