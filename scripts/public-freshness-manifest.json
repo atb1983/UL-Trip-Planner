@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "9eee11f6e2af18bb",
+      "dest": "fe3a6a87c49b73fc",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -62,7 +62,7 @@
         "src/components/TripDialerCompanionCard.mjs": "da126da4d7eba00e",
         "src/components/TripDistancePicker.mjs": "6e880b27ad7abde2",
         "src/components/TripDurationPicker.mjs": "30697176ee9d2a5f",
-        "src/components/TripMapPreviewCard.mjs": "988192ca8fd7bfcc",
+        "src/components/TripMapPreviewCard.mjs": "bbb4b9e43090f39c",
         "src/components/TripPicker.css": "10c8da343ad2381c",
         "src/components/TripRangePicker.mjs": "66dace4cbbb48ca7",
         "src/components/TripSummaryChips.mjs": "a47938bd82c48de2",
@@ -235,7 +235,7 @@
         "src/views/TripDesignerView.html": "d0725cd8e2d2a2b4",
         "src/views/active-trip/calculations.mjs": "a698c80bd3a07069",
         "src/views/active-trip/state.mjs": "aa3e560473c35c4b",
-        "src/views/index-shell.html": "24e1724a3bddd3e9",
+        "src/views/index-shell.html": "547e187a2eaa32a8",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "6d904befa9dcb255",
         "src/widgets/widget-catalogue.mjs": "21050c0021a9d202",
@@ -246,7 +246,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5779136c0d7e9d08",
+      "dest": "59f199923280c66c",
       "inputs": {
         "src/views/Landing.html": "cfa3297da457a0b2"
       }
@@ -333,7 +333,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "f0bc2315f77a7e80",
+      "dest": "7c0e5d6c0a427575",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "5ef22a6da8e326b1"
