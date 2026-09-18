@@ -399,38 +399,38 @@ function _applyNightMode(on) {
   } catch (_) { /* best-effort */ }
 }
 
-// Format a sunrise/sunset time ('7:51 AM') for the weather pill. Routes
-// through TripTimeAdvisor.TimeFormat so it follows the footer clock's
-// 12h/24h preference.
+// Format a sunrise/sunset time ('7:51 AM') for the weather pill, in the format
+// the user chose: `TripTimeAdvisor.TimeFormat.formatHM` when the shell has it
+// (the ONE formatter that reads td_clock_24h), otherwise the same two branches
+// inline. The inline half is the partial-boot fallback, so it must MIRROR
+// formatHM exactly — it used to drop the meridiem in the 12h branch and the
+// pill read a bare '8:12' for an 8:12 AM sunrise (and '8:19' for an 8:19 PM
+// sunset), which made the app's clock toggle look like it did nothing here and
+// left the reader unable to tell which end of the day the number meant.
+//
+// A value with no marker is read as a 24-hour clock (that is how the input is
+// normalized below), so the 12h print derives its AM/PM from the hour instead
+// of leaving the reader guessing — '13:05' → '1:05 PM', '8:12' → '8:12 AM'.
 function _formatSunDisplay(raw) {
+  var txt = String(raw == null ? '' : raw).trim();
+  var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(txt);
+  if (!m) return txt;
+  var h = parseInt(m[1], 10);
+  var mins = parseInt(m[2], 10);
+  if (m[3] && m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
+  if (m[3] && m[3].toUpperCase() === 'AM' && h === 12) h = 0;
   try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
-        typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
-        typeof window.TripTimeAdvisor.TimeFormat.formatHours === 'function') {
-      var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(raw || '').trim());
-      if (m) {
-        var h = parseInt(m[1], 10);
-        var mins = parseInt(m[2], 10);
-        if (m[3]) {
-          if (m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
-          if (m[3].toUpperCase() === 'AM' && h === 12) h = 0;
-        }
-        return window.TripTimeAdvisor.TimeFormat.formatHM(h, mins);
-      }
-      return String(raw || '');
+        window.TripTimeAdvisor.TimeFormat &&
+        typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function') {
+      return window.TripTimeAdvisor.TimeFormat.formatHM(h, mins);
     }
-  } catch (_) { /* fallback to legacy inline logic */ }
-  var m2 = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(raw || '').trim());
-  if (!m2) return String(raw || '');
-  var h2 = parseInt(m2[1], 10);
-  var mm = m2[2];
-  var ampm = m2[3] ? m2[3].toUpperCase() : '';
+  } catch (_) { /* fall through to the inline mirror */ }
+  var hh = String(mins < 10 ? '0' + mins : mins);
   if (_clockPrefIs24h()) {
-    if (ampm === 'PM' && h2 !== 12) h2 += 12;
-    if (ampm === 'AM' && h2 === 12) h2 = 0;
-    return String(h2).padStart(2, '0') + ':' + mm;
+    return String(h % 24).padStart(2, '0') + ':' + hh;
   }
-  return h2 + ':' + mm;
+  return (h % 12 || 12) + ':' + hh + ' ' + (h >= 12 ? 'PM' : 'AM');
 }
 
 // Fill the pill's sunrise/sunset readouts (icon + time + tooltip). Runs on
@@ -447,14 +447,14 @@ function _fillTopbarSunTimes(weatherPill) {
     var srTimeEl = typeof srEl.querySelector === 'function' ? srEl.querySelector('.tw-time') : null;
     if (srTimeEl) srTimeEl.textContent = srTime;
     else srEl.textContent = srTime;
-    srEl.title = 'Sunrise ' + srTime;
+    srEl.title = _topbarT('panel.sky.sunrise', 'Sunrise') + ' ' + srTime;
   }
   if (ssEl && times && times.sunset) {
     var ssTime = _formatSunDisplay(times.sunset);
     var ssTimeEl = typeof ssEl.querySelector === 'function' ? ssEl.querySelector('.tw-time') : null;
     if (ssTimeEl) ssTimeEl.textContent = ssTime;
     else ssEl.textContent = ssTime;
-    ssEl.title = 'Sunset ' + ssTime;
+    ssEl.title = _topbarT('panel.sky.sunset', 'Sunset') + ' ' + ssTime;
   }
 }
 

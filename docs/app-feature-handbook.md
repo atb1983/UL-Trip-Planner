@@ -203,6 +203,23 @@ Consumers: the Trip Map Preview card's route action bar (`create`, download need
 
 ---
 
+### 2.6 Shell chrome clocks — one format preference
+
+The app has ONE clock-format preference: `td_clock_24h` (only the string `'0'` means 12-hour AM/PM; an absent key is 24h). The **footer datetime pill owns it** — tapping the pill (or Enter/Space) flips the format, persists it, and repaints both chrome readouts in the same tick (`_footerClockIs24h` / `_footerClockSet24h` in `ChromeMounts`, with the shared `_clockPrefIs24h` reader beside them).
+
+Two readouts follow it, and neither may decide the format for itself:
+
+| Readout | 24h | 12h | Rendered by |
+|---|---|---|---|
+| Footer clock (`#footer-datetime .footer-datetime-time`) | `08:19:30` | `8:19:30 PM` | `_footerClockParts` |
+| Topbar sunrise/sunset (`#topbar-weather #tw-sunrise` / `#tw-sunset .tw-time`) | `08:12` | `8:12 AM` | `_fillTopbarSunTimes` → `_formatSunDisplay` |
+
+`_formatSunDisplay` normalizes its input to an hour + minute pair — `'8:19 PM'` as `_computeSunTimes` emits it, or a bare `'13:05'`, which it reads as a 24-hour clock — and hands the pair to `TripTimeAdvisor.TimeFormat.formatHM` when the shell has that formatter, because that is the ONE function that knows the preference. Its inline branch is the partial-boot mirror of the same two branches, so it must pad the hour and keep (or derive) the meridiem: the 12h branch used to drop the meridiem it had just parsed, and the pill printed a bare `8:12` for an 8:12 AM sunrise and `8:19` for an 8:19 PM sunset — ambiguous about which end of the day they meant, and as if the toggle had no effect on the topbar. Both readouts' tooltips repeat the painted time, so the format is never the only cue.
+
+Status worth knowing before touching this: the shell does not currently load `src/utils/TripTimeAdvisor.mjs` (no include directive and no `/js/utils/` module tag — it is `GlobalLocationStore` + `LunarUtils` only), so the delegated half of that routing is dormant today and the inline mirror is what actually renders. The mirror is therefore the contract that has to be right, and a new clock readout should read `_clockPrefIs24h()` (or `TimeFormat` once it is loaded) rather than inventing a format.
+
+---
+
 ## 3. Plugin catalogue
 
 The catalog defines 26 plugin/system entries and their owned surfaces. The table below summarizes the actual ownership contract; a surface may be a sidebar tab, dashboard/Active Trip widget slot, panel, designer surface, badge, or notification group.
