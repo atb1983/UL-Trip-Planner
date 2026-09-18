@@ -5549,6 +5549,19 @@ function atUpdateCanvasTools() {
   }
 
   // ── Per-section widget expand/collapse (dw-sec-tools) ──
+  // Persistence key matches WidgetActionMenu (td_widget_state) so the
+  // section-level collapse/expand survives reloads.
+  var AT_WIDGET_STATE_KEY = 'td_widget_state';
+  function atReadWidgetState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(AT_WIDGET_STATE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) { return {}; }
+  }
+  function atWriteWidgetState(state) {
+    try { window.localStorage.setItem(AT_WIDGET_STATE_KEY, JSON.stringify(state || {})); } catch (_) {}
+  }
+
   var secTools = (typeof document.querySelectorAll === 'function')
     ? document.querySelectorAll('.ov-section-head .dw-sec-tools') : [];
   secTools.forEach(function (tools) {
@@ -5566,7 +5579,10 @@ function atUpdateCanvasTools() {
       var action = btn.getAttribute('data-dw-sec-action');
       var newState = action === 'collapse' ? 'mini' : 'expanded';
       var widgets = grid.querySelectorAll('[data-widget]');
+      var state = atReadWidgetState();
       widgets.forEach(function (w) {
+        var widgetName = w.getAttribute('data-widget');
+        if (widgetName) state[widgetName] = newState;
         if (typeof window !== 'undefined' && window.WidgetRegistry &&
             typeof window.WidgetRegistry.setWidgetState === 'function') {
           window.WidgetRegistry.setWidgetState(w, newState);
@@ -5574,6 +5590,7 @@ function atUpdateCanvasTools() {
           w.classList.toggle('collapsed', newState === 'mini');
         }
       });
+      atWriteWidgetState(state);
     });
   });
 }
@@ -9680,12 +9697,12 @@ function atJournalCompletionPct() {
   } catch (_) { return null; }
 }
 
-// Combined hero chip status line: entry count + completion %. Kept in one
+// Combined hero chip status line: moment count + completion %. Kept in one
 // helper so the initial hydration and the live badge sync never diverge.
 function atJournalStatusText() {
   var count = atJournalEntryCount();
   if (!count) return 'No trail notes yet';
-  var base = count + (count === 1 ? ' entry' : ' entries');
+  var base = count + (count === 1 ? ' moment' : ' moments');
   var pct = atJournalCompletionPct();
   return (pct == null) ? base : base + ' · ' + pct + '%';
 }

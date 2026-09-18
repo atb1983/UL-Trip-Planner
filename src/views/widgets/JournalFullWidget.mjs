@@ -2086,7 +2086,7 @@ function mountJournalFull(slotEl, props) {
   // affordance).
   html += '<!-- Companion Actions -->' +
     '<div class="jf-actions jf-actions-row">' +
-      '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy Day Log Summary</button>' +
+      '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy to Clipboard</button>' +
       '<button type="button" class="jf-export-btn" id="jf-export-btn">📤 Export journal</button>' +
     '</div>' +
     '</div>';
@@ -2136,11 +2136,11 @@ function mountJournalFull(slotEl, props) {
 
         function _ok() {
           copyBtn.textContent = '✓ Summary Copied!';
-          setTimeout(function () { copyBtn.textContent = '📋 Copy Day Log Summary'; }, 1800);
+          setTimeout(function () { copyBtn.textContent = '📋 Copy to Clipboard'; }, 1800);
         }
         function _fail() {
           copyBtn.textContent = '✕ Copy failed';
-          setTimeout(function () { copyBtn.textContent = '📋 Copy Day Log Summary'; }, 1800);
+          setTimeout(function () { copyBtn.textContent = '📋 Copy to Clipboard'; }, 1800);
         }
 
         if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {

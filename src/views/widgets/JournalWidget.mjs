@@ -1785,18 +1785,36 @@ function mountJournalWidget(slotEl, props) {
     tripCoverPreview.innerHTML = '';
     url = (url || '').trim();
     if (url && (url.indexOf('http://') === 0 || url.indexOf('https://') === 0 || url.indexOf('data:image/') === 0)) {
+      // Show placeholder while image loads to avoid unstyled alt text flash
+      var placeholder = document.createElement('span');
+      placeholder.className = 'photo-ico';
+      placeholder.id = 'trip-cover-ico';
+      placeholder.textContent = (window.UL_ICONS || {}).svgMountain || '🏔️';
+      tripCoverPreview.appendChild(placeholder);
+
       var img = document.createElement('img');
       img.alt = 'Cover';
       img.src = url;
+      img.style.display = 'none'; // Hide until loaded
+      img.addEventListener('load', function () {
+        // Swap placeholder with loaded image
+        if (placeholder.parentNode === tripCoverPreview) {
+          tripCoverPreview.removeChild(placeholder);
+        }
+        img.style.display = '';
+      });
       img.addEventListener('error', function () {
-        tripCoverPreview.innerHTML = '<span class="photo-ico" id="trip-cover-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>';
+        // On error, keep placeholder (already showing)
+        if (img.parentNode === tripCoverPreview) {
+          tripCoverPreview.removeChild(img);
+        }
       });
       tripCoverPreview.appendChild(img);
     } else {
       var span = document.createElement('span');
       span.className = 'photo-ico';
       span.id = 'trip-cover-ico';
-      span.textContent = '🏔️';
+      span.textContent = (window.UL_ICONS || {}).svgMountain || '🏔️';
       tripCoverPreview.appendChild(span);
     }
   }

@@ -1269,6 +1269,19 @@ function globalArrangeDashboardWidgets() {
   }
 
   // ── Per-section widget expand/collapse ──
+  // Persistence key matches WidgetActionMenu (td_widget_state) so the
+  // section-level collapse/expand survives reloads.
+  var DW_WIDGET_STATE_KEY = 'td_widget_state';
+  function dwReadWidgetState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(DW_WIDGET_STATE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) { return {}; }
+  }
+  function dwWriteWidgetState(state) {
+    try { window.localStorage.setItem(DW_WIDGET_STATE_KEY, JSON.stringify(state || {})); } catch (_) {}
+  }
+
   var secTools = document.querySelectorAll('.dw-sec-tools');
   secTools.forEach(function (tools) {
     tools.addEventListener('click', function (e) {
@@ -1283,7 +1296,10 @@ function globalArrangeDashboardWidgets() {
       var action = btn.getAttribute('data-dw-sec-action');
       var newState = action === 'collapse' ? 'mini' : 'expanded';
       var widgets = grid.querySelectorAll('[data-widget]');
+      var state = dwReadWidgetState();
       widgets.forEach(function (w) {
+        var widgetName = w.getAttribute('data-widget');
+        if (widgetName) state[widgetName] = newState;
         // Collapse/expand through the canonical WidgetRegistry seam so the
         // mini/expanded state is mirrored on the .widget wrapper + persisted
         // (td_widget_state) exactly like the per-widget ⋯ menu. The bare
@@ -1295,6 +1311,7 @@ function globalArrangeDashboardWidgets() {
           w.classList.toggle('collapsed', newState === 'mini');
         }
       });
+      dwWriteWidgetState(state);
     });
   });
 

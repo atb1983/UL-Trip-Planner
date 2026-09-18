@@ -60,7 +60,7 @@
     // the no-dict fallback (early boot / tests).
     var h = window.BaseWidget.header('📜', 'Trip History', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
-      h + '<div class="widget-mini-preview thw-mini-preview" style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:10px;">'+
+      h + '<div class="widget-mini-preview thw-mini-preview" style="display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;margin-bottom:10px;">'+
         '<span data-bind="thw-mini-count" style="font-size:13px;font-weight:900;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;">0</span>'+
         '<span data-bind="thw-mini-label" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.4px;">trips</span>'+
         '<span data-bind="thw-mini-km" style="margin-left:auto;font-size:10.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;"></span>'+
