@@ -2167,3 +2167,37 @@ Two rules from it apply to the surfaces this document describes:
   (`TILE_HOST_PATTERNS` in `js/offline-cache.mjs`) — it stays explicit because it is a caching
   boundary, and `js/offline-cache.tests.js` fails until a newly configured basemap's host is added
   there. See the audit's §6.3.
+
+---
+
+## Addendum (2026-09-18) — a row deep-link must force the sheet FULL
+
+The Saved Routes **widget** row and the Saved Routes **panel** are two different states of one panel id,
+and the panel picks between them from ONE signal: the presence of `fullscreen` on
+`.rail-sheet-wrapper` (`mount()` reads the class into `_view` — `'full'` or `'condensed'`, and
+`_observeSheetFullscreen()` keeps them in sync afterwards). The condensed view builds the recent-routes
+list and **never consults `_selectedRouteId`**.
+
+So `props.routeId` alone is not a deep-link. The row tap used to call
+`mountPanel('saved-routes', { routeId })` with no options; a top-level mount **collapses** the wrapper
+(`InspectorSlot` removes `fullscreen` for every non-`push`, non-back mount) *before* the panel mounts,
+which is precisely the state in which the selection cannot be shown — the user tapped a row and landed
+back on the same rows. The canonical opener therefore forces the state the selection lives in:
+
+```js
+window.globalRightInspector.mountPanel('saved-routes', { routeId: id }, { fullscreen: true });
+```
+
+`fullscreen: true` is the shell's documented pre-mount force-expand (the same option the designer's
+route-edit ✎, the gear optimizer/closet swap and Discovery/Favourites use for the map). It is applied
+to the wrapper before `panel.mount()` runs, so mount reads `'full'`, takes `props.routeId` into
+`_selectedRouteId` and renders that route's map + detail. The list entries ("View all", the empty-state
+CTA) pass neither, because the condensed list *is* what they ask for.
+
+Two properties worth keeping:
+- **A row that is not the first must deep-link its own route.** The id is read from
+  `row.getAttribute('data-route-id')` at click time, never captured once.
+- **A refused mount must not swallow the tap.** The opener treats `mountPanel(...) === false` as
+  failure and continues to the `globalShowPanel('saved-routes', props)` fallback, which now carries the
+  route id so the selection survives even without the inspector. `SavedRoutesWidget.tests.js` pins the
+  row click, the per-row id, the condensed list mount and both fallback shapes.

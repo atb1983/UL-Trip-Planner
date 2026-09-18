@@ -142,17 +142,26 @@
   // Open the Saved Routes panel. When routeId is provided, pre-select that
   // route (deep-link). Falls back to the legacy globalShowPanel path when the
   // right inspector isn't available.
+  //
+  // A row tap names ONE route, so that mount must be forced full: a plain
+  // top-level mountPanel collapses the sheet, and SavedRoutesPanel derives its
+  // view from the wrapper class (`fullscreen` → 'full', else 'condensed'). The
+  // condensed view renders the recent-routes list only, so the deep-link
+  // silently landed the user back on the very rows they tapped. `fullscreen:
+  // true` is the shell's documented force-expand option, applied before the
+  // panel mounts (see the designer/gear-optimizer/discovery callers).
+  // "View all"/empty-state mounts keep the collapsed sheet they always had.
   function _openPanel(routeId) {
     if (typeof window === 'undefined') return;
     var props = routeId ? { routeId: routeId } : null;
+    var opts = routeId ? { fullscreen: true } : null;
     try {
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('saved-routes', props);
-        return;
+        if (window.globalRightInspector.mountPanel('saved-routes', props, opts) !== false) return;
       }
     } catch (_) {}
     try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('saved-routes');
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('saved-routes', props);
     } catch (_) {}
   }
 
