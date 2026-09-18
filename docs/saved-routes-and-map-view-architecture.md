@@ -1807,10 +1807,19 @@ re-created and its mount-time handler survives every keystroke.
 **2. The shared Details header is one control family with the rail grip.** `mp-details-header` is a
 slim bar (~32px measured in Chromium, down from ~44px): the grip's 1px border and 6px radius, the
 label warming to the shared accent on hover, and the chevron losing `.panel-icon-btn-sm`'s inner box —
-the BAR is the control, so a second border inside it read as two nested buttons. Its surface is
-**blue-tinted** (`rgba(30, 58, 110, 0.55)`) rather than near-black: over `.mp-details`' dark blurred
-card the old `rgba(10, 20, 40, 0.5)` read as a hole in the column. The chevron keeps its 28×28 hit
-area (it is the keyboard-operable control; the bar is the pointer convenience).
+the BAR is the control, so a second border inside it read as two nested buttons. The chevron keeps its
+28×28 hit area (it is the keyboard-operable control; the bar is the pointer convenience).
+
+**Its surface follows the product's accent rule.** At REST the bar rides the app's own glass token
+(`var(--glass)`, `rgba(15, 23, 42, 0.55)`) behind the `--border-mockup` hairline — the same glass
+family `.mp-details` behind it is built from, and deliberately the grip's relationship too (its rest
+fill is `rgba(0,0,0,0.35)`). The ACCENT is the interaction colour across the product: it tints a
+control's border, text or fill on hover / active / selected, and is never a wide surface fill. A
+rest-state `rgba(6, 182, 212, …)` plate made this the one solid cyan bar in the app (user report: "the
+bg blue doesn't match the app"), so the accent now arrives on hover with the grip's own pair —
+`rgba(6, 182, 212, 0.10)` fill + `rgba(6, 182, 212, 0.35)` border. Pinned by `MapPanel.tests.js`
+(rest fill is the glass token and carries no accent hue; hover is that pair) and measured on the
+rendered element in `.freebuff/mp-details-surface.cjs`.
 
 **3. The full-width `sr-detail-toggle` bar is retired.** The detail section's disclosure is
 `.sr-detail-collapse-btn`, a 28×28 chevron in the detail **title row**, sharing the grip's surface and
@@ -2201,3 +2210,242 @@ Two properties worth keeping:
   failure and continues to the `globalShowPanel('saved-routes', props)` fallback, which now carries the
   route id so the selection survives even without the inspector. `SavedRoutesWidget.tests.js` pins the
   row click, the per-row id, the condensed list mount and both fallback shapes.
+
+---
+
+## Addendum (2026-09-18) — the offline-map flow narrates itself on `console.warn`
+
+The offline-map pipeline (estimate → coverage read → warm → verify → delete) has a diagnostic channel,
+and it is **`console.warn` on purpose**: a user running the built app has `window.__APP_MODE =
+'production'`, and `Logger.resolveLevel()` answers `'warn'` for that — so `_Logger.info`/`debug` are
+silently DROPPED exactly where a user reports "we are getting some error". `console.log`/`debug` are
+banned by `audit:console`. `console.warn` is the one sanctioned channel that reaches that console, so
+every line is a single warn tagged `[offline-map]` (`src/components/OfflineMapAction.mjs`) or
+`[tile-cache]` (`js/components/map-leaflet/tile-cache.mjs`), emitted on a phase change or a verdict —
+never once per tile.
+
+What the lines answer, in the order a user hits them: is there a seam at all (a missing
+`mapLeaflet.warmRouteTiles` / `isRouteCached`, said once per controller rather than once per render);
+what the action started with (target id, tile window, estimate, whether the target was already marked
+stored); what the cache read back (state + cached/missing/total); how big the queue is and whether
+`maxTiles` capped it; **why a tile did not land** (an HTTP status + content type that is not an image
+is a tile host answering a rate-limited request with HTML, a refused `cache.put`, a dead socket — up
+to five named, with the remainder counted in the closing summary); and the verdict (`OK` with coverage
+and the verified count, or the exact failure key the control keeps showing as "↻ Retry").
+
+**The `file://` tripwire.** A URL the warm is about to fetch that is not `http(s)` is reported by name
+—
+
+```
+[tile-cache] NON-WEB TILE URL — this is the "may not load or link to file:///" cause: file:///…
+```
+
+— because that is the browser's security error (`Content at http://… may not load or link to
+file:///`), and the alternative was a silent tile-by-tile failure with nothing pointing at the tile
+template that produced it. `tile-cache.tests.js` pins both the tripwire and the reason per refusal
+against a stubbed browser that refuses non-web URLs the way the real one does.
+
+**No line carries the user's coordinates** (AGENTS §4.5): a warm reports counts and states, and only a
+FAILING tile names its own public CDN URL. Both suites assert that, and
+`.freebuff/offline-map-diag.cjs` proves the whole channel end-to-end in the BUILT app — a real 2-tile
+warm against the live tile host, with a `_Logger.info` probe asserted SILENT in the same console.
+
+## Addendum (2026-09-18) — a viewer map shows the user's POSITION, and nothing else you act through
+
+A read-only full map (the Saved Routes route preview, the Map panel viewer, an expanded preview) used
+to hide MapView's whole `.map-actions-ctrl`, which threw away the one tool a viewer actually needs:
+📍 **locate-me** — "where am I on this route?". It is the only map action that reveals nothing about
+the route and edits nothing: it reads `navigator.geolocation`, drops the `_mvLocateGroup` "You are
+here" pin and moves the camera.
+
+The viewer's control set is therefore the **navigation kit plus locate-me**: Leaflet zoom +/−, the
+`map-fit-zoom-btn` anchor in that zoom bar, the scale rule, the north compass, and 📍 locate-me. The
+**editing** tools stay hidden — 🧭 reset view (it discards the bounds the viewer just fitted) and
+📏 measure (it draws tool layers on the shared map) — together with the right-click context popover.
+The 180px `mp-cond-map` thumbnail still hides the entire stack, because it is a static picture whose
+click expands to this viewer.
+
+Three things make that contract enforceable rather than incidental:
+
+1. **The tools are selected by ROLE, never by text.** MapView tags each anchor
+   `map-action-locate` / `map-action-reset` / `map-action-measure` on top of the shared
+   `.map-action-btn` look, so the viewer rules cannot break when a title or aria-label is translated.
+2. **The host class IS the gate.** `#map-inline-container.map-readonly` and
+   `#map-view-modal.map-preview-expanded` hide reset + measure; a host without `map-readonly` (the
+   editable canvas) is untouched and keeps all three; `mp-cond-map` still hides everything.
+3. **One control, one implementation.** The Saved Routes preview used to draw its OWN 30px 📍 chip
+   (`.sr-map-tools` / `#sr-map-locate`) precisely because the shared stack was hidden — a second
+   geolocation path with weaker permission diagnostics. It is retired: the preview carries no map
+   tool row, wires only the shared fit anchor (`_ensurePreviewFitControl`), and its `panel.savedRoutes`
+   `mapLocate` i18n key went with it.
+
+Measured on the rendered element in the built app by `.freebuff/viewer-map-tools.cjs` (13/13): the
+preview host is `map-readonly pp-fill`; 📍 is `display: flex` in a 30×30 hit-testable box and is the
+topmost element at its own centre; 🧭 and 📏 are `display: none`; the context popover is `none`; the
+zoom bar still carries the fit anchor; a click asks geolocation for a position and drops the "You are
+here" pin at the reported coordinates; the page holds exactly ONE locate control (no panel chip); and
+toggling the host classes proves the other two contracts (editable → all three tools, `mp-cond-map` →
+none). `MapPanel.tests.js` (1362/0) and `SavedRoutesPanel.tests.js` (410/0) pin the rules and the
+retirement; `panel-content.tests.js` (3338/0) pins the expanded overlay.
+
+## Addendum (2026-09-18) — view-only has TWO scenarios, and one predicate decides both
+
+A read-only Map mount is one of two things, and `_readOnlyHasRoute()` — the predicate the sidebar already used for
+"does this viewer get a Stops tab" — decides which:
+
+| | **Scenario 1 — holds a route** | **Scenario 2 — just the map** |
+|---|---|---|
+| Activity label (⛰️ Hiking) | kept, as a static LABEL | **not rendered** — there is no route for it to describe |
+| ⋮ More options | kept (Export GPX, Download map, Plan a trip, open elsewhere) | **not rendered** — every item in it is a route action |
+| Basemap picker | kept | kept — it is a MAP option, true of any map |
+| Sidebar | Stops + POIs tabs | POIs alone (no lone-tab strip), folded to its rail |
+| Sidebar search | works | works |
+
+Both removals are withheld IN THE MARKUP rather than hidden by CSS, so a viewer never gets a menu that opens onto
+nothing, and `_bindPopover` / `_wireMorePopover` are null-safe about the missing nodes. One predicate means the
+toolbar and the sidebar can never disagree about whether this mount is showing a route.
+
+**The search box was a visible, dead control.** `_wireSearch` now runs in the shared READ-surface block (above the
+viewer early return, with the tile popover, the ⋮ menu, the tabs, the details strip and the sidebar grip), because
+looking a place up is READING. Two consequences worth stating:
+
+1. **A viewer's lookup never adopts the place.** `_geocodeAndFly` writes `_geocodedName` and rewrites the header's
+   "Home base …" line; both are the panel's own identity (they seed the route's default title and the next geocode
+   pass), so a viewer guards them behind `_readOnlyLookup` and keeps only the fly-to, the toast and the cleared field.
+2. **One path for both gestures.** Enter in the field and the GO button call the same lookup, so they cannot diverge
+   (the same reason the fit anchor is adopted rather than re-bound).
+
+Measured in the built app by `.freebuff/viewer-scenarios.cjs` (**17/17**): scenario 1 keeps the pill + ⋮ + tile picker
++ search and its Enter lookup flies Madrid → the searched place; scenario 2 has no `#mp-activity-pill` and no
+`#mp-more-wrap` (so no Export and no Download map item either), keeps the tile picker and the search, flies on Enter
+**and** on GO (tested against a DIFFERENT pair of coordinates, so "it moved" cannot be satisfied by the map standing
+still), and its header still names the place it was handed afterwards. `MapPanel.tests.js` group 39c pins the same
+split on a stubbed DOM (1,362 assertions total), including the two contracts a mount cannot show: the predicate, and
+the position of `_wireSearch(slotEl);` above the viewer return.
+
+## Addendum (2026-09-18) — a viewer's Download map is live, and it is the route's own window
+
+**Question asked:** the ⋮ menu's Download map item in a read-only route viewer — make it work, or withhold it like
+the other dead viewer controls.
+
+**It already worked, and that was worth proving rather than assuming.** The item is wired where every other reader
+control is (`_wireMorePopover`, inside the shared READ-surface block above the viewer early return), so a viewer gets a
+live control: `.freebuff/mp-viewer-download.cjs` mounts a read-only route viewer, reads the item the way a user sees it
+— label plus the price line the shared controller painted (`~54 KB`), then presses it and watches the flow narrate
+itself (`[offline-map] download start` → `[tile-cache] warm queue` → `warm done` → `download verdict: OK · coverage
+100% · stored 3` → `settled`) and flip to `💾 Cached`. **13/13**. Withholding it would have been a regression.
+
+**The real gap the harness found was agreement, not reachability.** Two things were wrong about WHICH tiles:
+
+1. **The window.** The panel warmed a hardcoded 12–16, while Saved Routes measures a record's coverage with the
+   persisted `mapCacheZoomMin/Max`. For the probe route (a persisted zoom-12 window) that is 3 tiles against ~48 000
+   for the default window — the same route, two different answers about whether it is offline. The panel now reads the
+   window off the route (`_cacheWindowFor`) and hands it to the controller through `optsFor`; the basemap stays the one
+   on screen, because that is the one the user chose to take offline.
+2. **The record.** `_persistMapCacheHint` bailed unless the panel was *editing* a route, so a viewer's download stored
+   the tiles and told nobody: Saved Routes and the trip designer then measured a window that was never warmed. It now
+   records on `_attachedRouteId()` — the edited route, or in a viewer the route it displays — so the route the user
+   downloaded from is the route that reports itself downloaded (`mapCachedAt`, tile id, zooms).
+
+**One reader, both meanings.** `_routeRecordById(id)` is now the single lookup, called with `_editRouteId` by
+`_savedRouteRecord` and with the attached route by the offline-map flow (`_cacheRouteRecord`); the offline-map half is
+scoped to that flow on purpose, so a viewer's stats keep rendering what the viewer was handed.
+
+Measured end to end (`.freebuff/mp-viewer-download.cjs`, **13/13**): the price line is the small window's (`~54 KB`),
+the warm's coverage read says `missing: 3 / total: 3` (the recorded zoom, not the panel default), the item ends
+`💾 Cached` with `click to delete it`, and the seeded record comes back carrying `mapCachedAt`, `mapCacheZoomMin/Max =
+12`, `mapCacheTileId = osm`. `MapPanel.tests.js` (**1,365/0**) pins the source contracts a mount cannot show: the
+attached-route id, the window read, the single lookup, and that Download map is the one ⋮ entry NOT gated on the edit
+mode (while Import and the dev GPS trail stay withheld).
+
+## Addendum (2026-09-18) — one line resolver, one step list, and the full panel joins the trip
+
+**User report + requests:** the inspector **Trip Route** full panel (`TripRouteFullWidget`) "shows the map but it shows
+a straight line between stops instead of the correct route"; plus "we should be able to check in stops as well there"
+and "a route detail (calculated route with the steps if available) … default collapsed".
+
+**Why the line was wrong there and right elsewhere.** Three surfaces each answered "what is this route's line?"
+privately: the trip-designer card (`routeLinePoints`), the AT Trip Route card (`_routeLineLatLngs`) and this panel —
+which never asked at all, plotting its waypoint list. A calculated route therefore drew as its geometry on two surfaces
+and as straight hops between stops on the third. The rule now lives once, in `RouteUiHelpers`:
+
+- **`routeLinePoints(route, fallbackPts, maxPoints)`** — router geometry (`routeFeature.geometry` or a designer's
+  `feature`), GeoJSON `[lon, lat]` → `{ lat, lon }`, non-finite vertices skipped rather than fabricated, optional
+  even-spaced thinning that always keeps both ends, and the fallback (the stop chain) when there is no usable line.
+- **`routeLineLatLngs(route, fallbackLatLngs)`** — the same answer in Leaflet's `[lat, lon]` pair form, converted
+  locally so it does not depend on the map module being up.
+
+The trip-designer card and the AT card now delegate to it (their private wrappers keep the call sites and the
+pre-bridge fallback, and the map tests bridge the REAL module as the page loads it, so the integration is pinned rather
+than a stub's opinion of it). The full panel resolves through it too, which is what turns its straight line back into
+the route — and a geometry-only track (no located stops) is now a route there as well, instead of the empty state.
+
+**Check in a stop from the panel, without a second trip model.** Each row of a stop that is not checked in yet carries a
+check-in action writing through the same canonical store the AT route tab uses (`WaypointCheckins.recordCheckin` →
+`saveCheckins`, canonical `waypointId`, the stop's own `lat`/`lon` so pace stays real, the route's bucket). Rows are
+**re-rendered in place** rather than remounting the panel, because a remount would rebuild the Leaflet preview — and the
+same row pass is re-run on the store's own `td:waypoint-checkin` announcement, so a check-in made in the Active Trip
+shows up here too. A row already checked in offers no action, so a stop cannot be recorded twice by accident, and
+without the store the action reports failure instead of throwing.
+
+**Route details, default collapsed.** The panel's disclosure is a real button (`aria-expanded` +
+`aria-controls`, chevron rotation, `hidden` body) and the list inside it is the **shared** step renderer,
+`RouteUiHelpers.routeStepsHtml(route, { prefix })`, extracted from the Saved Routes detail modal's own list — so the same
+route reads identically in the modal and in the panel, and the instruction escaping happens at one boundary. No
+calculated steps ⇒ the whole disclosure stays hidden rather than opening onto an empty box.
+
+**Measured in the built app** (`.freebuff/trf-full-panel.cjs`, headless Chromium against the served bundle, **14/14**):
+the drawn polyline is the 4-vertex geometry (not the 3 stop hops) in vertex order; all three stops are listed with a
+check-in each; the details section is offered with `body hidden`; clicking the control reveals the list
+(`aria-expanded="true"`); clicking one stop's check-in writes exactly one route-scoped record with the canonical
+`wp-1` id and the stop's coordinates, drops that row's action, marks it done, advances the subline to `1/3` and leaves
+the drawn line intact (no remount). Unit: `TripRouteFullWidget.tests.js` **81/0**, `TripRouteWidget.tests.js` **155/0**,
+`route-ui-helpers.tests.js` **220/0**, `SavedRoutesPanel.tests.js` **411/0**.
+
+**Left alone on purpose:** `MapPanel._renderRouteDetails` still flattens its own `routeFeature.properties.segments`.
+It reads a different input shape (the raw feature, not a route) and its renderer is far richer — step positions on the
+map, hover, transport mode — so folding it in would be a rewrite, not a dedupe. The shared `routeSteps(route)` seam now
+exists for any surface that wants the flattening.
+
+## Addendum (2026-09-18) — the elevation profile names the stops on it
+
+**User request:** "Elevation profile widget — if we have a loaded route, it would be nice to show the stops (waypoints)
+as well there so the user can identify the stop with the elevation point."
+
+**Where the stops come from is a rule, not a guess.** The chart's x-axis spreads the route's distance uniformly over
+the profile points, so a stop's position is a fraction — and which fraction is now resolved once, in
+`ElevationProfile.stopsAlongRoute(route, pts, totalKm)`, in this order:
+
+1. **the router's own `properties.way_points`** (geometry indices aligned with the routing stops) when its length
+   matches the located stop count — the SAME rule `MapPanel._routeStopPoints` uses, so the map and the profile cannot
+   disagree about where a stop sits;
+2. **nearest-vertex projection** of the stop onto the geometry (longitude scaled by `cos(lat)`, so east–west degrees
+   are not stretched);
+3. for an imported route with no ORS geometry, **the stop's own profile sample** (`pts[i].dist === waypoint index`) —
+   the point the chart already draws for it.
+
+A stop that cannot be located under any of those is **dropped**, never placed by guesswork, and a route with no distance
+keeps the positions but reports `km: null` rather than a fabricated number.
+
+**How it reads on the chart.** A 64–96px chart drawn with `preserveAspectRatio="none"` cannot carry a name (SVG text
+and circles stretch), so the marks are a tick from the curve point down to the baseline plus a dot on the curve, each
+carrying a `<title>` (`2 · Ridge camp · 2.0 km · 480 m`) — and the names live in an HTML legend under the chart, one
+numbered pill per stop with its km and elevation. Both are emitted by the shared `buildScrubChart`, so the dashboard
+widget and the inspector panel render the same thing under their own scoped `ep-stop-*` CSS.
+
+**The cursor now names the stop you are on.** `attachScrubber` takes the same `stops` list and, when the cursor is
+within tolerance of a stop, prefixes the tooltip with it — `📍 2 · Ridge camp · ▲ 480 m · +0 / −430 m · Next 1.0 km:
+28% grade`. Between stops it claims nothing (verified: that same hover reads `▲ 250 m · …` with no stop).
+
+**Measured in the built app** (`.freebuff/ep-stops.cjs`, headless Chromium against the served bundle, **12/12**):
+three marks and three ticks on both surfaces; the legend reads `1 Trailhead 0.0 km · 100 m | 2 Ridge camp 2.0 km ·
+480 m | 3 Summit 4.0 km · 50 m`; every mark's hover title matches; the inspector scopes `ep-stop-*` under its own
+chart; a real pointer drag on the middle stop names it, and a drag a quarter of the way between stops names nothing.
+Unit: `js/elevation-profile.tests.js` **115/0** (way_points path, projection path, waypoint-elevation path, dropped
+stops, `nearestStop` tolerance, marker + legend markup, custom label/formatters), `ElevationProfileWidget.tests.js`
+**67/0**, `ElevationProfileFullWidget.tests.js` **43/0** (the inspector harness now memoises its bind nodes, so the
+injected chart markup is observable at all).
+
+**Left alone on purpose:** the Map panel's own "Details and Elevation" strip (`js/route-details.mjs`
+`paintElevationProfile`) draws its own profile with its own cursor and no stop marks — it reads a different input
+(stats + series rather than the widget's route record), so adopting the marks there is its own change.

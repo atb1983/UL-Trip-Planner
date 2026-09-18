@@ -479,9 +479,80 @@ export function renderMiniRouteMap(opts) {
 export function destroyLocationPreview(host) {
   if (!host) return;
   if (host._tdLeafletMap) { try { host._tdLeafletMap.remove(); } catch (_) {} }
+  // The re-measure observer belongs to the instance: leaving it wired would
+  // keep a detached host (and its map) alive for the life of the page.
+  if (host._tdPreviewResizeObserver) {
+    try { host._tdPreviewResizeObserver.disconnect(); } catch (_) {}
+  }
+  host._tdPreviewResizeObserver = null;
   host._tdLeafletMap = null;
   host._tdLocationMarker = null;
+  host._tdLocationPreviewView = null;
   host.hidden = true;
+}
+
+/**
+ * Is the instance's cached container size out of step with the DOM?
+ *
+ * Leaflet measures the container ONCE at creation and caches the result, so a
+ * preview built while its host was hidden (`display:none` — a collapsed
+ * widget, a closed sheet) keeps drawing into that stale box. A host with no
+ * laid-out box at all is not "stale": there is nothing to re-measure yet.
+ */
+function previewSizeStale(host, map) {
+  try {
+    var w = Number(host.clientWidth) || 0;
+    var h = Number(host.clientHeight) || 0;
+    if (w <= 0 || h <= 0) return false;
+    var size = map.getSize();
+    return Math.abs(size.x - w) > 1 || Math.abs(size.y - h) > 1;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Re-measure a live preview when its box has changed, then re-apply the view.
+ *
+ * `invalidateSize()` alone leaves the map centred on the OLD box, so the place
+ * drifts off by half the delta — the stored view is re-applied after it. This
+ * is the ONE repair both owners call: the per-render size check and the host's
+ * ResizeObserver (see observePreviewHost).
+ */
+function remeasurePreview(host) {
+  if (!host || !host._tdLeafletMap) return false;
+  if (typeof host.isConnected === 'boolean' && !host.isConnected) return false;
+  if (!previewSizeStale(host, host._tdLeafletMap)) return false;
+  try { host._tdLeafletMap.invalidateSize(); } catch (_) { return false; }
+  var view = host._tdLocationPreviewView;
+  if (view) {
+    try { host._tdLeafletMap.setView([view.lat, view.lon], view.zoom); } catch (_) { /* view re-applied best-effort */ }
+  }
+  return true;
+}
+
+/**
+ * Watch ONE preview host for box changes (idempotent).
+ *
+ * The reported bug: a dashboard map card that was collapsed and re-expanded
+ * showed a CUT-OFF map until the window was resized — because Leaflet's only
+ * automatic re-measure is the browser's own `resize` event, and the host's own
+ * show/hide never fires one. The observer fires on exactly that transition
+ * (display:none → a laid-out box), so the instance repairs itself without the
+ * host having to re-render, know about Leaflet, or schedule timed retries.
+ * Absent ResizeObserver (older engines / a partial boot) the per-render size
+ * check in renderLocationPreview still covers every explicit re-render.
+ */
+function observePreviewHost(host) {
+  if (!host || host._tdPreviewResizeObserver) return;
+  if (typeof ResizeObserver !== 'function') return;
+  try {
+    var ro = new ResizeObserver(function () { remeasurePreview(host); });
+    ro.observe(host);
+    host._tdPreviewResizeObserver = ro;
+  } catch (_) {
+    host._tdPreviewResizeObserver = null;
+  }
 }
 
 /**
@@ -557,10 +628,18 @@ export function renderLocationPreview(opts) {
       if (marker) marker.addTo(map);
       host._tdLeafletMap = map;
       host._tdLocationMarker = marker || null;
+      observePreviewHost(host);
     } else {
       host.hidden = false;
       if (host._tdLocationMarker) host._tdLocationMarker.setLatLng([lat, lon]);
     }
+    // The view the repair re-applies, so invalidateSize() never re-centres the
+    // preview on a box the caller has since moved past.
+    host._tdLocationPreviewView = { lat: lat, lon: lon, zoom: zoom };
+    // A REUSED instance whose host was hidden (collapsed widget, closed sheet)
+    // still carries the stale size Leaflet measured at creation — repair it
+    // before drawing so this render is not the one that shows a cut-off map.
+    remeasurePreview(host);
     host._tdLeafletMap.setView([lat, lon], zoom);
     return true;
   } catch (err) {

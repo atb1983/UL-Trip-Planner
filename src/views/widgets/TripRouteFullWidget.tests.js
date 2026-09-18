@@ -16,6 +16,11 @@
  *      (private: no #map-inline-container) and is drawn through
  *      `renderMiniRouteMap`; a degraded env renders NO host at all.
  *   7. Check-in marks — read from the REAL WaypointCheckins store.
+ *  10. The map LINE — the calculated route's geometry, not the stop hops.
+ *  11. Checking in from this panel — writes the canonical store, and the row
+ *      updates in place (no remount, so the preview map survives).
+ *  12. Route details — the calculated route's steps, default collapsed, from
+ *      the shared step renderer.
  *   8. Unmount — destroys the map instance and clears the slot.
  *
  * Run:    node src/views/widgets/TripRouteFullWidget.tests.js
@@ -183,6 +188,24 @@ const ROUTE = {
     { lat: 40.30, lon: -3.30, name: 'Summit Cabin' }
   ]
 };
+
+// The same trip, CALCULATED: GeoJSON [lon, lat] geometry that deliberately
+// does not pass through the middle stop (the router went around the ridge),
+// plus the turn-by-turn steps the details section reads.
+const GEO = [[-3.10, 40.10], [-3.55, 40.45], [-3.40, 40.60], [-3.30, 40.30]];
+const ROUTED = Object.assign({}, ROUTE, {
+  routeFeature: {
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: GEO },
+    properties: {
+      segments: [{ steps: [
+        { instruction: 'Head <b>north</b> on the ridge trail', distance: 640 },
+        { instruction: 'Turn right toward the col', distance: 1250 },
+        { instruction: 'Arrive at Summit Cabin', distance: 300 }
+      ] }]
+    }
+  }
+});
 
 async function runTests() {
   const tester = new SimpleTester();
@@ -377,6 +400,119 @@ async function runTests() {
     t.assert(rows.indexOf('Checked in') !== -1, 'the done row names its state');
     const sub = slot.querySelector('[data-bind="trf-sub"]').textContent;
     t.assert(sub.indexOf('1/3') !== -1, 'the subline reports the progress (got ' + JSON.stringify(sub) + ')');
+  });
+
+  await tester.group('10. The map line is the CALCULATED geometry, not the stop hops', (t) => {
+    const seam = realMapPreviewHtml();
+    const calls = [];
+    const mapLeaflet = Object.assign({}, seam.mapLeaflet, {
+      renderMiniRouteMap(o) { calls.push(o); return true; },
+      destroyMiniRouteMap() {}
+    });
+    const win = runSandbox({ mapLeaflet });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTED });
+    t.assert(calls.length === 1, 'the routed trip draws its map');
+    const pts = calls[0].points;
+    t.assert(pts.length === GEO.length,
+      'every geometry vertex is drawn (got ' + pts.length + ', want ' + GEO.length + ')');
+    t.assert(pts[1].lat === GEO[1][1] && pts[1].lon === GEO[1][0],
+      'GeoJSON [lon,lat] resolves to { lat, lon } in route order');
+    t.assert(!(pts.length === ROUTE.waypoints.length && pts[1].lat === ROUTE.waypoints[1].lat),
+      'the line is NOT the three-stop straight chain');
+
+    // Real geometry with no located stops: still a route, still drawn.
+    const headless = Object.assign({}, ROUTED, {
+      waypoints: [{ name: 'Trailhead' }, { name: 'Summit Cabin' }]
+    });
+    const win2 = runSandbox({ mapLeaflet });
+    const slot2 = makeNode();
+    win2.mountTripRouteFull(slot2, { routeData: headless });
+    t.assert(slot2.querySelector('[data-bind="trf-empty"]').style.display !== 'block',
+      'located-less stops do not suppress a calculated track');
+    t.assert(slot2.querySelector('[data-bind="trf-wps"]').innerHTML.indexOf('trf-wp-checkin') !== -1,
+      'and the stops are still listed (and checkable)');
+  });
+
+  await tester.group('11. Check in a stop from this panel', (t) => {
+    const g = loadWaypointCheckins(null);
+    const WC = g.WC;
+    const win = runSandbox({ WaypointCheckins: WC, localStorage: g.localStorage });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const rows = () => slot.querySelector('[data-bind="trf-wps"]').innerHTML;
+    t.assert((rows().match(/class="trf-wp-checkin"/g) || []).length === 3,
+      'every stop that is not checked in offers the action');
+    t.assert(rows().indexOf('data-trf-wp-idx="1"') !== -1,
+      'and each action names the stop it belongs to');
+    t.assert(/aria-label="Check in · Canyon View"/.test(rows()),
+      'the accessible name starts with the visible label (WCAG 2.5.3)');
+
+    t.assert(slot._trfCheckIn(1) === true, 'the write reports success');
+    const stored = WC.loadCheckins(g.localStorage, ROUTE.routeId);
+    t.assert(stored.length === 1
+      && stored[0].wpId === WC.waypointId(ROUTE.waypoints[1], 1),
+      'the record lands in this route\u2019s bucket under the canonical waypoint id');
+    t.assert(stored[0].lat === ROUTE.waypoints[1].lat && stored[0].lon === ROUTE.waypoints[1].lon,
+      'carrying the stop\u2019s own coordinates (the pace engine needs them)');
+    t.assert(rows().indexOf('data-trf-wp-idx="1"') === -1,
+      'the checked stop no longer offers the action (no duplicate records)');
+    t.assert(rows().indexOf('trf-wp--done') !== -1 && rows().indexOf('trf-wp--current') !== -1,
+      'it reads as done and the pointer advances');
+    t.assert((rows().match(/class="trf-wp-checkin"/g) || []).length === 2,
+      'the other stops still offer theirs');
+    t.assert(slot.querySelector('[data-bind="trf-sub"]').textContent.indexOf('1/3') !== -1,
+      'the progress subline advances without a remount');
+    // The map instance is NOT rebuilt by a check-in (that is why the rows are
+    // re-rendered in place rather than remounting the panel).
+    t.assert(/slotEl\._trfCheckIn = checkIn/.test(mjsSrc) && /renderRows\(\);\s*\n\s*return true;/.test(mjsSrc),
+      'a check-in re-renders the rows in place and never remounts the panel');
+
+    // No store in this boot: report failure, never throw.
+    const bare = runSandbox({ WaypointCheckins: null });
+    const bareSlot = makeNode();
+    bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
+    t.assert(bareSlot._trfCheckIn(0) === false,
+      'without the shared store the action reports failure instead of throwing');
+  });
+
+  await tester.group('12. Route details — collapsed by default, shared step list', (t) => {
+    const win = runSandbox({});
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTED });
+    const details = slot.querySelector('[data-bind="trf-details"]');
+    const bodyEl = slot.querySelector('[data-bind="trf-details-body"]');
+    t.assert(details.hidden === false, 'a calculated route offers the disclosure');
+    t.assert(bodyEl.hidden === true, 'and it starts COLLAPSED');
+    t.assert(slot.querySelector('[data-bind="trf-details-count"]').textContent === '3 steps',
+      'the control says how much is behind it');
+
+    const body = bodyEl.innerHTML;
+    t.assert(/<ol class="trf-step-list">/.test(body)
+      && (body.match(/class="trf-step-row"/g) || []).length === 3,
+      'the shared renderer produced one row per step inside a semantic <ol>');
+    t.assert(/class="trf-step-num" aria-hidden="true">1</.test(body),
+      'the rows are numbered');
+    t.assert(body.indexOf('Head north on the ridge trail') !== -1 && body.indexOf('<b>') === -1,
+      'a provider\u2019s markup is stripped before it reaches the DOM');
+    t.assert(/class="trf-step-dist">640 m</.test(body) && /class="trf-step-dist">1.3 km</.test(body),
+      'each row carries its own distance in the shared units');
+
+    t.assert(typeof slot._trfToggleDetails === 'function' && slot._trfToggleDetails() === true
+      && bodyEl.hidden === false,
+      'expanding reveals the list');
+    t.assert(slot._trfToggleDetails() === false && bodyEl.hidden === true,
+      'and collapsing hides it again');
+    t.assert(/aria-expanded="false"[^>]*aria-controls="trf-details-body"/.test(mjsSrc)
+      && /setAttribute\('aria-expanded', opening \? 'true' : 'false'\)/.test(mjsSrc),
+      'the control carries its state to assistive tech');
+
+    // No calculated route ⇒ no disclosure at all (never an empty box).
+    const plain = runSandbox({});
+    const plainSlot = makeNode();
+    plain.mountTripRouteFull(plainSlot, { routeData: ROUTE });
+    t.assert(plainSlot.querySelector('[data-bind="trf-details"]').hidden === true,
+      'a route with no calculated steps hides the whole section');
   });
 
   await tester.group('8. Unmount tears the map down and clears the slot', (t) => {

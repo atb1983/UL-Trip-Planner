@@ -27,6 +27,10 @@
  *         the points (the 10-bar sparkline used by the designer + saved
  *         routes). Each entry is { idx, norm } — consumers map `norm` to
  *         their own CSS height and apply their own wrapper classes.
+ *   ElevationProfile.stopsAlongRoute(route, pts, totalKm)
+ *       → the route's stops placed ON the profile (see the note below);
+ *         consumed by buildScrubChart + attachScrubber so the widget can
+ *         say which elevation point is which stop.
  */
 
 (function () {
@@ -90,6 +94,110 @@
       bars.push({ idx: idx, norm: (pts[idx].elev - minE) / range });
     }
     return bars;
+  }
+
+  // ── Stops ON the profile (user request: identify the stop at an
+  //    elevation point) ──────────────────────────────────────────────────
+  // The chart's x-axis spreads the route's distance UNIFORMLY over the
+  // profile points (see computeSegments), so a stop's position is a fraction:
+  // geometryIndex / (coords - 1). Two ways to resolve that index, in order:
+  //   1. the router's own `properties.way_points` (geometry indices aligned
+  //      with the routing stops) — the SAME rule MapPanel's details page uses,
+  //      so the map and the profile cannot disagree about where a stop sits;
+  //   2. nearest-vertex projection of the stop onto the geometry (longitude
+  //      scaled by cos(lat) so the metric isn't stretched by latitude).
+  // An imported route has no ORS geometry: its profile is built from the
+  // WAYPOINTS' own elevations, so a stop is located by its own profile sample
+  // (`pts[i].dist === waypoint index`) — the point the chart already draws for
+  // it. A stop that cannot be located is DROPPED, never placed by guesswork.
+
+  /** Nearest geometry vertex to a coordinate, or -1. Longitude is scaled by
+   *  cos(lat) so east-west degrees are comparable to north-south ones. */
+  function nearestVertexIndex(coords, lat, lon) {
+    if (!coords || !coords.length) return -1;
+    var scale = Math.cos((lat * Math.PI) / 180);
+    var best = -1, bestD = Infinity;
+    for (var i = 0; i < coords.length; i++) {
+      var c = coords[i];
+      if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+      var dLat = c[1] - lat;
+      var dLon = (c[0] - lon) * scale;
+      var d = dLat * dLat + dLon * dLon;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  /**
+   * Place a route's stops on its elevation profile.
+   *
+   * `route` — a saved route (waypoints + routeFeature); `pts` — the profile
+   * from extractPoints (indexed by geometry coordinate, or by waypoint for an
+   * imported route); `totalKm` — the route's distance, used for the km readout.
+   *
+   * Returns [{ name, frac, idx, km, elev }] — `frac` is 0..1 along the chart,
+   * `idx` the profile point under the marker, `km` null when the route carries
+   * no distance. Empty when nothing can be placed honestly.
+   */
+  function stopsAlongRoute(route, pts, totalKm) {
+    if (!route || !pts || pts.length < 2) return [];
+    var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+    var coords = (route.routeFeature && route.routeFeature.geometry
+      && route.routeFeature.geometry.coordinates) || null;
+    var hasGeo = Array.isArray(coords) && coords.length >= 2;
+    var kmTotal = Number(totalKm);
+    if (!isFinite(kmTotal) || kmTotal <= 0) kmTotal = 0;
+    // The router's own stop indices, when they line up with the located stops.
+    var wayPoints = (route.routeFeature && route.routeFeature.properties
+      && route.routeFeature.properties.way_points) || null;
+    var located = [];
+    for (var i = 0; i < wps.length; i++) {
+      var w = wps[i];
+      if (w && typeof w.lat === 'number' && typeof w.lon === 'number'
+          && isFinite(w.lat) && isFinite(w.lon)) located.push({ wp: w, wpIdx: i });
+    }
+    if (!located.length) return [];
+    var routerIdx = (hasGeo && Array.isArray(wayPoints) && wayPoints.length === located.length)
+      ? wayPoints : null;
+
+    var out = [];
+    for (var s = 0; s < located.length; s++) {
+      var frac = null;
+      if (hasGeo) {
+        var cIdx = routerIdx ? routerIdx[s] : nearestVertexIndex(coords, located[s].wp.lat, located[s].wp.lon);
+        if (typeof cIdx === 'number' && cIdx >= 0 && cIdx < coords.length) {
+          frac = coords.length > 1 ? (cIdx / (coords.length - 1)) : 0;
+        }
+      } else {
+        for (var p = 0; p < pts.length; p++) {
+          if (pts[p] && pts[p].dist === located[s].wpIdx) { frac = p / (pts.length - 1); break; }
+        }
+      }
+      if (frac == null) continue;
+      var idx = Math.max(0, Math.min(pts.length - 1, Math.round(frac * (pts.length - 1))));
+      out.push({
+        name: (located[s].wp.name && String(located[s].wp.name)) || 'Stop ' + (s + 1),
+        frac: frac,
+        idx: idx,
+        km: kmTotal > 0 ? frac * kmTotal : null,
+        elev: (pts[idx] && typeof pts[idx].elev === 'number') ? pts[idx].elev : null,
+      });
+    }
+    return out;
+  }
+
+  /** The stop whose position is within `tol` (fraction of the chart) of a
+   *  cursor position — the tooltip's way of naming the stop you are on.
+   *  Returns null when none is close enough (never guesses). */
+  function nearestStop(stops, frac, tol) {
+    if (!stops || !stops.length || typeof frac !== 'number') return null;
+    var limit = (typeof tol === 'number' && tol > 0) ? tol : 0.03;
+    var best = null, bestD = Infinity;
+    for (var i = 0; i < stops.length; i++) {
+      var d = Math.abs(stops[i].frac - frac);
+      if (d <= limit && d < bestD) { bestD = d; best = stops[i]; }
+    }
+    return best;
   }
 
   // ── PR-TF.1: scrubber math (pure) ──────────────────────────────────────
@@ -238,7 +346,15 @@
         }
       }
       if (tipEl) {
-        var tipBits = ['▲ ' + elev + ' m'];
+        var tipBits = [];
+        // Name the stop under the cursor (user request: identify which stop an
+        // elevation point is) — only when the cursor really is at one.
+        var near = nearestStop(opts.stops, cur, opts.stopTolerance);
+        if (near) {
+          var num = (opts.stops || []).indexOf(near) + 1;
+          tipBits.push('📍 ' + num + ' · ' + String(near.name == null ? '' : near.name));
+        }
+        tipBits.push('▲ ' + elev + ' m');
         if (remainingEl) tipBits.push(remainingEl.textContent);
         if (spikeEl) tipBits.push(spikeEl.textContent);
         tipEl.innerHTML = tipBits.join(' · ');
@@ -354,6 +470,47 @@
     var pX = geo.xOf(peakIdx).toFixed(1), pY = geo.yOf(peakIdx).toFixed(1);
     var pLabelY = Math.max(12, parseFloat(pY) - 4).toFixed(1);
 
+    // Stops ON the curve (user request): a tick from the profile point down to
+    // the baseline, a dot on the curve, and a numbered legend below — the chart
+    // is only 64-96px tall and `preserveAspectRatio="none"` stretches SVG text
+    // and circles, so the readable identification lives in the HTML legend.
+    var stops = Array.isArray(opts.stops) ? opts.stops : [];
+    // One decimal, matching the scrubber's own km readout (data-ep-km).
+    var fmtKm = (typeof opts.formatKm === 'function') ? opts.formatKm
+      : function (km) { return (Number(km) || 0).toFixed(1) + ' km'; };
+    var fmtElev = (typeof opts.formatElev === 'function') ? opts.formatElev
+      : function (m) { return Math.round(m) + ' m'; };
+    var stopMarks = '', stopLegend = '';
+    if (stops.length) {
+      stopMarks = '<g class="ep-stop-marks">';
+      stopLegend = '<ol class="ep-stop-list" aria-label="'
+        + String(opts.stopsLabel || 'Stops').replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">';
+      for (var si = 0; si < stops.length; si++) {
+        var st = stops[si] || {};
+        var sx = geo.xOf(st.idx).toFixed(1);
+        var sy = geo.yOf(st.idx).toFixed(1);
+        var kmTxt = (st.km != null) ? fmtKm(st.km) : '';
+        var elevTxt = (typeof st.elev === 'number' && isFinite(st.elev)) ? fmtElev(st.elev) : '';
+        var nm = String(st.name == null ? '' : st.name)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        stopMarks += '<g class="ep-stop-mark" data-ep-stop="' + si + '">'
+          + '<title>' + (si + 1) + ' · ' + nm
+            + (kmTxt ? ' · ' + kmTxt : '') + (elevTxt ? ' · ' + elevTxt : '') + '</title>'
+          + '<line class="ep-stop-tick" x1="' + sx + '" y1="' + sy + '" x2="' + sx + '" y2="' + (h - 4).toFixed(1) + '"/>'
+          + '<circle class="ep-stop-dot" cx="' + sx + '" cy="' + sy + '" r="2.8"/>'
+        + '</g>';
+        stopLegend += '<li class="ep-stop-item">'
+          + '<span class="ep-stop-num" aria-hidden="true">' + (si + 1) + '</span>'
+          + '<span class="ep-stop-name">' + nm + '</span>'
+          + ((kmTxt || elevTxt)
+            ? '<span class="ep-stop-meta">' + kmTxt + (kmTxt && elevTxt ? ' · ' : '') + elevTxt + '</span>'
+            : '')
+        + '</li>';
+      }
+      stopMarks += '</g>';
+      stopLegend += '</ol>';
+    }
+
     var totalDist = Number(totalKm) || 0;
     return '<div class="ep-chart ep-chart--scrub" role="slider" tabindex="0" aria-label="Elevation profile scrubber" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">'
       + '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">'
@@ -366,9 +523,11 @@
         + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
         + '<circle cx="' + pX + '" cy="' + pY + '" r="3" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.4"/>'
         + '<text class="ep-spark-peak-label" x="' + (parseFloat(pX) + 4).toFixed(1) + '" y="' + pLabelY + '" aria-hidden="true">▲ ' + Math.round(peakE) + 'm</text>'
+        + stopMarks
         + '<line class="ep-scrub-line" x1="5" y1="4" x2="5" y2="' + (h - 4) + '"/>'
         + '<circle class="ep-scrub-dot" cx="5" cy="' + geo.yOf(0).toFixed(1) + '" r="3.5"/>'
       + '</svg>'
+      + stopLegend
       + '<div class="ep-scrub-tooltip" role="status"></div>'
       + '<div class="ep-scrub-stats">'
         + '<span class="s-ico">📍</span><span data-ep-km>0.0 km</span>'
@@ -382,6 +541,10 @@
     extractPoints: extractPoints,
     computeAscentDescent: computeAscentDescent,
     sampleBars: sampleBars,
+    // Stops placed on the profile (identify the stop at an elevation point)
+    stopsAlongRoute: stopsAlongRoute,
+    nearestStop: nearestStop,
+    nearestVertexIndex: nearestVertexIndex,
     // PR-TF.1 scrubber surface
     computeSegments: computeSegments,
     remainingGainLoss: remainingGainLoss,

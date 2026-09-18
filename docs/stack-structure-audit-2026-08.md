@@ -19,7 +19,7 @@ Rev 2 re-ran the full evidence base on branch `polishing` at HEAD `6e248963`, wi
 | `npm ls mongodb mongoose express zod` | express@4.22.2, mongodb@7.5.0, mongoose@7.8.10, zod@4.4.3 | express@4.22.2, mongodb@6.20.0, mongoose@8.24.3, zod@4.4.3 |
 | `npm ls mongodb` (full tree) | **two driver majors** — 7.5.0 top-level, 5.9.2 nested under Mongoose 7 | **one driver major** — mongodb@6.20.0 deduped across top-level, connect-mongo, and mongoose@8.24.3 |
 | `npm ls docker` | docker@1.0.0 installed; zero source imports | **removed** (PR-S1) |
-| `npm audit --omit=dev` | **31 vulnerabilities (1 low, 10 moderate, 14 high, 6 critical)** | **0 vulnerabilities** (`npm audit` incl. dev deps also 0) |
+| `npm audit --omit=dev` | **31 vulnerabilities (1 low, 10 moderate, 14 high, 6 critical)** | **0 vulnerabilities** (PR-S1, Aug 2026). **Regressed to 17 (6 critical, 7 high) by Sep 2026** and cleared again — see §4.9 |
 | `.env.example` | **missing** (README referenced it; `.gitignore` whitelisted it) | present; drift gate in `server/env-contract.tests.js` covers **16 variables** (PR-S2) |
 | CI dependency gate | non-blocking (`\|\| true`) | **blocking**; report uploaded as CI artifact (PR-S1) |
 | README structure section | stale paths (`server/index.js`, `MIGRATION.md`, …) | points at AGENTS.md §1.1; no dead references (PR-S5) |
@@ -163,6 +163,25 @@ A Capacitor app (`mobile/` with `android/`, `ios/`, `capacitor.config.json`) exi
 > **Status (rev 2): OPEN (accepted)** — no change; keep the `createRequire` bridge pattern out of new feature code.
 
 Bootstrap/auth modules are ESM importing CommonJS helpers via `createRequire` bridges. This works, is applied consistently, and matches the documented migration direction (new code ESM-first). No action needed beyond keeping the bridge pattern out of new feature code.
+
+### 4.9 P1 — Production tree regressed to 17 advisories (`sgp4` ships `mocha@2` at runtime)
+
+> **Status (rev 3): RESOLVED** — `npm run audit:dependencies` reports **0 vulnerabilities**; the CI gate (`npm audit --audit-level=high --omit=dev`) is green again.
+
+**Symptom.** The PR-S1 baseline did not hold: five weeks of newly published advisories against four production chains took the serving tree back to 17 findings (6 critical, 7 high). Because the CI step is blocking, this failed every push — the failure is dependency drift, not a regression in any commit.
+
+**Root cause — the interesting one.** `sgp4@1.0.10` (the **latest** release) declares `mocha: ^2.2.5` in its own `dependencies` — its test runner, shipped as a runtime dependency of a satellite-orbit propagator. That single edge drags `mocha@2.5.3` (2016) into production installs, and with it `growl`, `minimist`, `mkdirp`, `diff`, `debug`, `glob`, `minimatch` — five of the six criticals. Nothing in this app ever executes `mocha`; `server/services/StarlinkDataService.js` requires `sgp4` for `twoline2rv`/`propogate`/`gstime` and nothing else. There is no upstream fix to wait for.
+
+The remaining chains were ordinary version drift inside existing semver ranges: `@openmeteo/weather-map-layer@0.1.0 → 0.1.1` (with `maplibre-gl` 5.24.0 → 6.10.0), `nodemailer@9.0.1 → 9.1.1`, and `express@4.22.2 → 4.22.3` with `body-parser`/`qs`.
+
+**Remedy.** In-range `npm audit fix` for the drifted chains, plus three `overrides` in `package.json` to cut the `sgp4` chain at its root:
+
+- `mocha: ^11.7.5` — replaces the 2.5.3 tree (and the criticals with it). Safe because the package is never loaded at runtime.
+- `diff: ^8.0.3`, `serialize-javascript: ^7.1.1` — the two advisories that live *inside* mocha 11's own tree; `npm audit fix` cannot reach them (its only suggestion is a `--force` mocha move), so they are pinned explicitly at their first patched versions rather than left as permanent gate noise.
+
+**Shipped bytes, not just the lockfile.** `src/vendor/om-weather-map-layer.js` is a committed esbuild bundle of `@openmeteo/weather-map-layer` and is what the browser actually serves at `/vendor/om-weather-map-layer.js` — clearing the advisory while leaving that artifact on 0.1.0 would have fixed the report and not the code. It was regenerated from 0.1.1 (same exported surface: `addLeafletProtocolSupport`, `omProtocol`, `defaultOmProtocolSettings`, `updateCurrentBounds`), mirrored and re-stamped; `scripts/build-om-vendor.mjs` now reads the version from the installed package instead of a hardcoded string, which is how the header kept claiming `0.1.0`.
+
+**Takeaway for the next round.** `audit:dependencies` is a *point-in-time* gate: a green run is not a durable property, and when a dependency's fix lives in a package nobody runs (`mocha` here), an `overrides` entry with a stated reason beats waiting or a `--force` downgrade. Any bump to `@openmeteo/weather-map-layer`/`maplibre-gl` must be paired with `node scripts/build-om-vendor.mjs` + `npm run build`.
 
 ---
 

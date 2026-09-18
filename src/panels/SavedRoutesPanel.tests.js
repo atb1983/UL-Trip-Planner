@@ -56,6 +56,9 @@ function stripEsm(src) {
 
 const PANEL_DIR = path.join(__dirname);
 const mjsSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+// The shared route-UI seam this panel delegates its stats vocabulary AND its
+// step list to (js/route-ui-helpers.mjs).
+const helpersSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
 // Route actions (context menu + action methods + PDF/map helpers) now live in a
 // real ESM module (js/route-actions.mjs). The panel only forwards to it, so the
 // menu-internal contract is asserted against the module source.
@@ -538,16 +541,39 @@ async function runTests() {
       'condensed in-body header skipped when a sheet head exists');
   });
 
-  await tester.group('route preview map has locate-me + zoom-to-waypoints tools', (t) => {
+  await tester.group('route preview map keeps only the shared locate-me control', (t) => {
     const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
-    // Markup: locate-me is a panel tool on the .sr-map (only in the real map
-    // branch — the no-waypoints fallback stays plain). The fit control is NOT
-    // a second panel chip: it is injected into the preview's Leaflet zoom bar
-    // as the canonical `leaflet-control-zoom-out map-fit-zoom-btn` anchor the
-    // full map renders (user request).
-    t.assert(/class="sr-map-tools"/.test(mjsSrc)
-      && /id="sr-map-locate"/.test(mjsSrc),
-      'preview map markup includes the locate-me toolbar');
+    const mapViewHtml = readSrc(path.join(PANEL_DIR, '..', 'components', 'MapView.html'), 'utf8');
+    const mapPanelCss = readSrc(path.join(PANEL_DIR, 'MapPanel.css'), 'utf8');
+    // The preview map draws NO tools of its own any more: 📍 locate-me is the
+    // SHARED map's `.map-actions-ctrl` button (MapView), which a read-only full
+    // map keeps visible, and zoom-to-waypoints is the canonical
+    // `leaflet-control-zoom-out map-fit-zoom-btn` anchor inside the preview's
+    // Leaflet zoom bar. The panel used to render its own 30px 📍 chip because
+    // that control stack was hidden in read-only maps; keeping it afterwards
+    // would have put two locate buttons on one map.
+    t.assert(!/sr-map-tools/.test(mjsSrc) && !/sr-map-locate/.test(mjsSrc),
+      'no panel-local locate toolbar on the preview map (the shared map owns it)');
+    t.assert(!/sr-map-tool/.test(cssSrc),
+      'the retired panel tool row carries no CSS either');
+    // The shared map tags each action with a ROLE class, so a viewer map can
+    // hide the editing tools without ever matching on the title / aria-label
+    // text an i18n pass can move.
+    t.assert(/map-action-btn map-action-locate/.test(mapViewHtml)
+      && /map-action-btn map-action-reset/.test(mapViewHtml)
+      && /map-action-btn map-action-measure/.test(mapViewHtml),
+      'the shared map tags locate / reset / measure with role classes');
+    // A read-only FULL map (this preview, the Map panel viewer, an expanded
+    // preview) keeps 📍 locate-me — the user's position is what a viewer map
+    // may show about them — and hides 🧭 reset view + 📏 measure, which edit
+    // the view/tool layers. The 180px thumbnail still hides the whole stack.
+    t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
+      && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-measure') !== -1
+      && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
+      'viewer maps hide reset + measure and keep the locate control');
+    t.assert(mapViewHtml.indexOf('#map-inline-container.map-readonly #map-view-modal .map-action-reset') !== -1
+      && mapViewHtml.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') === -1,
+      'MapView states the same viewer rule as MapPanel.css');
     t.assert(/function _ensurePreviewFitControl\(mi\)/.test(mjsSrc)
       && /L\.DomUtil\.create\('a', 'leaflet-control-zoom-out map-fit-zoom-btn', parent\)/.test(mjsSrc)
       && /querySelector\('\.leaflet-bar\.leaflet-control-zoom'\)/.test(mjsSrc),
@@ -564,37 +590,34 @@ async function runTests() {
       'no panel-local fit chip remains (one fit affordance in the zoom stack)');
     t.assert(/_ensurePreviewFitControl\(mi\);/.test(mjsSrc),
       'the control is injected when a route preview is selected/wired');
-    // The controls carry the panel's _t() aria-labels (not static English),
+    // The fit anchor carries the panel's _t() aria-label (not static English),
     // following the elevationToggle/overflow-menu i18n pattern.
-    t.assert(/aria-label="' \+ _t\('panel\.savedRoutes\.mapLocate'/.test(mjsSrc)
-      && /anchor\.setAttribute\('aria-label', label\)/.test(mjsSrc)
+    t.assert(/anchor\.setAttribute\('aria-label', label\)/.test(mjsSrc)
       && /_t\('panel\.savedRoutes\.mapFit', 'Zoom to route waypoints'\)/.test(mjsSrc),
-      'both controls use the _t() aria-label pattern (EN/ES)');
+      'the fit anchor uses the _t() aria-label pattern (EN/ES)');
     // The fit control reads the CURRENT route group off the map instance,
     // never a stale captured closure.
     t.assert(/mi\._srPreviewGroup/.test(mjsSrc),
       'fit button reads mi._srPreviewGroup (no stale closure on route redraw)');
     // MapView publishes its shared fit action on the instance so the fallback
     // anchor and the canonical anchor run the SAME implementation.
-    const mapViewHtml = readSrc(path.join(PANEL_DIR, '..', 'components', 'MapView.html'), 'utf8');
     t.assert(/mapInstance\._fitAllWaypoints = _fitAllWaypoints;/.test(mapViewHtml),
       'MapView publishes its fit action on the instance hook');
-    // Wiring: _wirePreviewMapTools binds both buttons against the inline map.
-    t.assert(/function _wirePreviewMapTools\(mi, group\)/.test(mjsSrc)
-      && /sr-map-locate/.test(mjsSrc) && /sr-map-fit/.test(mjsSrc),
-      'map tools wired (locate → setView, fit → fitBounds on the route group)');
-    // CSS: toolbar overlays top-right; buttons are 30px round targets.
-    t.assert(/\.sr-map-tools \{[^}]*?position: absolute;[^}]*?top: 10px;[^}]*?right: 10px/.test(cssSrc),
-      'toolbar CSS overlays the map top-right');
-    t.assert(/\.sr-map-tool \{[^}]*?width: 30px;[^}]*?height: 30px/.test(cssSrc),
-      'tool buttons are 30px touch-sized targets');
-    // i18n: both aria-labels declared EN + ES.
+    // Wiring: the preview wires the fit anchor ONLY — the locate button is the
+    // shared one, so the panel must not carry a second geolocation handler
+    // (it would re-implement permission diagnostics and the "you are here"
+    // pin, worse).
+    t.assert(/_ensurePreviewFitControl\(mi\);/.test(mjsSrc)
+      && !/_wirePreviewMapTools/.test(mjsSrc)
+      && !/getCurrentPosition/.test(mjsSrc),
+      'the preview wires only the shared fit anchor — no panel geolocation path');
+    // i18n: the fit anchor's aria-label is declared EN + ES. (The retired
+    // panel chip's mapLocate key is gone with it.)
     const i18nSrc = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    t.assert(/'panel\.savedRoutes\.mapLocate': 'Center on my location'/.test(i18nSrc)
-      && /'panel\.savedRoutes\.mapLocate': 'Centrar en mi ubicación'/.test(i18nSrc)
-      && /'panel\.savedRoutes\.mapFit': 'Zoom to route waypoints'/.test(i18nSrc)
-      && /'panel\.savedRoutes\.mapFit': 'Acercar a los waypoints de la ruta'/.test(i18nSrc),
-      'mapLocate + mapFit i18n keys present in EN and ES');
+    t.assert(/'panel\.savedRoutes\.mapFit': 'Zoom to route waypoints'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.mapFit': 'Acercar a los waypoints de la ruta'/.test(i18nSrc)
+      && !/panel\.savedRoutes\.mapLocate/.test(i18nSrc),
+      'mapFit i18n key present in EN and ES; the orphaned mapLocate key retired');
   });
 
   await tester.group('route detail: one-line stats row + action order (user request)', (t) => {
@@ -673,12 +696,35 @@ async function runTests() {
       'stats row always has five tracks (four stats + Route Details button)');
     t.assert(/\.sr-stats\.is-estimated \{[^}]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) auto auto/.test(cssSrc),
       'the estimated modifier opens a sixth track for the warning icon, keeping the button');
-    // Route Details button in the stats row (user request): opens the full-height
-    // route-details page (mirrors Map panel's mp-route-details-link).
+    // Route Details control in the stats row (user request): a DIALOG TRIGGER
+    // that opens the calculated route's step list in the shared modal. It is
+    // not a disclosure and not an in-panel page — the retired page, its back
+    // button and its "Back to detail" copy must not come back.
     t.assert(/sr-details-link.*?panel\.savedRoutes\.routeDetails/s.test(mjsSrc)
-      && /sr-route-details-page/.test(mjsSrc)
-      && /_openRouteDetails/.test(mjsSrc),
-      'the stats row ships a Route Details button that opens a full-height route-details page');
+      && /id="sr-route-details-link"[^>]*aria-haspopup="dialog"/.test(mjsSrc)
+      && /_openRouteDetailsModal/.test(mjsSrc),
+      'the stats row ships a Route Details control that opens the step modal');
+    t.assert(!/sr-route-details-page|sr-route-details-back|sr-route-page/.test(mjsSrc)
+      && !/sr-route-page/.test(cssSrc)
+      && !/_renderRouteDetailsPage|_clearRouteDetailsPage|_routeDetailsOpen/.test(mjsSrc),
+      'the in-panel route-details page (markup, CSS and state) is fully retired');
+    t.assert(/globalShowSharedModal\(\{[\s\S]{0,400}?id: 'sr-route-details-modal'/.test(mjsSrc)
+      && /title: route\.name \? String\(route\.name\) : _t\('panel\.savedRoutes\.routeDetails'/.test(mjsSrc),
+      'the modal is the SHARED one and its title names the route being read');
+    t.assert(/function _routeSteps\(route\)/.test(mjsSrc)
+      && /function _syncRouteDetailsLink\(route\)/.test(mjsSrc)
+      && /link\.hidden = !_routeDetailsAvailable/.test(mjsSrc),
+      'the control is offered only for a route whose routeFeature really carries steps');
+    // The step LIST is the shared renderer now (RouteUiHelpers.routeStepsHtml):
+    // the panel keeps its own `sr-step-*` classes and CSS, while the markup +
+    // escaping live in one place shared with the Trip Route full panel.
+    t.assert(/routeStepsHtml\(route, \{ prefix: 'sr-step' \}\)/.test(mjsSrc)
+      && /\.sr-step-row \{/.test(cssSrc),
+      'the step list is the shared renderer under this panel\u2019s sr-step classes');
+    t.assert(/routeSteps: routeSteps/.test(helpersSrc)
+      && /routeStepsHtml: routeStepsHtml/.test(helpersSrc)
+      && /'<ol class="' \+ pre \+ '-list">'/.test(helpersSrc),
+      'and the shared seam flattens the steps and wraps them in a semantic <ol>');
     // The old note line and its copy are gone — no dead style or dead key.
     t.assert(!/\.sr-stats-note/.test(cssSrc) && !/sr-stats-note/.test(mjsSrc),
       'the separate estimates note row is fully retired');

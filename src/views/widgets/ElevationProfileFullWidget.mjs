@@ -43,6 +43,16 @@
     + '.at-insp-elev-chart .ep-scrub-stats{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8);flex-wrap:wrap}'
     + '.at-insp-elev-chart .ep-scrub-stats .ep-spike-warn{color:var(--warning,#f59e0b)}'
     + '.at-insp-elev-chart .ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
+    // Stops ON the profile (user request). Same classes as the dashboard
+    // widget's legend — each widget scopes them under its own chart, so the
+    // shared markup can never pick up the wrong surface's sizing.
+    + '.at-insp-elev-chart .ep-stop-tick{stroke:rgba(167,139,250,0.85);stroke-width:1;stroke-dasharray:2 2}'
+    + '.at-insp-elev-chart .ep-stop-dot{fill:#a78bfa;stroke:#0f172a;stroke-width:1.2}'
+    + '.at-insp-elev-chart .ep-stop-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px 7px}'
+    + '.at-insp-elev-chart .ep-stop-item{display:inline-flex;align-items:center;gap:5px;min-height:20px;padding:2px 9px 2px 5px;border:1px solid rgba(167,139,250,0.32);border-radius:999px;background:rgba(167,139,250,0.1);max-width:100%}'
+    + '.at-insp-elev-chart .ep-stop-num{flex:0 0 auto;width:15px;height:15px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:900;color:#0b1220;background:#a78bfa}'
+    + '.at-insp-elev-chart .ep-stop-name{font-size:10.5px;font-weight:750;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:132px}'
+    + '.at-insp-elev-chart .ep-stop-meta{font-size:9.5px;font-weight:800;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.at-insp-elev-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
     + '.at-insp-elev-empty{display:none;text-align:center;padding:12px 0;font-size:10px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
@@ -144,6 +154,25 @@
     }
   }
 
+  /** The route's stops placed on the profile (js/elevation-profile.mjs). Empty
+   *  when the shared seam is unavailable or nothing can be placed honestly. */
+  function _stopsForRoute(route, pts, totalKm) {
+    if (typeof window === 'undefined' || !window.ElevationProfile
+        || typeof window.ElevationProfile.stopsAlongRoute !== 'function') return [];
+    try { return window.ElevationProfile.stopsAlongRoute(route, pts, totalKm) || []; }
+    catch (_) { return []; }
+  }
+
+  /** The app-wide resolver (window.globalT) for this panel's own copy. */
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key) || fallback;
+      }
+    } catch (_) { /* dict unavailable */ }
+    return fallback;
+  }
+
   function _buildSparkline(pts, width, height) {
     if (!pts || pts.length < 2) return '';
     var minE = Infinity, maxE = -Infinity, peakIdx = 0, troughIdx = 0;
@@ -231,8 +260,12 @@
       if (hasChart && totalKm > 0 && typeof window !== 'undefined' && window.ElevationProfile &&
           typeof window.ElevationProfile.buildScrubChart === 'function') {
         // PR-TF.1: interactive scrubber with spike bands + remaining +m/−m.
+        var stops = _stopsForRoute(route, elevPts, totalKm);
         var scrubHtml = window.ElevationProfile.buildScrubChart(elevPts, totalKm, {
           width: 300, height: 96,
+          stops: stops,
+          stopsLabel: _t('widget.elevation.stops', 'Stops'),
+          formatElev: _uElev,
           fallback: function () { return _buildSparkline(elevPts, 300, 64); }
         });
         chartEl.innerHTML = scrubHtml || _buildSparkline(elevPts, 300, 64);
@@ -243,7 +276,7 @@
             // PR-TF.1: start the cursor at the live GPS position along the route.
             var cursorKm = _gpsCursorKm(route);
             slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubEl, elevPts, totalKm,
-              { initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0 });
+              { initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0, stops: stops });
           } catch (_) { /* scrubber is progressive enhancement */ }
         }
       } else if (hasChart) {

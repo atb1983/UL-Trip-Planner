@@ -422,6 +422,8 @@ function _injectActiveTripStyles() {
     // pill's own hit area, hover tint and a visible focus ring, and
     // margin-left:auto keeps it beside the ▾ toggle in the head's
     // space-between row (three children would otherwise spread apart).
+    '.atf-card-foot { margin-top:10px; padding-top:9px; border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; }' +
+    '.atf-card-foot .atf-open-map-btn { margin:0; width:100%; justify-content:center; }' +
     '.atf-open-map-btn { margin:0 0 0 auto; padding:5px 10px; min-height:30px; display:inline-flex; align-items:center; gap:5px; border-radius:8px; font-size:10px; font-weight:800; letter-spacing:0.2px; white-space:nowrap; cursor:pointer; color:var(--atf-acc, #06b6d4); background:color-mix(in srgb, var(--atf-acc, #06b6d4) 14%, transparent); border:1px solid color-mix(in srgb, var(--atf-acc, #06b6d4) 38%, transparent); transition:background 0.2s ease, border-color 0.2s ease; }' +
     '.atf-open-map-btn:hover { background:color-mix(in srgb, var(--atf-acc, #06b6d4) 24%, transparent); border-color:color-mix(in srgb, var(--atf-acc, #06b6d4) 55%, transparent); }' +
     '.atf-open-map-btn:focus-visible { outline:2px solid var(--atf-acc, #06b6d4); outline-offset:2px; }' +
@@ -1628,6 +1630,34 @@ function _wireAtfCardToggles(slotEl) {
 }
 
 /**
+ * Wire the per-day pill row (All / D1 / D2 …) inside the Live Conditions card.
+ *
+ * Called on mount AND again after the late-weather re-render below: that pass
+ * replaces `[data-atf-cond-slot]`'s innerHTML, so the row it just drew is a
+ * fresh set of buttons with no listeners — the pills kept rendering with the
+ * right active state and a click did nothing (user report: "this doesn't
+ * work"). The card's collapse toggle is re-wired for exactly the same reason
+ * and lives next to this call.
+ */
+function _wireAtfDayPills(slotEl, props) {
+  try {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var pills = slotEl.querySelectorAll('[data-atf-bday]') || [];
+    pills.forEach(function (pill) {
+      if (!pill || typeof pill.addEventListener !== 'function') return;
+      pill.addEventListener('click', function () {
+        var val = pill.getAttribute ? pill.getAttribute('data-atf-bday') : null;
+        // null = All: the Conditions card then reads the whole trip window.
+        slotEl.__atfBriefDay = (val === 'all' || val == null) ? null : parseInt(val, 10);
+        if (typeof mountActiveTripFull === 'function') {
+          mountActiveTripFull(slotEl, props);
+        }
+      });
+    });
+  } catch (_) { /* best-effort — a stub slot without a DOM never breaks the panel */ }
+}
+
+/**
  * The applied route's located stops, in the ONE shape the map seams take.
  *
  * The map server owns normalization (`pointValidation`/`openReadOnlyLocationsMap`
@@ -1847,6 +1877,36 @@ function mountActiveTripFull(slotEl, props) {
     var _draftKm = (typeof draft.distance === 'number') ? draft.distance : parseFloat(draft.distance);
     if (isFinite(_draftKm)) routeDist = _draftKm;
   }
+  // Stop ELEVATIONS the route does not carry on its waypoints. A calculated
+  // route stores coordinates — and the height on each geometry vertex — but no
+  // height per stop, which is why this card's gauge read "—" on a routed trip
+  // whose Elevation Profile widget drew a full profile from the same route. The
+  // shared profile seam is the ONE place that knows both shapes (geometry
+  // z-values, else an imported route's own waypoint heights), so ask it — and
+  // use its answer only when its stop list lines up with the located stops, so
+  // one stop can never inherit another's height.
+  try {
+    var _EP = (typeof window !== 'undefined') ? window.ElevationProfile : null;
+    if (_EP && typeof _EP.extractPoints === 'function' && typeof _EP.stopsAlongRoute === 'function') {
+      var _profPts = _EP.extractPoints(route);
+      var _locatedIdx = [];
+      for (var _lwi = 0; _lwi < routeWps.length; _lwi++) {
+        if (typeof routeWps[_lwi].lat === 'number' && typeof routeWps[_lwi].lon === 'number') _locatedIdx.push(_lwi);
+      }
+      if (_profPts && _profPts.length >= 2 && _locatedIdx.length) {
+        var _profKm = (typeof route.distance === 'number' && route.distance > 0) ? route.distance : routeDist;
+        var _profStops = _EP.stopsAlongRoute(route, _profPts, _profKm) || [];
+        if (_profStops.length === _locatedIdx.length) {
+          for (var _psi = 0; _psi < _profStops.length; _psi++) {
+            var _pstop = _profStops[_psi];
+            var _pwp = routeWps[_locatedIdx[_psi]];
+            if (_pstop && _pstop.elev != null && _pwp && _pwp.elev == null) _pwp.elev = _pstop.elev;
+          }
+        }
+      }
+    }
+  } catch (_) { /* malformed route — the gauge keeps its previous behaviour */ }
+
   // Stop COUNT — never a distance and never geometry (user request: "keep the
   // Briefing Route Map card as the single place route geometry and distance
   // render, and strip the restated route facts out of the Active Trip panel").
@@ -2032,26 +2092,33 @@ function mountActiveTripFull(slotEl, props) {
           // The door to the itinerary is a real control (it used to be a
           // click-handled <span>, unreachable by keyboard); offered only when
           // the Route tab actually exists.
+          // The count lives in the chips above (📍 n stops), so the door does
+          // not restate it — one card, one statement of one fact.
           (tabRouteOn ? '<button type="button" class="atf-status-next-link" data-jump-tab="route">' +
-            _esc(_t('widget.activeTrip.status.allStops', 'All Stops')) + ' (' + routeWps.length + ') →</button>' : '') +
+            _esc(_t('widget.activeTrip.status.allStops', 'All Stops')) + ' →</button>' : '') +
         '</div>' +
         '<div class="atf-status-next-row">' +
           '<div class="atf-status-next-id">' +
             '<div class="atf-status-next-name">' + _esc(nextWp.name) + '</div>' +
-            '<div class="atf-status-next-sub">' +
-              (nextWp.dist != null
-                ? _esc(_fmtKm(nextWp.dist)) + ' ' + _esc(_t('widget.activeTrip.status.toPoint', 'to point'))
-                : _esc(_t('widget.activeTrip.status.nextTrailTarget', 'Next trail target'))) +
-            '</div>' +
+            // Only when there IS a distance: the old placeholder ("Next trail
+            // target") restated the row's own label.
+            (nextWp.dist != null
+              ? '<div class="atf-status-next-sub">' + _esc(_fmtKm(nextWp.dist)) + ' '
+                  + _esc(_t('widget.activeTrip.status.toPoint', 'to point')) + '</div>'
+              : '') +
           '</div>' +
-          '<div class="atf-status-next-elev">' +
-            '<div class="atf-status-next-elev-val' + (elevDiff != null && elevDiff < 0 ? ' is-down' : '') + '">' +
-              _esc(elevDiffStr || (nextWp.elev != null ? _fmtElev(nextWp.elev) : '—')) + '</div>' +
-            '<div class="atf-status-next-elev-lbl">' +
-              _esc(elevDiff != null
-                ? (elevDiff >= 0 ? _t('widget.activeTrip.status.elevGain', 'elevation gain') : _t('widget.activeTrip.status.elevLoss', 'elevation loss'))
-                : _t('widget.activeTrip.status.elevation', 'elevation')) + '</div>' +
-          '</div>' +
+          // The gauge renders only when it has a reading: with no elevation on
+          // the route at all, an "—" + "elevation" pair is noise, not a fact.
+          ((elevDiffStr || nextWp.elev != null)
+            ? '<div class="atf-status-next-elev">' +
+                '<div class="atf-status-next-elev-val' + (elevDiff != null && elevDiff < 0 ? ' is-down' : '') + '">' +
+                  _esc(elevDiffStr || _fmtElev(nextWp.elev)) + '</div>' +
+                '<div class="atf-status-next-elev-lbl">' +
+                  _esc(elevDiff != null
+                    ? (elevDiff >= 0 ? _t('widget.activeTrip.status.elevGain', 'elevation gain') : _t('widget.activeTrip.status.elevLoss', 'elevation loss'))
+                    : _t('widget.activeTrip.status.elevation', 'elevation')) + '</div>' +
+              '</div>'
+            : '') +
         '</div>' +
       '</div>'
     : '';
@@ -2093,10 +2160,6 @@ function mountActiveTripFull(slotEl, props) {
     '<div class="atf-card" data-atf-card="status" style="--atf-acc:#06b6d4;">' +
       '<div class="atf-card-head">' +
         '<span class="atf-card-title"><span class="atf-chip">🧭</span> ' + _t('widget.activeTrip.status.title', 'Trip Status') + '</span>' +
-        // The reading door to the map sits between the title and the collapse
-        // toggle: it ACTS on the card, so it must not be inside the toggle's
-        // own control (a click there collapses instead of opening).
-        statusMapBtnHtml +
         // Canonical ▾/▸ collapse toggle (same control + contract as the
         // Briefing companion card).
         '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>' +
@@ -2108,6 +2171,10 @@ function mountActiveTripFull(slotEl, props) {
       '</div>' +
       (statusChipsHtml ? '<div class="atf-status-chips" id="atf-status-chips">' + statusChipsHtml + '</div>' : '') +
       statusNextHtml +
+      // "Open full map" is the card's FOOT action (user request): it acts on
+      // the trip, not on the header, and the head keeps only the title + the
+      // collapse toggle. Same control, same wiring (`data-atf-open-map`).
+      (statusMapBtnHtml ? '<div class="atf-card-foot">' + statusMapBtnHtml + '</div>' : '') +
     '</div>';
 
   // State-aware badge + Conditions card (module helpers above).
@@ -2719,17 +2786,9 @@ function mountActiveTripFull(slotEl, props) {
   // Per-day briefing pills (user request 2026-09): picking a day re-mounts
   // the panel with that day's Conditions card (mirrors the journal-full
   // day pills' remount wiring). The active index lives on the slot so the
-  // weather-fill re-render below can respect it.
-  var dayPills = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-atf-bday]') : [];
-  dayPills.forEach(function (pill) {
-    pill.addEventListener('click', function () {
-      var val = pill.getAttribute('data-atf-bday');
-      slotEl.__atfBriefDay = (val === 'all') ? null : parseInt(val, 10);
-      if (typeof mountActiveTripFull === 'function') {
-        mountActiveTripFull(slotEl, props);
-      }
-    });
-  });
+  // weather-fill re-render below can respect it — and so the pills it redraws
+  // can be re-wired there (see _wireAtfDayPills).
+  _wireAtfDayPills(slotEl, props);
 
   // ── Route tab: check-in button ─────────────────────────────────────
   if (tabRouteOn) {
@@ -3421,6 +3480,9 @@ function mountActiveTripFull(slotEl, props) {
           // The re-rendered card needs its collapse toggle rewired (and the
           // persisted collapsed state re-applied) — innerHTML drops listeners.
           _wireAtfCardToggle(condSlot, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
+          // ...and its day pills: the row is drawn INSIDE that card, so the
+          // same re-render left the All / D1 / D2 buttons deaf (user report).
+          _wireAtfDayPills(slotEl, props);
         } catch (_) { /* best-effort — a failed re-render never breaks the panel */ }
       };
       window.addEventListener('weather:updated', wxListener);

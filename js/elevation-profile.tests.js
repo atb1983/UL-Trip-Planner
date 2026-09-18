@@ -319,6 +319,135 @@ group('attachScrubber: initialKm places the cursor at the live position', (t) =>
   assert(t, chart3._attrs['aria-valuenow'] === 100, 'initialKm clamps to the route end');
 });
 
+// ── Stops ON the profile (user request: identify the stop at a point) ────
+// The route's stops are placed by the router's own `way_points` indices when
+// they line up, by nearest-vertex projection of the stop onto the geometry
+// otherwise, and by the stop's own profile sample when the route has no
+// geometry at all (an imported track). A stop that cannot be placed is dropped.
+group('stopsAlongRoute: geometry stops sit where the map says they do', (t) => {
+  // 5 geometry vertices, distance 4 km → 1 km per segment.
+  const geometry = { type: 'LineString', coordinates: [
+    [-3.00, 40.00, 1000], [-3.01, 40.01, 1100], [-3.02, 40.02, 1200],
+    [-3.03, 40.03, 1150], [-3.04, 40.04, 900],
+  ] };
+  const route = {
+    distance: 4,
+    routeFeature: { type: 'Feature', geometry: geometry, properties: { way_points: [0, 2, 4] } },
+    waypoints: [
+      { lat: 40.00, lon: -3.00, name: 'Trailhead' },
+      { lat: 40.02, lon: -3.02, name: 'Camp' },
+      { lat: 40.04, lon: -3.04, name: 'Summit' },
+    ],
+  };
+  const pts = extractPoints(route);
+  const stops = ElevationProfile.stopsAlongRoute(route, pts, route.distance);
+  assert(t, stops.length === 3, 'every located stop is placed (got ' + stops.length + ')');
+  assert(t, stops[0].frac === 0 && Math.abs(stops[1].frac - 0.5) < 1e-9 && stops[2].frac === 1,
+    'the router\u2019s own way_points indices decide the position '
+    + '(got ' + stops.map((s) => s.frac).join(',') + ')');
+  assert(t, stops[1].km === 2 && stops[1].name === 'Camp',
+    'each stop carries its km along the route and its own name');
+  assert(t, stops[1].elev === 1200, 'and the elevation of the profile point under it');
+
+  // Without way_points the stop is projected onto the nearest vertex — same
+  // answer for a stop that sits on the line, and never a fabricated position.
+  const projected = ElevationProfile.stopsAlongRoute(
+    Object.assign({}, route, { routeFeature: { type: 'Feature', geometry: geometry, properties: {} } }),
+    pts, route.distance);
+  assert(t, projected.length === 3 && Math.abs(projected[2].frac - 1) < 1e-9,
+    'projection resolves the same stop positions without the router indices');
+  assert(t, ElevationProfile.nearestVertexIndex(geometry.coordinates, 40.021, -3.021) === 2,
+    'the nearest-vertex lookup picks the closest geometry point');
+  assert(t, ElevationProfile.nearestVertexIndex(geometry.coordinates, 99, 99) === 4,
+    'and always returns a real index (a far-away stop lands at the closest end)');
+  assert(t, ElevationProfile.nearestVertexIndex([], 40, -3) === -1,
+    'no geometry → no index, never a throw');
+
+  // A route whose profile comes from WAYPOINT elevations (an imported track):
+  // a stop is located by its own sample, and one with no sample is dropped.
+  const imported = {
+    distance: 6,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', elev: 900 },
+      { lat: 40.1, lon: -3.1, name: 'No elevation here' },
+      { lat: 40.2, lon: -3.2, name: 'Camp', elev: 1400 },
+    ],
+  };
+  const importedPts = extractPoints(imported);
+  const importedStops = ElevationProfile.stopsAlongRoute(imported, importedPts, imported.distance);
+  assert(t, importedPts.length === 2, 'precondition: the profile has the two elevated waypoints');
+  assert(t, importedStops.length === 2
+    && importedStops[0].frac === 0 && importedStops[1].frac === 1,
+    'a geometry-less route places stops by their own profile sample '
+    + '(got ' + importedStops.map((s) => s.name).join(',') + ')');
+  assert(t, importedStops[1].km === 6 && importedStops[1].elev === 1400,
+    'and reads its km + elevation from the same sample');
+
+  // Guards: nothing to place, nothing to place it on, no distance.
+  assert(t, ElevationProfile.stopsAlongRoute(null, pts, 4).length === 0, 'no route → []');
+  assert(t, ElevationProfile.stopsAlongRoute(route, [], 4).length === 0, 'no profile → []');
+  assert(t, ElevationProfile.stopsAlongRoute(
+    { waypoints: [{ name: 'no coords' }] }, pts, 4).length === 0,
+  'stops with no coordinates are not placed');
+  const noKm = ElevationProfile.stopsAlongRoute(route, pts, 0);
+  assert(t, noKm.length === 3 && noKm[0].km === null,
+    'without a route distance the positions stay, the km readout does not fabricate');
+});
+
+group('nearestStop: only the stop you are actually on', (t) => {
+  const stops = [{ name: 'A', frac: 0 }, { name: 'B', frac: 0.5 }, { name: 'C', frac: 1 }];
+  assert(t, (ElevationProfile.nearestStop(stops, 0.505) || {}).name === 'B',
+    'a cursor on a stop resolves it');
+  assert(t, ElevationProfile.nearestStop(stops, 0.25) === null,
+    'a cursor between stops resolves nothing (never guesses)');
+  assert(t, ElevationProfile.nearestStop(stops, 0.25, 0.3) !== null,
+    'the tolerance is the caller\u2019s to widen');
+  assert(t, ElevationProfile.nearestStop([], 0.5) === null
+    && ElevationProfile.nearestStop(null, 0.5) === null,
+  'no stops → null');
+});
+
+group('buildScrubChart: numbered stop marks + a readable legend', (t) => {
+  const route = {
+    distance: 4,
+    routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [
+      [-3.00, 40.00, 1000], [-3.01, 40.01, 1100], [-3.02, 40.02, 1200],
+      [-3.03, 40.03, 1150], [-3.04, 40.04, 900],
+    ] }, properties: { way_points: [0, 4] } },
+    waypoints: [{ lat: 40.00, lon: -3.00, name: 'Trail< head' }, { lat: 40.04, lon: -3.04, name: 'Summit' }],
+  };
+  const pts = extractPoints(route);
+  const stops = ElevationProfile.stopsAlongRoute(route, pts, route.distance);
+  const html = buildScrubChart(pts, route.distance, { width: 300, height: 64, stops: stops });
+  assert(t, (html.match(/class="ep-stop-mark"/g) || []).length === 2,
+    'one SVG mark per stop (got ' + ((html.match(/class="ep-stop-mark"/g) || []).length) + ')');
+  assert(t, /class="ep-stop-tick" x1="5.0"/.test(html)
+    && (html.match(/class="ep-stop-dot"/g) || []).length === 2,
+  'each mark drops a tick from the curve point and dots the curve');
+  assert(t, html.indexOf('<title>1 · Trail&lt; head · 0.0 km · 1000 m</title>') !== -1,
+    'the mark names itself on hover (escaped, numbered, with km + elevation)');
+  assert(t, html.indexOf('<ol class="ep-stop-list" aria-label="Stops">') !== -1
+    && html.indexOf('class="ep-stop-num"') !== -1
+    && html.indexOf('>Trail&lt; head<') !== -1,
+  'and the legend is a real list carrying the stop names');
+  assert(t, html.indexOf('class="ep-stop-meta">0.0 km · 1000 m<') !== -1,
+    'the legend item carries its position and elevation');
+
+  // Caller-supplied formatters + label (the widgets pass the app's units).
+  const custom = buildScrubChart(pts, route.distance, {
+    stops: stops, stopsLabel: 'Paradas', formatElev: (m) => Math.round(m) + ' ft',
+  });
+  assert(t, custom.indexOf('aria-label="Paradas"') !== -1 && custom.indexOf('1000 ft') !== -1,
+    'the label and the elevation formatter are the caller\u2019s');
+
+  // No stops (or a plain sparkline fallback) → not a single marker.
+  const bare = buildScrubChart(pts, route.distance, {});
+  assert(t, bare.indexOf('ep-stop-mark') === -1 && bare.indexOf('ep-stop-list') === -1,
+    'a route with no placeable stops renders no markers at all');
+  assert(t, buildScrubChart(pts, 0, { stops: stops }).indexOf('ep-stop-mark') === -1,
+    'the no-distance fallback path stays a fallback (no half-drawn markers)');
+});
+
 // ── Exposure contract ────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.extractPoints === 'function', 'extractPoints exported');
@@ -331,6 +460,9 @@ group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.scrubberGeometry === 'function', 'scrubberGeometry exported');
   assert(t, typeof ElevationProfile.buildScrubChart === 'function', 'buildScrubChart exported');
   assert(t, typeof ElevationProfile.attachScrubber === 'function', 'attachScrubber exported');
+  assert(t, typeof ElevationProfile.stopsAlongRoute === 'function', 'stopsAlongRoute exported');
+  assert(t, typeof ElevationProfile.nearestStop === 'function', 'nearestStop exported');
+  assert(t, typeof ElevationProfile.nearestVertexIndex === 'function', 'nearestVertexIndex exported');
   const src = fs.readFileSync(path.join(__dirname, 'elevation-profile.mjs'), 'utf8');
   assert(t, /window\.ElevationProfile\s*=/.test(src), 'attaches window.ElevationProfile');
   assert(t, !/^\s*import\s+/m.test(src), 'no ESM import statements (GAS include-pipeline safe)');

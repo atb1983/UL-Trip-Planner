@@ -9486,10 +9486,10 @@
     'designer.env.appliedReturn': { en: 'Return set to {time}', es: 'Regreso fijado a las {time}' },
     // Day context on the recommended-start/return pills: when the safest
     // window lands on a later calendar day (e.g. "too late today — wait for
-    // tomorrow's sunrise") the pill value appends the relative day so the
-    // user knows which day the time applies to.
+    // tomorrow's sunrise") the pill value leads with the DAY — "tomorrow", or
+    // its short date when it is further out ("Sep 19") — so the user knows
+    // which day the time applies to. Never a countdown ("in 2 days").
     'designer.env.day.tomorrow': { en: 'tomorrow', es: 'mañana' },
-    'designer.env.day.inDays': { en: 'in {n} days', es: 'en {n} días' },
     // Demo strategy (docs/widget-readiness-demo-strategy.md): the Conditions
     // Preview shows a Demo badge + setup notice when the weather plugin is
     // off or no OpenWeather key is configured.

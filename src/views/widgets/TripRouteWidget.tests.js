@@ -971,9 +971,24 @@ const tester = new SimpleTester();
       L._polylines = polys;
       return L;
     }
+    // The REAL shared route helpers, bridged exactly as the shell loads them
+    // (js/route-ui-helpers.mjs is an include that runs before any widget), so
+    // this pins the geometry-first line resolver the card now delegates to
+    // (RouteUiHelpers.routeLineLatLngs) instead of a stub's opinion of it.
+    function realHelpers() {
+      const sandbox = {
+        window: { globalT: null, Units: null, localStorage: null },
+        console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+        Date, Math, isNaN, JSON, setTimeout, clearTimeout, parseFloat, parseInt, Number, isFinite
+      };
+      vm.createContext(sandbox);
+      const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
+      vm.runInContext(src.replace(/^export /gm, ''), sandbox);
+      return sandbox.window.RouteUiHelpers;
+    }
     function mountWith(routeData) {
       const L = recordingLeaflet();
-      const s = runSandbox({ L: L });
+      const s = runSandbox({ L: L, RouteUiHelpers: realHelpers() });
       const slot = createMockElement('div');
       s.sandbox.mountTripRouteWidget(slot, { routeData: routeData });
       return L;

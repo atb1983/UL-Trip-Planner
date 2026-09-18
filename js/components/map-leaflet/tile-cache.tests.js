@@ -118,5 +118,89 @@ check(surface.routeBbox({ waypoints: [] }) === null, 'routeBbox reports no area 
     'deleteTilesForBbox is a safe no-op without the Cache API');
   const cleared = await surface.clearRouteCache({ waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }] }, opts);
   check(cleared && cleared.deleted === 0, 'clearRouteCache resolves a safe no-op without the Cache API');
+
+  // ── Diagnostics (the warm's only visible channel) ──────────────────────
+  // Logger's info/debug are SUPPRESSED once window.__APP_MODE is 'production'
+  // (the build stamps it), so these lines go through console.warn. Loaded with
+  // the REAL Cache/fetch surface a browser has, minus the service worker.
+  const capture = (sink) => ({
+    log() {}, error() {},
+    warn(...args) { sink.push(args.filter((a) => typeof a === 'string').join(' ')); },
+  });
+  const browserGlobals = (sink) => ({
+    console: capture(sink),
+    OfflineCache: {
+      TILE_CACHE: 'td-tiles-v1',
+      // The REAL predicate (js/offline-cache.mjs): a content type that is not
+      // image/* must never be stored — a tile host answers a rate-limited
+      // request with an HTML page, and caching that poisons the area.
+      isImageContentType: (v) => typeof v === 'string' && /^image\//i.test(v),
+    },
+    navigator: { serviceWorker: {} },
+    caches: { open: () => Promise.resolve({
+      match: () => Promise.resolve(undefined),
+      put: () => Promise.resolve(),
+      delete: () => Promise.resolve(false),
+    }) },
+    Response: function Response() {},
+  });
+
+  // No Cache Storage: the warm must SAY it cannot store anything.
+  const noStoreLines = [];
+  const noStoreWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: TILES }) }), { console: capture(noStoreLines) });
+  const noStoreResult = await noStoreWin.mapLeaflet.warmTilesForBbox(bbox, opts);
+  check(noStoreResult.cacheUnavailable === true
+    && noStoreLines.some((l) => l.includes('warm aborted') && l.includes('Cache Storage')),
+    'a warm with no Cache Storage reports why nothing could be stored: '
+    + JSON.stringify(noStoreLines));
+
+  // A tile template that is NOT a web URL is the browser's
+  // "Content at http://… may not load or link to file:///" security error. The
+  // diagnostics must name the offending URL instead of leaving a silent
+  // tile-by-tile failure.
+  const FILE_TILES = [{ id: 'local', url: 'file:///Users/me/tiles/{z}/{x}/{y}.png', maxZoom: 19 }];
+  const fileLines = [];
+  const fileWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: FILE_TILES }) }), Object.assign(browserGlobals(fileLines), {
+      // The browser REFUSES a file:// subresource from an http page.
+      fetch: (url) => (/^https?:\/\//i.test(url)
+        ? Promise.resolve({ ok: true, status: 200, headers: { get: () => 'image/png' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) })
+        : Promise.reject(new Error('blocked: content may not load file:///'))),
+    }));
+  const fileResult = await fileWin.mapLeaflet.warmTilesForBbox(bbox,
+    { tileId: 'local', minZoom: 12, maxZoom: 12, maxTiles: 3 });
+  check(fileLines.some((l) => l.includes('NON-WEB TILE URL') && l.includes('file:///')),
+    'a non-web tile template is named as the file:// cause, with its URL: '
+    + JSON.stringify(fileLines));
+  check(fileLines.some((l) => l.includes('tile failed') && l.includes('file:///')),
+    '...and each refused tile reports its URL with the reason');
+  check(fileResult.failed > 0, 'the refused tiles count as failures, never as cached');
+
+  // A failing tile that IS a web URL still explains itself (tile hosts answer
+  // rate-limited requests with an HTML page — the classic silent failure).
+  const htmlLines = [];
+  const htmlWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: TILES }) }), Object.assign(browserGlobals(htmlLines), {
+      fetch: () => Promise.resolve({ ok: true, status: 200,
+        headers: { get: () => 'text/html' }, arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) }),
+    }));
+  const htmlResult = await htmlWin.mapLeaflet.warmTilesForBbox(bbox,
+    { tileId: 'osm', minZoom: 12, maxZoom: 12, maxTiles: 2 });
+  check(htmlLines.some((l) => l.includes('not an image') && l.includes('text/html')),
+    'an HTML answer from the tile host is reported as "not an image" with its content type: '
+    + JSON.stringify(htmlLines));
+  check(htmlResult.cached === 0 && htmlResult.failed > 0,
+    'HTML answers never count as cached tiles (the poisoned-cache rule)');
+
+  // Policy (AGENTS §4.5): a diagnostic may name a public tile URL, never the
+  // user's coordinates.
+  const allLines = noStoreLines.concat(fileLines, htmlLines).join(' ');
+  check(!/\b(lat|lon|latitude|longitude)\b/i.test(allLines) && !/40\.0/.test(allLines),
+    'no diagnostic line carries the bbox/coordinates');
+  check(noStoreLines.concat(fileLines, htmlLines).every((l) => l.startsWith('[tile-cache] ')),
+    'every diagnostic line is tagged [tile-cache]');
+
   report('map-leaflet/tile-cache');
 })();

@@ -2157,12 +2157,16 @@ async function runTests() {
       && expandHtml.indexOf('sl-map-leaflet') === -1,
       'the picker emits the REAL canonical preview host (mp-cond-map map-readonly + the shared host id)');
     // The expanded overlay leaves #map-inline-container, so the inline
-    // read-only rules stop matching — the canonical flip's own class keeps
-    // the editing chrome suppressed, in the shared map stylesheet.
+    // read-only rules stop matching — the canonical flip's own class restates
+    // them in the shared map stylesheet, keeping the map a VIEWER: the editing
+    // tools (🧭 reset view, 📏 measure) and the context menu stay hidden, while
+    // 📍 locate-me comes along (a viewer map may show the user's position).
     const mapPanelCssForExpand = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
-    t.assert(mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-actions-ctrl') !== -1
+    t.assert(mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-action-reset') !== -1
+      && mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-action-measure') !== -1
+      && mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-actions-ctrl') === -1
       && mapPanelCssForExpand.indexOf('#map-view-modal.map-preview-expanded .map-ctx-popover') !== -1,
-      'expanded overlay keeps the map read-only (editing chrome stays hidden outside the container)');
+      'expanded overlay keeps the map read-only (reset + measure + context menu hidden, locate kept)');
     // Injected close button removed (user request): the shared modal's own
     // header ✕ (#map-view-close) collapses the overlay — a capture-phase
     // listener routes the close through the picker's cleanup. Escape stays.

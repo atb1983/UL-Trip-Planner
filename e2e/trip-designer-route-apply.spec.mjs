@@ -156,7 +156,11 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     expect(applied.chip.meta).toContain('12.4 km');
     expect(applied.chip.meta).toContain('3h 30m');
     expect(applied.chip.meta).not.toContain('12600d');
-    expect(applied.chip.ascent).toBe('640 m');
+    // Ascent is a GAIN, so the chip shows it signed and unit-aware ('+ 640 m'),
+    // the same shape the Trip Map Preview card renders and
+    // `TripDesignerView.tests.js` pins for the chip (/^\+ 1,?240 m$/). An
+    // unsigned expectation here was asserting a convention the app does not use.
+    expect(applied.chip.ascent).toBe('+ 640 m');
     // Location COORDINATES come from the route's own waypoints, not the
     // home-location prefill — the labels and the coords must name the same
     // place, or every downstream surface that reads lat/lon points elsewhere.

@@ -1542,6 +1542,147 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('wtf-ev-dot warn-red') === -1, 'no warn-red dot rendered for out-of-window storm');
   });
 
+  // ── Per-day departure plan (user request) ─────────────────────────────
+  // A multi-day trip is advised PER DAY: each day's own point along the route
+  // (so day 3 does not inherit the trailhead's sun times), each day's own
+  // stretch, and the deployed-but-not-departed state (the trip marker says the
+  // mission is live; only a check-in says anyone has walked).
+  await tester.group('13. Per-day departure plan: own point, own stretch, deployed ≠ departed', (t) => {
+    const SEAM = stripEsm(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'trip-day-plan.mjs'), 'utf8'));
+    // Sun times that move with BOTH the point and the day, so a per-day point
+    // and a per-day date are each observable: sunrise by latitude, sunset by
+    // the camp's latitude, both swinging with the month.
+    const sunTimesFor = (lat, lon, date) => {
+      const byLat = (typeof lat === 'number' ? (lat - 40) * 60 : 0);
+      const byMonth = ((date && date.getMonth) ? date.getMonth() % 3 : 0) * 5;
+      return { sunrise: 360 + byLat + byMonth, sunset: 1200 + byLat + byMonth };
+    };
+    // Sep 18, 07:40 local — 20 min after the draft's 07:00 start.
+    const NOW = '2026-09-18T07:40:00';
+    const draft = {
+      origin: 'Mock City', originObj: { lat: 40, lon: -3 },
+      startDate: '2026-09-18T07:00', durationDays: 3, activity: 'hike'
+    };
+    // Route split into three day-slices by the envelope, each with its own
+    // place — day 3's point is 0.2° north of the trailhead's.
+    const envelope = {
+      entries: [
+        { dayIndex: 0, distKm: 0, lat: 40, lon: -3 },
+        { dayIndex: 0, distKm: 6, lat: 40.05, lon: -3 },
+        { dayIndex: 1, distKm: 12, lat: 40.1, lon: -3.1 },
+        { dayIndex: 1, distKm: 18, lat: 40.15, lon: -3.1 },
+        { dayIndex: 2, distKm: 24, lat: 40.2, lon: -3.2 },
+        { dayIndex: 2, distKm: 30, lat: 40.25, lon: -3.2 }
+      ]
+    };
+    const mkStore = (extra) => {
+      const store = Object.assign({ td_shell_designer_draft: JSON.stringify(draft) }, extra || {});
+      return {
+        getItem: (k) => (store[k] === undefined ? null : store[k]),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      };
+    };
+
+    const mkCtx = (globals) => {
+      const { ctx } = runSandbox(Object.assign({
+        TripTimeAdvisor: { sunTimesFor },
+        PaceEngine: { DEFAULT_BASE_KPH: 4 },
+        __tdTripEnvelope: envelope,
+        WaypointCheckins: { loadCheckins: () => [] },
+        localStorage: mkStore({ mission_deployed_at: String(new Date(2026, 8, 18, 6, 0).getTime()) })
+      }, globals), { fixedNow: NOW });
+      vm.runInContext(SEAM, ctx);                    // the REAL seam
+      return ctx;
+    };
+    const roster = (ctx) => JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx));
+
+    const ctx = mkCtx();
+    t.assert(vm.runInContext('typeof buildDayPlan', ctx) === 'function',
+      'the real per-day plan seam is what the widget consumes');
+    const days = roster(ctx);
+    // Sunrise 06:10 at the trailhead (lat 40, plus the stub's month shift) and
+    // the 60 min dawn buffer → 07:10; each later day's own point moves it.
+    t.assert(days['1'].departTime === '07:10' && days['2'].departTime === '07:16'
+      && days['3'].departTime === '07:22',
+      'each day departs on its OWN point, not the trailhead’s (' +
+      [days['1'].departTime, days['2'].departTime, days['3'].departTime].join(' / ') + ')');
+    t.assert(days['1'].campTime === '20:13' && days['2'].campTime === '20:19',
+      'each day ends on its own camp point (' + days['1'].campTime + ' / ' + days['2'].campTime + ')');
+    t.assert(days['1'].planEndKind === 'camp' && days['3'].planEndKind === 'return'
+      && days['3'].returnTime === '20:25',
+      'mid-trip days end at camp, the last day returns at its own point (got ' + days['3'].returnTime + ')');
+    t.assert(days['2'].plan.km === 6 && days['2'].plan.paceKmh === 4,
+      'each day carries its own stretch at the app’s walking pace (got ' +
+      days['2'].plan.km + ' km @ ' + days['2'].plan.paceKmh + ')');
+
+    // Deployed at 06:00, now 07:40, nothing checked in: the plan is a
+    // comparison — the user's own start against the clock, never a rewritten
+    // recommendation.
+    t.assert(days['1'].plan.notLeftYet === true && days['1'].plan.nowIso === '07:40',
+      'the live, unmoved trip reports the deployed-but-not-departed state');
+    t.assert(days['1'].plan.delayMin === 30,
+      'the delta is the user\u2019s chosen start against the clock (got ' + days['1'].plan.delayMin + ')');
+    t.assert(days['1'].plan.projectedEndIso === '09:10',
+      'and where leaving NOW lands the day (got ' + days['1'].plan.projectedEndIso + ')');
+    t.assert(days['2'].plan.notLeftYet === false,
+      'a later day of a live trip is not claimed as \u201cnot left yet\u201d');
+    const ev = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(days['1']) + ').events)', ctx));
+    const dep = ev.find((e) => e.title === 'Recommended depart');
+    t.assert(dep.sub.indexOf('the plan’s start is 07:10') !== -1 && dep.sub.indexOf('it is 07:40') !== -1,
+      'the depart row says the trip started and is not on the trail yet (got: ' + dep.sub + ')');
+    t.assert(dep.sub.indexOf('09:10') !== -1 && dep.startedLate === true,
+      'and names the start a click would land, flagged as a late start');
+
+    // A check-in means someone is moving → no "not left yet" sentence.
+    const movingCtx = mkCtx({ WaypointCheckins: { loadCheckins: () => [{ wpId: 'wp-1', timestamp: 1 }] } });
+    const movingDays = roster(movingCtx);
+    const movingEv = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(movingDays['1']) + ').events)', movingCtx));
+    const movingDep = movingEv.find((e) => e.title === 'Recommended depart');
+    t.assert(movingDays['1'].plan.notLeftYet === false && movingDep.sub.indexOf('not on the trail yet') === -1,
+      'once a check-in exists the depart row drops the not-left line');
+    // And a past start on a live trip keeps the sentence instead of "the ideal
+    // window has passed" — the window is the user's own choice (see
+    // _futureEvents).
+    const futureCtx = movingCtx;
+    const repinned = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(movingDays['1']) + '))', futureCtx))
+      .find((e) => e.pin === 'depart');
+    t.assert(repinned && repinned.title === 'Depart now' && repinned.startedLate === false
+      && repinned.sub.indexOf('ideal window has passed') !== -1,
+      'a MOVING trip keeps the plain "Depart now" copy (got: ' + (repinned && repinned.sub) + ')');
+    const notLeftDays = roster(mkCtx());
+    const repinnedIdle = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(notLeftDays['1']) + '))', ctx))
+      .find((e) => e.pin === 'depart');
+    t.assert(repinnedIdle && repinnedIdle.title === 'Depart now' && repinnedIdle.startedLate === true
+      && repinnedIdle.sub.indexOf('not on the trail yet') !== -1,
+      'a LIVE unmoved trip keeps its own sentence when the row re-pins to now (got: ' + (repinnedIdle && repinnedIdle.sub) + ')');
+    // The mini row only renders a headline, so the sentence must survive as its
+    // tooltip — otherwise the compact card silently drops it.
+    const miniRows = vm.runInContext('_renderMiniNextRows(' + JSON.stringify([repinnedIdle]) + ', 0)', ctx);
+    t.assert(/role="listitem" title="Trip started, not on the trail yet/.test(miniRows),
+      'the mini depart row carries the sentence as its tooltip (got: ' + miniRows.slice(0, 140) + ')');
+    const plainMini = vm.runInContext('_renderMiniNextRows(' + JSON.stringify([{
+      time: '06:00', ico: '🚀', title: 'Recommended depart', sub: 'Start window opens.', pin: 'depart'
+    }]) + ', 0)', ctx);
+    t.assert(!/title=/.test(plainMini),
+      'and an ordinary row keeps no tooltip (got: ' + plainMini.slice(0, 120) + ')');
+
+    // A trip that never started keeps the plain plan; a trip with no envelope
+    // falls back to the trip base instead of inventing a place.
+    const idleCtx = mkCtx({
+      WaypointCheckins: { loadCheckins: () => [] },
+      localStorage: mkStore({})
+    });
+    const idleDays = roster(idleCtx);
+    t.assert(idleDays['1'].plan.notLeftYet === false && idleDays['1'].plan.projectedEndIso === null,
+      'a trip that has not started keeps the plain plan');
+    const noEnvCtx = mkCtx({ __tdTripEnvelope: null });
+    const noEnvDays = roster(noEnvCtx);
+    t.assert(noEnvDays['1'].plan.km === null && noEnvDays['2'].departTime === '07:10',
+      'no envelope: the plan keeps the trip base and claims no stretch (got ' +
+      noEnvDays['2'].departTime + ', km ' + noEnvDays['1'].plan.km + ')');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

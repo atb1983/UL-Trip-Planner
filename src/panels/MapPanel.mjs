@@ -1668,6 +1668,16 @@ import {
     // it is still empty (the ＋ Add route stop button and the empty-state copy
     // live in it).
     var showStopsTab = !_readOnlyMode || hasReadOnlyRoute;
+    var viewerNoRoute = _readOnlyMode && !hasReadOnlyRoute;
+    // A viewer WITHOUT a route is the other half of view-only (user request):
+    // "just the map". Nothing here describes or hands over a route, so the
+    // route's own header chrome — the activity label and the ⋮ menu, whose
+    // every item is a route action (Export, Download map, Plan a trip) — does
+    // not render at all, instead of showing a label that means nothing and a
+    // menu that opens onto route actions with no route. The basemap picker
+    // stays: it is a MAP option, true of any map. `_readOnlyHasRoute()` is the
+    // same predicate the Stops tab uses, so the two halves of the sidebar and
+    // the toolbar agree on what "this viewer holds a route" means.
     // Which tab the sidebar actually opens on. A viewer with no route has no
     // Stops tab, so a remembered 'stops' tab must not leave both panels hidden.
     var activeTab = (showStopsTab || _sidebarTab === 'pois') ? _sidebarTab : 'pois';
@@ -1707,7 +1717,8 @@ import {
       // the activity is an EDITING action (it sets the route's profile), so the
       // popover, the aria-haspopup/expanded pair and the ▾ come off together in
       // read-only mode. What is left still tells the user what the route is FOR.
-      + '<div class="pp-relative" id="mp-activity-wrap">'
+      + (viewerNoRoute ? '' :
+        '<div class="pp-relative" id="mp-activity-wrap">'
       + (_readOnlyMode
         ? '<span class="mp-pill mp-pill--static" id="mp-activity-pill" title="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '">'
           + '<span id="mp-activity-pill-label">' + _activityPillLabel() + '</span></span>'
@@ -1718,10 +1729,15 @@ import {
           + '<div class="mp-transport-popover-label" data-i18n="panel.map.activityLabel">Activity</div>'
           + _activityOptionsHtml()
           + '</div>')
-      + '</div>'
+      + '</div>')
 
-      // More (⋮) popover
-      + '<div class="pp-relative" id="mp-more-wrap">'
+      // More (⋮) popover — every item in it belongs to a ROUTE (Export,
+      // Download map, Plan a trip, open the ends elsewhere), so a viewer
+      // without one is not offered the menu (user request). Withheld in the
+      // MARKUP: _wireMorePopover / _bindPopover are null-safe, so nothing else
+      // has to care.
+      + (viewerNoRoute ? '' :
+        '<div class="pp-relative" id="mp-more-wrap">'
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="' + _escM(_t('panel.map.moreOptions', 'More options')) + '">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
       // Import REPLACES the drawn route — its own confirm dialog says as much
@@ -1761,7 +1777,7 @@ import {
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
-      + '</div></div>'
+      + '</div></div>')
 
       + '</div>' // .mp-header-toolbar
       + '</div>'; // .mp-header
@@ -3902,10 +3918,41 @@ import {
   }
 
   // ── Geocode via Nominatim and fly the map to the result ──
+  /** The sidebar search box, wired for BOTH modes (called from the shared READ
+   *  block above the viewer return). Both gestures — Enter in the field and the
+   *  GO button — run the ONE lookup, so they can never diverge. */
+  function _wireSearch(slotEl) {
+    var searchInput = slotEl.querySelector('#mp-search');
+    if (searchInput) {
+      searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          var q = searchInput.value.trim();
+          if (!q) return;
+          _geocodeAndFly(q, searchInput);
+        }
+      });
+    }
+    var goBtn = slotEl.querySelector('#mp-search-go');
+    if (goBtn) {
+      goBtn.addEventListener('click', function () {
+        if (!searchInput) return;
+        var q = searchInput.value.trim();
+        if (!q) return;
+        _geocodeAndFly(q, searchInput);
+      });
+    }
+  }
+
   function _geocodeAndFly(query, inputEl) {
     var icoEl = _slotEl ? _slotEl.querySelector('.mp-search-wrap .search-ico') : null;
     var _stopSpinner = function () { if (icoEl) icoEl.classList.remove('loading'); };
     if (icoEl) icoEl.classList.add('loading');
+    // A VIEWER looks a place up; it does not adopt it. `_geocodedName` is the
+    // panel's own place (it seeds the header's "Home base" line, the route
+    // default title and the next geocode pass), so writing a lookup result into
+    // it would silently rename the thing the viewer is showing. The fly-to and
+    // the toast are the whole viewer contract.
+    var _readOnlyLookup = _readOnlyMode;
 
     // Fast path: parse coordinate input like "40.4168, -3.7038" without hitting Nominatim
     var coordMatch = query.match(/^\s*(-?\d+\.?\d*)\s*[ ,;]+\s*(-?\d+\.?\d*)\s*$/);
@@ -3914,12 +3961,12 @@ import {
       var cLon = parseFloat(coordMatch[2]);
       if (!isNaN(cLat) && !isNaN(cLon) && cLat >= -90 && cLat <= 90 && cLon >= -180 && cLon <= 180) {
         var cName = cLat.toFixed(4) + ', ' + cLon.toFixed(4);
-        _geocodedName = cName;
+        if (!_readOnlyLookup) _geocodedName = cName;
         if (window.mapLeaflet && window.mapLeaflet.mapInstance
           && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
           window.mapLeaflet.mapInstance.flyTo([cLat, cLon], 13, { duration: 1.5 });
         }
-        _setHeaderSub(cName);
+        if (!_readOnlyLookup) _setHeaderSub(cName);
         if (inputEl) { inputEl.value = ''; inputEl.blur(); }
         _stopSpinner();
         _toast(cName, 'success');
@@ -3963,14 +4010,15 @@ import {
             return;
           }
           var name = r.display_name.split(',')[0];
-          _geocodedName = name;  // persist across re-renders
+          if (!_readOnlyLookup) _geocodedName = name;  // persist across re-renders
           // Fly the Leaflet map to the result
           if (window.mapLeaflet && window.mapLeaflet.mapInstance
             && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
             window.mapLeaflet.mapInstance.flyTo([lat, lon], 13, { duration: 1.5 });
           }
-          // Update the header subtitle
-          _setHeaderSub(name);
+          // Update the header subtitle (an editor adopts the place; a viewer
+          // only goes there — see _readOnlyLookup above)
+          if (!_readOnlyLookup) _setHeaderSub(name);
           // Clear the input
           if (inputEl) { inputEl.value = ''; inputEl.blur(); }
           _toast(name, 'success');
@@ -4994,9 +5042,17 @@ import {
       });
     }
 
-    // Simple viewer mounts deliberately expose no search, waypoint, route,
-    // import/export, or trip-creation interactions. Leaflet still provides
-    // its normal pan/zoom gestures and the supplied markers remain visible.
+    // The sidebar search, for the same reason as the tile pill: looking a place
+    // up on the map is READING. It used to be wired below the viewer return, so
+    // the box a viewer can see (the sidebar renders it in every mode) accepted
+    // typing and then did nothing at all (user report). `_geocodeAndFly` drops
+    // its state writes in a viewer, so a lookup flies the map and never
+    // relabels the panel's place.
+    _wireSearch(slotEl);
+
+    // Simple viewer mounts deliberately expose no waypoint, route,
+    // import/export, or trip-creation interactions. Leaflet still provides its
+    // normal pan/zoom gestures and the supplied markers remain visible.
     if (_readOnlyMode) return;
 
     // ── Full view events ──
@@ -5284,11 +5340,33 @@ import {
     // geometry the record has no copy of). An unsaved edit — a moved/added stop
     // — changes the stop signature, and the panel goes back to reading its own
     // live draft, because then the area on screen genuinely IS a different one.
+    /**
+     * The route record this mount's Download-map item belongs to: the edited
+     * route, or — in a viewer — the saved route being shown. Returns null for a
+     * fresh draw / places viewer, where the panel's own default window applies.
+     */
+    function _cacheRouteRecord() {
+      return _routeRecordById(_attachedRouteId());
+    }
+
+    // The zoom window the route's offline copy is measured in. Taken from the
+    // record when it has one: Saved Routes detects coverage with THAT window
+    // (its own `optsFor`), so warming anything else would leave the two surfaces
+    // disagreeing about the very same tiles (the "cached here, missing there"
+    // report). No record → the panel's long-standing default.
+    function _cacheWindowFor(rec) {
+      return {
+        minZoom: (rec && rec.mapCacheZoomMin) || 12,
+        maxZoom: (rec && rec.mapCacheZoomMax) || 16
+      };
+    }
+
     function _cacheTargetForMap() {
       var wps = _panelState.waypoints;
       if (!Array.isArray(wps) || wps.length < 2) return null;   // nothing to cache
       var liveFeature = _routeFeature || null;
-      var rec = _savedRouteRecord();
+      var rec = _cacheRouteRecord();
+      var win = _cacheWindowFor(rec);
       if (rec) {
         var sig = _stopSignature(wps);
         if (sig && sig === _stopSignature(rec.waypoints)) {
@@ -5299,11 +5377,18 @@ import {
             // live polyline keeps a route whose record predates geometry from
             // caching the stops' bbox only.
             feature: (rec.routeFeature && rec.routeFeature.geometry) ? rec.routeFeature : liveFeature,
-            tileId: _panelState.activeTileId || 'osm'
+            // The basemap stays the one ON SCREEN (a deliberate switch is what
+            // the user wants offline); the recorded window only fixes the zooms.
+            tileId: _panelState.activeTileId || 'osm',
+            minZoom: win.minZoom,
+            maxZoom: win.maxZoom
           };
         }
       }
-      return { waypoints: wps, feature: liveFeature, tileId: _panelState.activeTileId || 'osm' };
+      return {
+        waypoints: wps, feature: liveFeature, tileId: _panelState.activeTileId || 'osm',
+        minZoom: win.minZoom, maxZoom: win.maxZoom
+      };
     }
     // Persist the tile/zoom we just warmed onto the SAVED route record (F10),
     // so Saved Routes checks the same basemap instead of the 'osm' default —
@@ -5313,12 +5398,13 @@ import {
     // was warmed, and the two differ whenever a download runs against a
     // record's own window.
     function _persistMapCacheHint(usedOpts) {
-      if (!_editRouteId) return;  // only a saved route can carry the hint
+      var id = _attachedRouteId();
+      if (!id) return;   // a fresh draw has no record to carry the hint
       var SRP = (typeof window !== 'undefined' && window.SavedRoutesPanel) || null;
       if (!SRP || typeof SRP.updateRouteCacheInfo !== 'function') return;
       var o = usedOpts || {};
       try {
-        SRP.updateRouteCacheInfo(_editRouteId, {
+        SRP.updateRouteCacheInfo(id, {
           tileId: o.tileId || _panelState.activeTileId || 'osm',
           zoomMin: o.minZoom != null ? o.minZoom : 12,
           zoomMax: o.maxZoom != null ? o.maxZoom : 16,
@@ -5338,9 +5424,16 @@ import {
         label: '[data-cache-label]',
         hint: '[data-cache-hint]',
         getTarget: _cacheTargetForMap,
-        // Same tile window the Saved Routes download uses for this route record.
+        // Same tile window the Saved Routes download uses for this route
+        // record (see `_cacheWindowFor`): what is warmed here is what that
+        // panel later measures, so the two can never disagree.
         optsFor: function (target) {
-          return { tileId: (target && target.tileId) || 'osm', minZoom: 12, maxZoom: 16, maxTiles: 2000 };
+          return {
+            tileId: (target && target.tileId) || 'osm',
+            minZoom: (target && target.minZoom != null) ? target.minZoom : 12,
+            maxZoom: (target && target.maxZoom != null) ? target.maxZoom : 16,
+            maxTiles: 2000
+          };
         },
         // The menu item stays put with nothing to cache (its click explains
         // what is missing), and the popover's delegated handler below owns
@@ -5678,27 +5771,7 @@ import {
     _syncPoiSearchClear();
     _syncPoiSearchVisibility();
 
-    // Search bar — geocode via Nominatim and fly map to result
-    var searchInput = slotEl.querySelector('#mp-search');
-    if (searchInput) {
-      searchInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          var q = searchInput.value.trim();
-          if (!q) return;
-          _geocodeAndFly(q, searchInput);
-        }
-      });
-    }
-    // GO button — same action as pressing Enter
-    var goBtn = slotEl.querySelector('#mp-search-go');
-    if (goBtn) {
-      goBtn.addEventListener('click', function () {
-        if (!searchInput) return;
-        var q = searchInput.value.trim();
-        if (!q) return;
-        _geocodeAndFly(q, searchInput);
-      });
-    }
+    // (The search bar is wired in the shared READ block above — both modes.)
 
     // Add waypoint — commits the pending draft if one exists, otherwise hints
     var addRouteBtn = slotEl.querySelector('#mp-add-route-stop-btn');
@@ -7197,17 +7270,36 @@ import {
   // Reads the SAME store the SavedRoutes list reads, so both views agree, and
   // it is the ONE lookup every "does this panel know the record?" question
   // goes through (stats fallback, offline-map area, plan-trip handoff).
-  function _savedRouteRecord() {
-    if (!_editRouteId) return null;
+  /**
+   * The saved route THIS mount is attached to, editor or viewer: an editor owns
+   * it (`_editRouteId`), a VIEWER only displays it (`_viewerRouteId`). The
+   * offline-map flow is about the ROUTE either way — a download started from a
+   * viewer stores tiles for the same area Saved Routes measures — so both halves
+   * (`_cacheTargetForMap`, `_persistMapCacheHint`) ask for the attached route,
+   * never for the edit target alone. That is what keeps one route's cache state
+   * saying the same thing on every surface; a viewer used to warm the area and
+   * leave the record silent about it.
+   */
+  function _attachedRouteId() {
+    return _editRouteId || _viewerRouteId || null;
+  }
+
+  /** Look one saved route up by id (the ONE reader both accessors below use). */
+  function _routeRecordById(id) {
+    if (!id) return null;
     if (typeof window === 'undefined' || !window.SavedRoutesPanel
       || typeof window.SavedRoutesPanel.getRoutes !== 'function') return null;
     try {
       var routes = window.SavedRoutesPanel.getRoutes() || [];
       for (var r = 0; r < routes.length; r++) {
-        if (String(routes[r].id) === String(_editRouteId)) return routes[r] || null;
+        if (String(routes[r].id) === String(id)) return routes[r] || null;
       }
     } catch (_) { /* store unavailable — the caller falls back */ }
     return null;
+  }
+
+  function _savedRouteRecord() {
+    return _routeRecordById(_editRouteId);
   }
 
   // Look up the stored saved route being edited so the map can surface its real

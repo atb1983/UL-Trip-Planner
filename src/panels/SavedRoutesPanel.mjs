@@ -81,6 +81,12 @@
   // bridge: an explicit statsSource wins, otherwise real line geometry means the
   // numbers were measured. (AGENTS §8 bridge pattern — same shape as the
   // helpers around it.)
+  // The bridge itself, for the seams that are called (not aliased) at use
+  // time — a late-published RouteUiHelpers still answers.
+  function _ruHelpers() {
+    return (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  }
+
   var _routeStatsAreEstimated = (typeof window !== 'undefined' && window.RouteUiHelpers
     && typeof window.RouteUiHelpers.routeStatsAreEstimated === 'function'
     && window.RouteUiHelpers.routeStatsAreEstimated) || function (route) {
@@ -159,7 +165,6 @@
   var _slotEl = null;
   var _sidebarCollapsed = false;
   var _selectedRouteId = null;
-  var _routeDetailsOpen = false;
   var _routeDetailsAvailable = false;
   var _searchQuery = '';
   var _sortOrder = 'recent';  // 'recent' | 'name' | 'distance'
@@ -617,79 +622,99 @@
     } catch (_) {}
   }
 
-  // ── Route Details page (user request) ──────────────────────────────────────
-  // The stats-row "Route details" button opens a full-height page inside the
-  // panel, mirroring the Map panel's mp-route-details-page pattern. The page
-  // shows the route's turn-by-turn steps when available; otherwise the detail
-  // section stays visible and the button is hidden.
+  // ── Route Details modal (user request) ────────────────────────────────────
+  // The stats-row "Route details" control opens the CALCULATED route's
+  // turn-by-turn steps in the SHARED modal (window.globalShowSharedModal) — not
+  // an in-panel page: the step list is a long read-only detail surface, and the
+  // shared modal already owns the chrome every dialog in the app reuses (focus
+  // trap + restoration of the trigger, Escape, backdrop, stacking, fullscreen
+  // toggle) so this panel must not grow a second implementation of it. The modal
+  // body is built at CLICK time from the route the panel currently has selected,
+  // so it always shows what the user is looking at; the control itself is hidden
+  // unless the selected route really carries steps (`_routeDetailsAvailable`).
+
+  /** The route's turn-by-turn steps, flattened across segments (the router
+   *  returns one `steps` array per segment). Empty when it was never
+   *  calculated — which is the detail-less case the control hides for. The
+   *  flattening rule lives in the shared seam (RouteUiHelpers.routeSteps) now,
+   *  beside the ONE step-list renderer this panel and the Trip Route full
+   *  panel both insert, so the same route reads identically in both. */
+  function _routeSteps(route) {
+    var RH = _ruHelpers();
+    if (RH && typeof RH.routeSteps === 'function') {
+      try { return RH.routeSteps(route) || []; } catch (_) { /* fall through */ }
+    }
+    return [];
+  }
 
   function _applyRouteDetailsView() {
     if (!_slotEl) return;
-    var detail = _slotEl.querySelector('.sr-detail');
-    var page = _slotEl.querySelector('#sr-route-details-page');
     var link = _slotEl.querySelector('#sr-route-details-link');
-    if (detail) detail.hidden = _routeDetailsOpen;
-    if (page) page.hidden = !_routeDetailsOpen;
-    if (link) link.hidden = !_routeDetailsAvailable || _routeDetailsOpen;
+    if (link) link.hidden = !_routeDetailsAvailable;
   }
 
-  function _openRouteDetails() {
-    if (!_routeDetailsAvailable) return;
-    _routeDetailsOpen = true;
+  /** Point the control at the selected route (or at none, which hides it). */
+  function _syncRouteDetailsLink(route) {
+    _routeDetailsAvailable = _routeSteps(route).length > 0;
     _applyRouteDetailsView();
-    var back = _slotEl && _slotEl.querySelector('#sr-route-details-back');
-    if (back && typeof back.focus === 'function') back.focus();
   }
 
-  function _closeRouteDetails() {
-    _routeDetailsOpen = false;
-    _applyRouteDetailsView();
-    var link = _slotEl && _slotEl.querySelector('#sr-route-details-link');
-    if (link && !link.hidden && typeof link.focus === 'function') link.focus();
+  /** The modal body: the route's own summary line, then the step list. The
+   *  step list itself is the SHARED renderer (RouteUiHelpers.routeStepsHtml)
+   *  under this panel's `sr-step-*` classes — every instruction is escaped
+   *  there, at the one output boundary, instead of per-surface. */
+  function _routeDetailsModalBody(route) {
+    var steps = _routeSteps(route);
+    var wps = (route && route.waypoints) || [];
+    var dist = (route && route.distance != null) ? _fmtRouteDist(route.distance) : '--';
+    var dur = _fmtDuration(route && route.duration);
+    // No local fallback list: the modal only opens when `_routeSteps` found
+    // steps, and that lookup IS the shared seam — so a boot without it renders
+    // no steps and hides the control instead of a second markup copy.
+    var RH = _ruHelpers();
+    var list = (RH && typeof RH.routeStepsHtml === 'function')
+      ? RH.routeStepsHtml(route, { prefix: 'sr-step' })
+      : '';
+    var h = '<div class="sr-route-modal">'
+      + '<div class="sr-route-modal-summary">'
+      + '<span class="sr-route-modal-stat"><span aria-hidden="true">📏</span> ' + _esc(dist) + '</span>'
+      + '<span class="sr-route-modal-stat"><span aria-hidden="true">⏱️</span> ' + _esc(dur) + '</span>'
+      + '<span class="sr-route-modal-stat"><span aria-hidden="true">📍</span> '
+      + wps.length + ' ' + _esc(_t('panel.savedRoutes.stops', 'stops')) + '</span>'
+      + '<span class="sr-route-modal-stat"><span aria-hidden="true">📋</span> '
+      + steps.length + ' ' + _esc(_t('panel.map.stepsUnit', 'steps')) + '</span>'
+      + '</div>'
+      + list
+      + '</div>';
+    return h;
   }
 
-  function _renderRouteDetailsPage(route) {
-    if (!_slotEl || !route) return;
-    var body = _slotEl.querySelector('#sr-route-details-body');
-    if (!body) return;
-    var segments = (route.routeFeature && route.routeFeature.properties && route.routeFeature.properties.segments) || [];
-    var allSteps = [];
-    for (var s = 0; s < segments.length; s++) {
-      var seg = segments[s];
-      if (seg.steps && seg.steps.length) {
-        for (var st = 0; st < seg.steps.length; st++) {
-          allSteps.push(seg.steps[st]);
-        }
+  /** Open the shared modal for the selected route's steps. Returns false when
+   *  there is nothing to show or no modal seam (a partial boot renders the
+   *  panel without the shell), so a caller can report instead of dead-ending. */
+  function _openRouteDetailsModal() {
+    var route = _findRoute(_selectedRouteId);
+    if (!route || !_routeDetailsAvailable) return false;
+    if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('panel.savedRoutes.routeDetailsUnavailable',
+          'Route details are not available right now'), 'warn');
       }
+      return false;
     }
-    if (!allSteps.length) {
-      _routeDetailsAvailable = false;
-      _applyRouteDetailsView();
-      return;
-    }
-    _routeDetailsAvailable = true;
-    _applyRouteDetailsView();
-    var h = '';
-    for (var i = 0; i < allSteps.length; i++) {
-      var step = allSteps[i];
-      var distM = step.distance || 0;
-      var distStr = distM < 1000 ? (Math.round(distM) + ' m') : ((distM / 1000).toFixed(1) + ' km');
-      var instr = String(step.instruction || 'Continue').replace(/<[^>]*>/g, '');
-      h += '<div class="sr-step-row">'
-        + '<span class="sr-step-num" aria-hidden="true">' + (i + 1) + '</span>'
-        + '<span class="sr-step-instr">' + _esc(instr) + '</span>'
-        + '<span class="sr-step-dist">' + distStr + '</span>'
-        + '</div>';
-    }
-    body.innerHTML = h;
-  }
-
-  function _clearRouteDetailsPage() {
-    _routeDetailsOpen = false;
-    _routeDetailsAvailable = false;
-    var body = _slotEl && _slotEl.querySelector('#sr-route-details-body');
-    if (body) body.innerHTML = '';
-    _applyRouteDetailsView();
+    try {
+      window.globalShowSharedModal({
+        id: 'sr-route-details-modal',
+        icon: '📋',
+        // The route's own name is the title, so the modal says WHICH route is
+        // being read (the panel behind it may be listing several).
+        title: route.name ? String(route.name) : _t('panel.savedRoutes.routeDetails', 'Route details'),
+        fullscreen: true,
+        localMount: true,
+        bodyHtml: _routeDetailsModalBody(route),
+      });
+    } catch (_) { return false; }
+    return true;
   }
 
   /** Refresh the sidebar rail badge counter for saved routes. */
@@ -1027,15 +1052,16 @@
     // interactive so the user can place waypoints by clicking.)
     return '<div class="sr-map">' +
       _srPreviewHostHtml() +
-      // Map tools: locate-me (center on the user's device location) and
-      // nothing else. The zoom-to-waypoints control is NOT a panel chip — the
-      // preview rides the map's own zoom bar, whose canonical
-      // `leaflet-control-zoom-out map-fit-zoom-btn` anchor the shared map
-      // already carries (user request). _ensurePreviewFitControl only makes
-      // sure it is there; it never binds a second handler over it.
-      '<div class="sr-map-tools">' +
-        '<button type="button" class="sr-map-tool" id="sr-map-locate" aria-label="' + _t('panel.savedRoutes.mapLocate', 'Center on my location') + '">📍</button>' +
-      '</div>' +
+      // The preview map's tools are the SHARED map's own chrome — nothing is
+      // drawn here. 📍 locate-me comes from the map's `.map-actions-ctrl`
+      // (MapView), which a read-only full map keeps visible (see the viewer
+      // rules in MapPanel.css): the user's position is the one thing a viewer
+      // map may show about them. The zoom-to-waypoints control rides the map's
+      // own zoom bar as the canonical `leaflet-control-zoom-out map-fit-zoom-btn`
+      // anchor; _ensurePreviewFitControl only makes sure it is there and never
+      // binds a second handler over it. The panel used to draw its OWN 📍 chip
+      // because that whole control stack was hidden in read-only maps, which
+      // left two locate buttons once the viewer rules were fixed.
       '<div class="sr-map-overlay-info">' +
       '<span class="dot origin"></span> Start' +
       '<span class="dot dest"></span> End' +
@@ -1118,10 +1144,12 @@
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.duration', 'Duration') + '</span><span class="sr-stat-est">(' + _t('panel.savedRoutes.estimated', 'est.') + ')</span></div><div class="sr-stat-val">' + dur + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.ascent', 'Ascent') + '</span></div><div class="sr-stat-val green">' + ascent + '</div></div>' +
       '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛷️</span> <span class="sr-stat-label-text">' + _t('panel.savedRoutes.descent', 'Descent') + '</span></div><div class="sr-stat-val pink">' + descent + '</div></div>' +
-      // Route Details button (user request): a fifth cell in the stats row that
-      // expands/collapses the detail section below, mirroring the Map panel's
-      // mp-route-details-link behaviour.
-      '<button type="button" class="sr-details-link" id="sr-route-details-link" aria-label="' + _t('panel.savedRoutes.routeDetails', 'Route details') + '" aria-expanded="false" aria-controls="sr-detail-body">'
+      // Route Details control (user request): a fifth cell in the stats row that
+      // opens the calculated route's step list in the shared modal. It is a
+      // dialog TRIGGER, not a disclosure — hence aria-haspopup (no
+      // aria-expanded, which described the retired in-panel page). Hidden by
+      // _syncRouteDetailsLink unless the selected route has steps.
+      '<button type="button" class="sr-details-link" id="sr-route-details-link" aria-label="' + _t('panel.savedRoutes.routeDetails', 'Route details') + '" aria-haspopup="dialog" hidden>'
       + '<span class="sr-details-link-ico" aria-hidden="true">📋</span>'
       + '<span class="sr-details-link-body">'
       + '<span class="sr-details-link-label" data-i18n="panel.savedRoutes.routeDetails">' + _t('panel.savedRoutes.routeDetails', 'Route details') + '</span>'
@@ -1142,18 +1170,9 @@
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.intensityLabel', 'Intensity') + '</span>' + _buildIntensity(diff, route.activity) + '</div>' +
       '</div>' +
       '</div>' +
-      // Route Details page (user request): full-height page that replaces the
-      // normal detail view when the stats-row "Route details" button is pressed.
-      // Hidden until a route with available detail is selected.
-      '<div class="sr-route-page" id="sr-route-details-page" role="region" aria-labelledby="sr-route-page-title" hidden>'
-      + '<div class="sr-route-page-head">'
-      + '<button type="button" class="panel-icon-btn-sm sr-route-page-back" id="sr-route-details-back" aria-label="' + _t('panel.savedRoutes.backToDetail', 'Back to detail') + '" title="' + _t('panel.savedRoutes.backToDetail', 'Back to detail') + '">←</button>'
-      + '<span class="sr-route-page-title" id="sr-route-page-title">'
-      + '<span aria-hidden="true">📋</span> <span data-i18n="panel.savedRoutes.routeDetails">' + _t('panel.savedRoutes.routeDetails', 'Route details') + '</span>'
-      + '</span>'
-      + '</div>'
-      + '<div class="sr-route-page-body" id="sr-route-details-body"></div>'
-      + '</div>' +
+      // The route-details PAGE that used to be appended here is retired (user
+      // request): the step list opens in the shared modal, so the detail section
+      // has no second view to swap to and no back button to leave it with.
       '</div>';
   }
 
@@ -1550,28 +1569,14 @@
     // no toggle to bind, no class to flip and no stored preference to read, so
     // the section renders expanded and stays that way.
 
-    // Route Details link in the stats row (user request): opens the full-height
-    // route-details page inside the panel, mirroring the Map panel's
-    // mp-route-details-link behaviour.
+    // Route Details control in the stats row (user request): opens the shared
+    // modal with the calculated route's steps. The modal owns its own close
+    // paths (✕ / Escape / backdrop) and restores focus to this trigger, so the
+    // panel binds nothing else — no page to swap, no second Escape handler.
     var detailsLink = slotEl.querySelector('#sr-route-details-link');
     if (detailsLink) {
       detailsLink.addEventListener('click', function () {
-        _openRouteDetails();
-      });
-    }
-    var detailsBack = slotEl.querySelector('#sr-route-details-back');
-    if (detailsBack) {
-      detailsBack.addEventListener('click', function () {
-        _closeRouteDetails();
-      });
-      detailsBack.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { e.preventDefault(); _closeRouteDetails(); }
-      });
-    }
-    var detailsPage = slotEl.querySelector('#sr-route-details-page');
-    if (detailsPage) {
-      detailsPage.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { e.preventDefault(); _closeRouteDetails(); }
+        _openRouteDetailsModal();
       });
     }
 
@@ -2189,32 +2194,13 @@
     }
     setTimeout(_refitPreviewBounds, 900);
 
-    _wirePreviewMapTools(mi, group);
-  }
-
-  // Map tools (user request): 📍 locate-me centers the map on the device's
-  // GPS position; ⛶ fit re-fits the route bounds after the user pans/zooms.
-  // The buttons live in the freshly rendered .sr-map-tools markup, so a
-  // per-render bind flag prevents listener stacking across re-renders.
-  function _wirePreviewMapTools(mi, group) {
-    if (!_slotEl || !mi) return;
-    var tools = _slotEl.querySelector('.sr-map-tools');
-    if (!tools || tools._srToolsBound) return;
-    tools._srToolsBound = true;
-    var locateBtn = tools.querySelector('#sr-map-locate');
-    if (locateBtn) {
-      locateBtn.addEventListener('click', function () {
-        if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast('Location isn\'t available in this browser.', 'error');
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(function (pos) {
-          try { mi.setView([pos.coords.latitude, pos.coords.longitude], 13, { animate: true }); } catch (_) {}
-        }, function () {
-          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast('Could not get your location.', 'error');
-        }, { timeout: 8000, maximumAge: 30000 });
-      });
-    }
+    // The preview's map tools are the SHARED map's own chrome (📍 locate-me in
+    // `.map-actions-ctrl`, which a read-only full map keeps visible) plus the
+    // canonical fit anchor on the zoom bar — so the only thing this panel does
+    // is make sure the fit anchor exists. It deliberately carries NO 📍 handler
+    // of its own: the shared button already owns geolocation, its permission
+    // diagnostics and the "you are here" pin, and a panel copy would be a
+    // second, weaker implementation of all three.
     _ensurePreviewFitControl(mi);
   }
 
@@ -2226,16 +2212,15 @@
   // creation, and its action walks `_srPreviewGroup` among the groups it fits),
   // so this returns that anchor and NEVER binds a handler over it — a
   // panel-owned handler would shadow the shared one for every later Map
-  // panel open. Only when no zoom bar exists (host without Leaflet chrome)
-  // does it act as a fallback: the anchor goes into the panel tool row and
-  // delegates to the SAME shared fit action via the instance hook
-  // (`mi._fitAllWaypoints`), so there is one waypoint collector in the app.
+  // panel open. A host with no Leaflet chrome at all has no home for the
+  // anchor, so it gets none rather than a bespoke panel tool row (the row was
+  // retired with the panel's own 📍 chip): the zoom bar IS the control bar.
   function _ensurePreviewFitControl(mi) {
     if (!mi || !_slotEl) return null;
     var host = (typeof mi.getContainer === 'function') ? mi.getContainer() : null;
     var zoomBar = (host && typeof host.querySelector === 'function')
       ? host.querySelector('.leaflet-bar.leaflet-control-zoom') : null;
-    var parent = zoomBar || _slotEl.querySelector('.sr-map-tools');
+    var parent = zoomBar;
     if (!parent || typeof parent.appendChild !== 'function') return null;
     var existing = (typeof parent.querySelector === 'function') ? parent.querySelector('.map-fit-zoom-btn') : null;
     if (existing) return existing;
@@ -2659,16 +2644,13 @@
     // mounted inside the inspector rail sheet.
     _syncSheetHead(routes);
     bindEvents(_slotEl);
-    // Populate the route-details page (step list) after the new DOM exists.
+    // Point the route-details control at the selected route after the new DOM
+    // exists: it is offered only when that route carries turn-by-turn steps.
     var selectedRoute = null;
     for (var sri = 0; sri < routes.length; sri++) {
       if (routes[sri].id === _selectedRouteId) { selectedRoute = routes[sri]; break; }
     }
-    if (selectedRoute) {
-      _renderRouteDetailsPage(selectedRoute);
-    } else {
-      _clearRouteDetailsPage();
-    }
+    _syncRouteDetailsLink(selectedRoute);
     // Preserve any in-flight route-file import overlay (innerHTML wipe above
     // would otherwise drop the progress/preview/summary mid-flow). The shared
     // RouteImporter flow re-appends itself into the (fresh) .sr-root so a

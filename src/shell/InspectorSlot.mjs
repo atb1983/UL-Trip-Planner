@@ -314,6 +314,24 @@ export class InspectorSlot {
     if (e.key !== 'Escape') return;
     if (typeof document === 'undefined') return;
 
+    // 1a. The event's OWNER decides first. This listener is bound lazily when
+    // the inspector opens, so a dialog bound earlier (any shared modal shown
+    // before the sheet) handles the SAME keypress first — by the time we run it
+    // has already closed, no visible dialog is left for step 1 to see, and the
+    // sheet collapsed underneath a dialog the user was merely closing. The
+    // origin is still knowable after the fact: `closest()` walks a DETACHED
+    // subtree too, so the overlay that owned this keypress keeps owning it.
+    // The `:not()` pair repeats step 1's exclusions — the rail sheet itself is
+    // a dialog, and an Escape from INSIDE it must still reach step 3/4.
+    let originDialog = null;
+    try {
+      const t = e.target;
+      if (t && typeof t.closest === 'function') {
+        originDialog = t.closest('.shared-modal-overlay, .shared-modal-card, .gc-dialog-overlay, [role="dialog"]:not(#shell-inspector):not(.rail-sheet-wrapper)');
+      }
+    } catch (_) { originDialog = null; }
+    if (originDialog) return;
+
     // 1. Check for modal dialogs (shared modals, warning alerts etc.)
     const activeDialog = document.querySelector('.shared-modal-card, .gc-dialog-overlay, [role="dialog"]:not(#shell-inspector):not(.rail-sheet-wrapper)');
     if (activeDialog && (activeDialog.offsetWidth > 0 || activeDialog.offsetHeight > 0)) {

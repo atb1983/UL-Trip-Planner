@@ -564,31 +564,11 @@
 .sr-map-overlay-info .dot.origin { background: var(--success, #10b981); }
 .sr-map-overlay-info .dot.dest { background: var(--accent, #06b6d4); }
 
-/* Map tools — 📍 locate-me + ⛶ zoom-to-waypoints (overlay top-right) */
-.sr-map-tools {
-  position: absolute; top: 10px; right: 10px; z-index: 3;
-  display: flex; gap: 6px;
-}
-.sr-map-tool {
-  width: 30px; height: 30px; padding: 0;
-  border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(11,15,25,0.85);
-  color: var(--text-secondary, #94a3b8);
-  font-size: 13px; line-height: 1;
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-  transition: all 0.15s ease;
-}
-.sr-map-tool:hover {
-  color: var(--accent, #06b6d4);
-  border-color: rgba(6,182,212,0.45);
-  transform: translateY(-1px);
-}
-.sr-map-tool:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-}
+/* Map tools — none live here. The preview rides the SHARED map's own chrome:
+   📍 locate-me is the `.map-actions-ctrl` button MapView renders (a read-only
+   full map keeps it visible — see the viewer rules in MapPanel.css) and
+   zoom-to-waypoints is the canonical `map-fit-zoom-btn` anchor inside the map's
+   zoom bar. The panel's own 30px tool row retired with its duplicate 📍 button. */
 
 /* ── Detail panel ──────────────────────────────────────────────────── */
 .sr-detail {
@@ -844,35 +824,30 @@
   height: 1px; margin: 3px 6px; background: rgba(255,255,255,0.10);
 }
 
-/* Route Details page (user request): full-height page inside the panel that
-   replaces the normal detail view when the stats-row "Route details" button
-   is pressed. Mirrors the Map panel's mp-route-page pattern. */
-.sr-route-page {
-  flex: 1; min-height: 0; min-width: 0;
-  display: flex; flex-direction: column; gap: 10px;
-  container-type: inline-size;
-  container-name: sr-route-page;
+/* Route Details modal body (user request): the calculated route's step list.
+   The panel's in-page route-details view is retired, so the step rows are
+   rendered INTO .smc-body (the shared modal) instead — the row markup is
+   unchanged, which is why .sr-step-* below stays here rather than moving into
+   a modal stylesheet the whole app would have to load. */
+.sr-route-modal {
+  display: flex; flex-direction: column; gap: 12px;
+  min-width: 0;
 }
-.sr-route-page[hidden] { display: none; }
-.sr-route-page-head {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
-  padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
+.sr-route-modal-summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
 }
-.sr-route-page-back { font-size: 12px; }
-.sr-route-page-title {
-  display: flex; align-items: center; gap: 6px; min-width: 0;
-  flex: 1 1 auto; overflow: hidden;
-  font-size: 10px; font-weight: 800; text-transform: uppercase;
-  letter-spacing: 0.6px; color: var(--text-primary, #f8fafc);
+.sr-route-modal-stat {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
 }
-.sr-route-page-title > span {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.sr-route-page-title { min-width: 96px; }
-.sr-route-page-body {
-  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+/* The list is an <ol> for semantics (a screen reader announces the step count)
+   and the numbers are drawn by each row, so the marker itself is suppressed. */
+.sr-step-list {
+  list-style: none; margin: 0; padding: 0;
   display: flex; flex-direction: column; gap: 3px;
-  padding-right: 2px;
 }
 .sr-step-row {
   display: flex; align-items: center; gap: 8px;
@@ -896,12 +871,12 @@
   flex: 0 0 auto; color: var(--text-secondary, #94a3b8);
   font-size: 9px; font-weight: 600;
 }
+/* Narrow hosts (phone sheet, a squeezed rail column): the instruction gets the
+   room back from the step number and the distance stays on one line. */
 @media (max-width: 480px) {
-  .sr-route-page-head { flex-wrap: wrap; row-gap: 2px; }
-  .sr-route-page-title {
-    flex: 1 1 100%; font-size: 10px; font-weight: 700;
-    letter-spacing: 0; text-transform: none;
-  }
+  .sr-route-modal-summary { gap: 6px 10px; }
+  .sr-step-row { align-items: flex-start; }
+  .sr-step-instr { white-space: normal; }
 }
 
 /* Per-route "⋯" trigger (course rows + detail actions) */

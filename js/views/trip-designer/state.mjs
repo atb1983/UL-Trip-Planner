@@ -1092,11 +1092,9 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
         ENVIRONMENT_PREVIEW_TEMPLATE +
         SUN_PREVIEW_TEMPLATE +
         LUNAR_PREVIEW_TEMPLATE +
+        /* Offline & freshness sits LAST in the column (user request): the
+           trip's closing verdict, so it reads after every card it judges. */
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
-        /* Offline & freshness sits LAST in the column (user request): it is
-           the trip's closing verdict — "is all of this on the device?" — so
-           it reads after the cards it is judging (summary, conditions, sun,
-           lunar, map) instead of interrupting them. */
         OFFLINE_READINESS_TEMPLATE +
       '</aside>' +
       '<button type="button" class="td-side-expand-tab" id="td-side-expand-tab" aria-label="Expand sidebar" title="Expand sidebar" hidden><span class="td-side-expand-arrow" aria-hidden="true">‹</span> Preview</button>' +
