@@ -914,16 +914,9 @@ var AT_HERO_TEMPLATE = `
          and atHydrateHeroStat still hydrate them; atSyncChipPairs toggles
          each pair's visibility + the highlight tint. -->
     <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
-    <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
-      <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
-      <!-- Intensity belongs with activity + distance (user request): the
-           pair reads "activity · intensity · distance" so the effort grade
-           sits with the activity it grades. Hydrated by atHydrateHeroStat
-           (data-stat contract); the pair visibility is generic in
-           atSyncChipPairs. -->
-      <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-      <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
-    </span>
+    <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt"></span></span>
+    <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+    <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
     <span class="trip-chip-pair" data-chip-pair="when" hidden>
       <span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
