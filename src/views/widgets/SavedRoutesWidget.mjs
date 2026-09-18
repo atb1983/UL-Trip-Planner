@@ -65,6 +65,7 @@
     // (specificity 0,4,0 beats the shared 0,3,0 rule regardless of order).
     + '.widget[data-widget-state="mini"]:has(.sr-mini-preview){padding:10px 12px 8px}'
     + '.widget[data-widget-state="mini"]:has(.sr-mini-preview) .widget-mini-preview{padding:4px 0 0;margin-top:0;min-height:0}'
+    + '.widget[data-widget-state="mini"]:has(.sr-mini-preview) .w-h{border-bottom:none;padding-bottom:0;margin-bottom:0}'
     + '[data-widget-state="mini"] .sr-card-strip{display:none!important}'
     + '[data-widget-state="mini"] .sr-summary-strip{display:none!important}'
     + '[data-widget-state="mini"] .sr-view-all{display:none!important}'
