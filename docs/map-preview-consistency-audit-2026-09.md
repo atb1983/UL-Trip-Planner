@@ -1,0 +1,201 @@
+# Map & Route Preview Consistency Audit
+
+**Date:** 2026-09-18
+**Scope:** every surface that draws a map or a route line; the mode it opens the full map in; and
+what a preview is allowed to inherit from a map session that already ended
+**Status:** three defects fixed and pinned; four items remain open (two need a product decision)
+
+---
+
+## 1. Why this audit exists
+
+Two user reports, one root cause each:
+
+1. *"we open the full mapview in view mode"* — some surfaces presented the map as a **preview**
+   (a place, a route) and then handed the user an **editable planning canvas**; the deployed rail
+   tab was already read-only, so the rule was not applied consistently.
+2. *"if we just did a route in the create route mapview, then we go to the dashboard or other
+   place to see a map preview, that route can't be shown if we are just seeing the map"* — a
+   **preview inherited a closed session's route**, because the working route is module state that
+   deliberately outlives the panel.
+
+Both are contracts, not one-off bugs: they decide what a preview *is*. They are written down here so
+the next surface cannot re-introduce either.
+
+---
+
+## 2. Inventory — everything that draws a map or a route line
+
+| # | Surface | What it draws | How the shared map is reached | Full-map destination |
+|---|---|---|---|---|
+| 1 | `src/panels/MapPanel.mjs` | the canonical canvas — condensed card (one place) or full (route editor **or** read-only viewer) | `mapLeaflet.mapPreviewHtml` + `bootInlineMap` → the shared singleton map | itself |
+| 2 | `src/panels/SavedRoutesPanel.mjs` | list-row preview + the map editor as its own full view | `mapPreviewHtml` (+ `newRoute: true` to give the panel the drawing canvas) | `MapPanel` |
+| 3 | `src/components/TripMapPreviewCard.mjs` | designer/Briefing **and** the AT canvas card (Leaflet up, SVG fallback) | `mapPreviewHtml` + `renderMiniRouteMap` (private instance) | read-only `MapPanel` (`tdOpenCanvasMapReadOnly`) |
+| 4 | `src/views/widgets/TripRouteWidget.mjs` + `TripRouteFullWidget.mjs` | the trip's route line in the AT Focus grid card and its full panel | `mapPreviewHtml` + `renderMiniRouteMap` (private) | its own full widget |
+| 5 | `src/views/widgets/MapWidget.mjs` ("My Location") | one place: home base (dashboard) or the trip's current location (AT) | private Leaflet instance, `createBaseLayer` + `activeTileId()` | generic `map` panel — *see 6.2* |
+| 6 | `src/components/SetLocationPicker.mjs` / `src/panels/SetLocationPanel.mjs` | the canonical location picker preview | `mapPreviewHtml` + `bootMapPreview`; ⛶ = `mapLeaflet.expandMapPreview` (legacy `#map-view-modal`, in place) | itself (a picker is an edit surface by definition) |
+| 7 | `src/panels/DiscoveryPanel.mjs`, `src/panels/FavouritesPanel.mjs` | place previews in the detail subpanels | static OSM tile (`background-image`) + the ⋯ "Open on map" | `mapLeaflet.openReadOnlyLocationsMap` (forces `readOnly: true`) |
+| 8 | `src/views/widgets/ActiveTripFullWidget.mjs` | Points card locations | `mapLeaflet.openReadOnlyLocationsMap` | read-only `MapPanel` |
+| 9 | `src/panels/QuickMapPanel.mjs` | a standalone overlay map | **its own** tile vocabulary (`TILE_IDS`/`TILE_LABELS`, local `_createTileLayer`) | itself — **no live caller** |
+| 10 | `src/components/MapView.html` (`#map-view-modal`) | the legacy fullscreen preview modal + the shared inline map host | relocated into whichever host is current (`inlineMapModal`) | n/a (it *is* the preview surface) |
+| 11 | `js/views/trip-designer/map.mjs` | the designer's origin/destination thumbnail + the canvas drill-in | private Leaflet instance for the thumbnail; `mountPanel('map', …)` for the drill-in | read-only `MapPanel` |
+
+**Verdict on consistency:** good. Seven surfaces build their preview through the one
+`mapLeaflet.mapPreviewHtml` host, route lines through one `renderMiniRouteMap`, the basemap through
+one `createBaseLayer` + `activeTileId()`, and every *location* viewer through one read-only opener
+that forces the mode itself. Three leaks broke that, all fixed (§5).
+
+---
+
+## 3. Contract A — a preview opens the full map in VIEW mode
+
+A surface that shows a *thing* (a place, a route, a trip) hands off a **reader**, never a canvas:
+
+| Opener | Mode |
+|---|---|
+| condensed card → expand | read-only viewer (`_viewerOnExpand`) — **unless the session has work in progress** (§5.2) |
+| designer / AT canvas route card (⛶ or surface tap) | read-only viewer with the applied route |
+| Favourites / Discovery / Active Trip Points ("Open on map") | read-only viewer (`openReadOnlyLocationsMap`) |
+| Active Trip MAP button, the deployed rail's Map tab | read-only viewer of the trip's route (`globalOpenActiveTripMap`) |
+| Trip Dialer on-trail Map actions | the same seam as the rail tab (§5.3) |
+| Saved Routes → New Route, Discovery/Favourites → Create route, the designer route ✎ | **editable** — these are drafting entries, not previews |
+
+The reader gets the *reading half* of the map: basemap picker, ⋮ (import withheld) export /
+download-for-offline / "Plan a trip", the Stops list, Details & Elevation. It gets no waypoint
+tools, no commit CTA, no drag handles, and it marks itself with an element (`· VIEW ONLY`), not a
+pseudo-element. `scripts/audit-map-overlay-ownership.mjs` and `MapPanel.tests.js` groups 38–39 pin
+the split.
+
+---
+
+## 4. Contract B — a preview starts CLEAN
+
+**A map surface must never show a route, a marker or a session the user has finished with.**
+
+This already holds for *overlays*: the shared inline map is ONE Leaflet instance the shell never
+rebuilds, so `MapView.html` runs the full teardown on **every open** —
+`clearConsumerOverlays()` drops everything the ownership registry marks `route` (waypoint pins, the
+polyline, step/distance markers, consumer preview groups) and `open` (measurement, locate, draft
+pins, GPS trail, sight lines), while `preference` members (basemap, precipitation, radar) are
+deliberately **not** touched. That table is `js/components/map-leaflet/overlay-ownership.mjs`, and a
+new member without an entry fails the build.
+
+What was missing is the **panel's own working state**. The editable session's `waypoints`,
+`routeFeature`, elevation cache, transport mode, pending draft and edit target are module level and
+`unmount()` only clears them for a *viewer* — by design, so an inspector re-mount can keep a draft
+alive. So a session that had ENDED still described itself as current, and the next route-less mount
+re-drew it.
+
+**The rule now:**
+
+- A mount that carries **no route context** (`waypoints` / `routeFeature` / `routeId` absent, and
+  neither `readOnly` nor `newRoute`) is a *"show me the map"* request → the previous session's
+  working route is **retired**: the rail's Map tab, the dashboard "My Location" card, the Trip
+  Dialer's generic fallback.
+- A session **left with unsaved work** is *not* wiped. It is either kept (a `refresh()`/`goBack()`
+  re-mount of the same session) or discarded only through the leave guard's own dialog.
+- A **confirmed discard** (the leave guard's onConfirm — "Discard" on *"You have unsaved changes"*)
+  retires the route there and then, so the promise the dialog made is the state the app keeps.
+- **Preferences persist.** The basemap choice, the precipitation overlay and the radar are the
+  user's global choices and *must* survive every open and re-mount. "Cleaning" a preview is about
+  session content, never about the user's settings.
+
+`unmount()` captures the *"left with unsaved work"* flag because it also clears
+`_originalWaypoints` — the baseline `_hasUnsavedChanges()` compares against — so a later mount can
+still tell a finished session (saved / pristine / explicitly discarded) from an interrupted one.
+
+---
+
+## 5. Fixes landed
+
+### 5.1 The designer's origin/destination thumbnail bypassed the shared basemap (`9ac699d4`)
+
+`js/views/trip-designer/map.mjs` pinned raw OpenStreetMap tiles for the keyless origin/destination
+thumbnail: the ONE preview that ignored the user's tile choice and went blank offline while every
+panel kept working. It now draws `mapLeaflet.createBaseLayer(L, activeTileId())` (the same seam, and
+the same tile hosts the service worker whitelists) with raw OSM only as the pre-bridge fallback.
+
+### 5.2 Re-expanding a condensed card downgraded an editor to a viewer (`e2fff63d`)
+
+The sheet's ⛶ collapses an editor into the inspector slot — that is how an edit drill-in reaches the
+condensed view — and `_viewerOnExpand()` ran unconditionally, so `New Route`, an existing route
+being edited, or any unsaved stop change came back as a read-only viewer with no editing kit, no
+commit CTA and no leave guard. It now returns early when the session has something to edit.
+Pinned by `MapPanel.tests.js` group 38, driven through the real `MutationObserver`.
+
+### 5.3 The Trip Dialer's on-trail Map actions opened an empty editor (`90ec6112`)
+
+The three on-trail progress cards (Check In fallback, window Check In, behind pace) and the full
+panel's MAP action called `globalOpenWidgetFullPanel('Map')`, which mounts the generic canvas with
+EMPTY waypoints and the EDITABLE kit — mid-trip. They now share one deployed-aware opener that
+prefers `globalOpenActiveTripMap()` (read-only, the trip's route, the seam the deployed rail tab
+runs) and keeps the generic panel as the dashboard / pre-boot fallback.
+Pinned by `TripDialerWidget.tests.js` (k/k2/k3) and `TripDialerFullWidget.tests.js`.
+
+### 5.4 A route-less mount re-drew a closed route
+
+See Contract B. `mount()`'s route-less branch now retires the finished working route; the leave
+guard retires it on a confirmed discard; `unmount()` captures whether the session was left with
+unsaved work so an interrupted draft is preserved rather than silently wiped. Pinned by
+`MapPanel.tests.js` group 40 — all three cases fail with the fix reverted.
+
+---
+
+## 6. Open items
+
+### 6.1 The rail's Map tab cannot draft (needs a decision)
+
+In a non-deployed shell the rail Map tab runs `globalShowPanel('map')` with **no props** → condensed
+card → read-only canvas. There is no route to edit and the POI library is withheld from a viewer, so
+the planning user's only drafting entries are *Saved Routes → New Route* and Discovery/Favourites →
+*Create route*. Either the tab should open the empty **editable** canvas, or the viewer should offer a
+**New Route** door.
+
+### 6.2 The dashboard "My Location" card opens an editable canvas (needs a decision)
+
+A preview of ONE place taps through to the generic canvas — an editable planning surface centred on
+home. Every other preview hands off a read-only viewer for what it showed. The likely target is the
+same read-only location viewer Favourites uses.
+
+### 6.3 Basemap-id drift (low severity)
+
+`MAP_CONFIG.tiles` owns the basemap list, but `MapPanel` and `QuickMapPanel` hardcode
+`['osm','topo','satellite','terrain']`. They agree today; a fifth configured tile would be invisible
+in both pickers. `QuickMapPanel` also doesn't persist `mp_activeTile`.
+
+### 6.4 Preview tiles that ignore the preference (low severity)
+
+The Favourites/Discovery detail previews are a static `tile.openstreetmap.org` image built from a
+hand-rolled Slippy formula (duplicated in both panels), so they ignore the basemap choice — a
+topo-warmed offline route still shows an empty box. Favourites' tile also links *out* to
+openstreetmap.org while the ⋯ next to it opens the canonical read-only viewer. Separately,
+`js/route-actions.mjs` `_pdfTileTemplate()` exports the PDF over `cfg.tiles[0]`, never
+`activeTileId()`.
+
+### 6.5 `QuickMapPanel` is dead weight (low severity)
+
+`globalThis.QuickMapPanel` has no live caller — it is only included by the shell and carried in the
+i18n dictionary — yet it duplicates the map, tile and overlay vocabulary (its own `TILE_IDS`,
+`TILE_LABELS` and `_createTileLayer`).
+
+---
+
+## 7. How this is enforced
+
+| Contract | Where it is pinned |
+|---|---|
+| overlay ownership / open-time teardown | `scripts/audit-map-overlay-ownership.mjs` (+ `.tests.js`), `js/components/map-leaflet/overlay-ownership.mjs` |
+| condensed card expands as a viewer | `MapPanel.tests.js` 38 |
+| a viewer reads and does not edit | `MapPanel.tests.js` 39 |
+| a plain mount starts clean; a draft survives; a discard is not resurrected | `MapPanel.tests.js` 40 |
+| on-trail Map opens the trip's route read-only | `TripDialerWidget.tests.js` (k/k2/k3), `TripDialerFullWidget.tests.js` |
+| the designer/Briefing/AT preview draws a real route (and its geometry) | `TripRouteWidget.tests.js`, `TripRouteFullWidget.tests.js`, `TripMapPreviewCard.tests.js` |
+| one map surface, one seam | `js/components/map-leaflet/index.tests.js` (static cross-seam imports) |
+
+## 8. References
+
+- `js/components/map-leaflet/overlay-ownership.mjs` — who may paint what on the shared map
+- `docs/saved-routes-and-map-view-architecture.md` — Saved Routes / Map view architecture
+- `docs/god-file-decomposition-plan.md` — MapPanel + SavedRoutesPanel extraction sequencing
+- `AGENTS.md` §8 — Map module, one route preview per surface region
+- `TODO` — the audit entry with the per-surface inventory and the same open items
