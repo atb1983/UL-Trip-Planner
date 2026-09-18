@@ -51,10 +51,12 @@
  *                   destroyLocationPreview · MAP_PREVIEW_HOST_ID/CLASS
  *   routes.mjs      routeCoordsToLatLngs · createRoutePolyline ·
  *                   flattenRouteSteps · buildStepMarkers
- *   tile-cache.mjs  activeTileId · routeBbox · bboxForPoints · tilesForBbox ·
- *                   countTilesForBbox · checkCacheCoverage · warmTilesForBbox ·
- *                   warmRouteTiles · isRouteCached · deleteTilesForBbox ·
- *                   clearRouteCache
+ *   tile-cache.mjs  activeTileId · tileOptions · routeBbox · bboxForPoints ·
+ *                   tilesForBbox · countTilesForBbox · checkCacheCoverage ·
+ *                   warmTilesForBbox · warmRouteTiles · isRouteCached ·
+ *                   deleteTilesForBbox · clearRouteCache
+ *                   (tileOptions() is the configured basemap list every tile
+ *                    picker renders from — MAP_CONFIG.tiles, in config order)
  *   overlays.mjs    toggleOmRainLayer · omRainLayerState · omRainUrl ·
  *                   toggleRainViewerLayer · rainViewerLayerState ·
  *                   renderGpsTrail · clearGpsTrail · renderSightLines ·

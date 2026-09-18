@@ -235,8 +235,8 @@ if (!window.__componentApiKeyWarningLoaded) {
     // useful for second-tab users).
     window.addEventListener('storage', (ev) => {
       // Only `plugin_*` and `dismissed_api_warning_*` are api-key
-      // surfaces; mapview_base_tile is unrelated so we don't trigger
-      // PKA refresh on tile swaps (Phase 13.5 hygiene).
+      // surfaces; mp_activeTile (the basemap choice) is unrelated so we don't
+      // trigger PKA refresh on tile swaps (Phase 13.5 hygiene).
       if (ev.key && (ev.key.startsWith('plugin_') || ev.key.startsWith('dismissed_api_warning_'))) {
         window.globalCheckMissingApiKeys();
         if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {

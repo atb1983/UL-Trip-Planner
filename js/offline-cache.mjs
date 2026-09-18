@@ -59,10 +59,20 @@ var CACHE_VERSION = '2026-09-15';    // bump: tile entries are now stored as REB
                                       // — was served stale by the SW; purge old statics.)
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
 
-// Tile hosts (mirrors src/utils/Config.mjs base layers + the Open-Meteo rain
-// overlay's S3 endpoint). Host-only matching; path suffix is a hint, not a
-// gate — a tile host serving a non-tile path is still safe to cache-first
-// (it's a public, content-addressed image surface).
+// Tile hosts (the base layers declared in src/utils/Config.mjs MAP_CONFIG.tiles
+// + the Open-Meteo rain overlay's S3 endpoint and the radar host). Host-only
+// matching; path suffix is a hint, not a gate — a tile host serving a non-tile
+// path is still safe to cache-first (it's a public, content-addressed image
+// surface).
+//
+// This list is deliberately EXPLICIT rather than derived from MAP_CONFIG: it is
+// the allowlist that decides what may be cached cache-first, so a map-config
+// edit must not be able to widen the worker's caching surface on its own. The
+// cost of that choice is a manual mirror — so `js/offline-cache.tests.js` fails
+// when a configured basemap's host is missing here, naming the tile: a new
+// basemap is cache-first offline by one reviewed line, never a silent
+// network-only map. (Adding a basemap is normally a config-only edit; this is
+// the one other list it touches, on purpose.)
 var TILE_HOST_PATTERNS = [
   /(^|\.)tile\.openstreetmap\.org$/i,
   /(^|\.)tile\.opentopomap\.org$/i,

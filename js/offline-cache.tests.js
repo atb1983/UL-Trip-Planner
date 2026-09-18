@@ -8,6 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { execFileSync } = require('child_process');
 
 const SRC = fs.readFileSync(path.join(__dirname, 'offline-cache.mjs'), 'utf8');
 
@@ -300,6 +301,32 @@ t('src/sw.js tile cacheFirst verifies real images (no opaque caching)', () => {
     'cache writes cannot reject into the fetch event (quota must not fail a tile)');
   assert.ok(/function settleWithResponse\(strategy, req\)/.test(swSrc),
     'a rejected strategy still settles the request (never a dead fetch event)');
+});
+
+// ── The configured basemaps are all cacheable (config ↔ allowlist parity) ──
+// MAP_CONFIG.tiles is the ONE basemap list — the tile pickers render from it
+// (mapLeaflet.tileOptions). The worker's TILE_HOST_PATTERNS stays explicit on
+// purpose: it is the allowlist deciding what may be cached cache-first, so a
+// map-config edit must not widen the worker's caching surface by itself. The
+// cost of that choice is a manual mirror, and this pins the two together: a
+// basemap the picker offers must be one the worker warms — otherwise the new
+// tile paints a blank grid offline while every other basemap keeps working.
+t('every configured basemap host is on the tile allowlist (offline parity)', () => {
+  const cfgUrl = require('url').pathToFileURL(
+    path.join(__dirname, '..', 'src', 'utils', 'Config.mjs')).href;
+  const code = 'const m = await import(' + JSON.stringify(cfgUrl) + ');'
+    + 'process.stdout.write(JSON.stringify('
+    + 'm.MAP_CONFIG.tiles.map(function (t) { return [t.id, t.url]; })));';
+  const raw = execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+  const tiles = JSON.parse(raw);
+  assert.ok(tiles.length > 0, 'MAP_CONFIG.tiles is not empty');
+  tiles.forEach(([id, url]) => {
+    const probe = url.replace(/\{s\}/g, 'a').replace('{z}', '12')
+      .replace('{x}', '2048').replace('{y}', '1362');
+    assert.strictEqual(OC.strategyFor('cors', probe, 'image', ORIGIN), 'tiles',
+      'basemap "' + id + '" (' + probe + ') is not on TILE_HOST_PATTERNS — its tiles would\n'
+      + '      never be cached offline; add its host in js/offline-cache.mjs');
+  });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

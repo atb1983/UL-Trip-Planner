@@ -2157,3 +2157,13 @@ Two rules from it apply to the surfaces this document describes:
   deliberately survive). The panel's own working route is the other half: a mount with NO route
   context retires a finished session's route, an interrupted draft is preserved, and a confirmed
   discard retires it on the spot — see the audit's Contract B.
+- **The basemap list has ONE source, and surfaces never name one.** `MAP_CONFIG.tiles`
+  (`src/utils/Config.mjs`) declares every basemap together with how it is presented — `name`,
+  `label` (short picker label, falls back to `name`) and `icon` (optional). A surface that draws a
+  map asks `mapLeaflet.createBaseLayer(L, mapLeaflet.activeTileId())`; a surface that OFFERS a
+  choice renders `mapLeaflet.tileOptions()` in config order. Never hardcode a tile id, label or icon
+  list, and never declare a second default (`defaults.tileId` is deliberately gone: the FIRST entry
+  of `tiles` is the default). The ONE exception is the service worker's cache-first host allowlist
+  (`TILE_HOST_PATTERNS` in `js/offline-cache.mjs`) — it stays explicit because it is a caching
+  boundary, and `js/offline-cache.tests.js` fails until a newly configured basemap's host is added
+  there. See the audit's §6.3.

@@ -223,8 +223,84 @@ import {
   var _connectionUnsub = function () {};
   /** Track document-level listeners so we can remove them in unmount(). */
   var _docListeners = [];
+  /**
+   * The configured basemap choices, in config order: [{ id, label, icon, name }].
+   * ONE source — `mapLeaflet.tileOptions()` (tile-cache seam) over
+   * MAP_CONFIG.tiles — so adding a tile to the config puts it in this picker
+   * (and in every other picker) with no code edit. The pre-boot fallback
+   * derives from the same config rather than a literal list; an empty config
+   * yields no choices, and the caller then renders no picker at all.
+   */
+  function _tileOptions() {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (ml && typeof ml.tileOptions === 'function') {
+      var opts = ml.tileOptions();
+      if (Array.isArray(opts)) return opts;
+    }
+    var cfg = (typeof window !== 'undefined' && window.MAP_CONFIG) || null;
+    var tiles = (cfg && cfg.tiles) || [];
+    var out = [];
+    for (var i = 0; i < tiles.length; i++) {
+      var t = tiles[i] || {};
+      if (!t.id) continue;
+      var name = t.name ? String(t.name) : String(t.id);
+      out.push({
+        id: String(t.id),
+        label: t.label ? String(t.label) : name,
+        icon: t.icon ? String(t.icon) : '',
+        name: name
+      });
+    }
+    return out;
+  }
+
+  /** The option for an id, else the first configured one, else null. */
+  function _tileOption(tileId) {
+    var opts = _tileOptions();
+    for (var i = 0; i < opts.length; i++) { if (opts[i].id === tileId) return opts[i]; }
+    return opts[0] || null;
+  }
+
+  /**
+   * Adopt the configured tile when this panel's id (its default, or one
+   * persisted before the config changed) no longer exists. The map itself
+   * already falls back to the FIRST configured layer (mapLeaflet.activeTileId),
+   * so the pill must not claim a basemap nothing is drawing.
+   */
+  function _resolvePanelTile() {
+    var opt = _tileOption(_panelState.activeTileId);
+    if (opt && opt.id !== _panelState.activeTileId) _panelState.activeTileId = opt.id;
+    return _panelState.activeTileId;
+  }
+
+  /** The basemap picker (pill + popover), or '' when nothing is configured. */
+  function _tilePickerHtml() {
+    var opts = _tileOptions();
+    var active = _tileOption(_panelState.activeTileId);
+    if (!opts.length || !active) return '';
+    var ico = active.icon || '';
+    var h = '<div class="pp-relative" id="mp-tile-wrap">'
+      + '<button type="button" class="mp-pill active" id="mp-tile-pill" aria-haspopup="true" aria-expanded="false">'
+      // The icon span is ALWAYS present (empty when the tile has no icon) so
+      // _selectTile can swap it in place without rebuilding the button.
+      + '<span aria-hidden="true">' + ico + '</span>'
+      + '<span id="mp-tile-label">' + (ico ? ' ' : '') + _escM(active.label) + '</span> ▾'
+      + '</button>'
+      + '<div class="mp-popover" id="mp-tile-popover" role="menu" hidden>';
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      var oIco = o.icon || '';
+      var isActive = _panelState.activeTileId === o.id;
+      h += '<div class="mp-popover-item' + (isActive ? ' active' : '') + '" data-tile-id="' + _escM(o.id) + '" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '" tabindex="0">'
+        + '<span aria-hidden="true">' + oIco + '</span>' + (oIco ? ' ' : '') + _escM(o.label) + '</div>';
+    }
+    return h + '</div></div>';
+  }
+
   var _panelState = {
     view: 'condensed',         // 'condensed' | 'full'
+    // A STARTING id only — _resolvePanelTile() adopts the first CONFIGURED tile
+    // whenever this one is not in MAP_CONFIG.tiles.
     activeTileId: 'osm',
     waypoints: [],             // { lat, lon, name, type, pointType?, customPointType?, routing? }
     // The user's GLOBAL POIs — a read-only mirror of the store snapshot
@@ -341,8 +417,11 @@ import {
   // row's own click-to-center / double-click-rename run as before.
   var STOP_DRAG_THRESHOLD_PX = 5;
 
-  var TILE_ICONS = { osm: '🌍', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
-  var TILE_LABELS = { osm: 'Street', topo: 'Topo', satellite: 'Satellite', terrain: 'Terrain' };
+  // The basemap list is deliberately NOT declared here. It lives in
+  // MAP_CONFIG.tiles and reaches this panel through the shared map seam —
+  // a hardcoded id/label/icon map here is exactly how a newly configured tile
+  // used to be invisible in this picker (and how the labels drifted from the
+  // config). Read it via _tileOptions() below.
   var TRANSPORT_ICONS = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
   var TRANSPORT_LABELS = { walk: 'Walk', cycle: 'Cycle', car: 'Drive', bus: 'Bus' };
   // Route activity (sidebar header): the editable title's companion picker.
@@ -1547,21 +1626,10 @@ import {
       + '</div>'
       + '<div class="mp-header-toolbar">'
 
-      // Tile selector popover
-      + '<div class="pp-relative" id="mp-tile-wrap">'
-      + '<button type="button" class="mp-pill active" id="mp-tile-pill" aria-haspopup="true" aria-expanded="false">'
-      + '<span aria-hidden="true">' + TILE_ICONS[_panelState.activeTileId] + '</span> '
-      + '<span id="mp-tile-label">' + TILE_LABELS[_panelState.activeTileId] + '</span> ▾'
-      + '</button>'
-      + '<div class="mp-popover" id="mp-tile-popover" role="menu" hidden>';
-    var tileIds = ['osm', 'topo', 'satellite', 'terrain'];
-    for (var ti = 0; ti < tileIds.length; ti++) {
-      var tid = tileIds[ti];
-      var isActiveTile = _panelState.activeTileId === tid;
-      h += '<div class="mp-popover-item' + (isActiveTile ? ' active' : '') + '" data-tile-id="' + tid + '" role="menuitemradio" aria-checked="' + (isActiveTile ? 'true' : 'false') + '" tabindex="0">'
-        + '<span aria-hidden="true">' + TILE_ICONS[tid] + '</span> ' + TILE_LABELS[tid] + '</div>';
-    }
-    h += '</div></div>'
+      // Tile selector popover — built from the CONFIGURED basemap list
+      // (_tilePickerHtml → mapLeaflet.tileOptions), so a new tile shows up here
+      // without touching this file; '' when nothing is configured.
+      + _tilePickerHtml()
 
       // Types pill + popover (waypoint-type map filter — replaces the old
       // Overpass POI overlays; user request)
@@ -3814,8 +3882,12 @@ import {
       // Restore persisted tile layer preference
       try {
         var savedTile = window.localStorage && window.localStorage.getItem('mp_activeTile');
-        if (savedTile && TILE_LABELS[savedTile]) { _panelState.activeTileId = savedTile; }
+        var savedOpt = savedTile ? _tileOption(savedTile) : null;
+        if (savedOpt && savedOpt.id === savedTile) { _panelState.activeTileId = savedTile; }
       } catch (_) {}
+      // A persisted (or default) id that is no longer configured adopts the
+      // first configured tile — the same one the map actually draws.
+      _resolvePanelTile();
     }
     // Load a saved route's waypoints + transport mode when opened from
     // SavedRoutesPanel (props.waypoints / props.transportMode). Replaces
@@ -4419,7 +4491,11 @@ import {
     if (typeof window === 'undefined' || !window.mapLeaflet || typeof window.mapLeaflet.openMap !== 'function') return;
     if (_mapInitialized) return;
     clearTimeout(_initTimer);
-    var _activeTile = _panelState.activeTileId;
+    var _activeTile = _resolvePanelTile();
+    // The layer the map boots on is the FIRST configured tile (mapLeaflet
+    // createBaseLayer/activeTileId), so that — not the literal 'osm' — is what
+    // "already showing" means here.
+    var _bootTile = (_tileOptions()[0] || {}).id || 'osm';
     _initTimer = setTimeout(function () {
       // Shared boot helper (mapLeaflet.js): checks #map-inline-container,
       // calls mapLeaflet.openMap (PR-A7 deep interface), runs onReady once
@@ -4442,7 +4518,7 @@ import {
         cancelCheck: function () { return !_mounted || !_slotEl || !_slotEl.isConnected; },
         onReady: function () {
           // Apply persisted tile layer after map is ready
-          if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
+          if (_activeTile !== _bootTile && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
             window.mapLeaflet.switchBaseLayer(_activeTile);
           }
           if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
@@ -4730,11 +4806,15 @@ import {
       // Persist tile preference
       try { if (window.localStorage) window.localStorage.setItem('mp_activeTile', tid); } catch (_) {}
       var headRoot = _headerRoot() || slotEl;
+      // Label + icon come from the SAME configured entry the popover rendered,
+      // so a config-only tile reads correctly without a per-id lookup here.
+      var opt = _tileOption(tid);
+      var optIco = (opt && opt.icon) || '';
       var label = headRoot.querySelector('#mp-tile-label');
-      if (label) label.textContent = TILE_LABELS[tid] || tid;
+      if (label) label.textContent = (optIco ? ' ' : '') + ((opt && opt.label) || tid);
       // Also update the icon inside the pill button
       var pillIcon = headRoot.querySelector('#mp-tile-pill span[aria-hidden]');
-      if (pillIcon) pillIcon.textContent = TILE_ICONS[tid] || '🌍';
+      if (pillIcon) pillIcon.textContent = optIco;
       var allItems = headRoot.querySelectorAll('#mp-tile-popover .mp-popover-item');
       for (var a = 0; a < allItems.length; a++) {
         var isActive = allItems[a].getAttribute('data-tile-id') === tid;

@@ -169,12 +169,41 @@ A preview of ONE place taps through to the generic canvas — an editable planni
 home. Every other preview hands off a read-only viewer for what it showed. The likely target is the
 same read-only location viewer Favourites uses.
 
-### 6.3 Basemap-id drift (low severity)
+### 6.3 Basemap-id drift — FIXED (`map-basemap-one-source-2026-09`)
 
-`MAP_CONFIG.tiles` owns the basemap list, but `MapPanel` hardcodes
-`['osm','topo','satellite','terrain']` for its picker. It agrees with the config today; a fifth
-configured tile would be invisible in the picker. (The second hardcoded copy was `QuickMapPanel`'s;
-that panel is gone — see 6.5.)
+`MAP_CONFIG.tiles` owns the basemap list, but `MapPanel` hardcoded
+`['osm','topo','satellite','terrain']` for its picker **plus** its own `TILE_LABELS`/`TILE_ICONS`
+maps. It agreed with the config on the day; a fifth configured tile would have been invisible in the
+picker, and the labels could drift from the config silently. (The second hardcoded copy was
+`QuickMapPanel`'s; that panel is gone — see 6.5.)
+
+**The contract now:** `MAP_CONFIG.tiles` is the ONE basemap list, and it carries its own
+presentation — `label` (short picker label, falls back to `name`) and `icon` (optional; an entry with
+no icon renders label-only rather than an invented glyph). It reaches every picker through a new
+shared seam, `mapLeaflet.tileOptions()`, which returns `[{ id, label, icon, name }]` **in config
+order** and skips entries with no id. Adding a basemap is therefore a config-only edit: it appears in
+the picker, in the drawn layer (`createBaseLayer` → `activeTileId`, both already config-driven) and
+in the previews.
+
+Two supporting rules fell out of it:
+
+- **Order decides the default.** The FIRST configured tile is the default basemap, so
+  `MAP_CONFIG.defaults.tileId` is gone — a second declaration could only disagree with the array. A
+  persisted `mp_activeTile` that is no longer configured now adopts the first configured tile
+  (`_resolvePanelTile`), because that is the layer the map itself already falls back to; the pill must
+  not claim a basemap nothing is drawing.
+- **`MapView.html`'s modal** (the fullscreen *preview* modal) now boots on `mapLeaflet.activeTileId()`
+  instead of the legacy `mapview_base_tile` key (which had **no writer anywhere** — the canonical key
+  is `mp_activeTile`) or `defaults.tileId`. With its old literal `'osm'` fallback, a config whose first
+  tile was not `osm` re-created the modal on a layer no other surface was showing.
+
+**The one remaining manual mirror, and why it stays manual:** `js/offline-cache.mjs`
+`TILE_HOST_PATTERNS` lists the tile hosts the worker may cache cache-first. It is *not* derived from
+`MAP_CONFIG`: it is the allowlist that decides the worker's caching surface, and a map-config edit
+must not be able to widen it on its own. The cost of that choice is a mirror, so the mirror is now
+**guarded** — `js/offline-cache.tests.js` fails with the tile id when a configured basemap's host is
+missing from the list (proven by mutation: a `tiles.example.com` basemap fails the run). A new basemap
+is one reviewed line there, never a silent blank grid offline.
 
 ### 6.4 Preview tiles that ignore the preference — FIXED (`map-preview-consistency-2026-09`)
 
@@ -241,6 +270,8 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 | on-trail Map opens the trip's route read-only | `TripDialerWidget.tests.js` (k/k2/k3), `TripDialerFullWidget.tests.js` |
 | the designer/Briefing/AT preview draws a real route (and its geometry) | `TripRouteWidget.tests.js`, `TripRouteFullWidget.tests.js`, `TripMapPreviewCard.tests.js` |
 | one map surface, one seam | `js/components/map-leaflet/index.tests.js` (static cross-seam imports) |
+| the configured basemap list is the ONE source of the tile picker | `js/components/map-leaflet/tile-cache.tests.js` (`tileOptions`), `MapPanel.tests.js` 41, `src/components/mapLeaflet.tests.js` (`tileOptions` on the real stack) |
+| every configured basemap is actually cacheable offline | `js/offline-cache.tests.js` ("every configured basemap host is on the tile allowlist") |
 
 ## 8. References
 

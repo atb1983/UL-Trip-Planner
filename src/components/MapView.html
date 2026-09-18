@@ -801,7 +801,18 @@
       const loading = document.getElementById('map-loading-indicator');
       if (loading) loading.remove();
 
-      const initialTileId = localStorage.getItem('mapview_base_tile') || (config.defaults && config.defaults.tileId) || 'osm';
+      // The basemap comes from the ONE shared resolver: mapLeaflet.activeTileId()
+      // reads the user's saved choice (mp_activeTile) and validates it against
+      // MAP_CONFIG.tiles, falling back to the FIRST configured tile. Two earlier
+      // sources are gone: the legacy `mapview_base_tile` key (no writer anywhere
+      // — the canonical key is mp_activeTile) and `defaults.tileId`, a second
+      // place that declared a default basemap. With a literal 'osm' fallback a
+      // config whose first tile isn't osm re-created the modal on a layer the
+      // rest of the app was not showing.
+      const initialTileId = (typeof window !== 'undefined' && window.mapLeaflet
+        && typeof window.mapLeaflet.activeTileId === 'function' && window.mapLeaflet.activeTileId())
+        || (config.tiles && config.tiles[0] && config.tiles[0].id)
+        || 'osm';
 
       mapInstance = L.map(container, {
         center: initialCenter,
