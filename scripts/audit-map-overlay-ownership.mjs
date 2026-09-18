@@ -89,8 +89,8 @@ export function scanInstanceMembers(source) {
   const re = new RegExp(MEMBER_ASSIGN_RE.source, 'g');
   let m;
   while ((m = re.exec(clean)) !== null) {
-    // `_mapInstance` (QuickMapPanel's PRIVATE map) never matches: the receiver
-    // boundary requires a non-word char before the name, and '_' is one.
+    // A private per-panel map (`_mapInstance._pendingMarker`) never matches: the
+    // receiver boundary requires a non-word char before the name, and '_' is one.
     const line = clean.slice(0, m.index).split('\n').length;
     found.push({ name: m[2], line });
   }

@@ -204,8 +204,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     // ─── Shared panel helpers (MapPanel · SavedRoutesPanel) ───────────────
     // These used to be duplicated inline in MapPanel.mjs + SavedRoutesPanel.mjs
     // (and in MapView.html's IIFE). Single source of truth so the map features
-    // don't drift apart. QuickMapPanel uses its own distinct marker icons and
-    // is intentionally not covered by these.
+    // don't drift apart.
 
     /**
      * Resolve the user's home location from panel props or persisted storage.

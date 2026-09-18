@@ -2702,7 +2702,7 @@
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to <body>
     // if a preview or draw map is mounted inside this panel's DOM.  Without
     // this, closing the panel destroys the modal and the next map open
-    // call (MapPanel, draw mode, QuickMapPanel) finds null.
+    // call (MapPanel, draw mode) finds null.
     // UNCONDITIONAL (MapPanel parity, same rationale as _render): gating on
     // _drawMapInit/_previewMapInit misses the cold-start case where
     // bootInlineMap's INTERNAL retry chain mounted the modal while the
