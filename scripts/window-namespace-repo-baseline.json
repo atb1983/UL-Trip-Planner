@@ -1929,7 +1929,6 @@
       "API",
       "DemoDataDialog",
       "PluginKeyAvailability",
-      "_gwBuildProgressCardHtml",
       "globalAppEventBus",
       "globalOpenPreferencesModal",
       "globalOpenWeatherApiKeyConfig",
@@ -1948,7 +1947,6 @@
       "unmountGearWeightFull"
     ],
     "src/views/widgets/GearWeightWidget.mjs": [
-      "_gwBuildProgressCardHtml",
       "_gwOpenPackSummary",
       "mountGearWeightWidget",
       "unmountGearWeightWidget"

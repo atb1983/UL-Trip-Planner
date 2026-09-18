@@ -6877,8 +6877,8 @@ async function runTests() {
   // editing canvas.
   console.log('\n38. The condensed card expands as a READ-ONLY viewer');
 
-  t.assert(/function _viewerOnExpand\(\) \{\n\s*if \(_panelState\.view === 'full'\) return;[\s\S]{0,80}?_readOnlyMode = true;/.test(mpSrc),
-    'expanding a condensed card flips the panel into read-only mode (one named seam)');
+  t.assert(/function _viewerOnExpand\(\) \{\n\s*if \(_panelState\.view === 'full'\) return;[\s\S]{0,900}?if \(_newRouteMode \|\| _editRouteId \|\| _routeLoadFromProps \|\| _hasUnsavedChanges\(\)\) return;\n\s*_readOnlyMode = true;/.test(mpSrc),
+    'expanding a condensed card flips the panel into read-only mode — unless the session has something to edit');
   // The flag is read at RENDER time (the root class, the sidebar gate,
   // `map-readonly` on the host), so it must be set before the view switch.
   t.assert(/function _expandCondensedCard\(\) \{\n\s*if \(!_slotEl \|\| _panelState\.view === 'full'\) return;\n\s*_viewerOnExpand\(\);/.test(mpSrc),
@@ -6910,7 +6910,7 @@ async function runTests() {
   // listeners and report a laid-out box, so the press path is exercised rather
   // than read out of the source. With no rail sheet the expand switches in
   // place, which is also the case the old handler silently ignored.
-  function createPressableCondensedSlot() {
+  function createPressableCondensedSlot(sheetWrapper) {
     function makeEl(rect) {
       var classes = {};
       var listeners = {};
@@ -6956,7 +6956,9 @@ async function runTests() {
       // Fresh nodes per render, like the real DOM: a listener from the previous
       // view must not answer for the new one.
       set innerHTML(v) { this._innerHTML = String(v); els = {}; },
-      closest: function () { return null; },
+      closest: function (sel) {
+        return (sheetWrapper && sel === '.rail-sheet-wrapper') ? sheetWrapper : null;
+      },
       querySelector: function (sel) {
         if (sel !== '.mp-condensed' && sel !== '#map-inline-container' && sel !== '#mp-open-full-btn') return null;
         if (!els[sel]) els[sel] = makeEl(sel === '#map-inline-container' ? PREVIEW : CARD);
@@ -7015,6 +7017,52 @@ async function runTests() {
   ctaPress.cta().fire('click', {});
   t.assert(ctaPress.isViewer(), 'the CTA opens the same read-only canvas');
   pressWin.MapPanel.unmount();
+
+  // ── A session with something to EDIT keeps its canvas ──────────────
+  // The sheet's ⛶ button does not only expand the condensed card — it COLLAPSES
+  // an editor to the inspector slot, which is how an edit drill-in reaches the
+  // condensed view in the first place. Re-expanding it must hand the user their
+  // route back (editing kit, commit CTA, leave guard), not convert the editor
+  // into a viewer. Driven through the real observer, because the wrapper's class
+  // transition IS the trigger.
+  var moCb = null;
+  var sheetWin = loadMapPanel({
+    MutationObserver: function (cb) {
+      moCb = cb;
+      return { observe: function () {}, disconnect: function () {} };
+    },
+  });
+  var sheetOn = { fullscreen: true };
+  var sheetWrapper = {
+    classList: {
+      contains: function (n) { return !!sheetOn[n]; },
+      add: function (n) { sheetOn[n] = true; },
+      remove: function (n) { delete sheetOn[n]; },
+    },
+    addEventListener: function () {}, removeEventListener: function () {},
+  };
+  var editPress = createPressableCondensedSlot(sheetWrapper);
+  sheetWin.MapPanel.mount(editPress.slot, {
+    routeId: 'r-77', routeName: 'Ridge loop', transportMode: 'walk',
+    waypoints: [{ lat: 40.0, lon: -3.0, name: 'Trailhead' }, { lat: 41.0, lon: -4.0, name: 'Camp' }],
+  });
+  t.assert(editPress.slot._innerHTML.indexOf('mp-readonly-mode') === -1
+    && editPress.slot._innerHTML.indexOf('map-readonly') === -1,
+    'an editable route drill-in opens an EDITABLE canvas (no viewer marker)');
+  // Collapse to the inspector slot (the sheet's ⛶), then expand again.
+  delete sheetOn.fullscreen;
+  moCb([{ attributeName: 'class' }]);
+  t.assert(editPress.isCondensed(), 'collapsing the editor lands on the condensed card');
+  sheetOn.fullscreen = true;
+  moCb([{ attributeName: 'class' }]);
+  t.assert(!editPress.isCondensed(), '...and the sheet expands again');
+  t.assert(editPress.slot._innerHTML.indexOf('mp-readonly-mode') === -1
+    && editPress.slot._innerHTML.indexOf('map-readonly') === -1
+    && editPress.slot._innerHTML.indexOf('mp-viewonly"') === -1,
+    '...giving the EDITOR back, not a read-only viewer (the route is still saveable)');
+  t.assert(editPress.slot._innerHTML.indexOf('mp-actions-pin') !== -1,
+    '...with the editing kit (the commit CTA) still on the canvas');
+  sheetWin.MapPanel.unmount();
 
   // A read-only mount whose preview is ALREADY a viewer card (no waypoints) can
   // still expand: the hide rule must not take the CTA off the only card that
@@ -7149,6 +7197,61 @@ async function runTests() {
     });
   t.assert(/case 'plan-trip':\n\s*if \(_viewerRouteId\) _planTripWithRoute\(_viewerRouteId\);/.test(mpSrc),
     'the ⋮ Plan-a-trip action delegates to the SAME designer handoff Saved Routes runs');
+
+  // ── 40. A plain mount starts CLEAN ─────────────────────────────────
+  // The working route is MODULE state that deliberately outlives the panel
+  // (unmount() only clears it for a viewer), so a route drawn or loaded in the
+  // create-route canvas was still there when a route-less mount took the panel
+  // over — the rail's Map tab and the dashboard "My Location" card re-drew a
+  // CLOSED route on the shared singleton map. User report: "if we just did a
+  // route in the create route mapview, then we go to the dashboard … that route
+  // can't be shown if we are just seeing the map".
+  console.log('\n40. A plain mount starts clean — a closed route is never re-drawn');
+  var cleanWin = loadMapPanel({});
+  var cleanSlot = createSlotEl();
+  var CLEAN_SEED = [
+    { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+    { lat: 40.3, lon: -3.3, name: 'Camp', type: 'dest' }
+  ];
+
+  // (a) A finished session (baseline == current, i.e. what saving leaves) must
+  //     not come back when the next open carries no route context.
+  cleanWin.MapPanel.mount(cleanSlot, { newRoute: true, waypoints: CLEAN_SEED, transportMode: 'walk' });
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 2,
+    'the create-route session holds the stops it was seeded with');
+  cleanWin.MapPanel.unmount();
+  cleanWin.MapPanel.mount(cleanSlot, null);
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 0,
+    'a route-less mount (rail Map tab / My Location card) retires the closed route');
+
+  // (b) An UNFINISHED draft is work in progress: a refresh()/goBack() re-mount
+  //     of the same session must keep the user\u2019s stops.
+  cleanWin.MapPanel.mount(cleanSlot, { newRoute: true, waypoints: [CLEAN_SEED[0]], transportMode: 'walk' });
+  cleanWin.MapPanel.addWaypoint(40.1, -3.1, 'Creek');
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 2, 'the draft took the second stop');
+  cleanWin.MapPanel.unmount();
+  cleanWin.MapPanel.mount(cleanSlot, null);
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 2,
+    '...and an unfinished draft survives the route-less re-mount (never silently wiped)');
+
+  // (c) The leave guard\u2019s confirmed DISCARD is not resurrected either — the
+  //     dialog promised the work would be gone, so a later plain mount must
+  //     not draw it back.
+  var discardDialogs = [];
+  var discardWin = loadMapPanel({ globalShowConfirmDialogV2: function (opts) { discardDialogs.push(opts); } });
+  var discardSlot = createSlotEl();
+  var discardCalls = 0;
+  discardWin.MapPanel.mount(discardSlot, { newRoute: true, waypoints: [CLEAN_SEED[0]], transportMode: 'walk' });
+  discardWin.MapPanel.addWaypoint(40.2, -3.2, 'Saddle');
+  discardWin.MapPanel.beforeShellNav('close', function () { discardCalls++; });
+  t.equal(discardDialogs.length, 1, 'leaving with unsaved stops asks first');
+  t.equal(discardCalls, 0, '...and the navigation waits for the answer');
+  discardDialogs[0].onConfirm();
+  t.equal(discardCalls, 1, 'confirming runs the navigation');
+  discardWin.MapPanel.unmount();
+  discardWin.MapPanel.mount(discardSlot, null);
+  t.equal(discardWin.MapPanel.getWaypoints().length, 0,
+    'a discarded draft is NOT drawn back by the next route-less mount');
 
   // ── Done ──
   const ok = t.report();

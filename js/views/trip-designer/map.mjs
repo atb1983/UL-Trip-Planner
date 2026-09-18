@@ -1583,9 +1583,20 @@ globalThis.tdTryInitLeafletMap = function tdTryInitLeafletMap(rootEl, state) {
       keyboard: false, tap: false, touchZoom: false
     });
     map.setView([lat, lon], 10);
-    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18
-    }).addTo(map);    var marker = window.L.marker([lat, lon], {
+    // Same basemap every other map surface draws (the shared
+    // mapLeaflet.createBaseLayer + the user's tile choice, which is also the
+    // service worker's tile whitelist). This keyless origin/destination
+    // thumbnail used to pin raw OSM tiles, so it was the ONE preview that
+    // ignored the tile preference and went blank offline while the panels
+    // kept working (F11 residue). Raw OSM stays the pre-bridge fallback.
+    if (window.mapLeaflet && typeof window.mapLeaflet.createBaseLayer === 'function') {
+      window.mapLeaflet.createBaseLayer(window.L, window.mapLeaflet.activeTileId()).addTo(map);
+    } else {
+      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18
+      }).addTo(map);
+    }
+    var marker = window.L.marker([lat, lon], {
       icon: tdLeafletOriginIcon(window.L)
     }).addTo(map);
 
