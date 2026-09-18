@@ -47,7 +47,8 @@
  * Public API — EXTRACTED SEAMS (added by the ESM modules, unchanged):
  *   preview.mjs     mapPreviewHtml · bootMapPreview · expandMapPreview ·
  *                   collapseMapPreview · renderMiniRouteMap ·
- *                   destroyMiniRouteMap · MAP_PREVIEW_HOST_ID/CLASS
+ *                   destroyMiniRouteMap · renderLocationPreview ·
+ *                   destroyLocationPreview · MAP_PREVIEW_HOST_ID/CLASS
  *   routes.mjs      routeCoordsToLatLngs · createRoutePolyline ·
  *                   flattenRouteSteps · buildStepMarkers
  *   tile-cache.mjs  activeTileId · routeBbox · bboxForPoints · tilesForBbox ·
@@ -998,8 +999,10 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
                            sight lines · clearRouteOverlays · omRainUrl
            exporters.mjs   buildGpx · downloadTextFile · renderPdfMapImage
            preview.mjs     canonical preview host/boot/expand/collapse +
-                           renderMiniRouteMap/destroyMiniRouteMap +
-                           MAP_PREVIEW_HOST_ID/MAP_PREVIEW_HOST_CLASS
+                           renderMiniRouteMap/destroyMiniRouteMap (private route
+                           preview) + renderLocationPreview/
+                           destroyLocationPreview (private single-place
+                           preview) + MAP_PREVIEW_HOST_ID/HOST_CLASS
          They extend the surface AFTER this classic include (the module block
          is deferred), so never assign window.mapLeaflet again and never
          reorder that include below the module block — a re-assignment would

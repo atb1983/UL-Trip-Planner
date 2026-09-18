@@ -1636,6 +1636,93 @@ function run() {
     })();
 
     (function () {
+      // renderLocationPreview: the single-LOCATION sibling of the private
+      // preview map — one place, its own Leaflet instance, the canonical pin.
+      // This is what the Favourites / Discovery detail previews draw, and the
+      // place-based contract differs from the route one in exactly the ways
+      // pinned here (one point is enough; the base layer comes from the user's
+      // ACTIVE basemap so a downloaded area still paints).
+      const calls = { maps: 0, views: 0, markers: 0, removed: 0, tileLayers: [] };
+      const fakeL = {
+        map: function () {
+          calls.maps++;
+          return { setView(latlng, zoom) { calls.views++; this.last = [latlng, zoom]; }, remove() { calls.removed++; } };
+        },
+        tileLayer: function (url) { calls.tileLayers.push(url); return { addTo() { return this; } }; },
+        marker: function (latlng, opts) {
+          calls.markers++;
+          return {
+            latlng, opts, added: null,
+            on() { return this; }, bindTooltip() { return this; },
+            addTo(parent) { this.added = parent; return this; },
+            setLatLng(next) { this.latlng = next; return this; },
+            getElement() { return null; },
+          };
+        },
+        divIcon: function (o) { return o; },
+      };
+      // A configured basemap list + the user's saved choice ('topo') — the
+      // preview must read BOTH through the seam, never a fixed tile server.
+      const harness = loadMapLeafletV2({ L: fakeL, localStorageData: { mp_activeTile: 'topo' } });
+      harness.window.MAP_CONFIG = {
+        tiles: [
+          { id: 'osm', name: 'OpenStreetMap', url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19 },
+          { id: 'topo', name: 'OpenTopoMap', url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png', maxZoom: 17 },
+        ],
+        overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 },
+      };
+      const mlx = harness.mapLeaflet;
+      const host = { hidden: true, isConnected: true };
+
+      t.assert(mlx.renderLocationPreview({ host: host, lat: 40.01, lon: -3.01, label: 'North Peak' }) === true,
+        'renderLocationPreview draws a private map for a single place');
+      t.assert(calls.maps === 1 && calls.views === 1 && calls.markers === 1 && host.hidden === false,
+        'the map is created once, centred on the place, and the host is revealed');
+      t.assert(host._tdLeafletMap && host._tdLocationMarker,
+        'the map + marker are stored on the canonical host slots');
+      t.assert(host._tdLeafletMap.last[0][0] === 40.01 && host._tdLeafletMap.last[0][1] === -3.01,
+        'the view is centred on the place coordinates');
+      t.assert(host._tdLocationMarker.latlng[0] === 40.01 && host._tdLocationMarker.latlng[1] === -3.01,
+        'the pin sits on the place, not on a route endpoint');
+      t.assert(host._tdLocationMarker.opts
+        && String(host._tdLocationMarker.opts.icon.className).indexOf('mapview-loc-pin') !== -1,
+        'the marker uses the canonical LOCATION pin (never a waypoint chip)');
+
+      // The basemap is the user's ACTIVE one — the whole point of replacing the
+      // fixed tile.openstreetmap.org raster: a topo-warmed offline area paints.
+      t.assert(calls.tileLayers.length === 1
+        && String(calls.tileLayers[0]).indexOf('opentopomap') !== -1,
+        'the preview paints the ACTIVE basemap layer (topo here), not a fixed OSM tile');
+
+      // A place swap updates in place (no second L.map → no stacked tile layer).
+      mlx.renderLocationPreview({ host: host, lat: 41, lon: -4 });
+      t.assert(calls.maps === 1 && calls.views === 2 && calls.markers === 1,
+        'a place swap reuses the live map (in-place update, no re-init)');
+      t.assert(host._tdLocationMarker.latlng[0] === 41,
+        'the pin is moved to the new place on the same marker');
+
+      // Teardown + the fail-closed path: missing/invalid coordinates must not
+      // leave a live preview showing the PREVIOUS place.
+      mlx.destroyLocationPreview(host);
+      t.assert(calls.removed === 1 && host._tdLeafletMap === null && host.hidden === true,
+        'destroyLocationPreview releases the instance and hides the host');
+      mlx.renderLocationPreview({ host: host, lat: 41, lon: -4 });
+      t.assert(mlx.renderLocationPreview({ host: host, lat: 'nope', lon: null }) === false
+        && host.hidden === true && host._tdLeafletMap === null,
+        'an unparseable coordinate tears the preview down instead of showing a stale place');
+
+      // Degenerate latitude/longitude 0 is a REAL place (equator / Greenwich).
+      t.assert(mlx.renderLocationPreview({ host: host, lat: 0, lon: 0 }) === true,
+        'lat/lon 0,0 is drawn (equator + prime meridian are places, not "missing")');
+
+      t.assert(mlx.renderLocationPreview({ host: null, lat: 1, lon: 1 }) === false
+        && mlx.renderLocationPreview({ lat: 1, lon: 1 }) === false,
+        'a missing host is a clean false (no throw)');
+      t.assert(mlx.destroyLocationPreview(null) === undefined,
+        'destroyLocationPreview tolerates a missing host');
+    })();
+
+    (function () {
       // expandMapPreview / collapseMapPreview: the ONE preview ⇄ fullscreen
       // flip. The singleton modal is re-parented to <body>, reset to its base
       // fullscreen CSS, and handed back to the caller's host on collapse.

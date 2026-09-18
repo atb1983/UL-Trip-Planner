@@ -259,7 +259,13 @@
 .fav-v2-detail-wiki-link{display:flex;align-items:center;gap:8px;padding:10px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.20);color:var(--accent,#06b6d4);font-weight:700;font-size:12px;text-decoration:none;transition:all .15s ease;font-family:'Inter',sans-serif}
 .fav-v2-detail-wiki-link:hover{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);color:#67e8f9}
 .fav-v2-edit-form .panel-loc-preview{height:180px}
-.fav-v2-detail-map-preview{position:relative;display:block;height:200px;margin-bottom:14px;border-radius:var(--radius,12px);background-size:cover;background-position:center;border:1px solid rgba(6,182,212,0.20);overflow:hidden;text-decoration:none;transition:all .2s ease;cursor:pointer}
+.fav-v2-detail-map-preview{position:relative;display:block;height:200px;margin-bottom:14px;border-radius:var(--radius,12px);border:1px solid rgba(6,182,212,0.20);overflow:hidden;text-decoration:none;transition:all .2s ease;cursor:pointer;/* Pre-boot placeholder: the canonical preview host paints the real map once
+   Leaflet is up (and the seam leaves this alone if it cannot draw), so the box
+   must never read as broken in the meantime. */background:radial-gradient(120% 100% at 50% 0%,rgba(6,182,212,0.10),rgba(7,10,19,0.55))}
+/* The canonical host (mapLeaflet.mapPreviewHtml, id:null) fills the wrapper,
+   which owns the height, border and radius — `.mp-cond-map`'s own box chrome
+   and its 180px height would otherwise fight that box. */
+.fav-v2-detail-map-preview .fav-v2-detail-map-canvas{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;background:transparent;border:0;border-radius:0}
 /* One-panel Add Location: the OSM preview stays hidden until the shared
    location input verifies (the fav-v2-detail-map-preview class sets
    display:block, so the toggle is class-based, not the hidden attr). */
@@ -286,7 +292,6 @@
   color: #f8fafc !important;
 }
 .fav-v2-detail-map-preview:hover{border-color:rgba(6,182,212,0.45);box-shadow:0 8px 22px rgba(6,182,212,0.15)}
-.fav-v2-detail-map-pin{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;line-height:1;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.5));pointer-events:none;z-index:2}
 .fav-v2-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:10px 12px;background:linear-gradient(transparent,rgba(7,10,19,0.85));border-radius:0 0 12px 12px;z-index:1}
 .fav-v2-detail-map-preview-hint{font-family:'Sora',sans-serif;font-weight:800;font-size:12px;letter-spacing:0.02em;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,0.5)}
 

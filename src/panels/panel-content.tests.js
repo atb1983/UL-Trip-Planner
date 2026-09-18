@@ -611,6 +611,64 @@ async function runTests() {
       'Favourites keeps a fallback string write only when coords fail to parse');
   });
 
+  // ─── Detail map previews: the canonical host, not a static OSM raster ────
+  //
+  // The Favourites and Discovery detail previews used to paint a fixed
+  // tile.openstreetmap.org image as a CSS background — the one preview kind
+  // that ignored the user's basemap choice and rendered an empty box offline
+  // on a downloaded area (a topo-warmed route still showed no tiles). They now
+  // build the canonical host (mapLeaflet.mapPreviewHtml) and draw through
+  // mapLeaflet.renderLocationPreview.
+  //
+  // PRIVATE instance on purpose (`id: null`): subpanels STACK — the Add/Edit
+  // subpanel's SetLocationPicker preview takes the SHARED #map-view-modal
+  // singleton and is regularly mounted underneath the still-open detail — so a
+  // second shared host would strand the modal in whichever booted last.
+  //
+  // Favourites' tap also stops leaving the app for openstreetmap.org: it runs
+  // the SAME in-app read-only viewer as its ⋯ "Open on map" item.
+  await tester.group('Favourites + Discovery detail map previews use the canonical preview host', (t) => {
+    const favSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    const discSrc = readSrc(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    const favCss = readSrc(path.join(__dirname, 'FavouritesPanel.css'), 'utf8');
+    const discCss = readSrc(path.join(__dirname, 'DiscoveryPanel.css'), 'utf8');
+    const panels = [
+      ['Favourites', favSrc, 'fav-v2-detail-map-canvas'],
+      ['Discovery', discSrc, 'disc-detail-map-canvas'],
+    ];
+    for (const [name, src, hostClass] of panels) {
+      t.assert(new RegExp("function _mapPreviewHostHtml\\(ariaLabel\\)[\\s\\S]*?return ml\\.mapPreviewHtml\\(\\{ id: null, ariaLabel: ariaLabel, extraClass: '" + hostClass + "' \\}\\);").test(src),
+        name + ' builds its preview host through mapLeaflet.mapPreviewHtml with id:null (private instance)');
+      t.assert(/if \(!ml \|\| typeof ml\.mapPreviewHtml !== 'function'\) return '';/.test(src),
+        name + ' loses the picture rather than getting a bespoke host when the map module is absent');
+      t.assert(/typeof ml\.renderLocationPreview !== 'function'\) return false;/.test(src)
+        && /ml\.renderLocationPreview\(\{[\s\S]*?host: host,[\s\S]*?lat: place/.test(src),
+        name + ' draws the preview through mapLeaflet.renderLocationPreview on that host');
+      t.assert(/typeof ml\.destroyLocationPreview === 'function'/.test(src)
+        && /function unmount\(\) \{\s*_destroyDetailMapPreview\(\);/.test(src),
+        name + ' releases the private map instance on unmount (AGENTS.md §6.2 cleanup)');
+      // The retired helpers may still be NAMED in the note that records why
+      // they went; what must not survive is a call site or the fixed host.
+      t.assert(!/_osmTileUrl\(|_latLonToTile\(/.test(src)
+        && src.indexOf('tile.openstreetmap.org') === -1,
+        name + ' no longer paints a fixed OSM raster (basemap preference + offline tile cache honoured)');
+      t.assert(src.indexOf('role="button" tabindex="0" aria-label=') !== -1
+        && /e\.key === 'Enter'/.test(src),
+        name + ' keeps the preview a real, keyboard-operable tap target');
+    }
+    t.assert(/\.fav-v2-detail-map-preview \.fav-v2-detail-map-canvas\{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0/.test(favCss)
+      && /\.disc-detail-map-preview \.disc-detail-map-canvas\{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0/.test(discCss),
+      'both canvases fill their wrapper (the wrapper keeps the height, border and radius)');
+    t.assert(favCss.indexOf('fav-v2-detail-map-pin') === -1 && discCss.indexOf('disc-detail-map-pin') === -1,
+      'the retired static 📍 overlay pins are gone from both sheets (the canonical location pin draws the place)');
+    // (The panel's "Share location" text still names openstreetmap.org — that
+    // is a copied share URL, not a preview link; what must be gone is the
+    // detail preview's own outbound <a>.)
+    t.assert(/var detailMapPreview = content\.querySelector\('#fav-detail-map-preview'\);[\s\S]*?_openDetailMap = function \(\) \{ if \(mapBtn\) mapBtn\.click\(\); \}/.test(favSrc)
+      && favSrc.indexOf('<a href="https://www.openstreetmap.org') === -1,
+      'Favourites opens the in-app read-only viewer from the preview (no outbound OSM link)');
+  });
+
   // ─── Panel-as-modal fallback regression (A.1) ─────────────────────
   //
   // DashboardView's Customize button → globalShowPanel(panelId) →
@@ -1414,7 +1472,7 @@ async function runTests() {
     t.assert(detailSrc.indexOf('Coordinates') !== -1
       && detailSrc.indexOf('fav-v2-detail-stat-v--coords') !== -1
       && detailSrc.indexOf('fav-v2-detail-map-preview-hint') !== -1
-      && detailSrc.indexOf('Open on OpenStreetMap') !== -1,
+      && detailSrc.indexOf('panel.favourites.detailOpenMap') !== -1,
       'detail view shows one combined Coordinates card + a map action hint');
     t.assert(/fav-v2-detail-loc">📍 ' \+ _esc\(catLabel\)/.test(favSrc),
       'detail header loc uses the normalized catLabel (matches the preview badge)');

@@ -153,28 +153,13 @@
   // Map helpers
   // ═════════════════════════════════════════════════════════════════════
 
-  /** Convert lat/lon to OSM tile coordinates at a given zoom level.
-   *  Used for static map preview images from tile.openstreetmap.org.
-   *  Based on the Slippy Map tilenames formula:
-   *    https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames */
-  function _latLonToTile(lat, lon, zoom) {
-    var n = Math.pow(2, zoom);
-    var xtile = Math.floor((lon + 180) / 360 * n);
-    // Wrap x for tiles that cross the 180° meridian
-    while (xtile < 0) { xtile += n; }
-    while (xtile >= n) { xtile -= n; }
-    var latRad = lat * Math.PI / 180;
-    var ytile = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
-    // Clamp y to valid tile range
-    if (ytile < 0) ytile = 0;
-    if (ytile >= n) ytile = n - 1;
-    return { x: xtile, y: ytile, zoom: zoom };
-  }
-
-  function _osmTileUrl(lat, lon, zoom) {
-    var t = _latLonToTile(lat, lon, zoom);
-    return 'https://tile.openstreetmap.org/' + t.zoom + '/' + t.x + '/' + t.y + '.png';
-  }
+  // The hand-rolled Slippy-map raster helper (`_latLonToTile` / `_osmTileUrl`)
+  // that painted the detail preview as an OSM `background-image` is RETIRED:
+  // the preview is a real map again, drawn through the canonical preview seam
+  // (`_mapPreviewHostHtml` + `mapLeaflet.renderLocationPreview`), so it honours
+  // the user's basemap choice and shows the tiles the service worker has
+  // cached. A static tile from one fixed tile server could do neither — a
+  // topo-warmed offline area still rendered an empty box.
 
   /** Open the canonical inspector MapPanel, never the legacy MapView modal. */
   function _openCanonicalMap(props) {
@@ -202,6 +187,54 @@
       }
     } catch (_) {}
     return false;
+  }
+
+  /**
+   * Canonical preview host for the detail map: `mapLeaflet.mapPreviewHtml`
+   * with `id: null`, i.e. a PRIVATE host.
+   *
+   * Private on purpose — the fav-detail subpanel STACKS (the inspector appends
+   * an overlay per panelId), so the Add/Edit subpanel's SetLocationPicker
+   * preview, which takes the SHARED `#map-view-modal` singleton, is regularly
+   * mounted underneath the detail. Two shared hosts cannot both hold that one
+   * modal, so a single-place preview here draws its own instance — the same
+   * rule the Trip Route widget and the canvas preview follow. Class pair and
+   * markup still come from the one canonical builder, so MapPanel.css owns the
+   * box. Returns '' when the map module has not loaded yet, leaving the
+   * wrapper's own placeholder in place.
+   */
+  function _mapPreviewHostHtml(ariaLabel) {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
+    return ml.mapPreviewHtml({ id: null, ariaLabel: ariaLabel, extraClass: 'fav-v2-detail-map-canvas' });
+  }
+
+  /**
+   * Draw the detail preview's private map. The host slot is remembered in
+   * `_detailMapHost` so unmount()/re-render can tear the instance down
+   * (AGENTS.md §6.2 panel cleanup) instead of leaving Leaflet's listeners on a
+   * detached node. The seam handles Leaflet still loading (it schedules itself
+   * and leaves the placeholder alone offline).
+   */
+  function _renderDetailMapPreview(place) {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (!ml || typeof ml.renderLocationPreview !== 'function') return false;
+    var host = _detailMapHost;
+    if (!host || (typeof host.isConnected === 'boolean' && !host.isConnected)) return false;
+    return ml.renderLocationPreview({
+      host: host,
+      lat: place && place.lat,
+      lon: place && place.lon,
+      label: place && place.name
+    });
+  }
+
+  function _destroyDetailMapPreview() {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (_detailMapHost && ml && typeof ml.destroyLocationPreview === 'function') {
+      try { ml.destroyLocationPreview(_detailMapHost); } catch (_) {}
+    }
+    _detailMapHost = null;
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -1310,6 +1343,7 @@
 
   var _overflowDocHandler = null;
   var _detailDocHandler = null;
+  var _detailMapHost = null;  // preview host element of the open fav-detail map (private Leaflet instance)
   var _detailPlaceId = null;  // id of the place shown in the open fav-detail subpanel
   var _detailPlace = null;    // full place object for the open fav-detail subpanel (used to re-render on locale change)
 
@@ -2138,6 +2172,10 @@
     if (_detailPlaceId == null || _detailPlaceId !== (updated.id || updated.id)) return;  // no detail was open for this place
     var c = typeof document !== 'undefined' ? document.querySelector('#shell-inspector') : null;
     var existing = c ? c.querySelector('[data-subpanel="fav-detail"]') : null;
+    // Tear the private preview map down BEFORE the overlay goes: the instance
+    // lives on that host element, so dropping the node without releasing it
+    // leaves Leaflet's listeners and tile queue behind (AGENTS.md §6.2).
+    _destroyDetailMapPreview();
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
     _detailPlaceId = null;
     _openDetailSubpanel(updated);
@@ -2196,13 +2234,19 @@
         '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">' + _t('panel.favourites.detailFromHome', 'From Home') + '</div></div>' +
         '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--coords">' + (placeObj.lat != null && placeObj.lon != null ? placeObj.lat.toFixed(4) + ', ' + placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">' + _t('panel.favourites.detailCoords', 'Coordinates') + '</div></div>' +
       '</div>' +
-      // ── Small map preview (real OSM tile, clickable) ──
-      '<a href="https://www.openstreetmap.org/?mlat=' + (placeObj.lat || 0) + '&mlon=' + (placeObj.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="fav-v2-detail-map-preview" title="' + _esc(_t('panel.favourites.detailOsm', 'Open on OpenStreetMap')) + '" style="background-image:url(\'' + _osmTileUrl(placeObj.lat || 0, placeObj.lon || 0, 14) + '\')">' +
-        '<div class="fav-v2-detail-map-pin" aria-hidden="true">📍</div>' +
+      // ── Map preview — the CANONICAL host on a PRIVATE instance (see
+      //    _mapPreviewHostHtml) and a real tap target. Two things changed
+      //    with it: a tap opens the in-app read-only viewer (the ⋯ menu's
+      //    "Open on map" — one action, one code path) instead of leaving for
+      //    openstreetmap.org, and the map itself is drawn through the shared
+      //    tile seam, so it honours the basemap preference and the offline
+      //    tile cache.
+      '<div class="fav-v2-detail-map-preview" id="fav-detail-map-preview" role="button" tabindex="0" aria-label="' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + ': ' + _esc(placeObj.name) + '">' +
+        _mapPreviewHostHtml(_t('panel.favourites.detailOpenMap', 'Open on map') + ': ' + placeObj.name) +
         '<div class="fav-v2-detail-map-overlay">' +
-          '<span class="fav-v2-detail-map-preview-hint">🗺️ ' + _esc(_t('panel.favourites.detailOsm', 'Open on OpenStreetMap')) + ' ↗</span>' +
+          '<span class="fav-v2-detail-map-preview-hint">🗺️ ' + _esc(_t('panel.favourites.detailOpenMap', 'Open on map')) + ' →</span>' +
         '</div>' +
-      '</a>' +
+      '</div>' +
       // ── Wikipedia link ──
       wikipediaHtml +
       // ── Wikipedia description (if available) ──
@@ -2349,6 +2393,21 @@
           }
         });
       }
+
+      // Map preview → the SAME read-only viewer as the ⋯ "Open on map" item
+      // (the hidden menu item is the one owner of that flow), plus the private
+      // map instance itself. Both run inside this wiring step so they resolve
+      // the same mounted subpanel the rest of the detail uses.
+      var detailMapPreview = content.querySelector('#fav-detail-map-preview');
+      if (detailMapPreview) {
+        var _openDetailMap = function () { if (mapBtn) mapBtn.click(); };
+        detailMapPreview.addEventListener('click', _openDetailMap);
+        detailMapPreview.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openDetailMap(); }
+        });
+      }
+      _detailMapHost = content.querySelector('.fav-v2-detail-map-canvas');
+      if (placeObj.lat != null && placeObj.lon != null) _renderDetailMapPreview(placeObj);
 
       // Edit button
       var editBtn = content.querySelector('.fav-edit-btn');
@@ -3175,6 +3234,7 @@
 
   // ═════════════════════════════════════════════════════════════════════
   function unmount() {
+    _destroyDetailMapPreview();
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
     if (_setlocStop) { _setlocStop(); _setlocStop = null; }
     _slotEl = null;

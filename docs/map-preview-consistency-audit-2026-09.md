@@ -3,7 +3,7 @@
 **Date:** 2026-09-18
 **Scope:** every surface that draws a map or a route line; the mode it opens the full map in; and
 what a preview is allowed to inherit from a map session that already ended
-**Status:** three defects fixed and pinned, one dead surface retired; four items remain open (two need a product decision)
+**Status:** four defects fixed and pinned, one dead surface retired; three items remain open (two need a product decision)
 
 ---
 
@@ -36,7 +36,7 @@ Ten live surfaces plus one retired (row 9).
 | 4 | `src/views/widgets/TripRouteWidget.mjs` + `TripRouteFullWidget.mjs` | the trip's route line in the AT Focus grid card and its full panel | `mapPreviewHtml` + `renderMiniRouteMap` (private) | its own full widget |
 | 5 | `src/views/widgets/MapWidget.mjs` ("My Location") | one place: home base (dashboard) or the trip's current location (AT) | private Leaflet instance, `createBaseLayer` + `activeTileId()` | generic `map` panel — *see 6.2* |
 | 6 | `src/components/SetLocationPicker.mjs` / `src/panels/SetLocationPanel.mjs` | the canonical location picker preview | `mapPreviewHtml` + `bootMapPreview`; ⛶ = `mapLeaflet.expandMapPreview` (legacy `#map-view-modal`, in place) | itself (a picker is an edit surface by definition) |
-| 7 | `src/panels/DiscoveryPanel.mjs`, `src/panels/FavouritesPanel.mjs` | place previews in the detail subpanels | static OSM tile (`background-image`) + the ⋯ "Open on map" | `mapLeaflet.openReadOnlyLocationsMap` (forces `readOnly: true`) |
+| 7 | `src/panels/DiscoveryPanel.mjs`, `src/panels/FavouritesPanel.mjs` | place previews in the detail subpanels | `mapPreviewHtml` + `renderLocationPreview` (private instance) + the ⋯ "Open on map" | `mapLeaflet.openReadOnlyLocationsMap` (forces `readOnly: true`) |
 | 8 | `src/views/widgets/ActiveTripFullWidget.mjs` | Points card locations | `mapLeaflet.openReadOnlyLocationsMap` | read-only `MapPanel` |
 | ~~9~~ | ~~`src/panels/QuickMapPanel.mjs`~~ | ~~a standalone overlay map~~ | ~~**its own** tile vocabulary (`TILE_IDS`/`TILE_LABELS`, local `_createTileLayer`)~~ | **RETIRED** — no live caller and no unique capability; see 6.5 |
 | 10 | `src/components/MapView.html` (`#map-view-modal`) | the legacy fullscreen preview modal + the shared inline map host | relocated into whichever host is current (`inlineMapModal`) | n/a (it *is* the preview surface) |
@@ -141,6 +141,16 @@ guard retires it on a confirmed discard; `unmount()` captures whether the sessio
 unsaved work so an interrupted draft is preserved rather than silently wiped. Pinned by
 `MapPanel.tests.js` group 40 — all three cases fail with the fix reverted.
 
+### 5.5 The detail place previews painted a fixed OSM raster (`map-preview-consistency-2026-09`)
+
+See 6.4. Favourites and Discovery drew a static `tile.openstreetmap.org` background instead of a map,
+so neither honoured the basemap preference and both went blank offline; Favourites' version was also
+a link out of the app. They now use the canonical host on a private instance
+(`renderLocationPreview`) and hand off the in-app read-only viewer.
+Pinned by `panel-content.tests.js` (both panels), `mapLeaflet.tests.js` (the seam's behaviour:
+private instance, in-place place swap, teardown, fail-closed, the ACTIVE basemap layer, the canonical
+pin) and `js/components/map-leaflet/{preview,index}.tests.js`.
+
 ---
 
 ## 6. Open items
@@ -166,14 +176,24 @@ same read-only location viewer Favourites uses.
 configured tile would be invisible in the picker. (The second hardcoded copy was `QuickMapPanel`'s;
 that panel is gone — see 6.5.)
 
-### 6.4 Preview tiles that ignore the preference (low severity)
+### 6.4 Preview tiles that ignore the preference — FIXED (`map-preview-consistency-2026-09`)
 
-The Favourites/Discovery detail previews are a static `tile.openstreetmap.org` image built from a
-hand-rolled Slippy formula (duplicated in both panels), so they ignore the basemap choice — a
-topo-warmed offline route still shows an empty box. Favourites' tile also links *out* to
-openstreetmap.org while the ⋯ next to it opens the canonical read-only viewer. Separately,
-`js/route-actions.mjs` `_pdfTileTemplate()` exports the PDF over `cfg.tiles[0]`, never
-`activeTileId()`.
+The Favourites/Discovery detail previews were a static `tile.openstreetmap.org` image built from a
+hand-rolled Slippy formula (duplicated in both panels), so they ignored the basemap choice — a
+topo-warmed offline route still showed an empty box. Favourites' tile also linked *out* to
+openstreetmap.org while the ⋯ next to it opened the canonical read-only viewer.
+
+Both now build the canonical host (`mapPreviewHtml({ id: null })`) and draw through the new
+`mapLeaflet.renderLocationPreview` / `destroyLocationPreview` seam — a PRIVATE single-place instance
+that paints `createBaseLayer(L, activeTileId())` (the user's basemap, and the tiles the service
+worker has cached) and marks the place with the canonical location pin. Private rather than shared
+because the detail subpanel STACKS: the Add/Edit subpanel's `SetLocationPicker` preview holds the
+shared `#map-view-modal`, so a second shared host would strand the modal in whichever booted last.
+Favourites' preview also stopped linking out — its tap now runs the same in-app read-only viewer as
+its ⋯ "Open on map" item, which retires the second half of this item.
+
+**Still open (minor):** `js/route-actions.mjs` `_pdfTileTemplate()` exports the PDF over
+`cfg.tiles[0]`, never `activeTileId()`.
 
 ### 6.5 `QuickMapPanel` retired (`map-preview-consistency-2026-09`)
 
@@ -214,6 +234,7 @@ fails if the path reappears. Comments that named the panel as a peer consumer
 |---|---|
 | overlay ownership / open-time teardown | `scripts/audit-map-overlay-ownership.mjs` (+ `.tests.js`), `js/components/map-leaflet/overlay-ownership.mjs` |
 | a retired map surface stays retired | `docs/legacy-manifest.json` `removed[]` → `audit:legacy-manifest` (fails if the path exists again) |
+| a detail place preview draws the canonical host, privately | `panel-content.tests.js` ("Favourites + Discovery detail map previews…"), `mapLeaflet.tests.js`, `js/components/map-leaflet/preview.tests.js` |
 | condensed card expands as a viewer | `MapPanel.tests.js` 38 |
 | a viewer reads and does not edit | `MapPanel.tests.js` 39 |
 | a plain mount starts clean; a draft survives; a discard is not resurrected | `MapPanel.tests.js` 40 |

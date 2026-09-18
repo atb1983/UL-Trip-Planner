@@ -107,14 +107,60 @@
     return pool[idx % pool.length];
   }
 
-  /** Returns an OpenStreetMap tile URL for a static map preview at the
-   *  given zoom level. Uses the Slippy Map tilenames formula:
-   *    https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames */
-  function _osmTileUrl(lat, lon, zoom) {
-    var n = Math.pow(2, zoom);
-    var xtile = Math.floor((lon + 180) / 360 * n);
-    var ytile = Math.floor((1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n);
-    return 'https://tile.openstreetmap.org/' + zoom + '/' + xtile + '/' + ytile + '.png';
+  // The hand-rolled Slippy-map raster helper (`_osmTileUrl`) that painted the
+  // detail preview as an OSM `background-image` is RETIRED: the preview draws
+  // through the canonical preview seam (`_mapPreviewHostHtml` +
+  // `mapLeaflet.renderLocationPreview`), so it honours the user's basemap choice
+  // and reuses the tiles the service worker has cached. A static tile from one
+  // fixed tile server could do neither — a topo-warmed offline area still
+  // rendered an empty box.
+
+  /**
+   * Canonical preview host for the detail map: `mapLeaflet.mapPreviewHtml`
+   * with `id: null`, i.e. a PRIVATE host.
+   *
+   * Private on purpose — the disc-detail subpanel STACKS (the inspector
+   * appends an overlay per panelId), so the Add/Edit subpanel's SetLocationPicker
+   * preview, which takes the SHARED `#map-view-modal` singleton, can be mounted
+   * underneath the detail. Two shared hosts cannot both hold that one modal,
+   * so a single-place preview here draws its own instance — the same rule the
+   * Trip Route widget and the canvas preview follow. Class pair and markup still
+   * come from the one canonical builder, so MapPanel.css owns the box.
+   * Returns '' when the map module has not loaded yet, leaving the wrapper's own
+   * placeholder in place.
+   */
+  function _mapPreviewHostHtml(ariaLabel) {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (!ml || typeof ml.mapPreviewHtml !== 'function') return '';
+    return ml.mapPreviewHtml({ id: null, ariaLabel: ariaLabel, extraClass: 'disc-detail-map-canvas' });
+  }
+
+  /**
+   * Draw the detail preview's private map. The host slot is remembered in
+   * `_detailMapHost` so unmount() can tear the instance down (AGENTS.md §6.2
+   * panel cleanup) instead of leaving Leaflet's listeners on a detached node.
+   * The seam handles Leaflet still loading (it schedules itself and leaves the
+   * placeholder alone offline).
+   */
+  function _renderDetailMapPreview(place) {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (!ml || typeof ml.renderLocationPreview !== 'function') return false;
+    var host = _detailMapHost;
+    if (!host || (typeof host.isConnected === 'boolean' && !host.isConnected)) return false;
+    return ml.renderLocationPreview({
+      host: host,
+      lat: place && place.lat,
+      lon: place && place.lon,
+      label: place && place.name
+    });
+  }
+
+  function _destroyDetailMapPreview() {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (_detailMapHost && ml && typeof ml.destroyLocationPreview === 'function') {
+      try { ml.destroyLocationPreview(_detailMapHost); } catch (_) {}
+    }
+    _detailMapHost = null;
   }
 
   var RADII = [
@@ -941,16 +987,14 @@
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lat != null ? place.lat.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLatitude', 'Latitude') + '</div></div>' +
         '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">' + _discT('panel.discovery.colLongitude', 'Longitude') + '</div></div>' +
       '</div>' +
-      // ── Small map preview (internal) — a SINGLE static OSM tile as a CSS
-      //    background-image, deliberately NOT a Leaflet preview: opening a
-      //    place's details boots no map instance, and a tap routes to this
-      //    panel's own "Open on map" action rather than the canonical preview
-      //    contract (mapLeaflet.mapPreviewHtml / bootMapPreview /
-      //    expandMapPreview — see the CANONICAL MAP PREVIEW note in
-      //    mapLeaflet.js). The old "mirrors set-location's sl-map-preview"
-      //    note is gone with that bespoke host. ──
-      '<div class="disc-detail-map-preview" id="disc-detail-map-preview" role="button" tabindex="0" aria-label="' + _discT('panel.discovery.openOnMap', 'Open on map') + ': ' + _esc(place.name) + '" style="background-image:url(\'' + _osmTileUrl(place.lat || 0, place.lon || 0, 14) + '\')">' +
-        '<div class="disc-detail-map-pin" aria-hidden="true">📍</div>' +
+      // ── Map preview — the CANONICAL preview host (mapLeaflet.mapPreviewHtml)
+      //    on a PRIVATE Leaflet instance (see _mapPreviewHostHtml), drawn
+      //    through the shared tile seam. It replaces a single static OSM tile
+      //    used as a CSS background-image, which ignored the basemap preference
+      //    and went blank offline on a downloaded area. A tap still routes to
+      //    this panel's own "Open on map" action (the read-only viewer). ──
+      '<div class="disc-detail-map-preview" id="disc-detail-map-preview" role="button" tabindex="0" aria-label="' + _esc(_discT('panel.discovery.openOnMap', 'Open on map')) + ': ' + _esc(place.name) + '">' +
+        _mapPreviewHostHtml(_discT('panel.discovery.openOnMap', 'Open on map') + ': ' + place.name) +
         '<div class="disc-detail-map-overlay">' +
           '<div class="disc-detail-map-label">' + _esc(place.name) + '</div>' +
           '<span class="disc-detail-map-preview-coords">' + (place.lat != null ? place.lat.toFixed(4) : '—') + ', ' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</span>' +
@@ -1282,6 +1326,11 @@
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openInternalMap(); }
         });
       }
+      // …and the private map instance itself. The preview is non-interactive
+      // (`.mp-cond-map` blocks pointer events), so it never competes with that
+      // tap target; the canonical location pin shows the place.
+      _detailMapHost = container.querySelector('.disc-detail-map-canvas');
+      if (place.lat != null && place.lon != null) _renderDetailMapPreview(place);
 
       // Share button → Web Share API or clipboard
       var shareBtn = container.querySelector('.disc-detail-share-btn');
@@ -1756,6 +1805,7 @@
   var _locationUnsubscribe = null;
   var _overflowDocListener = null;
   var _detailDocListener = null;  // document click-outside for the detail from-menu
+  var _detailMapHost = null;      // preview host element of the open disc-detail map (private Leaflet instance)
 
   // ═════════════════════════════════════════════════════════════════════
   // mount / unmount / refresh
@@ -2454,6 +2504,7 @@
   }
 
   function unmount() {
+    _destroyDetailMapPreview();
     if (_setlocStop) { _setlocStop(); _setlocStop = null; }
     if (_locationUnsubscribe && typeof _locationUnsubscribe === 'function') {
       _locationUnsubscribe();

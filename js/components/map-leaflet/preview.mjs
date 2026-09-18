@@ -472,6 +472,99 @@ export function renderMiniRouteMap(opts) {
   }
 }
 
+// ── Private single-LOCATION preview map (own Leaflet instance) ──────
+/**
+ * Tear down a renderLocationPreview instance and hide its host.
+ */
+export function destroyLocationPreview(host) {
+  if (!host) return;
+  if (host._tdLeafletMap) { try { host._tdLeafletMap.remove(); } catch (_) {} }
+  host._tdLeafletMap = null;
+  host._tdLocationMarker = null;
+  host.hidden = true;
+}
+
+/**
+ * Canonical PRIVATE single-location preview: a compact, non-interactive
+ * Leaflet instance showing ONE place on the caller's own host.
+ *
+ * The single-location sibling of renderMiniRouteMap, for the same reason
+ * that one exists: the shared #map-view-modal singleton can only live in
+ * one container at a time, and a place-details preview is regularly on
+ * screen next to another preview that already holds it (the Favourites /
+ * Discovery detail subpanel STACKS, so the Add/Edit subpanel's canonical
+ * SetLocationPicker preview is mounted underneath it).
+ *
+ * Draws the shared base layer for the user's ACTIVE basemap
+ * (createBaseLayer + activeTileId), so the preview honours the tile
+ * preference and shows the same tiles the service worker has cached for a
+ * downloaded area — the static tile.openstreetmap.org background these\r
+ * surfaces used to paint could do neither (a topo-warmed offline route
+ * still rendered an empty box). Marks the place with the canonical
+ * LOCATION pin through makeLocationMarker, never a route waypoint chip.
+ *
+ * Creates, updates or tears the instance down in place; the host's
+ * `_tdLeafletMap` / `_tdLocationMarker` slots are the canonical handles for
+ * caller-side teardown (destroyLocationPreview).
+ *
+ * opts: {
+ *   host: Element, lat: number, lon: number,
+ *   label?: string (accessible name for the pin),
+ *   zoom?: number (default 13)
+ * }
+ * Returns true when a live map is showing.
+ */
+export function renderLocationPreview(opts) {
+  opts = opts || {};
+  var host = opts.host;
+  if (!host || typeof document === 'undefined') return false;
+  var lat = Number(opts.lat);
+  var lon = Number(opts.lon);
+  if (!isFinite(lat) || !isFinite(lon)) { destroyLocationPreview(host); return false; }
+  if (typeof window === 'undefined') return false;
+  if (!window.L) {
+    // Lazy-load Leaflet through the shared loader so a place preview renders
+    // tiles even when no map surface has booted yet. Offline (or a failed
+    // load) leaves the caller's own placeholder in place, deliberately.
+    surface.ensureLeaflet()
+      .then(function () {
+        if (typeof host.isConnected === 'boolean' && !host.isConnected) return;
+        renderLocationPreview(opts);
+      })
+      .catch(function () { /* offline — the caller keeps its placeholder */ });
+    return false;
+  }
+  var zoom = (typeof opts.zoom === 'number' && isFinite(opts.zoom)) ? opts.zoom : 13;
+  var label = opts.label ? String(opts.label) : '';
+  try {
+    if (!host._tdLeafletMap) {
+      host.hidden = false;
+      // Same interaction options as the other previews: a preview is read-
+      // only, so it never steals a drag/scroll from the panel it sits in.
+      var map = window.L.map(host, {
+        zoomControl: false, attributionControl: true, dragging: false,
+        scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
+        keyboard: false, tap: false, touchZoom: false
+      });
+      surface.createBaseLayer(window.L, activeTileId()).addTo(map);
+      var marker = makeLocationMarker(window.L, lat, lon, { label: label });
+      if (marker) marker.addTo(map);
+      host._tdLeafletMap = map;
+      host._tdLocationMarker = marker || null;
+    } else {
+      host.hidden = false;
+      if (host._tdLocationMarker) host._tdLocationMarker.setLatLng([lat, lon]);
+    }
+    host._tdLeafletMap.setView([lat, lon], zoom);
+    return true;
+  } catch (err) {
+    // NEVER silent (same rule as renderMiniRouteMap): a preview that fails
+    // here is indistinguishable from one with nothing to draw.
+    globalThis._Logger?.warn('[mapLeaflet] location preview failed to render', (err && err.message) || String(err));
+    return false;
+  }
+}
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   mapPreviewHtml: mapPreviewHtml,
@@ -483,6 +576,8 @@ provide({
   collapseMapPreview: collapseMapPreview,
   renderMiniRouteMap: renderMiniRouteMap,
   destroyMiniRouteMap: destroyMiniRouteMap,
+  renderLocationPreview: renderLocationPreview,
+  destroyLocationPreview: destroyLocationPreview,
   // Styling contract constants (the host exposed them as getters; the values
   // are static strings, so plain properties are the same contract).
   MAP_PREVIEW_HOST_ID: MAP_PREVIEW_HOST_ID,
