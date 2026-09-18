@@ -337,16 +337,16 @@ async function runTests() {
 
     // Membership is a property of the waypoint.
     t.assert(h.isRoutingWaypoint(stop('A')) === true, 'a plain stop routes');
-    t.assert(h.isRoutingWaypoint(stop('A', { pointType: 'location' })) === true,
-      'the neutral 📍 location type still routes');
-    t.assert(h.isRoutingWaypoint(stop('A', { pointType: 'camp' })) === false,
+    t.assert(h.isRoutingWaypoint(stop('A', { pointType: 'landmark' })) === false,
       'a POI-category tag sidelines the stop');
+    t.assert(h.isRoutingWaypoint(stop('A', { pointType: 'shelter' })) === false,
+      'a shelter/camp tag sidelines the stop');
     t.assert(h.isRoutingWaypoint(stop('A', { customPointType: 'Old well' })) === false,
       'a custom label sidelines the stop');
     t.assert(h.isRoutingWaypoint(stop('A', { customPointType: '   ' })) === true,
       'a blank custom label is not a tag');
     t.assert(h.isRoutingWaypoint(stop('A', { routing: false })) === false &&
-      h.isRoutingWaypoint(stop('A', { routing: true, pointType: 'camp' })) === false,
+      h.isRoutingWaypoint(stop('A', { routing: true, pointType: 'shelter' })) === false,
       'a POI type sidesteps the legacy routing flag (pointType wins)');
     t.assert(h.isRoutingWaypoint(null) === false, 'a missing waypoint never routes');
 
@@ -368,7 +368,7 @@ async function runTests() {
       'the stops around it take origin/destination');
 
     // A POI at the back: the destination is the last STOP.
-    const poiLast = [stop('Trailhead'), stop('Saddle'), stop('Camp', { pointType: 'camp' })];
+    const poiLast = [stop('Trailhead'), stop('Saddle'), stop('Camp', { pointType: 'shelter' })];
     const endsB = h.routeEndpoints(poiLast);
     t.assert(endsB.originIdx === 0 && endsB.destIdx === 1,
       'the last POI is not the destination (' + endsB.destIdx + ')');
@@ -377,7 +377,7 @@ async function runTests() {
       'the destination moves back to the last real stop');
 
     // A route made only of POIs has no endpoints at all (nothing to route).
-    const allPois = [stop('A', { pointType: 'camp' }), stop('B', { pointType: 'water' })];
+    const allPois = [stop('A', { pointType: 'shelter' }), stop('B', { pointType: 'water' })];
     const endsC = h.routeEndpoints(allPois);
     t.assert(endsC.origin === null && endsC.destination === null && endsC.originIdx === -1,
       'no stops means no endpoints — never "whatever is first"');
@@ -396,10 +396,10 @@ async function runTests() {
     t.assert(h.assignRouteRoles([stop('A'), stop('B')]) === true, 'a first sync reports the change');
 
     // Re-tagging puts a stop back on the route — the picker is a toggle.
-    const back = [stop('A'), stop('B', { pointType: 'camp' })];
+    const back = [stop('A'), stop('B', { pointType: 'shelter' })];
     h.assignRouteRoles(back);
     t.assert(back[1].type === 'waypt', 'a tagged stop holds no endpoint role');
-    back[1].pointType = 'location';
+    delete back[1].pointType;
     h.assignRouteRoles(back);
     t.assert(back[1].type === 'dest', 'clearing the tag restores the destination');
   });

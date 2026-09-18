@@ -888,7 +888,12 @@ import {
       // profile shows the empty state despite real data.
       elev: (typeof src.elev === 'number' ? src.elev : (typeof src.z === 'number' ? src.z : undefined)),
     };
-    if (src.pointType) wp.pointType = src.pointType;
+    if (src.pointType) {
+      var migrated = (typeof window.RouteUiHelpers !== 'undefined' && typeof window.RouteUiHelpers.migratePointType === 'function')
+        ? window.RouteUiHelpers.migratePointType(src.pointType)
+        : src.pointType;
+      if (migrated) wp.pointType = migrated;
+    }
     if (src.customPointType && String(src.customPointType).trim()) wp.customPointType = String(src.customPointType);
     if (src.routing === true || src.routing === false) wp.routing = src.routing;
     return wp;
@@ -7528,10 +7533,9 @@ import {
       _panelState.waypoints.push({
         lat: lat, lon: lon,
         name: wpName,
-        // A plain stop — 📍 location — so it joins the route; the endpoint roles
+        // A plain stop — no pointType — so it joins the route; the endpoint roles
         // are derived from the routing subset below.
-        type: 'waypt',
-        pointType: 'location'
+        type: 'waypt'
       });
       // A new stop can become the destination — or, as the first stop, the
       // origin — so re-derive the roles before anything renders them.
@@ -7648,7 +7652,7 @@ import {
       var at = (typeof index === 'number' && !isNaN(index)) ? Math.max(0, Math.min(index, n)) : n;
       var autoName = /^Waypoint \d+$/i.test(String(name || ''));
       var wpName = autoName ? ('Waypoint ' + (n + 1)) : (name || _geocodedName || ('Waypoint ' + (n + 1)));
-      _panelState.waypoints.splice(at, 0, { lat: lat, lon: lon, name: wpName, type: 'waypt', pointType: 'location' });
+      _panelState.waypoints.splice(at, 0, { lat: lat, lon: lon, name: wpName, type: 'waypt' });
       // Never steals origin/dest from existing elements: the roles are derived
       // from the routing subset AFTER the splice, so inserting a stop before the
       // origin leaves the origin where it was.

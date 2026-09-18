@@ -984,17 +984,25 @@ export function baseKphForActivity(act, fallback) {
  * accessible name resolve it through the caller's own translator).
  */
 export const POINT_TYPES = [
-  { key: 'location',  icon: '📍', labelKey: 'panel.map.pointTypeLocation' },
   { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
   { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
-  { key: 'camp',      icon: '⛺', labelKey: 'panel.map.pointTypeCamp' },
   { key: 'shelter',   icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
-  { key: 'viewpoint', icon: '🏔️', labelKey: 'panel.map.pointTypeViewpoint' },
-  { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
   { key: 'food',      icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
+  { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
   { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
   { key: 'hazard',    icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' },
 ];
+
+const LEGACY_POINT_TYPE_MIGRATION = {
+  location: null,
+  viewpoint: 'landmark',
+  camp: 'shelter'
+};
+
+export function migratePointType(key) {
+  if (!key) return key;
+  return LEGACY_POINT_TYPE_MIGRATION[key] !== undefined ? LEGACY_POINT_TYPE_MIGRATION[key] : key;
+}
 
 /** Catalog entry for a point-type key, or null when it isn't a built-in. */
 export function pointType(key) {
@@ -1060,7 +1068,7 @@ export const ROUTE_ROLE = { ORIGIN: 'origin', DEST: 'dest', WAYPOINT: 'waypt' };
 /** Does this waypoint participate in the routed line? */
 export function isRoutingWaypoint(wp) {
   if (!wp) return false;
-  if (wp.pointType && wp.pointType !== 'location') return false;
+  if (wp.pointType) return false;
   if (wp.customPointType && String(wp.customPointType).trim()) return false;
   if (wp.routing === false) return false;
   if (wp.routing === true) return true;
@@ -1264,6 +1272,7 @@ if (typeof window !== 'undefined') {
     pointType: pointType,
     pointTypeIcon: pointTypeIcon,
     pointTypeLabel: pointTypeLabel,
+    migratePointType: migratePointType,
     ROUTE_ROLE: ROUTE_ROLE,
     isRoutingWaypoint: isRoutingWaypoint,
     routingStopIndices: routingStopIndices,
