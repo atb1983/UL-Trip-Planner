@@ -4269,6 +4269,49 @@ async function runTests() {
     noSeam.slot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
     t.assert(noSeam.sb.sandbox.window._openedFullPanels.indexOf('Map') !== -1,
       'without the scroll seam the Map still opens (no dead CTA)');
+
+    // (k) DEPLOYED shell: that Map is the Active Trip's own route viewer
+    //     (read-only), not the generic canvas. User rule — on trail the map is
+    //     something to READ; the generic full-panel map opens an EMPTY EDITABLE
+    //     canvas, which is the wrong surface mid-trip. The generic panel stays
+    //     the fallback (cases (i)/(j) above run with no shell mode).
+    const atMapCalls = [];
+    const deployedSb = buildSandbox({
+      overrides: {
+        i18nDict: i18n,
+        localStorage: mkLs(),
+        shellMode: { currentMode: 'deployed', set() {} },
+      },
+    });
+    deployedSb.sandbox.window.isMissionLocked = true;
+    deployedSb.sandbox.window.localStorage.setItem('mission_deployed_at', new Date().toISOString());
+    vm.runInContext(stripEsm(mjsSrc), deployedSb.sandbox);
+    Object.assign(deployedSb.sandbox.window, withCheckins, {
+      globalScrollToCheckIn: function () { return false; },
+      globalOpenActiveTripMap: function () { atMapCalls.push('at-map'); },
+    });
+    const dSlot = buildMockSlot('slot-trip-dialer-at');
+    deployedSb.sandbox.window.mountTripDialerWidget(dSlot, { draft: DRAFT, span: 2 });
+    dSlot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
+    t.assert(atMapCalls.length === 1,
+      'a deployed shell opens the Active Trip route viewer for Check In');
+    t.assert(deployedSb.sandbox.window._openedFullPanels.indexOf('Map') === -1,
+      '...and never the generic (empty, editable) map canvas on trail');
+
+    // (k2) The behind-pace / window-checkin cards share that opener, so the one
+    //      rule covers every on-trail Map hop in this widget (asserted on the
+    //      source: the behind-pace card only renders behind live pace data).
+    t.assert(/tp-act-behind-pace'([\s\S]{0,220}?)openOnTrailMap\(\)/.test(mjsSrc),
+      'the behind-pace card routes through the same deployed-aware opener');
+    t.assert(/tp-act-wn-checkin'([\s\S]{0,160}?)openOnTrailMap\(\)/.test(mjsSrc),
+      'the window check-in card routes through the same opener');
+
+    // (k3) ONE owner: the generic map open lives inside openOnTrailMap only, so
+    //      a future card cannot quietly reintroduce the editable canvas.
+    t.assert((mjsSrc.match(/globalOpenWidgetFullPanel\('Map'\)/g) || []).length === 1,
+      'exactly one globalOpenWidgetFullPanel(\'Map\') call site in the widget');
+    t.assert(/function openOnTrailMap\(\)[\s\S]{0,900}?globalOpenWidgetFullPanel\('Map'\)/.test(mjsSrc),
+      '...and it is the fallback INSIDE the deployed-aware opener');
   });
 
   return tester.report();

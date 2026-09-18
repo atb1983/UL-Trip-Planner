@@ -956,6 +956,70 @@ async function runTests() {
       'live trip hides the advisor controls box (pre-deploy surface only)');
   });
 
+  await tester.group('live-trip Map rows open the trip ROUTE read-only, never a blank editor', (t) => {
+    const deployedLs = {
+      _store: {
+        mission_deployed_at: '2026-08-22T10:00:00Z',
+        td_shell_designer_draft: JSON.stringify({ origin: 'Trailhead', destinations: ['Mid Camp'], destination: 'Summit' }),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+
+    // (a) Deployed shell → the Active Trip's own route viewer (the seam the
+    //     deployed rail's Map tab runs). On trail the map is READ, not edited.
+    const atMap = [];
+    const generic = [];
+    const sbAt = buildSandbox({
+      overrides: {
+        localStorage: deployedLs,
+        window: {
+          globalShellMode: { currentMode: 'deployed', set: function () {} },
+          globalOpenActiveTripMap: function () { atMap.push('at-map'); },
+          globalOpenWidgetFullPanel: function (name) { generic.push(name); },
+        },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbAt.sandbox);
+    const slotAt = buildMockSlot();
+    sbAt.sandbox.window.mountTripDialerFull(slotAt, {});
+    const mapRows = slotAt._actNodes.filter(function (n) { return n.getAttribute('data-tp-full-act') === 'map'; });
+    t.assert(mapRows.length > 0, 'the live trip exposes its stop navigate rows');
+    fireClicks(slotAt);
+    t.assert(atMap.length === mapRows.length,
+      'every live-trip Map row opens the Active Trip route viewer (read-only)');
+    t.assert(generic.indexOf('Map') === -1,
+      '...and none opens the generic (empty, editable) map canvas on trail');
+
+    // (b) Dashboard shell (no deployed mode) → the generic map panel is still
+    //     the destination, so the planning surface keeps its canvas.
+    const dashGeneric = [];
+    const sbDash = buildSandbox({
+      overrides: {
+        localStorage: deployedLs,
+        window: {
+          globalShellMode: { currentMode: 'dashboard', set: function () {} },
+          globalOpenActiveTripMap: function () { throw new Error('must not run on the dashboard'); },
+          globalOpenWidgetFullPanel: function (name) { dashGeneric.push(name); },
+        },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbDash.sandbox);
+    const slotDash = buildMockSlot();
+    sbDash.sandbox.window.mountTripDialerFull(slotDash, {});
+    fireClicks(slotDash);
+    t.assert(dashGeneric.indexOf('Map') !== -1,
+      'outside a deployed shell the Map action keeps the generic panel');
+
+    // (c) ONE owner — the deployed gate lives in _openTripMap, so no call site
+    //     can quietly re-open the editable canvas mid-trip.
+    t.assert((mjsSrc.match(/window\.globalOpenActiveTripMap\(\)/g) || []).length === 1,
+      'exactly one window.globalOpenActiveTripMap() call site');
+    t.assert(/function _openTripMap\(\)[\s\S]{0,700}?globalOpenActiveTripMap\(\)/.test(mjsSrc),
+      '...inside the documented read-only opener');
+  });
+
   await tester.group('restore button clears dismissed suggestions and re-renders', (t) => {
     const lsMock = {
       _store: { td_guide_dismissed_suggestions: JSON.stringify(['weather_shift']) },

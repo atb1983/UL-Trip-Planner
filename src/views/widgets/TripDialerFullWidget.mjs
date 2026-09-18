@@ -523,6 +523,29 @@ function _sharedReadiness(draft, wData, gc) {
   return { pct: active.length ? Math.round(done * 100 / active.length) : 0, items: items };
 }
 
+/**
+ * Open the MAP for the ACTIVE TRIP: the trip's own route as a READ-ONLY
+ * viewer, through the seam the deployed rail's Map tab uses
+ * (globalOpenActiveTripMap — it owns route seeding AND the view-only
+ * decision). On trail the map is something to read; an editable route canvas
+ * is the wrong surface for a trip record that is not a draft. The generic
+ * full-panel map stays the fallback for the dashboard / pre-boot.
+ */
+function _openTripMap() {
+  if (typeof window === 'undefined') return false;
+  var deployed = false;
+  try {
+    deployed = !!(window.globalShellMode && window.globalShellMode.currentMode === 'deployed');
+  } catch (_) { deployed = false; }
+  if (deployed && typeof window.globalOpenActiveTripMap === 'function') {
+    try { window.globalOpenActiveTripMap(); return true; } catch (_) { /* fall through */ }
+  }
+  if (typeof window.globalOpenWidgetFullPanel === 'function') {
+    try { window.globalOpenWidgetFullPanel('Map'); return true; } catch (_) { /* best-effort */ }
+  }
+  return false;
+}
+
 function _runFullAction(act) {
   if (typeof window === 'undefined') return;
   try {
@@ -547,7 +570,7 @@ function _runFullAction(act) {
         window.globalOpenWidgetFullPanel('Profile');
       }
     } else if (act === 'map') {
-      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Map');
+      _openTripMap();
     } else if (act === 'gear') {
       if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearPack');
     } else if (act === 'pitch') {
