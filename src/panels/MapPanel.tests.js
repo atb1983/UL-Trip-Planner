@@ -7198,6 +7198,61 @@ async function runTests() {
   t.assert(/case 'plan-trip':\n\s*if \(_viewerRouteId\) _planTripWithRoute\(_viewerRouteId\);/.test(mpSrc),
     'the ⋮ Plan-a-trip action delegates to the SAME designer handoff Saved Routes runs');
 
+  // ── 40. A plain mount starts CLEAN ─────────────────────────────────
+  // The working route is MODULE state that deliberately outlives the panel
+  // (unmount() only clears it for a viewer), so a route drawn or loaded in the
+  // create-route canvas was still there when a route-less mount took the panel
+  // over — the rail's Map tab and the dashboard "My Location" card re-drew a
+  // CLOSED route on the shared singleton map. User report: "if we just did a
+  // route in the create route mapview, then we go to the dashboard … that route
+  // can't be shown if we are just seeing the map".
+  console.log('\n40. A plain mount starts clean — a closed route is never re-drawn');
+  var cleanWin = loadMapPanel({});
+  var cleanSlot = createSlotEl();
+  var CLEAN_SEED = [
+    { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+    { lat: 40.3, lon: -3.3, name: 'Camp', type: 'dest' }
+  ];
+
+  // (a) A finished session (baseline == current, i.e. what saving leaves) must
+  //     not come back when the next open carries no route context.
+  cleanWin.MapPanel.mount(cleanSlot, { newRoute: true, waypoints: CLEAN_SEED, transportMode: 'walk' });
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 2,
+    'the create-route session holds the stops it was seeded with');
+  cleanWin.MapPanel.unmount();
+  cleanWin.MapPanel.mount(cleanSlot, null);
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 0,
+    'a route-less mount (rail Map tab / My Location card) retires the closed route');
+
+  // (b) An UNFINISHED draft is work in progress: a refresh()/goBack() re-mount
+  //     of the same session must keep the user\u2019s stops.
+  cleanWin.MapPanel.mount(cleanSlot, { newRoute: true, waypoints: [CLEAN_SEED[0]], transportMode: 'walk' });
+  cleanWin.MapPanel.addWaypoint(40.1, -3.1, 'Creek');
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 2, 'the draft took the second stop');
+  cleanWin.MapPanel.unmount();
+  cleanWin.MapPanel.mount(cleanSlot, null);
+  t.equal(cleanWin.MapPanel.getWaypoints().length, 2,
+    '...and an unfinished draft survives the route-less re-mount (never silently wiped)');
+
+  // (c) The leave guard\u2019s confirmed DISCARD is not resurrected either — the
+  //     dialog promised the work would be gone, so a later plain mount must
+  //     not draw it back.
+  var discardDialogs = [];
+  var discardWin = loadMapPanel({ globalShowConfirmDialogV2: function (opts) { discardDialogs.push(opts); } });
+  var discardSlot = createSlotEl();
+  var discardCalls = 0;
+  discardWin.MapPanel.mount(discardSlot, { newRoute: true, waypoints: [CLEAN_SEED[0]], transportMode: 'walk' });
+  discardWin.MapPanel.addWaypoint(40.2, -3.2, 'Saddle');
+  discardWin.MapPanel.beforeShellNav('close', function () { discardCalls++; });
+  t.equal(discardDialogs.length, 1, 'leaving with unsaved stops asks first');
+  t.equal(discardCalls, 0, '...and the navigation waits for the answer');
+  discardDialogs[0].onConfirm();
+  t.equal(discardCalls, 1, 'confirming runs the navigation');
+  discardWin.MapPanel.unmount();
+  discardWin.MapPanel.mount(discardSlot, null);
+  t.equal(discardWin.MapPanel.getWaypoints().length, 0,
+    'a discarded draft is NOT drawn back by the next route-less mount');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);
