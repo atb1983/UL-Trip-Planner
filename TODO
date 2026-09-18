@@ -3,6 +3,8 @@ this should be our cannonical map oreview and also the behaviour when we tap on 
 
 
 Saved routes 
+- ✅ DONE 2026-09-18: a tapped route row in the Saved Routes WIDGET re-rendered the condensed recent-routes list instead of opening that route. The row deep-link did pass props.routeId, but it mounted the panel TOP-LEVEL, which collapses .rail-sheet-wrapper — and SavedRoutesPanel derives its view from that class (no `fullscreen` → 'condensed', which builds the list only and never looks at _selectedRouteId). The row mount is now forced full (`mountPanel('saved-routes', { routeId }, { fullscreen: true })`, the shell's documented pre-mount force-expand used by the designer/gear-optimizer/discovery callers); "View all" and the empty-state CTA keep the collapsed list they always had (no props, no options); the fallback `globalShowPanel` call now carries the route id instead of dropping the selection; and a mountPanel that returns false falls through to that fallback instead of swallowing the tap. Pinned in SavedRoutesWidget.tests.js (per-row id, opts.fullscreen, condensed list mount, no-inspector fallback, refusing-mountPanel fallback) and proven by mutation.
+- The widget's mock slot now caches nodes per fingerprint and models `.sr-route-row` children with their listeners, so a row CLICK is drivable in the suite — before, every querySelector returned a fresh listener-less node and the deep-link had no test at all.
 
 
  Widget  My locaiton : 

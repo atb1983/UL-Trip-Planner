@@ -54,8 +54,15 @@ function buildMockSlot() {
     _innerHTML: '',
     _textByFingerprint: {},
     _listeners: {},
+    // Nodes are cached per fingerprint (a real DOM hands back the same element
+    // for the same selector) so the listeners the widget attaches in
+    // _renderData are the SAME objects a test can then activate — without the
+    // cache every querySelector returned a fresh, listener-less node and a row
+    // click could never be driven.
+    _nodeCache: {},
+    _rowNodesByFp: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._nodeCache = {}; this._rowNodesByFp = {}; },
     getAttribute(k) { return this._attrs && this._attrs[k] || null; },
     setAttribute(k, v) { if (!this._attrs) this._attrs = {}; this._attrs[k] = String(v); },
     addEventListener(type, fn) {
@@ -88,18 +95,59 @@ function buildMockSlot() {
     },
     _mkNode(fp) {
       const self = this;
-      return {
+      if (self._nodeCache[fp]) return self._nodeCache[fp];
+      const node = {
         _text: self._textByFingerprint[fp] || '',
+        _listeners: {},
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
-        set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
+        set innerHTML(v) { self._textByFingerprint[fp] = String(v); self._rowNodesByFp[fp] = null; },
         get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
-        addEventListener() {},
-        querySelectorAll() { return []; },
+        addEventListener(type, fn) {
+          if (!this._listeners[type]) this._listeners[type] = [];
+          this._listeners[type].push(fn);
+        },
+        // Fire every listener of `type` (a real click event object, minimal).
+        _emit(type) {
+          const fns = (this._listeners[type] || []).slice();
+          for (const fn of fns) fn({ type: type, stopPropagation() {}, preventDefault() {} });
+          return fns.length;
+        },
+        querySelectorAll(selector) {
+          if (selector !== '.sr-route-row') return [];
+          if (self._rowNodesByFp[fp]) return self._rowNodesByFp[fp];
+          const html = self._textByFingerprint[fp] || '';
+          const rows = [];
+          const re = /data-route-id="([^"]*)"/g;
+          let m;
+          while ((m = re.exec(html))) {
+            const routeId = m[1];
+            const row = {
+              _listeners: {},
+              _routeId: routeId,
+              getAttribute(k) { return k === 'data-route-id' ? routeId : null; },
+              addEventListener(type, fn) {
+                if (!this._listeners[type]) this._listeners[type] = [];
+                this._listeners[type].push(fn);
+              },
+              _emit(type) {
+                const fns = (this._listeners[type] || []).slice();
+                for (const fn of fns) fn({ type: type, stopPropagation() {}, preventDefault() {} });
+                return fns.length;
+              },
+              isConnected: true,
+            };
+            rows.push(row);
+          }
+          self._rowNodesByFp[fp] = rows;
+          return rows;
+        },
         getAttribute() { return null; },
         isConnected: true,
       };
+      self._nodeCache[fp] = node;
+      return node;
     },
   };
   return slot;
@@ -333,6 +381,83 @@ async function runTests() {
     t.assert(cardsHtml.indexOf('data-route-id="r1"') !== -1, 'first row deep-links to r1');
     t.assert(cardsHtml.indexOf('data-route-id="r2"') !== -1, 'second row deep-links to r2');
     t.assert(cardsHtml.indexOf('role="button"') !== -1, 'rows are keyboard-accessible buttons');
+  });
+
+  // The row tap deep-links ONE route, so that mount must be forced full.
+  // SavedRoutesPanel derives its view from the sheet wrapper's `fullscreen`
+  // class (full → editor, condensed → recent-routes list), and a plain
+  // top-level mountPanel collapses the wrapper — so without the option the
+  // deep-link re-rendered the very rows the user had just tapped.
+  await tester.group('a route row opens Saved Routes FULL with that route selected', (t) => {
+    const sb = buildSandbox({ storage: { td_saved_routes: JSON.stringify(SAMPLE_ROUTES) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const calls = [];
+    sb.sandbox.window.globalRightInspector.mountPanel = function (id, props, opts) {
+      calls.push({ id: id, props: props, opts: opts });
+      return true;
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountSavedRoutesWidget(slot, {});
+    const rows = slot.querySelector('#sr-cards').querySelectorAll('.sr-route-row');
+    t.assert(rows.length === 3, 'every rendered row is queryable (got ' + rows.length + ')');
+    rows[0]._emit('click');
+    t.assert(calls.length === 1, 'one mount per row click');
+    t.assert(calls[0].id === 'saved-routes', 'opens the Saved Routes panel');
+    t.assert(calls[0].props && calls[0].props.routeId === 'r1',
+      'hands the tapped row id through props.routeId');
+    t.assert(calls[0].opts && calls[0].opts.fullscreen === true,
+      'forces the sheet full so the selection is not condensed away');
+    // Second row: the id must track the row, not the first one.
+    rows[1]._emit('click');
+    t.assert(calls.length === 2 && calls[1].props && calls[1].props.routeId === 'r2',
+      'each row deep-links its own route');
+  });
+
+  // "View all" (and the empty-state CTA) is the list intent: no route to
+  // select, so the collapsed sheet it always had must stay collapsed.
+  await tester.group('View all keeps the collapsed list mount', (t) => {
+    const sb = buildSandbox({ storage: { td_saved_routes: JSON.stringify(SAMPLE_ROUTES) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const calls = [];
+    sb.sandbox.window.globalRightInspector.mountPanel = function (id, props, opts) {
+      calls.push({ id: id, props: props, opts: opts });
+      return true;
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountSavedRoutesWidget(slot, {});
+    slot.querySelector('#sr-view-all')._emit('click');
+    t.assert(calls.length === 1 && calls[0].id === 'saved-routes', 'opens the panel');
+    t.assert(!calls[0].props, 'carries no route props for a list mount');
+    t.assert(!calls[0].opts, 'passes no fullscreen option — the condensed list is the intent');
+  });
+
+  // No inspector (widget-only boot, or a mountPanel that refuses): the deep
+  // link still has to reach the legacy globalShowPanel path WITH its route id,
+  // otherwise the fallback quietly loses the selection.
+  await tester.group('deep-link falls back to globalShowPanel with the route id', (t) => {
+    const sb = buildSandbox({ storage: { td_saved_routes: JSON.stringify(SAMPLE_ROUTES) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const shown = [];
+    sb.sandbox.window.globalRightInspector = null;
+    sb.sandbox.window.globalShowPanel = function (id, props) { shown.push({ id: id, props: props }); };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountSavedRoutesWidget(slot, {});
+    slot.querySelector('#sr-cards').querySelectorAll('.sr-route-row')[1]._emit('click');
+    t.assert(shown.length === 1 && shown[0].id === 'saved-routes', 'falls back to globalShowPanel');
+    t.assert(shown[0].props && shown[0].props.routeId === 'r2', 'the fallback keeps the tapped route id');
+
+    // A refusing mountPanel (returns false) must also fall through rather than
+    // swallow the tap.
+    const sb2 = buildSandbox({ storage: { td_saved_routes: JSON.stringify(SAMPLE_ROUTES) } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const shown2 = [];
+    sb2.sandbox.window.globalRightInspector.mountPanel = function () { return false; };
+    sb2.sandbox.window.globalShowPanel = function (id, props) { shown2.push({ id: id, props: props }); };
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountSavedRoutesWidget(slot2, {});
+    slot2.querySelector('#sr-cards').querySelectorAll('.sr-route-row')[0]._emit('click');
+    t.assert(shown2.length === 1 && shown2[0].props && shown2[0].props.routeId === 'r1',
+      'a refusing mountPanel falls through with the route id');
   });
 
   await tester.group('unmount clears slot + unsubscribes PluginEventBus', (t) => {
