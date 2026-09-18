@@ -3999,6 +3999,14 @@ import {
    *  `readOnly` from its props — so this flag is per-EXPANSION, not sticky. */
   function _viewerOnExpand() {
     if (_panelState.view === 'full') return;   // nothing to expand
+    // ...but a session with something to EDIT is not a preview. The sheet's ⛶
+    // button also COLLAPSES an editor to the inspector slot (that is how the
+    // condensed view is reached from an edit drill-in), so re-expanding must
+    // hand the user their route back — the editing kit, the commit CTA and the
+    // leave guard — instead of silently converting the editor into a viewer.
+    // A fresh "New Route", an existing route being edited, or any unsaved stop
+    // change all mean "this is work in progress", never "this is a thumbnail".
+    if (_newRouteMode || _editRouteId || _routeLoadFromProps || _hasUnsavedChanges()) return;
     _readOnlyMode = true;
   }
 
