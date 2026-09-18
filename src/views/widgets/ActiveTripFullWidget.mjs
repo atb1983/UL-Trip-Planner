@@ -1907,6 +1907,41 @@ function mountActiveTripFull(slotEl, props) {
     }
   } catch (_) { /* malformed route — the gauge keeps its previous behaviour */ }
 
+  // Fallback: when the ElevationProfile seam is unavailable or returned no
+  // stop heights, interpolate from the route geometry's z-values directly.
+  // A calculated route stores coordinates with elevation as the third element;
+  // each located waypoint is matched to the nearest geometry vertex.
+  try {
+    if (route && route.routeFeature && route.routeFeature.geometry
+        && Array.isArray(route.routeFeature.geometry.coordinates)) {
+      var _coords = route.routeFeature.geometry.coordinates;
+      if (_coords.length >= 2) {
+        for (var _ewi = 0; _ewi < routeWps.length; _ewi++) {
+          var _ewp = routeWps[_ewi];
+          if (_ewp.elev != null) continue;
+          if (typeof _ewp.lat !== 'number' || typeof _ewp.lon !== 'number') continue;
+          var _bestIdx = 0, _bestDist = Infinity;
+          for (var _eci = 0; _eci < _coords.length; _eci++) {
+            var _ec = _coords[_eci];
+            if (!_ec || _ec.length < 2) continue;
+            var _dx = _ec[0] - _ewp.lon, _dy = _ec[1] - _ewp.lat;
+            var _d2 = _dx * _dx + _dy * _dy;
+            if (_d2 < _bestDist) { _bestDist = _d2; _bestIdx = _eci; }
+          }
+          var _near = _coords[_bestIdx];
+          if (_near && _near.length >= 3 && typeof _near[2] === 'number' && isFinite(_near[2])) {
+            _ewp.elev = Math.round(_near[2]);
+          }
+        }
+      }
+    }
+  } catch (_) { /* geometry fallback is best-effort */ }
+
+  // Recompute elevation diff after the fallback populated missing heights.
+  baseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
+  elevDiff = (nextWp && nextWp.elev != null && baseElev != null) ? Math.round(nextWp.elev - baseElev) : null;
+  elevDiffStr = elevDiff != null ? (elevDiff >= 0 ? '+' : '-') + _fmtElev(Math.abs(elevDiff)) : '';
+
   // Stop COUNT — never a distance and never geometry (user request: "keep the
   // Briefing Route Map card as the single place route geometry and distance
   // render, and strip the restated route facts out of the Active Trip panel").
@@ -2087,7 +2122,7 @@ function mountActiveTripFull(slotEl, props) {
   var statusNextHtml = (state === 'active' && nextWp)
     ? '<div class="atf-status-next" id="atf-status-next">' +
         '<div class="atf-status-next-hd">' +
-          '<span class="atf-status-next-lbl"><span class="atf-chip">📍</span>' +
+          '<span class="atf-status-next-lbl">' +
             _esc(_t('widget.activeTrip.status.nextWaypoint', 'Next Waypoint')) + '</span>' +
           // The door to the itinerary is a real control (it used to be a
           // click-handled <span>, unreachable by keyboard); offered only when
