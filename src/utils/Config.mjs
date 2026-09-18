@@ -261,16 +261,28 @@ export const PLUGIN_TIERS = {
 
 export const MAP_CONFIG = {
   pluginTier: 'pro',
+  // No `tileId` here: the default basemap is the first entry of `tiles` above,
+  // resolved by mapLeaflet.activeTileId() — a second declaration could only
+  // disagree with it.
   defaults: {
     zoom: 12,
     minZoom: 2,
-    maxZoom: 19,
-    tileId: 'osm'
+    maxZoom: 19
   },
+  // The ONE basemap list. Every map surface builds its tile picker from this
+  // array through mapLeaflet.tileOptions() — never from a hardcoded id list —
+  // so adding a tile here puts it in the picker everywhere, and `label`/`icon`
+  // are how it is presented (both optional: an entry with only id/name/url
+  // still appears, labelled with its `name`). `name` is the long, attribute-
+  // worthy name; `label` is the short picker label. ORDER matters: the FIRST
+  // entry is the default basemap (mapLeaflet.activeTileId/createBaseLayer),
+  // which is why there is no separate `defaults.tileId` to disagree with it.
   tiles: [
     {
       id: 'osm',
       name: 'OpenStreetMap',
+      label: 'Street',
+      icon: '🌍',
       url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19
@@ -278,6 +290,8 @@ export const MAP_CONFIG = {
     {
       id: 'topo',
       name: 'OpenTopoMap (Hiking)',
+      label: 'Topo',
+      icon: '⛰️',
       url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
       attribution: 'Map data: &copy; OpenStreetMap, SRTM | Tiles: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
       maxZoom: 17
@@ -285,6 +299,8 @@ export const MAP_CONFIG = {
     {
       id: 'satellite',
       name: 'Esri World Imagery',
+      label: 'Satellite',
+      icon: '🛰️',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
       maxZoom: 19
@@ -292,6 +308,8 @@ export const MAP_CONFIG = {
     {
       id: 'terrain',
       name: 'Esri World Hillshade',
+      label: 'Terrain',
+      icon: '🏔️',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}',
       attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
       maxZoom: 16

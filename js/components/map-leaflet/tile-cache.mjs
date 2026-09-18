@@ -122,6 +122,36 @@ export function activeTileId() {
   return (tiles[0] && tiles[0].id) || 'osm';
 }
 
+// The configured basemap list, in configuration order — the ONE source every
+// tile picker renders from (MapPanel's header popover today; any surface that
+// offers a basemap choice tomorrow). Nothing may hardcode tile ids: a tile
+// added to MAP_CONFIG.tiles has to appear in every picker without a code edit,
+// and its short label/icon come from the same entry.
+//
+// Returns [{ id, label, icon, name }]: `label` falls back to `name`, `icon` to
+// '' (a config entry with no icon renders label-only rather than a stand-in
+// glyph nobody chose). Entries without an id are skipped; an empty/absent
+// config returns [] — a picker with no choices is the honest answer, and the
+// caller hides it.
+export function tileOptions() {
+  var config = surface.getConfig();
+  var tiles = (config && config.tiles) || [];
+  var out = [];
+  for (var i = 0; i < tiles.length; i++) {
+    var t = tiles[i] || {};
+    var id = t.id ? String(t.id) : '';
+    if (!id) continue;
+    var name = t.name ? String(t.name) : id;
+    out.push({
+      id: id,
+      label: t.label ? String(t.label) : name,
+      icon: t.icon ? String(t.icon) : '',
+      name: name
+    });
+  }
+  return out;
+}
+
 // Resolve the tile config for a tileId (defaults to osm/first).
 export function tileConfig(tileId) {
   var config = surface.getConfig();
@@ -563,6 +593,7 @@ export function clearRouteCache(route, opts) {
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   activeTileId: activeTileId,
+  tileOptions: tileOptions,
   bboxForPoints: bboxForPoints,
   routeBbox: routeBbox,
   tilesForBbox: tilesForBbox,

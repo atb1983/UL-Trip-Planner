@@ -68,6 +68,9 @@ const EXPECTED = {
   flattenRouteSteps: 'function', buildStepMarkers: 'function',
   // tile-cache seam
   activeTileId: 'function', routeBbox: 'function', bboxForPoints: 'function',
+  // The configured basemap list — the ONE source of every tile picker, so a
+  // tile added to MAP_CONFIG.tiles appears everywhere without a code edit.
+  tileOptions: 'function',
   tilesForBbox: 'function', countTilesForBbox: 'function', checkCacheCoverage: 'function',
   warmTilesForBbox: 'function', warmRouteTiles: 'function', isRouteCached: 'function',
   deleteTilesForBbox: 'function', clearRouteCache: 'function',

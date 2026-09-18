@@ -177,6 +177,19 @@ function loadMapPanel(mockWindow) {
         // shipping string so the panel's host/id contract is exercised here.
         mapPreviewHtml: (opts) => '<div class="mp-cond-map map-readonly" id="map-inline-container"'
           + ' aria-label="' + ((opts && opts.ariaLabel) || 'Read-only map preview') + '"></div>',
+        // The configured basemap list (mapLeaflet.tileOptions) — mirrors the
+        // shipping MAP_CONFIG.tiles shape so the picker renders the real
+        // choices. A test that wants a different list overrides `mapLeaflet`
+        // wholesale (Object.assign replaces the object, not its members).
+        tileOptions: () => ([{
+          id: 'osm', label: 'Street', icon: '\uD83C\uDF0D', name: 'OpenStreetMap',
+        }, {
+          id: 'topo', label: 'Topo', icon: '\u26F0\uFE0F', name: 'OpenTopoMap (Hiking)',
+        }, {
+          id: 'satellite', label: 'Satellite', icon: '\uD83D\uDEF0\uFE0F', name: 'Esri World Imagery',
+        }, {
+          id: 'terrain', label: 'Terrain', icon: '\uD83C\uDFD4\uFE0F', name: 'Esri World Hillshade',
+        }]),
       },
     },
     mockWindow || {}
@@ -7252,6 +7265,90 @@ async function runTests() {
   discardWin.MapPanel.mount(discardSlot, null);
   t.equal(discardWin.MapPanel.getWaypoints().length, 0,
     'a discarded draft is NOT drawn back by the next route-less mount');
+
+  // ── 41. The basemap picker is built from the CONFIGURED tile list ──────
+  // A tile added to MAP_CONFIG.tiles must show up in the picker with no code
+  // edit. The panel used to carry its own id list + label/icon maps, so a fifth
+  // configured tile was invisible (and the labels could drift from the config).
+  console.log('\n41. The basemap picker follows the configured tile list');
+  var CONFIG_TILES = [
+    { id: 'osm', label: 'Street', icon: '\uD83C\uDF0D', name: 'OpenStreetMap' },
+    { id: 'topo', label: 'Topo', icon: '\u26F0\uFE0F', name: 'OpenTopoMap (Hiking)' },
+    { id: 'satellite', label: 'Satellite', icon: '\uD83D\uDEF0\uFE0F', name: 'Esri World Imagery' },
+    { id: 'terrain', label: 'Terrain', icon: '\uD83C\uDFD4\uFE0F', name: 'Esri World Hillshade' },
+    // The point of the whole test: a tile that exists ONLY in the config.
+    { id: 'relief', label: 'Relief', icon: '\uD83D\uDFFB', name: 'Esri World Shaded Relief' },
+  ];
+  function tileWin(seedTile) {
+    var store = {};
+    if (seedTile) store.mp_activeTile = seedTile;
+    var switches = [];
+    var win = loadMapPanel({
+      localStorage: {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; },
+      },
+      mapLeaflet: {
+        readHomeLocation: function () { return { lat: 40, lon: -3, name: 'Trailhead' }; },
+        rescueMapModal: function () {},
+        mapPreviewHtml: function () { return '<div class="mp-cond-map map-readonly" id="map-inline-container"></div>'; },
+        tileOptions: function () { return CONFIG_TILES.slice(); },
+        switchBaseLayer: function (id) { switches.push(id); },
+      },
+    });
+    win.__tileStore = store;
+    win.__tileSwitches = switches;
+    return win;
+  }
+  function mountTilesFor(win) {
+    var slot = createSlotEl();
+    slot.closest = function () { return fullWrapper; };
+    win.MapPanel.mount(slot, {
+      routeId: 'r-tiles', routeName: 'Tile loop',
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.4, lon: -3.4, name: 'Roadhead', type: 'dest' },
+      ],
+    });
+    return slot;
+  }
+  var tilesWin = tileWin(null);
+  var tilesSlot = mountTilesFor(tilesWin);
+  var tilesHtml = tilesSlot._innerHTML;
+  var popStart = tilesHtml.indexOf('id="mp-tile-popover"');
+  var popHtml = tilesHtml.slice(popStart, tilesHtml.indexOf('id="mp-more-wrap"', popStart));
+  t.equal((popHtml.match(/data-tile-id="/g) || []).length, CONFIG_TILES.length,
+    'the picker renders exactly the configured tiles (no hardcoded id list)');
+  t.assert(popHtml.indexOf('data-tile-id="relief"') !== -1
+    && popHtml.indexOf('Relief') !== -1 && popHtml.indexOf('\uD83D\uDFFB') !== -1,
+    'a tile that exists only in the config appears, with its configured label + icon');
+  t.assert(popHtml.indexOf('data-tile-id="osm" role="menuitemradio" aria-checked="true"') !== -1,
+    'the first configured tile is the active choice when none is persisted');
+  // The pill presents the ACTIVE tile through the same configured entry.
+  t.assert(tilesHtml.indexOf('id="mp-tile-label"> Street<') !== -1,
+    'the pill labels the basemap from the config entry, not a local label map');
+  tilesWin.MapPanel.unmount();
+
+  // A persisted choice that IS configured shows that tile's own label + icon...
+  var persistedWin = tileWin('relief');
+  var persistedSlot = mountTilesFor(persistedWin);
+  t.assert(persistedSlot._innerHTML.indexOf('id="mp-tile-label"> Relief<') !== -1
+    && persistedSlot._innerHTML.indexOf('data-tile-id="relief" role="menuitemradio" aria-checked="true"') !== -1,
+    'a persisted configured tile is the active choice (label + icon from the config)');
+  persistedWin.MapPanel.unmount();
+
+  // ...and one that has been REMOVED from the config adopts the first configured
+  // tile, because that is the layer the map itself falls back to
+  // (mapLeaflet.activeTileId / createBaseLayer). The pill must not claim a
+  // basemap nothing is drawing.
+  var goneTileWin = tileWin('goneTile');
+  var goneTileSlot = mountTilesFor(goneTileWin);
+  t.assert(goneTileSlot._innerHTML.indexOf('id="mp-tile-label"> Street<') !== -1
+    && goneTileSlot._innerHTML.indexOf('data-tile-id="goneTile"') === -1
+    && goneTileSlot._innerHTML.indexOf('data-tile-id="osm" role="menuitemradio" aria-checked="true"') !== -1,
+    'a persisted tile that is no longer configured adopts the first configured tile');
+  goneTileWin.MapPanel.unmount();
 
   // ── Done ──
   const ok = t.report();

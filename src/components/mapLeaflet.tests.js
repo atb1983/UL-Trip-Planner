@@ -920,8 +920,11 @@ function run() {
       const window = {
         MAP_CONFIG: {
           tiles: [
-            { id: 'osm', name: 'OpenStreetMap', url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19 },
-            { id: 'satellite', name: 'Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maxZoom: 19 }
+            { id: 'osm', name: 'OpenStreetMap', label: 'Street', icon: '\uD83C\uDF0D', url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19 },
+            { id: 'satellite', name: 'Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maxZoom: 19 },
+            // A tile this stack has never heard of: it exists only here in the
+            // config, which is how the tile pickers must learn about it.
+            { id: 'relief', name: 'Esri World Shaded Relief', label: 'Relief', icon: '\u26F0\uFE0F', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}', maxZoom: 16 }
           ],
           overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 }
         },
@@ -1048,6 +1051,20 @@ function run() {
         'F11: mapLeaflet exposes activeTileId + createBaseLayer for the previews');
       t.assert(typeof ml.activeTileId() === 'string' && ml.activeTileId().length > 0,
         'F11: activeTileId resolves a basemap id');
+
+      // The configured basemap list reaches the public surface intact — this is
+      // what the tile pickers render from (MapPanel), so a tile added to the
+      // config appears everywhere with no code edit. Asserted against the real
+      // stack with a FIFTH tile the stack has never heard of.
+      t.assert(typeof ml.tileOptions === 'function',
+        'mapLeaflet exposes tileOptions() — the ONE source of the tile pickers');
+      const tileChoices = ml.tileOptions();
+      t.assert(tileChoices.length === 3
+        && tileChoices.map((o) => o.id).join(',') === 'osm,satellite,relief',
+        'tileOptions reflects THIS config, in order (got '
+        + tileChoices.map((o) => o.id).join(',') + ')');
+      t.assert(tileChoices[2].label === 'Relief' && tileChoices[2].icon === '\u26F0\uFE0F',
+        'a config-only tile carries its configured label + icon to the picker');
 
       // tilesForBbox: {s} enumeration (a/b/c) + Esri {z}/{y}/{x} order.
       const small = [40, -3.1, 40.1, -3];
